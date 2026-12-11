@@ -12,6 +12,7 @@ package app.gumpaper.store
 object Schema {
     val migrations = listOf(
         Migration(1, "Phase 1 foundation") { db -> V1.forEach { db.exec(it) } },
+        Migration(2, "Undo and redo history") { db -> V2.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -82,5 +83,12 @@ object Schema {
         // Spatial index of portion bounds. The surface is a third dimension (min = max = seq), so
         // one query finds the portions of one surface in one region (load what is on screen).
         """CREATE VIRTUAL TABLE ink_portion_box USING rtree(seq, min_s, max_s, min_x, max_x, min_y, max_y)""",
+    )
+
+    private val V2 = listOf(
+        // One linear history per workspace (SAFE-01 to SAFE-05). data is an EditCodec blob.
+        """CREATE TABLE history(
+            workspace_id BLOB NOT NULL, seq INTEGER NOT NULL, done INTEGER NOT NULL, data BLOB NOT NULL,
+            created_at INTEGER NOT NULL, PRIMARY KEY(workspace_id, seq))""",
     )
 }
