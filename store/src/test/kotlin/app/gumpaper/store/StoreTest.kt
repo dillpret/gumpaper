@@ -1,0 +1,101 @@
+package app.gumpaper.store
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.StrokeCodec
+import app.gumpaper.core.StrokePoints
+import app.gumpaper.core.model.Bag
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Nib
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolType
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class StoreTest {
+    private val dir: File = Files.createTempDirectory("gp-store").toFile()
+
+    private fun open(): Store {
+        val db = JdbcDb(File(dir, "g.db").path)
+        Schema.migrator.migrate(db) { error("fresh") }
+        return Store(db)
+    }
+
+    private val t = 1_765_000_000_000L
+
+    private fun bibleWithScroll(s: Store): Pair<Book, Surface> {
+        val bag = Bag(Id.new(), t).also(s::insertBag)
+        val book = Book(Id.new(), bag.id, BookKind.BIBLE, null, t).also(s::insertBook)
+        val scroll = Surface(Id.new(), book.id, SurfaceKind.BOUND_SCROLL, orderKey = "b", size = MmSize(150.0, 25_000.0), createdAt = t, modifiedAt = t)
+        s.insertSurface(scroll)
+        return book to scroll
+    }
+
+    private fun portion(s: Store, surface: Id, x: Double, y: Double): InkPortion {
+        val style = s.internStyle(BrushStyle(ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
+        val mark = Mark(Id.new(), Id.new(), style).also(s::insertMark)
+        val pts = StrokePoints(floatArrayOf(0f, 3f, 6f), floatArrayOf(0f, 1f, 0f), null, null)
+        val p = InkPortion(Id.new(), mark.id, surface, MmPoint(x, y), pts.bounds().offset(x, y).outset(0.5), StrokeCodec.encode(pts))
+        s.insertPortion(p)
+        return p
+    }
+
+    @Test fun freshSchemaIsLatest() {
+        open().db.use { assertEquals(Schema.migrator.latest, it.userVersion) }
+    }
+
+    @Test fun booksAndSurfacesRoundTrip() {
+        val s = open()
+        val (book, scroll) = bibleWithScroll(s)
+        assertEquals(listOf(book), s.books(book.bag))
+        assertEquals(listOf(scroll), s.surfaces(book.id))
+        val section = Surface(Id.new(), book.id, SurfaceKind.MARGIN_SECTION, parent = scroll.id, orderKey = "m", size = null, createdAt = t, modifiedAt = t)
+        s.insertSurface(section)
+        assertEquals(listOf(scroll, section), s.surfaces(book.id))
+    }
+
+    @Test fun equalStylesAreStoredOnce() {
+        val s = open()
+        val a = BrushStyle(ToolType.HIGHLIGHTER, 0x80FFE000.toInt(), 5f, nib = Nib.RECTANGLE)
+        val first = s.internStyle(a, Id.new())
+        assertEquals(first, s.internStyle(a.copy(), Id.new()))
+        val other = s.internStyle(a.copy(sizeMm = 6f), Id.new())
+        assertTrue(other != first)
+        assertEquals(a, s.style(first))
+    }
+
+    @Test fun visibleRegionFindsOnlyThatSurfacesInk() {
+        val s = open()
+        val (book, scroll) = bibleWithScroll(s)
+        val page2 = Surface(Id.new(), book.id, SurfaceKind.BOUND_SCROLL, orderKey = "c", size = MmSize(150.0, 9_000.0), createdAt = t, modifiedAt = t)
+        s.insertSurface(page2)
+        val near = portion(s, scroll.id, 20.0, 24_000.0) // far down a long scroll
+        portion(s, scroll.id, 20.0, 100.0)
+        portion(s, page2.id, 20.0, 24_000.0) // same place, other surface
+        val found = s.portionsIn(scroll.id, MmRect(0.0, 23_900.0, 150.0, 24_100.0))
+        assertEquals(listOf(near.id), found.map { it.id })
+        assertEquals(MmPoint(20.0, 24_000.0), found.single().origin)
+        assertTrue(near.points.contentEquals(found.single().points))
+    }
+
+    @Test fun deletingAMarkRemovesItsInkFromTheIndex() {
+        val s = open()
+        val (_, scroll) = bibleWithScroll(s)
+        val p = portion(s, scroll.id, 10.0, 10.0)
+        s.deleteMark(p.mark)
+        assertNull(s.mark(p.mark))
+        assertTrue(s.portionsIn(scroll.id, MmRect(0.0, 0.0, 100.0, 100.0)).isEmpty())
+        assertEquals(0L, s.db.queryOne("SELECT COUNT(*) FROM ink_portion_box") { it.long(0) })
+    }
+}

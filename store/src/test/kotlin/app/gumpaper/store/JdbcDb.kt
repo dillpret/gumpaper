@@ -63,6 +63,7 @@ class JdbcDb(path: String) : Db {
         override fun long(i: Int) = rs.getLong(i + 1)
         override fun longOrNull(i: Int) = rs.getLong(i + 1).takeUnless { rs.wasNull() }
         override fun double(i: Int) = rs.getDouble(i + 1)
+        override fun doubleOrNull(i: Int) = rs.getDouble(i + 1).takeUnless { rs.wasNull() }
         override fun string(i: Int): String = rs.getString(i + 1)
         override fun stringOrNull(i: Int): String? = rs.getString(i + 1)
         override fun bytes(i: Int): ByteArray = rs.getBytes(i + 1)

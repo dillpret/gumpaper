@@ -22,6 +22,7 @@ interface Row {
     fun long(i: Int): Long
     fun longOrNull(i: Int): Long?
     fun double(i: Int): Double
+    fun doubleOrNull(i: Int): Double?
     fun string(i: Int): String
     fun stringOrNull(i: Int): String?
     fun bytes(i: Int): ByteArray
