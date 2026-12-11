@@ -44,7 +44,7 @@ class AndroidDb(private val file: File) : Db {
         val cursor = db.rawQueryWithFactory({ _, driver, table, q ->
             bind(q, args)
             SQLiteCursor(driver, table, q)
-        }, sql, null, null)
+        }, sql, null, "")
         return cursor.use { c -> val row = CursorRow(c); buildList { while (c.moveToNext()) add(read(row)) } }
     }
 
