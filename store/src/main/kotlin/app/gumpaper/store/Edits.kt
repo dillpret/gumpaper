@@ -1,0 +1,51 @@
+package app.gumpaper.store
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.EditCodec
+import app.gumpaper.core.edit.History
+import app.gumpaper.core.edit.Op
+
+/** Applies edits to the store and mirrors history changes (ADR 0021). */
+object Edits {
+    fun apply(store: Store, edit: Edit) {
+        for (op in edit.ops) when (op) {
+            is Op.AddMark -> { store.insertMark(op.mark); op.portions.forEach(store::insertPortion) }
+            is Op.RemoveMark -> store.deleteMark(op.mark.id)
+            is Op.ReplacePortions -> { op.removed.forEach { store.deletePortion(it.id) }; op.added.forEach(store::insertPortion) }
+            is Op.SetMarkAnnotation -> store.setMarkAnnotation(op.mark, op.to)
+        }
+    }
+
+    fun record(store: Store, change: History.Change, workspace: Id, now: Long) {
+        val db = store.db
+        val ws = workspace.toBytes()
+        when (change) {
+            is History.Change.Recorded -> {
+                (change.droppedRedo + change.trimmed).forEach { db.exec("DELETE FROM history WHERE workspace_id = ? AND seq = ?", ws, it) }
+                db.exec(
+                    "INSERT INTO history(workspace_id, seq, done, data, created_at) VALUES (?, ?, 1, ?, ?)",
+                    ws, change.entry.seq, EditCodec.encode(change.entry.edit), now,
+                )
+            }
+            is History.Change.Flipped -> db.exec("UPDATE history SET done = ? WHERE workspace_id = ? AND seq = ?", change.done, ws, change.seq)
+        }
+    }
+
+    fun loadHistory(store: Store, workspace: Id, maxDepth: Int): History = History(
+        workspace, maxDepth,
+        store.db.query("SELECT seq, done, data FROM history WHERE workspace_id = ? ORDER BY seq", workspace.toBytes()) {
+            History.Entry(it.long(0), EditCodec.decode(it.bytes(2)), it.long(1) != 0L)
+        },
+    )
+
+    /** The write for a new user action: the edit itself plus its history entry, in one batch. */
+    fun recordWrite(edit: Edit, change: History.Change, now: Long) = PendingWrite("edit ${edit.action}") { s ->
+        apply(s, edit); record(s, change, edit.workspace, now)
+    }
+
+    /** The write for an undo or redo: the edit to apply plus the history flip. */
+    fun stepWrite(applied: Edit, change: History.Change.Flipped, now: Long) = PendingWrite("history ${change.seq}") { s ->
+        apply(s, applied); record(s, change, applied.workspace, now)
+    }
+}

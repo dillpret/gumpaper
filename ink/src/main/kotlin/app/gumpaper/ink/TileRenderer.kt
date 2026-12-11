@@ -1,0 +1,111 @@
+package app.gumpaper.ink
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.StrokeCodec
+import app.gumpaper.core.StrokePoints
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.ToolType
+import kotlin.math.max
+
+/** Printed or painted content of a surface that is not ink: paper, ruling, scripture. */
+interface SurfaceArt {
+    /** Paper colour, texture and ruling for [local] (surface millimetres; the canvas maps mm). */
+    fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double)
+    /** Printed text and other content that sits above tints and below ink (ADR 0017). */
+    fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
+}
+
+/** Everything a tile needs, gathered off the UI thread. */
+class TileContent(val art: SurfaceArt?, val ink: List<Pair<InkPortion, BrushStyle>>)
+
+/**
+ * Draws one tile in the fixed order paper, highlighters, wax, printed text, pen and pencil ink
+ * (ADR 0017), so tints never reduce the contrast of scripture or ink. Canvas units are surface
+ * millimetres. One instance per tile thread.
+ */
+class TileRenderer(private val meshes: Strokes.MeshCache) {
+    private val strokes = CanvasStrokeRenderer.create()
+    private val grain = GrainRenderer()
+    private val layer = Paint()
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val matrix = android.graphics.Matrix()
+
+    companion object {
+        /** Below this density ink is drawn as polylines instead of Ink meshes. */
+        const val POLYLINE_BELOW_PX_PER_MM = 1.5
+        /** Below this each stroke is a short bar. */
+        const val BAR_BELOW_PX_PER_MM = 0.3
+    }
+
+    fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
+        content.art?.drawPaper(canvas, local, pxPerMm)
+
+        val highlighters = content.ink.filter { it.second.tool == ToolType.HIGHLIGHTER }
+        if (highlighters.isNotEmpty()) {
+            // One layer: a stroke never darkens itself (DISCARD), separate strokes combine (TOOL-04).
+            canvas.saveLayer(null, layer.apply { alpha = 255 })
+            highlighters.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm) }
+            canvas.restore()
+        }
+
+        // Wax: every pass builds up inside the layer, and the layer is composited at the cap,
+        // so however often it is layered it never goes past the cap (W2).
+        content.ink.filter { it.second.tool == ToolType.WAX }.groupBy { it.second.saturationCap }.forEach { (cap, wax) ->
+            canvas.saveLayer(null, layer.apply { alpha = (255 * cap).toInt() })
+            wax.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm) }
+            canvas.restore()
+        }
+        layer.alpha = 255
+
+        content.art?.drawPrinted(canvas, local, pxPerMm)
+
+        for ((p, s) in content.ink) if (!s.isTint) drawInk(canvas, p, s, pxPerMm)
+    }
+
+    private fun drawInk(canvas: Canvas, p: InkPortion, s: BrushStyle, pxPerMm: Double) {
+        val b = p.bounds
+        if (pxPerMm < BAR_BELOW_PX_PER_MM) {
+            if (b.width * pxPerMm < 0.6 && b.height * pxPerMm < 0.6) return
+            line.color = Brushes.argb(s); line.strokeWidth = max(s.sizeMm, (1.0 / pxPerMm).toFloat())
+            val y = ((b.minY + b.maxY) / 2).toFloat()
+            canvas.drawLine(b.minX.toFloat(), y, b.maxX.toFloat(), y, line)
+            return
+        }
+        val pts = StrokeCodec.decode(p.points)
+        val ox = p.origin.x.toFloat(); val oy = p.origin.y.toFloat()
+        if (pxPerMm < POLYLINE_BELOW_PX_PER_MM) {
+            drawPolyline(canvas, pts, ox, oy, s, pxPerMm)
+            return
+        }
+        when (s.tool) {
+            ToolType.PENCIL -> grain.drawPencil(canvas, s, pts, ox, oy)
+            ToolType.WAX -> grain.drawWax(canvas, s, pts, ox, oy)
+            else -> {
+                val stroke = meshes.get(p.id) { Strokes.build(s, pts) }
+                matrix.reset(); matrix.setTranslate(ox, oy)
+                canvas.save(); canvas.concat(matrix)
+                strokes.draw(canvas, stroke, canvas.matrix)
+                canvas.restore()
+            }
+        }
+    }
+
+    private fun drawPolyline(canvas: Canvas, pts: StrokePoints, ox: Float, oy: Float, s: BrushStyle, pxPerMm: Double) {
+        line.color = Brushes.argb(s)
+        line.strokeWidth = max(s.sizeMm * 0.8f, (0.8 / pxPerMm).toFloat())
+        if (pts.size == 1) { canvas.drawPoint(ox + pts.xs[0], oy + pts.ys[0], line); return }
+        // Skip points closer than about a pixel.
+        val minGap = (1.0 / pxPerMm).toFloat()
+        var px = pts.xs[0]; var py = pts.ys[0]
+        for (i in 1 until pts.size) {
+            val x = pts.xs[i]; val y = pts.ys[i]
+            if (i < pts.size - 1 && kotlin.math.abs(x - px) + kotlin.math.abs(y - py) < minGap) continue
+            canvas.drawLine(ox + px, oy + py, ox + x, oy + y, line)
+            px = x; py = y
+        }
+    }
+}

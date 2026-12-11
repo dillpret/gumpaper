@@ -5,7 +5,10 @@ plugins {
 android {
     namespace = "app.gumpaper.ink"
     compileSdk = 36
-    defaultConfig { minSdk = 29 }
+    defaultConfig {
+        minSdk = 29
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -25,4 +28,10 @@ dependencies {
 
 kotlin {
     compilerOptions { optIn.add("androidx.ink.brush.ExperimentalInkCustomBrushApi") }
+}
+
+dependencies {
+    androidTestImplementation(libs.androidx.test.ext)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.junit)
 }
