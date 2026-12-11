@@ -1,0 +1,137 @@
+package app.gumpaper.store
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.Bag
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Face
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.codeOf
+
+/**
+ * Typed reads and writes over one GumPaper database. Not thread-safe: on the tablet only the
+ * save thread writes (see [SaveQueue]); readers use their own connection.
+ */
+class Store(val db: Db) {
+
+    // Bags and books
+
+    fun insertBag(b: Bag) = db.exec("INSERT INTO bag(id, created_at) VALUES (?, ?)", b.id.toBytes(), b.createdAt)
+
+    fun bags(): List<Bag> = db.query("SELECT id, created_at FROM bag ORDER BY id") { Bag(Id.fromBytes(it.bytes(0)), it.long(1)) }
+
+    fun insertBook(b: Book) = db.exec(
+        "INSERT INTO book(id, bag_id, kind, text_source_id, created_at, trashed_at) VALUES (?, ?, ?, ?, ?, ?)",
+        b.id.toBytes(), b.bag.toBytes(), b.kind.code, b.textSource?.toBytes(), b.createdAt, b.trashedAt,
+    )
+
+    fun books(bag: Id): List<Book> = db.query(
+        "SELECT id, bag_id, kind, text_source_id, created_at, trashed_at FROM book WHERE bag_id = ? ORDER BY id", bag.toBytes(),
+    ) { Book(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<BookKind>(it.string(2)), it.bytesOrNull(3)?.let(Id::fromBytes), it.long(4), it.longOrNull(5)) }
+
+    // Surfaces
+
+    fun insertSurface(s: Surface) = db.exec(
+        """INSERT INTO surface(id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        s.id.toBytes(), s.book.toBytes(), s.kind.code, s.face.code, s.parent?.toBytes(), s.orderKey,
+        s.size?.width, s.size?.height, s.createdAt, s.modifiedAt,
+    )
+
+    fun surfaces(book: Id): List<Surface> = db.query(
+        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at
+           FROM surface WHERE book_id = ? ORDER BY order_key, id""", book.toBytes(),
+    ) {
+        val w = it.doubleOrNull(6); val h = it.doubleOrNull(7)
+        Surface(
+            Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<SurfaceKind>(it.string(2)), codeOf<Face>(it.string(3)),
+            it.bytesOrNull(4)?.let(Id::fromBytes), it.string(5), if (w != null && h != null) MmSize(w, h) else null, it.long(8), it.long(9),
+        )
+    }
+
+    private fun surfaceSeq(id: Id): Long =
+        db.queryOne("SELECT seq FROM surface WHERE id = ?", id.toBytes()) { it.long(0) } ?: error("no surface $id")
+
+    // Brush styles: immutable, stored once per distinct content.
+
+    /** Returns the id of the stored snapshot equal to [style], storing it with [newId] if new. */
+    fun internStyle(style: BrushStyle, newId: Id): Id {
+        val text = BrushStyleCodec.encode(style)
+        val hash = BrushStyleCodec.hash(text)
+        db.queryOne("SELECT id FROM brush_style WHERE hash = ?", hash) { Id.fromBytes(it.bytes(0)) }?.let { return it }
+        db.exec("INSERT INTO brush_style(id, hash, data) VALUES (?, ?, ?)", newId.toBytes(), hash, text)
+        return newId
+    }
+
+    fun style(id: Id): BrushStyle? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { BrushStyleCodec.decode(it.string(0)) }
+
+    // Marks and ink
+
+    fun insertMark(m: Mark) = db.exec(
+        "INSERT INTO mark(id, action_id, style_id, annotation_id, keepsake_id) VALUES (?, ?, ?, ?, ?)",
+        m.id.toBytes(), m.action.toBytes(), m.style.toBytes(), m.annotation?.toBytes(), m.keepsake?.toBytes(),
+    )
+
+    fun setMarkAnnotation(mark: Id, annotation: Id?) =
+        db.exec("UPDATE mark SET annotation_id = ? WHERE id = ?", annotation?.toBytes(), mark.toBytes())
+
+    fun deleteMark(mark: Id) = db.transaction {
+        db.query("SELECT id FROM ink_portion WHERE mark_id = ?", mark.toBytes()) { Id.fromBytes(it.bytes(0)) }.forEach(::deletePortion)
+        db.exec("DELETE FROM mark WHERE id = ?", mark.toBytes())
+    }
+
+    fun mark(id: Id): Mark? = db.queryOne(
+        "SELECT id, action_id, style_id, annotation_id, keepsake_id FROM mark WHERE id = ?", id.toBytes(),
+    ) { Mark(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), Id.fromBytes(it.bytes(2)), it.bytesOrNull(3)?.let(Id::fromBytes), it.bytesOrNull(4)?.let(Id::fromBytes)) }
+
+    fun insertPortion(p: InkPortion) = db.transaction {
+        val s = surfaceSeq(p.surface)
+        db.exec(
+            "INSERT INTO ink_portion(id, mark_id, surface_seq, origin_x, origin_y, points) VALUES (?, ?, ?, ?, ?, ?)",
+            p.id.toBytes(), p.mark.toBytes(), s, p.origin.x, p.origin.y, p.points,
+        )
+        val seq = db.queryOne("SELECT seq FROM ink_portion WHERE id = ?", p.id.toBytes()) { it.long(0) }!!
+        db.exec(
+            "INSERT INTO ink_portion_box(seq, min_s, max_s, min_x, max_x, min_y, max_y) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            seq, s, s, p.bounds.minX, p.bounds.maxX, p.bounds.minY, p.bounds.maxY,
+        )
+    }
+
+    fun deletePortion(id: Id) = db.transaction {
+        db.exec("DELETE FROM ink_portion_box WHERE seq = (SELECT seq FROM ink_portion WHERE id = ?)", id.toBytes())
+        db.exec("DELETE FROM ink_portion WHERE id = ?", id.toBytes())
+    }
+
+    /**
+     * Ink portions of [surface] whose bounds meet [region] (surface millimetres). The spatial
+     * index stores 32-bit floats, rounded outward, so results may include near misses but never
+     * miss a portion; callers clip precisely when drawing.
+     */
+    fun portionsIn(surface: Id, region: MmRect): List<InkPortion> {
+        val s = surfaceSeq(surface)
+        return db.query(
+            """SELECT p.id, p.mark_id, p.origin_x, p.origin_y, b.min_x, b.min_y, b.max_x, b.max_y, p.points
+               FROM ink_portion_box b JOIN ink_portion p ON p.seq = b.seq
+               WHERE b.min_s <= ? AND b.max_s >= ? AND b.min_x <= ? AND b.max_x >= ? AND b.min_y <= ? AND b.max_y >= ?
+               ORDER BY p.seq""",
+            s, s, region.maxX, region.minX, region.maxY, region.minY,
+        ) {
+            InkPortion(
+                Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), surface, MmPoint(it.double(2), it.double(3)),
+                MmRect(it.double(4), it.double(5), it.double(6), it.double(7)), it.bytes(8),
+            )
+        }
+    }
+
+    // Meta
+
+    fun meta(key: String): String? = db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) }
+    fun setMeta(key: String, value: String) = db.exec("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", key, value)
+}

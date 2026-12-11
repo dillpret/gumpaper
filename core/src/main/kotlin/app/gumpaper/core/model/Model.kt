@@ -1,0 +1,195 @@
+package app.gumpaper.core.model
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+
+/*
+ * The saved data model (spec Section 18, ENG-13, ADR 0019). Every enum is stored by its `code`,
+ * never by ordinal or name, so entries can be added and renamed safely. Codes never change.
+ */
+
+/** Something stored by a stable code. */
+interface Coded { val code: String }
+
+inline fun <reified E> codeOf(code: String): E where E : Enum<E>, E : Coded =
+    enumValues<E>().firstOrNull { it.code == code } ?: error("unknown ${E::class.simpleName} code '$code'")
+
+/** A bag is a separate world: it owns books, stationery, Keepsakes, quick slots, history and its wastebasket. */
+data class Bag(val id: Id, val createdAt: Long)
+
+enum class BookKind(override val code: String) : Coded {
+    BIBLE("bible"),
+    REFLOWABLE("reflow"),
+    PDF("pdf"),
+    NOTEBOOK("notebook"),
+    POSTER("poster"),
+    CARD_DECK("cards"),
+}
+
+/**
+ * A bound book. [textSource] is the imported text it was bound from (Bible, later Markdown,
+ * EPUB or PDF); notebooks have none. [trashedAt] is set while it is in the wastebasket.
+ */
+data class Book(
+    val id: Id,
+    val bag: Id,
+    val kind: BookKind,
+    val textSource: Id?,
+    val createdAt: Long,
+    val trashedAt: Long? = null,
+)
+
+enum class SurfaceKind(override val code: String) : Coded {
+    /** One bound scroll of text: a whole book, or one chapter when bound chapter-per-page. */
+    BOUND_SCROLL("scroll"),
+    /** A notebook page, a poster sheet or one PDF page bound on its own. */
+    PAGE("page"),
+    /** One annotation's writing area in the magic margin (ADR 0016). */
+    MARGIN_SECTION("margin-section"),
+    CARD("card"),
+    // Placed objects (Phase 2 and 3). Listed now so codes are reserved.
+    SCRIPTURE_CLIPPING("clipping"),
+    PHOTO("photo"),
+    STICKY_NOTE("sticky"),
+    STICKER("sticker"),
+    TAPE("tape"),
+}
+
+enum class Face(override val code: String) : Coded { FRONT("front"), BACK("back") }
+
+/**
+ * Anything that can own ink. [parent] is the surface or book it belongs to; [orderKey] orders
+ * siblings (pages, scrolls, cards) and is a sortable string so inserting never renumbers others.
+ * [size] is null for surfaces whose extent is derived (an infinite canvas, a margin section,
+ * whose height follows its content). Margin section positions are never stored (MARGIN-10).
+ */
+data class Surface(
+    val id: Id,
+    val book: Id,
+    val kind: SurfaceKind,
+    val face: Face = Face.FRONT,
+    val parent: Id? = null,
+    val orderKey: String,
+    val size: MmSize?,
+    val createdAt: Long,
+    val modifiedAt: Long,
+)
+
+enum class ToolType(override val code: String) : Coded {
+    PEN("pen"),
+    PENCIL("pencil"),
+    HIGHLIGHTER("highlighter"),
+    WAX("wax"),
+    ERASER("eraser"),
+    TAPE("tape"),
+    STICKY_NOTE("sticky"),
+    STICKER("sticker"),
+    RULER("ruler"),
+}
+
+enum class Finish(override val code: String) : Coded {
+    MATTE("matte"), GLOSSY("glossy"), METALLIC("metallic"), GLITTER("glitter"),
+}
+
+enum class Nib(override val code: String) : Coded {
+    ROUND("round"),
+    /** Pen calligraphy nib at a fixed angle. */
+    CHISEL("chisel"),
+    /** Highlighter: a thin horizontal rectangle that stays horizontal to the paper. */
+    RECTANGLE("rect"),
+}
+
+/**
+ * An immutable snapshot of how ink looks (ENG-04, TOOL-03). Strokes reference a snapshot, so
+ * editing a tool makes a new snapshot and old ink never changes. Equal snapshots are stored once.
+ * Phase 1 uses MATTE only (ENG-12).
+ */
+data class BrushStyle(
+    val tool: ToolType,
+    val argb: Int,
+    val sizeMm: Float,
+    val opacity: Float = 1f,
+    val nib: Nib = Nib.ROUND,
+    val nibAngleDeg: Float = 0f,
+    val pressureWidth: Boolean = false,
+    /** Pencil: how dark full pressure goes, 0 (H) to 1 (B). */
+    val hardness: Float = 0.5f,
+    /** Pencil and wax grain amount, 0..1. */
+    val grain: Float = 0f,
+    /** Wax: the hard saturation cap (ADR 0017), 0.7 by default. */
+    val saturationCap: Float = 0.7f,
+    val finish: Finish = Finish.MATTE,
+) {
+    init {
+        require(tool in INK_TOOLS) { "${tool.code} does not leave ink" }
+        require(sizeMm > 0) { "size must be positive" }
+        require(opacity in 0f..1f && hardness in 0f..1f && grain in 0f..1f && saturationCap in 0f..1f)
+        require(finish == Finish.MATTE || tool == ToolType.PEN) { "only pens take a finish (FINISH-01)" }
+    }
+
+    /** Highlighters and wax tint beneath printed text and ink (ADR 0017). */
+    val isTint get() = tool == ToolType.HIGHLIGHTER || tool == ToolType.WAX
+
+    companion object {
+        val INK_TOOLS = setOf(ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX)
+    }
+}
+
+/**
+ * A stationery item in a bag. [style] is its current look for new ink. [keepsake] is set once it
+ * has been made a Keepsake: it is then locked and is its own category (TAG-01, TOOL-06).
+ */
+data class Stationery(
+    val id: Id,
+    val bag: Id,
+    val tool: ToolType,
+    val style: Id?,
+    val keepsake: Id? = null,
+    val createdAt: Long,
+    val trashedAt: Long? = null,
+)
+
+/**
+ * One stroke, pen-down to pen-up (SAFE-03). Erasing splits its portions but keeps the mark, so
+ * note membership and Keepsake category survive. [action] groups the marks and edits of one
+ * undo step. Ordinary marks record no tool and no time (ENG-04).
+ */
+data class Mark(
+    val id: Id,
+    val action: Id,
+    val style: Id,
+    val annotation: Id? = null,
+    val keepsake: Id? = null,
+)
+
+/**
+ * The part of a mark on one surface (ADR 0006). [origin] is in surface millimetres; [points]
+ * is the StrokeCodec encoding relative to it. [bounds] is in surface millimetres, padded for the
+ * brush, and is what visible-region loading queries.
+ */
+class InkPortion(
+    val id: Id,
+    val mark: Id,
+    val surface: Id,
+    val origin: MmPoint,
+    val bounds: MmRect,
+    val points: ByteArray,
+)
+
+/**
+ * A note (Section 6): a deliberate group of marks on one bound scroll with exactly one margin
+ * section. [start] is the encoded TextLocator where its text starts, used to order sections
+ * (MARGIN-11); null until the first mark sets it.
+ */
+data class Annotation(
+    val id: Id,
+    val book: Id,
+    val scroll: Id,
+    val section: Id,
+    val start: String?,
+    val argb: Int,
+    val createdAt: Long,
+    val trashedAt: Long? = null,
+)
