@@ -1,7 +1,7 @@
 import java.util.Base64
 
 plugins {
-    alias(libs.plugins.android.application)
+    id("com.android.application")
 }
 
 // Release signing comes only from CI secrets (signing/README.md). Without them, no release APK
