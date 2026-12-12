@@ -98,7 +98,7 @@ object StrokeCodec {
     private fun q(mm: Float): Int = (mm / STEP_MM).roundToInt()
 }
 
-internal class ByteSink(capacity: Int) {
+class ByteSink(capacity: Int) {
     private var buf = ByteArray(maxOf(16, capacity))
     private var n = 0
 
@@ -119,7 +119,7 @@ internal class ByteSink(capacity: Int) {
     fun toByteArray(): ByteArray = buf.copyOf(n)
 }
 
-internal class ByteSource(private val buf: ByteArray) {
+class ByteSource(private val buf: ByteArray) {
     private var i = 0
     val atEnd get() = i == buf.size
 

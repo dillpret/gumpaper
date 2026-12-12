@@ -98,4 +98,24 @@ class StoreTest {
         assertTrue(s.portionsIn(scroll.id, MmRect(0.0, 0.0, 100.0, 100.0)).isEmpty())
         assertEquals(0L, s.db.queryOne("SELECT COUNT(*) FROM ink_portion_box") { it.long(0) })
     }
+
+    @Test fun bindingAndFrozenLayoutPersist() {
+        val s = open()
+        val (book, scroll) = bibleWithScroll(s)
+        val options = app.gumpaper.text.layout.BibleBinding(redLetters = true, bodyFamily = "literata")
+        s.putBinding(book.id, app.gumpaper.text.layout.BibleBindingJson.encode(options), t)
+        val (json, boundAt) = s.binding(book.id)!!
+        assertEquals(options, app.gumpaper.text.layout.BibleBindingJson.decode(json))
+        assertEquals(t, boundAt)
+        val layout = app.gumpaper.text.layout.FrozenLayout(
+            150.0, 300.0, mapOf("eb-garamond" to "x,y"),
+            listOf(app.gumpaper.text.layout.TextStyle(app.gumpaper.text.layout.FontRef("eb-garamond"), 3.5f, app.gumpaper.text.layout.ColorRole.BODY)),
+            listOf(app.gumpaper.text.layout.FrozenLayout.PlacedRun(22.0, 30.0, 10.0, 0, "Word", 1, 1, 0, 4)),
+            listOf(app.gumpaper.text.layout.FrozenLayout.PlacedLine(27.0, 30.0, 32.0, 0, 1)),
+            listOf(app.gumpaper.text.layout.FrozenLayout.VerseAnchor(1, 1, 0, 27.0)),
+            listOf(app.gumpaper.text.layout.FrozenLayout.ChapterAnchor(1, 18.0, 0)),
+        )
+        s.putLayout(scroll.id, layout)
+        assertTrue(layout.encode().contentEquals(s.layout(scroll.id)!!.encode()))
+    }
 }

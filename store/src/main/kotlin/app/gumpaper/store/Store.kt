@@ -14,6 +14,7 @@ import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.codeOf
+import app.gumpaper.text.layout.FrozenLayout
 
 /**
  * Typed reads and writes over one GumPaper database. Not thread-safe: on the tablet only the
@@ -131,6 +132,23 @@ class Store(val db: Db) {
     }
 
     // Meta
+
+    // ---- Binding and frozen layout (ENG-01) ----
+
+    fun putBinding(book: Id, options: String, boundAt: Long?) =
+        db.exec("INSERT OR REPLACE INTO binding(book_id, options, bound_at) VALUES (?, ?, ?)", book.toBytes(), options, boundAt)
+
+    /** Options JSON and bound time (null while a draft). */
+    fun binding(book: Id): Pair<String, Long?>? =
+        db.queryOne("SELECT options, bound_at FROM binding WHERE book_id = ?", book.toBytes()) { it.string(0) to it.longOrNull(1) }
+
+    fun putLayout(surface: Id, layout: FrozenLayout) =
+        db.exec("INSERT OR REPLACE INTO layout(surface_id, format, data) VALUES (?, ?, ?)", surface.toBytes(), FrozenLayout.FORMAT.toLong(), layout.encode())
+
+    fun layout(surface: Id): FrozenLayout? = db.queryOne("SELECT format, data FROM layout WHERE surface_id = ?", surface.toBytes()) {
+        check(it.long(0) == FrozenLayout.FORMAT.toLong()) { "layout format ${it.long(0)} is newer than this app" }
+        FrozenLayout.decode(it.bytes(1))
+    }
 
     fun meta(key: String): String? = db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) }
     fun setMeta(key: String, value: String) = db.exec("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", key, value)
