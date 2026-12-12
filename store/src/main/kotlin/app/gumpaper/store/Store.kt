@@ -40,20 +40,21 @@ class Store(val db: Db) {
     // Surfaces
 
     fun insertSurface(s: Surface) = db.exec(
-        """INSERT INTO surface(id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO surface(id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         s.id.toBytes(), s.book.toBytes(), s.kind.code, s.face.code, s.parent?.toBytes(), s.orderKey,
-        s.size?.width, s.size?.height, s.createdAt, s.modifiedAt,
+        s.size?.width, s.size?.height, s.createdAt, s.modifiedAt, s.division,
     )
 
     fun surfaces(book: Id): List<Surface> = db.query(
-        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at
+        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division
            FROM surface WHERE book_id = ? ORDER BY order_key, id""", book.toBytes(),
     ) {
         val w = it.doubleOrNull(6); val h = it.doubleOrNull(7)
         Surface(
             Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<SurfaceKind>(it.string(2)), codeOf<Face>(it.string(3)),
             it.bytesOrNull(4)?.let(Id::fromBytes), it.string(5), if (w != null && h != null) MmSize(w, h) else null, it.long(8), it.long(9),
+            it.stringOrNull(10),
         )
     }
 
@@ -128,6 +129,24 @@ class Store(val db: Db) {
                 Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), surface, MmPoint(it.double(2), it.double(3)),
                 MmRect(it.double(4), it.double(5), it.double(6), it.double(7)), it.bytes(8),
             )
+        }
+    }
+
+    /** Like [portionsIn], with each portion's brush style id (for drawing). */
+    fun inkIn(surface: Id, region: MmRect): List<Pair<InkPortion, Id>> {
+        // A surface not saved yet has no saved ink.
+        val s = db.queryOne("SELECT seq FROM surface WHERE id = ?", surface.toBytes()) { it.long(0) } ?: return emptyList()
+        return db.query(
+            """SELECT p.id, p.mark_id, p.origin_x, p.origin_y, b.min_x, b.min_y, b.max_x, b.max_y, p.points, m.style_id
+               FROM ink_portion_box b JOIN ink_portion p ON p.seq = b.seq JOIN mark m ON m.id = p.mark_id
+               WHERE b.min_s <= ? AND b.max_s >= ? AND b.min_x <= ? AND b.max_x >= ? AND b.min_y <= ? AND b.max_y >= ?
+               ORDER BY p.seq""",
+            s, s, region.maxX, region.minX, region.maxY, region.minY,
+        ) {
+            InkPortion(
+                Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), surface, MmPoint(it.double(2), it.double(3)),
+                MmRect(it.double(4), it.double(5), it.double(6), it.double(7)), it.bytes(8),
+            ) to Id.fromBytes(it.bytes(9))
         }
     }
 

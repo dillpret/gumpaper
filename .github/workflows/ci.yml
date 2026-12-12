@@ -30,7 +30,9 @@ jobs:
   # mean nothing; only behaviour and pixels are checked here (ADR 0013).
   emulator-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -42,7 +44,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build test APKs
-        run: ./gradlew :ink:assembleDebugAndroidTest
+        run: ./gradlew :ink:assembleDebugAndroidTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Instrumented tests on a tablet emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -52,12 +54,40 @@ jobs:
           profile: pixel_tablet
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: ./gradlew :ink:connectedDebugAndroidTest
+          script: |
+            adb logcat -c || true
+            ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || echo app >> test-failed
+            mkdir -p emu-out
+            adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ || true
+            adb logcat -d -s GumPaperTest:I GumPaper:* AndroidRuntime:E TestRunner:* > emu-out/logcat.txt || true
+            cp -r ink/build/outputs/androidTest-results/connected emu-out/ink-results || true
+            cp -r app/build/outputs/androidTest-results/connected emu-out/app-results || true
+            test ! -f test-failed
+      - name: Show failures
+        if: always()
+        run: |
+          grep -h -A25 "<failure" -r emu-out/ink-results emu-out/app-results | head -200 || true
+          grep -h "GumPaperTest\|AndroidRuntime" emu-out/logcat.txt | head -100 || true
+      - name: Publish screenshots to the ci-results branch
+        if: always()
+        run: |
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          rm -rf /tmp/pub && mkdir -p /tmp/pub && cp -r emu-out /tmp/pub/ || true
+          git switch --orphan ci-results-new
+          git rm -rf --quiet . || true
+          rm -rf ./* || true
+          cp -r /tmp/pub/emu-out results || mkdir -p results
+          echo "${{ github.sha }} ${{ github.head_ref || github.ref_name }}" > results/commit.txt
+          git add results && git commit -qm "Emulator results for ${{ github.sha }}" && git push -f origin ci-results-new:ci-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: emulator-test-reports
-          path: ink/build/reports/androidTests/
+          path: |
+            emu-out/
+            ink/build/reports/androidTests/
+            app/build/reports/androidTests/
 
   android:
     runs-on: ubuntu-latest

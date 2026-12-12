@@ -369,6 +369,7 @@ class BibleTypesetter(
             dropLines = 0
         }
         y += b.bottomMm
-        return FrozenLayout(b.pageWidthMm, y, fontHashes, styles.toList(), runs.toList(), lines.toList(), verses.toList(), chapterAnchors.toList())
+        // Hand back the stored form, so a fresh layout and a reloaded one are the same to the micrometre.
+        return FrozenLayout.decode(FrozenLayout(b.pageWidthMm, y, fontHashes, styles.toList(), runs.toList(), lines.toList(), verses.toList(), chapterAnchors.toList()).encode())
     }
 }

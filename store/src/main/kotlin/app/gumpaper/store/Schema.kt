@@ -13,6 +13,7 @@ object Schema {
     val migrations = listOf(
         Migration(1, "Phase 1 foundation") { db -> V1.forEach { db.exec(it) } },
         Migration(2, "Undo and redo history") { db -> V2.forEach { db.exec(it) } },
+        Migration(3, "Bound scrolls name their text division") { db -> V3.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -90,5 +91,10 @@ object Schema {
         """CREATE TABLE history(
             workspace_id BLOB NOT NULL, seq INTEGER NOT NULL, done INTEGER NOT NULL, data BLOB NOT NULL,
             created_at INTEGER NOT NULL, PRIMARY KEY(workspace_id, seq))""",
+    )
+
+    private val V3 = listOf(
+        // A bound scroll's text division (e.g. "bible:PSA", or "bible:PSA/23" when bound by chapter).
+        """ALTER TABLE surface ADD COLUMN division TEXT""",
     )
 }

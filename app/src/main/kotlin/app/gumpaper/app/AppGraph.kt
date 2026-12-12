@@ -1,0 +1,64 @@
+package app.gumpaper.app
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Handler
+import android.os.HandlerThread
+import app.gumpaper.app.data.AndroidDb
+import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.ink.Strokes
+import app.gumpaper.ink.text.AndroidFonts
+import app.gumpaper.store.SaveQueue
+import app.gumpaper.store.Schema
+import app.gumpaper.store.Store
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+
+/**
+ * The app's long-lived parts, created once per process. One write connection used only on the
+ * save thread (and for start-up migration before that thread does anything), one read
+ * connection for tiles and screens (WAL lets them overlap).
+ */
+class AppGraph(context: Context) {
+    private val app = context.applicationContext
+    val dbFile = File(app.filesDir, "gumpaper.db")
+
+    val writer: Store = Store(AndroidDb(dbFile).also { db ->
+        Schema.migrator.migrate(db) { from ->
+            // Safety snapshot before upgrading (ADR 0009): no spaces, timestamped (EXPORT-02).
+            val stamp = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
+            File(File(app.filesDir, "snapshots").apply { mkdirs() }, "gumpaper-before-v$from-$stamp.db").path
+        }
+    })
+    val reader: Store = Store(AndroidDb(dbFile))
+
+    private val saveThread = HandlerThread("gumpaper-save").apply { start() }
+    val saveHandler = Handler(saveThread.looper)
+    val saves = SaveQueue(writer, { delayMs, task -> saveHandler.postDelayed(task, delayMs) })
+
+    /** One byte budget for every cache (PERF-13): a quarter of the app's heap allowance. */
+    val budget = CacheBudget(
+        (app.getSystemService(ActivityManager::class.java).largeMemoryClass.toLong() shl 20) / 4,
+    )
+    val meshes = Strokes.MeshCache(budget)
+    val fonts = AndroidFonts(app.assets)
+
+    /** Runs [block] on the save thread and waits for its result (only for short, rare writes). */
+    fun <T> onSaveThread(block: (Store) -> T): T {
+        var result: Result<T>? = null
+        val done = CountDownLatch(1)
+        saveHandler.post { result = runCatching { block(writer) }; done.countDown() }
+        done.await()
+        return result!!.getOrThrow()
+    }
+
+    companion object {
+        @Volatile private var instance: AppGraph? = null
+        fun get(context: Context): AppGraph = instance ?: synchronized(this) {
+            instance ?: AppGraph(context).also { instance = it }
+        }
+    }
+}

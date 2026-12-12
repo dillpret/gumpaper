@@ -5,8 +5,11 @@ fun interface Scheduler {
     fun schedule(delayMs: Long, task: () -> Unit)
 }
 
-/** One durable change, applied inside a save transaction. */
-class PendingWrite(val describe: String, val apply: (Store) -> Unit)
+/**
+ * One durable change, applied inside a save transaction. [committed] runs on the save thread
+ * once the transaction holding it has committed.
+ */
+class PendingWrite(val describe: String, val committed: () -> Unit = {}, val apply: (Store) -> Unit)
 
 /** What the UI may show (SAVE-05): nothing while saving normally; a notice only when delayed or failing. */
 sealed interface SaveStatus {
@@ -78,6 +81,7 @@ class SaveQueue(
             }
             return
         }
+        batch.forEach { it.committed() }
         synchronized(lock) {
             failures = 0
             repeat(batch.size) { pending.removeAt(0) }

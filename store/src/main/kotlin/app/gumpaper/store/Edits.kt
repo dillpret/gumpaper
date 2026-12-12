@@ -40,12 +40,12 @@ object Edits {
     )
 
     /** The write for a new user action: the edit itself plus its history entry, in one batch. */
-    fun recordWrite(edit: Edit, change: History.Change, now: Long) = PendingWrite("edit ${edit.action}") { s ->
+    fun recordWrite(edit: Edit, change: History.Change, now: Long, committed: () -> Unit = {}) = PendingWrite("edit ${edit.action}", committed) { s ->
         apply(s, edit); record(s, change, edit.workspace, now)
     }
 
     /** The write for an undo or redo: the edit to apply plus the history flip. */
-    fun stepWrite(applied: Edit, change: History.Change.Flipped, now: Long) = PendingWrite("history ${change.seq}") { s ->
+    fun stepWrite(applied: Edit, change: History.Change.Flipped, now: Long, committed: () -> Unit = {}) = PendingWrite("history ${change.seq}", committed) { s ->
         apply(s, applied); record(s, change, applied.workspace, now)
     }
 }
