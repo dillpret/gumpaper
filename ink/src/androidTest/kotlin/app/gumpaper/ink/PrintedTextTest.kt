@@ -70,12 +70,11 @@ class PrintedTextTest {
         assertTrue("text drawn: $dark", dark > 2000)
         assertEquals("nothing past the column", 0, outside)
         assertTrue("words of Christ in red: $red", red > 200)
-        // Every word was measured by the same fonts, so none needed fitting.
-        val p = Paint()
+        // Every word was measured by the same fonts the same way, so none needs fitting.
+        val m = PaintMeasurer(fonts)
         for (r in l.runs.filter { !l.styles[it.style].smallCaps && it.text.isNotEmpty() }) {
             val st = l.styles[r.style]
-            val w = fonts.paint(st.font, st.sizeMm).measureText(r.text)
-            assertEquals(r.text, r.width, w.toDouble(), 0.01)
+            assertEquals(r.text, r.width, m.advance(r.text, st.font, st.sizeMm), 0.002)
         }
         assertTrue(l.runs.any { l.styles[it.style].role == ColorRole.CHAPTER_NUMBER })
     }

@@ -50,5 +50,8 @@ class PaintMeasurer(private val fonts: AndroidFonts) : TextMeasurer {
         return -bounds.top.toDouble() * sizeMm / REF_SIZE
     }
 
-    private companion object { const val REF_SIZE = 200f }
+    companion object {
+        /** Reference text size: measuring and drawing happen at this size, then scale. */
+        const val REF_SIZE = 200f
+    }
 }

@@ -97,6 +97,7 @@ class StoreTest {
         assertNull(s.mark(p.mark))
         assertTrue(s.portionsIn(scroll.id, MmRect(0.0, 0.0, 100.0, 100.0)).isEmpty())
         assertEquals(0L, s.db.queryOne("SELECT COUNT(*) FROM ink_portion_box") { it.long(0) })
+        assertEquals(0L, s.db.queryOne("SELECT COUNT(*) FROM ink_portion_band") { it.long(0) })
     }
 
     @Test fun bindingAndFrozenLayoutPersist() {
@@ -117,5 +118,18 @@ class StoreTest {
         )
         s.putLayout(scroll.id, layout)
         assertTrue(layout.encode().contentEquals(s.layout(scroll.id)!!.encode()))
+    }
+
+    @Test fun tallPortionIsFoundFromAnyBandItCrosses() {
+        val s = open()
+        val (_, scroll) = bibleWithScroll(s)
+        val style = s.internStyle(BrushStyle(ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
+        val mark = Mark(Id.new(), Id.new(), style).also(s::insertMark)
+        val pts = StrokePoints(floatArrayOf(0f, 0f), floatArrayOf(0f, 200f), null, null)
+        val p = InkPortion(Id.new(), mark.id, scroll.id, MmPoint(10.0, 5.0), pts.bounds().offset(10.0, 5.0).outset(0.5), StrokeCodec.encode(pts))
+        s.insertPortion(p)
+        assertEquals(listOf(p.id), s.portionsIn(scroll.id, MmRect(0.0, 100.0, 50.0, 101.0)).map { it.id })
+        assertEquals(emptyList(), s.portionsIn(scroll.id, MmRect(0.0, 300.0, 50.0, 400.0)).map { it.id })
+        assertEquals(emptyList(), s.portionsIn(scroll.id, MmRect(30.0, 100.0, 50.0, 101.0)).map { it.id })
     }
 }

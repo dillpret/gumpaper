@@ -81,9 +81,16 @@ object Schema {
         """CREATE INDEX ink_portion_mark ON ink_portion(mark_id)""",
         """CREATE INDEX ink_portion_surface ON ink_portion(surface_seq)""",
 
-        // Spatial index of portion bounds. The surface is a third dimension (min = max = seq), so
-        // one query finds the portions of one surface in one region (load what is on screen).
-        """CREATE VIRTUAL TABLE ink_portion_box USING rtree(seq, min_s, max_s, min_x, max_x, min_y, max_y)""",
+        // Spatial index of portion bounds (ADR 0024). Android's built-in SQLite has no R*Tree, so
+        // each portion is listed in every horizontal band of its surface it meets (bands are
+        // Store.BAND_MM tall); a query reads the bands of the visible region, then checks bounds.
+        """CREATE TABLE ink_portion_box(
+            seq INTEGER PRIMARY KEY REFERENCES ink_portion(seq), surface_seq INTEGER NOT NULL,
+            min_x REAL NOT NULL, max_x REAL NOT NULL, min_y REAL NOT NULL, max_y REAL NOT NULL)""",
+        """CREATE TABLE ink_portion_band(
+            surface_seq INTEGER NOT NULL, band INTEGER NOT NULL, seq INTEGER NOT NULL,
+            PRIMARY KEY(surface_seq, band, seq)) WITHOUT ROWID""",
+        """CREATE INDEX ink_portion_band_seq ON ink_portion_band(seq)""",
     )
 
     private val V2 = listOf(

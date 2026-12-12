@@ -29,14 +29,16 @@ data class TextColours(
  * (ENG-01). Safe to use from several tile threads at once.
  */
 class PrintedText(private val layout: FrozenLayout, private val fonts: AndroidFonts, private val colours: TextColours) {
-    private val paints = ThreadLocal.withInitial { HashMap<Long, Paint>() }
+    private val paints = ThreadLocal.withInitial { HashMap<Int, Paint>() }
 
-    private fun paint(style: Int, scale: Float): Paint {
-        val key = (style.toLong() shl 32) or scale.toRawBits().toLong().and(0xFFFF_FFFFL)
-        return paints.get()!!.getOrPut(key) {
-            val st = layout.styles[style]
-            fonts.paint(st.font, st.sizeMm * scale).apply { color = colours.of(st.role) }
-        }
+    /**
+     * Text is drawn at one large reference size and scaled down by the canvas, so glyph advances
+     * are exactly proportional to size, as they were when the book was typeset ([PaintMeasurer]
+     * measures the same way). Small text sizes would otherwise round advances.
+     */
+    private fun paint(style: Int): Paint = paints.get()!!.getOrPut(style) {
+        val st = layout.styles[style]
+        fonts.paint(st.font, PaintMeasurer.REF_SIZE).apply { color = colours.of(st.role) }
     }
 
     fun draw(canvas: Canvas, local: MmRect) {
@@ -52,25 +54,21 @@ class PrintedText(private val layout: FrozenLayout, private val fonts: AndroidFo
 
     private fun drawRun(canvas: Canvas, r: FrozenLayout.PlacedRun) {
         val st = layout.styles[r.style]
-        if (!st.smallCaps) {
-            val p = paint(r.style, 1f)
-            val measured = p.measureText(r.text)
-            p.textScaleX = fit(measured, r.width)
-            canvas.drawText(r.text, r.x.toFloat(), r.baseline.toFloat(), p)
-            return
-        }
-        val segs = SmallCaps.segments(r.text)
-        var total = 0f
-        for (s in segs) total += paint(r.style, s.scale).apply { textScaleX = 1f }.measureText(s.text)
-        val fx = fit(total, r.width)
+        val p = paint(r.style)
+        val segs = if (st.smallCaps) SmallCaps.segments(r.text) else listOf(SmallCaps.Segment(r.text, 1f))
+        // Width of the run at its frozen size, as this device measures it.
+        var measured = 0f
+        for (sg in segs) measured += p.measureText(sg.text) * st.sizeMm * sg.scale / PaintMeasurer.REF_SIZE
+        val fx = fit(measured, r.width)
         var x = r.x.toFloat()
-        for (s in segs) {
-            val p = paint(r.style, s.scale)
-            p.textScaleX = 1f
-            val w = p.measureText(s.text) * fx
-            p.textScaleX = fx
-            canvas.drawText(s.text, x, r.baseline.toFloat(), p)
-            x += w
+        for (sg in segs) {
+            val k = st.sizeMm * sg.scale / PaintMeasurer.REF_SIZE
+            canvas.save()
+            canvas.translate(x, r.baseline.toFloat())
+            canvas.scale(k * fx, k)
+            canvas.drawText(sg.text, 0f, 0f, p)
+            canvas.restore()
+            x += p.measureText(sg.text) * k * fx
         }
     }
 
