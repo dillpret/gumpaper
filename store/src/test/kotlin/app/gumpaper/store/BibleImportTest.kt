@@ -43,4 +43,25 @@ class BibleImportTest {
         val ps23 = BibleImport.chapterItems(s, id, "PSA", 23)!!
         assertTrue("\"kind\":\"superscription\"" in ps23 && "\"sc\":1" in ps23)
     }
+
+    private object HalfEm : app.gumpaper.text.layout.TextMeasurer {
+        override fun advance(text: String, font: app.gumpaper.text.layout.FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
+    }
+
+    @Test fun bindsABibleOfOneScrollPerBook() {
+        val s = store()
+        val source = BibleImport.import(s, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), 5)
+        val bag = BibleShelf.firstBag(s, Id::new, 5)
+        assertEquals(bag, BibleShelf.firstBag(s, Id::new, 6))
+        val steps = ArrayList<Int>()
+        val book = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(redLetters = true), HalfEm, 7, Id::new) { d, _ -> steps += d }
+        assertEquals(listOf(1, 2), steps)
+        assertEquals(listOf(book), BibleShelf.bibles(s, bag.id))
+        val scrolls = BibleShelf.scrolls(s, book)
+        assertEquals(listOf("GEN" to "Genesis", "EXO" to "Exodus"), scrolls.map { it.bookId to it.name })
+        val layout = BibleShelf.layout(s, scrolls[0].surface)!!
+        assertEquals(listOf(1, 2), layout.chapters.map { it.chapter })
+        assertEquals(layout.heightMm, scrolls[0].surface.size!!.height)
+        assertTrue(BibleShelf.binding(s, book.id)!!.redLetters)
+    }
 }

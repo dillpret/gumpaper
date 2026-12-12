@@ -75,6 +75,8 @@ data class Surface(
     val size: MmSize?,
     val createdAt: Long,
     val modifiedAt: Long,
+    /** For a bound scroll or page: the text division it holds, encoded (e.g. "bible:PSA"). */
+    val division: String? = null,
 )
 
 enum class ToolType(override val code: String) : Coded {

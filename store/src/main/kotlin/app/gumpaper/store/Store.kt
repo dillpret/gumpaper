@@ -14,6 +14,7 @@ import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.codeOf
+import app.gumpaper.text.layout.FrozenLayout
 
 /**
  * Typed reads and writes over one GumPaper database. Not thread-safe: on the tablet only the
@@ -39,20 +40,21 @@ class Store(val db: Db) {
     // Surfaces
 
     fun insertSurface(s: Surface) = db.exec(
-        """INSERT INTO surface(id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO surface(id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         s.id.toBytes(), s.book.toBytes(), s.kind.code, s.face.code, s.parent?.toBytes(), s.orderKey,
-        s.size?.width, s.size?.height, s.createdAt, s.modifiedAt,
+        s.size?.width, s.size?.height, s.createdAt, s.modifiedAt, s.division,
     )
 
     fun surfaces(book: Id): List<Surface> = db.query(
-        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at
+        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division
            FROM surface WHERE book_id = ? ORDER BY order_key, id""", book.toBytes(),
     ) {
         val w = it.doubleOrNull(6); val h = it.doubleOrNull(7)
         Surface(
             Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<SurfaceKind>(it.string(2)), codeOf<Face>(it.string(3)),
             it.bytesOrNull(4)?.let(Id::fromBytes), it.string(5), if (w != null && h != null) MmSize(w, h) else null, it.long(8), it.long(9),
+            it.stringOrNull(10),
         )
     }
 
@@ -99,39 +101,72 @@ class Store(val db: Db) {
         )
         val seq = db.queryOne("SELECT seq FROM ink_portion WHERE id = ?", p.id.toBytes()) { it.long(0) }!!
         db.exec(
-            "INSERT INTO ink_portion_box(seq, min_s, max_s, min_x, max_x, min_y, max_y) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            seq, s, s, p.bounds.minX, p.bounds.maxX, p.bounds.minY, p.bounds.maxY,
+            "INSERT INTO ink_portion_box(seq, surface_seq, min_x, max_x, min_y, max_y) VALUES (?, ?, ?, ?, ?, ?)",
+            seq, s, p.bounds.minX, p.bounds.maxX, p.bounds.minY, p.bounds.maxY,
         )
+        for (band in bands(p.bounds.minY, p.bounds.maxY)) db.exec("INSERT INTO ink_portion_band(surface_seq, band, seq) VALUES (?, ?, ?)", s, band, seq)
     }
 
     fun deletePortion(id: Id) = db.transaction {
-        db.exec("DELETE FROM ink_portion_box WHERE seq = (SELECT seq FROM ink_portion WHERE id = ?)", id.toBytes())
-        db.exec("DELETE FROM ink_portion WHERE id = ?", id.toBytes())
+        val seq = db.queryOne("SELECT seq FROM ink_portion WHERE id = ?", id.toBytes()) { it.long(0) } ?: return@transaction
+        db.exec("DELETE FROM ink_portion_band WHERE seq = ?", seq)
+        db.exec("DELETE FROM ink_portion_box WHERE seq = ?", seq)
+        db.exec("DELETE FROM ink_portion WHERE seq = ?", seq)
     }
 
     /**
-     * Ink portions of [surface] whose bounds meet [region] (surface millimetres). The spatial
-     * index stores 32-bit floats, rounded outward, so results may include near misses but never
-     * miss a portion; callers clip precisely when drawing.
+     * Ink portions of [surface] whose bounds meet [region] (surface millimetres), oldest first.
+     * Callers clip precisely when drawing.
      */
-    fun portionsIn(surface: Id, region: MmRect): List<InkPortion> {
-        val s = surfaceSeq(surface)
+    fun portionsIn(surface: Id, region: MmRect): List<InkPortion> = inkIn(surface, region).map { it.first }
+
+    /** Portions of [surface] meeting [region] with each portion's brush style id (for drawing). */
+    fun inkIn(surface: Id, region: MmRect): List<Pair<InkPortion, Id>> {
+        // A surface not saved yet has no saved ink.
+        val s = db.queryOne("SELECT seq FROM surface WHERE id = ?", surface.toBytes()) { it.long(0) } ?: return emptyList()
+        val (b0, b1) = bandOf(region.minY) to bandOf(region.maxY)
         return db.query(
-            """SELECT p.id, p.mark_id, p.origin_x, p.origin_y, b.min_x, b.min_y, b.max_x, b.max_y, p.points
-               FROM ink_portion_box b JOIN ink_portion p ON p.seq = b.seq
-               WHERE b.min_s <= ? AND b.max_s >= ? AND b.min_x <= ? AND b.max_x >= ? AND b.min_y <= ? AND b.max_y >= ?
+            """SELECT p.id, p.mark_id, p.origin_x, p.origin_y, b.min_x, b.min_y, b.max_x, b.max_y, p.points, m.style_id
+               FROM ink_portion_box b JOIN ink_portion p ON p.seq = b.seq JOIN mark m ON m.id = p.mark_id
+               WHERE b.seq IN (SELECT seq FROM ink_portion_band WHERE surface_seq = ? AND band BETWEEN ? AND ?)
+                 AND b.min_x <= ? AND b.max_x >= ? AND b.min_y <= ? AND b.max_y >= ?
                ORDER BY p.seq""",
-            s, s, region.maxX, region.minX, region.maxY, region.minY,
+            s, b0, b1, region.maxX, region.minX, region.maxY, region.minY,
         ) {
             InkPortion(
                 Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), surface, MmPoint(it.double(2), it.double(3)),
                 MmRect(it.double(4), it.double(5), it.double(6), it.double(7)), it.bytes(8),
-            )
+            ) to Id.fromBytes(it.bytes(9))
         }
     }
 
+    private fun bandOf(y: Double): Long = Math.floorDiv(Math.floor(y).toLong(), BAND_MM.toLong())
+    private fun bands(minY: Double, maxY: Double): LongRange = bandOf(minY)..bandOf(maxY)
+
     // Meta
+
+    // ---- Binding and frozen layout (ENG-01) ----
+
+    fun putBinding(book: Id, options: String, boundAt: Long?) =
+        db.exec("INSERT OR REPLACE INTO binding(book_id, options, bound_at) VALUES (?, ?, ?)", book.toBytes(), options, boundAt)
+
+    /** Options JSON and bound time (null while a draft). */
+    fun binding(book: Id): Pair<String, Long?>? =
+        db.queryOne("SELECT options, bound_at FROM binding WHERE book_id = ?", book.toBytes()) { it.string(0) to it.longOrNull(1) }
+
+    fun putLayout(surface: Id, layout: FrozenLayout) =
+        db.exec("INSERT OR REPLACE INTO layout(surface_id, format, data) VALUES (?, ?, ?)", surface.toBytes(), FrozenLayout.FORMAT.toLong(), layout.encode())
+
+    fun layout(surface: Id): FrozenLayout? = db.queryOne("SELECT format, data FROM layout WHERE surface_id = ?", surface.toBytes()) {
+        check(it.long(0) == FrozenLayout.FORMAT.toLong()) { "layout format ${it.long(0)} is newer than this app" }
+        FrozenLayout.decode(it.bytes(1))
+    }
 
     fun meta(key: String): String? = db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) }
     fun setMeta(key: String, value: String) = db.exec("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", key, value)
+
+    companion object {
+        /** Height of a spatial-index band (ADR 0024). */
+        const val BAND_MM = 32
+    }
 }

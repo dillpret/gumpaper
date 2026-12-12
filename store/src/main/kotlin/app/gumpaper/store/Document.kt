@@ -1,0 +1,121 @@
+package app.gumpaper.store
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.History
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.InkPortion
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * The live document: what is saved plus what is not saved yet (ADR 0021). Every user action is
+ * an [Edit]; [perform] shows it at once (readers see it through [inkIn]) and queues it with its
+ * undo entry as one save. Until a save commits, its effect lives in an in-memory overlay, so tile
+ * threads never wait for the disk and never see half an action.
+ *
+ * [perform], [undo] and [redo] are called from one thread (the UI thread); [inkIn] from any.
+ * [reader] must be its own database connection (WAL lets it read while the save thread writes).
+ */
+class Document(
+    private val reader: Store,
+    private val queue: SaveQueue,
+    val history: History,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    /** A portion to draw and the id of its brush style. */
+    class Ink(val portion: InkPortion, val style: Id)
+
+    /** Called with each changed surface region, so tiles there can be redrawn. */
+    fun interface Listener { fun changed(surface: Id, region: MmRect) }
+
+    private class Entry(val ink: Ink?, val version: Long)
+
+    private val lock = Any()
+    /** Portion id -> its unsaved state: present ([Entry.ink] set) or removed (null). */
+    private val overlay = HashMap<Id, Entry>()
+    /** Mark id -> style id, for portions whose mark is not on disk yet. */
+    private val markStyles = HashMap<Id, Id>()
+    private var version = 0L
+    private val listeners = CopyOnWriteArrayList<Listener>()
+
+    fun addListener(l: Listener) { listeners += l }
+    fun removeListener(l: Listener) { listeners -= l }
+
+    /** Records and shows a new action. */
+    fun perform(edit: Edit) {
+        val change = history.record(edit)
+        val stamp = show(edit)
+        queue.submit(Edits.recordWrite(edit, change, clock()) { settle(stamp) })
+    }
+
+    /** Undoes the newest done action; false when there is none. */
+    fun undo(): Boolean = step(history.undo())
+
+    fun redo(): Boolean = step(history.redo())
+
+    private fun step(r: Pair<Edit, History.Change.Flipped>?): Boolean {
+        val (edit, change) = r ?: return false
+        val stamp = show(edit)
+        queue.submit(Edits.stepWrite(edit, change, clock()) { settle(stamp) })
+        return true
+    }
+
+    /** Ink of [surface] meeting [region]: saved portions with unsaved changes applied, oldest first. */
+    fun inkIn(surface: Id, region: MmRect): List<Ink> {
+        // Read the overlay before and after the database: an entry settled in between was
+        // committed, so the database read (which began later) already has it.
+        val before = snapshot(surface, region)
+        val saved = reader.inkIn(surface, region)
+        val after = snapshot(surface, region)
+        val changes = before + after.filterKeys { it !in before }
+        val out = ArrayList<Ink>(saved.size + changes.size)
+        val seen = HashSet<Id>()
+        for ((p, style) in saved) {
+            seen += p.id
+            val e = changes[p.id]
+            if (e == null) out += Ink(p, style) else if (e.ink != null) out += e.ink
+        }
+        for ((id, e) in changes) if (id !in seen && e.ink != null) out += e.ink
+        return out
+    }
+
+    private fun snapshot(surface: Id, region: MmRect): Map<Id, Entry> = synchronized(lock) {
+        overlay.filterValues { e -> e.ink == null || (e.ink.portion.surface == surface && e.ink.portion.bounds.intersects(region)) }
+            .let { LinkedHashMap(it) }
+    }
+
+    /** Applies [edit] to the overlay; returns the version stamped on what it touched. */
+    private fun show(edit: Edit): Long {
+        val touched = ArrayList<InkPortion>()
+        val stamp = synchronized(lock) {
+            val v = ++version
+            for (op in edit.ops) when (op) {
+                is Op.AddMark -> {
+                    markStyles[op.mark.id] = op.mark.style
+                    op.portions.forEach { overlay[it.id] = Entry(Ink(it, op.mark.style), v); touched += it }
+                }
+                is Op.RemoveMark -> op.portions.forEach { overlay[it.id] = Entry(null, v); touched += it }
+                is Op.ReplacePortions -> {
+                    op.removed.forEach { overlay[it.id] = Entry(null, v); touched += it }
+                    op.added.forEach { overlay[it.id] = Entry(Ink(it, styleOf(it.mark)), v); touched += it }
+                }
+                is Op.SetMarkAnnotation -> {}
+            }
+            v
+        }
+        for (p in touched) listeners.forEach { it.changed(p.surface, p.bounds) }
+        return stamp
+    }
+
+    private fun styleOf(mark: Id): Id = markStyles[mark] ?: reader.mark(mark)?.style?.also { markStyles[mark] = it }
+        ?: error("mark $mark has no style")
+
+    /** A save holding everything up to [stamp] committed: drop overlay entries it covered. */
+    private fun settle(stamp: Long) = synchronized(lock) {
+        overlay.values.removeIf { it.version <= stamp }
+    }
+
+    /** Unsaved overlay entries (for tests and the save indicator). */
+    val unsavedPortions: Int get() = synchronized(lock) { overlay.size }
+}

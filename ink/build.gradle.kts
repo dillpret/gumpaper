@@ -18,6 +18,7 @@ android {
 
 dependencies {
     api(project(":core"))
+    api(project(":text"))
     api(libs.ink.authoring)
     api(libs.ink.brush)
     api(libs.ink.geometry)

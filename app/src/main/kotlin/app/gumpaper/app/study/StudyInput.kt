@@ -1,0 +1,244 @@
+package app.gumpaper.app.study
+
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import androidx.ink.authoring.InProgressStrokeId
+import androidx.ink.authoring.InProgressStrokesFinishedListener
+import androidx.ink.authoring.InProgressStrokesView
+import androidx.ink.strokes.Stroke
+import androidx.input.motionprediction.MotionEventPredictor
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.ink.EraseSession
+import app.gumpaper.core.ink.Placement2D
+import app.gumpaper.core.ink.Region
+import app.gumpaper.core.ink.StrokeSplitter
+import app.gumpaper.core.ink.SurfacePlacement
+import app.gumpaper.core.ink.SurfaceStack
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Mark
+import app.gumpaper.ink.Brushes
+import app.gumpaper.ink.Strokes
+import app.gumpaper.store.Document
+import kotlin.math.hypot
+
+/**
+ * Input roles on the study page (CTRL-03, WU-09, WU-10): the stylus writes or erases and never
+ * pans; one finger pans, two fingers pan and zoom; fingers are ignored while the stylus is near
+ * or just lifted (palm rejection). Live ink is Jetpack Ink's wet layer; a finished stroke stays
+ * wet until the tiles beneath show it, so nothing flashes.
+ */
+class StudyInput(
+    private val view: StudyView,
+    private val ipv: InProgressStrokesView,
+    private val doc: Document,
+    private val workspace: Id,
+) : View.OnTouchListener, InProgressStrokesFinishedListener {
+
+    enum class Tool { PEN, ERASER }
+
+    var tool = Tool.PEN
+    /** The pen's brush and its stored style id. */
+    var pen: Pair<BrushStyle, Id>? = null
+    var eraserRadiusMm = 1.5
+    var onEdited: (() -> Unit)? = null
+
+    private enum class Mode { NONE, INK, ERASE, PAN, IGNORE }
+    private var mode = Mode.NONE
+    private var penPointer = -1
+    private var strokeId: InProgressStrokeId? = null
+    private val strokeStyle = HashMap<InProgressStrokeId, Pair<BrushStyle, Id>>()
+    private val predictor = MotionEventPredictor.newInstance(ipv)
+    private var lastStylusAt = 0L
+
+    // Finger pan and zoom.
+    private var fingerIds = IntArray(0)
+    private var lastCx = 0f; private var lastCy = 0f; private var lastSpan = 0f
+    private var velocity: VelocityTracker? = null
+
+    // Erasing. Mark id -> style id of ink the eraser has seen (pieces keep their mark).
+    private val markStyles = HashMap<Id, Id>()
+    private var erase: EraseSession? = null
+    private var lastEx = 0.0; private var lastEy = 0.0
+
+    /** Wet strokes waiting for their tiles: stroke id -> surface region. */
+    private val waiting = HashMap<InProgressStrokeId, MmRect>()
+
+    init {
+        ipv.addFinishedStrokesListener(this)
+        view.onTilesReady = ::releaseWet
+    }
+
+    private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
+
+    override fun onTouch(v: View, e: MotionEvent): Boolean {
+        if (mode == Mode.INK || mode == Mode.ERASE || (mode == Mode.IGNORE && penPointer >= 0)) return pen(v, e)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0)) return pen(v, e)
+        return finger(e)
+    }
+
+    // ---- Stylus ----
+
+    private fun pen(v: View, e: MotionEvent): Boolean {
+        lastStylusAt = SystemClock.uptimeMillis()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                v.requestUnbufferedDispatch(e)
+                view.stopFling()
+                penPointer = e.getPointerId(0)
+                val erasing = tool == Tool.ERASER || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER ||
+                    (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
+                val surface = view.surface
+                val p = pen
+                if (surface == null || (!erasing && p == null)) { mode = Mode.IGNORE; return true }
+                if (erasing) {
+                    mode = Mode.ERASE
+                    erase = EraseSession(stack(), eraserRadiusMm, { s, r -> doc.inkIn(s, r).map { markStyles[it.portion.mark] = it.style; it.portion } },
+                        { Brushes.reachMm(view.style(markStyles.getValue(it.mark))) }, Id::new)
+                    val (x, y) = view.toSurface(e.x, e.y); lastEx = x; lastEy = y
+                    erase!!.sweep(x, y, x, y)
+                } else {
+                    mode = Mode.INK
+                    predictor.record(e)
+                    val id = ipv.startStroke(e, penPointer, Brushes.brush(p!!.first), view.screenToSurface(), android.graphics.Matrix())
+                    strokeId = id; strokeStyle[id] = p
+                }
+            }
+            MotionEvent.ACTION_MOVE -> when (mode) {
+                Mode.INK -> {
+                    predictor.record(e)
+                    val pred = predictor.predict()
+                    try { ipv.addToStroke(e, penPointer, strokeId!!, pred) } finally { pred?.recycle() }
+                }
+                Mode.ERASE -> {
+                    val idx = e.findPointerIndex(penPointer).coerceAtLeast(0)
+                    for (h in 0 until e.historySize) sweepTo(e.getHistoricalX(idx, h), e.getHistoricalY(idx, h))
+                    sweepTo(e.getX(idx), e.getY(idx))
+                }
+                else -> {}
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL || (e.flags and MotionEvent.FLAG_CANCELED) != 0
+                when (mode) {
+                    Mode.INK -> strokeId?.let { if (canceled) { ipv.cancelStroke(it, e); strokeStyle.remove(it) } else ipv.finishStroke(e, penPointer, it) }
+                    Mode.ERASE -> {
+                        val op = erase?.finish()
+                        erase = null
+                        if (op != null && !canceled) { doc.perform(Edit(Id.new(), workspace, listOf(op))); onEdited?.invoke() }
+                    }
+                    else -> {}
+                }
+                mode = Mode.NONE; penPointer = -1; strokeId = null
+            }
+        }
+        return true
+    }
+
+    private fun sweepTo(sx: Float, sy: Float) {
+        val (x, y) = view.toSurface(sx, sy)
+        erase?.sweep(lastEx, lastEy, x, y)
+        lastEx = x; lastEy = y
+    }
+
+
+    /** The writable page: the whole bound scroll (the printed text is never erased, it is not ink). */
+    private fun stack(): SurfaceStack {
+        val l = view.layout!!
+        val page = MmRect(0.0, 0.0, l.widthMm, l.heightMm)
+        return SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(view.surface!!, Placement2D.at(0.0, 0.0), Region.rect(page)))))
+    }
+
+    override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
+        for ((id, stroke) in strokes) {
+            val p = strokeStyle.remove(id)
+            if (p == null || view.surface == null) { ipv.removeFinishedStrokes(setOf(id)); continue }
+            val input = Strokes.committedInput(stroke.inputs) { x, y -> x.toDouble() to y.toDouble() }
+            val mark = Mark(Id.new(), Id.new(), p.second)
+            val portions = StrokeSplitter.split(stack(), input, mark.id, Brushes.reachMm(p.first), Id::new)
+            if (portions.isEmpty()) { ipv.removeFinishedStrokes(setOf(id)); continue }
+            doc.perform(Edit(mark.action, workspace, listOf(Op.AddMark(mark, portions))))
+            waiting[id] = portions.map { it.bounds }.reduce { a, b -> a.union(b) }
+            onEdited?.invoke()
+        }
+    }
+
+    /** Drops wet strokes whose tiles are now current. */
+    fun releaseWet() {
+        if (waiting.isEmpty()) return
+        val done = waiting.filterValues { view.isFresh(it) }.keys
+        if (done.isNotEmpty()) { ipv.removeFinishedStrokes(done); done.forEach(waiting::remove) }
+    }
+
+    /** Wet strokes are drawn in screen space; before the camera moves they must go. */
+    private fun dropWet() {
+        if (waiting.isEmpty()) return
+        ipv.removeFinishedStrokes(waiting.keys.toSet()); waiting.clear()
+    }
+
+    // ---- Fingers ----
+
+    private fun finger(e: MotionEvent): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val action = e.actionMasked
+        if (action == MotionEvent.ACTION_DOWN && now - lastStylusAt < PALM_MS) { mode = Mode.IGNORE; return true }
+        if (mode == Mode.IGNORE) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mode = Mode.NONE
+            return true
+        }
+        when (action) {
+            MotionEvent.ACTION_DOWN -> {
+                view.stopFling()
+                velocity?.recycle(); velocity = VelocityTracker.obtain()
+                mode = Mode.PAN
+                dropWet()
+                baseline(e, -1)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (isStylus(e, e.actionIndex)) return true
+                baseline(e, -1)
+                view.gestureLevel = app.gumpaper.core.tiles.TileGrid.levelFor(view.pxPerMm.toDouble())
+            }
+            MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
+            MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {
+                velocity?.addMovement(e)
+                val (cx, cy, span) = centroid(e, -1)
+                view.panBy(cx - lastCx, cy - lastCy)
+                if (fingerIds.size >= 2 && lastSpan > 0f && span > 0f) view.zoomBy(span / lastSpan, cx, cy)
+                lastCx = cx; lastCy = cy; lastSpan = span
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && fingerIds.size <= 1) {
+                    velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); view.fling(it.xVelocity, it.yVelocity) }
+                }
+                velocity?.recycle(); velocity = null
+                mode = Mode.NONE
+                if (view.gestureLevel != null) { view.gestureLevel = null; view.invalidate() }
+            }
+        }
+        return true
+    }
+
+    private fun baseline(e: MotionEvent, leaving: Int) {
+        val (cx, cy, span) = centroid(e, leaving)
+        lastCx = cx; lastCy = cy; lastSpan = span
+    }
+
+    /** Centre and spread of the finger pointers, leaving out [leaving] (a pointer going up). */
+    private fun centroid(e: MotionEvent, leaving: Int): Triple<Float, Float, Float> {
+        var sx = 0f; var sy = 0f; var n = 0
+        val ids = ArrayList<Int>()
+        for (i in 0 until e.pointerCount) if (i != leaving && !isStylus(e, i)) { sx += e.getX(i); sy += e.getY(i); n++; ids += e.getPointerId(i) }
+        fingerIds = ids.toIntArray()
+        if (n == 0) return Triple(lastCx, lastCy, 0f)
+        val cx = sx / n; val cy = sy / n
+        var span = 0f
+        if (n >= 2) for (i in 0 until e.pointerCount) if (i != leaving && !isStylus(e, i)) span += hypot(e.getX(i) - cx, e.getY(i) - cy)
+        return Triple(cx, cy, if (n >= 2) span / n else 0f)
+    }
+
+    private companion object { const val PALM_MS = 300L }
+}

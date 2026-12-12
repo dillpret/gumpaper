@@ -1,0 +1,120 @@
+package app.gumpaper.app
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.core.MmRect
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * End to end on an emulator: bind a sample Bible, open the study screen, write with an injected
+ * stylus stroke, undo, jump and zoom. Screenshots go to the app's external files (screenshots/)
+ * and CI publishes them to the ci-results branch for visual checks.
+ */
+@RunWith(AndroidJUnit4::class)
+class StudyScreenTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+
+    private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T {
+        var r: T? = null
+        s.onActivity { r = f(it) }
+        return r!!
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) { if (cond()) return; Thread.sleep(50) }
+        throw AssertionError("timed out waiting for $what")
+    }
+
+    private fun shot(name: String) {
+        try {
+            for (cmd in listOf("settings put global hide_error_dialogs 1", "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS"))
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
+        } catch (_: Throwable) {}
+        inst.waitForIdleSync(); Thread.sleep(500)
+        val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    private fun tilesSettled(s: ActivityScenario<MainActivity>) = waitFor("tiles") {
+        on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } }
+    }
+
+    @Test fun bindReadWriteUndoJumpZoom() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) {
+            val started = SystemClock.uptimeMillis()
+            graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+            Log.i("GumPaperTest", "bind ms=${SystemClock.uptimeMillis() - started}")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null } }
+            tilesSettled(s)
+            shot("01-genesis-opening")
+
+            // A stylus stroke under the first prose line.
+            val (doc, page) = on(s) { a -> a.study!!.doc to a.study!!.page }
+            val pts = on(s) { _ ->
+                val y = 70.0; (0 until 40).map { i -> floatArrayOf(((30.0 + i * 2.0 - page.ox) * page.pxPerMm).toFloat(), ((y + Math.sin(i / 3.0) * 1.5 - page.oy) * page.pxPerMm).toFloat()) }
+            }
+            stylus(s, pts)
+            waitFor("ink saved") { on(s) { _ -> page.surface?.let { graph.reader.inkIn(it, MmRect(0.0, 0.0, 400.0, 400.0)).isNotEmpty() } ?: false } }
+            tilesSettled(s)
+            shot("02-pen-stroke")
+            assertEquals(1, on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size })
+
+            on(s) { _ -> doc.undo() }
+            tilesSettled(s)
+            shot("03-undone")
+            assertTrue(on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).isEmpty() })
+            on(s) { _ -> doc.redo() }
+
+            on(s) { a -> a.study!!.jumpTo(1, 2) }
+            tilesSettled(s)
+            shot("04-psalm-2")
+
+            on(s) { _ -> page.zoomBy(2.5f, page.width / 2f, page.height / 3f) }
+            tilesSettled(s)
+            shot("05-psalm-zoomed")
+
+            on(s) { a -> a.study!!.jumpTo(2, 1) }
+            tilesSettled(s)
+            shot("06-matthew")
+        }
+        // Reopening returns to the same place (WU-09 acceptance 3).
+        Thread.sleep(2000)
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen again") { on(s) { it.study != null } }
+            assertEquals("reopens in Matthew", 2, on(s) { a -> a.study!!.bookIndex })
+            tilesSettled(s)
+            shot("07-reopened")
+        }
+    }
+
+    private fun stylus(s: ActivityScenario<MainActivity>, screen: List<FloatArray>) {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
+        val t0 = SystemClock.uptimeMillis()
+        fun ev(action: Int, i: Int): MotionEvent {
+            val c = MotionEvent.PointerCoords().apply { x = screen[i][0]; y = screen[i][1]; pressure = 0.6f; size = 0.01f }
+            return MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+        }
+        on(s) { a ->
+            val target = a.study!!.ipv
+            target.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 0))
+            for (i in 1 until screen.size - 1) target.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, i))
+            target.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, screen.size - 1))
+        }
+    }
+}
