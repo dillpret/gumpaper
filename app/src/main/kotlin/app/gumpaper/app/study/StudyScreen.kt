@@ -130,14 +130,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
     fun remember() {
         val s = scrolls.getOrNull(index) ?: return
-        val value = "${s.bookId},${page.oy},${page.pxPerMm}"
+        val value = "${s.bookId},${page.oy},${page.pxPerMm},${page.ox}"
         graph.saves.submit(PendingWrite("position") { it.setMeta(positionKey(), value) })
     }
 
     private fun restore() {
         val saved = graph.reader.meta(positionKey())?.split(',')
         val i = saved?.getOrNull(0)?.let { id -> scrolls.indexOfFirst { it.bookId == id } }?.takeIf { it >= 0 }
-        if (i != null) openBook(i, saved[1].toDoubleOrNull() ?: 0.0, saved.getOrNull(2)?.toFloatOrNull() ?: 0f)
+        if (i != null) {
+            openBook(i, saved[1].toDoubleOrNull() ?: 0.0, saved.getOrNull(2)?.toFloatOrNull() ?: 0f)
+            saved.getOrNull(3)?.toDoubleOrNull()?.let { page.panBy(((page.ox - it) * page.pxPerMm).toFloat(), 0f) }
+        }
         else if (scrolls.isNotEmpty()) openBook(0, 0.0, 0f)
     }
 
