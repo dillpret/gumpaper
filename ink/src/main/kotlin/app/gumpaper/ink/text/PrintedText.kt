@@ -40,11 +40,11 @@ class PrintedText(private val layout: FrozenLayout, private val fonts: AndroidFo
     }
 
     fun draw(canvas: Canvas, local: MmRect) {
-        for (li in layout.linesIn(local.top - 20.0, local.bottom + 20.0)) {
+        for (li in layout.linesIn(local.minY - 20.0, local.maxY + 20.0)) {
             val ln = layout.lines[li]
             for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
                 val r = layout.runs[ri]
-                if (r.x > local.right || r.x + r.width < local.left) continue
+                if (r.x > local.maxX || r.x + r.width < local.minX) continue
                 drawRun(canvas, r)
             }
         }
