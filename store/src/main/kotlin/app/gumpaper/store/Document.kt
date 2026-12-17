@@ -39,6 +39,20 @@ class Document(
     private var version = 0L
     private val listeners = CopyOnWriteArrayList<Listener>()
 
+    /** Note id -> its unsaved state: added (set) or removed (null). */
+    private val notes = HashMap<Id, Pair<app.gumpaper.core.model.Annotation?, Long>>()
+
+    /** Called on the performing thread after every edit is shown: performed, undone or redone. */
+    var onApplied: ((Edit) -> Unit)? = null
+
+    /** The notes of [scroll], saved and unsaved, in creation order. */
+    fun annotations(scroll: Id): List<app.gumpaper.core.model.Annotation> {
+        val pending = synchronized(lock) { HashMap(notes) }
+        val saved = reader.annotations(scroll).filter { a -> pending[a.id]?.first != null || a.id !in pending }
+        val added = pending.values.mapNotNull { it.first }.filter { it.scroll == scroll && saved.none { s -> s.id == it.id } }
+        return (saved + added).sortedWith(compareBy({ it.createdAt }, { it.id.toString() }))
+    }
+
     fun addListener(l: Listener) { listeners += l }
     fun removeListener(l: Listener) { listeners -= l }
 
@@ -128,10 +142,13 @@ class Document(
                     op.added.forEach { overlay[it.id] = Entry(Ink(it, styleOf(it.mark)), v); touched += it }
                 }
                 is Op.SetMarkAnnotation -> {}
+                is Op.AddAnnotation -> notes[op.note.id] = op.note to v
+                is Op.RemoveAnnotation -> notes[op.note.id] = null to v
             }
             v
         }
         for (p in touched) listeners.forEach { it.changed(p.surface, p.bounds) }
+        onApplied?.invoke(edit)
         return stamp
     }
 
@@ -141,6 +158,7 @@ class Document(
     /** A save holding everything up to [stamp] committed: drop overlay entries it covered. */
     private fun settle(stamp: Long) = synchronized(lock) {
         overlay.values.removeIf { it.version <= stamp }
+        notes.values.removeIf { it.second <= stamp }
     }
 
     /** Unsaved overlay entries (for tests and the save indicator). */

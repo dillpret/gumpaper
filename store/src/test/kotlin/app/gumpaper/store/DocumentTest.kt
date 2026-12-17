@@ -134,4 +134,34 @@ class DocumentTest {
         s.doc.clearPreview(redraw = false)
         assertEquals(listOf(piece.id), s.doc.inkIn(s.surface, all).map { it.portion.id })
     }
+
+    @Test fun creatingANoteWithItsFirstMarkIsOneUndoStep() {
+        val s = setup()
+        val book = s.reader.surfaces(s.reader.books(s.reader.bags().first().id).first().id).first().book
+        val section = Surface(Id.new(), book, SurfaceKind.MARGIN_SECTION, parent = s.surface, orderKey = "", size = null, createdAt = t, modifiedAt = t)
+        val note = app.gumpaper.core.model.Annotation(Id.new(), book, s.surface, section.id, null, 0xFFFFD000.toInt(), t)
+        val action = Id.new()
+        val mark = Mark(Id.new(), action, s.style, annotation = note.id)
+        val edit = Edit(action, book, listOf(Op.AddAnnotation(note, section), Op.AddMark(mark, listOf(portion(mark.id, s.surface, 10.0, 10.0)))))
+        val decoded = app.gumpaper.core.edit.EditCodec.decode(app.gumpaper.core.edit.EditCodec.encode(edit))
+        assertEquals(note, (decoded.ops[0] as Op.AddAnnotation).note)
+        assertEquals(section, (decoded.ops[0] as Op.AddAnnotation).section)
+
+        var applied = 0
+        s.doc.onApplied = { applied++ }
+        s.doc.perform(edit)
+        assertEquals(listOf(note), s.doc.annotations(s.surface), "shown before the save")
+        s.sched.runAll()
+        assertEquals(listOf(note), s.reader.annotations(s.surface))
+        assertEquals(note.id, s.reader.mark(mark.id)?.annotation)
+
+        s.doc.undo()
+        assertTrue(s.doc.annotations(s.surface).isEmpty(), "undo hides the note at once")
+        s.sched.runAll()
+        assertTrue(s.reader.annotations(s.surface).isEmpty())
+        assertEquals(null, s.reader.mark(mark.id))
+        s.doc.redo(); s.sched.runAll()
+        assertEquals(listOf(note), s.reader.annotations(s.surface))
+        assertEquals(3, applied)
+    }
 }

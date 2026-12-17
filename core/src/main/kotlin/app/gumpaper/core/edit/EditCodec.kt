@@ -3,8 +3,14 @@ package app.gumpaper.core.edit
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.codeOf
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -20,6 +26,8 @@ object EditCodec {
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
     private const val SET_MARK_ANNOTATION = 4
+    private const val ADD_ANNOTATION = 5
+    private const val REMOVE_ANNOTATION = 6
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -32,6 +40,8 @@ object EditCodec {
                 is Op.RemoveMark -> { o.writeByte(REMOVE_MARK); o.mark(op.mark); o.portions(op.portions) }
                 is Op.ReplacePortions -> { o.writeByte(REPLACE_PORTIONS); o.portions(op.removed); o.portions(op.added) }
                 is Op.SetMarkAnnotation -> { o.writeByte(SET_MARK_ANNOTATION); o.id(op.mark); o.idOrNull(op.from); o.idOrNull(op.to) }
+                is Op.AddAnnotation -> { o.writeByte(ADD_ANNOTATION); o.note(op.note); o.surface(op.section) }
+                is Op.RemoveAnnotation -> { o.writeByte(REMOVE_ANNOTATION); o.note(op.note); o.surface(op.section) }
             }
         }
         return bytes.toByteArray()
@@ -48,12 +58,34 @@ object EditCodec {
                 REMOVE_MARK -> Op.RemoveMark(i.mark(), i.portions())
                 REPLACE_PORTIONS -> Op.ReplacePortions(i.portions(), i.portions())
                 SET_MARK_ANNOTATION -> Op.SetMarkAnnotation(i.id(), i.idOrNull(), i.idOrNull())
+                ADD_ANNOTATION -> Op.AddAnnotation(i.note(), i.surface())
+                REMOVE_ANNOTATION -> Op.RemoveAnnotation(i.note(), i.surface())
                 else -> error("unknown op tag $tag")
             }
         }
         require(i.read() == -1) { "trailing bytes in edit" }
         Edit(action, workspace, ops)
     }
+
+    private fun DataOutputStream.str(v: String?) { writeBoolean(v != null); if (v != null) writeUTF(v) }
+    private fun DataInputStream.str(): String? = if (readBoolean()) readUTF() else null
+    private fun DataOutputStream.longOrNull(v: Long?) { writeBoolean(v != null); if (v != null) writeLong(v) }
+    private fun DataInputStream.longOrNull(): Long? = if (readBoolean()) readLong() else null
+
+    private fun DataOutputStream.note(a: Annotation) {
+        id(a.id); id(a.book); id(a.scroll); id(a.section); str(a.start); writeInt(a.argb); writeLong(a.createdAt); longOrNull(a.trashedAt)
+    }
+    private fun DataInputStream.note() = Annotation(id(), id(), id(), id(), str(), readInt(), readLong(), longOrNull())
+
+    private fun DataOutputStream.surface(s: Surface) {
+        id(s.id); id(s.book); writeUTF(s.kind.code); writeUTF(s.face.code); idOrNull(s.parent); writeUTF(s.orderKey)
+        writeBoolean(s.size != null); s.size?.let { writeDouble(it.width); writeDouble(it.height) }
+        writeLong(s.createdAt); writeLong(s.modifiedAt); str(s.division)
+    }
+    private fun DataInputStream.surface() = Surface(
+        id(), id(), codeOf<SurfaceKind>(readUTF()), codeOf<Face>(readUTF()), idOrNull(), readUTF(),
+        if (readBoolean()) MmSize(readDouble(), readDouble()) else null, readLong(), readLong(), str(),
+    )
 
     private fun DataOutputStream.id(id: Id) { writeLong(id.hi); writeLong(id.lo) }
     private fun DataOutputStream.idOrNull(id: Id?) { writeBoolean(id != null); if (id != null) id(id) }

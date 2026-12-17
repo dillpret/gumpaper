@@ -111,6 +111,25 @@ class StudyScreenTest {
             tilesSettled(s)
             shot("03d-pencil-highlighter-wax")
 
+            // WU-12: New note arms; the next mark creates the note and focuses it; later marks join.
+            val study = on(s) { a -> a.study!! }
+            on(s) { _ -> study.selectInk(2); study.pressNewNote() }
+            shot("03e-new-note-armed")
+            fun underline(frac: Double) = on(s) { _ -> val y = page.oy + page.height / page.pxPerMm * frac; (0 until 30).map { i -> floatArrayOf(((40.0 + i * 2.0 - page.ox) * page.pxPerMm).toFloat(), ((y - page.oy) * page.pxPerMm).toFloat()) } }
+            stylus(s, underline(0.54))
+            waitFor("note created") { on(s) { _ -> study.notes.focused != null } }
+            val note = on(s) { _ -> study.notes.focused!! }
+            stylus(s, underline(0.6))
+            waitFor("notes saved") { on(s) { _ -> graph.reader.annotations(page.surface!!).size == 1 } }
+            tilesSettled(s)
+            shot("03f-note-focused")
+            assertEquals("the second mark joined the note", 2, on(s) { _ ->
+                graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).map { graph.reader.mark(it.first.mark)!! }.count { it.annotation == note }
+            })
+            on(s) { _ -> doc.undo(); doc.undo() }
+            assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
+            assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
+
             on(s) { a -> a.study!!.jumpTo(1, 2) }
             tilesSettled(s)
             shot("04-psalm-2")

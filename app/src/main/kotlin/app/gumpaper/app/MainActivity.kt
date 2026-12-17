@@ -19,6 +19,18 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Edge to edge on every Android version: the window is the whole screen and never
+        // resizes when system bars or the taskbar appear. Jetpack Ink rebuilds its front buffer
+        // when the ink view changes size, and a resize during a stroke can crash its render
+        // thread (seen on the Android 14 emulator), so the ink view's size must stay put.
+        @Suppress("DEPRECATION")
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        else window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        @Suppress("DEPRECATION") run {
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
         graph = AppGraph.get(this)
         val bible = BibleSetup.firstBible(graph)
         if (bible != null) openStudy(bible) else showSetup(null)
@@ -72,9 +84,17 @@ class MainActivity : Activity() {
         study?.remember()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // ANNO-16: backgrounding or locking, even briefly, ends the annotation.
+        study?.notes?.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACKGROUND)
+    }
+
     @Deprecated("Back handling without AndroidX")
     override fun onBackPressed() {
         if (study?.closePicker() == true) return
+        // NAV-11: Back first ends the annotation (or cancels an armed one).
+        study?.notes?.let { if (it.state != app.gumpaper.core.notes.NoteFocus.State.Idle) { it.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK); return } }
         @Suppress("DEPRECATION") super.onBackPressed()
     }
 

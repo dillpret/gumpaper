@@ -1,8 +1,11 @@
 package app.gumpaper.core.edit
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
 
 /**
  * The smallest durable changes. Every op knows its exact inverse, so undo never needs a
@@ -35,6 +38,19 @@ sealed interface Op {
     class SetMarkAnnotation(val mark: Id, val from: Id?, val to: Id?) : Op {
         override fun inverse() = SetMarkAnnotation(mark, to, from)
     }
+
+    /**
+     * A note appears with its margin section (ANNO-11): always in the same edit as its first
+     * mark, so creating a note is one undo step and cancelling before a mark leaves nothing.
+     */
+    class AddAnnotation(val note: Annotation, val section: Surface) : Op {
+        init { require(note.section == section.id && section.kind == SurfaceKind.MARGIN_SECTION) { "a note owns one margin section" } }
+        override fun inverse() = RemoveAnnotation(note, section)
+    }
+
+    class RemoveAnnotation(val note: Annotation, val section: Surface) : Op {
+        override fun inverse() = AddAnnotation(note, section)
+    }
 }
 
 /**
@@ -54,7 +70,7 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddMark -> op.portions.forEach { add(it.surface) }
             is Op.RemoveMark -> op.portions.forEach { add(it.surface) }
             is Op.ReplacePortions -> { op.removed.forEach { add(it.surface) }; op.added.forEach { add(it.surface) } }
-            is Op.SetMarkAnnotation -> Unit
+            is Op.SetMarkAnnotation, is Op.AddAnnotation, is Op.RemoveAnnotation -> Unit
         }
     }
 }

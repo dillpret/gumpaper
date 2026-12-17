@@ -47,6 +47,8 @@ class StudyInput(
     /** Eraser radius in screen pixels (the prototype's fine eraser). */
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
+    /** Which note new marks join (Section 6). */
+    var notes: app.gumpaper.core.notes.NoteFocus? = null
 
     private enum class Mode { NONE, INK, ERASE, PAN, IGNORE }
     private var mode = Mode.NONE
@@ -171,10 +173,16 @@ class StudyInput(
             if (p == null || view.surface == null) { ipv.removeFinishedStrokes(setOf(id)); continue }
             val t0 = System.nanoTime()
             val input = Strokes.committedInput(stroke.inputs) { x, y -> x.toDouble() to y.toDouble() }
-            val mark = Mark(Id.new(), Id.new(), p.second)
+            val action = Id.new()
+            // ANNO-05, ANNO-11: the mark joins the focused note, or creates the armed one.
+            val target = notes?.targetForNewMark() ?: app.gumpaper.core.notes.NoteFocus.Target.Standalone
+            val newNote = if (target == app.gumpaper.core.notes.NoteFocus.Target.CreateNote) newNote(Brushes.argb(p.first)) else null
+            val noteId = newNote?.first?.id ?: (target as? app.gumpaper.core.notes.NoteFocus.Target.Join)?.note
+            val mark = Mark(Id.new(), action, p.second, annotation = noteId)
             val portions = StrokeSplitter.split(stack(), input, mark.id, Brushes.reachMm(p.first), Id::new)
             if (portions.isEmpty()) { ipv.removeFinishedStrokes(setOf(id)); continue }
-            doc.perform(Edit(mark.action, workspace, listOf(Op.AddMark(mark, portions))))
+            val ops = listOfNotNull(newNote?.let { (a, sec) -> Op.AddAnnotation(a, sec) }, Op.AddMark(mark, portions))
+            doc.perform(Edit(action, workspace, ops))
             view.stats.lastCommitMs = (System.nanoTime() - t0) / 1e6
             // The wet stroke stays until the dry ink is ready to draw in its place.
             view.addFresh(portions.map { it to p.first }) {
@@ -183,6 +191,15 @@ class StudyInput(
             }
             onEdited?.invoke()
         }
+    }
+
+    /** A new note on the scroll on screen with its (still empty) margin section, coloured like the tool (LABEL-02). */
+    private fun newNote(argb: Int): Pair<app.gumpaper.core.model.Annotation, app.gumpaper.core.model.Surface> {
+        val now = System.currentTimeMillis()
+        val scroll = view.surface!!
+        val section = app.gumpaper.core.model.Surface(Id.new(now), workspace, app.gumpaper.core.model.SurfaceKind.MARGIN_SECTION,
+            parent = scroll, orderKey = "", size = null, createdAt = now, modifiedAt = now)
+        return app.gumpaper.core.model.Annotation(Id.new(now), workspace, scroll, section.id, null, argb or 0xFF000000.toInt(), now) to section
     }
 
     // ---- Fingers ----
