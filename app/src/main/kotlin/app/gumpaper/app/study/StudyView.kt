@@ -250,7 +250,7 @@ class StudyView(
 
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
 
-        if (complete) scheduleSnap(s, keys)
+        if (complete) keepSnap(s, keys)
 
         stats.frame((System.nanoTime() - t0) / 1e6, missing, blank)
         if (missing > 0 || tiles.busy > 0 || fresh.isNotEmpty()) postInvalidateOnAnimation()
@@ -273,44 +273,22 @@ class StudyView(
 
     // ---- Last whole frame (rapid-zoom stand-in) ----
 
-    private class Snap(val surface: Id, val bitmap: android.graphics.Bitmap, val ox: Double, val oy: Double, val k: Float)
+    // Tile bitmaps are hardware bitmaps and are never recycled (an evicted tile is only dropped),
+    // so holding the last whole frame's tiles keeps them drawable at little cost: one screenful.
+    private class Snap(val surface: Id, val tiles: List<Pair<TileKey, android.graphics.Bitmap>>, val ox: Double, val oy: Double, val k: Float)
     private var snap: Snap? = null
-    private var snapKeys: List<TileKey> = emptyList()
-    private var snapSurface: Id? = null
-    private val snapRunnable = Runnable { takeSnap() }
 
     private fun drawSnap(canvas: Canvas, s: Id) {
         val sn = snap ?: return
         if (sn.surface != s) return
-        val scale = pxPerMm / sn.k
-        canvas.save()
-        canvas.translate(((sn.ox - ox) * pxPerMm).toFloat(), ((sn.oy - oy) * pxPerMm).toFloat())
-        canvas.scale(scale * SNAP_DOWNSCALE, scale * SNAP_DOWNSCALE)
-        canvas.drawBitmap(sn.bitmap, 0f, 0f, bitmapPaint)
-        canvas.restore()
+        for ((key, bmp) in sn.tiles) draw(canvas, bmp, key, null)
     }
 
-    /** Takes the snapshot once the camera has settled with every tile present. */
-    private fun scheduleSnap(s: Id, keys: List<TileKey>) {
+    /** Remembers the frame's tiles once every one is present. */
+    private fun keepSnap(s: Id, keys: List<TileKey>) {
         val sn = snap
         if (sn != null && sn.surface == s && sn.ox == ox && sn.oy == oy && sn.k == pxPerMm) return
-        snapKeys = keys; snapSurface = s
-        removeCallbacks(snapRunnable); postDelayed(snapRunnable, SNAP_SETTLE_MS)
-    }
-
-    private fun takeSnap() {
-        val s = snapSurface ?: return
-        if (s != surface || width == 0 || height == 0 || pxPerMm <= 0f) return
-        val w = (width / SNAP_DOWNSCALE).toInt().coerceAtLeast(1); val h = (height / SNAP_DOWNSCALE).toInt().coerceAtLeast(1)
-        val ready = snapKeys.map { key -> key to (tiles.get(key) ?: return) }
-        val old = snap
-        val bmp = if (old != null && old.bitmap.width == w && old.bitmap.height == h) old.bitmap
-            else android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        bmp.eraseColor(0)
-        val c = Canvas(bmp)
-        c.scale(1f / SNAP_DOWNSCALE, 1f / SNAP_DOWNSCALE)
-        for ((key, t) in ready) draw(c, t.bitmap, key, null)
-        snap = Snap(s, bmp, ox, oy, pxPerMm)
+        snap = Snap(s, keys.map { key -> key to (tiles.get(key)?.bitmap ?: return) }, ox, oy, pxPerMm)
     }
 
     /**
@@ -462,12 +440,10 @@ class StudyView(
     val stats = FrameStats()
     var onFrame: (() -> Unit)? = null
 
-    fun release() { glide?.cancel(); removeCallbacks(snapRunnable); snap = null; tiles.shutdown(); meshWorker.shutdownNow() }
+    fun release() { glide?.cancel(); snap = null; tiles.shutdown(); meshWorker.shutdownNow() }
 
     private companion object {
         const val FLAG_W_MM = 7.0
         const val FLAG_H_MM = 3.2
-        const val SNAP_DOWNSCALE = 2f
-        const val SNAP_SETTLE_MS = 120L
     }
 }
