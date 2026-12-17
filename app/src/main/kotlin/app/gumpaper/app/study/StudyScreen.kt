@@ -77,6 +77,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         addView(top, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 2 })
         val tools = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            // A paper tray behind the tools, so they never sit on top of the printed text.
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000)
+            }
+            elevation = Ui.dp(context, 3f)
+            setPadding(gap, gap, gap, gap)
             (inkButtons + listOf(eraserButton, undoButton, redoButton)).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
         addView(tools, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
