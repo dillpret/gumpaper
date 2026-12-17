@@ -48,8 +48,12 @@ class StudyScreenTest {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
-    private fun tilesSettled(s: ActivityScenario<MainActivity>) = waitFor("tiles") {
-        on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } }
+    private fun tilesSettled(s: ActivityScenario<MainActivity>) = try {
+        waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
+    } catch (e: AssertionError) {
+        val g = AppGraph.get(inst.targetContext)
+        val state = on(s) { a -> a.study!!.page.let { p -> "busy=${p.tiles.busy} used=${g.budget.usedBytes shr 20}MB max=${g.budget.maxBytes shr 20}MB " + p.stats.summary(p.tiles.busy, 0.0, 0, p.pxPerMm).replace('\n', ';') } }
+        throw AssertionError("tiles never settled: $state", e)
     }
 
     @Test fun bindReadWriteUndoJumpZoom() {

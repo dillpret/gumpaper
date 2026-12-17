@@ -35,7 +35,7 @@ import kotlin.math.min
  */
 class StudyView(
     context: Context,
-    budget: CacheBudget,
+    private val budget: CacheBudget,
     private val meshes: Strokes.MeshCache,
     private val reader: Store,
     private val doc: Document,
@@ -219,9 +219,10 @@ class StudyView(
             if (tile == null || !tiles.isFresh(key)) tiles.request(key)
         }
 
-        // 3. A prefetch band a screen above and below, so scrolling finds tiles ready.
-        if (tiles.busy < tiles.maxInFlight) {
-            val h = height / k
+        // 3. A prefetch band half a screen above and below, so scrolling finds tiles ready, but
+        //    only while the cache has room: prefetching must never evict what is on screen.
+        if (tiles.busy < tiles.maxInFlight && budget.usedBytes < budget.maxBytes * 0.6) {
+            val h = height / k * 0.5
             val ahead = MmRect(visible.minX, max(0.0, visible.minY - h), visible.maxX, min(l.heightMm, visible.maxY + h))
             for (key in near(TileGrid.covering(s, ahead, level))) {
                 if (tiles.busy >= tiles.maxInFlight) break
