@@ -60,6 +60,9 @@ class TileCache(
     private val tiles = ByteCache<TileKey, Tile>(budget, { it.bitmap.allocationByteCount.toLong() })
     private val wanted = HashMap<TileKey, Long>() // epoch each key must reach to be fresh
     private val inFlight = HashSet<TileKey>()
+    // When each key was last asked for. A queued render nobody has asked for lately (the view
+    // zoomed on past its level) is skipped, so rapid zooming never queues behind stale levels.
+    private val lastAsked = java.util.concurrent.ConcurrentHashMap<TileKey, Long>()
     private var epoch = 0L
 
     val maxInFlight get() = threads * 2
@@ -92,6 +95,7 @@ class TileCache(
 
     /** Schedules a render of [key] if it is missing or stale. Returns true if scheduled. */
     fun request(key: TileKey): Boolean {
+        lastAsked[key] = System.nanoTime()
         val need = wanted.getOrPut(key) { epoch }
         val have = tiles[key]
         if (have != null && have.epoch >= need) return false
@@ -99,9 +103,12 @@ class TileCache(
         inFlight += key
         val jobEpoch = epoch
         workers.execute {
-            val result = try { render(key, jobEpoch) } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
+            val asked = lastAsked[key] ?: 0L
+            val stale = System.nanoTime() - asked > STALE_REQUEST_NS
+            val result = if (stale) null else try { render(key, jobEpoch) } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
             main.post {
                 inFlight -= key
+                if (stale) lastAsked.remove(key)
                 if (result != null) { tiles.put(key, result); onReady() }
             }
         }
@@ -136,4 +143,8 @@ class TileCache(
     }
 
     fun shutdown() = workers.shutdownNow()
+
+    private companion object {
+        const val STALE_REQUEST_NS = 250_000_000L
+    }
 }
