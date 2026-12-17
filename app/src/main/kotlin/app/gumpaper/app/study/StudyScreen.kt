@@ -71,6 +71,32 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
     }
     private var picker: View? = null
+    // Until the satchel arrives (WU-15) the workshop's stitched tag sits in the cluster (BAG-15).
+    private val workshopButton = Ui.pill(context, "Bag workshop") { openWorkshop() }
+    var workshop: app.gumpaper.app.bag.WorkshopView? = null
+        private set
+
+    /** Opens the bag workshop over study; study keeps its place, focus and tool. */
+    fun openWorkshop(): app.gumpaper.app.bag.WorkshopView = workshop ?: app.gumpaper.app.bag.WorkshopView(
+        context, bagTools, graph.meshes, { graph.reader.style(it) }, { closeWorkshop() },
+    ).also { w ->
+        workshop = w
+        addView(w, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        w.requestApplyInsets()
+    }
+
+    fun closeWorkshop() {
+        val w = workshop ?: return
+        w.release(); removeView(w); workshop = null
+        loadTools(); chooseInk(current.coerceAtMost((tools.size - 1).coerceAtLeast(0)))
+    }
+
+    /** Back inside the workshop: the bench first, then the workshop itself. */
+    fun backInWorkshop(): Boolean {
+        val w = workshop ?: return false
+        if (!w.back()) closeWorkshop()
+        return true
+    }
 
     init {
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -109,7 +135,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         }
         val cluster = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.START
-            listOf(noteRow, undoButton, redoButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
+            listOf(noteRow, undoButton, redoButton, workshopButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
         }
         addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = gap * 2 })
         input.notes = notes
@@ -470,6 +496,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     }
 
     fun release() {
+        workshop?.release()
         bagTools.removeListener(toolsChanged)
         remember()
         margin.release()
