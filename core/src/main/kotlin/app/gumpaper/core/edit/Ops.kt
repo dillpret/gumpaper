@@ -2,6 +2,9 @@ package app.gumpaper.core.edit
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
@@ -56,6 +59,55 @@ sealed interface Op {
     class TrashAnnotation(val note: Id, val from: Long?, val to: Long?) : Op {
         override fun inverse() = TrashAnnotation(note, to, from)
     }
+
+    // ---- The bag workshop (WU-11). Its history is the bag's own workspace. ----
+
+    /** A tool is created or duplicated, at [place] (TOOL-01, BAG-15). */
+    class AddStationery(val item: Stationery, val place: Place) : Op {
+        override fun inverse() = RemoveStationery(item, place)
+    }
+
+    class RemoveStationery(val item: Stationery, val place: Place) : Op {
+        override fun inverse() = AddStationery(item, place)
+    }
+
+    /** A tool's look for future ink changes; existing ink keeps its own snapshot (TOOL-03). */
+    class SetStationeryStyle(val item: Id, val from: Id?, val to: Id?) : Op {
+        override fun inverse() = SetStationeryStyle(item, to, from)
+    }
+
+    /** To the wastebasket ([to] set) or back (SAFE-09). */
+    class TrashStationery(val item: Id, val from: Long?, val to: Long?) : Op {
+        override fun inverse() = TrashStationery(item, to, from)
+    }
+
+    /** An item is moved, turned or put into or out of a container (BAG-03, BAG-16). */
+    class MoveItem(val item: Id, val from: Place, val to: Place) : Op {
+        override fun inverse() = MoveItem(item, to, from)
+    }
+
+    class AddDivider(val divider: Divider) : Op {
+        override fun inverse() = RemoveDivider(divider)
+    }
+
+    class RemoveDivider(val divider: Divider) : Op {
+        override fun inverse() = AddDivider(divider)
+    }
+
+    /** Restyling, reordering (order key), moving the tab or trashing a divider. */
+    class SetDivider(val from: Divider, val to: Divider) : Op {
+        init { require(from.id == to.id) { "same divider" } }
+        override fun inverse() = SetDivider(to, from)
+    }
+
+    /** A colour joins the bag's swatch box (UX-14) at [index]. */
+    class AddSwatch(val bag: Id, val index: Int, val argb: Int) : Op {
+        override fun inverse() = RemoveSwatch(bag, index, argb)
+    }
+
+    class RemoveSwatch(val bag: Id, val index: Int, val argb: Int) : Op {
+        override fun inverse() = AddSwatch(bag, index, argb)
+    }
 }
 
 /**
@@ -75,7 +127,7 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddMark -> op.portions.forEach { add(it.surface) }
             is Op.RemoveMark -> op.portions.forEach { add(it.surface) }
             is Op.ReplacePortions -> { op.removed.forEach { add(it.surface) }; op.added.forEach { add(it.surface) } }
-            is Op.SetMarkAnnotation, is Op.AddAnnotation, is Op.RemoveAnnotation, is Op.TrashAnnotation -> Unit
+            else -> Unit
         }
     }
 }

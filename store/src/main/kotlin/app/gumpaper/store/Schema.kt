@@ -14,6 +14,7 @@ object Schema {
         Migration(1, "Phase 1 foundation") { db -> V1.forEach { db.exec(it) } },
         Migration(2, "Undo and redo history") { db -> V2.forEach { db.exec(it) } },
         Migration(3, "Bound scrolls name their text division") { db -> V3.forEach { db.exec(it) } },
+        Migration(4, "Bag dividers, item places and the swatch box") { db -> V4.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -103,5 +104,19 @@ object Schema {
     private val V3 = listOf(
         // A bound scroll's text division (e.g. "bible:PSA", or "bible:PSA/23" when bound by chapter).
         """ALTER TABLE surface ADD COLUMN division TEXT""",
+    )
+
+    private val V4 = listOf(
+        // Stiff one-faced dividers in the open bag (BAG-03).
+        """CREATE TABLE divider(
+            id BLOB PRIMARY KEY, bag_id BLOB NOT NULL REFERENCES bag(id), order_key TEXT NOT NULL,
+            argb INTEGER NOT NULL, icon TEXT NOT NULL, tab_x REAL NOT NULL, created_at INTEGER NOT NULL, trashed_at INTEGER)""",
+        // Where each bag item sits; items keep their natural size (BAG-03, BAG-16).
+        """CREATE TABLE bag_place(
+            item_id BLOB PRIMARY KEY, divider_id BLOB NOT NULL REFERENCES divider(id), container_id BLOB,
+            x_mm REAL NOT NULL, y_mm REAL NOT NULL, rot_deg REAL NOT NULL)""",
+        // One swatch box per bag (UX-14), in order.
+        """CREATE TABLE swatch(bag_id BLOB NOT NULL REFERENCES bag(id), idx INTEGER NOT NULL, argb INTEGER NOT NULL)""",
+        """CREATE INDEX swatch_bag ON swatch(bag_id, idx)""",
     )
 }

@@ -1,0 +1,142 @@
+package app.gumpaper.store
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.History
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.ToolType
+
+/**
+ * The bag workshop's edits (WU-11, BAG-15, Section 12.2). Every change applies at once to
+ * [contents], is saved behind through [saves], and is one undoable step in the bag's own history
+ * (workspace = the bag id), so leaving the workshop needs no save (acceptance 4).
+ *
+ * [intern] stores a brush-style snapshot and returns its id. Styles are immutable, so a tool's
+ * new look never touches ink already drawn with the old one (TOOL-03).
+ */
+class Workshop(
+    val contents: BagContents,
+    val history: History,
+    private val saves: SaveQueue,
+    private val intern: (BrushStyle) -> Id,
+    private val newId: () -> Id = Id::new,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val listeners = ArrayList<() -> Unit>()
+    fun addListener(l: () -> Unit) { listeners += l }
+    fun removeListener(l: () -> Unit) { listeners -= l }
+
+    val bag get() = contents.bag
+
+    fun create(tool: ToolType, style: BrushStyle?, place: Place): Id {
+        require(tool != ToolType.ERASER) { "there is exactly one eraser (TOOL-01)" }
+        val item = Stationery(newId(), bag, tool, style?.let(intern), createdAt = clock())
+        perform(Op.AddStationery(item, place))
+        return item.id
+    }
+
+    /** A copy beside the original (TOOL-01); the copy shares the style snapshot. */
+    fun duplicate(id: Id): Id? {
+        val src = contents.item(id) ?: return null
+        if (src.stationery.tool == ToolType.ERASER) return null
+        val item = src.stationery.copy(id = newId(), keepsake = null, createdAt = clock(), trashedAt = null)
+        perform(Op.AddStationery(item, src.place.copy(xMm = src.place.xMm + DUPLICATE_STEP_MM, yMm = src.place.yMm + DUPLICATE_STEP_MM)))
+        return item.id
+    }
+
+    /** Changes the tool's look for future ink only (TOOL-03). */
+    fun setStyle(id: Id, style: BrushStyle) {
+        val it = contents.item(id) ?: return
+        require(it.stationery.keepsake == null) { "a Keepsake is locked (TOOL-06)" }
+        val to = intern(style)
+        if (to != it.stationery.style) perform(Op.SetStationeryStyle(id, it.stationery.style, to))
+    }
+
+    fun move(id: Id, to: Place) {
+        val it = contents.item(id) ?: return
+        if (it.place != to) perform(Op.MoveItem(id, it.place, to))
+    }
+
+    fun trash(id: Id) {
+        val it = contents.item(id) ?: return
+        if (it.stationery.tool == ToolType.ERASER || it.stationery.trashedAt != null) return
+        perform(Op.TrashStationery(id, null, clock()))
+    }
+
+    fun addDivider(argb: Int, icon: String): Id {
+        val last = contents.liveDividers.lastOrNull()?.orderKey ?: ""
+        val d = Divider(newId(), bag, OrderKeys.after(last), argb, icon, 0.5f, clock())
+        perform(Op.AddDivider(d))
+        return d.id
+    }
+
+    fun restyleDivider(id: Id, argb: Int = contents.divider(id)!!.argb, icon: String = contents.divider(id)!!.icon, tabX: Float = contents.divider(id)!!.tabX) {
+        val d = contents.divider(id) ?: return
+        val to = d.copy(argb = argb, icon = icon, tabX = tabX.coerceIn(0f, 1f))
+        if (to != d) perform(Op.SetDivider(d, to))
+    }
+
+    /** A divider and everything on it go to the wastebasket as one undoable item (BAG-03). */
+    fun trashDivider(id: Id) {
+        val d = contents.divider(id) ?: return
+        if (d.trashedAt != null) return
+        if (contents.itemsOn(id).any { it.stationery.tool == ToolType.ERASER }) return
+        perform(Op.SetDivider(d, d.copy(trashedAt = clock())))
+    }
+
+    /** A mixed colour joins the swatch box (UX-14); a colour already there is not added twice. */
+    fun addSwatch(argb: Int) {
+        if (argb in contents.swatches) return
+        perform(Op.AddSwatch(bag, contents.swatches.size, argb))
+    }
+
+    fun undo(): Boolean = step(history.undo())
+    fun redo(): Boolean = step(history.redo())
+
+    private fun step(r: Pair<Edit, History.Change.Flipped>?): Boolean {
+        val (edit, change) = r ?: return false
+        contents.apply(edit)
+        saves.submit(Edits.stepWrite(edit, change, clock()))
+        listeners.forEach { it() }
+        return true
+    }
+
+    private fun perform(vararg ops: Op) {
+        val edit = Edit(newId(), bag, ops.toList())
+        contents.apply(edit)
+        val change = history.record(edit)
+        saves.submit(Edits.recordWrite(edit, change, clock()))
+        listeners.forEach { it() }
+    }
+
+    companion object {
+        const val DUPLICATE_STEP_MM = 8.0
+        const val HISTORY_DEPTH = 200
+
+        /** Loads a bag's contents and its workshop history. */
+        fun load(store: Store, bag: Id, saves: SaveQueue, intern: (BrushStyle) -> Id): Workshop {
+            val contents = BagContents(
+                bag, store.dividers(bag),
+                store.stationery(bag).mapNotNull { s -> store.place(s.id)?.let { s to it } },
+                store.swatches(bag),
+            )
+            return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH), saves, intern)
+        }
+    }
+}
+
+/** Fractional order keys: a key can always be made between or after others without renumbering. */
+object OrderKeys {
+    private const val DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+    fun after(key: String): String {
+        if (key.isEmpty()) return "m"
+        val last = key.last()
+        val i = DIGITS.indexOf(last)
+        return if (i < DIGITS.length - 1) key.dropLast(1) + DIGITS[i + 1] else key + "m"
+    }
+}

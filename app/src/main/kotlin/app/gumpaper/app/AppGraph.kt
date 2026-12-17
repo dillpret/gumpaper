@@ -8,7 +8,10 @@ import app.gumpaper.app.data.AndroidDb
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.text.AndroidFonts
+import app.gumpaper.core.Id
 import app.gumpaper.store.SaveQueue
+import app.gumpaper.store.StarterBag
+import app.gumpaper.store.Workshop
 import app.gumpaper.store.Schema
 import app.gumpaper.store.Store
 import java.io.File
@@ -53,6 +56,17 @@ class AppGraph(context: Context) {
         saveHandler.post { result = runCatching { block(writer) }; done.countDown() }
         done.await()
         return result!!.getOrThrow()
+    }
+
+    @Volatile private var workshopCache: Workshop? = null
+
+    /**
+     * The bag's contents and workshop edits, shared by study (which only reads them, BAG-10) and
+     * the bag workshop. Seeds the starter bag on first use (BAG-18). Call on the UI thread.
+     */
+    fun workshop(bag: Id): Workshop = workshopCache?.takeIf { it.bag == bag } ?: run {
+        onSaveThread { StarterBag.seedIfEmpty(it, bag, Id::new, System.currentTimeMillis()) }
+        Workshop.load(reader, bag, saves) { style -> onSaveThread { it.internStyle(style, Id.new()) } }.also { workshopCache = it }
     }
 
     companion object {

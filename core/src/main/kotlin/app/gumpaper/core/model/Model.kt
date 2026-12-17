@@ -154,6 +154,28 @@ data class Stationery(
 )
 
 /**
+ * A stiff divider in the open bag (BAG-03): one face, never scrolls, with a tab (a colour and a
+ * drawn icon name) slid to [tabX] (0..1 along the top edge). [orderKey] sorts dividers.
+ */
+data class Divider(
+    val id: Id,
+    val bag: Id,
+    val orderKey: String,
+    val argb: Int,
+    val icon: String,
+    val tabX: Float,
+    val createdAt: Long,
+    val trashedAt: Long? = null,
+)
+
+/**
+ * Where an item sits in the bag (BAG-03): on [divider] at ([xMm], [yMm]) from the divider's
+ * top-left, turned [rotDeg]; inside [container] when it is in a pouch or roll (one level, BAG-16).
+ * Items keep their natural size, so a place has no scale.
+ */
+data class Place(val divider: Id, val xMm: Double, val yMm: Double, val rotDeg: Float = 0f, val container: Id? = null)
+
+/**
  * One stroke, pen-down to pen-up (SAFE-03). Erasing splits its portions but keeps the mark, so
  * note membership and Keepsake category survive. [action] groups the marks and edits of one
  * undo step. Ordinary marks record no tool and no time (ENG-04).

@@ -9,6 +9,10 @@ import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
@@ -37,6 +41,72 @@ class Store(val db: Db) {
     fun books(bag: Id): List<Book> = db.query(
         "SELECT id, bag_id, kind, text_source_id, created_at, trashed_at FROM book WHERE bag_id = ? ORDER BY id", bag.toBytes(),
     ) { Book(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<BookKind>(it.string(2)), it.bytesOrNull(3)?.let(Id::fromBytes), it.long(4), it.longOrNull(5)) }
+
+    // The bag's contents (WU-11)
+
+    fun insertStationery(s: Stationery, place: Place) = db.transaction {
+        db.exec(
+            "INSERT INTO stationery(id, bag_id, tool, style_id, keepsake_id, created_at, trashed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            s.id.toBytes(), s.bag.toBytes(), s.tool.code, s.style?.toBytes(), s.keepsake?.toBytes(), s.createdAt, s.trashedAt,
+        )
+        setPlace(s.id, place)
+    }
+
+    fun deleteStationery(id: Id) = db.transaction {
+        db.exec("DELETE FROM bag_place WHERE item_id = ?", id.toBytes())
+        db.exec("DELETE FROM stationery WHERE id = ?", id.toBytes())
+    }
+
+    fun setStationeryStyle(id: Id, style: Id?) = db.exec("UPDATE stationery SET style_id = ? WHERE id = ?", style?.toBytes(), id.toBytes())
+    fun setStationeryTrashed(id: Id, at: Long?) = db.exec("UPDATE stationery SET trashed_at = ? WHERE id = ?", at, id.toBytes())
+
+    /** Every stationery item of [bag], trashed ones included, oldest first. */
+    fun stationery(bag: Id): List<Stationery> = db.query(
+        "SELECT id, bag_id, tool, style_id, keepsake_id, created_at, trashed_at FROM stationery WHERE bag_id = ? ORDER BY created_at, id", bag.toBytes(),
+    ) {
+        Stationery(
+            Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<ToolType>(it.string(2)), it.bytesOrNull(3)?.let(Id::fromBytes),
+            it.bytesOrNull(4)?.let(Id::fromBytes), it.long(5), it.longOrNull(6),
+        )
+    }
+
+    fun setPlace(item: Id, p: Place) = db.exec(
+        "INSERT OR REPLACE INTO bag_place(item_id, divider_id, container_id, x_mm, y_mm, rot_deg) VALUES (?, ?, ?, ?, ?, ?)",
+        item.toBytes(), p.divider.toBytes(), p.container?.toBytes(), p.xMm, p.yMm, p.rotDeg.toDouble(),
+    )
+
+    fun place(item: Id): Place? = db.queryOne("SELECT divider_id, container_id, x_mm, y_mm, rot_deg FROM bag_place WHERE item_id = ?", item.toBytes()) {
+        Place(Id.fromBytes(it.bytes(0)), it.double(2), it.double(3), it.double(4).toFloat(), it.bytesOrNull(1)?.let(Id::fromBytes))
+    }
+
+    fun insertDivider(d: Divider) = db.exec(
+        "INSERT INTO divider(id, bag_id, order_key, argb, icon, tab_x, created_at, trashed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        d.id.toBytes(), d.bag.toBytes(), d.orderKey, d.argb, d.icon, d.tabX.toDouble(), d.createdAt, d.trashedAt,
+    )
+
+    fun updateDivider(d: Divider) = db.exec(
+        "UPDATE divider SET order_key = ?, argb = ?, icon = ?, tab_x = ?, trashed_at = ? WHERE id = ?",
+        d.orderKey, d.argb, d.icon, d.tabX.toDouble(), d.trashedAt, d.id.toBytes(),
+    )
+
+    fun deleteDivider(id: Id) = db.exec("DELETE FROM divider WHERE id = ?", id.toBytes())
+
+    /** Every divider of [bag], trashed ones included, in order. */
+    fun dividers(bag: Id): List<Divider> = db.query(
+        "SELECT id, bag_id, order_key, argb, icon, tab_x, created_at, trashed_at FROM divider WHERE bag_id = ? ORDER BY order_key, id", bag.toBytes(),
+    ) { Divider(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), it.string(2), it.long(3).toInt(), it.string(4), it.double(5).toFloat(), it.long(6), it.longOrNull(7)) }
+
+    fun insertSwatch(bag: Id, index: Int, argb: Int) = db.transaction {
+        db.exec("UPDATE swatch SET idx = idx + 1 WHERE bag_id = ? AND idx >= ?", bag.toBytes(), index)
+        db.exec("INSERT INTO swatch(bag_id, idx, argb) VALUES (?, ?, ?)", bag.toBytes(), index, argb)
+    }
+
+    fun deleteSwatch(bag: Id, index: Int) = db.transaction {
+        db.exec("DELETE FROM swatch WHERE bag_id = ? AND idx = ?", bag.toBytes(), index)
+        db.exec("UPDATE swatch SET idx = idx - 1 WHERE bag_id = ? AND idx > ?", bag.toBytes(), index)
+    }
+
+    fun swatches(bag: Id): List<Int> = db.query("SELECT argb FROM swatch WHERE bag_id = ? ORDER BY idx", bag.toBytes()) { it.long(0).toInt() }
 
     // Surfaces
 

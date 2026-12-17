@@ -17,6 +17,16 @@ object Edits {
             is Op.AddAnnotation -> store.insertAnnotation(op.note, op.section)
             is Op.RemoveAnnotation -> store.deleteAnnotation(op.note)
             is Op.TrashAnnotation -> store.setAnnotationTrashed(op.note, op.to)
+            is Op.AddStationery -> store.insertStationery(op.item, op.place)
+            is Op.RemoveStationery -> store.deleteStationery(op.item.id)
+            is Op.SetStationeryStyle -> store.setStationeryStyle(op.item, op.to)
+            is Op.TrashStationery -> store.setStationeryTrashed(op.item, op.to)
+            is Op.MoveItem -> store.setPlace(op.item, op.to)
+            is Op.AddDivider -> store.insertDivider(op.divider)
+            is Op.RemoveDivider -> store.deleteDivider(op.divider.id)
+            is Op.SetDivider -> store.updateDivider(op.to)
+            is Op.AddSwatch -> store.insertSwatch(op.bag, op.index, op.argb)
+            is Op.RemoveSwatch -> store.deleteSwatch(op.bag, op.index)
         }
     }
 
