@@ -106,6 +106,26 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         }
         addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = gap * 2 })
         input.notes = notes
+
+        // The page runs under the system bars; the chrome keeps clear of them.
+        val base = Triple(top.layoutParams as LayoutParams, tools.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
+        val baseMargins = intArrayOf(base.first.topMargin, base.second.bottomMargin, base.third.leftMargin)
+        setOnApplyWindowInsetsListener { _, insets ->
+            @Suppress("DEPRECATION")
+            val (l, t, b) = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                Triple(i.left, i.top, i.bottom)
+            } else Triple(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetBottom)
+            base.first.topMargin = baseMargins[0] + t
+            base.second.bottomMargin = baseMargins[1] + b
+            base.third.leftMargin = baseMargins[2] + l
+            top.layoutParams = base.first; tools.layoutParams = base.second; cluster.layoutParams = base.third
+            insets
+        }
+        // Diagnostics for the Ink front-buffer crash: log every change of the ink view's size.
+        ipv.addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) android.util.Log.i("GumPaper", "ink view size ${or - ol}x${ob - ot} -> ${r - l}x${b - t}")
+        }
         doc.onApplied = { e -> notes.applied(e) }
         notes.onChanged = { refreshNotes() }
 
