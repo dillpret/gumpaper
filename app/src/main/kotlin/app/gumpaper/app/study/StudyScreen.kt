@@ -58,6 +58,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     private var current = 0
     private val inkRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private var chips = emptyList<ToolChip>()
+    private val toolsChanged: () -> Unit = { post { loadTools() } }
     private val eraserButton = Ui.pill(context, "Eraser") { choose(StudyInput.Tool.ERASER) }
     // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
     private val newNoteButton = Ui.pill(context, "New note") { notes.newNotePressed() }
@@ -180,8 +181,6 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         restore()
         refreshUndo()
     }
-
-    private val toolsChanged: () -> Unit = { post { loadTools() } }
 
     /** Rebuilds the tray from the bag, keeping the chosen tool when it still exists. */
     private fun loadTools() {
