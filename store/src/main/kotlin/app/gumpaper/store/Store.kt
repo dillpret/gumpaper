@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
@@ -73,6 +74,28 @@ class Store(val db: Db) {
     }
 
     fun style(id: Id): BrushStyle? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { BrushStyleCodec.decode(it.string(0)) }
+
+    // Notes (Section 6): each with exactly one margin section surface.
+
+    fun insertAnnotation(a: Annotation, section: Surface) = db.transaction {
+        insertSurface(section)
+        db.exec(
+            "INSERT INTO annotation(id, book_id, scroll_id, section_id, start, argb, created_at, trashed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            a.id.toBytes(), a.book.toBytes(), a.scroll.toBytes(), a.section.toBytes(), a.start, a.argb.toLong(), a.createdAt, a.trashedAt,
+        )
+    }
+
+    /** Removes a note and its section. Only an undo does this, after its marks are gone. */
+    fun deleteAnnotation(a: Annotation) = db.transaction {
+        db.exec("UPDATE mark SET annotation_id = NULL WHERE annotation_id = ?", a.id.toBytes())
+        db.exec("DELETE FROM annotation WHERE id = ?", a.id.toBytes())
+        db.exec("DELETE FROM surface WHERE id = ?", a.section.toBytes())
+    }
+
+    fun annotations(scroll: Id): List<Annotation> = db.query(
+        "SELECT id, book_id, scroll_id, section_id, start, argb, created_at, trashed_at FROM annotation WHERE scroll_id = ? ORDER BY created_at, id",
+        scroll.toBytes(),
+    ) { Annotation(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), Id.fromBytes(it.bytes(2)), Id.fromBytes(it.bytes(3)), it.stringOrNull(4), it.long(5).toInt(), it.long(6), it.longOrNull(7)) }
 
     // Marks and ink
 

@@ -35,14 +35,16 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     internal val page = StudyView(context, graph.budget, graph.meshes, graph.reader, doc)
     internal val ipv = InProgressStrokesView(context)
     private val input = StudyInput(page, ipv, doc, bible.id)
+    /** Which note new marks join (Section 6, WU-12). */
+    val notes = app.gumpaper.core.notes.NoteFocus()
     private val colours = TextColours()
     private val layouts = HashMap<Id, FrozenLayout>()
     private var index = 0
     val bookIndex get() = index
 
     private val reference = Ui.pill(context, "") { openPicker() }
-    private val prevBook = Ui.pill(context, "‹") { openBook(index - 1, 0.0) }
-    private val nextBook = Ui.pill(context, "›") { openBook(index + 1, 0.0) }
+    private val prevBook = Ui.pill(context, "‹") { changeBook(index - 1) { openBook(index - 1, 0.0) } }
+    private val nextBook = Ui.pill(context, "›") { changeBook(index + 1) { openBook(index + 1, 0.0) } }
     // Phase 1 starter stationery until the bag and workshop arrive (WU-11). The pen is the
     // prototype's pressure pen, which the owner preferred.
     private val starters = listOf(
@@ -55,6 +57,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     private var current = 0
     private val inkButtons = starters.mapIndexed { i, (name, _) -> Ui.pill(context, name) { chooseInk(i) } }
     private val eraserButton = Ui.pill(context, "Eraser") { choose(StudyInput.Tool.ERASER) }
+    // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
+    private val newNoteButton = Ui.pill(context, "New note") { notes.newNotePressed() }
+    /** ANNO-14: the focused note's colour, beside New note. */
+    private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
     private val undoButton = Ui.pill(context, "Undo") { if (doc.undo()) { page.clearFresh(); refreshUndo() } }
     private val redoButton = Ui.pill(context, "Redo") { if (doc.redo()) { page.clearFresh(); refreshUndo() } }
     private val debug = TextView(context).apply {
@@ -83,9 +89,25 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             }
             elevation = Ui.dp(context, 3f)
             setPadding(gap, gap, gap, gap)
-            (inkButtons + listOf(eraserButton, undoButton, redoButton)).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
+            (inkButtons + eraserButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
         addView(tools, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
+
+        // CTRL-01: one control cluster on the non-writing-hand edge (left for right-handed use).
+        val noteRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(newNoteButton)
+            val sw = Ui.dp(context, 22f).toInt()
+            addView(focusSwatch, LinearLayout.LayoutParams(sw, sw).apply { leftMargin = gap })
+        }
+        val cluster = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.START
+            listOf(noteRow, undoButton, redoButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
+        }
+        addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = gap * 2 })
+        input.notes = notes
+        doc.onApplied = { e -> notes.applied(e) }
+        notes.onChanged = { refreshNotes() }
 
         // Debug overlay (frame, tile and ink timings): long-press the reference pill.
         addView(debug, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 8; leftMargin = gap })
@@ -113,7 +135,30 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         current = i
         input.pen = starters[i].second to starterIds[i]
         choose(StudyInput.Tool.PEN)
+        refreshNotes()
     }
+
+    /** New note: armed state, next-note swatch; the focused note's swatch (ANNO-14). */
+    private fun refreshNotes() {
+        val armed = notes.state == app.gumpaper.core.notes.NoteFocus.State.Armed
+        Ui.selected(newNoteButton, armed)
+        val size = Ui.dp(context, 12f).toInt()
+        val next = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(app.gumpaper.ink.Brushes.argb(starters[current].second) or 0xFF000000.toInt())
+            setStroke(Ui.dp(context, 1f).toInt(), 0x44000000); setSize(size, size)
+        }
+        newNoteButton.setCompoundDrawablesRelativeWithIntrinsicBounds(next, null, null, null)
+        newNoteButton.compoundDrawablePadding = Ui.dp(context, 8f).toInt()
+        val focused = notes.focused
+        val colour = focused?.let { id -> page.surface?.let { s -> doc.annotations(s).firstOrNull { it.id == id }?.argb } }
+        focusSwatch.visibility = if (colour != null) VISIBLE else GONE
+        if (colour != null) focusSwatch.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(colour); setStroke(Ui.dp(context, 2f).toInt(), Ui.PAPER)
+        }
+    }
+
+    /** Arms New note (for tests; the button does the same). */
+    fun pressNewNote() = notes.newNotePressed()
 
     private fun choose(t: StudyInput.Tool) {
         input.tool = t
@@ -141,7 +186,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         refreshReference()
     }
 
+    /** ANNO-15: deliberately changing book clears focus; moving within a book never does. */
+    private fun changeBook(target: Int, go: () -> Unit) {
+        if (target in scrolls.indices && target != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+        go()
+    }
+
     fun jumpTo(book: Int, chapter: Int) {
+        if (book != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
         val l = layoutOf(book)
         val y = (l.chapterTop(chapter) ?: 0.0) - 6.0
         if (book != index) openBook(book, y) else page.jumpTo(y)

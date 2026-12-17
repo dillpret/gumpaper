@@ -72,9 +72,17 @@ class MainActivity : Activity() {
         study?.remember()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // ANNO-16: backgrounding or locking, even briefly, ends the annotation.
+        study?.notes?.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACKGROUND)
+    }
+
     @Deprecated("Back handling without AndroidX")
     override fun onBackPressed() {
         if (study?.closePicker() == true) return
+        // NAV-11: Back first ends the annotation (or cancels an armed one).
+        study?.notes?.let { if (it.state != app.gumpaper.core.notes.NoteFocus.State.Idle) { it.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK); return } }
         @Suppress("DEPRECATION") super.onBackPressed()
     }
 

@@ -14,6 +14,8 @@ object Edits {
             is Op.RemoveMark -> store.deleteMark(op.mark.id)
             is Op.ReplacePortions -> { op.removed.forEach { store.deletePortion(it.id) }; op.added.forEach(store::insertPortion) }
             is Op.SetMarkAnnotation -> store.setMarkAnnotation(op.mark, op.to)
+            is Op.AddAnnotation -> store.insertAnnotation(op.note, op.section)
+            is Op.RemoveAnnotation -> store.deleteAnnotation(op.note)
         }
     }
 
