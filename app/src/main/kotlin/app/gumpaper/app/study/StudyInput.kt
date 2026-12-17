@@ -24,6 +24,7 @@ import app.gumpaper.core.model.Mark
 import app.gumpaper.ink.Brushes
 import app.gumpaper.ink.Strokes
 import app.gumpaper.store.Document
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -47,6 +48,17 @@ class StudyInput(
     /** Eraser radius in screen pixels (the prototype's fine eraser). */
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
+    /** The magic margin right of the divider; gestures that start there go to it. */
+    var margin: MarginView? = null
+    /** Screen x (in this view) where the margin starts. */
+    var marginLeft = Float.MAX_VALUE
+    /** A finger tap on a note label in the Bible (MARGIN-12). */
+    var onLabelTap: ((Id) -> Unit)? = null
+    /** Screen x span of the divider: touches there pass through to it. */
+    var dividerSpan: ClosedFloatingPointRange<Float>? = null
+    private var inMargin = false
+    private var tapX = 0f; private var tapY = 0f; private var tapMoved = false
+
     /** Which note new marks join (Section 6). */
     var notes: app.gumpaper.core.notes.NoteFocus? = null
 
@@ -76,6 +88,15 @@ class StudyInput(
     private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
 
     override fun onTouch(v: View, e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && dividerSpan?.contains(e.x) == true) return false
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) inMargin = margin != null && e.x >= marginLeft
+        if (inMargin) {
+            // Writing in sections comes next (WU-13); for now the stylus is ignored there.
+            if (isStylus(e, e.actionIndex.coerceAtLeast(0)) && e.pointerCount == 1) return true
+            e.offsetLocation(-marginLeft, 0f)
+            try { margin!!.touch(e) } finally { e.offsetLocation(marginLeft, 0f) }
+            return true
+        }
         if (mode == Mode.INK || mode == Mode.ERASE || (mode == Mode.IGNORE && penPointer >= 0)) return pen(v, e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0)) return pen(v, e)
         return finger(e)
@@ -215,6 +236,7 @@ class StudyInput(
         when (action) {
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()
+                tapX = e.x; tapY = e.y; tapMoved = false
                 velocity?.recycle(); velocity = VelocityTracker.obtain()
                 mode = Mode.PAN
                 baseline(e, -1)
@@ -226,6 +248,7 @@ class StudyInput(
             }
             MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {
+                if (abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP || e.pointerCount > 1) tapMoved = true
                 velocity?.addMovement(e)
                 val (cx, cy, span) = centroid(e, -1)
                 view.panBy(cx - lastCx, cy - lastCy)
@@ -233,6 +256,9 @@ class StudyInput(
                 lastCx = cx; lastCy = cy; lastSpan = span
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved) {
+                    view.labelAt(e.x, e.y)?.let { note -> onLabelTap?.invoke(note); mode = Mode.NONE; velocity?.recycle(); velocity = null; return true }
+                }
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && fingerIds.size <= 1) {
                     velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); view.fling(it.xVelocity, it.yVelocity) }
                 }
@@ -263,5 +289,5 @@ class StudyInput(
         return Triple(cx, cy, if (n >= 2) span / n else 0f)
     }
 
-    private companion object { const val PALM_MS = 300L }
+    private companion object { const val PALM_MS = 300L; const val TAP_SLOP = 18f }
 }

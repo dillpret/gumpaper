@@ -1,0 +1,247 @@
+package app.gumpaper.app.study
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import app.gumpaper.app.Ui
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.notes.MarginLayout
+import app.gumpaper.ink.SurfaceArt
+import app.gumpaper.ink.TileContent
+import app.gumpaper.ink.TileRenderer
+import app.gumpaper.text.layout.Clipping
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+
+/**
+ * The magic margin (Section 6, ADR 0016, WU-13 first part): one section per note of the scroll
+ * on screen, in reading order, each under a ruled line with a live 1:1 clipping of the Bible
+ * around the note's marks at the divider-side corner and a ruled vertical line beside it. The
+ * margin scrolls and zooms on its own (MARGIN-04, MARGIN-05); positions are derived, never
+ * stored (MARGIN-10).
+ *
+ * Coordinates: margin millimetres with x = 0 at the divider and y = 0 at the margin's top.
+ */
+class MarginView(context: Context, private val page: StudyView, private val renderer: TileRenderer) : View(context) {
+    class Section(
+        val note: Annotation,
+        val placed: MarginLayout.Placed,
+        val fragments: List<Clipping.Fragment>,
+    ) {
+        val clipLeft get() = CLIP_INSET_MM
+        val clipTop get() = placed.top + MarginLayout.HEADER_MM
+        val clipWidth get() = fragments.maxOfOrNull { it.width } ?: 0.0
+        /** Section-local x of the vertical rule (the writing area starts right of it). */
+        val ruleX get() = clipLeft + clipWidth + 2.0
+        /** Margin y of each fragment's top, stacked with a small gap (the skip marker). */
+        fun fragmentTops(): List<Double> {
+            var y = clipTop
+            return fragments.map { f -> y.also { y += f.height + FRAGMENT_GAP_MM } }
+        }
+    }
+
+    var sections: List<Section> = emptyList()
+        private set
+
+    var pxPerMm = 0f
+        private set
+    var scrollY = 0.0
+        private set
+    var ox = 0.0
+        private set
+
+    /** The note whose section is focused (drawn with a soft tint, ANNO-14). */
+    var focused: Id? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    /** A finger tap on a section: its note, and the clipping fragment if the tap was on one. */
+    var onSectionTapped: ((Section, Int?) -> Unit)? = null
+
+    private val paper = Paint().apply { color = MARGIN_PAPER }
+    private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
+    private val cutEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30000000; style = Paint.Style.STROKE; strokeWidth = 1.5f }
+    private val tint = Paint()
+    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+    private val dst = RectF()
+
+    /** Rendered clippings keyed by note and fragment, at [cacheZoom]. */
+    private val clips = HashMap<Pair<Id, Int>, Bitmap>()
+    private var cacheZoom = 0f
+
+    // ---- Content ----
+
+    /** Rebuilds sections from the notes of the scroll on screen; keeps what is in view still (MARGIN-16). */
+    fun setSections(next: List<Section>) {
+        val anchor = sections.firstOrNull { it.placed.bottom > scrollY }?.note?.id
+        scrollY = MarginLayout.compensate(sections.map { it.placed }, next.map { it.placed }, scrollY, anchor)
+        sections = next
+        dropClips()
+        clamp(); invalidate()
+    }
+
+    /** Ink or text under a clipping changed: render it again. */
+    fun dropClips() { clips.values.forEach { it.recycle() }; clips.clear() }
+
+    /** The first time a book's margin opens it uses the Bible's zoom, then keeps its own (MARGIN-05). */
+    fun ensureZoom(fallback: Float) { if (pxPerMm <= 0f) pxPerMm = fallback }
+
+    // ---- Camera ----
+
+    fun panBy(dxPx: Float, dyPx: Float) {
+        if (pxPerMm <= 0f) return
+        ox -= dxPx / pxPerMm; scrollY -= dyPx / pxPerMm
+        clamp(); invalidate()
+    }
+
+    fun zoomBy(factor: Float, fx: Float, fy: Float) {
+        if (pxPerMm <= 0f) return
+        val mx = ox + fx / pxPerMm; val my = scrollY + fy / pxPerMm
+        pxPerMm = (pxPerMm * factor).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        ox = mx - fx / pxPerMm; scrollY = my - fy / pxPerMm
+        clamp(); invalidate()
+    }
+
+    private var glide: ValueAnimator? = null
+
+    /** Glides (UX-05) so margin y [yMm] sits at screen y [screenY]; instant with reduced motion. */
+    fun glideTo(yMm: Double, screenY: Float) {
+        if (pxPerMm <= 0f) return
+        val target = yMm - screenY / pxPerMm
+        glide?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) { scrollY = target; clamp(); invalidate(); return }
+        val from = scrollY
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = GLIDE_MS; interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener { scrollY = from + (target - from) * (it.animatedValue as Float); clamp(); invalidate() }
+            start()
+        }
+    }
+
+    private fun clamp() {
+        if (pxPerMm <= 0f) return
+        val bottom = sections.lastOrNull()?.placed?.bottom ?: 0.0
+        scrollY = scrollY.coerceIn(-height / pxPerMm * 0.5, max(0.0, bottom - height / pxPerMm * 0.3))
+        ox = ox.coerceAtLeast(0.0) // the margin is infinitely wide to the right only
+    }
+
+    fun screenY(yMm: Double): Float = ((yMm - scrollY) * pxPerMm).toFloat()
+    private fun screenX(xMm: Double): Float = ((xMm - ox) * pxPerMm).toFloat()
+
+    // ---- Drawing ----
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
+        if (pxPerMm <= 0f) return
+        if (cacheZoom != pxPerMm && glide?.isRunning != true) { dropClips(); cacheZoom = pxPerMm }
+        val viewBottom = scrollY + height / pxPerMm
+        val art = page.surface?.let { page.artFor(it) }
+        for (s in sections) {
+            if (s.placed.bottom < scrollY || s.placed.top > viewBottom) continue
+            val top = screenY(s.placed.top); val bottom = screenY(s.placed.bottom)
+            if (s.note.id == focused) {
+                tint.color = (s.note.argb and 0x00FFFFFF) or 0x1A000000
+                canvas.drawRect(0f, top, width.toFloat(), bottom, tint)
+            }
+            // Ruled line across the section's top (MARGIN-06).
+            rule.color = if (s.note.id == focused) (s.note.argb and 0x00FFFFFF) or 0xCC000000.toInt() else 0x553B5B8C
+            canvas.drawLine(0f, top, width.toFloat(), top, rule)
+            // The clipping fragments, live views of the Bible (MARGIN-07).
+            val tops = s.fragmentTops()
+            s.fragments.forEachIndexed { i, f ->
+                val y = screenY(tops[i]); val x = screenX(s.clipLeft)
+                dst.set(x, y, x + (f.width * pxPerMm).toFloat(), y + (f.height * pxPerMm).toFloat())
+                val bmp = if (art != null) clip(s, i, f, art) else null
+                if (bmp != null) canvas.drawBitmap(bmp, null, dst, bmpPaint)
+                canvas.drawRect(dst, cutEdge)
+                if (i < s.fragments.lastIndex) {
+                    val cy = dst.bottom + (FRAGMENT_GAP_MM * pxPerMm / 2).toFloat()
+                    for (d in -1..1) canvas.drawCircle(dst.centerX() + d * 8f, cy, 2.5f, skip)
+                }
+            }
+            // Ruled vertical line from the clipping's outer edge to the section's bottom.
+            rule.color = 0x553B5B8C
+            val rx = screenX(s.ruleX)
+            canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
+        }
+    }
+
+    private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Bitmap? {
+        val key = s.note.id to i
+        clips[key]?.let { return it }
+        val scroll = page.surface ?: return null
+        val k = pxPerMm
+        val w = (f.width * k).toInt().coerceIn(1, 4096); val h = (f.height * k).toInt().coerceIn(1, 4096)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val region = MmRect(f.minX, f.top, f.maxX, f.bottom)
+        c.scale(w / f.width.toFloat(), h / f.height.toFloat())
+        c.translate(-f.minX.toFloat(), -f.top.toFloat())
+        val ink = page.inkFor(scroll, region)
+        renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
+        clips[key] = bmp
+        return bmp
+    }
+
+    // ---- Touch: fingers pan and zoom, a tap focuses (ANNO-13) ----
+
+    private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var lastY = 0f
+    private var lastSpan = 0f; private var moved = false; private var multi = false
+
+    fun touch(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { glide?.cancel(); downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false; multi = false; lastSpan = 0f }
+            MotionEvent.ACTION_POINTER_DOWN -> { multi = true; lastSpan = span(e); centre(e).let { (x, y) -> lastX = x; lastY = y } }
+            MotionEvent.ACTION_POINTER_UP -> { lastSpan = 0f; centre(e, e.actionIndex).let { (x, y) -> lastX = x; lastY = y } }
+            MotionEvent.ACTION_MOVE -> {
+                val (x, y) = centre(e)
+                if (abs(e.x - downX) + abs(e.y - downY) > TAP_SLOP) moved = true
+                panBy(x - lastX, y - lastY)
+                if (e.pointerCount >= 2) { val sp = span(e); if (lastSpan > 0f && sp > 0f) zoomBy(sp / lastSpan, x, y); lastSpan = sp }
+                lastX = x; lastY = y
+            }
+            MotionEvent.ACTION_UP -> if (!moved && !multi) tap(e.x, e.y)
+        }
+        return true
+    }
+
+    private fun tap(sx: Float, sy: Float) {
+        val y = scrollY + sy / pxPerMm; val x = ox + sx / pxPerMm
+        val s = sections.firstOrNull { y >= it.placed.top && y < it.placed.bottom } ?: return
+        val tops = s.fragmentTops()
+        val hit = s.fragments.indices.firstOrNull { i -> x >= s.clipLeft && x <= s.clipLeft + s.fragments[i].width && y >= tops[i] && y <= tops[i] + s.fragments[i].height }
+        onSectionTapped?.invoke(s, hit)
+    }
+
+    private fun centre(e: MotionEvent, leaving: Int = -1): Pair<Float, Float> {
+        var x = 0f; var y = 0f; var n = 0
+        for (i in 0 until e.pointerCount) if (i != leaving) { x += e.getX(i); y += e.getY(i); n++ }
+        return if (n == 0) lastX to lastY else x / n to y / n
+    }
+
+    private fun span(e: MotionEvent): Float {
+        if (e.pointerCount < 2) return 0f
+        return hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
+    }
+
+    fun release() { glide?.cancel(); dropClips() }
+
+    companion object {
+        const val MARGIN_PAPER = 0xFFFDFAF2.toInt()
+        const val CLIP_INSET_MM = 3.0
+        const val FRAGMENT_GAP_MM = 3.0
+        const val GLIDE_MS = 320L
+        const val MIN_ZOOM = 2f
+        const val MAX_ZOOM = 64f
+        const val TAP_SLOP = 18f
+    }
+}

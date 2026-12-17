@@ -34,6 +34,8 @@ class Document(
     private val lock = Any()
     /** Portion id -> its unsaved state: present ([Entry.ink] set) or removed (null). */
     private val overlay = HashMap<Id, Entry>()
+    /** Mark id -> note id, for unsaved marks that belong to a note. */
+    private val markNotes = HashMap<Id, Id>()
     /** Mark id -> style id, for portions whose mark is not on disk yet. */
     private val markStyles = HashMap<Id, Id>()
     private var version = 0L
@@ -44,6 +46,24 @@ class Document(
 
     /** Called on the performing thread after every edit is shown: performed, undone or redone. */
     var onApplied: ((Edit) -> Unit)? = null
+
+    /**
+     * The bounds of every visible portion of each note's marks on [scroll] (for clippings and
+     * labels): saved portions with unsaved changes applied. Notes with no marks left are absent.
+     */
+    fun noteBounds(scroll: Id): Map<Id, List<MmRect>> {
+        val snap = synchronized(lock) { LinkedHashMap(overlay) to HashMap(markNotes) }
+        val (pending, notesOf) = snap
+        val out = LinkedHashMap<Id, MutableList<MmRect>>()
+        for ((portion, note, bounds) in reader.notePortions(scroll)) if (portion !in pending) out.getOrPut(note) { ArrayList() } += bounds
+        for (e in pending.values) {
+            val ink = e.ink ?: continue
+            if (ink.portion.surface != scroll) continue
+            val note = notesOf[ink.portion.mark] ?: reader.mark(ink.portion.mark)?.annotation ?: continue
+            out.getOrPut(note) { ArrayList() } += ink.portion.bounds
+        }
+        return out
+    }
 
     /** The notes of [scroll], saved and unsaved, in creation order. */
     fun annotations(scroll: Id): List<app.gumpaper.core.model.Annotation> {
@@ -134,6 +154,7 @@ class Document(
             for (op in edit.ops) when (op) {
                 is Op.AddMark -> {
                     markStyles[op.mark.id] = op.mark.style
+                    op.mark.annotation?.let { markNotes[op.mark.id] = it }
                     op.portions.forEach { overlay[it.id] = Entry(Ink(it, op.mark.style), v); touched += it }
                 }
                 is Op.RemoveMark -> op.portions.forEach { overlay[it.id] = Entry(null, v); touched += it }

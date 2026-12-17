@@ -163,6 +163,16 @@ class Store(val db: Db) {
         }
     }
 
+    /** Every portion on [surface] whose mark belongs to a note: (portion id, note id, bounds). */
+    fun notePortions(surface: Id): List<Triple<Id, Id, MmRect>> {
+        val s = db.queryOne("SELECT seq FROM surface WHERE id = ?", surface.toBytes()) { it.long(0) } ?: return emptyList()
+        return db.query(
+            """SELECT p.id, m.annotation_id, b.min_x, b.min_y, b.max_x, b.max_y
+               FROM ink_portion p JOIN mark m ON m.id = p.mark_id JOIN ink_portion_box b ON b.seq = p.seq
+               WHERE p.surface_seq = ? AND m.annotation_id IS NOT NULL ORDER BY p.seq""", s,
+        ) { Triple(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), MmRect(it.double(2), it.double(3), it.double(4), it.double(5))) }
+    }
+
     private fun bandOf(y: Double): Long = Math.floorDiv(Math.floor(y).toLong(), BAND_MM.toLong())
     private fun bands(minY: Double, maxY: Double): LongRange = bandOf(minY)..bandOf(maxY)
 
