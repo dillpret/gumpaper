@@ -52,17 +52,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     private val reference = Ui.pill(context, "") { openPicker() }
     private val prevBook = Ui.pill(context, "‹") { changeBook(index - 1) { openBook(index - 1, 0.0) } }
     private val nextBook = Ui.pill(context, "›") { changeBook(index + 1) { openBook(index + 1, 0.0) } }
-    // Phase 1 starter stationery until the bag and workshop arrive (WU-11). The pen is the
-    // prototype's pressure pen, which the owner preferred.
-    private val starters = listOf(
-        "Pen" to BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true),
-        "Pencil" to BrushStyle(ToolType.PENCIL, 0xFF3C3C40.toInt(), 0.6f, hardness = 0.55f, grain = 0.6f),
-        "Highlighter" to BrushStyle(ToolType.HIGHLIGHTER, 0xFFFFDA4A.toInt(), 4.5f, nib = app.gumpaper.core.model.Nib.RECTANGLE),
-        "Wax" to BrushStyle(ToolType.WAX, 0xFFE98FA8.toInt(), 2.5f, grain = 0.5f),
-    )
-    private var starterIds = emptyList<Id>()
+    // The bag's ink tools in bag order (WU-11); study only reads them (BAG-10).
+    private val bagTools = graph.workshop(bible.bag)
+    private var tools = emptyList<Pair<BrushStyle, Id>>()
     private var current = 0
-    private val inkButtons = starters.mapIndexed { i, (name, _) -> Ui.pill(context, name) { chooseInk(i) } }
+    private val inkRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private var chips = emptyList<ToolChip>()
     private val eraserButton = Ui.pill(context, "Eraser") { choose(StudyInput.Tool.ERASER) }
     // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
     private val newNoteButton = Ui.pill(context, "New note") { notes.newNotePressed() }
@@ -91,7 +86,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             listOf(prevBook, reference, nextBook).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
         addView(top, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 2 })
-        val tools = LinearLayout(context).apply {
+        val tray = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             // A paper tray behind the tools, so they never sit on top of the printed text.
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -99,9 +94,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             }
             elevation = Ui.dp(context, 3f)
             setPadding(gap, gap, gap, gap)
-            (inkButtons + eraserButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
+            addView(inkRow)
+            addView(eraserButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap, 0, gap / 2, 0) })
         }
-        addView(tools, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
+        addView(tray, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
 
         // CTRL-01: one control cluster on the non-writing-hand edge (left for right-handed use).
         val noteRow = LinearLayout(context).apply {
@@ -118,7 +114,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         input.notes = notes
 
         // The page runs under the system bars; the chrome keeps clear of them.
-        val base = Triple(top.layoutParams as LayoutParams, tools.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
+        val base = Triple(top.layoutParams as LayoutParams, tray.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
         val baseMargins = intArrayOf(base.first.topMargin, base.second.bottomMargin, base.third.leftMargin)
         setOnApplyWindowInsetsListener { _, insets ->
             @Suppress("DEPRECATION")
@@ -129,7 +125,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             base.first.topMargin = baseMargins[0] + t
             base.second.bottomMargin = baseMargins[1] + b
             base.third.leftMargin = baseMargins[2] + l
-            top.layoutParams = base.first; tools.layoutParams = base.second; cluster.layoutParams = base.third
+            top.layoutParams = base.first; tray.layoutParams = base.second; cluster.layoutParams = base.third
             insets
         }
         // Diagnostics for the Ink front-buffer crash: log every change of the ink view's size.
@@ -175,7 +171,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
                 page.gestureLevel ?: app.gumpaper.core.tiles.TileGrid.levelFor(page.pxPerMm.toDouble()), page.pxPerMm)
         }
 
-        starterIds = starters.map { (_, st) -> graph.onSaveThread { it.internStyle(st, Id.new()) } }
+        loadTools()
+        bagTools.addListener(toolsChanged)
         input.onEdited = { refreshUndo(); liveDepth.clear() }
         chooseInk(0)
 
@@ -184,14 +181,33 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         refreshUndo()
     }
 
-    fun selectPen() = chooseInk(0)
+    private val toolsChanged: () -> Unit = { post { loadTools() } }
+
+    /** Rebuilds the tray from the bag, keeping the chosen tool when it still exists. */
+    private fun loadTools() {
+        val keep = tools.getOrNull(current)?.second
+        tools = bagTools.contents.inkTools().mapNotNull { item ->
+            val id = item.stationery.style ?: return@mapNotNull null
+            graph.reader.style(id)?.let { it to id }
+        }
+        val gap = Ui.dp(context, 2f).toInt()
+        inkRow.removeAllViews()
+        chips = tools.mapIndexed { i, (st, _) -> ToolChip(context, st) { chooseInk(i) }.also { inkRow.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap, 0, gap, 0) }) } }
+        current = tools.indexOfFirst { it.second == keep }.coerceAtLeast(0)
+    }
+
+    fun selectPen() = selectInk(0)
     fun selectEraser() = choose(StudyInput.Tool.ERASER)
-    /** Picks starter tool [i]: 0 pen, 1 pencil, 2 highlighter, 3 wax. */
-    fun selectInk(i: Int) = chooseInk(i)
+    /** Picks the bag's first tool of kind [i]: 0 pen, 1 pencil, 2 highlighter, 3 wax. */
+    fun selectInk(i: Int) {
+        val kind = listOf(ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX)[i]
+        chooseInk(tools.indexOfFirst { it.first.tool == kind }.coerceAtLeast(0))
+    }
 
     private fun chooseInk(i: Int) {
+        if (tools.isEmpty()) return
         current = i
-        input.pen = starters[i].second to starterIds[i]
+        input.pen = tools[i]
         choose(StudyInput.Tool.PEN)
         refreshNotes()
     }
@@ -202,7 +218,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         Ui.selected(newNoteButton, armed)
         val size = Ui.dp(context, 12f).toInt()
         // (Outside apply: inside it, `current` would be the drawable's own getCurrent().)
-        val nextColour = app.gumpaper.ink.Brushes.argb(starters[current].second) or 0xFF000000.toInt()
+        val nextColour = (tools.getOrNull(current)?.first?.let { app.gumpaper.ink.Brushes.argb(it) } ?: 0xFF1F2A44.toInt()) or 0xFF000000.toInt()
         val next = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(nextColour)
             setStroke(Ui.dp(context, 1f).toInt(), 0x44000000); setSize(size, size)
@@ -357,7 +373,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
     private fun choose(t: StudyInput.Tool) {
         input.tool = t
-        inkButtons.forEachIndexed { i, b -> Ui.selected(b, t == StudyInput.Tool.PEN && i == current) }
+        chips.forEachIndexed { i, c -> c.chosen = t == StudyInput.Tool.PEN && i == current }
         Ui.selected(eraserButton, t == StudyInput.Tool.ERASER)
     }
 
@@ -455,6 +471,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     }
 
     fun release() {
+        bagTools.removeListener(toolsChanged)
         remember()
         margin.release()
         deletePopup?.dismiss()

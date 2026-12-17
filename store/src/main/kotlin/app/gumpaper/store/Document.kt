@@ -185,6 +185,7 @@ class Document(
                 is Op.TrashAnnotation -> trashed[op.note] = op.to to v
                 is Op.AddAnnotation -> notes[op.note.id] = op.note to v
                 is Op.RemoveAnnotation -> notes[op.note.id] = null to v
+                else -> Unit
             }
             v
         }

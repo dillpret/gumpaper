@@ -1,0 +1,148 @@
+package app.gumpaper.store
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.EditCodec
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.Bag
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.ToolType
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class WorkshopTest {
+    private val dir: File = Files.createTempDirectory("gp-bag").toFile()
+    private val t = 1_765_000_000_000L
+
+    private class ManualScheduler : Scheduler {
+        val queue = ArrayList<() -> Unit>()
+        override fun schedule(delayMs: Long, task: () -> Unit) { queue += task }
+        fun runAll() { while (queue.isNotEmpty()) queue.removeAt(0)() }
+    }
+
+    private class Setup(val path: String, val writer: Store, val sched: ManualScheduler, val saves: SaveQueue, val bag: Id)
+
+    private fun setup(): Setup {
+        val path = File(dir, "b-${System.nanoTime()}.db").path
+        val db = JdbcDb(path)
+        Schema.migrator.migrate(db) { error("fresh") }
+        val writer = Store(db)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        assertTrue(StarterBag.seedIfEmpty(writer, bag.id, Id::new, t))
+        val sched = ManualScheduler()
+        return Setup(path, writer, sched, SaveQueue(writer, sched), bag.id)
+    }
+
+    private fun Setup.workshop() = Workshop.load(writer, bag, saves) { writer.internStyle(it, Id.new()) }
+
+    private fun Setup.reload(): Workshop { sched.runAll(); return Store(JdbcDb(path)).let { r -> Workshop.load(r, bag, saves) { error("read only") } } }
+
+    @Test fun starterBagHasPhaseOneToolsAndOneEraser() {
+        val s = setup()
+        val w = s.workshop()
+        assertEquals(5, w.contents.liveDividers.size)
+        val tools = w.contents.items.groupingBy { it.stationery.tool }.eachCount()
+        assertEquals(4, tools[ToolType.PEN]); assertEquals(2, tools[ToolType.PENCIL])
+        assertEquals(3, tools[ToolType.HIGHLIGHTER]); assertEquals(3, tools[ToolType.WAX]); assertEquals(1, tools[ToolType.ERASER])
+        assertEquals(24, w.contents.swatches.size)
+        assertEquals(12, w.contents.inkTools().size)
+        assertTrue(!StarterBag.seedIfEmpty(s.writer, s.bag, Id::new, t), "seeding twice does nothing")
+    }
+
+    @Test fun createEditDuplicateMoveAndTrashAreSavedAndUndoable() {
+        val s = setup()
+        val w = s.workshop()
+        val divider = w.contents.liveDividers[2].id
+        val pen = w.create(ToolType.PEN, BrushStyle(ToolType.PEN, 0xFF2F6B4F.toInt(), 0.4f), Place(divider, 40.0, 90.0))
+        val copy = w.duplicate(pen)!!
+        assertEquals(w.contents.item(pen)!!.stationery.style, w.contents.item(copy)!!.stationery.style)
+        w.setStyle(copy, BrushStyle(ToolType.PEN, 0xFFC0507A.toInt(), 0.6f))
+        assertNotEquals(w.contents.item(pen)!!.stationery.style, w.contents.item(copy)!!.stationery.style)
+        w.move(pen, Place(divider, 100.0, 120.0, 15f))
+        w.trash(pen)
+        assertNull(w.contents.items.firstOrNull { it.stationery.id == pen })
+
+        val r = s.reload()
+        assertEquals(Place(divider, 100.0, 120.0, 15f), r.contents.item(pen)!!.place)
+        assertTrue(r.contents.item(pen)!!.stationery.trashedAt != null)
+        assertEquals(0xFFC0507A.toInt(), s.writer.style(r.contents.item(copy)!!.stationery.style!!)!!.argb)
+
+        // Undo all five steps, then the bag is as seeded.
+        repeat(5) { assertTrue(w.undo()) }
+        assertTrue(!w.undo())
+        val back = s.reload()
+        assertNull(back.contents.item(pen)); assertNull(back.contents.item(copy))
+        assertTrue(w.redo())
+        assertEquals(1, s.reload().contents.items.count { it.stationery.id == pen })
+    }
+
+    @Test fun theEraserCannotBeTrashedDuplicatedOrMade() {
+        val s = setup()
+        val w = s.workshop()
+        val eraser = w.contents.eraser!!.stationery.id
+        w.trash(eraser); assertNull(w.duplicate(eraser))
+        assertEquals(eraser, w.contents.eraser!!.stationery.id)
+        assertTrue(runCatching { w.create(ToolType.ERASER, null, w.contents.eraser!!.place) }.isFailure)
+        w.trashDivider(w.contents.eraser!!.place.divider)
+        assertTrue(w.contents.eraser != null, "the eraser's divider stays")
+    }
+
+    @Test fun trashingADividerTakesItsItemsAsOneStep() {
+        val s = setup()
+        val w = s.workshop()
+        val tints = w.contents.liveDividers[3]
+        assertEquals(6, w.contents.itemsOn(tints.id).size)
+        w.trashDivider(tints.id)
+        assertEquals(4, w.contents.liveDividers.size)
+        assertEquals(6, w.contents.inkTools().size)
+        w.undo()
+        assertEquals(12, w.contents.inkTools().size)
+    }
+
+    /** TOOL-03: ink keeps the snapshot it was drawn with; editing the tool only changes new ink. */
+    @Test fun editingAToolNeverChangesExistingInk() {
+        val s = setup()
+        val w = s.workshop()
+        val pen = w.contents.inkTools().first()
+        val before = pen.stationery.style!!
+        val beforeStyle = s.writer.style(before)!!
+        val mark = Mark(Id.new(), Id.new(), before)
+        w.setStyle(pen.stationery.id, beforeStyle.copy(argb = 0xFFC0392B.toInt(), sizeMm = 1.2f))
+        s.sched.runAll()
+        assertEquals(beforeStyle, s.writer.style(mark.style), "the old snapshot is untouched")
+        assertNotEquals(before, w.contents.item(pen.stationery.id)!!.stationery.style)
+    }
+
+    @Test fun swatchesAreAddedOnceAndUndoable() {
+        val s = setup()
+        val w = s.workshop()
+        w.addSwatch(0xFF123456.toInt()); w.addSwatch(0xFF123456.toInt())
+        assertEquals(25, w.contents.swatches.size)
+        assertEquals(0xFF123456.toInt(), s.reload().contents.swatches.last())
+        w.undo()
+        assertEquals(24, s.reload().contents.swatches.size)
+    }
+
+    @Test fun workshopOpsRoundTripThroughTheCodec() {
+        val bag = Id.new(); val d = Divider(Id.new(), bag, "m", 0x11223344, "pen", 0.3f, t)
+        val st = Stationery(Id.new(), bag, ToolType.PEN, Id.new(), null, t)
+        val p = Place(d.id, 1.5, 2.5, 30f, Id.new())
+        val e = Edit(Id.new(), bag, listOf(
+            Op.AddStationery(st, p), Op.RemoveStationery(st, p), Op.SetStationeryStyle(st.id, null, Id.new()), Op.TrashStationery(st.id, null, t),
+            Op.MoveItem(st.id, p, p.copy(container = null)), Op.AddDivider(d), Op.RemoveDivider(d), Op.SetDivider(d, d.copy(trashedAt = t)),
+            Op.AddSwatch(bag, 3, 7), Op.RemoveSwatch(bag, 3, 7),
+        ))
+        val back = EditCodec.decode(EditCodec.encode(e))
+        assertEquals(EditCodec.encode(e).toList(), EditCodec.encode(back).toList())
+        assertEquals(10, back.ops.size)
+    }
+}

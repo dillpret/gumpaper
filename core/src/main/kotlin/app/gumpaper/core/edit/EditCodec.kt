@@ -5,6 +5,10 @@ import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
@@ -29,6 +33,16 @@ object EditCodec {
     private const val ADD_ANNOTATION = 5
     private const val REMOVE_ANNOTATION = 6
     private const val TRASH_ANNOTATION = 7
+    private const val ADD_STATIONERY = 8
+    private const val REMOVE_STATIONERY = 9
+    private const val SET_STATIONERY_STYLE = 10
+    private const val TRASH_STATIONERY = 11
+    private const val MOVE_ITEM = 12
+    private const val ADD_DIVIDER = 13
+    private const val REMOVE_DIVIDER = 14
+    private const val SET_DIVIDER = 15
+    private const val ADD_SWATCH = 16
+    private const val REMOVE_SWATCH = 17
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -44,6 +58,16 @@ object EditCodec {
                 is Op.AddAnnotation -> { o.writeByte(ADD_ANNOTATION); o.note(op.note); o.surface(op.section) }
                 is Op.RemoveAnnotation -> { o.writeByte(REMOVE_ANNOTATION); o.note(op.note); o.surface(op.section) }
                 is Op.TrashAnnotation -> { o.writeByte(TRASH_ANNOTATION); o.id(op.note); o.longOrNull(op.from); o.longOrNull(op.to) }
+                is Op.AddStationery -> { o.writeByte(ADD_STATIONERY); o.stationery(op.item); o.place(op.place) }
+                is Op.RemoveStationery -> { o.writeByte(REMOVE_STATIONERY); o.stationery(op.item); o.place(op.place) }
+                is Op.SetStationeryStyle -> { o.writeByte(SET_STATIONERY_STYLE); o.id(op.item); o.idOrNull(op.from); o.idOrNull(op.to) }
+                is Op.TrashStationery -> { o.writeByte(TRASH_STATIONERY); o.id(op.item); o.longOrNull(op.from); o.longOrNull(op.to) }
+                is Op.MoveItem -> { o.writeByte(MOVE_ITEM); o.id(op.item); o.place(op.from); o.place(op.to) }
+                is Op.AddDivider -> { o.writeByte(ADD_DIVIDER); o.divider(op.divider) }
+                is Op.RemoveDivider -> { o.writeByte(REMOVE_DIVIDER); o.divider(op.divider) }
+                is Op.SetDivider -> { o.writeByte(SET_DIVIDER); o.divider(op.from); o.divider(op.to) }
+                is Op.AddSwatch -> { o.writeByte(ADD_SWATCH); o.id(op.bag); o.writeInt(op.index); o.writeInt(op.argb) }
+                is Op.RemoveSwatch -> { o.writeByte(REMOVE_SWATCH); o.id(op.bag); o.writeInt(op.index); o.writeInt(op.argb) }
             }
         }
         return bytes.toByteArray()
@@ -63,6 +87,16 @@ object EditCodec {
                 ADD_ANNOTATION -> Op.AddAnnotation(i.note(), i.surface())
                 REMOVE_ANNOTATION -> Op.RemoveAnnotation(i.note(), i.surface())
                 TRASH_ANNOTATION -> Op.TrashAnnotation(i.id(), i.longOrNull(), i.longOrNull())
+                ADD_STATIONERY -> Op.AddStationery(i.stationery(), i.place())
+                REMOVE_STATIONERY -> Op.RemoveStationery(i.stationery(), i.place())
+                SET_STATIONERY_STYLE -> Op.SetStationeryStyle(i.id(), i.idOrNull(), i.idOrNull())
+                TRASH_STATIONERY -> Op.TrashStationery(i.id(), i.longOrNull(), i.longOrNull())
+                MOVE_ITEM -> Op.MoveItem(i.id(), i.place(), i.place())
+                ADD_DIVIDER -> Op.AddDivider(i.divider())
+                REMOVE_DIVIDER -> Op.RemoveDivider(i.divider())
+                SET_DIVIDER -> Op.SetDivider(i.divider(), i.divider())
+                ADD_SWATCH -> Op.AddSwatch(i.id(), i.readInt(), i.readInt())
+                REMOVE_SWATCH -> Op.RemoveSwatch(i.id(), i.readInt(), i.readInt())
                 else -> error("unknown op tag $tag")
             }
         }
@@ -74,6 +108,19 @@ object EditCodec {
     private fun DataInputStream.str(): String? = if (readBoolean()) readUTF() else null
     private fun DataOutputStream.longOrNull(v: Long?) { writeBoolean(v != null); if (v != null) writeLong(v) }
     private fun DataInputStream.longOrNull(): Long? = if (readBoolean()) readLong() else null
+
+    private fun DataOutputStream.stationery(s: Stationery) {
+        id(s.id); id(s.bag); writeUTF(s.tool.code); idOrNull(s.style); idOrNull(s.keepsake); writeLong(s.createdAt); longOrNull(s.trashedAt)
+    }
+    private fun DataInputStream.stationery() = Stationery(id(), id(), codeOf<ToolType>(readUTF()), idOrNull(), idOrNull(), readLong(), longOrNull())
+
+    private fun DataOutputStream.place(p: Place) { id(p.divider); writeDouble(p.xMm); writeDouble(p.yMm); writeFloat(p.rotDeg); idOrNull(p.container) }
+    private fun DataInputStream.place() = Place(id(), readDouble(), readDouble(), readFloat(), idOrNull())
+
+    private fun DataOutputStream.divider(d: Divider) {
+        id(d.id); id(d.bag); writeUTF(d.orderKey); writeInt(d.argb); writeUTF(d.icon); writeFloat(d.tabX); writeLong(d.createdAt); longOrNull(d.trashedAt)
+    }
+    private fun DataInputStream.divider() = Divider(id(), id(), readUTF(), readInt(), readUTF(), readFloat(), readLong(), longOrNull())
 
     private fun DataOutputStream.note(a: Annotation) {
         id(a.id); id(a.book); id(a.scroll); id(a.section); str(a.start); writeInt(a.argb); writeLong(a.createdAt); longOrNull(a.trashedAt)
