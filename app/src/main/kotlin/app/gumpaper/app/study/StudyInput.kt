@@ -97,7 +97,7 @@ class StudyInput(
                     mode = Mode.ERASE
                     view.clearFresh()
                     // The eraser is a fixed size on screen, like a real one held over the page.
-                    erase = EraseSession(stack(), eraserRadiusPx / view.pxPerMm, { s, r -> doc.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
+                    erase = EraseSession(stack(), (eraserRadiusPx / view.pxPerMm).toDouble(), { s, r -> doc.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
                         { Brushes.reachMm(view.style(markStyles.getValue(it.mark))) }, Id::new)
                     val (x, y) = view.toSurface(e.x, e.y); lastEx = x; lastEy = y
                     sweepTo(e.x, e.y)
