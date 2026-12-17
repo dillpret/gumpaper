@@ -31,13 +31,14 @@ object Clipping {
         val out = ArrayList<Fragment>()
         var first = spans[0].first; var last = spans[0].last; var lo = spans[0].minX; var hi = spans[0].maxX
         fun flush() {
-            // Whole lines (MARGIN-07): widen to the text those lines hold, so no word is cut.
+            // Padded to whole lines vertically and whole words sideways (MARGIN-07): no word
+            // the marks touch is cut, but the clipping stays as narrow as the marks.
             var tl = lo; var th = hi
             for (li in first..last) {
                 val ln = layout.lines[li]
                 for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
                     val r = layout.runs[ri]
-                    if (r.charLength <= 0 && r.text.isBlank()) continue
+                    if (r.charLength <= 0 || r.x > hi || r.x + r.width < lo) continue
                     tl = min(tl, r.x); th = max(th, r.x + r.width)
                 }
             }
