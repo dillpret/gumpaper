@@ -35,6 +35,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      # The emulator needs about 7.4 GB for its userdata partition; hosted runners sometimes
+      # have less free, and the emulator then never boots. Drop toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+          df -h /home/runner
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
