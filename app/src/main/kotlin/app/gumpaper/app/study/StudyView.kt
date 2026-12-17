@@ -254,20 +254,28 @@ class StudyView(
         }
     }
 
-    /** A coarser tile (upscaled) or the finer ones (downscaled) stand in while a tile renders; false if none. */
+    /**
+     * Stand-ins while a tile renders, layered so no part of it ever shows bare paper: the nearest
+     * coarser tile (upscaled) first, then any finer tiles one or two levels down on top. After a
+     * quick zoom out and back in, part-covered tiles stay whole. False if nothing was drawn.
+     */
     private fun drawFallback(canvas: Canvas, key: TileKey): Boolean {
-        var p = key
-        repeat(4) {
-            if (p.level <= TileGrid.MIN_LEVEL) return@repeat
-            p = p.parent()
-            val t = tiles.get(p) ?: return@repeat
-            draw(canvas, t.bitmap, p, key.rect)
-            return true
-        }
         var any = false
-        if (key.level < TileGrid.MAX_LEVEL) for (dx in 0..1) for (dy in 0..1) {
-            val c = TileKey(key.surface, key.level + 1, key.tx * 2 + dx, key.ty * 2 + dy)
-            tiles.get(c)?.let { draw(canvas, it.bitmap, c, null); any = true }
+        var p = key
+        for (i in 0 until 4) {
+            if (p.level <= TileGrid.MIN_LEVEL) break
+            p = p.parent()
+            val t = tiles.get(p) ?: continue
+            draw(canvas, t.bitmap, p, key.rect); any = true
+            break
+        }
+        for (depth in 2 downTo 1) {
+            if (key.level + depth > TileGrid.MAX_LEVEL) continue
+            val n = 1 shl depth
+            for (dx in 0 until n) for (dy in 0 until n) {
+                val c = TileKey(key.surface, key.level + depth, key.tx * n + dx, key.ty * n + dy)
+                tiles.get(c)?.let { draw(canvas, it.bitmap, c, null); any = true }
+            }
         }
         return any
     }

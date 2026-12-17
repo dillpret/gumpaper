@@ -43,7 +43,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     private val reference = Ui.pill(context, "") { openPicker() }
     private val prevBook = Ui.pill(context, "‹") { openBook(index - 1, 0.0) }
     private val nextBook = Ui.pill(context, "›") { openBook(index + 1, 0.0) }
-    private val penButton = Ui.pill(context, "Pen") { choose(StudyInput.Tool.PEN) }
+    // Phase 1 starter stationery until the bag and workshop arrive (WU-11). The pen is the
+    // prototype's pressure pen, which the owner preferred.
+    private val starters = listOf(
+        "Pen" to BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true),
+        "Pencil" to BrushStyle(ToolType.PENCIL, 0xFF3C3C40.toInt(), 0.6f, hardness = 0.55f, grain = 0.6f),
+        "Highlighter" to BrushStyle(ToolType.HIGHLIGHTER, 0xFFFFDA4A.toInt(), 4.5f, nib = app.gumpaper.core.model.Nib.RECTANGLE),
+        "Wax" to BrushStyle(ToolType.WAX, 0xFFE98FA8.toInt(), 2.5f, grain = 0.5f),
+    )
+    private var starterIds = emptyList<Id>()
+    private var current = 0
+    private val inkButtons = starters.mapIndexed { i, (name, _) -> Ui.pill(context, name) { chooseInk(i) } }
     private val eraserButton = Ui.pill(context, "Eraser") { choose(StudyInput.Tool.ERASER) }
     private val undoButton = Ui.pill(context, "Undo") { if (doc.undo()) { page.clearFresh(); refreshUndo() } }
     private val redoButton = Ui.pill(context, "Redo") { if (doc.redo()) { page.clearFresh(); refreshUndo() } }
@@ -67,7 +77,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         addView(top, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 2 })
         val tools = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            listOf(penButton, eraserButton, undoButton, redoButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
+            // A paper tray behind the tools, so they never sit on top of the printed text.
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000)
+            }
+            elevation = Ui.dp(context, 3f)
+            setPadding(gap, gap, gap, gap)
+            (inkButtons + listOf(eraserButton, undoButton, redoButton)).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
         addView(tools, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
 
@@ -79,25 +95,29 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
                 page.gestureLevel ?: app.gumpaper.core.tiles.TileGrid.levelFor(page.pxPerMm.toDouble()), page.pxPerMm)
         }
 
-        // Phase 1 starter pen until the bag and stationery arrive (WU-11): the prototype's
-        // pressure pen, which the owner preferred.
-        val penStyle = BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true)
-        val penId = graph.onSaveThread { it.internStyle(penStyle, Id.new()) }
-        input.pen = penStyle to penId
+        starterIds = starters.map { (_, st) -> graph.onSaveThread { it.internStyle(st, Id.new()) } }
         input.onEdited = ::refreshUndo
-        choose(StudyInput.Tool.PEN)
+        chooseInk(0)
 
         page.onCameraChanged = { refreshReference(); scheduleRemember() }
         restore()
         refreshUndo()
     }
 
-    fun selectPen() = choose(StudyInput.Tool.PEN)
+    fun selectPen() = chooseInk(0)
     fun selectEraser() = choose(StudyInput.Tool.ERASER)
+    /** Picks starter tool [i]: 0 pen, 1 pencil, 2 highlighter, 3 wax. */
+    fun selectInk(i: Int) = chooseInk(i)
+
+    private fun chooseInk(i: Int) {
+        current = i
+        input.pen = starters[i].second to starterIds[i]
+        choose(StudyInput.Tool.PEN)
+    }
 
     private fun choose(t: StudyInput.Tool) {
         input.tool = t
-        Ui.selected(penButton, t == StudyInput.Tool.PEN)
+        inkButtons.forEachIndexed { i, b -> Ui.selected(b, t == StudyInput.Tool.PEN && i == current) }
         Ui.selected(eraserButton, t == StudyInput.Tool.ERASER)
     }
 
