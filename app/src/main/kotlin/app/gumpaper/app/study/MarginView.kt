@@ -36,12 +36,17 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val note: Annotation,
         val placed: MarginLayout.Placed,
         val fragments: List<Clipping.Fragment>,
+        /** Ink written in the section, in section-local mm (origin at the vertical rule and ruled line). */
+        val ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
     ) {
         val clipLeft get() = CLIP_INSET_MM
         val clipTop get() = placed.top + MarginLayout.HEADER_MM
         val clipWidth get() = fragments.maxOfOrNull { it.width } ?: 0.0
         /** Section-local x of the vertical rule (the writing area starts right of it). */
         val ruleX get() = clipLeft + clipWidth + 2.0
+        /** Margin x and y of the section surface's local origin (MARGIN-10). */
+        val originX get() = ruleX
+        val originY get() = placed.top
         /** Margin y of each fragment's top, stacked with a small gap (the skip marker). */
         fun fragmentTops(): List<Double> {
             var y = clipTop
@@ -172,6 +177,16 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             rule.color = 0x553B5B8C
             val rx = screenX(s.ruleX)
             canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
+            // The section's writing, clipped to its writable area (MARGIN-06).
+            if (s.ink.isNotEmpty()) {
+                canvas.save()
+                canvas.clipRect(rx, top, width.toFloat(), bottom)
+                canvas.translate(rx, top)
+                canvas.scale(pxPerMm, pxPerMm)
+                val local = MmRect(ox - s.originX, scrollY - s.originY, ox - s.originX + width / pxPerMm, scrollY - s.originY + height / pxPerMm)
+                renderer.draw(canvas, local, pxPerMm.toDouble(), TileContent(null, s.ink))
+                canvas.restore()
+            }
         }
     }
 
@@ -190,6 +205,23 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
         clips[key] = bmp
         return bmp
+    }
+
+    // ---- Writing in sections (MARGIN-06, MARGIN-09, MARGIN-10) ----
+
+    /** The section whose writable area holds view point ([sx], [sy]), or null (ruled lines and the clipping are not writable). */
+    fun writableAt(sx: Float, sy: Float): Section? {
+        if (pxPerMm <= 0f) return null
+        val x = ox + sx / pxPerMm; val y = scrollY + sy / pxPerMm
+        val s = sections.firstOrNull { y > it.placed.top && y < it.placed.bottom } ?: return null
+        return if (x > s.ruleX) s else null
+    }
+
+    /** View pixels to [s]'s section-local millimetres, as Ink's wet-stroke transform. */
+    fun viewToSection(s: Section, viewLeft: Float): android.graphics.Matrix = android.graphics.Matrix().apply {
+        setTranslate(-viewLeft, 0f)
+        postScale(1f / pxPerMm, 1f / pxPerMm)
+        postTranslate((ox - s.originX).toFloat(), (scrollY - s.originY).toFloat())
     }
 
     // ---- Touch: fingers pan and zoom, a tap focuses (ANNO-13) ----

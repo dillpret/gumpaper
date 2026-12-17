@@ -62,6 +62,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb logcat -c || true
+            # System app crashes on the busy emulator raise dialogs that swallow injected touches.
+            adb shell settings put global hide_error_dialogs 1 || true
             ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || echo app >> test-failed
             mkdir -p emu-out

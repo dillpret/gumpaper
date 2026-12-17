@@ -31,7 +31,18 @@ object Clipping {
         val out = ArrayList<Fragment>()
         var first = spans[0].first; var last = spans[0].last; var lo = spans[0].minX; var hi = spans[0].maxX
         fun flush() {
-            out += Fragment(first, last, max(0.0, lo - padMm), layout.lines[first].top, min(layout.widthMm, hi + padMm), layout.lines[last].bottom)
+            // Padded to whole lines vertically and whole words sideways (MARGIN-07): no word
+            // the marks touch is cut, but the clipping stays as narrow as the marks.
+            var tl = lo; var th = hi
+            for (li in first..last) {
+                val ln = layout.lines[li]
+                for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
+                    val r = layout.runs[ri]
+                    if (r.charLength <= 0 || r.x > hi || r.x + r.width < lo) continue
+                    tl = min(tl, r.x); th = max(th, r.x + r.width)
+                }
+            }
+            out += Fragment(first, last, max(0.0, tl - padMm), layout.lines[first].top, min(layout.widthMm, th + padMm), layout.lines[last].bottom)
         }
         for (s in spans.drop(1)) {
             if (s.first - last > gapLines) { flush(); first = s.first; last = s.last; lo = s.minX; hi = s.maxX }

@@ -20,6 +20,14 @@ class ClippingTest {
         assertEquals(4, f.firstLine); assertEquals(4, f.lastLine)
         assertEquals(layout.lines[4].top, f.top); assertEquals(layout.lines[4].bottom, f.bottom)
         assertTrue(f.minX < 20.0 && f.maxX > 50.0)
+        // Padded to whole words: every word the mark touches is inside, and the clipping stays narrow.
+        val ln = layout.lines[4]
+        for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
+            val r = layout.runs[ri]
+            if (r.charLength > 0 && r.x <= 50.0 && r.x + r.width >= 20.0) assertTrue(r.x >= f.minX && r.x + r.width <= f.maxX, r.text)
+        }
+        val lineRight = (ln.firstRun until ln.firstRun + ln.runCount).maxOf { layout.runs[it].x + layout.runs[it].width }
+        assertTrue(f.maxX < lineRight, "narrower than the whole line")
     }
 
     @Test fun nearbyMarksShareOneFragmentAndDistantOnesSplit() {

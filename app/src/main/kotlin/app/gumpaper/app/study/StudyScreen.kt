@@ -22,6 +22,7 @@ import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.text.layout.FrozenLayout
+import kotlin.math.max
 
 /**
  * The Bible study screen (WU-09, WU-10 first cut): one bound Bible, one book scroll at a time,
@@ -147,6 +148,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         doc.addListener { _, _ -> scheduleMarginRefresh() }
         notes.onChanged = { refreshNotes(); margin.focused = notes.focused; page.focusedNote = notes.focused }
         input.margin = margin
+        input.onSectionWriting = { sec, depth ->
+            if (depth == null) { notes.focus(sec.note.id); liveDepth.clear() }
+            else if (depth > (liveDepth[sec.note.id] ?: 0.0) + 1.0) { liveDepth[sec.note.id] = depth; placeSections() }
+        }
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
         margin.onSectionTapped = { s, fragment ->
             notes.focus(s.note.id)
@@ -170,7 +175,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         }
 
         starterIds = starters.map { (_, st) -> graph.onSaveThread { it.internStyle(st, Id.new()) } }
-        input.onEdited = ::refreshUndo
+        input.onEdited = { refreshUndo(); liveDepth.clear() }
         chooseInk(0)
 
         page.onCameraChanged = { refreshReference(); scheduleRemember() }
@@ -279,11 +284,32 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             // MARGIN-11: a focused note keeps its place; it re-sorts once it loses focus.
             val key = if (n.id == notes.focused) sortKeys[n.id] else app.gumpaper.text.layout.Clipping.startKey(layout, f)
             if (key != null) sortKeys[n.id] = key
-            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, 0.0)
+            val written = doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }
+            sectionInk[n.id] = written
+            val bottom = written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0
+            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, max(bottom, liveDepth[n.id] ?: 0.0))
         }
+        lastInputs = inputs
+        lastFrags = frags
+        placeSections()
+    }
+
+    private var lastInputs: List<app.gumpaper.core.notes.MarginLayout.Input> = emptyList()
+    private var lastFrags: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>> = emptyMap()
+    private val sectionInk = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
+    /** MARGIN-09: how deep the pen has gone in a section during the current stroke. */
+    private val liveDepth = HashMap<Id, Double>()
+
+    /** Stacks the sections from the last gathered content (cheap: no database reads). */
+    private fun placeSections() {
+        val layout = page.layout ?: return
+        val scroll = page.surface ?: return
+        val all = doc.annotations(scroll).filter { it.trashedAt == null }
+        val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) app.gumpaper.core.notes.MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d) else i } ?: i }
+        val frags = lastFrags
         val placed = app.gumpaper.core.notes.MarginLayout.place(inputs)
         val byId = all.associateBy { it.id }
-        margin.setSections(placed.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty()) })
+        margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty()) })
         page.labels = placed.mapNotNull { p ->
             val f = frags[p.note]?.minByOrNull { it.firstLine } ?: return@mapNotNull null
             StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb)
@@ -402,6 +428,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
     private companion object {
         const val HISTORY_DEPTH = 500
+        val EVERYWHERE = app.gumpaper.core.MmRect(-100_000.0, -100_000.0, 100_000.0, 100_000.0)
         const val DIVIDER_DP = 18f
         /** Dragging the margin narrower than this share of the screen collapses it. */
         const val COLLAPSE_SHARE = 0.12
