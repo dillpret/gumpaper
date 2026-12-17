@@ -78,7 +78,7 @@ class StudyView(
     private val dst = RectF()
 
     init {
-        doc.addListener { s, r -> post { tiles.invalidate(s, r); invalidate() } }
+        doc.addListener { s, r -> post { tiles.invalidate(s, r); if (snap?.surface == s) snap = null; invalidate() } }
     }
 
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
@@ -93,6 +93,7 @@ class StudyView(
         if (this.surface != surface) arts.clear()
         arts[surface] = art
         this.surface = surface
+        snap = null
         this.layout = layout
         scroller.forceFinished(true)
         pxPerMm = zoom
@@ -216,9 +217,14 @@ class StudyView(
         val coarse = max(TileGrid.MIN_LEVEL, level - 2)
         if (coarse < level) for (key in TileGrid.covering(s, visible, coarse)) if (!tiles.isFresh(key)) tiles.request(key)
 
-        // 2. The visible tiles, centre first.
+        // 2. The visible tiles, centre first. While any is missing, the last whole frame is laid
+        //    under them, stretched to the new camera, so a quick run of zooms never flashes paper
+        //    or swaps between coarse and sharp stand-ins.
+        val keys = near(TileGrid.covering(s, visible, level))
+        val complete = keys.all { tiles.get(it) != null }
+        if (!complete) drawSnap(canvas, s)
         var missing = 0; var blank = 0
-        for (key in near(TileGrid.covering(s, visible, level))) {
+        for (key in keys) {
             val tile = tiles.get(key)
             if (tile != null) draw(canvas, tile.bitmap, key, null)
             else { missing++; if (!drawFallback(canvas, key)) blank++ }
@@ -244,6 +250,8 @@ class StudyView(
 
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
 
+        if (complete) keepSnap(s, keys)
+
         stats.frame((System.nanoTime() - t0) / 1e6, missing, blank)
         if (missing > 0 || tiles.busy > 0 || fresh.isNotEmpty()) postInvalidateOnAnimation()
         onFrame?.invoke()
@@ -261,6 +269,26 @@ class StudyView(
             src.set(((r.minX - tr.minX) * ppm).toInt(), ((r.minY - tr.minY) * ppm).toInt(), ((r.maxX - tr.minX) * ppm).toInt(), ((r.maxY - tr.minY) * ppm).toInt())
             canvas.drawBitmap(bmp, src, dst, bitmapPaint)
         }
+    }
+
+    // ---- Last whole frame (rapid-zoom stand-in) ----
+
+    // Tile bitmaps are hardware bitmaps and are never recycled (an evicted tile is only dropped),
+    // so holding the last whole frame's tiles keeps them drawable at little cost: one screenful.
+    private class Snap(val surface: Id, val tiles: List<Pair<TileKey, android.graphics.Bitmap>>, val ox: Double, val oy: Double, val k: Float)
+    private var snap: Snap? = null
+
+    private fun drawSnap(canvas: Canvas, s: Id) {
+        val sn = snap ?: return
+        if (sn.surface != s) return
+        for ((key, bmp) in sn.tiles) draw(canvas, bmp, key, null)
+    }
+
+    /** Remembers the frame's tiles once every one is present. */
+    private fun keepSnap(s: Id, keys: List<TileKey>) {
+        val sn = snap
+        if (sn != null && sn.surface == s && sn.ox == ox && sn.oy == oy && sn.k == pxPerMm) return
+        snap = Snap(s, keys.map { key -> key to (tiles.get(key)?.bitmap ?: return) }, ox, oy, pxPerMm)
     }
 
     /**
@@ -353,7 +381,8 @@ class StudyView(
     /** The flag's box in surface mm: in the outer margin on the margin side, pointing at the text. */
     private fun flagBox(l: Label, index: Int): MmRect {
         val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
-        val right = layout.widthMm - 3.0
+        // In the outer margin, but never hidden behind the divider when the Bible panel is narrow.
+        val right = min(layout.widthMm - 3.0, ox + width / pxPerMm - 1.5)
         // Overlapping labels fan apart (LABEL-03): each later one at the same line steps outward.
         val sameLine = labels.take(index).count { abs(it.yMm - l.yMm) < FLAG_H_MM }
         val x0 = right - FLAG_W_MM - sameLine * (FLAG_W_MM * 0.45)
@@ -411,7 +440,7 @@ class StudyView(
     val stats = FrameStats()
     var onFrame: (() -> Unit)? = null
 
-    fun release() { glide?.cancel(); tiles.shutdown(); meshWorker.shutdownNow() }
+    fun release() { glide?.cancel(); snap = null; tiles.shutdown(); meshWorker.shutdownNow() }
 
     private companion object {
         const val FLAG_W_MM = 7.0

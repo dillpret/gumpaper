@@ -282,7 +282,8 @@ class StudyInput(
     /** The writable page: the whole bound scroll (the printed text is never erased, it is not ink). */
     private fun stack(): SurfaceStack {
         val l = view.layout!!
-        val page = MmRect(0.0, 0.0, l.widthMm, l.heightMm)
+        // Only the part of the page in the Bible panel: a stroke never runs on under the margin.
+        val page = MmRect(0.0, 0.0, minOf(l.widthMm, view.ox + view.width / view.pxPerMm), l.heightMm)
         return SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(view.surface!!, Placement2D.at(0.0, 0.0), Region.rect(page)))))
     }
 
