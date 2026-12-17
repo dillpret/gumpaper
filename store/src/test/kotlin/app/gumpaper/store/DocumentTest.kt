@@ -119,4 +119,19 @@ class DocumentTest {
         assertEquals(1, s.doc.inkIn(s.surface, MmRect(0.0, 0.0, 150.0, 100.0)).size)
         assertEquals(0, s.doc.inkIn(Id.new(), all).size)
     }
+
+    @Test fun previewShowsALiveGestureUntilItIsPerformed() {
+        val s = setup()
+        val (e, p) = stroke(s, 10.0, 10.0)
+        s.doc.perform(e); s.sched.runAll()
+        val piece = portion(p.mark, s.surface, 12.0, 10.0)
+        s.doc.showPreview(listOf(p), listOf(piece)) { s.style }
+        assertEquals(listOf(piece.id), s.doc.inkIn(s.surface, all).map { it.portion.id })
+        s.doc.clearPreview(redraw = true)
+        assertEquals(listOf(p.id), s.doc.inkIn(s.surface, all).map { it.portion.id }, "cancelled")
+        s.doc.showPreview(listOf(p), listOf(piece)) { s.style }
+        s.doc.perform(Edit(Id.new(), s.doc.history.workspace, listOf(Op.ReplacePortions(listOf(p), listOf(piece)))))
+        s.doc.clearPreview(redraw = false)
+        assertEquals(listOf(piece.id), s.doc.inkIn(s.surface, all).map { it.portion.id })
+    }
 }

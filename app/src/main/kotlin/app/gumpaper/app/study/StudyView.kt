@@ -35,8 +35,8 @@ import kotlin.math.min
  */
 class StudyView(
     context: Context,
-    budget: CacheBudget,
-    meshes: Strokes.MeshCache,
+    private val budget: CacheBudget,
+    private val meshes: Strokes.MeshCache,
     private val reader: Store,
     private val doc: Document,
 ) : View(context) {
@@ -126,6 +126,9 @@ class StudyView(
         val mx = ox + fx / pxPerMm; val my = oy + fy / pxPerMm
         pxPerMm = next
         ox = mx - fx / pxPerMm; oy = my - fy / pxPerMm
+        // A pinch holds the tile level steady, but never more than one step from the true one
+        // (far too many or far too coarse tiles otherwise).
+        gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (kotlin.math.abs(t - g) > 1) gestureLevel = t }
         if (pxPerMm * l.widthMm <= width) ox = -(width / pxPerMm - l.widthMm) / 2
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
@@ -186,6 +189,7 @@ class StudyView(
     }
 
     override fun onDraw(canvas: Canvas) {
+        val t0 = System.nanoTime()
         canvas.drawColor(Ui.DESK)
         val s = surface ?: return
         val l = layout ?: return
@@ -198,22 +202,42 @@ class StudyView(
         val visible = MmRect(max(0.0, ox), max(0.0, oy), min(l.widthMm, ox + width / k), min(l.heightMm, oy + height / k))
         if (visible.isEmpty) return
         val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
-        val keys = TileGrid.covering(s, visible, level)
-        for (key in keys) {
+        val cx = (visible.minX + visible.maxX) / 2; val cy = (visible.minY + visible.maxY) / 2
+        fun near(keys: List<TileKey>) = keys.sortedBy { key -> val r = key.rect; kotlin.math.hypot((r.minX + r.maxX) / 2 - cx, (r.minY + r.maxY) / 2 - cy) }
+
+        // 1. A coarse level two steps down is kept ready under everything: cheap to render, so a
+        //    tile still rendering shows a soft version of itself instead of bare paper.
+        val coarse = max(TileGrid.MIN_LEVEL, level - 2)
+        if (coarse < level) for (key in TileGrid.covering(s, visible, coarse)) if (!tiles.isFresh(key)) tiles.request(key)
+
+        // 2. The visible tiles, centre first.
+        var missing = 0; var blank = 0
+        for (key in near(TileGrid.covering(s, visible, level))) {
             val tile = tiles.get(key)
-            if (tile != null) {
-                draw(canvas, tile.bitmap, key, null)
-            } else {
-                drawFallback(canvas, key)
-            }
+            if (tile != null) draw(canvas, tile.bitmap, key, null)
+            else { missing++; if (!drawFallback(canvas, key)) blank++ }
             if (tile == null || !tiles.isFresh(key)) tiles.request(key)
         }
-        // Prefetch a screen above and below at the same level when idle.
-        if (tiles.busy < tiles.maxInFlight / 2) {
-            val h = height / k
+
+        // 3. A prefetch band half a screen above and below, so scrolling finds tiles ready, but
+        //    only while the cache has room: prefetching must never evict what is on screen.
+        if (tiles.busy < tiles.maxInFlight && budget.usedBytes < budget.maxBytes * 0.6) {
+            val h = height / k * 0.5
             val ahead = MmRect(visible.minX, max(0.0, visible.minY - h), visible.maxX, min(l.heightMm, visible.maxY + h))
-            for (key in TileGrid.covering(s, ahead, level)) if (tiles.get(key) == null && !tiles.request(key) && tiles.busy >= tiles.maxInFlight) break
+            for (key in near(TileGrid.covering(s, ahead, level))) {
+                if (tiles.busy >= tiles.maxInFlight) break
+                if (tiles.get(key) == null) tiles.request(key)
+            }
         }
+
+        // 4. Ink committed since its tiles were drawn, drawn directly until the tiles catch up.
+        drawFresh(canvas, level)
+
+        eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
+
+        stats.frame((System.nanoTime() - t0) / 1e6, missing, blank)
+        if (missing > 0 || tiles.busy > 0 || fresh.isNotEmpty()) postInvalidateOnAnimation()
+        onFrame?.invoke()
     }
 
     private fun draw(canvas: Canvas, bmp: android.graphics.Bitmap, key: TileKey, part: MmRect?) {
@@ -230,17 +254,78 @@ class StudyView(
         }
     }
 
-    /** Until a tile is ready, show the matching part of a coarser one, if any. */
-    private fun drawFallback(canvas: Canvas, key: TileKey) {
+    /** A coarser tile (upscaled) or the finer ones (downscaled) stand in while a tile renders; false if none. */
+    private fun drawFallback(canvas: Canvas, key: TileKey): Boolean {
         var p = key
-        repeat(3) {
-            if (p.level <= TileGrid.MIN_LEVEL) return
+        repeat(4) {
+            if (p.level <= TileGrid.MIN_LEVEL) return@repeat
             p = p.parent()
             val t = tiles.get(p) ?: return@repeat
             draw(canvas, t.bitmap, p, key.rect)
-            return
+            return true
+        }
+        var any = false
+        if (key.level < TileGrid.MAX_LEVEL) for (dx in 0..1) for (dy in 0..1) {
+            val c = TileKey(key.surface, key.level + 1, key.tx * 2 + dx, key.ty * 2 + dy)
+            tiles.get(c)?.let { draw(canvas, it.bitmap, c, null); any = true }
+        }
+        return any
+    }
+
+    // ---- Fresh ink (wet to dry hand-off) ----
+
+    private class Fresh(val ink: List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>, val region: MmRect)
+    private val fresh = ArrayList<Fresh>()
+    private val freshRenderer = app.gumpaper.ink.TileRenderer(meshes)
+    private val meshWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-mesh") }
+    private val meshCache = meshes
+
+    /**
+     * Takes over drawing of just-committed ink: its meshes are built off the UI thread, then
+     * [ready] runs (the caller drops the wet stroke) and the ink is drawn here, directly, until
+     * every tile under it has been redrawn with it. Nothing blinks at the hand-off or on a pan.
+     */
+    fun addFresh(ink: List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>, ready: () -> Unit) {
+        if (ink.isEmpty()) { ready(); return }
+        meshWorker.execute {
+            for ((p, st) in ink) if (st.tool != app.gumpaper.core.model.ToolType.PENCIL && st.tool != app.gumpaper.core.model.ToolType.WAX) {
+                meshCache.get(p.id) { Strokes.build(st, app.gumpaper.core.StrokeCodec.decode(p.points)) }
+            }
+            post {
+                fresh += Fresh(ink, ink.map { it.first.bounds }.reduce { a, b -> a.union(b) })
+                ready()
+                invalidate()
+            }
         }
     }
 
-    fun release() = tiles.shutdown()
+    /** Drops fresh ink (after undo, redo or erasing, the tiles are the truth again). */
+    fun clearFresh() { if (fresh.isNotEmpty()) { fresh.clear(); invalidate() } }
+
+    private fun drawFresh(canvas: Canvas, level: Int) {
+        if (fresh.isEmpty()) return
+        val s = surface
+        val it = fresh.iterator()
+        while (it.hasNext()) {
+            val f = it.next()
+            val draw = f.ink.filter { p -> p.first.surface == s }
+            // Retired once every visible tile under it has been redrawn with it.
+            if (draw.isEmpty() || isFresh(f.region)) { it.remove(); continue }
+            canvas.save()
+            canvas.scale(pxPerMm, pxPerMm)
+            canvas.translate(-ox.toFloat(), -oy.toFloat())
+            freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, draw))
+            canvas.restore()
+        }
+    }
+
+    // ---- Eraser cursor and frame stats (debug overlay) ----
+
+    /** Screen x, y and radius of the eraser while erasing. */
+    var eraser: Triple<Float, Float, Float>? = null
+    private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0x88000000.toInt() }
+    val stats = FrameStats()
+    var onFrame: (() -> Unit)? = null
+
+    fun release() { tiles.shutdown(); meshWorker.shutdownNow() }
 }

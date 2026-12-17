@@ -29,7 +29,7 @@ object Strokes {
         for (i in 0 until pts.size) {
             val x = pts.xs[i]; val y = pts.ys[i]
             if (x == lastX && y == lastY) continue // Ink rejects repeated positions
-            val t = maxOf(lastT + 1, pts.timeMs?.get(i)?.toLong() ?: (i * SYNTHETIC_MS_PER_SAMPLE))
+            val t = pts.timeMs?.get(i)?.toLong()?.let { maxOf(lastT, it) } ?: maxOf(lastT + 1, i * SYNTHETIC_MS_PER_SAMPLE)
             b.add(type = InputToolType.STYLUS, x = x, y = y, elapsedTimeMillis = t, pressure = (pts.pressure?.get(i) ?: 0.5f).coerceIn(0f, 1f))
             lastX = x; lastY = y; lastT = t
         }
@@ -42,16 +42,22 @@ object Strokes {
      */
     fun committedInput(batch: StrokeInputBatch, toViewMm: (Float, Float) -> Pair<Double, Double>): CoreStrokeInput {
         val n = batch.size
-        val xs = DoubleArray(n); val ys = DoubleArray(n); val ps = FloatArray(n)
+        val xs = DoubleArray(n); val ys = DoubleArray(n); val ps = FloatArray(n); val ts = IntArray(n)
         var hasPressure = false
         val tmp = StrokeInput()
+        var t0 = 0L
         for (i in 0 until n) {
             batch.populate(i, tmp)
             val (x, y) = toViewMm(tmp.x, tmp.y)
             xs[i] = x; ys[i] = y
             ps[i] = if (tmp.hasPressure) tmp.pressure.also { hasPressure = true } else 0.5f
+            if (i == 0) t0 = tmp.elapsedTimeMillis
+            ts[i] = (tmp.elapsedTimeMillis - t0).toInt()
         }
-        return CoreStrokeInput(xs, ys, if (hasPressure) ps else null, null)
+        // Sample timing (relative to the stroke's start, never a clock time) is kept because Ink's
+        // input smoothing is time based: without it dry ink would be smoothed differently from
+        // the wet stroke and change shape when the pen lifts (WU-10 acceptance 2).
+        return CoreStrokeInput(xs, ys, if (hasPressure) ps else null, ts)
     }
 
     /**
