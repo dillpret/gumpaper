@@ -35,6 +35,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     internal val page = StudyView(context, graph.budget, graph.meshes, graph.reader, doc)
     internal val ipv = InProgressStrokesView(context)
     private val input = StudyInput(page, ipv, doc, bible.id)
+    /** The magic margin and the divider between it and the Bible (MARGIN-02). */
+    internal val margin = MarginView(context, page, app.gumpaper.ink.TileRenderer(graph.meshes))
+    private val divider = Divider(context)
+    private var split = 1.0 / 3
+    var marginCollapsed = true
+        private set
     /** Which note new marks join (Section 6, WU-12). */
     val notes = app.gumpaper.core.notes.NoteFocus()
     private val colours = TextColours()
@@ -71,6 +77,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
     init {
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(margin, LayoutParams(0, LayoutParams.MATCH_PARENT))
+        addView(divider, LayoutParams(Ui.dp(context, DIVIDER_DP).toInt(), LayoutParams.MATCH_PARENT))
+        // The ink view covers both panels and never changes size (an Ink resize mid-stroke crashes).
         addView(ipv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         ipv.eagerInit()
         ipv.setOnTouchListener(input)
@@ -126,8 +135,31 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         ipv.addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) android.util.Log.i("GumPaper", "ink view size ${or - ol}x${ob - ot} -> ${r - l}x${b - t}")
         }
-        doc.onApplied = { e -> notes.applied(e) }
-        notes.onChanged = { refreshNotes() }
+        doc.onApplied = { e ->
+            val created = notes.state == app.gumpaper.core.notes.NoteFocus.State.Armed
+            notes.applied(e)
+            // ANNO-11: the new note's section opens, glides into place and lines up with the passage.
+            e.ops.filterIsInstance<app.gumpaper.core.edit.Op.AddAnnotation>().firstOrNull()?.let { op ->
+                if (created) post { refreshMargin(); openMargin(); alignMarginTo(op.note.id) }
+            }
+            scheduleMarginRefresh()
+        }
+        doc.addListener { _, _ -> scheduleMarginRefresh() }
+        notes.onChanged = { refreshNotes(); margin.focused = notes.focused; page.focusedNote = notes.focused }
+        input.margin = margin
+        input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
+        margin.onSectionTapped = { s, fragment ->
+            notes.focus(s.note.id)
+            // MARGIN-12: tapping a clipping glides the Bible so the passage lines up with it.
+            if (fragment != null) page.glideTo(s.fragments[fragment].top, margin.screenY(s.fragmentTops()[fragment]))
+        }
+        divider.onDrag = { x -> setSplit(1.0 - (x / width.toDouble()), collapsed = false, drag = true) }
+        divider.onRelease = { x ->
+            val share = 1.0 - x / width.toDouble()
+            if (share < COLLAPSE_SHARE) setSplit(split, collapsed = true) else setSplit(share, collapsed = false)
+        }
+        divider.onTapCollapsed = { openMargin() }
+        loadSplit()
 
         // Debug overlay (frame, tile and ink timings): long-press the reference pill.
         addView(debug, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 8; leftMargin = gap })
@@ -179,6 +211,94 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         }
     }
 
+    // ---- Magic margin (WU-13) ----
+
+    private fun splitKey() = "study.split." + if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) "portrait" else "landscape"
+
+    private fun loadSplit() {
+        val saved = graph.reader.meta(splitKey())?.split(',')
+        split = saved?.getOrNull(0)?.toDoubleOrNull() ?: if (splitKey().endsWith("portrait")) 0.5 else 2.0 / 3
+        // Collapsed until the first note opens it, then remembered (MARGIN-02).
+        marginCollapsed = saved?.getOrNull(1)?.toBooleanStrictOrNull() ?: true
+        requestLayout()
+    }
+
+    /** [share] is the margin's share of the width. Collapsing clears focus (ANNO-13, AC-40). */
+    private fun setSplit(share: Double, collapsed: Boolean, drag: Boolean = false) {
+        val wasCollapsed = marginCollapsed
+        split = share.coerceIn(0.05, 0.85)
+        marginCollapsed = collapsed
+        if (collapsed && !wasCollapsed) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.MARGIN_COLLAPSED)
+        if (!collapsed) margin.ensureZoom(page.pxPerMm)
+        layoutPanels()
+        if (!drag) graph.saves.submit(PendingWrite("split") { it.setMeta(splitKey(), "$split,$marginCollapsed") })
+    }
+
+    fun openMargin() { if (marginCollapsed) setSplit(split, collapsed = false) }
+    fun collapseMargin() { if (!marginCollapsed) setSplit(split, collapsed = true) }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        layoutPanels()
+    }
+
+    /** Places the Bible panel, divider and margin; the Bible never rescales (MARGIN-03). */
+    private fun layoutPanels() {
+        val w = width; val h = height
+        if (w == 0) return
+        val dw = divider.layoutParams.width
+        val marginW = if (marginCollapsed) 0 else (w * split).toInt()
+        val bibleW = w - marginW - dw
+        page.layout(0, 0, bibleW, h)
+        divider.layout(bibleW, 0, bibleW + dw, h)
+        margin.layout(bibleW + dw, 0, w, h)
+        margin.visibility = if (marginCollapsed) INVISIBLE else VISIBLE
+        divider.collapsed = marginCollapsed
+        input.marginLeft = if (marginCollapsed) Float.MAX_VALUE else (bibleW + dw).toFloat()
+        input.dividerSpan = bibleW.toFloat()..(bibleW + dw).toFloat()
+    }
+
+    private val marginRefresh = Runnable { refreshMargin() }
+    private fun scheduleMarginRefresh() { removeCallbacks(marginRefresh); postDelayed(marginRefresh, 60) }
+
+    /** Rebuilds sections and labels from the notes of the scroll on screen. */
+    fun refreshMargin() {
+        val scroll = page.surface ?: return
+        val layout = page.layout ?: return
+        val all = doc.annotations(scroll).filter { it.trashedAt == null }
+        val bounds = doc.noteBounds(scroll)
+        val inputs = ArrayList<app.gumpaper.core.notes.MarginLayout.Input>()
+        val frags = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
+        for (n in all) {
+            val boxes = bounds[n.id].orEmpty().map { app.gumpaper.text.layout.Clipping.Box(it.minX, it.minY, it.maxX, it.maxY) }
+            // ANNO-08: a note whose marks are all erased keeps its last clipping and label.
+            val f = if (boxes.isEmpty()) lastFragments[n.id].orEmpty() else app.gumpaper.text.layout.Clipping.plan(layout, boxes)
+            if (boxes.isNotEmpty()) lastFragments[n.id] = f
+            frags[n.id] = f
+            val clipH = f.sumOf { it.height } + (f.size - 1).coerceAtLeast(0) * MarginView.FRAGMENT_GAP_MM
+            // MARGIN-11: a focused note keeps its place; it re-sorts once it loses focus.
+            val key = if (n.id == notes.focused) sortKeys[n.id] else app.gumpaper.text.layout.Clipping.startKey(layout, f)
+            if (key != null) sortKeys[n.id] = key
+            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, 0.0)
+        }
+        val placed = app.gumpaper.core.notes.MarginLayout.place(inputs)
+        val byId = all.associateBy { it.id }
+        margin.setSections(placed.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty()) })
+        page.labels = placed.mapNotNull { p ->
+            val f = frags[p.note]?.minByOrNull { it.firstLine } ?: return@mapNotNull null
+            StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb)
+        }
+    }
+    private val lastFragments = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
+    private val sortKeys = HashMap<Id, String>()
+
+    /** MARGIN-12: glides the margin so [note]'s section lines up with its passage on the Bible. */
+    fun alignMarginTo(note: Id) {
+        val s = margin.sections.firstOrNull { it.note.id == note } ?: return
+        val f = s.fragments.firstOrNull() ?: run { margin.glideTo(s.placed.top, margin.height * 0.25f); return }
+        margin.glideTo(s.clipTop, page.screenY(f.top))
+    }
+
     /** Arms New note (for tests; the button does the same). */
     fun pressNewNote() = notes.newNotePressed()
 
@@ -203,6 +323,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         index = i
         val l = layoutOf(i)
         page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), Ui.PAPER), yMm, zoom)
+        post { refreshMargin() }
         prevBook.alpha = if (i > 0) 1f else 0.3f
         nextBook.alpha = if (i < scrolls.lastIndex) 1f else 0.3f
         refreshReference()
@@ -275,8 +396,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
     fun release() {
         remember()
+        margin.release()
         page.release()
     }
 
-    private companion object { const val HISTORY_DEPTH = 500 }
+    private companion object {
+        const val HISTORY_DEPTH = 500
+        const val DIVIDER_DP = 18f
+        /** Dragging the margin narrower than this share of the screen collapses it. */
+        const val COLLAPSE_SHARE = 0.12
+    }
 }

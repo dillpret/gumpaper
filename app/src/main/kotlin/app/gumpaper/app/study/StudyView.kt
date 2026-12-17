@@ -24,6 +24,7 @@ import app.gumpaper.store.Document
 import app.gumpaper.store.Store
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -79,6 +80,11 @@ class StudyView(
     init {
         doc.addListener { s, r -> post { tiles.invalidate(s, r); invalidate() } }
     }
+
+    fun artFor(surface: Id): SurfaceArt? = arts[surface]
+
+    /** Ink of [surface] in [region] with its brush styles, for drawing outside the tiles (margin clippings). */
+    fun inkFor(surface: Id, region: MmRect) = doc.inkIn(surface, region).map { it.portion to style(it.style) }
 
     fun style(id: Id): BrushStyle = styles.getOrPut(id) { reader.style(id) ?: error("missing brush style $id") }
 
@@ -150,7 +156,7 @@ class StudyView(
         postInvalidateOnAnimation()
     }
 
-    fun stopFling() = scroller.forceFinished(true)
+    fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
 
     private fun clamp() {
         val l = layout ?: return
@@ -232,6 +238,9 @@ class StudyView(
 
         // 4. Ink committed since its tiles were drawn, drawn directly until the tiles catch up.
         drawFresh(canvas, level)
+
+        // 5. Note labels, stuck to the paper.
+        drawLabels(canvas)
 
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
 
@@ -327,6 +336,73 @@ class StudyView(
         }
     }
 
+    // ---- Note labels (LABEL-01, LABEL-05) ----
+
+    /** A note's flag in the outer margin beside the first line of its text. */
+    class Label(val note: Id, val yMm: Double, val argb: Int)
+
+    var labels: List<Label> = emptyList()
+        set(v) { field = v; invalidate() }
+    var focusedNote: Id? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    private val flagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val flagShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30000000 }
+    private val flagPath = android.graphics.Path()
+
+    /** The flag's box in surface mm: in the outer margin on the margin side, pointing at the text. */
+    private fun flagBox(l: Label, index: Int): MmRect {
+        val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
+        val right = layout.widthMm - 3.0
+        // Overlapping labels fan apart (LABEL-03): each later one at the same line steps outward.
+        val sameLine = labels.take(index).count { abs(it.yMm - l.yMm) < FLAG_H_MM }
+        val x0 = right - FLAG_W_MM - sameLine * (FLAG_W_MM * 0.45)
+        return MmRect(x0 - 0.0, l.yMm, x0 + FLAG_W_MM, l.yMm + FLAG_H_MM)
+    }
+
+    private fun drawLabels(canvas: Canvas) {
+        val k = pxPerMm
+        labels.forEachIndexed { i, l ->
+            val b = flagBox(l, i)
+            val x0 = ((b.minX - ox) * k).toFloat(); val x1 = ((b.maxX - ox) * k).toFloat()
+            val y0 = ((b.minY - oy) * k).toFloat(); val y1 = ((b.maxY - oy) * k).toFloat()
+            if (y1 < 0 || y0 > height) return@forEachIndexed
+            val point = (y1 - y0) * 0.45f
+            flagPath.reset()
+            flagPath.moveTo(x0, (y0 + y1) / 2); flagPath.lineTo(x0 + point, y0); flagPath.lineTo(x1, y0)
+            flagPath.lineTo(x1, y1); flagPath.lineTo(x0 + point, y1); flagPath.close()
+            // The flat end looks very slightly lifted: a little more shadow there; more when focused.
+            val lift = if (l.note == focusedNote) 3.5f else 1.5f
+            canvas.save(); canvas.translate(lift * 0.6f, lift); canvas.drawPath(flagPath, flagShadow); canvas.restore()
+            flagPaint.color = l.argb or 0xFF000000.toInt()
+            canvas.drawPath(flagPath, flagPaint)
+        }
+    }
+
+    /** The note whose label is under screen point ([sx], [sy]), or null. */
+    fun labelAt(sx: Float, sy: Float): Id? {
+        val (x, y) = toSurface(sx, sy)
+        val slop = 2.0
+        return labels.indices.reversed().firstOrNull { i -> val b = flagBox(labels[i], i); x >= b.minX - slop && x <= b.maxX + slop && y >= b.minY - slop && y <= b.maxY + slop }?.let { labels[it].note }
+    }
+
+    private var glide: android.animation.ValueAnimator? = null
+
+    /** Glides (UX-05) so surface y [yMm] sits at screen y [screenY]; instant with reduced motion. */
+    fun glideTo(yMm: Double, screenY: Float) {
+        val target = yMm - screenY / pxPerMm
+        glide?.cancel()
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { jumpTo(target); return }
+        val from = oy
+        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = MarginView.GLIDE_MS; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { oy = from + (target - from) * (it.animatedValue as Float); clamp(); invalidate(); onCameraChanged?.invoke() }
+            start()
+        }
+    }
+
+    fun screenY(yMm: Double): Float = ((yMm - oy) * pxPerMm).toFloat()
+
     // ---- Eraser cursor and frame stats (debug overlay) ----
 
     /** Screen x, y and radius of the eraser while erasing. */
@@ -335,5 +411,10 @@ class StudyView(
     val stats = FrameStats()
     var onFrame: (() -> Unit)? = null
 
-    fun release() { tiles.shutdown(); meshWorker.shutdownNow() }
+    fun release() { glide?.cancel(); tiles.shutdown(); meshWorker.shutdownNow() }
+
+    private companion object {
+        const val FLAG_W_MM = 7.0
+        const val FLAG_H_MM = 3.2
+    }
 }

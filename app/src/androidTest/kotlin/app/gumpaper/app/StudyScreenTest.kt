@@ -126,6 +126,11 @@ class StudyScreenTest {
             assertEquals("the second mark joined the note", 2, on(s) { _ ->
                 graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).map { graph.reader.mark(it.first.mark)!! }.count { it.annotation == note }
             })
+            // WU-13: the new note opened the margin with its section, clipping and Bible label.
+            waitFor("margin shows the note") { on(s) { _ -> !study.marginCollapsed && study.margin.sections.size == 1 && page.labels.size == 1 } }
+            assertEquals(1, on(s) { _ -> study.margin.sections[0].fragments.size })
+            tilesSettled(s); Thread.sleep(600)
+            shot("03g-margin-open")
             on(s) { _ -> doc.undo(); doc.undo() }
             assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
