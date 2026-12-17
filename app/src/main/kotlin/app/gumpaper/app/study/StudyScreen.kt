@@ -143,8 +143,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         val armed = notes.state == app.gumpaper.core.notes.NoteFocus.State.Armed
         Ui.selected(newNoteButton, armed)
         val size = Ui.dp(context, 12f).toInt()
+        // (Outside apply: inside it, `current` would be the drawable's own getCurrent().)
+        val nextColour = app.gumpaper.ink.Brushes.argb(starters[current].second) or 0xFF000000.toInt()
         val next = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(app.gumpaper.ink.Brushes.argb(starters[current].second) or 0xFF000000.toInt())
+            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(nextColour)
             setStroke(Ui.dp(context, 1f).toInt(), 0x44000000); setSize(size, size)
         }
         newNoteButton.setCompoundDrawablesRelativeWithIntrinsicBounds(next, null, null, null)
