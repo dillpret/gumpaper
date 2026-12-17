@@ -99,6 +99,17 @@ class StudyScreenTest {
             tilesSettled(s)
             shot("03c-erased")
 
+            // Pencil, highlighter and wax across the next lines: tints must sit beneath the text.
+            for ((tool, y) in listOf(1 to 82.0, 2 to 94.0, 3 to 106.0)) {
+                on(s) { a -> a.study!!.selectInk(tool) }
+                val line = on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((y + Math.sin(i / 5.0) * 0.6 - page.oy) * page.pxPerMm).toFloat()) } }
+                stylus(s, line)
+            }
+            on(s) { a -> a.study!!.selectPen() }
+            waitFor("tool strokes saved") { on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 5 } }
+            tilesSettled(s)
+            shot("03d-pencil-highlighter-wax")
+
             on(s) { a -> a.study!!.jumpTo(1, 2) }
             tilesSettled(s)
             shot("04-psalm-2")
