@@ -137,6 +137,7 @@ class StudyInput(
                 penSection = sec
                 onSectionWriting?.invoke(sec, null)
                 predictor.record(e)
+                p!! // not erasing, so the pen is set (checked above)
                 val id = ipv.startStroke(e, penPointer, Brushes.brush(p.first), m.viewToSection(sec, marginLeft), android.graphics.Matrix())
                 strokeId = id; strokeStyle[id] = p; strokeSection[id] = sec
             }
