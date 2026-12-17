@@ -131,6 +131,22 @@ class StudyScreenTest {
             assertEquals(1, on(s) { _ -> study.margin.sections[0].fragments.size })
             tilesSettled(s); Thread.sleep(600)
             shot("03g-margin-open")
+
+            // Writing in the section lands on its own surface; writing in the buffer grows it.
+            val m = study.margin
+            fun inSection(dxMm: Double, depthMm: Double, len: Int = 25) = on(s) { _ ->
+                val sec = m.sections[0]
+                (0 until len).map { i -> floatArrayOf(m.left + ((sec.ruleX + dxMm + i * 1.2 - m.ox) * m.pxPerMm).toFloat(), ((sec.placed.top + depthMm + Math.sin(i / 3.0) - m.scrollY) * m.pxPerMm).toFloat()) }
+            }
+            val sectionId = on(s) { _ -> m.sections[0].note.section }
+            val before = on(s) { _ -> m.sections[0].placed.height }
+            stylus(s, inSection(6.0, 8.0))
+            waitFor("section ink") { on(s) { _ -> doc.inkIn(sectionId, MmRect(-1e4, -1e4, 1e4, 1e4)).isNotEmpty() } }
+            stylus(s, inSection(6.0, before - 4.0))
+            waitFor("section grew") { on(s) { _ -> m.sections.firstOrNull()?.placed?.height ?: 0.0 } > before + 1.0 }
+            tilesSettled(s); Thread.sleep(600)
+            shot("03h-margin-writing")
+            on(s) { _ -> doc.undo(); doc.undo() }
             on(s) { _ -> doc.undo(); doc.undo() }
             assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })

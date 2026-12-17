@@ -20,6 +20,9 @@ class ClippingTest {
         assertEquals(4, f.firstLine); assertEquals(4, f.lastLine)
         assertEquals(layout.lines[4].top, f.top); assertEquals(layout.lines[4].bottom, f.bottom)
         assertTrue(f.minX < 20.0 && f.maxX > 50.0)
+        // Padded to the whole line: every word on it is inside the clipping.
+        val ln = layout.lines[4]
+        for (ri in ln.firstRun until ln.firstRun + ln.runCount) { val r = layout.runs[ri]; if (r.charLength > 0) assertTrue(r.x >= f.minX && r.x + r.width <= f.maxX, r.text) }
     }
 
     @Test fun nearbyMarksShareOneFragmentAndDistantOnesSplit() {
