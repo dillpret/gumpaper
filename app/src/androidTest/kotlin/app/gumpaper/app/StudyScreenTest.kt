@@ -80,6 +80,20 @@ class StudyScreenTest {
             shot("03-undone")
             assertTrue(on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).isEmpty() })
             on(s) { _ -> doc.redo() }
+            tilesSettled(s)
+
+            // Live erasing: the stroke is cut while the eraser is still down.
+            on(s) { a -> a.study!!.selectEraser() }
+            val cut = on(s) { _ -> (0 until 12).map { i -> floatArrayOf(((50.0 - page.ox) * page.pxPerMm).toFloat(), ((64.0 + i - page.oy) * page.pxPerMm).toFloat()) } }
+            val up = stylus(s, cut, lift = false)
+            val during = on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size }
+            shot("03b-erasing-live")
+            on(s) { _ -> up() }
+            Log.i("GumPaperTest", "pieces while erasing=$during after=${on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size }}")
+            assertEquals("cut in two during the stroke", 2, during)
+            on(s) { a -> a.study!!.selectPen() }
+            tilesSettled(s)
+            shot("03c-erased")
 
             on(s) { a -> a.study!!.jumpTo(1, 2) }
             tilesSettled(s)
@@ -89,6 +103,7 @@ class StudyScreenTest {
             tilesSettled(s)
             shot("05-psalm-zoomed")
 
+            Log.i("GumPaperTest", "stats " + on(s) { _ -> page.stats.summary(page.tiles.busy, 0.0, 0, page.pxPerMm).replace('\n', ';') })
             on(s) { a -> a.study!!.jumpTo(2, 1) }
             tilesSettled(s)
             shot("06-matthew")
@@ -103,18 +118,21 @@ class StudyScreenTest {
         }
     }
 
-    private fun stylus(s: ActivityScenario<MainActivity>, screen: List<FloatArray>) {
+    /** Injects a stylus stroke; with [lift] false returns the pen-up to send later. */
+    private fun stylus(s: ActivityScenario<MainActivity>, screen: List<FloatArray>, lift: Boolean = true): () -> Unit {
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
         val t0 = SystemClock.uptimeMillis()
         fun ev(action: Int, i: Int): MotionEvent {
             val c = MotionEvent.PointerCoords().apply { x = screen[i][0]; y = screen[i][1]; pressure = 0.6f; size = 0.01f }
             return MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
         }
+        var target: android.view.View? = null
         on(s) { a ->
-            val target = a.study!!.ipv
-            target.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 0))
-            for (i in 1 until screen.size - 1) target.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, i))
-            target.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, screen.size - 1))
+            target = a.study!!.ipv
+            target!!.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 0))
+            for (i in 1 until screen.size - 1) target!!.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, i))
+            if (lift) target!!.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, screen.size - 1))
         }
+        return { target!!.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, screen.size - 1)) }
     }
 }

@@ -44,7 +44,8 @@ class StudyInput(
     var tool = Tool.PEN
     /** The pen's brush and its stored style id. */
     var pen: Pair<BrushStyle, Id>? = null
-    var eraserRadiusMm = 1.5
+    /** Eraser radius in screen pixels (the prototype's fine eraser). */
+    var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
 
     private enum class Mode { NONE, INK, ERASE, PAN, IGNORE }
@@ -65,12 +66,9 @@ class StudyInput(
     private var erase: EraseSession? = null
     private var lastEx = 0.0; private var lastEy = 0.0
 
-    /** Wet strokes waiting for their tiles: stroke id -> surface region. */
-    private val waiting = HashMap<InProgressStrokeId, MmRect>()
 
     init {
         ipv.addFinishedStrokesListener(this)
-        view.onTilesReady = ::releaseWet
     }
 
     private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
@@ -97,10 +95,12 @@ class StudyInput(
                 if (surface == null || (!erasing && p == null)) { mode = Mode.IGNORE; return true }
                 if (erasing) {
                     mode = Mode.ERASE
-                    erase = EraseSession(stack(), eraserRadiusMm, { s, r -> doc.inkIn(s, r).map { markStyles[it.portion.mark] = it.style; it.portion } },
+                    view.clearFresh()
+                    // The eraser is a fixed size on screen, like a real one held over the page.
+                    erase = EraseSession(stack(), eraserRadiusPx / view.pxPerMm, { s, r -> doc.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
                         { Brushes.reachMm(view.style(markStyles.getValue(it.mark))) }, Id::new)
                     val (x, y) = view.toSurface(e.x, e.y); lastEx = x; lastEy = y
-                    erase!!.sweep(x, y, x, y)
+                    sweepTo(e.x, e.y)
                 } else {
                     mode = Mode.INK
                     predictor.record(e)
@@ -128,7 +128,12 @@ class StudyInput(
                     Mode.ERASE -> {
                         val op = erase?.finish()
                         erase = null
-                        if (op != null && !canceled) { doc.perform(Edit(Id.new(), workspace, listOf(op))); onEdited?.invoke() }
+                        view.eraser = null; view.invalidate()
+                        if (op != null && !canceled) {
+                            doc.perform(Edit(Id.new(), workspace, listOf(op)))
+                            doc.clearPreview(redraw = false)
+                            onEdited?.invoke()
+                        } else doc.clearPreview(redraw = true)
                     }
                     else -> {}
                 }
@@ -138,10 +143,18 @@ class StudyInput(
         return true
     }
 
+    /** Erases as the pen moves: the page shows the result during the stroke, not after it. */
     private fun sweepTo(sx: Float, sy: Float) {
+        val session = erase ?: return
         val (x, y) = view.toSurface(sx, sy)
-        erase?.sweep(lastEx, lastEy, x, y)
+        val t0 = System.nanoTime()
+        val changed = session.sweep(lastEx, lastEy, x, y)
         lastEx = x; lastEy = y
+        if (changed) doc.showPreview(session.removedSoFar, session.addedSoFar) { markStyles.getValue(it.mark) }
+        val ms = (System.nanoTime() - t0) / 1e6
+        view.stats.lastSweepMs = ms; view.stats.maxSweepMs = maxOf(view.stats.maxSweepMs, ms)
+        view.eraser = Triple(sx, sy, eraserRadiusPx)
+        view.invalidate()
     }
 
 
@@ -156,27 +169,20 @@ class StudyInput(
         for ((id, stroke) in strokes) {
             val p = strokeStyle.remove(id)
             if (p == null || view.surface == null) { ipv.removeFinishedStrokes(setOf(id)); continue }
+            val t0 = System.nanoTime()
             val input = Strokes.committedInput(stroke.inputs) { x, y -> x.toDouble() to y.toDouble() }
             val mark = Mark(Id.new(), Id.new(), p.second)
             val portions = StrokeSplitter.split(stack(), input, mark.id, Brushes.reachMm(p.first), Id::new)
             if (portions.isEmpty()) { ipv.removeFinishedStrokes(setOf(id)); continue }
             doc.perform(Edit(mark.action, workspace, listOf(Op.AddMark(mark, portions))))
-            waiting[id] = portions.map { it.bounds }.reduce { a, b -> a.union(b) }
+            view.stats.lastCommitMs = (System.nanoTime() - t0) / 1e6
+            // The wet stroke stays until the dry ink is ready to draw in its place.
+            view.addFresh(portions.map { it to p.first }) {
+                ipv.removeFinishedStrokes(setOf(id))
+                view.stats.lastHandOffMs = (System.nanoTime() - t0) / 1e6
+            }
             onEdited?.invoke()
         }
-    }
-
-    /** Drops wet strokes whose tiles are now current. */
-    fun releaseWet() {
-        if (waiting.isEmpty()) return
-        val done = waiting.filterValues { view.isFresh(it) }.keys
-        if (done.isNotEmpty()) { ipv.removeFinishedStrokes(done); done.forEach(waiting::remove) }
-    }
-
-    /** Wet strokes are drawn in screen space; before the camera moves they must go. */
-    private fun dropWet() {
-        if (waiting.isEmpty()) return
-        ipv.removeFinishedStrokes(waiting.keys.toSet()); waiting.clear()
     }
 
     // ---- Fingers ----
@@ -194,7 +200,6 @@ class StudyInput(
                 view.stopFling()
                 velocity?.recycle(); velocity = VelocityTracker.obtain()
                 mode = Mode.PAN
-                dropWet()
                 baseline(e, -1)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -216,7 +221,8 @@ class StudyInput(
                 }
                 velocity?.recycle(); velocity = null
                 mode = Mode.NONE
-                if (view.gestureLevel != null) { view.gestureLevel = null; view.invalidate() }
+                // Let go of the pinch's tile level a moment later, so a quick re-pinch keeps its tiles.
+                if (view.gestureLevel != null) view.postDelayed({ if (mode != Mode.PAN) { view.gestureLevel = null; view.invalidate() } }, 150)
             }
         }
         return true

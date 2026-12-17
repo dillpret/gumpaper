@@ -61,14 +61,41 @@ class Document(
         return true
     }
 
+    /**
+     * A gesture in progress that is not an edit yet (a live eraser drag): shown by [inkIn] on top
+     * of everything else, never saved. [showPreview] replaces it; [perform] the finished edit and
+     * then [clearPreview], so nothing flickers in between.
+     */
+    private var preview: Map<Id, Entry> = emptyMap()
+    /** Every portion the preview touches (removed and added), for redrawing. */
+    private var previewTouched: List<InkPortion> = emptyList()
+
+    fun showPreview(removed: Collection<InkPortion>, added: Collection<InkPortion>, styleOf: (InkPortion) -> Id) {
+        val next = LinkedHashMap<Id, Entry>()
+        removed.forEach { next[it.id] = Entry(null, Long.MAX_VALUE) }
+        added.forEach { next[it.id] = Entry(Ink(it, styleOf(it)), Long.MAX_VALUE) }
+        val touched = removed + added
+        val old = synchronized(lock) { previewTouched.also { preview = next; previewTouched = touched } }
+        val oldIds = old.mapTo(HashSet()) { it.id }
+        // Redraw only what changed since the last preview.
+        for (p in touched.filter { it.id !in oldIds } + old.filter { it.id !in next }) listeners.forEach { it.changed(p.surface, p.bounds) }
+    }
+
+    fun clearPreview(redraw: Boolean) {
+        val old = synchronized(lock) { previewTouched.also { preview = emptyMap(); previewTouched = emptyList() } }
+        if (redraw) for (p in old) listeners.forEach { it.changed(p.surface, p.bounds) }
+    }
+
     /** Ink of [surface] meeting [region]: saved portions with unsaved changes applied, oldest first. */
-    fun inkIn(surface: Id, region: MmRect): List<Ink> {
+    fun inkIn(surface: Id, region: MmRect, withPreview: Boolean = true): List<Ink> {
         // Read the overlay before and after the database: an entry settled in between was
         // committed, so the database read (which began later) already has it.
         val before = snapshot(surface, region)
         val saved = reader.inkIn(surface, region)
         val after = snapshot(surface, region)
-        val changes = before + after.filterKeys { it !in before }
+        val live = if (withPreview) synchronized(lock) { preview } else emptyMap()
+        val changes = LinkedHashMap(before + after.filterKeys { it !in before })
+        for ((id, e) in live) if (e.ink == null || (e.ink.portion.surface == surface && e.ink.portion.bounds.intersects(region))) changes[id] = e
         val out = ArrayList<Ink>(saved.size + changes.size)
         val seen = HashSet<Id>()
         for ((p, style) in saved) {

@@ -45,13 +45,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     private val nextBook = Ui.pill(context, "›") { openBook(index + 1, 0.0) }
     private val penButton = Ui.pill(context, "Pen") { choose(StudyInput.Tool.PEN) }
     private val eraserButton = Ui.pill(context, "Eraser") { choose(StudyInput.Tool.ERASER) }
-    private val undoButton = Ui.pill(context, "Undo") { if (doc.undo()) refreshUndo() }
-    private val redoButton = Ui.pill(context, "Redo") { if (doc.redo()) refreshUndo() }
+    private val undoButton = Ui.pill(context, "Undo") { if (doc.undo()) { page.clearFresh(); refreshUndo() } }
+    private val redoButton = Ui.pill(context, "Redo") { if (doc.redo()) { page.clearFresh(); refreshUndo() } }
+    private val debug = TextView(context).apply {
+        textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
+        setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
+    }
     private var picker: View? = null
 
     init {
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(ipv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        ipv.eagerInit()
         ipv.setOnTouchListener(input)
 
         val gap = Ui.dp(context, 8f).toInt()
@@ -66,8 +71,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         }
         addView(tools, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
 
-        // Phase 1 starter pen until the bag and stationery arrive (WU-11).
-        val penStyle = BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.45f)
+        // Debug overlay (frame, tile and ink timings): long-press the reference pill.
+        addView(debug, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 8; leftMargin = gap })
+        reference.setOnLongClickListener { debug.visibility = if (debug.visibility == VISIBLE) GONE else VISIBLE; page.invalidate(); true }
+        page.onFrame = {
+            if (debug.visibility == VISIBLE) debug.text = page.stats.summary(page.tiles.busy, graph.budget.usedBytes / 1048576.0,
+                page.gestureLevel ?: app.gumpaper.core.tiles.TileGrid.levelFor(page.pxPerMm.toDouble()), page.pxPerMm)
+        }
+
+        // Phase 1 starter pen until the bag and stationery arrive (WU-11): the prototype's
+        // pressure pen, which the owner preferred.
+        val penStyle = BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true)
         val penId = graph.onSaveThread { it.internStyle(penStyle, Id.new()) }
         input.pen = penStyle to penId
         input.onEdited = ::refreshUndo
@@ -77,6 +91,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         restore()
         refreshUndo()
     }
+
+    fun selectPen() = choose(StudyInput.Tool.PEN)
+    fun selectEraser() = choose(StudyInput.Tool.ERASER)
 
     private fun choose(t: StudyInput.Tool) {
         input.tool = t
