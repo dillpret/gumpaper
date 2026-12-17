@@ -146,8 +146,20 @@ class StudyScreenTest {
             waitFor("section grew") { on(s) { _ -> m.sections.firstOrNull()?.placed?.height ?: 0.0 } > before + 1.0 }
             tilesSettled(s); Thread.sleep(600)
             shot("03h-margin-writing")
-            on(s) { _ -> doc.undo(); doc.undo() }
-            on(s) { _ -> doc.undo(); doc.undo() }
+
+            // Erasing in a section cuts only the section's ink.
+            on(s) { _ -> study.selectEraser() }
+            val cutPts = on(s) { _ -> val sec = m.sections[0]; (0 until 12).map { i -> floatArrayOf(m.left + ((sec.ruleX + 18.0 - m.ox) * m.pxPerMm).toFloat(), ((sec.placed.top + 4.0 + i - m.scrollY) * m.pxPerMm).toFloat()) } }
+            stylus(s, cutPts)
+            waitFor("section ink cut") { on(s) { _ -> doc.inkIn(sectionId, MmRect(-1e4, -1e4, 1e4, 1e4)).size >= 3 } }
+            on(s) { _ -> study.selectInk(2) }
+
+            // MARGIN-14: deleting a note is one undoable step; its marks stay as plain marks.
+            on(s) { _ -> study.deleteNote(note) }
+            waitFor("note deleted") { on(s) { _ -> m.sections.isEmpty() && page.labels.isEmpty() } }
+            on(s) { _ -> doc.undo() }
+            waitFor("note restored") { on(s) { _ -> m.sections.size == 1 } }
+            repeat(5) { on(s) { _ -> doc.undo() } }
             assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
 

@@ -57,6 +57,7 @@ class NoteFocus {
         for (op in edit.ops) when (op) {
             is Op.AddAnnotation -> if (state == State.Armed) state = State.Focused(op.note.id)
             is Op.RemoveAnnotation -> if (focused == op.note.id) state = State.Idle
+            is Op.TrashAnnotation -> if (op.to != null && focused == op.note) state = State.Idle
             else -> {}
         }
     }

@@ -158,6 +158,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             // MARGIN-12: tapping a clipping glides the Bible so the passage lines up with it.
             if (fragment != null) page.glideTo(s.fragments[fragment].top, margin.screenY(s.fragmentTops()[fragment]))
         }
+        margin.onRuledLineLongPress = { sec, x, y -> offerDelete(sec, x, y) }
         divider.onDrag = { x -> setSplit(1.0 - (x / width.toDouble()), collapsed = false, drag = true) }
         divider.onRelease = { x ->
             val share = 1.0 - x / width.toDouble()
@@ -315,8 +316,34 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb)
         }
     }
+    private val marginPositions = HashMap<Id, Double>()
     private val lastFragments = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
     private val sortKeys = HashMap<Id, String>()
+
+    // ---- Deleting a note (MARGIN-14) ----
+
+    private var deletePopup: android.widget.PopupWindow? = null
+
+    private fun offerDelete(sec: MarginView.Section, x: Float, y: Float) {
+        deletePopup?.dismiss()
+        val pill = Ui.pill(context, "Delete note") { deletePopup?.dismiss(); deleteNote(sec.note.id) }
+        val popup = android.widget.PopupWindow(pill, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true; elevation = Ui.dp(context, 6f)
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        }
+        deletePopup = popup
+        popup.showAtLocation(this, Gravity.TOP or Gravity.START, (margin.left + x).toInt(), (y - Ui.dp(context, 56f)).toInt().coerceAtLeast(0))
+    }
+
+    /** Moves the note, its section and its mark links to the wastebasket as one undoable edit; the marks stay as plain marks. */
+    fun deleteNote(note: Id) {
+        val now = System.currentTimeMillis()
+        val ops = listOf<app.gumpaper.core.edit.Op>(app.gumpaper.core.edit.Op.TrashAnnotation(note, null, now)) +
+            doc.marksOf(note).map { app.gumpaper.core.edit.Op.SetMarkAnnotation(it, note, null) }
+        doc.perform(app.gumpaper.core.edit.Edit(Id.new(), bible.id, ops))
+        refreshUndo()
+        scheduleMarginRefresh()
+    }
 
     /** MARGIN-12: glides the margin so [note]'s section lines up with its passage on the Bible. */
     fun alignMarginTo(note: Id) {
@@ -346,10 +373,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     /** Opens Bible book [i] at [yMm] (and [zoom] when restoring). */
     fun openBook(i: Int, yMm: Double, zoom: Float = page.pxPerMm) {
         if (i !in scrolls.indices) return
+        page.surface?.let { marginPositions[it] = margin.scrollY }
         index = i
         val l = layoutOf(i)
         page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), Ui.PAPER), yMm, zoom)
-        post { refreshMargin() }
+        post {
+            refreshMargin()
+            // MARGIN-13: the margin returns to where it was for this book, or to the note nearest the landing point.
+            val remembered = marginPositions[scrolls[i].surface.id]
+            if (remembered != null) margin.scrollToY(remembered)
+            else page.labels.minByOrNull { kotlin.math.abs(it.yMm - (yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
+        }
         prevBook.alpha = if (i > 0) 1f else 0.3f
         nextBook.alpha = if (i < scrolls.lastIndex) 1f else 0.3f
         refreshReference()
@@ -423,6 +457,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     fun release() {
         remember()
         margin.release()
+        deletePopup?.dismiss()
         page.release()
     }
 

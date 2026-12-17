@@ -41,6 +41,20 @@ class Document(
     private var version = 0L
     private val listeners = CopyOnWriteArrayList<Listener>()
 
+    /** Unsaved mark-to-note links and note trash states, with the version that set them. */
+    private val markLinks = HashMap<Id, Pair<Id?, Long>>()
+    private val trashed = HashMap<Id, Pair<Long?, Long>>()
+
+    /** The marks linked to [note], saved and unsaved. */
+    fun marksOf(note: Id): List<Id> {
+        val (links, unsaved) = synchronized(lock) { HashMap(markLinks) to HashMap(markNotes) }
+        val out = LinkedHashSet<Id>()
+        for (m in reader.marksOf(note)) if (links[m]?.let { it.first == note } != false) out += m
+        for ((m, n) in unsaved) if (n == note && links[m]?.let { it.first == note } != false) out += m
+        for ((m, l) in links) if (l.first == note) out += m
+        return out.toList()
+    }
+
     /** Note id -> its unsaved state: added (set) or removed (null). */
     private val notes = HashMap<Id, Pair<app.gumpaper.core.model.Annotation?, Long>>()
 
@@ -55,11 +69,14 @@ class Document(
         val snap = synchronized(lock) { LinkedHashMap(overlay) to HashMap(markNotes) }
         val (pending, notesOf) = snap
         val out = LinkedHashMap<Id, MutableList<MmRect>>()
-        for ((portion, note, bounds) in reader.notePortions(scroll)) if (portion !in pending) out.getOrPut(note) { ArrayList() } += bounds
+        val links = synchronized(lock) { HashMap(markLinks) }
+        fun noteOf(mark: Id, stored: Id?): Id? = if (mark in links) links.getValue(mark).first else stored
+        for (p in reader.notePortions(scroll)) if (p.portion !in pending) noteOf(p.mark, p.note)?.let { out.getOrPut(it) { ArrayList() } += p.bounds }
         for (e in pending.values) {
             val ink = e.ink ?: continue
             if (ink.portion.surface != scroll) continue
-            val note = notesOf[ink.portion.mark] ?: reader.mark(ink.portion.mark)?.annotation ?: continue
+            val mark = ink.portion.mark
+            val note = (if (mark in links) links[mark]?.first else notesOf[mark] ?: reader.mark(mark)?.annotation) ?: continue
             out.getOrPut(note) { ArrayList() } += ink.portion.bounds
         }
         return out
@@ -70,7 +87,9 @@ class Document(
         val pending = synchronized(lock) { HashMap(notes) }
         val saved = reader.annotations(scroll).filter { a -> pending[a.id]?.first != null || a.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.scroll == scroll && saved.none { s -> s.id == it.id } }
-        return (saved + added).sortedWith(compareBy({ it.createdAt }, { it.id.toString() }))
+        val trash = synchronized(lock) { HashMap(trashed) }
+        return (saved + added).map { a -> trash[a.id]?.let { a.copy(trashedAt = it.first) } ?: a }
+            .sortedWith(compareBy({ it.createdAt }, { it.id.toString() }))
     }
 
     fun addListener(l: Listener) { listeners += l }
@@ -162,7 +181,8 @@ class Document(
                     op.removed.forEach { overlay[it.id] = Entry(null, v); touched += it }
                     op.added.forEach { overlay[it.id] = Entry(Ink(it, styleOf(it.mark)), v); touched += it }
                 }
-                is Op.SetMarkAnnotation -> {}
+                is Op.SetMarkAnnotation -> { markLinks[op.mark] = op.to to v }
+                is Op.TrashAnnotation -> trashed[op.note] = op.to to v
                 is Op.AddAnnotation -> notes[op.note.id] = op.note to v
                 is Op.RemoveAnnotation -> notes[op.note.id] = null to v
             }
@@ -180,6 +200,8 @@ class Document(
     private fun settle(stamp: Long) = synchronized(lock) {
         overlay.values.removeIf { it.version <= stamp }
         notes.values.removeIf { it.second <= stamp }
+        markLinks.values.removeIf { it.second <= stamp }
+        trashed.values.removeIf { it.second <= stamp }
     }
 
     /** Unsaved overlay entries (for tests and the save indicator). */

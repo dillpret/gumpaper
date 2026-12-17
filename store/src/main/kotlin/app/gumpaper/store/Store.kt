@@ -92,6 +92,12 @@ class Store(val db: Db) {
         db.exec("DELETE FROM surface WHERE id = ?", a.section.toBytes())
     }
 
+    fun setAnnotationTrashed(note: Id, at: Long?) =
+        db.exec("UPDATE annotation SET trashed_at = ? WHERE id = ?", at, note.toBytes())
+
+    /** Marks linked to [note]. */
+    fun marksOf(note: Id): List<Id> = db.query("SELECT id FROM mark WHERE annotation_id = ?", note.toBytes()) { Id.fromBytes(it.bytes(0)) }
+
     fun annotations(scroll: Id): List<Annotation> = db.query(
         "SELECT id, book_id, scroll_id, section_id, start, argb, created_at, trashed_at FROM annotation WHERE scroll_id = ? ORDER BY created_at, id",
         scroll.toBytes(),
@@ -163,14 +169,16 @@ class Store(val db: Db) {
         }
     }
 
-    /** Every portion on [surface] whose mark belongs to a note: (portion id, note id, bounds). */
-    fun notePortions(surface: Id): List<Triple<Id, Id, MmRect>> {
+    class NotePortion(val portion: Id, val mark: Id, val note: Id, val bounds: MmRect)
+
+    /** Every portion on [surface] whose mark belongs to a note. */
+    fun notePortions(surface: Id): List<NotePortion> {
         val s = db.queryOne("SELECT seq FROM surface WHERE id = ?", surface.toBytes()) { it.long(0) } ?: return emptyList()
         return db.query(
-            """SELECT p.id, m.annotation_id, b.min_x, b.min_y, b.max_x, b.max_y
+            """SELECT p.id, m.annotation_id, b.min_x, b.min_y, b.max_x, b.max_y, m.id
                FROM ink_portion p JOIN mark m ON m.id = p.mark_id JOIN ink_portion_box b ON b.seq = p.seq
                WHERE p.surface_seq = ? AND m.annotation_id IS NOT NULL ORDER BY p.seq""", s,
-        ) { Triple(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), MmRect(it.double(2), it.double(3), it.double(4), it.double(5))) }
+        ) { NotePortion(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(6)), Id.fromBytes(it.bytes(1)), MmRect(it.double(2), it.double(3), it.double(4), it.double(5))) }
     }
 
     private fun bandOf(y: Double): Long = Math.floorDiv(Math.floor(y).toLong(), BAND_MM.toLong())

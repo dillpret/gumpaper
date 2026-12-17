@@ -28,6 +28,7 @@ object EditCodec {
     private const val SET_MARK_ANNOTATION = 4
     private const val ADD_ANNOTATION = 5
     private const val REMOVE_ANNOTATION = 6
+    private const val TRASH_ANNOTATION = 7
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -42,6 +43,7 @@ object EditCodec {
                 is Op.SetMarkAnnotation -> { o.writeByte(SET_MARK_ANNOTATION); o.id(op.mark); o.idOrNull(op.from); o.idOrNull(op.to) }
                 is Op.AddAnnotation -> { o.writeByte(ADD_ANNOTATION); o.note(op.note); o.surface(op.section) }
                 is Op.RemoveAnnotation -> { o.writeByte(REMOVE_ANNOTATION); o.note(op.note); o.surface(op.section) }
+                is Op.TrashAnnotation -> { o.writeByte(TRASH_ANNOTATION); o.id(op.note); o.longOrNull(op.from); o.longOrNull(op.to) }
             }
         }
         return bytes.toByteArray()
@@ -60,6 +62,7 @@ object EditCodec {
                 SET_MARK_ANNOTATION -> Op.SetMarkAnnotation(i.id(), i.idOrNull(), i.idOrNull())
                 ADD_ANNOTATION -> Op.AddAnnotation(i.note(), i.surface())
                 REMOVE_ANNOTATION -> Op.RemoveAnnotation(i.note(), i.surface())
+                TRASH_ANNOTATION -> Op.TrashAnnotation(i.id(), i.longOrNull(), i.longOrNull())
                 else -> error("unknown op tag $tag")
             }
         }
