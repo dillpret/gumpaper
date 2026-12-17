@@ -103,11 +103,31 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** Rebuilds sections from the notes of the scroll on screen; keeps what is in view still (MARGIN-16). */
     fun setSections(next: List<Section>) {
         val anchor = sections.firstOrNull { it.placed.bottom > scrollY }?.note?.id
+        val before = scrollY
         scrollY = MarginLayout.compensate(sections.map { it.placed }, next.map { it.placed }, scrollY, anchor)
+        // UX-05: sections that moved glide from where they were drawn (screen terms) to their new place.
+        val oldTops = sections.associate { it.note.id to it.placed.top + currentOffset(it.note.id) }
+        val shift = scrollY - before
+        val moves = HashMap<Id, Double>()
+        for (n in next) oldTops[n.note.id]?.let { old -> val d = (old + shift) - n.placed.top; if (abs(d) > 0.05) moves[n.note.id] = d }
+        if (moves.isNotEmpty() && ValueAnimator.areAnimatorsEnabled()) {
+            offsets = moves
+            moveGlide?.cancel()
+            moveGlide = ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = GLIDE_MS; interpolator = DecelerateInterpolator(1.6f)
+                addUpdateListener { moveProgress = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
         sections = next
         dropClips()
         clamp(); invalidate()
     }
+
+    private var offsets: Map<Id, Double> = emptyMap()
+    private var moveProgress = 0f
+    private var moveGlide: ValueAnimator? = null
+    private fun currentOffset(note: Id): Double = (offsets[note] ?: 0.0) * moveProgress
 
     /** Ink or text under a clipping changed: render it again. */
     fun dropClips() { clips.values.forEach { it.recycle() }; clips.clear() }
@@ -166,7 +186,10 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val viewBottom = scrollY + height / pxPerMm
         val art = page.surface?.let { page.artFor(it) }
         for (s in sections) {
-            if (s.placed.bottom < scrollY || s.placed.top > viewBottom) continue
+            val off = currentOffset(s.note.id)
+            if (s.placed.bottom + off < scrollY || s.placed.top + off > viewBottom) continue
+            canvas.save()
+            canvas.translate(0f, (off * pxPerMm).toFloat())
             val top = screenY(s.placed.top); val bottom = screenY(s.placed.bottom)
             if (s.note.id == focused) {
                 tint.color = (s.note.argb and 0x00FFFFFF) or 0x1A000000
@@ -202,6 +225,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 renderer.draw(canvas, local, pxPerMm.toDouble(), TileContent(null, s.ink))
                 canvas.restore()
             }
+            canvas.restore()
         }
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
     }
@@ -289,7 +313,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         return hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
     }
 
-    fun release() { glide?.cancel(); dropClips() }
+    fun release() { glide?.cancel(); moveGlide?.cancel(); dropClips() }
 
     companion object {
         const val MARGIN_PAPER = 0xFFFDFAF2.toInt()

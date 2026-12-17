@@ -78,7 +78,7 @@ class StudyView(
     private val dst = RectF()
 
     init {
-        doc.addListener { s, r -> post { tiles.invalidate(s, r); invalidate() } }
+        doc.addListener { s, r -> post { tiles.invalidate(s, r); if (snap?.surface == s) snap = null; invalidate() } }
     }
 
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
@@ -93,6 +93,7 @@ class StudyView(
         if (this.surface != surface) arts.clear()
         arts[surface] = art
         this.surface = surface
+        snap = null
         this.layout = layout
         scroller.forceFinished(true)
         pxPerMm = zoom
@@ -216,9 +217,14 @@ class StudyView(
         val coarse = max(TileGrid.MIN_LEVEL, level - 2)
         if (coarse < level) for (key in TileGrid.covering(s, visible, coarse)) if (!tiles.isFresh(key)) tiles.request(key)
 
-        // 2. The visible tiles, centre first.
+        // 2. The visible tiles, centre first. While any is missing, the last whole frame is laid
+        //    under them, stretched to the new camera, so a quick run of zooms never flashes paper
+        //    or swaps between coarse and sharp stand-ins.
+        val keys = near(TileGrid.covering(s, visible, level))
+        val complete = keys.all { tiles.get(it) != null }
+        if (!complete) drawSnap(canvas, s)
         var missing = 0; var blank = 0
-        for (key in near(TileGrid.covering(s, visible, level))) {
+        for (key in keys) {
             val tile = tiles.get(key)
             if (tile != null) draw(canvas, tile.bitmap, key, null)
             else { missing++; if (!drawFallback(canvas, key)) blank++ }
@@ -244,6 +250,8 @@ class StudyView(
 
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
 
+        if (complete) scheduleSnap(s, keys)
+
         stats.frame((System.nanoTime() - t0) / 1e6, missing, blank)
         if (missing > 0 || tiles.busy > 0 || fresh.isNotEmpty()) postInvalidateOnAnimation()
         onFrame?.invoke()
@@ -261,6 +269,48 @@ class StudyView(
             src.set(((r.minX - tr.minX) * ppm).toInt(), ((r.minY - tr.minY) * ppm).toInt(), ((r.maxX - tr.minX) * ppm).toInt(), ((r.maxY - tr.minY) * ppm).toInt())
             canvas.drawBitmap(bmp, src, dst, bitmapPaint)
         }
+    }
+
+    // ---- Last whole frame (rapid-zoom stand-in) ----
+
+    private class Snap(val surface: Id, val bitmap: android.graphics.Bitmap, val ox: Double, val oy: Double, val k: Float)
+    private var snap: Snap? = null
+    private var snapKeys: List<TileKey> = emptyList()
+    private var snapSurface: Id? = null
+    private val snapRunnable = Runnable { takeSnap() }
+
+    private fun drawSnap(canvas: Canvas, s: Id) {
+        val sn = snap ?: return
+        if (sn.surface != s) return
+        val scale = pxPerMm / sn.k
+        canvas.save()
+        canvas.translate(((sn.ox - ox) * pxPerMm).toFloat(), ((sn.oy - oy) * pxPerMm).toFloat())
+        canvas.scale(scale * SNAP_DOWNSCALE, scale * SNAP_DOWNSCALE)
+        canvas.drawBitmap(sn.bitmap, 0f, 0f, bitmapPaint)
+        canvas.restore()
+    }
+
+    /** Takes the snapshot once the camera has settled with every tile present. */
+    private fun scheduleSnap(s: Id, keys: List<TileKey>) {
+        val sn = snap
+        if (sn != null && sn.surface == s && sn.ox == ox && sn.oy == oy && sn.k == pxPerMm) return
+        snapKeys = keys; snapSurface = s
+        removeCallbacks(snapRunnable); postDelayed(snapRunnable, SNAP_SETTLE_MS)
+    }
+
+    private fun takeSnap() {
+        val s = snapSurface ?: return
+        if (s != surface || width == 0 || height == 0 || pxPerMm <= 0f) return
+        val w = (width / SNAP_DOWNSCALE).toInt().coerceAtLeast(1); val h = (height / SNAP_DOWNSCALE).toInt().coerceAtLeast(1)
+        val ready = snapKeys.map { key -> key to (tiles.get(key) ?: return) }
+        val old = snap
+        val bmp = if (old != null && old.bitmap.width == w && old.bitmap.height == h) old.bitmap
+            else android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(0)
+        val c = Canvas(bmp)
+        c.scale(1f / SNAP_DOWNSCALE, 1f / SNAP_DOWNSCALE)
+        for ((key, t) in ready) draw(c, t.bitmap, key, null)
+        snap = Snap(s, bmp, ox, oy, pxPerMm)
     }
 
     /**
@@ -353,7 +403,8 @@ class StudyView(
     /** The flag's box in surface mm: in the outer margin on the margin side, pointing at the text. */
     private fun flagBox(l: Label, index: Int): MmRect {
         val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
-        val right = layout.widthMm - 3.0
+        // In the outer margin, but never hidden behind the divider when the Bible panel is narrow.
+        val right = min(layout.widthMm - 3.0, ox + width / pxPerMm - 1.5)
         // Overlapping labels fan apart (LABEL-03): each later one at the same line steps outward.
         val sameLine = labels.take(index).count { abs(it.yMm - l.yMm) < FLAG_H_MM }
         val x0 = right - FLAG_W_MM - sameLine * (FLAG_W_MM * 0.45)
@@ -411,10 +462,12 @@ class StudyView(
     val stats = FrameStats()
     var onFrame: (() -> Unit)? = null
 
-    fun release() { glide?.cancel(); tiles.shutdown(); meshWorker.shutdownNow() }
+    fun release() { glide?.cancel(); removeCallbacks(snapRunnable); snap = null; tiles.shutdown(); meshWorker.shutdownNow() }
 
     private companion object {
         const val FLAG_W_MM = 7.0
         const val FLAG_H_MM = 3.2
+        const val SNAP_DOWNSCALE = 2f
+        const val SNAP_SETTLE_MS = 120L
     }
 }
