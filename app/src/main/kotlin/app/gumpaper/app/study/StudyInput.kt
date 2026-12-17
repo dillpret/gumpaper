@@ -67,7 +67,7 @@ class StudyInput(
     /** Which note new marks join (Section 6). */
     var notes: app.gumpaper.core.notes.NoteFocus? = null
 
-    private enum class Mode { NONE, INK, ERASE, PAN, IGNORE, MARGIN_INK }
+    private enum class Mode { NONE, INK, ERASE, PAN, IGNORE, MARGIN_INK, MARGIN_ERASE }
     private var mode = Mode.NONE
     private var penPointer = -1
     private var strokeId: InProgressStrokeId? = null
@@ -96,7 +96,7 @@ class StudyInput(
         if (e.actionMasked == MotionEvent.ACTION_DOWN && dividerSpan?.contains(e.x) == true) return false
         if (e.actionMasked == MotionEvent.ACTION_DOWN) inMargin = margin != null && e.x >= marginLeft
         if (inMargin) {
-            if (mode == Mode.MARGIN_INK || (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0))) return marginPen(v, e)
+            if (mode == Mode.MARGIN_INK || mode == Mode.MARGIN_ERASE || (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0))) return marginPen(v, e)
             if (mode == Mode.IGNORE && penPointer >= 0) return true
             e.offsetLocation(-marginLeft, 0f)
             try { margin!!.touch(e) } finally { e.offsetLocation(marginLeft, 0f) }
@@ -119,16 +119,34 @@ class StudyInput(
                 val sec = m.writableAt(e.x - marginLeft, e.y)
                 val p = pen
                 val erasing = tool == Tool.ERASER || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER
-                // Erasing in sections and placing objects come later; the pen writes.
-                if (sec == null || p == null || erasing) { mode = Mode.IGNORE; return true }
+                if (sec == null || (p == null && !erasing)) { mode = Mode.IGNORE; return true }
+                if (erasing) {
+                    // Erasing in a section works on the section's own surface only.
+                    mode = Mode.MARGIN_ERASE
+                    penSection = sec
+                    val area = MmRect(0.0, 0.0, 100_000.0, 100_000.0)
+                    val stack = SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(sec.note.section, Placement2D.at(0.0, 0.0), Region.rect(area)))))
+                    erase = EraseSession(stack, (eraserRadiusPx / m.pxPerMm).toDouble(),
+                        { s, r -> doc.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
+                        { Brushes.reachMm(view.style(markStyles.getValue(it.mark))) }, Id::new)
+                    val (x, y) = sectionPoint(m, sec, e.x, e.y); lastEx = x; lastEy = y
+                    marginSweep(m, sec, e.x, e.y)
+                    return true
+                }
                 mode = Mode.MARGIN_INK
                 penSection = sec
                 onSectionWriting?.invoke(sec, null)
                 predictor.record(e)
+                p!! // not erasing, so the pen is set (checked above)
                 val id = ipv.startStroke(e, penPointer, Brushes.brush(p.first), m.viewToSection(sec, marginLeft), android.graphics.Matrix())
                 strokeId = id; strokeStyle[id] = p; strokeSection[id] = sec
             }
-            MotionEvent.ACTION_MOVE -> {
+            MotionEvent.ACTION_MOVE -> if (mode == Mode.MARGIN_ERASE) {
+                val sec = penSection ?: return true
+                val idx = e.findPointerIndex(penPointer).coerceAtLeast(0)
+                for (h in 0 until e.historySize) marginSweep(m, sec, e.getHistoricalX(idx, h), e.getHistoricalY(idx, h))
+                marginSweep(m, sec, e.getX(idx), e.getY(idx))
+            } else {
                 predictor.record(e)
                 val pred = predictor.predict()
                 try { ipv.addToStroke(e, penPointer, strokeId!!, pred) } finally { pred?.recycle() }
@@ -140,11 +158,30 @@ class StudyInput(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL || (e.flags and MotionEvent.FLAG_CANCELED) != 0
-                strokeId?.let { if (canceled) { ipv.cancelStroke(it, e); strokeStyle.remove(it); strokeSection.remove(it) } else ipv.finishStroke(e, penPointer, it) }
+                if (mode == Mode.MARGIN_ERASE) {
+                    val op = erase?.finish()
+                    erase = null; m.eraser = null; m.invalidate()
+                    if (op != null && !canceled) { doc.perform(Edit(Id.new(), workspace, listOf(op))); doc.clearPreview(redraw = false); onEdited?.invoke() }
+                    else doc.clearPreview(redraw = true)
+                } else {
+                    strokeId?.let { if (canceled) { ipv.cancelStroke(it, e); strokeStyle.remove(it); strokeSection.remove(it) } else ipv.finishStroke(e, penPointer, it) }
+                }
                 mode = Mode.NONE; penPointer = -1; strokeId = null; penSection = null
             }
         }
         return true
+    }
+
+    private fun sectionPoint(m: MarginView, sec: MarginView.Section, x: Float, y: Float): Pair<Double, Double> =
+        (m.ox + (x - marginLeft) / m.pxPerMm - sec.originX) to (m.scrollY + y / m.pxPerMm - sec.originY)
+
+    private fun marginSweep(m: MarginView, sec: MarginView.Section, sx: Float, sy: Float) {
+        val session = erase ?: return
+        val (x, y) = sectionPoint(m, sec, sx, sy)
+        if (session.sweep(lastEx, lastEy, x, y)) doc.showPreview(session.removedSoFar, session.addedSoFar) { markStyles.getValue(it.mark) }
+        lastEx = x; lastEy = y
+        m.eraser = Triple(sx - marginLeft, sy, eraserRadiusPx)
+        m.invalidate()
     }
 
     /** Commits a stroke written in a section to the section's own surface (MARGIN-10). */

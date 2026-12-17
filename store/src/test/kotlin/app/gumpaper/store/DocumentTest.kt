@@ -163,5 +163,18 @@ class DocumentTest {
         s.doc.redo(); s.sched.runAll()
         assertEquals(listOf(note), s.reader.annotations(s.surface))
         assertEquals(3, applied)
+
+        // MARGIN-14: deleting moves the note to the wastebasket and unlinks its marks, in one undo step.
+        assertEquals(listOf(mark.id), s.doc.marksOf(note.id))
+        val delete = Edit(Id.new(), book, listOf(Op.TrashAnnotation(note.id, null, t + 5)) + s.doc.marksOf(note.id).map { Op.SetMarkAnnotation(it, note.id, null) })
+        s.doc.perform(delete)
+        assertEquals(t + 5, s.doc.annotations(s.surface).single().trashedAt, "shown as trashed before the save")
+        assertTrue(s.doc.noteBounds(s.surface).isEmpty(), "its marks are plain marks now")
+        s.sched.runAll()
+        assertEquals(t + 5, s.reader.annotations(s.surface).single().trashedAt)
+        assertEquals(null, s.reader.mark(mark.id)?.annotation)
+        s.doc.undo(); s.sched.runAll()
+        assertEquals(null, s.reader.annotations(s.surface).single().trashedAt)
+        assertEquals(listOf(note.id), s.doc.noteBounds(s.surface).keys.toList())
     }
 }

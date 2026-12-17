@@ -16,6 +16,7 @@ object Edits {
             is Op.SetMarkAnnotation -> store.setMarkAnnotation(op.mark, op.to)
             is Op.AddAnnotation -> store.insertAnnotation(op.note, op.section)
             is Op.RemoveAnnotation -> store.deleteAnnotation(op.note)
+            is Op.TrashAnnotation -> store.setAnnotationTrashed(op.note, op.to)
         }
     }
 

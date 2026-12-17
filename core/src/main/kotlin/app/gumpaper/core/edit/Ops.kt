@@ -51,6 +51,11 @@ sealed interface Op {
     class RemoveAnnotation(val note: Annotation, val section: Surface) : Op {
         override fun inverse() = AddAnnotation(note, section)
     }
+
+    /** Moves a note to the wastebasket ([to] set) or back ([to] null), with its section (MARGIN-14, SAFE-09). */
+    class TrashAnnotation(val note: Id, val from: Long?, val to: Long?) : Op {
+        override fun inverse() = TrashAnnotation(note, to, from)
+    }
 }
 
 /**
@@ -70,7 +75,7 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddMark -> op.portions.forEach { add(it.surface) }
             is Op.RemoveMark -> op.portions.forEach { add(it.surface) }
             is Op.ReplacePortions -> { op.removed.forEach { add(it.surface) }; op.added.forEach { add(it.surface) } }
-            is Op.SetMarkAnnotation, is Op.AddAnnotation, is Op.RemoveAnnotation -> Unit
+            is Op.SetMarkAnnotation, is Op.AddAnnotation, is Op.RemoveAnnotation, is Op.TrashAnnotation -> Unit
         }
     }
 }

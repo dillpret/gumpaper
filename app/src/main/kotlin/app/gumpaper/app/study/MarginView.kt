@@ -68,6 +68,21 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     var focused: Id? = null
         set(v) { if (field != v) { field = v; invalidate() } }
 
+    /** A long press on a section's ruled line (MARGIN-14), with the view point. */
+    var onRuledLineLongPress: ((Section, Float, Float) -> Unit)? = null
+    private val longPress = Runnable {
+        if (moved || multi) return@Runnable
+        val y = scrollY + downY / pxPerMm
+        val s = sections.firstOrNull { abs(y - it.placed.top) * pxPerMm < RULE_GRAB_PX } ?: return@Runnable
+        longPressed = true
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        onRuledLineLongPress?.invoke(s, downX, downY)
+    }
+    private var longPressed = false
+
+    /** Sets the margin scroll directly (restoring a book's remembered position, MARGIN-13). */
+    fun scrollToY(y: Double) { glide?.cancel(); scrollY = y; clamp(); invalidate() }
+
     /** A finger tap on a section: its note, and the clipping fragment if the tap was on one. */
     var onSectionTapped: ((Section, Int?) -> Unit)? = null
 
@@ -188,7 +203,12 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 canvas.restore()
             }
         }
+        eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
     }
+
+    /** View x, y and radius of the eraser while erasing in a section. */
+    var eraser: Triple<Float, Float, Float>? = null
+    private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0x88000000.toInt() }
 
     private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Bitmap? {
         val key = s.note.id to i
@@ -231,7 +251,10 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     fun touch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { glide?.cancel(); downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false; multi = false; lastSpan = 0f }
+            MotionEvent.ACTION_DOWN -> {
+                glide?.cancel(); downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false; multi = false; lastSpan = 0f
+                longPressed = false; removeCallbacks(longPress); postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+            }
             MotionEvent.ACTION_POINTER_DOWN -> { multi = true; lastSpan = span(e); centre(e).let { (x, y) -> lastX = x; lastY = y } }
             MotionEvent.ACTION_POINTER_UP -> { lastSpan = 0f; centre(e, e.actionIndex).let { (x, y) -> lastX = x; lastY = y } }
             MotionEvent.ACTION_MOVE -> {
@@ -241,7 +264,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 if (e.pointerCount >= 2) { val sp = span(e); if (lastSpan > 0f && sp > 0f) zoomBy(sp / lastSpan, x, y); lastSpan = sp }
                 lastX = x; lastY = y
             }
-            MotionEvent.ACTION_UP -> if (!moved && !multi) tap(e.x, e.y)
+            MotionEvent.ACTION_UP -> { removeCallbacks(longPress); if (!moved && !multi && !longPressed) tap(e.x, e.y) }
+            MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
         }
         return true
     }
@@ -275,5 +299,6 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val MIN_ZOOM = 2f
         const val MAX_ZOOM = 64f
         const val TAP_SLOP = 18f
+        const val RULE_GRAB_PX = 36f
     }
 }
