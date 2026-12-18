@@ -132,9 +132,15 @@ class StudyView(
     private fun fitIfNeeded() {
         val l = layout ?: return
         if (pxPerMm <= 0f) pxPerMm = fitZoom
-        if (pxPerMm * l.widthMm <= width) ox = -(width / pxPerMm - l.widthMm) / 2
+        if (fits(l)) ox = centredOx(l)
         clamp()
     }
+
+    /** The whole page width shows clear of the satchel and cluster, so it is centred and never pans. */
+    /** Centred in the part of the panel clear of the satchel and cluster. */
+    private fun centredOx(l: FrozenLayout): Double = -(chromeLeftPx / pxPerMm + ((width - chromeLeftPx - chromeRightPx) / pxPerMm - l.widthMm) / 2.0)
+
+    private fun fits(l: FrozenLayout) = l.widthMm * pxPerMm <= width - chromeLeftPx - chromeRightPx + 0.5f
 
     // ---- Camera ----
 
@@ -154,7 +160,7 @@ class StudyView(
         // A pinch holds the tile level steady, but never more than one step from the true one
         // (far too many or far too coarse tiles otherwise).
         gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (kotlin.math.abs(t - g) > 1) gestureLevel = t }
-        if (pxPerMm * l.widthMm <= width) ox = -(width / pxPerMm - l.widthMm) / 2
+        if (fits(l)) ox = centredOx(l)
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
@@ -169,7 +175,7 @@ class StudyView(
         val s = pxPerMm
         val maxX = ((l.widthMm * s) - width + chromeRightPx).toInt().coerceAtLeast(0)
         val maxY = ((l.heightMm * s) - height * 0.5).toInt().coerceAtLeast(0)
-        val canPanX = l.widthMm * s > width
+        val canPanX = !fits(l)
         scroller.fling((ox * s).toInt(), (oy * s).toInt(), if (canPanX) -vx.toInt() else 0, -vy.toInt(),
             if (canPanX) -chromeLeftPx.toInt() else (ox * s).toInt(), if (canPanX) maxX else (ox * s).toInt(), (-height * 0.3).toInt(), maxY)
         postInvalidateOnAnimation()
@@ -182,12 +188,14 @@ class StudyView(
      * wider than the panel can always be panned clear of them (CTRL-01, CTRL-02).
      */
     var chromeLeftPx = 0f
+        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
     var chromeRightPx = 0f
+        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
 
     private fun clamp() {
         val l = layout ?: return
         val viewW = width / pxPerMm; val viewH = height / pxPerMm
-        ox = if (l.widthMm <= viewW) -(viewW - l.widthMm) / 2 else ox.coerceIn(-chromeLeftPx / pxPerMm.toDouble(), l.widthMm - viewW + chromeRightPx / pxPerMm)
+        ox = if (fits(l)) centredOx(l) else ox.coerceIn(-chromeLeftPx / pxPerMm.toDouble(), l.widthMm - viewW + chromeRightPx / pxPerMm)
         oy = oy.coerceIn(-viewH * 0.3, max(0.0, l.heightMm - viewH * 0.5))
     }
 
