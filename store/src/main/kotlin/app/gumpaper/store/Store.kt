@@ -96,6 +96,27 @@ class Store(val db: Db) {
         db.exec("DELETE FROM history WHERE workspace_id = ?", book)
     }
 
+    /**
+     * About how many bytes the wastebasket of [bag] holds (SAFE-10): the ink and layouts of
+     * deleted Bibles and notes, plus a small allowance per deleted bag item. Approximate on
+     * purpose: it tells the owner what emptying would free, not an exact file size.
+     */
+    fun wastebasketBytes(bag: Id): Long {
+        val b = bag.toBytes()
+        val trashedBooks = "SELECT id FROM book WHERE bag_id = ? AND trashed_at IS NOT NULL"
+        val noteSections = """SELECT a.section_id FROM annotation a JOIN book k ON k.id = a.book_id
+            WHERE k.bag_id = ? AND k.trashed_at IS NULL AND a.trashed_at IS NOT NULL"""
+        val surfaces = "SELECT seq FROM surface WHERE book_id IN ($trashedBooks) OR id IN ($noteSections)"
+        val ink = db.queryOne("SELECT COALESCE(SUM(LENGTH(points) + 64), 0) FROM ink_portion WHERE surface_seq IN ($surfaces)", b, b) { it.long(0) } ?: 0L
+        val layouts = db.queryOne(
+            "SELECT COALESCE(SUM(LENGTH(data)), 0) FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id IN ($trashedBooks) OR id IN ($noteSections))", b, b,
+        ) { it.long(0) } ?: 0L
+        val items = (db.queryOne("SELECT COUNT(*) FROM stationery WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L) +
+            (db.queryOne("SELECT COUNT(*) FROM container WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L) +
+            (db.queryOne("SELECT COUNT(*) FROM divider WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L)
+        return ink + layouts + items * 256
+    }
+
     /** Notes in the wastebasket on live books of [bag]: id, book, scroll division, colour, deleted at. */
     fun trashedNotes(bag: Id): List<TrashedNoteRow> = db.query(
         """SELECT a.id, a.book_id, s.division, a.argb, a.trashed_at FROM annotation a

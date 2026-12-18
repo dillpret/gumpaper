@@ -1,0 +1,48 @@
+package app.gumpaper.app
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.TextView
+import app.gumpaper.store.SaveStatus
+
+/**
+ * The save notice (SAVE-05, SAVE-06): hidden while saving works, a small persistent card while
+ * it fails. It never blocks writing: touches pass through it, and all ink stays in memory while
+ * the save queue retries.
+ */
+class SaveWarning(context: Context) : TextView(context) {
+    init {
+        typeface = Ui.font(context)
+        textSize = 14f
+        gravity = Gravity.CENTER
+        setTextColor(0xFF4C4F69.toInt()) // always dark on the butter card, in light and dark chrome
+        val pad = Ui.dp(context, 12f).toInt()
+        setPadding(pad * 2, pad, pad * 2, pad)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = Ui.dp(context, 16f)
+            setColor(0xFFF9E2AF.toInt()) // butter: noticeable, not alarming
+            setStroke(Ui.dp(context, 1.5f).toInt(), 0xFFDF8E1D.toInt())
+        }
+        elevation = Ui.dp(context, 60f)
+        isClickable = false; isFocusable = false
+        visibility = View.GONE
+    }
+
+    /** The text shown for [s], or null when nothing is shown. */
+    fun message(s: SaveStatus): String? = when (s) {
+        is SaveStatus.Failing ->
+            if (s.diskFull) "Storage is full, so your latest work isn't saved yet. It's safe in memory and saving keeps retrying. Free some space on the tablet."
+            else "Your latest work isn't saved yet (${s.reason}). It's safe in memory and saving keeps retrying."
+        else -> null
+    }
+
+    fun show(s: SaveStatus) {
+        val m = message(s)
+        text = m ?: ""
+        visibility = if (m == null) View.GONE else View.VISIBLE
+        contentDescription = m
+    }
+
+    override fun onTouchEvent(event: android.view.MotionEvent?) = false
+}

@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: BIBLE-08, BIBLE-09, BIBLE-10, NAV-08, SAFE-09, SAFE-12, MARGIN-14
+// Spec: BIBLE-08, BIBLE-09, BIBLE-10, NAV-08, SAFE-09, SAFE-10, SAFE-12, MARGIN-14
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
@@ -144,7 +144,11 @@ class BibleDeleteTest {
 
         // Delete again, then throw away: the section and its writing go, the Bible marks stay plain.
         Edits.apply(s, Edit(Id.new(), bible.id, listOf(Op.TrashAnnotation(note.id, null, 60)) + marks.map { Op.SetMarkAnnotation(it, note.id, null) }))
+        // SAFE-10: the wastebasket shows what it holds; throwing away frees it.
+        val held = s.wastebasketBytes(bag)
+        assertTrue(held >= 3 + 64, "the section's writing is counted: $held")
         s.disposeNote(note.id)
+        assertEquals(0L, s.wastebasketBytes(bag))
         assertTrue(BibleShelf.trashedNotes(s, bag).isEmpty())
         assertEquals(0L, count(s, "SELECT COUNT(*) FROM annotation"))
         assertEquals(0L, count(s, "SELECT COUNT(*) FROM surface WHERE id = ?", note.section.toBytes()))

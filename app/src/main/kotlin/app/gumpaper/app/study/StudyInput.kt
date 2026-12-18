@@ -330,7 +330,8 @@ class StudyInput(
     private fun finger(e: MotionEvent): Boolean {
         val now = SystemClock.uptimeMillis()
         val action = e.actionMasked
-        if (action == MotionEvent.ACTION_DOWN && now - lastStylusAt < PALM_MS) { mode = Mode.IGNORE; return true }
+        // CTRL-04: a contact while the pen hovers or just lifted, or one wider than a fingertip, is a palm.
+        if (action == MotionEvent.ACTION_DOWN && app.gumpaper.core.input.PalmRule.isPalm(now, lastStylusAt, penHovering && now - lastStylusAt < 3_000, contactMm(e, 0))) { mode = Mode.IGNORE; return true }
         if (mode == Mode.IGNORE) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mode = Mode.NONE
             return true
@@ -391,5 +392,25 @@ class StudyInput(
         return Triple(cx, cy, if (n >= 2) span / n else 0f)
     }
 
-    private companion object { const val PALM_MS = 300L; const val TAP_SLOP = 18f }
+    /** True while the stylus hovers over the screen (CTRL-04). */
+    private var penHovering = false
+
+    /** Hover events from the ink view: the pen near the glass counts as pen activity. */
+    fun onHover(e: MotionEvent): Boolean {
+        if (!isStylus(e, 0)) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> { penHovering = true; lastStylusAt = SystemClock.uptimeMillis() }
+            MotionEvent.ACTION_HOVER_EXIT -> { penHovering = false; lastStylusAt = SystemClock.uptimeMillis() }
+        }
+        return false
+    }
+
+    /** The contact's long axis in millimetres (0 when the screen doesn't report it). */
+    private fun contactMm(e: MotionEvent, i: Int): Double {
+        val major = e.getTouchMajor(i)
+        if (major <= 0f) return 0.0
+        return major / (view.resources.displayMetrics.xdpi / 25.4)
+    }
+
+    private companion object { const val TAP_SLOP = 18f }
 }

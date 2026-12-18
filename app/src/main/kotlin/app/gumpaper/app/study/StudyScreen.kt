@@ -1,5 +1,6 @@
 package app.gumpaper.app.study
 
+import app.gumpaper.core.nav.back
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -126,6 +127,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         addView(ipv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         ipv.eagerInit()
         ipv.setOnTouchListener(input)
+        ipv.setOnHoverListener { _, e -> input.onHover(e) }
 
         val gap = Ui.dp(context, 8f).toInt()
         val top = LinearLayout(context).apply {
@@ -337,6 +339,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         override fun trashed() = BibleShelf.trashed(graph.reader, bible.bag).map(::cover)
         override fun restore(book: Id) { graph.onSaveThread { BibleShelf.restore(it, book) }; workshop?.invalidateBooks() }
         override fun dispose(book: Book) { graph.onSaveThread { BibleShelf.dispose(it, book) } }
+
+        override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
 
         override fun trashedNotes(): List<app.gumpaper.app.bag.NoteEntry> {
             graph.onSaveThread { graph.saves.flush() }
@@ -627,18 +631,40 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private fun saveNav() = graph.saveMeta(navKey, nav.encode())
 
-    /** NAV-11 step 7: returns to the previous location without recording a new one. */
+    /**
+     * NAV-11 step 7: returns to the previous location without recording a new one. Deleted
+     * destinations are skipped (NAV-08); one that fails to load is reported by name and kept in
+     * the history so the next Back retries it (NAV-09).
+     */
     fun goBack(): Boolean {
-        while (true) {
-            val to = nav.pop() ?: run { saveNav(); return false }
+        val step = nav.back({ to -> scrolls.any { it.key == to.book } }) { to ->
             val i = scrolls.indexOfFirst { it.key == to.book }
-            if (i < 0) continue // NAV-08: gone, skip to the next one.
+            layoutOf(i) // loads (and checks) the frozen layout before anything moves
             if (i != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
             openBook(i, to.yMm, to.zoom)
             page.panBy(((page.ox - to.xMm) * page.pxPerMm).toFloat(), 0f)
-            saveNav(); scheduleRemember()
-            return true
         }
+        saveNav()
+        return when (step) {
+            is app.gumpaper.core.nav.BackStep.Went -> { scheduleRemember(); true }
+            app.gumpaper.core.nav.BackStep.Empty -> false
+            is app.gumpaper.core.nav.BackStep.Failed -> {
+                val name = scrolls.firstOrNull { it.key == step.to.book }?.let { s -> s.name + (s.chapter?.let { " $it" } ?: "") } ?: step.to.book
+                showLoadFailure(name, step.error)
+                false
+            }
+        }
+    }
+
+    /** NAV-09: an unexpected load failure is said out loud, never skipped silently. */
+    internal var lastLoadFailure: String? = null
+        private set
+
+    private fun showLoadFailure(what: String, error: Throwable) {
+        val message = "$what could not be opened (${error.message ?: error.javaClass.simpleName}). It stays in your history: press Back to try again."
+        lastLoadFailure = message
+        android.util.Log.w("GumPaper", message, error)
+        android.app.AlertDialog.Builder(context).setMessage(message).setPositiveButton("OK", null).show()
     }
 
     /** The state the Back priority list decides on. */
