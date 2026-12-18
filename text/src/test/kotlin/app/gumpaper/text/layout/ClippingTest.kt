@@ -1,6 +1,6 @@
 package app.gumpaper.text.layout
 
-// Spec: MARGIN-07, MARGIN-11
+// Spec: MARGIN-07, MARGIN-11, GATE-09
 
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -45,5 +45,47 @@ class ClippingTest {
         val b = Clipping.startKey(layout, Clipping.plan(layout, listOf(underline(8, 15.0, 40.0))))
         assertNotNull(a); assertNotNull(b)
         assertTrue(a < b, "$a before $b")
+    }
+
+    private fun runsOn(line: Int) = layout.lines[line].let { ln -> (ln.firstRun until ln.firstRun + ln.runCount).filter { layout.runs[it].charLength > 0 } }
+    private val whole get() = Clipping.Fragment(0, 12, 0.0, layout.lines[0].top, layout.widthMm, layout.lines[12].bottom)
+
+    @Test fun theReferenceLineNamesTheVersesShown() {
+        val f = Clipping.plan(layout, listOf(underline(4, 20.0, 50.0))).single()
+        val ref = Clipping.reference(layout, f, "Psalm")!!
+        assertTrue(Regex("""Psalm 23:\d+(-\d+)?""").matches(ref), ref)
+        val both = Clipping.Fragment(0, layout.lines.lastIndex, 0.0, layout.lines[0].top, layout.widthMm, layout.lines.last().bottom)
+        assertTrue(Regex("""Psalm 23:1\u201324:\d+""").matches(Clipping.reference(layout, both, "Psalm")!!), Clipping.reference(layout, both, "Psalm"))
+    }
+
+    @Test fun anUnderlineMarksOnlyTheWordsAboveIt() {
+        val y = layout.lines[4].baseline + 0.6
+        val marked = Clipping.emphasis(layout, whole, listOf(doubleArrayOf(20.0, y, 35.0, y, 50.0, y)))
+        assertTrue(marked.isNotEmpty())
+        for (ri in marked) {
+            val r = layout.runs[ri]
+            assertTrue(ri in runsOn(4), "only line 4: ${r.text}")
+            assertTrue(r.x <= 50.3 && r.x + r.width >= 19.7, r.text)
+        }
+        // Words on line 4 well away from the underline fade.
+        assertTrue(runsOn(4).any { it !in marked } || layout.runs[runsOn(4).last()].x < 50.0)
+    }
+
+    @Test fun aGenerousCircleMarksWhatItEnclosesNotTheLinesItTouches() {
+        val ri = runsOn(6)[1]; val r = layout.runs[ri]; val ln = layout.lines[6]
+        val cx = r.x + r.width / 2; val cy = (ln.top + ln.baseline) / 2
+        val rx = r.width / 2 + 1.0; val ry = (ln.bottom - ln.top) * 0.95
+        val pts = DoubleArray(80) { i -> val a = (i / 2) * Math.PI * 2 / 39; if (i % 2 == 0) cx + rx * Math.cos(a) else cy + ry * Math.sin(a) }
+        val marked = Clipping.emphasis(layout, whole, listOf(pts))
+        assertTrue(ri in marked)
+        assertTrue(marked.none { it in runsOn(5) || it in runsOn(7) }, "neighbouring lines stay faded")
+    }
+
+    @Test fun aBracketMarksTheLinesBesideIt() {
+        val top = layout.lines[2].top; val bottom = layout.lines[4].bottom
+        val x = layout.runs[runsOn(2).first()].x - 1.0
+        val marked = Clipping.emphasis(layout, whole, listOf(doubleArrayOf(x + 1, top, x, top + 1, x, bottom - 1, x + 1, bottom)))
+        assertTrue(runsOn(3).all { it in marked })
+        assertTrue(runsOn(6).none { it in marked })
     }
 }

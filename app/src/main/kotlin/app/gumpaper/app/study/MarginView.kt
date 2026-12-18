@@ -50,7 +50,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         /** Margin y of each fragment's top, stacked with a small gap (the skip marker). */
         fun fragmentTops(): List<Double> {
             var y = clipTop
-            return fragments.map { f -> y.also { y += f.height + FRAGMENT_GAP_MM } }
+            return fragments.map { f -> y.also { y += f.height + REF_MM + FRAGMENT_GAP_MM } }
         }
     }
 
@@ -111,7 +111,17 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         }
     }
     private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
-    private val cutEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30000000; style = Paint.Style.STROKE; strokeWidth = 1.5f }
+    private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = app.gumpaper.app.Ui.font(context) }
+
+    /** The Bible's paper colour, which unmarked words in clippings fade into. */
+    var bibleArgb: Int = 0xFFFBF6EA.toInt()
+
+    /** The book whose notes are shown, for clipping reference lines ("Psalm 23:1-3"). */
+    var bookName: String = ""
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    /** The marks of a note on the scroll, so its clipping can tell marked words from the rest (GATE-09). */
+    var noteMarks: (Id) -> Set<Id> = { emptySet() }
     private val tint = Paint()
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
@@ -228,9 +238,14 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 dst.set(x, y, x + (f.width * pxPerMm).toFloat(), y + (f.height * pxPerMm).toFloat())
                 val bmp = if (art != null) clip(s, i, f, art) else null
                 if (bmp != null) canvas.drawBitmap(bmp, null, dst, bmpPaint)
-                canvas.drawRect(dst, cutEdge)
+                // The verse reference line beneath the clipping (MARGIN-07).
+                val ref = page.layout?.let { l -> Clipping.reference(l, f, bookName) }
+                if (ref != null) {
+                    refPaint.textSize = (2.3 * pxPerMm).toFloat()
+                    canvas.drawText(ref, x + (0.6 * pxPerMm).toFloat(), dst.bottom + (2.6 * pxPerMm).toFloat(), refPaint)
+                }
                 if (i < s.fragments.lastIndex) {
-                    val cy = dst.bottom + (FRAGMENT_GAP_MM * pxPerMm / 2).toFloat()
+                    val cy = dst.bottom + ((REF_MM + FRAGMENT_GAP_MM / 2) * pxPerMm).toFloat()
                     for (d in -1..1) canvas.drawCircle(dst.centerX() + d * 8f, cy, 2.5f, skip)
                 }
             }
@@ -271,6 +286,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         c.translate(-f.minX.toFloat(), -f.top.toFloat())
         val ink = page.inkFor(scroll, region)
         renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
+        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb or 0xFF000000.toInt()) }
         clips[key] = bmp
         return bmp
     }
@@ -344,6 +360,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val CLIP_INSET_MM = 3.0
         const val RULING_PITCH_MM = 7.0
         const val FRAGMENT_GAP_MM = 3.0
+        /** Room under each clipping fragment for its verse reference line (MARGIN-07). */
+        const val REF_MM = 3.6
+        /** The height a note's clipping takes in its section: fragments, reference lines and skip gaps. */
+        fun clipHeight(fragments: List<Clipping.Fragment>) =
+            fragments.sumOf { it.height + REF_MM } + (fragments.size - 1).coerceAtLeast(0) * FRAGMENT_GAP_MM
         const val GLIDE_MS = 320L
         const val MIN_ZOOM = 2f
         const val MAX_ZOOM = 64f

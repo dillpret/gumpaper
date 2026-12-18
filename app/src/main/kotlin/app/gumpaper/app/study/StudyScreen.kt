@@ -50,6 +50,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Which note new marks join (Section 6, WU-12). */
     val notes = app.gumpaper.core.notes.NoteFocus()
     private val look = BibleShelf.binding(graph.reader, bible.id) ?: app.gumpaper.text.layout.BibleBinding()
+
+    /** CTRL-01, CTRL-02: handedness, read once (changing it recreates the screen). */
+    internal val leftHanded = Ui.leftHanded(context)
+    /** The non-writing-hand edge, where the satchel and the control cluster sit. */
+    private val side = if (leftHanded) Gravity.END else Gravity.START
     private val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
     init {
         margin.paperArgb = look.marginPaperArgb; margin.ruling = look.marginRuling
@@ -70,7 +75,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var tools = emptyList<Pair<BrushStyle, Id>>()
     private var current = 0
     private var toolItems = emptyList<Id>()
-    private val satchel = app.gumpaper.app.bag.SatchelView(context, { bagTools.contents }, { graph.reader.style(it) }, { pickFromBag(it) }, { openBag() })
+    internal val satchel = app.gumpaper.app.bag.SatchelView(context, { bagTools.contents }, { graph.reader.style(it) }, { pickFromBag(it) }, { openBag() })
     val bibleBag: Id get() = bible.bag
     var openBagView: app.gumpaper.app.bag.OpenBagView? = null
         private set
@@ -98,6 +103,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         quickTop = { quickTop },
         onQuickEdge = ::setQuickEdge,
         onThemeChoice = { c -> Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
+        leftHanded = leftHanded,
+        onHandChoice = { left -> Ui.setLeftHanded(context, left); (context as? android.app.Activity)?.recreate() },
+        satchelLook = { satchel.look },
+        onSatchelLook = { l -> satchel.look = l; graph.saveMeta(app.gumpaper.core.bag.SatchelLook.key(bible.bag.toString()), l.encode()) },
     ).also { w ->
         workshop = w
         // Above every study control (they are elevated too).
@@ -138,7 +147,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         // BAG-01, BAG-06: the satchel off the non-writing-hand edge, quick slots poking out.
         val tray = satchel
         satchel.elevation = Ui.dp(context, 3f)
-        addView(satchel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = gap * 4 })
+        // CTRL-02: for left-handed use the satchel hangs off the right edge, drawn mirrored.
+        if (leftHanded) satchel.scaleX = -1f
+        satchel.look = app.gumpaper.core.bag.SatchelLook.decode(graph.reader.meta(app.gumpaper.core.bag.SatchelLook.key(bible.bag.toString())))
+        addView(satchel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or side).apply { bottomMargin = gap * 4 })
 
         // CTRL-01: one control cluster on the non-writing-hand edge (left for right-handed use).
         val noteRow = LinearLayout(context).apply {
@@ -148,24 +160,25 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             addView(focusSwatch, LinearLayout.LayoutParams(sw, sw).apply { leftMargin = gap })
         }
         val cluster = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.START
+            orientation = LinearLayout.VERTICAL; gravity = side
             listOf(noteRow, undoButton, redoButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
         }
-        addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.TOP).apply { leftMargin = gap * 2; topMargin = gap * 10 })
+        addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, side or Gravity.TOP).apply { leftMargin = gap * 2; rightMargin = gap * 2; topMargin = gap * 10 })
         input.notes = notes
+        page.leftHanded = leftHanded
 
         // The page runs under the system bars; the chrome keeps clear of them.
         val base = Triple(top.layoutParams as LayoutParams, tray.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
-        val baseMargins = intArrayOf(base.first.topMargin, base.second.bottomMargin, base.third.leftMargin)
+        val baseMargins = intArrayOf(base.first.topMargin, base.second.bottomMargin, if (leftHanded) base.third.rightMargin else base.third.leftMargin)
         setOnApplyWindowInsetsListener { _, insets ->
             @Suppress("DEPRECATION")
             val (l, t, b) = if (android.os.Build.VERSION.SDK_INT >= 30) {
                 val i = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-                Triple(i.left, i.top, i.bottom)
-            } else Triple(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetBottom)
+                Triple(if (leftHanded) i.right else i.left, i.top, i.bottom)
+            } else Triple(if (leftHanded) insets.systemWindowInsetRight else insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetBottom)
             base.first.topMargin = baseMargins[0] + t
             base.second.bottomMargin = baseMargins[1] + b
-            base.third.leftMargin = baseMargins[2] + l
+            if (leftHanded) base.third.rightMargin = baseMargins[2] + l else base.third.leftMargin = baseMargins[2] + l
             top.layoutParams = base.first; tray.layoutParams = base.second; cluster.layoutParams = base.third
             insets
         }
@@ -190,15 +203,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             else if (depth > (liveDepth[sec.note.id] ?: 0.0) + 1.0) { liveDepth[sec.note.id] = depth; placeSections() }
         }
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
+        margin.noteMarks = { note -> doc.marksOf(note).toSet() }
+        margin.bibleArgb = look.paperArgb
         margin.onSectionTapped = { s, fragment ->
             notes.focus(s.note.id)
             // MARGIN-12: tapping a clipping glides the Bible so the passage lines up with it.
             if (fragment != null) page.glideTo(s.fragments[fragment].top, margin.screenY(s.fragmentTops()[fragment]))
         }
         margin.onRuledLineLongPress = { sec, x, y -> offerDelete(sec, x, y) }
-        divider.onDrag = { x -> setSplit(1.0 - (x / width.toDouble()), collapsed = false, drag = true) }
+        divider.onDrag = { x -> setSplit(shareAt(x), collapsed = false, drag = true) }
         divider.onRelease = { x ->
-            val share = 1.0 - x / width.toDouble()
+            val share = shareAt(x)
             if (share < COLLAPSE_SHARE) setSplit(split, collapsed = true) else setSplit(share, collapsed = false)
         }
         divider.onTapCollapsed = { openMargin() }
@@ -282,7 +297,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         eraserPopup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
             setOnDismissListener { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
-            showAtLocation(this@StudyScreen, Gravity.BOTTOM or Gravity.START, satchel.width + Ui.dp(context, 8f).toInt(), Ui.dp(context, 60f).toInt())
+            showAtLocation(this@StudyScreen, Gravity.BOTTOM or side, satchel.width + Ui.dp(context, 8f).toInt(), Ui.dp(context, 60f).toInt())
         }
     }
 
@@ -437,21 +452,35 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         layoutPanels()
     }
 
-    /** Places the Bible panel, divider and margin; the Bible never rescales (MARGIN-03). */
+    /** Places the Bible panel, divider and margin; the Bible never rescales (MARGIN-03). The margin
+     * is on the writing-hand side: right for right-handed use, left for left-handed (CTRL-02). */
     private fun layoutPanels() {
         val w = width; val h = height
         if (w == 0) return
         val dw = divider.layoutParams.width
         val marginW = if (marginCollapsed) 0 else (w * split).toInt()
         val bibleW = w - marginW - dw
-        page.layout(0, 0, bibleW, h)
-        divider.layout(bibleW, 0, bibleW + dw, h)
-        margin.layout(bibleW + dw, 0, w, h)
+        if (leftHanded) {
+            margin.layout(0, 0, marginW, h)
+            divider.layout(marginW, 0, marginW + dw, h)
+            page.layout(marginW + dw, 0, w, h)
+            input.marginLeft = if (marginCollapsed) Float.MAX_VALUE else 0f
+            input.marginRight = marginW.toFloat()
+            input.dividerSpan = marginW.toFloat()..(marginW + dw).toFloat()
+        } else {
+            page.layout(0, 0, bibleW, h)
+            divider.layout(bibleW, 0, bibleW + dw, h)
+            margin.layout(bibleW + dw, 0, w, h)
+            input.marginLeft = if (marginCollapsed) Float.MAX_VALUE else (bibleW + dw).toFloat()
+            input.marginRight = Float.MAX_VALUE
+            input.dividerSpan = bibleW.toFloat()..(bibleW + dw).toFloat()
+        }
         margin.visibility = if (marginCollapsed) INVISIBLE else VISIBLE
         divider.collapsed = marginCollapsed
-        input.marginLeft = if (marginCollapsed) Float.MAX_VALUE else (bibleW + dw).toFloat()
-        input.dividerSpan = bibleW.toFloat()..(bibleW + dw).toFloat()
     }
+
+    /** The margin's share of the width with the divider dragged to [x]. */
+    private fun shareAt(x: Float): Double = if (leftHanded) x / width.toDouble() else 1.0 - x / width.toDouble()
 
     private val marginRefresh = Runnable { refreshMargin() }
     private fun scheduleMarginRefresh() { removeCallbacks(marginRefresh); postDelayed(marginRefresh, 60) }
@@ -462,6 +491,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val layout = page.layout ?: return
         val all = doc.annotations(scroll).filter { it.trashedAt == null }
         val bounds = doc.noteBounds(scroll)
+        margin.bookName = scrolls.getOrNull(index)?.name ?: ""
         val inputs = ArrayList<app.gumpaper.core.notes.MarginLayout.Input>()
         val frags = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
         for (n in all) {
@@ -470,7 +500,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val f = if (boxes.isEmpty()) lastFragments[n.id].orEmpty() else app.gumpaper.text.layout.Clipping.plan(layout, boxes)
             if (boxes.isNotEmpty()) lastFragments[n.id] = f
             frags[n.id] = f
-            val clipH = f.sumOf { it.height } + (f.size - 1).coerceAtLeast(0) * MarginView.FRAGMENT_GAP_MM
+            val clipH = MarginView.clipHeight(f)
             // MARGIN-11: a focused note keeps its place; it re-sorts once it loses focus.
             val key = if (n.id == notes.focused) sortKeys[n.id] else app.gumpaper.text.layout.Clipping.startKey(layout, f)
             if (key != null) sortKeys[n.id] = key
