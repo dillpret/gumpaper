@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10
+// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -190,6 +190,15 @@ class StudyScreenTest {
             on(s) { _ -> w.openContainer = roll }
             shot("03n-workshop-pen-roll-open")
             assertEquals(3, on(s) { _ -> w.workshop.contents.itemsIn(roll).size })
+            // WU-18: deleting a tool and the new pouch puts them in the wastebasket; the bin opens it.
+            val gone = on(s) { _ -> w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.WAX }.stationery.id }
+            on(s) { _ -> w.workshop.trash(gone); w.workshop.trashContainer(pouch) }
+            on(s) { _ -> w.openWastebasket() }
+            assertEquals(2, on(s) { _ -> w.wastebasket!!.entries.size })
+            shot("03q-wastebasket")
+            on(s) { _ -> w.workshop.restore(gone) }
+            assertEquals(1, on(s) { _ -> w.wastebasket!!.entries.size })
+            assertTrue("Back closes the wastebasket first", on(s) { a -> a.study!!.back() == app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY && w.wastebasket == null })
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).

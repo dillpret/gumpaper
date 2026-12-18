@@ -1,0 +1,130 @@
+package app.gumpaper.app.bag
+
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import app.gumpaper.app.Ui
+import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ContainerKind
+import app.gumpaper.store.Workshop
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * The bag's wastebasket, opened from the worktable bin (WU-18, SAFE-09 to SAFE-12). Everything
+ * deleted waits here until it is restored or thrown away; there is no automatic emptying. A
+ * container or divider is one entry with everything that went with it. Throwing away always asks.
+ */
+class WastebasketView(
+    context: Context,
+    private val workshop: Workshop,
+    private val styleOf: (Id) -> BrushStyle?,
+    private val onClose: () -> Unit,
+) : FrameLayout(context) {
+    private val grid = GridLayout(context)
+    private val empty = Ui.title(context, "The wastebasket is empty.", 18f)
+    private val gap = Ui.dp(context, 10f).toInt()
+    private val listener: () -> Unit = { post { refresh() } }
+
+    init {
+        isClickable = true
+        setBackgroundColor(0xF2E4D8C4.toInt())
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(gap * 3, gap * 3, gap * 3, gap * 3) }
+        val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(Ui.title(context, "Wastebasket", 24f).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(Ui.pill(context, "Empty wastebasket") { confirmEmpty() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+        top.addView(Ui.pill(context, "Close") { onClose() })
+        col.addView(top)
+        col.addView(empty, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 4 })
+        grid.columnCount = 4
+        col.addView(ScrollView(context).apply { addView(grid) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap * 2 })
+        addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        workshop.addListener(listener)
+        refresh()
+        setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
+    }
+
+    fun release() { workshop.removeListener(listener) }
+
+    val entries: List<BagContents.Trashed> get() = workshop.contents.trashed()
+
+    private fun refresh() {
+        grid.removeAllViews()
+        val all = entries
+        empty.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+        val w = (resources.displayMetrics.widthPixels - gap * 10) / 4
+        for (t in all) grid.addView(card(t), GridLayout.LayoutParams().apply { width = w; setMargins(gap / 2, gap / 2, gap / 2, gap / 2) })
+    }
+
+    private fun card(t: BagContents.Trashed): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(gap, gap, gap, gap)
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF8F2E6.toInt()); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000) }
+        addView(Art(t), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
+        addView(TextView(context).apply {
+            text = describe(t); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
+        })
+        addView(TextView(context).apply {
+            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
+        })
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        row.addView(Ui.pill(context, "Restore") { workshop.restore(t.id) }.also { it.textSize = 14f })
+        row.addView(Ui.pill(context, "Throw away") { confirmDispose(t) }.also { it.textSize = 14f }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
+        addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+    }
+
+    private fun describe(t: BagContents.Trashed): String = when (t) {
+        is BagContents.Trashed.Tool -> t.item.stationery.tool.code.replaceFirstChar { it.uppercase() }
+        is BagContents.Trashed.Box -> (if (t.holder.container.kind == ContainerKind.PEN_ROLL) "Pen roll" else "Pouch") + count(t.contents.size)
+        is BagContents.Trashed.Panel -> "Divider \u201c${t.divider.icon}\u201d" + count(t.items.size + t.boxes.size)
+    }
+
+    private fun count(n: Int) = if (n == 0) "" else " and $n ${if (n == 1) "thing" else "things"} with it"
+
+    private fun confirmDispose(t: BagContents.Trashed) {
+        AlertDialog.Builder(context).setMessage("Throw away ${describe(t).replaceFirstChar { it.lowercase() }} for good? This can't be undone. Ink you drew with it stays.")
+            .setPositiveButton("Throw away") { _, _ -> workshop.dispose(t.id) }.setNegativeButton("Keep", null).show()
+    }
+
+    private fun confirmEmpty() {
+        val n = entries.size
+        if (n == 0) return
+        AlertDialog.Builder(context).setMessage("Throw away all $n things in the wastebasket for good? This can't be undone.")
+            .setPositiveButton("Empty it") { _, _ -> workshop.emptyWastebasket() }.setNegativeButton("Keep", null).show()
+    }
+
+    /** A small drawing of the entry, in the bag's own art. */
+    private inner class Art(private val t: BagContents.Trashed) : View(context) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val r = RectF()
+        override fun onDraw(canvas: Canvas) {
+            val k = height / 120f
+            canvas.save(); canvas.translate(width / 2f, 6f); canvas.scale(k, k)
+            when (t) {
+                is BagContents.Trashed.Tool -> { canvas.rotate(20f, 0f, 50f); ToolArt.draw(canvas, t.item.stationery.tool, t.item.stationery.style?.let(styleOf)) }
+                is BagContents.Trashed.Box -> {
+                    p.color = t.holder.container.argb
+                    if (t.holder.container.kind == ContainerKind.PEN_ROLL) { r.set(-14f, 10f, 14f, 106f); canvas.drawRoundRect(r, 8f, 8f, p) }
+                    else { r.set(-40f, 40f, 40f, 80f); canvas.drawRoundRect(r, 7f, 7f, p) }
+                }
+                is BagContents.Trashed.Panel -> {
+                    p.color = t.divider.argb
+                    r.set(-50f, 20f, 50f, 100f); canvas.drawRoundRect(r, 5f, 5f, p)
+                    r.set(-14f, 10f, 14f, 24f); canvas.drawRoundRect(r, 3f, 3f, p)
+                }
+            }
+            canvas.restore()
+        }
+    }
+}

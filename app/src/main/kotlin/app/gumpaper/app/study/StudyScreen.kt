@@ -579,7 +579,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = picker != null || openBagView != null || workshop?.bench != null || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
+        overlay = picker != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
         workshop = workshop != null,
         focused = notes.state != app.gumpaper.core.notes.NoteFocus.State.Idle,
         history = !nav.isEmpty,

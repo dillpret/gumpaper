@@ -61,6 +61,13 @@ object Edits {
         apply(s, edit); record(s, change, edit.workspace, now)
     }
 
+    /** Applies [ops] without recording them and drops [workspace]'s whole history (disposal, SAFE-12). */
+    fun disposeWrite(workspace: Id, ops: List<Op>, now: Long) = PendingWrite("dispose") { s ->
+        val e = Edit(Id.new(), workspace, ops)
+        apply(s, e)
+        s.db.exec("DELETE FROM history WHERE workspace_id = ?", workspace.toBytes())
+    }
+
     /** The write for an undo or redo: the edit to apply plus the history flip. */
     fun stepWrite(applied: Edit, change: History.Change.Flipped, now: Long, committed: () -> Unit = {}) = PendingWrite("history ${change.seq}", committed) { s ->
         apply(s, applied); record(s, change, applied.workspace, now)

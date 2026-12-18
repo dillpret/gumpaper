@@ -161,6 +161,76 @@ class Workshop(
         return true
     }
 
+    // ---- The wastebasket (WU-18, SAFE-09 to SAFE-12) ----
+
+    /**
+     * Takes [id] out of the wastebasket, as one undoable step. A tool or container whose divider
+     * or container is gone lands on the bag's first divider (SAFE-11).
+     */
+    fun restore(id: Id) {
+        val first = contents.liveDividers.firstOrNull() ?: return
+        val liveIds = contents.liveDividers.map { it.id }.toSet()
+        val ops = ArrayList<Op>()
+        contents.divider(id)?.let { d -> if (d.trashedAt != null) ops += Op.SetDivider(d, d.copy(trashedAt = null)) }
+        contents.container(id)?.let { h ->
+            if (h.container.trashedAt == null) return@let
+            ops += Op.SetContainer(h.container, h.container.copy(trashedAt = null))
+            if (h.place.divider !in liveIds) {
+                ops += Op.MoveItem(id, h.place, h.place.copy(divider = first.id))
+                contents.itemsIn(id).forEach { ops += Op.MoveItem(it.stationery.id, it.place, it.place.copy(divider = first.id)) }
+            }
+        }
+        contents.item(id)?.let { i ->
+            if (i.stationery.trashedAt == null) return@let
+            ops += Op.TrashStationery(id, i.stationery.trashedAt, null)
+            val box = i.place.container?.let { contents.container(it) }
+            val homeGone = i.place.divider !in liveIds || (i.place.container != null && (box == null || box.container.trashedAt != null))
+            if (homeGone) {
+                val n = contents.itemsOn(first.id).size
+                ops += Op.MoveItem(id, i.place, Place(first.id, 24.0 + (n % 9) * 22.0, 30.0))
+            }
+        }
+        if (ops.isNotEmpty()) perform(*ops.toTypedArray())
+    }
+
+    /**
+     * Throws [id] away for good (SAFE-12; the caller confirms first). Its contents go with it, and
+     * the bag's undo history is cleared so nothing can undo into what no longer exists. Ink drawn
+     * with a thrown-away tool stays (SAFE-13): marks keep their own style snapshot.
+     */
+    fun dispose(id: Id) {
+        val t = contents.trashed().firstOrNull { it.id == id } ?: return
+        val ops = ArrayList<Op>()
+        val gone = HashSet<Id>()
+        fun dropItem(i: BagContents.Item) { ops += Op.RemoveStationery(i.stationery, i.place); gone += i.stationery.id }
+        fun dropBox(h: BagContents.Holder) {
+            contents.trashedOrLiveIn(h.container.id).forEach(::dropItem)
+            ops += Op.RemoveContainer(h.container, h.place)
+        }
+        when (t) {
+            is BagContents.Trashed.Tool -> dropItem(t.item)
+            is BagContents.Trashed.Box -> dropBox(t.holder)
+            is BagContents.Trashed.Panel -> {
+                t.boxes.forEach(::dropBox)
+                t.items.filter { it.stationery.id !in gone }.forEach(::dropItem)
+                // The eraser is never thrown away; its stored place moves off the divider.
+                contents.eraser?.takeIf { it.place.divider == t.divider.id }?.let { e ->
+                    contents.liveDividers.firstOrNull { it.id != t.divider.id }?.let { d -> ops += Op.MoveItem(e.stationery.id, e.place, e.place.copy(divider = d.id, container = null)) }
+                }
+                ops += Op.RemoveDivider(t.divider)
+            }
+        }
+        val slots = contents.quickSlotIds
+        if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))
+        contents.apply(Edit(newId(), bag, ops))
+        history.clear()
+        saves.submit(Edits.disposeWrite(bag, ops, clock()))
+        listeners.forEach { it() }
+    }
+
+    /** Empties the wastebasket (SAFE-10, SAFE-12; the caller confirms first). */
+    fun emptyWastebasket() { contents.trashed().forEach { dispose(it.id) } }
+
     fun undo(): Boolean = step(history.undo())
     fun redo(): Boolean = step(history.redo())
 

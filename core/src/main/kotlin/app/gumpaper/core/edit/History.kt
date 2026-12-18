@@ -36,6 +36,9 @@ class History(val workspace: Id, val maxDepth: Int, entries: List<Entry> = empty
         nextSeq = (sorted.lastOrNull()?.seq ?: 0L) + 1
     }
 
+    /** Forgets every step, for after an irreversible disposal (SAFE-12): nothing can undo into it. */
+    fun clear() { done.clear(); undone.clear() }
+
     val canUndo get() = done.isNotEmpty()
     val canRedo get() = undone.isNotEmpty()
     val depth get() = done.size
