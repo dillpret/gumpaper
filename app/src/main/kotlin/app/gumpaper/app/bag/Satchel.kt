@@ -153,7 +153,7 @@ class OpenBagView(
         // The stitched leather tag that opens the workshop (BAG-15), sewn to the face's corner.
         val tx = BagFace.FACE_W.toFloat() - 24f; val ty = BagFace.FACE_H.toFloat() - 20f
         r.set(tx, ty, tx + 18f, ty + 13f); canvas.drawRoundRect(r, 2f, 2f, tag); canvas.drawRoundRect(r, 2f, 2f, slotEdge)
-        canvas.save(); canvas.scale(0.1f, 0.1f); canvas.drawText("workshop", (tx + 9f) * 10, (ty + 8f) * 10, tagText); canvas.restore()
+        drawSpool(canvas, tx + 9f, ty + 6.5f)
         tagRect.set(fx + tx * k, fy + ty * k, fx + (tx + 18f) * k, fy + (ty + 13f) * k)
         // Quick slots along the owner's chosen edge (BAG-06): as many as are filled, fewer = bigger.
         slotRects.clear()
@@ -230,4 +230,18 @@ object QuickStrip {
         }
         return out
     }
+}
+
+/**
+ * A cotton reel with a needle through its thread, in millimetres around ([cx], [cy]): the
+ * workshop tag's picture, instead of the word (UX-13).
+ */
+private fun drawSpool(canvas: android.graphics.Canvas, cx: Float, cy: Float) {
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    p.color = 0xFFD9B98A.toInt()
+    canvas.drawRoundRect(cx - 4f, cy - 4.2f, cx + 4f, cy - 3f, 0.6f, 0.6f, p); canvas.drawRoundRect(cx - 4f, cy + 3f, cx + 4f, cy + 4.2f, 0.6f, 0.6f, p)
+    p.color = 0xFFC75B6B.toInt(); canvas.drawRoundRect(cx - 3.2f, cy - 3f, cx + 3.2f, cy + 3f, 0.8f, 0.8f, p)
+    p.color = 0x33FFFFFF; for (i in 0 until 4) canvas.drawRect(cx - 3.2f, cy - 2.4f + i * 1.5f, cx + 3.2f, cy - 2.1f + i * 1.5f, p)
+    p.color = 0xFFE8E8EC.toInt(); p.strokeWidth = 0.45f; p.strokeCap = android.graphics.Paint.Cap.ROUND
+    canvas.drawLine(cx - 5.5f, cy + 4.5f, cx + 5.5f, cy - 4.5f, p)
 }

@@ -58,7 +58,7 @@ class BenchView(
         val left = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(gap, gap, gap, gap)
-            addView(preview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
+            addView(preview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 170f).toInt()))
             addView(ScrollView(context).apply { addView(controls) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
