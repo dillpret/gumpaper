@@ -176,9 +176,9 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         canvas.save(); canvas.translate(x, y); canvas.rotate(rot)
         val s = ToolArt.size(tool)
         val lift = if (lifted) 2.5f else 0f
-        r.set(-s.widthMm / 2 + 0.8f, 0.8f + lift, s.widthMm / 2 + 0.8f, s.lengthMm + 0.8f + lift)
-        canvas.drawRoundRect(r, 2f, 2f, shadow)
-        ToolArt.draw(canvas, tool, style?.let(styleOf))
+        val st = style?.let(styleOf)
+        ToolArt.drawShadow(canvas, tool, st, 0.8f + lift * 0.4f, 0.8f + lift)
+        ToolArt.draw(canvas, tool, st)
         canvas.restore()
     }
 
