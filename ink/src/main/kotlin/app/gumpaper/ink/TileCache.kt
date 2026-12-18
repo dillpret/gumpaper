@@ -109,7 +109,10 @@ class TileCache(
             main.post {
                 inFlight -= key
                 if (stale) lastAsked.remove(key)
-                if (result != null) { tiles.put(key, result); onReady() }
+                // A dropped stale job still asks for a frame: if its tile is on screen again by
+                // now, that frame asks afresh (without it, the page could wait on blank tiles).
+                if (result != null) tiles.put(key, result)
+                onReady()
             }
         }
         return true
