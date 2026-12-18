@@ -66,6 +66,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     val bookIndex get() = index
 
     private val reference = Ui.pill(context, "") { openPicker() }
+    /** The reference pill with its previous and next pills, kept centred over the Bible panel. */
+    private val navPills = LinearLayout(context)
+
     /** What the reference pill shows, e.g. "Psalms 23". */
     val referenceText: String get() = reference.text.toString()
     private val prevBook = Ui.pill(context, "‹") { if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) } }
@@ -139,7 +142,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         ipv.setOnHoverListener { _, e -> input.onHover(e) }
 
         val gap = Ui.dp(context, 8f).toInt()
-        val top = LinearLayout(context).apply {
+        val top = navPills.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             listOf(prevBook, reference, nextBook).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
@@ -518,6 +521,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val chrome = satchel.width.toFloat()
         page.chromeLeftPx = if (leftHanded) 0f else chrome
         page.chromeRightPx = if (leftHanded) chrome else 0f
+        // The reference and its pills belong to the Bible, so they sit over the Bible panel
+        // (centred in the part clear of the satchel), never over the magic margin.
+        val clearL = page.left + page.chromeLeftPx; val clearR = page.right - page.chromeRightPx
+        navPills.translationX = ((clearL + clearR) / 2f - w / 2f).coerceIn(-w / 2f + navPills.width / 2f, w / 2f - navPills.width / 2f)
     }
 
     /** The margin's share of the width with the divider dragged to [x]. */
