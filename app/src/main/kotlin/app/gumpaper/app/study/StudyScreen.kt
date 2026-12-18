@@ -481,6 +481,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         margin.visibility = if (marginCollapsed) INVISIBLE else VISIBLE
         divider.collapsed = marginCollapsed
+        // The satchel and cluster cover the Bible panel's outer edge; the page can pan clear of them.
+        val chrome = satchel.width.toFloat()
+        page.chromeLeftPx = if (leftHanded) 0f else chrome
+        page.chromeRightPx = if (leftHanded) chrome else 0f
     }
 
     /** The margin's share of the width with the divider dragged to [x]. */

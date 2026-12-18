@@ -107,6 +107,9 @@ class StudyView(
         scroller.forceFinished(true)
         pxPerMm = zoom
         oy = yMm
+        // CTRL-02: left-handed, the satchel and cluster hang over the panel's right side, so the
+        // page starts with its own left paper margin tucked behind the divider and more text clear.
+        ox = if (leftHanded) (layout.runs.asSequence().take(400).minOfOrNull { it.x.toDouble() } ?: 0.0) - START_GAP_MM else 0.0
         if (width > 0) fitIfNeeded()
         invalidate()
         onCameraChanged?.invoke()
@@ -158,20 +161,27 @@ class StudyView(
     fun fling(vx: Float, vy: Float) {
         val l = layout ?: return
         val s = pxPerMm
-        val maxX = ((l.widthMm * s) - width).toInt().coerceAtLeast(0)
+        val maxX = ((l.widthMm * s) - width + chromeRightPx).toInt().coerceAtLeast(0)
         val maxY = ((l.heightMm * s) - height * 0.5).toInt().coerceAtLeast(0)
         val canPanX = l.widthMm * s > width
         scroller.fling((ox * s).toInt(), (oy * s).toInt(), if (canPanX) -vx.toInt() else 0, -vy.toInt(),
-            if (canPanX) 0 else (ox * s).toInt(), if (canPanX) maxX else (ox * s).toInt(), (-height * 0.3).toInt(), maxY)
+            if (canPanX) -chromeLeftPx.toInt() else (ox * s).toInt(), if (canPanX) maxX else (ox * s).toInt(), (-height * 0.3).toInt(), maxY)
         postInvalidateOnAnimation()
     }
 
     fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
 
+    /**
+     * Screen pixels on each side of the panel covered by the satchel and control cluster: a page
+     * wider than the panel can always be panned clear of them (CTRL-01, CTRL-02).
+     */
+    var chromeLeftPx = 0f
+    var chromeRightPx = 0f
+
     private fun clamp() {
         val l = layout ?: return
         val viewW = width / pxPerMm; val viewH = height / pxPerMm
-        ox = if (l.widthMm <= viewW) -(viewW - l.widthMm) / 2 else ox.coerceIn(0.0, l.widthMm - viewW)
+        ox = if (l.widthMm <= viewW) -(viewW - l.widthMm) / 2 else ox.coerceIn(-chromeLeftPx / pxPerMm.toDouble(), l.widthMm - viewW + chromeRightPx / pxPerMm)
         oy = oy.coerceIn(-viewH * 0.3, max(0.0, l.heightMm - viewH * 0.5))
     }
 
@@ -498,5 +508,7 @@ class StudyView(
     private companion object {
         const val FLAG_W_MM = 7.0
         const val FLAG_H_MM = 3.2
+        /** Paper left showing between the divider and the text when a left-handed page opens. */
+        const val START_GAP_MM = 4.0
     }
 }
