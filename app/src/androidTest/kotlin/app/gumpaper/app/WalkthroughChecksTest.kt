@@ -158,9 +158,9 @@ class WalkthroughChecksTest {
 
             // MARGIN-05: the margin pans sideways as a whole; the Bible doesn't move.
             val bibleOx = on(s) { _ -> page.ox }
-            val marginOx = on(s) { _ -> study.margin.ox }
-            on(s) { _ -> study.margin.panBy(-120f, 0f) }
-            assertTrue(on(s) { _ -> study.margin.ox } > marginOx)
+            val panned = on(s) { _ -> val m = study.margin; val before = m.ox; m.panBy(-120f, 0f)
+                if (m.ox > before) "" else "ox $before -> ${m.ox}, k=${m.pxPerMm}, w=${m.width}, collapsed=${study.marginCollapsed}" }
+            assertEquals("the margin pans sideways", "", panned)
             assertEquals(bibleOx, on(s) { _ -> page.ox }, 1e-6)
             on(s) { _ -> study.margin.panBy(120f, 0f) }
 
