@@ -4,7 +4,7 @@ package app.gumpaper.text.layout
  * The openly licensed fonts bundled with the app (ENG-10), in `ink/src/main/assets/fonts/`
  * with their licences (packaged as app assets). A font id always names the same files: a font update gets a new
  * id, so a bound book keeps its glyphs forever (ENG-01). The hashes are checked by a test.
- * More faces (friendly and dyslexia-friendly ones) join this list in GATE-06.
+ * Book serifs, a friendly face and two hyper-legible, dyslexia-friendly ones (CREATE-08).
  */
 object BundledFonts {
     enum class Category { BOOK_SERIF, FRIENDLY, HYPER_LEGIBLE }
@@ -34,6 +34,22 @@ object BundledFonts {
             "literata", "Literata", Category.BOOK_SERIF, "literata.ttf", "literata-italic.ttf",
             "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440",
             "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465", "literata-OFL.txt",
+        ),
+        Face(
+            "nunito", "Nunito", Category.FRIENDLY, "nunito.ttf", "nunito-italic.ttf",
+            "bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207",
+            "b520cc871868b0acfca1beda875df7f4a44ebce914f8a89f83977fc9c09529c8", "nunito-OFL.txt",
+        ),
+        Face(
+            "atkinson-hyperlegible", "Atkinson Hyperlegible", Category.HYPER_LEGIBLE, "atkinson-hyperlegible.ttf", "atkinson-hyperlegible-italic.ttf",
+            "7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669",
+            "021beda4d3c6edfc78872e436d74009f9a1bcb294331908fe5747c61d3dcc514", "atkinson-hyperlegible-OFL.txt",
+        ),
+        // Lexend has no italic; its upright face serves both.
+        Face(
+            "lexend", "Lexend", Category.HYPER_LEGIBLE, "lexend.ttf", "lexend.ttf",
+            "3add53e641fbc81da64da4bb254285e2831b52b029527bc0714e2b9610832ee6",
+            "3add53e641fbc81da64da4bb254285e2831b52b029527bc0714e2b9610832ee6", "lexend-OFL.txt",
         ),
     )
 

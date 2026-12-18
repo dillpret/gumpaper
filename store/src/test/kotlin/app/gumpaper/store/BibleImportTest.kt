@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TEXT-04, BIBLE-02, CREATE-03, CREATE-05, CREATE-06
+// Spec: TEXT-04, BIBLE-02, BIBLE-03, CREATE-03, CREATE-05, CREATE-06
 
 import app.gumpaper.core.Id
 import app.gumpaper.text.BiblePackage
@@ -65,6 +65,22 @@ class BibleImportTest {
         assertEquals(listOf(1, 2), layout.chapters.map { it.chapter })
         assertEquals(layout.heightMm, scrolls[0].surface.size!!.height)
         assertTrue(BibleShelf.binding(s, book.id)!!.redLetters)
+    }
+
+    /** BIBLE-03: bound by chapter, every chapter is its own page, in canonical order. */
+    @Test fun bindsOnePagePerChapterWhenChosen() {
+        val s = store()
+        val source = BibleImport.import(s, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), 5)
+        val bag = BibleShelf.firstBag(s, Id::new, 5)
+        val book = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(chapterPages = true), HalfEm, 7, Id::new)
+        val scrolls = BibleShelf.scrolls(s, book)
+        assertEquals(listOf("GEN/1", "GEN/2", "EXO/1", "EXO/2"), scrolls.map { it.key })
+        assertEquals(listOf("Genesis", "Genesis", "Exodus", "Exodus"), scrolls.map { it.name })
+        scrolls.forEach { sc -> assertEquals(listOf(sc.chapter), BibleShelf.layout(s, sc.surface)!!.chapters.map { it.chapter }) }
+        assertTrue(BibleShelf.binding(s, book.id)!!.chapterPages)
+        // A whole-book binding keeps book keys.
+        val whole = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(), HalfEm, 8, Id::new)
+        assertEquals(listOf("GEN", "EXO"), BibleShelf.scrolls(s, whole).map { it.key })
     }
 
     /** CREATE-03, CREATE-05, CREATE-06, BIBLE-10: drafts save and resume, Bind freezes, one default. */

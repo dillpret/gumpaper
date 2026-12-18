@@ -87,6 +87,29 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     var onSectionTapped: ((Section, Int?) -> Unit)? = null
 
     private val paper = Paint().apply { color = MARGIN_PAPER }
+
+    /** The margin paper and ruling chosen at binding (MARGIN-15): "blank", "dots" or "lines". */
+    var ruling: String = "lines"
+        set(v) { field = v; invalidate() }
+    var paperArgb: Int
+        get() = paper.color
+        set(v) { paper.color = v; invalidate() }
+    private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
+
+    /** Writing lines or dots across a section's writable area, every [RULING_PITCH_MM], fixed to the section. */
+    private fun drawRuling(canvas: Canvas, s: Section, left: Float, right: Float) {
+        if (ruling == "blank") return
+        faint.strokeWidth = (0.15 * pxPerMm).toFloat().coerceAtLeast(1f)
+        val r = (0.25 * pxPerMm).toFloat().coerceAtLeast(1.2f)
+        var y = s.placed.top + RULING_PITCH_MM
+        while (y < s.placed.bottom - 1.0) {
+            val sy = screenY(y)
+            if (ruling == "lines") canvas.drawLine(left + 3f, sy, right - 3f, sy, faint)
+            else { var x = left + (2.0 * pxPerMm).toFloat(); val step = (5.0 * pxPerMm).toFloat(); while (x < right - 3f) { canvas.drawCircle(x, sy, r, dot); x += step } }
+            y += RULING_PITCH_MM
+        }
+    }
     private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
     private val cutEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30000000; style = Paint.Style.STROKE; strokeWidth = 1.5f }
     private val tint = Paint()
@@ -214,6 +237,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             // Ruled vertical line from the clipping's outer edge to the section's bottom.
             rule.color = 0x553B5B8C
             val rx = screenX(s.ruleX)
+            drawRuling(canvas, s, rx, width.toFloat())
             canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
             // The section's writing, clipped to its writable area (MARGIN-06).
             if (s.ink.isNotEmpty()) {
@@ -318,6 +342,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     companion object {
         const val MARGIN_PAPER = 0xFFFDFAF2.toInt()
         const val CLIP_INSET_MM = 3.0
+        const val RULING_PITCH_MM = 7.0
         const val FRAGMENT_GAP_MM = 3.0
         const val GLIDE_MS = 320L
         const val MIN_ZOOM = 2f

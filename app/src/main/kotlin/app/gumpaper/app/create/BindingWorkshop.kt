@@ -104,6 +104,7 @@ class BindingWorkshop(
         section("Verses and chapters")
         choice("Verse numbers", listOf("SUPERSCRIPT" to "In the text", "MARGIN" to "In the margin"), { it.verseNumbers.name }, layout = true) { b, v -> b.copy(verseNumbers = BibleBinding.VerseNumbers.valueOf(v)) }
         toggle("Large chapter numbers", { it.dropChapterNumeral }) { b, v -> b.copy(dropChapterNumeral = v) }
+        toggle("Each chapter on its own page", { it.chapterPages }) { b, v -> b.copy(chapterPages = v) }
         choice("Verse layout", listOf("PARAGRAPHS" to "Paragraphs", "VERSE_PER_LINE" to "One verse per line"), { it.verseLayout.name }, layout = true) { b, v -> b.copy(verseLayout = BibleBinding.VerseLayout.valueOf(v)) }
         slider("Space between verses", 0.0, 5.0, 0.1, { it.verseGapMm }, { "%.1f mm".format(it) }) { b, v -> b.copy(verseGapMm = v) }
 

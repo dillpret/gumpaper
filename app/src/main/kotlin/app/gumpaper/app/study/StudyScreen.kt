@@ -50,6 +50,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     val notes = app.gumpaper.core.notes.NoteFocus()
     private val look = BibleShelf.binding(graph.reader, bible.id) ?: app.gumpaper.text.layout.BibleBinding()
     private val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
+    init { margin.paperArgb = look.marginPaperArgb; margin.ruling = look.marginRuling }
     private val layouts = HashMap<Id, FrozenLayout>()
     private var index = 0
     val bookIndex get() = index
@@ -597,7 +598,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun scrollIndex(bookId: String) = scrolls.indexOfFirst { it.bookId == bookId }
 
     private fun here(): app.gumpaper.core.nav.NavLocation? = scrolls.getOrNull(index)?.let {
-        app.gumpaper.core.nav.NavLocation(it.bookId, page.oy, page.pxPerMm, page.ox)
+        app.gumpaper.core.nav.NavLocation(it.key, page.oy, page.pxPerMm, page.ox)
     }
 
     /** A chapter or book jump: the place being left joins the history (NAV-04). */
@@ -614,7 +615,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun goBack(): Boolean {
         while (true) {
             val to = nav.pop() ?: run { saveNav(); return false }
-            val i = scrolls.indexOfFirst { it.bookId == to.book }
+            val i = scrolls.indexOfFirst { it.key == to.book }
             if (i < 0) continue // NAV-08: gone, skip to the next one.
             if (i != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
             openBook(i, to.yMm, to.zoom)
@@ -699,9 +700,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private fun refreshReference() {
         if (scrolls.isEmpty()) return
-        val name = scrolls[index].name
+        val s = scrolls[index]
         val chapters = page.layout?.chapters?.size ?: 0
-        reference.text = if (chapters > 1) "$name ${currentChapter()}" else name
+        reference.text = when {
+            s.chapter != null -> "${s.name} ${s.chapter}"
+            chapters > 1 -> "${s.name} ${currentChapter()}"
+            else -> s.name
+        }
     }
 
     // ---- Remembering the place (WU-09 acceptance 3) ----
@@ -711,13 +716,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun remember() {
         val s = scrolls.getOrNull(index) ?: return
-        val value = "${s.bookId},${page.oy},${page.pxPerMm},${page.ox}"
+        val value = "${s.key},${page.oy},${page.pxPerMm},${page.ox}"
         graph.saves.submit(PendingWrite("position") { it.setMeta(positionKey(), value) })
     }
 
     private fun restore() {
         val saved = graph.reader.meta(positionKey())?.split(',')
-        val i = saved?.getOrNull(0)?.let { id -> scrolls.indexOfFirst { it.bookId == id } }?.takeIf { it >= 0 }
+        val i = saved?.getOrNull(0)?.let { id -> scrolls.indexOfFirst { it.key == id } }?.takeIf { it >= 0 }
         if (i != null) {
             openBook(i, saved[1].toDoubleOrNull() ?: 0.0, saved.getOrNull(2)?.toFloatOrNull() ?: 0f)
             saved.getOrNull(3)?.toDoubleOrNull()?.let { page.panBy(((page.ox - it) * page.pxPerMm).toFloat(), 0f) }
@@ -731,8 +736,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private fun openPicker() {
         closePicker()
-        val p = BookPicker(context, scrolls.map { it.name }, { i -> layoutOf(i).chapters.map { it.chapter } }, index,
-            onPick = { b, c -> closePicker(); jumpTo(b, c) }, onClose = ::closePicker)
+        // One entry per Bible book, even when each chapter is its own page (BIBLE-03).
+        val books = scrolls.map { it.bookId }.distinct()
+        fun pagesOf(b: Int) = scrolls.indices.filter { scrolls[it].bookId == books[b] }
+        val p = BookPicker(context, books.map { b -> scrolls.first { it.bookId == b }.name },
+            { b -> pagesOf(b).flatMap { i -> scrolls[i].chapter?.let(::listOf) ?: layoutOf(i).chapters.map { it.chapter } } },
+            books.indexOf(scrolls.getOrNull(index)?.bookId).coerceAtLeast(0),
+            onPick = { b, c -> closePicker(); jumpTo(pagesOf(b).firstOrNull { scrolls[it].chapter == c } ?: pagesOf(b).first(), c) }, onClose = ::closePicker)
         picker = p
         addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }

@@ -23,7 +23,11 @@ import app.gumpaper.text.layout.TextMeasurer
  */
 object BibleShelf {
     /** One Bible book's scroll in a bound Bible. */
-    class Scroll(val surface: Surface, val bookId: String, val name: String)
+    /** One bound page: a whole book, or one chapter when bound by chapter (BIBLE-03). */
+    class Scroll(val surface: Surface, val bookId: String, val name: String, val chapter: Int? = null) {
+        /** Stable name of this page for remembered places and history, e.g. "PSA" or "PSA/23". */
+        val key: String get() = if (chapter == null) bookId else "$bookId/$chapter"
+    }
 
     /** The bag shown in Phase 1 (one bag; more later, BOOKS-01). Creates it on first use. */
     fun firstBag(store: Store, newId: () -> Id, now: Long): Bag =
@@ -80,15 +84,17 @@ object BibleShelf {
         val source = book.textSource!!
         val books = BibleImport.books(store, source)
         val typesetter = { BibleTypesetter(binding, measurer, fontHashes = BundledFonts.identities(binding.bodyFamily, binding.headingFamily)) }
-        val layouts = books.mapIndexed { i, (id, _) ->
-            typesetter().typeset(chapters(store, source, id)).also { progress(i + 1, books.size) }
+        // One page per book, or per chapter (BIBLE-03): (division, layout) in canonical order.
+        val pages = books.flatMapIndexed { i, (id, _) ->
+            val chs = chapters(store, source, id)
+            (if (binding.chapterPages) chs.map { c -> DivisionPath.bible(id, c.number) to typesetter().typeset(listOf(c)) }
+            else listOf(DivisionPath.bible(id) to typesetter().typeset(chs))).also { progress(i + 1, books.size) }
         }
         store.db.transaction {
-            books.forEachIndexed { i, (id, _) ->
-                val l = layouts[i]
+            pages.forEachIndexed { i, (division, l) ->
                 val s = Surface(
-                    newId(), book.id, SurfaceKind.BOUND_SCROLL, orderKey = "%03d".format(i), size = MmSize(l.widthMm, l.heightMm),
-                    createdAt = now, modifiedAt = now, division = DivisionPath.bible(id).encode(),
+                    newId(), book.id, SurfaceKind.BOUND_SCROLL, orderKey = "%05d".format(i), size = MmSize(l.widthMm, l.heightMm),
+                    createdAt = now, modifiedAt = now, division = division.encode(),
                 )
                 store.insertSurface(s)
                 store.putLayout(s.id, l)
@@ -179,8 +185,8 @@ object BibleShelf {
     fun scrolls(store: Store, book: Book): List<Scroll> {
         val names = book.textSource?.let { BibleImport.books(store, it).toMap() } ?: emptyMap()
         return store.surfaces(book.id).filter { it.kind == SurfaceKind.BOUND_SCROLL && it.division != null }.map {
-            val id = DivisionPath.decode(it.division!!).parts[0]
-            Scroll(it, id, names[id] ?: id)
+            val parts = DivisionPath.decode(it.division!!).parts
+            Scroll(it, parts[0], names[parts[0]] ?: parts[0], parts.getOrNull(1)?.toIntOrNull())
         }
     }
 

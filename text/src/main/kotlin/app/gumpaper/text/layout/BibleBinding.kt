@@ -35,6 +35,8 @@ data class BibleBinding(
     val poetryIndentMm: Double = 5.0,
     val chapterGapMm: Double = 8.0,
     val bottomMm: Double = 40.0,
+    /** BIBLE-03: each chapter on its own page instead of one scroll per book. */
+    val chapterPages: Boolean = false,
     // Appearance (CREATE-08). These never change the layout, so they are not frozen into it.
     val paperArgb: Int = 0xFFFBF7EC.toInt(),
     val paperTexture: String = "smooth",
@@ -82,7 +84,7 @@ object BibleBindingJson {
         p("paragraphGapMm", b.paragraphGapMm); p("verseNumbers", b.verseNumbers.name); p("dropChapterNumeral", b.dropChapterNumeral)
         p("verseLayout", b.verseLayout.name); p("verseGapMm", b.verseGapMm); p("showHeadings", b.showHeadings); p("smallCapsLord", b.smallCapsLord)
         p("redLetters", b.redLetters); p("footnoteMarkers", b.footnoteMarkers); p("xrefLetters", b.xrefLetters)
-        p("poetryIndentMm", b.poetryIndentMm); p("chapterGapMm", b.chapterGapMm); p("bottomMm", b.bottomMm)
+        p("poetryIndentMm", b.poetryIndentMm); p("chapterGapMm", b.chapterGapMm); p("bottomMm", b.bottomMm); p("chapterPages", b.chapterPages)
         p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("bodyArgb", b.bodyArgb); p("verseNumberArgb", b.verseNumberArgb)
         p("headingArgb", b.headingArgb); p("christArgb", b.christArgb); p("chapterNumberArgb", b.chapterNumberArgb)
         p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("pageEdges", b.pageEdges); p("edgeArgb", b.edgeArgb)
@@ -111,7 +113,7 @@ object BibleBindingJson {
             smallCapsLord = bool("smallCapsLord", d.smallCapsLord), redLetters = bool("redLetters", d.redLetters),
             footnoteMarkers = bool("footnoteMarkers", d.footnoteMarkers), xrefLetters = bool("xrefLetters", d.xrefLetters),
             poetryIndentMm = dbl("poetryIndentMm", d.poetryIndentMm), chapterGapMm = dbl("chapterGapMm", d.chapterGapMm),
-            bottomMm = dbl("bottomMm", d.bottomMm),
+            bottomMm = dbl("bottomMm", d.bottomMm), chapterPages = bool("chapterPages", d.chapterPages),
             paperArgb = int("paperArgb", d.paperArgb), paperTexture = str("paperTexture") ?: d.paperTexture,
             bodyArgb = int("bodyArgb", d.bodyArgb), verseNumberArgb = int("verseNumberArgb", d.verseNumberArgb),
             headingArgb = int("headingArgb", d.headingArgb), christArgb = int("christArgb", d.christArgb),
