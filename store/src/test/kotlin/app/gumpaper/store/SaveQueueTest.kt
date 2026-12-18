@@ -1,5 +1,7 @@
 package app.gumpaper.store
 
+// Spec: SAVE-01, SAVE-05, SAVE-06
+
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Bag
 import java.io.File

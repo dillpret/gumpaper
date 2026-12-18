@@ -1,5 +1,7 @@
 package app.gumpaper.core.ink
 
+// Spec: OBJECT-01, OBJECT-07, OBJECT-08, ENG-11
+
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec

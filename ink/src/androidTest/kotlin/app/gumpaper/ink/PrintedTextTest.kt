@@ -1,5 +1,7 @@
 package app.gumpaper.ink
 
+// Spec: ENG-10, ENG-01
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color

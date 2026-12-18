@@ -1,5 +1,7 @@
 package app.gumpaper.text.layout
 
+// Spec: TEXT-03, TEXT-05, ENG-01
+
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.ScriptureItem
 import org.junit.Test

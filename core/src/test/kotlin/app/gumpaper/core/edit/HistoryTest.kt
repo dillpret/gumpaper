@@ -1,5 +1,7 @@
 package app.gumpaper.core.edit
 
+// Spec: OBJECT-02, SAFE-03, SAFE-04, SAFE-05
+
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect

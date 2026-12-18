@@ -1,5 +1,7 @@
 package app.gumpaper.store
 
+// Spec: SAFE-04, SAFE-05
+
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect

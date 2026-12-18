@@ -1,5 +1,7 @@
 package app.gumpaper.store
 
+// Spec: ENG-04, ENG-13, ENG-01
+
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect

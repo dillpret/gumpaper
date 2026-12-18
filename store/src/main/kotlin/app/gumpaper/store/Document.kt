@@ -107,8 +107,13 @@ class Document(
 
     fun redo(): Boolean = step(history.redo())
 
+    /** The edit the last undo or redo applied (its inverse for undo), so the view can reveal it (SAFE-07). */
+    var lastStep: Edit? = null
+        private set
+
     private fun step(r: Pair<Edit, History.Change.Flipped>?): Boolean {
         val (edit, change) = r ?: return false
+        lastStep = edit
         val stamp = show(edit)
         queue.submit(Edits.stepWrite(edit, change, clock()) { settle(stamp) })
         return true

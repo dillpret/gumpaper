@@ -50,8 +50,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     val bookIndex get() = index
 
     private val reference = Ui.pill(context, "") { openPicker() }
-    private val prevBook = Ui.pill(context, "‹") { changeBook(index - 1) { openBook(index - 1, 0.0) } }
-    private val nextBook = Ui.pill(context, "›") { changeBook(index + 1) { openBook(index + 1, 0.0) } }
+    private val prevBook = Ui.pill(context, "‹") { if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) } }
+    private val nextBook = Ui.pill(context, "›") { if (index < scrolls.lastIndex) changeBook(index + 1) { recordHop(); openBook(index + 1, 0.0) } }
     // The bag's ink tools in bag order (WU-11); study only reads them (BAG-10).
     private val bagTools = graph.workshop(bible.bag)
     private var tools = emptyList<Pair<BrushStyle, Id>>()
@@ -67,8 +67,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     private val newNoteButton = Ui.pill(context, "New note") { notes.newNotePressed() }
     /** ANNO-14: the focused note's colour, beside New note. */
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
-    private val undoButton = Ui.pill(context, "Undo") { if (doc.undo()) { page.clearFresh(); refreshUndo() } }
-    private val redoButton = Ui.pill(context, "Redo") { if (doc.redo()) { page.clearFresh(); refreshUndo() } }
+    private val undoButton = Ui.pill(context, "Undo") { undo() }
+    private val redoButton = Ui.pill(context, "Redo") { redo() }
     private val debug = TextView(context).apply {
         textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
@@ -461,6 +461,121 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
     }
 
+    // ---- Undo with reveal (WU-14, SAFE-07) ----
+
+    fun undo(): Boolean = doc.undo().also { if (it) afterStep() }
+    fun redo(): Boolean = doc.redo().also { if (it) afterStep() }
+
+    private fun afterStep() { page.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
+
+    /**
+     * SAFE-07: if a step changed something off screen, in another book or in a collapsed margin,
+     * the view pans (and opens the margin) to show it: read-first, no focus, no history entry.
+     */
+    private fun reveal(edit: app.gumpaper.core.edit.Edit?) {
+        edit ?: return
+        val portions = edit.ops.flatMap { op ->
+            when (op) {
+                is app.gumpaper.core.edit.Op.AddMark -> op.portions
+                is app.gumpaper.core.edit.Op.RemoveMark -> op.portions
+                is app.gumpaper.core.edit.Op.ReplacePortions -> op.removed + op.added
+                else -> emptyList()
+            }
+        }
+        val noteIds = edit.ops.mapNotNull { op ->
+            when (op) {
+                is app.gumpaper.core.edit.Op.AddAnnotation -> op.note.id
+                is app.gumpaper.core.edit.Op.RemoveAnnotation -> op.note.id
+                is app.gumpaper.core.edit.Op.TrashAnnotation -> op.note
+                else -> null
+            }
+        }.toMutableSet()
+        // Ink on a Bible scroll: this book or another one.
+        val onScroll = portions.groupBy { p -> scrolls.indexOfFirst { it.surface.id == p.surface } }.filterKeys { it >= 0 }
+        val target = onScroll[index]?.let { index to it } ?: onScroll.entries.firstOrNull()?.let { it.key to it.value }
+        if (target != null) {
+            val (i, ps) = target
+            val top = ps.minOf { it.bounds.minY }; val bottom = ps.maxOf { it.bounds.maxY }
+            val viewH = page.height / page.pxPerMm
+            if (i != index) { notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED); openBook(i, top - viewH * 0.3) }
+            else if (bottom < page.oy || top > page.oy + viewH) page.jumpTo(top - viewH * 0.3)
+        }
+        // Ink in a margin section: open the margin and line the section up.
+        margin.sections.filter { s -> portions.any { it.surface == s.note.section } }.forEach { noteIds += it.note.id }
+        val note = noteIds.firstOrNull { id -> margin.sections.any { it.note.id == id } } ?: noteIds.firstOrNull() ?: return
+        openMargin()
+        post {
+            refreshMargin()
+            val s = margin.sections.firstOrNull { it.note.id == note } ?: return@post
+            val f = s.fragments.firstOrNull()
+            if (f != null) {
+                val viewH = page.height / page.pxPerMm
+                if (f.top < page.oy || f.top > page.oy + viewH) page.jumpTo(f.top - viewH * 0.3)
+            }
+            alignMarginTo(note)
+        }
+    }
+
+    // ---- Navigation history and Back (WU-16, NAV-03 to NAV-11) ----
+
+    private val navKey get() = "study.nav.${bible.id}"
+    val nav: app.gumpaper.core.nav.NavHistory by lazy { app.gumpaper.core.nav.NavHistory.decode(graph.reader.meta(navKey)) }
+
+    /** The index of the scroll for [bookId], or -1. */
+    fun scrollIndex(bookId: String) = scrolls.indexOfFirst { it.bookId == bookId }
+
+    private fun here(): app.gumpaper.core.nav.NavLocation? = scrolls.getOrNull(index)?.let {
+        app.gumpaper.core.nav.NavLocation(it.bookId, page.oy, page.pxPerMm, page.ox)
+    }
+
+    /** A chapter or book jump: the place being left joins the history (NAV-04). */
+    private fun recordHop() {
+        val h = here() ?: return
+        val last = nav.peek()
+        if (last != null && last.book == h.book && kotlin.math.abs(last.yMm - h.yMm) < 1.0) return
+        nav.push(h); saveNav()
+    }
+
+    private fun saveNav() = graph.saveMeta(navKey, nav.encode())
+
+    /** NAV-11 step 7: returns to the previous location without recording a new one. */
+    fun goBack(): Boolean {
+        while (true) {
+            val to = nav.pop() ?: run { saveNav(); return false }
+            val i = scrolls.indexOfFirst { it.bookId == to.book }
+            if (i < 0) continue // NAV-08: gone, skip to the next one.
+            if (i != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+            openBook(i, to.yMm, to.zoom)
+            page.panBy(((page.ox - to.xMm) * page.pxPerMm).toFloat(), 0f)
+            saveNav(); scheduleRemember()
+            return true
+        }
+    }
+
+    /** The state the Back priority list decides on. */
+    fun backState() = app.gumpaper.core.nav.BackPriority.State(
+        overlay = picker != null || openBagView != null || workshop?.bench != null || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
+        workshop = workshop != null,
+        focused = notes.state != app.gumpaper.core.notes.NoteFocus.State.Idle,
+        history = !nav.isEmpty,
+    )
+
+    /** Android Back (NAV-11). Always consumed: GumPaper never exits on Back (NAV-03). */
+    fun back(): app.gumpaper.core.nav.BackPriority.Action {
+        val a = app.gumpaper.core.nav.BackPriority.decide(backState())
+        when (a) {
+            app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
+                eraserPopup?.dismiss(); deletePopup?.dismiss()
+                closePicker() || closeBag() || workshop?.back() == true
+            }
+            app.gumpaper.core.nav.BackPriority.Action.EXIT_WORKSHOP -> closeWorkshop()
+            app.gumpaper.core.nav.BackPriority.Action.CLEAR_FOCUS -> notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK)
+            app.gumpaper.core.nav.BackPriority.Action.GO_BACK -> goBack()
+            else -> Unit
+        }
+        return a
+    }
+
     private fun refreshUndo() {
         undoButton.alpha = if (history.canUndo) 1f else 0.4f
         redoButton.alpha = if (history.canRedo) 1f else 0.4f
@@ -496,6 +611,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     }
 
     fun jumpTo(book: Int, chapter: Int) {
+        if (book !in scrolls.indices) return
+        recordHop()
         if (book != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
         val l = layoutOf(book)
         val y = (l.chapterTop(chapter) ?: 0.0) - 6.0

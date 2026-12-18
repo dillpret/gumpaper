@@ -1,5 +1,7 @@
 package app.gumpaper.store
 
+// Spec: TEXT-04, BIBLE-02
+
 import app.gumpaper.core.Id
 import app.gumpaper.text.BiblePackage
 import java.io.File

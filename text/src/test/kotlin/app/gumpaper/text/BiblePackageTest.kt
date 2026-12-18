@@ -1,5 +1,7 @@
 package app.gumpaper.text
 
+// Spec: TEXT-02, TEXT-03
+
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
