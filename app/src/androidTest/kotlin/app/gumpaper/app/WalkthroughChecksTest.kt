@@ -248,12 +248,12 @@ class WalkthroughChecksTest {
             val slid = on(s) { _ -> bag.contents.divider(w.divider!!)!!.tabX }
             assertTrue("tab slid right by dragging (tabX=$slid)", slid > 0.45f)
             // BAG-03: dragging a tool up onto another divider's tab moves it to that divider.
-            val other = on(s) { _ -> bag.contents.liveDividers.firstOrNull { it.id != w.divider && it.icon != "book" && kotlin.math.abs(it.tabX - slid) * tw > app.gumpaper.app.bag.BagFace.TAB_W } }
-            if (other != null) {
+            val otherTab = on(s) { _ -> bag.contents.liveDividers.firstOrNull { it.id != w.divider && it.icon != "book" && kotlin.math.abs(it.tabX - slid) * tw > app.gumpaper.app.bag.BagFace.TAB_W } }
+            if (otherTab != null) {
                 val tool = on(s) { _ -> bag.contents.itemsOn(w.divider!!).first { it.stationery.tool != app.gumpaper.core.model.ToolType.ERASER } }
-                val otherMid = floatArrayOf(tw * other.tabX + app.gumpaper.app.bag.BagFace.TAB_W.toFloat() / 2, -app.gumpaper.app.bag.BagFace.TAB_H.toFloat() / 2)
+                val otherMid = floatArrayOf(tw * otherTab.tabX + app.gumpaper.app.bag.BagFace.TAB_W.toFloat() / 2, -app.gumpaper.app.bag.BagFace.TAB_H.toFloat() / 2)
                 on(s) { _ -> w.dragOnTable(floatArrayOf(tool.place.xMm.toFloat(), tool.place.yMm.toFloat() + 12f), otherMid) }
-                assertEquals("tool moved to the other divider", other.id, on(s) { _ -> bag.contents.item(tool.stationery.id)!!.place.divider })
+                assertEquals("tool moved to the other divider", otherTab.id, on(s) { _ -> bag.contents.item(tool.stationery.id)!!.place.divider })
                 on(s) { _ -> bag.undo() }
             }
             on(s) { _ -> bag.undo(); bag.undo(); bag.undo(); st2.closeWorkshop() }
