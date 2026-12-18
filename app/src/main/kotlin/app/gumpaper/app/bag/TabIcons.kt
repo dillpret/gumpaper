@@ -43,8 +43,9 @@ object TabIcons {
                 val w = when (icon) { "highlighter" -> h * 0.42f; "wax" -> h * 0.36f; else -> h * 0.26f }
                 r.set(-w, -h * 1.05f, w, h * 0.45f); canvas.drawRoundRect(r, w * 0.5f, w * 0.5f, line)
                 path.moveTo(-w, h * 0.45f)
-                if (icon == "highlighter") { path.lineTo(-w * 0.6f, h * 1.0f); path.lineTo(w * 0.6f, h * 0.8f); path.lineTo(w, h * 0.45f) }
-                else { path.lineTo(0f, h * 1.05f); path.lineTo(w, h * 0.45f) }
+                // Tips bend in and end round, never a sharp point (owner, 2026-12-18).
+                if (icon == "highlighter") { path.lineTo(-w * 0.6f, h * 0.95f); path.quadTo(-w * 0.6f, h * 1.02f, -w * 0.4f, h * 1.0f); path.lineTo(w * 0.45f, h * 0.84f); path.quadTo(w * 0.6f, h * 0.8f, w * 0.6f, h * 0.72f); path.lineTo(w, h * 0.45f) }
+                else { path.cubicTo(-w, h * 0.75f, -w * 0.3f, h * 1.05f, 0f, h * 1.05f); path.cubicTo(w * 0.3f, h * 1.05f, w, h * 0.75f, w, h * 0.45f) }
                 canvas.drawPath(path, line)
                 if (icon == "pen") canvas.drawLine(w, -h * 0.9f, w * 1.6f, -h * 0.2f, line)
                 if (icon == "pencil") canvas.drawLine(-w, h * 0.45f, w, h * 0.45f, line)

@@ -483,7 +483,7 @@ class WorkshopView(
         val pad = Ui.dp(context, 20f).toInt()
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0)
-            addView(android.widget.TextView(context).apply { text = "$warning\n\nThis is your default Bible. Which one should be the default instead?"; setTextColor(Ui.INK); textSize = 15f })
+            addView(android.widget.TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = "$warning\n\nThis is your default Bible. Which one should be the default instead?"; setTextColor(Ui.INK); textSize = 15f })
             addView(android.widget.RadioGroup(context).apply {
                 others.forEachIndexed { i, c ->
                     addView(android.widget.RadioButton(context).apply {

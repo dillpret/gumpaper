@@ -416,6 +416,47 @@ class StudyScreenTest {
                 shot("12-dark-chrome")
                 val after = paperPatch(s)
                 for (i in 0..2) assertTrue("paper colour kept: ${before.toList()} vs ${after.toList()}", kotlin.math.abs(before[i] - after[i]) <= 6)
+
+                // Owner (2026-12-18): dark-mode people bind night paper (dark blue) and write in
+                // light inks. Choosing dark paper swaps the print to light colours.
+                on(s) { a -> a.study!!.openWorkshop() }
+                on(s) { a -> a.study!!.onNewBible!!.invoke() }
+                waitFor("night binding") { on(s) { a -> a.binding?.preview?.pages?.isNotEmpty() == true } }
+                on(s) { a -> a.binding!!.change { b -> a.binding!!.nightOrDay(b.copy(paperArgb = 0xFF232838.toInt(), coverArgb = 0xFF2D3E5A.toInt(), marginRuling = "dots")) } }
+                assertTrue(on(s) { a -> !app.gumpaper.app.create.BindingWorkshop.isDark(a.binding!!.binding.bodyArgb) })
+                Thread.sleep(1500)
+                shot("12b-dark-binding")
+                val night = on(s) { a -> a.binding!!.draft.id }
+                on(s) { a -> a.binding!!.bind() }
+                waitFor("night Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == night } }
+                // Light inks: a white gel pen and an ice-blue pencil, in the Soft and Academia bodies.
+                on(s) { a ->
+                    val w = a.study!!.openWorkshop().workshop
+                    val pen = w.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }
+                    val pencil = w.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL }
+                    w.setStyle(pen.stationery.id, graph.reader.style(pen.stationery.style!!)!!.copy(argb = 0xFFF7F4EC.toInt(), sizeMm = 0.6f))
+                    w.setStyle(pencil.stationery.id, graph.reader.style(pencil.stationery.style!!)!!.copy(argb = 0xFFCFE3F5.toInt()))
+                    a.study!!.closeWorkshop()
+                }
+                tilesSettled(s)
+                val np = on(s) { a -> a.study!!.page }
+                for ((tool, frac) in listOf(0 to 0.2, 1 to 0.27, 2 to 0.34, 3 to 0.41)) {
+                    on(s) { a -> a.study!!.selectInk(tool) }
+                    val y = on(s) { _ -> np.oy + np.height / np.pxPerMm * frac }
+                    val line = on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - np.ox) * np.pxPerMm).toFloat(), ((y + Math.sin(i / 5.0) * 0.8 - np.oy) * np.pxPerMm).toFloat()) } }
+                    stylus(s, line)
+                }
+                on(s) { a -> a.study!!.selectPen() }
+                waitFor("night strokes saved") { on(s) { _ -> graph.reader.inkIn(np.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 4 } }
+                tilesSettled(s)
+                shot("12c-dark-paper-light-ink")
+                on(s) { a -> a.study!!.openBag() }
+                Thread.sleep(600)
+                shot("12d-dark-bag")
+                on(s) { a -> a.study!!.closeBag(); val w = a.study!!.openWorkshop(); w.openBench(w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.stationery.id) }
+                Thread.sleep(600)
+                shot("12e-dark-bench-bodies")
+                on(s) { a -> a.study!!.workshop!!.closeBench(); a.study!!.closeWorkshop() }
             } finally { shell("cmd uimode night no") }
 
             // ACC-01: chrome text follows the system font size; the page's scale does not.

@@ -15,8 +15,9 @@ object Ui {
      */
     class Palette(val desk: Int, val pill: Int, val ink: Int, val accent: Int, val card: Int, val cell: Int, val cellOn: Int, val line: Int, val dark: Boolean)
 
-    // Latte: crust, base (95%), text, maroon, base, mantle, surface0, text at 20%.
-    val LATTE = Palette(0xFFDCE0E8.toInt(), 0xF2EFF1F5.toInt(), 0xFF4C4F69.toInt(), 0xFFE64553.toInt(), 0xFFEFF1F5.toInt(), 0xFFE6E9EF.toInt(), 0xFFCCD0DA.toInt(), 0x334C4F69, false)
+    // Light: Catppuccin Latte text and lavender on warm cream and kraft, as in the approved mockups
+    // (desk kraft, pill and card cream, cells parchment, selected lavender wash, warm brown hairline).
+    val LATTE = Palette(0xFFE9DCC4.toInt(), 0xF7FFFDF6.toInt(), 0xFF4C4F69.toInt(), 0xFF7287FD.toInt(), 0xFFFBF6EA.toInt(), 0xFFF3ECDC.toInt(), 0xFFE4E0F7.toInt(), 0x2E6B4A2A, false)
     // Mocha: crust, base (95%), text, peach, base, mantle, surface0, text at 20%.
     val MOCHA = Palette(0xFF11111B.toInt(), 0xF21E1E2E.toInt(), 0xFFCDD6F4.toInt(), 0xFFFAB387.toInt(), 0xFF1E1E2E.toInt(), 0xFF181825.toInt(), 0xFF313244.toInt(), 0x33CDD6F4, true)
 
@@ -36,6 +37,22 @@ object Ui {
     }
 
     private const val PREFS = "chrome"
+
+    private var nunito: android.graphics.Typeface? = null
+
+    /**
+     * The chrome typeface: Nunito, rounded and friendly, as in the mockups (bundled in the ink
+     * module's assets). It is a variable font whose default weight is 200, so ask for 700.
+     */
+    fun font(ctx: Context): android.graphics.Typeface = nunito ?: runCatching {
+        android.graphics.Typeface.Builder(ctx.assets, "fonts/nunito.ttf").setFontVariationSettings("'wght' 700").build()
+    }.getOrDefault(android.graphics.Typeface.DEFAULT_BOLD).also { nunito = it }
+
+    /** Warm shadows under chrome, not grey ones (WU-19). */
+    fun warmShadow(v: android.view.View) {
+        val c = if (palette.dark) 0xFF000000.toInt() else 0xFF6B4A2A.toInt()
+        v.outlineAmbientShadowColor = c; v.outlineSpotShadowColor = c
+    }
 
     fun applyTheme(ctx: Context) {
         val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -57,7 +74,7 @@ object Ui {
 
     fun dp(ctx: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics)
 
-    fun pill(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply {
+    fun pill(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply { typeface = app.gumpaper.app.Ui.font(context);
         text = label
         setTextColor(INK)
         textSize = 16f
@@ -66,9 +83,11 @@ object Ui {
         setPadding(h, v, h, v)
         minWidth = dp(ctx, 48f).toInt(); minHeight = dp(ctx, 48f).toInt() // ACC-01
         background = GradientDrawable().apply {
-            cornerRadius = dp(ctx, 20f); setColor(PILL); setStroke(dp(ctx, 1f).toInt(), palette.line)
+            // A soft rounded square, like the mockups' buttons, never a hard-edged capsule.
+            cornerRadius = dp(ctx, 16f); setColor(PILL); setStroke(dp(ctx, 1f).toInt(), palette.line)
         }
         elevation = dp(ctx, 3f)
+        warmShadow(this)
         setOnClickListener { onClick() }
         isClickable = true
     }
@@ -91,8 +110,8 @@ object Ui {
         v.setTextColor(if (on) ACCENT else INK)
     }
 
-    fun title(ctx: Context, text: String, sizeSp: Float = 22f) = TextView(ctx).apply {
-        this.text = text; textSize = sizeSp; setTextColor(INK); gravity = Gravity.CENTER
+    fun title(ctx: Context, text: String, sizeSp: Float = 22f) = TextView(ctx).apply { typeface = app.gumpaper.app.Ui.font(context);
+        this.text = text; textSize = sizeSp; setTextColor(INK); gravity = Gravity.CENTER; typeface = font(ctx)
     }
 
     val TRANSPARENT = Color.TRANSPARENT

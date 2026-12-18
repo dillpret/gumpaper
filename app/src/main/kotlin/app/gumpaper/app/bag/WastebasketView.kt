@@ -90,8 +90,8 @@ class WastebasketView(
                 canvas.restore()
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
-        addView(TextView(context).apply { text = "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER })
-        addView(TextView(context).apply {
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER })
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -118,8 +118,8 @@ class WastebasketView(
                 canvas.restore()
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
-        addView(TextView(context).apply { text = if (n.bookName.isEmpty()) "Note" else "Note beside ${n.bookName}"; textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER })
-        addView(TextView(context).apply {
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = if (n.bookName.isEmpty()) "Note" else "Note beside ${n.bookName}"; textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER })
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -143,10 +143,10 @@ class WastebasketView(
         setPadding(gap, gap, gap, gap)
         background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF8F2E6.toInt()); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000) }
         addView(Art(t), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
-        addView(TextView(context).apply {
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = describe(t); textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER
         })
-        addView(TextView(context).apply {
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }

@@ -74,7 +74,7 @@ class BindingWorkshop(
     private fun buildOptions() {
         options.setPadding(gap * 2, gap * 2, gap * 2, gap * 4)
         options.addView(Ui.title(context, if (firstLaunch) "Your Bible" else "A new Bible", 24f).apply { gravity = Gravity.START })
-        options.addView(TextView(context).apply {
+        options.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = if (firstLaunch) "Everything is ready as it is. Bind it now, or make it your own first; you can bind other Bibles later."
             else "Changes are saved as you go. Binding fixes the paper and layout for good."
             textSize = 14f; setTextColor(Ui.INK); alpha = 0.75f; setPadding(0, gap / 2, 0, gap)
@@ -90,7 +90,7 @@ class BindingWorkshop(
         choice("Cover material", listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
         choice("Page edges", listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
         swatches("Edge colour", EDGE_COLOURS, { it.edgeArgb }) { b, c -> b.copy(edgeArgb = c) }
-        swatches("Paper colour", PAPER_COLOURS, { it.paperArgb }) { b, c -> b.copy(paperArgb = c) }
+        swatches("Paper colour", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
         choice("Paper texture", app.gumpaper.ink.text.PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
 
         section("Type")
@@ -129,17 +129,35 @@ class BindingWorkshop(
         swatches("Chapter numbers", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
 
         section("Magic margin")
-        swatches("Margin paper", PAPER_COLOURS, { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
+        swatches("Margin paper", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
         choice("Ruling", listOf("blank" to "Blank", "dots" to "Dots", "lines" to "Lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
     }
 
+    /**
+     * Dark paper wants light print (owner, 2026-12-18: dark-mode people write light inks on greys
+     * and dark blues). Switching between light and dark paper swaps any text colour that would no
+     * longer read for its counterpart; colours that still read are left alone.
+     */
+    internal fun nightOrDay(b: BibleBinding): BibleBinding {
+        val dark = isDark(b.paperArgb)
+        fun fix(c: Int, light: Int, deep: Int) = if (isDark(c) == dark) (if (dark) light else deep) else c
+        return b.copy(
+            bodyArgb = fix(b.bodyArgb, 0xFFECE6DA.toInt(), 0xFF262320.toInt()),
+            headingArgb = fix(b.headingArgb, 0xFFDCE3EE.toInt(), 0xFF2F3A48.toInt()),
+            verseNumberArgb = fix(b.verseNumberArgb, 0xFFC9B48E.toInt(), 0xFF8A7A62.toInt()),
+            chapterNumberArgb = fix(b.chapterNumberArgb, 0xFFE2C28A.toInt(), 0xFF7A3B2E.toInt()),
+            christArgb = fix(b.christArgb, 0xFFF0938A.toInt(), 0xFF9E2B22.toInt()),
+            marginPaperArgb = if (isDark(b.marginPaperArgb) != dark) b.paperArgb else b.marginPaperArgb,
+        )
+    }
+
     private fun section(title: String) {
-        options.addView(TextView(context).apply {
+        options.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = title; textSize = 18f; setTextColor(Ui.ACCENT); setPadding(0, gap * 2, 0, gap / 2)
         })
     }
 
-    private fun label(text: String) = TextView(context).apply { this.text = text; textSize = 14f; setTextColor(Ui.INK); setPadding(0, gap / 2, 0, gap / 3) }
+    private fun label(text: String) = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); this.text = text; textSize = 14f; setTextColor(Ui.INK); setPadding(0, gap / 2, 0, gap / 3) }
 
     /** Applies a change: saved to the draft at once, the preview retypesets only when the layout changes. */
     fun change(f: (BibleBinding) -> BibleBinding) {
@@ -368,11 +386,15 @@ class BindingWorkshop(
 
     companion object {
         val FAMILIES = BundledFonts.all.map { it.id to it.displayName }
-        val PAPER_COLOURS = listOf(0xFFFBF7EC, 0xFFFFFFFF, 0xFFF6F1E4, 0xFFF3EAD7, 0xFFEFE6D2, 0xFFE9DFC8, 0xFFF4EFE9, 0xFFEEF0EA, 0xFFEAF0F2, 0xFFF3ECEF, 0xFFF5EBDD, 0xFFE8E4DA, 0xFFDCD5C5, 0xFF2E2B27).map { it.toInt() }
+        /** Light papers, then night papers: warm and cool greys and dark blues. */
+        val PAPER_COLOURS = listOf(0xFFFBF7EC, 0xFFFFFFFF, 0xFFF6F1E4, 0xFFF3EAD7, 0xFFEFE6D2, 0xFFE9DFC8, 0xFFF4EFE9, 0xFFEEF0EA, 0xFFEAF0F2, 0xFFF3ECEF, 0xFFF5EBDD, 0xFFE8E4DA, 0xFFDCD5C5,
+            0xFF2E2B27, 0xFF34363C, 0xFF2A2D35, 0xFF232838, 0xFF1C2333, 0xFF26324A, 0xFF2C3A4A).map { it.toInt() }
+        /** True for a paper or ink dark enough to need light marks on it. */
+        fun isDark(c: Int): Boolean = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
         val COVER_COLOURS = listOf(0xFF5A3A2A, 0xFF2F2A26, 0xFF7A2E2A, 0xFF2D4A3E, 0xFF2D3E5A, 0xFF6B5B4A, 0xFF8C6A4F, 0xFFC9A27A, 0xFF4A3B5C, 0xFFB8860B, 0xFFD9C7A7, 0xFF9DB89A).map { it.toInt() }
         val EDGE_COLOURS = listOf(0xFF9E2B22, 0xFF2D3E5A, 0xFF2D4A3E, 0xFF6A4C93, 0xFF2F2A26, 0xFFC0507A).map { it.toInt() }
-        val TEXT_COLOURS = listOf(0xFF262320, 0xFF000000, 0xFF3A3630, 0xFF2B2F38, 0xFF2F3A48, 0xFF3B2E25).map { it.toInt() }
-        val ACCENT_COLOURS = listOf(0xFF8A7A62, 0xFF7A3B2E, 0xFF9E2B22, 0xFF2F3A48, 0xFF4F7CC4, 0xFF2F6B4F, 0xFFB8860B, 0xFF6A4C93).map { it.toInt() }
-        val RED_COLOURS = listOf(0xFF9E2B22, 0xFFB22222, 0xFFC0392B, 0xFF8B1E1E, 0xFF7A3B2E).map { it.toInt() }
+        val TEXT_COLOURS = listOf(0xFF262320, 0xFF000000, 0xFF3A3630, 0xFF2B2F38, 0xFF2F3A48, 0xFF3B2E25, 0xFFECE6DA, 0xFFDCE3EE, 0xFFF5F2EA, 0xFFC9D1DD).map { it.toInt() }
+        val ACCENT_COLOURS = listOf(0xFF8A7A62, 0xFF7A3B2E, 0xFF9E2B22, 0xFF2F3A48, 0xFF4F7CC4, 0xFF2F6B4F, 0xFFB8860B, 0xFF6A4C93, 0xFFC9B48E, 0xFFE2C28A, 0xFF9FB8D9, 0xFFB7A6E0).map { it.toInt() }
+        val RED_COLOURS = listOf(0xFF9E2B22, 0xFFB22222, 0xFFC0392B, 0xFF8B1E1E, 0xFF7A3B2E, 0xFFF0938A, 0xFFE57373).map { it.toInt() }
     }
 }

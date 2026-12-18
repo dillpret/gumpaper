@@ -105,6 +105,15 @@ enum class Finish(override val code: String) : Coded {
     MATTE("matte"), GLOSSY("glossy"), METALLIC("metallic"), GLITTER("glitter"),
 }
 
+/**
+ * How a tool's body looks in the bag and on the bench (TOOL-06 body look). It never changes the
+ * ink. SOFT is Japanese and Korean study stationery (frosted pastels, rounded ends), the default;
+ * ACADEMIA is dark lacquer, wood and brass; POP is bright colour blocks, stripes and sparkle.
+ */
+enum class Body(override val code: String) : Coded {
+    SOFT("soft"), ACADEMIA("academia"), POP("pop"),
+}
+
 enum class Nib(override val code: String) : Coded {
     ROUND("round"),
     /** Pen calligraphy nib at a fixed angle. */
@@ -133,6 +142,8 @@ data class BrushStyle(
     /** Wax: the hard saturation cap (ADR 0017), 0.7 by default. */
     val saturationCap: Float = 0.7f,
     val finish: Finish = Finish.MATTE,
+    /** The tool's body look; never affects the ink. */
+    val body: Body = Body.SOFT,
 ) {
     init {
         require(tool in INK_TOOLS) { "${tool.code} does not leave ink" }

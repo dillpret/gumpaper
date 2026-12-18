@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         val button = Ui.pill(this, "Choose package") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_PACKAGE)
         }
-        val version = TextView(this).apply {
+        val version = TextView(this).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = "GumPaper ${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT})"; textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         }
         setContentView(LinearLayout(this).apply {

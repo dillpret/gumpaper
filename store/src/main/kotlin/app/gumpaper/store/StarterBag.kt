@@ -1,6 +1,7 @@
 package app.gumpaper.store
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
@@ -16,11 +17,13 @@ import app.gumpaper.core.model.ToolType
  * stickers and sticky notes join when those tools arrive. Seeding is not an undoable step.
  */
 object StarterBag {
-    /** The swatch box's first colours (UX-14): about 24, inks first, then tints. */
+    /** The swatch box's first colours (UX-14): about 24, inks first, then tints, then light inks. */
     val SWATCHES = listOf(
         0xFF1F2A44, 0xFF101114, 0xFF4A4F57, 0xFF8A8F98, 0xFF7A2E2A, 0xFFC0392B, 0xFFE07A5F, 0xFFD9822B,
         0xFF6B4F2A, 0xFF2F6B4F, 0xFF3E8E7E, 0xFF2D5D8A, 0xFF4F7CC4, 0xFF6A4C93, 0xFF9B5DE5, 0xFFC0507A,
         0xFFFFDA4A, 0xFFFFB347, 0xFFFF8FA3, 0xFFE98FA8, 0xFFB8E986, 0xFF8FD3C7, 0xFF9CC6F0, 0xFFC9B6F0,
+        // Light inks for night papers (owner, 2026-12-18): white gel, cream, pale gold, ice blue.
+        0xFFF7F4EC, 0xFFEDE3C8, 0xFFE8CF8A, 0xFFCFE3F5,
     ).map { it.toInt() }
 
     class Tool(val tool: ToolType, val style: BrushStyle?, val xMm: Double, val yMm: Double, val rotDeg: Float = 0f)
@@ -34,11 +37,11 @@ object StarterBag {
         Section(0xFF8C6A4F.toInt(), "notebook", emptyList()),
         Section(0xFF3F5E7A.toInt(), "pen", row(
             ToolType.PEN to BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true),
-            ToolType.PEN to BrushStyle(ToolType.PEN, 0xFF101114.toInt(), 0.35f),
+            ToolType.PEN to BrushStyle(ToolType.PEN, 0xFF101114.toInt(), 0.35f, body = Body.ACADEMIA),
             ToolType.PEN to BrushStyle(ToolType.PEN, 0xFFC0392B.toInt(), 0.5f),
-            ToolType.PEN to BrushStyle(ToolType.PEN, 0xFF9B5DE5.toInt(), 0.8f, finish = Finish.GLITTER),
+            ToolType.PEN to BrushStyle(ToolType.PEN, 0xFF9B5DE5.toInt(), 0.8f, finish = Finish.GLITTER, body = Body.POP),
             ToolType.PENCIL to BrushStyle(ToolType.PENCIL, 0xFF3C3C40.toInt(), 0.6f, hardness = 0.55f, grain = 0.6f),
-            ToolType.PENCIL to BrushStyle(ToolType.PENCIL, 0xFF2D5D8A.toInt(), 0.7f, hardness = 0.4f, grain = 0.7f),
+            ToolType.PENCIL to BrushStyle(ToolType.PENCIL, 0xFF2D5D8A.toInt(), 0.7f, hardness = 0.4f, grain = 0.7f, body = Body.ACADEMIA),
             ToolType.ERASER to null,
         )),
         Section(0xFFB8860B.toInt(), "highlighter", row(
@@ -47,7 +50,7 @@ object StarterBag {
             ToolType.HIGHLIGHTER to BrushStyle(ToolType.HIGHLIGHTER, 0xFFFF8FA3.toInt(), 4.0f),
             ToolType.WAX to BrushStyle(ToolType.WAX, 0xFFE98FA8.toInt(), 2.5f, grain = 0.5f),
             ToolType.WAX to BrushStyle(ToolType.WAX, 0xFF9CC6F0.toInt(), 2.5f, grain = 0.5f),
-            ToolType.WAX to BrushStyle(ToolType.WAX, 0xFFFFB347.toInt(), 2.5f, grain = 0.5f),
+            ToolType.WAX to BrushStyle(ToolType.WAX, 0xFFFFB347.toInt(), 2.5f, grain = 0.5f, body = Body.POP),
         )),
         Section(0xFF5E7A4F.toInt(), "tape", emptyList()),
     )
@@ -89,7 +92,7 @@ object StarterBag {
     private val ROLL_PENS = listOf(
         BrushStyle(ToolType.PEN, 0xFF6B4F2A.toInt(), 0.3f),
         BrushStyle(ToolType.PEN, 0xFF2F6B6B.toInt(), 0.4f),
-        BrushStyle(ToolType.PEN, 0xFFC98A7A.toInt(), 0.6f, finish = Finish.GLITTER),
+        BrushStyle(ToolType.PEN, 0xFFC98A7A.toInt(), 0.6f, finish = Finish.GLITTER, body = Body.POP),
     )
 
     /**
