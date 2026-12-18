@@ -206,8 +206,13 @@ class StudyView(
     fun isFresh(region: MmRect): Boolean {
         val s = surface ?: return true
         val level = gestureLevel ?: TileGrid.levelFor(pxPerMm.toDouble())
-        val vis = visibleMm()
-        return TileGrid.covering(s, region, level).all { !it.rect.intersects(vis) || tiles.isFresh(it) }
+        // Only the page itself has tiles: a camera a hair above the top (oy = -0.000002 after a
+        // jump) must not wait on tiles that are never drawn.
+        val l = layout
+        fun onPage(v: MmRect) = if (l == null) v else MmRect(max(0.0, v.minX), max(0.0, v.minY), min(l.widthMm, v.maxX), min(l.heightMm, v.maxY))
+        val vis = onPage(visibleMm()); val wanted = onPage(region)
+        if (vis.isEmpty || wanted.isEmpty) return true
+        return TileGrid.covering(s, wanted, level).all { !it.rect.intersects(vis) || tiles.isFresh(it) }
     }
 
     // ---- Drawing ----
