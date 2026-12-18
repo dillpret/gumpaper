@@ -91,6 +91,7 @@ class BindingWorkshop(
         choice("Page edges", listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
         swatches("Edge colour", EDGE_COLOURS, { it.edgeArgb }) { b, c -> b.copy(edgeArgb = c) }
         swatches("Paper colour", PAPER_COLOURS, { it.paperArgb }) { b, c -> b.copy(paperArgb = c) }
+        choice("Paper texture", app.gumpaper.ink.text.PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
 
         section("Type")
         choice("Body typeface", FAMILIES, { it.bodyFamily }, layout = true) { b, v -> b.copy(bodyFamily = v) }
@@ -316,6 +317,7 @@ class BindingWorkshop(
             r.set(left + pw - 0.2f * k, top - 0.6f * k, left + pw + 0.8f * k, top + total + 0.6f * k); canvas.drawRect(r, fill)
             fill.color = b.paperArgb
             canvas.drawRect(left, top, left + pw, top + total, fill)
+            app.gumpaper.ink.text.PaperTexture.paint(b.paperTexture, k, left, top)?.let { canvas.drawRect(left, top, left + pw, top + total, it) }
             // The magic margin beside it, in its own paper and ruling (MARGIN-15).
             val ml = left + pw + 2f * k; val mr = width.toFloat() - Ui.dp(context, 12f)
             if (mr > ml + 10 * k) {

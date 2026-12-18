@@ -50,7 +50,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     val notes = app.gumpaper.core.notes.NoteFocus()
     private val look = BibleShelf.binding(graph.reader, bible.id) ?: app.gumpaper.text.layout.BibleBinding()
     private val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
-    init { margin.paperArgb = look.marginPaperArgb; margin.ruling = look.marginRuling }
+    init {
+        margin.paperArgb = look.marginPaperArgb; margin.ruling = look.marginRuling
+        page.edgeArgb = when (look.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> look.edgeArgb; else -> 0xFFE7DFCF.toInt() }
+        page.coverArgb = look.coverArgb
+    }
     private val layouts = HashMap<Id, FrozenLayout>()
     private var index = 0
     val bookIndex get() = index
@@ -666,7 +670,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.surface?.let { marginPositions[it] = margin.scrollY }
         index = i
         val l = layoutOf(i)
-        page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), look.paperArgb), yMm, zoom)
+        page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), look.paperArgb, look.paperTexture), yMm, zoom)
         post {
             refreshMargin()
             // MARGIN-13: the margin returns to where it was for this book, or to the note nearest the landing point.

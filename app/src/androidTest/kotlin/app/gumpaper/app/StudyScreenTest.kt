@@ -277,7 +277,7 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.onNewBible!!.invoke() }
             waitFor("binding workshop") { on(s) { a -> a.binding?.preview?.pages?.isNotEmpty() == true } }
             shot("09-binding-workshop")
-            on(s) { a -> a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), coverArgb = 0xFF2D4A3E.toInt(), redLetters = true, bodyFamily = "atkinson-hyperlegible", bodySizeMm = 4.2f, chapterPages = true, marginRuling = "dots") } }
+            on(s) { a -> a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), coverArgb = 0xFF2D4A3E.toInt(), redLetters = true, bodyFamily = "atkinson-hyperlegible", bodySizeMm = 4.2f, chapterPages = true, marginRuling = "dots", paperTexture = "laid") } }
             Thread.sleep(1500)
             shot("09b-binding-changed")
             val newBible = on(s) { a -> a.binding!!.draft.id }
