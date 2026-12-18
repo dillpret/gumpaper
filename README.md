@@ -21,3 +21,23 @@ ESV text is never committed to this repository (TEXT-04).
 - Android: CI builds everything. `preview` builds install as the separate app **GumPaper Preview**
   (`app.gumpaper.preview`) with their own data. The everyday app (`app.gumpaper`) is built and
   published only from `main`, signed with the release key (see `signing/README.md`).
+
+## License
+
+GumPaper is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. It is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+
+Anyone may use, study, copy and change the code, and contribute back; anything built from it and
+shared with others must also be released under the GPL with its source.
+
+Bundled third-party material keeps its own licence:
+
+- EB Garamond and Literata fonts (`ink/src/main/assets/fonts/`): SIL Open Font License 1.1, see the
+  `*-OFL.txt` files beside them.
+- US English hyphenation patterns (`text/src/main/resources/app/gumpaper/text/hyph/`): see
+  `hyph-en-us-NOTICE.txt`.
+- Bible text is not part of this repository and is not covered by this licence (TEXT-04).
+
