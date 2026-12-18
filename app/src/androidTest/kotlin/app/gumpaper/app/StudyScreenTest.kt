@@ -360,6 +360,7 @@ class StudyScreenTest {
             assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
 
             // UX-10, UX-11: the chrome follows the system's dark setting; the paper never changes.
+            on(s) { a -> a.study!!.closeWorkshop() }
             tilesSettled(s)
             val before = paperPatch(s)
             shell("cmd uimode night yes")
@@ -368,7 +369,7 @@ class StudyScreenTest {
                 tilesSettled(s)
                 shot("12-dark-chrome")
                 val after = paperPatch(s)
-                for (i in 0..2) assertTrue("paper colour kept: $before vs $after", kotlin.math.abs(before[i] - after[i]) <= 6)
+                for (i in 0..2) assertTrue("paper colour kept: ${before.toList()} vs ${after.toList()}", kotlin.math.abs(before[i] - after[i]) <= 6)
             } finally { shell("cmd uimode night no") }
         }
     }
@@ -377,10 +378,10 @@ class StudyScreenTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
     }
 
-    /** The mean colour of a small patch of blank Bible paper just inside the page's left edge. */
+    /** The mean colour of a small patch of blank Bible paper, left of and above the first heading, clear of the chrome. */
     private fun paperPatch(s: ActivityScenario<MainActivity>): IntArray {
         val (cx, cy) = on(s) { a -> val p = a.study!!.page; val loc = IntArray(2).also(p::getLocationOnScreen)
-            (loc[0] + ((2.5 - p.ox) * p.pxPerMm).toInt()) to (loc[1] + p.height / 2) }
+            (loc[0] + (p.width * 0.22).toInt()) to (loc[1] + (p.height * 0.12).toInt()) }
         try { shell("settings put global hide_error_dialogs 1"); shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS") } catch (_: Throwable) {}
         inst.waitForIdleSync(); Thread.sleep(500)
         val bmp = inst.uiAutomation.takeScreenshot()!!
