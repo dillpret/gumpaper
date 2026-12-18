@@ -44,13 +44,13 @@ class StudyView(
     var surface: Id? = null
         private set
     var layout: FrozenLayout? = null
+        private set
 
     /** The bound cover colour peeking around the page (null: none) and the page-edge colour. */
     var coverArgb: Int? = null
         set(v) { field = v; invalidate() }
     var edgeArgb: Int = 0xFFE7DFCF.toInt()
     private val coverPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        private set
 
     /** Screen pixels per millimetre; 0 until the first layout pass fits the page width. */
     var pxPerMm = 0f
