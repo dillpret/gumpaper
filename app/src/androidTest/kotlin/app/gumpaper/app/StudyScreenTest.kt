@@ -165,12 +165,12 @@ class StudyScreenTest {
 
             // WU-11: the bag workshop. Make a pen, restyle it on the bench, try it on the sheet.
             val penCount = { on(s) { a -> a.study!!.openWorkshop().workshop.contents.items.count { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } } }
-            val before = penCount()
+            val pensBefore = penCount()
             shot("03i-workshop")
             val w = on(s) { a -> a.study!!.workshop!! }
             val made = on(s) { _ -> w.makeTool(app.gumpaper.core.model.ToolType.PEN)!! }
             on(s) { _ -> val st = graph.reader.style(w.workshop.contents.item(made)!!.stationery.style!!)!!; w.bench!!.commit(st.copy(argb = 0xFF2F6B4F.toInt(), sizeMm = 1.4f)) }
-            assertEquals(before + 1, penCount())
+            assertEquals(pensBefore + 1, penCount())
             val k = inst.targetContext.resources.displayMetrics.xdpi / 25.4f
             for (row in listOf(2.5f, 4.5f)) {
                 val sheetPts = on(s) { _ -> val sh = w.bench!!.scratch; (0 until 30).map { i -> floatArrayOf(sh.width * (0.12f + i * 0.025f), row * 20f * k + (Math.sin(i / 3.0) * 6).toFloat()) } }
