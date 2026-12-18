@@ -74,6 +74,31 @@ object ToolArt {
         canvas.drawBitmap(bmp, null, dst, bitmapPaint)
     }
 
+    private val shadowCache = object : android.util.LruCache<String, Pair<android.graphics.Bitmap, IntArray>>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Pair<android.graphics.Bitmap, IntArray>) = value.first.allocationByteCount
+    }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { color = 0x48000000 }
+
+    /**
+     * A soft shadow in the tool's own shape, offset by ([dxMm], [dyMm]): the tool lying on the
+     * bag rather than on a dark rectangle. Blurred once on the CPU and cached, like [draw].
+     */
+    fun drawShadow(canvas: Canvas, tool: ToolType, style: BrushStyle?, dxMm: Float, dyMm: Float) {
+        val key = "${tool.code}|$style"
+        val (alpha, off) = shadowCache.get(key) ?: run {
+            draw(Canvas(), tool, style) // makes sure the picture is cached
+            val bmp = cache.get(key) ?: return
+            val off = IntArray(2)
+            val blur = Paint().apply { maskFilter = android.graphics.BlurMaskFilter(0.9f * PX_PER_MM, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+            (bmp.extractAlpha(blur, off) to off).also { shadowCache.put(key, it) }
+        }
+        val bmp = cache.get(key) ?: return
+        val wMm = bmp.width / PX_PER_MM
+        val l = -wMm / 2f + off[0] / PX_PER_MM + dxMm; val t = -1f + off[1] / PX_PER_MM + dyMm
+        dst.set(l, t, l + alpha.width / PX_PER_MM, t + alpha.height / PX_PER_MM)
+        canvas.drawBitmap(alpha, null, dst, shadowPaint)
+    }
+
     /** The vector drawing, for software canvases only (see [draw]). */
     private fun drawVector(canvas: Canvas, tool: ToolType, style: BrushStyle?) {
         val ink = (style?.argb ?: 0xFF888888.toInt()) or BLACK
@@ -93,53 +118,59 @@ object ToolArt {
 
     private fun pen(cv: Canvas, ink: Int, body: Body, glitter: Boolean) {
         val s = size(ToolType.PEN); val hw = s.widthMm / 2; val l = s.lengthMm
+        // Owner (2026-12-18): parts must read as one object, so each body is one continuous
+        // outline; bands, grips and colour blocks are painted inside it, and parts that sit
+        // behind (clicker, metal tip, nib) are drawn first so the body overlaps them.
         when (body) {
             Body.SOFT -> {
                 // A Japanese gel pen: frosted pastel barrel with the refill showing, soft dotted grip, clicker in the ink colour.
                 val c = pastel(ink, 0xFFC9D9F2.toInt()); val cl = mix(c, WHITE, 0.45f)
-                cyl(cv, -2.8f, 0f, 2.8f, 8f, ink, 2.8f, 0.4f)
-                frost(cv, -hw, 5f, hw, l - 15, cl, hw)
-                rrect(cv, -0.9f, 12f, 0.9f, l - 22, 0.9f, withAlpha(ink, 0.55f))
-                frost(cv, -hw - 0.35f, l - 36, hw + 0.35f, l - 16, mix(c, WHITE, 0.1f), 2.2f)
-                dots(cv, -hw, l - 35, hw, l - 17, withAlpha(mix(c, BLACK, 0.25f), 0.5f), 2.2f, 0.38f)
-                rrect(cv, hw - 1.3f, 6f, hw + 1.5f, 33f, 1.4f, mix(cl, WHITE, 0.4f), outline = true)
-                fill(c); cv.drawCircle(hw + 0.1f, 31.6f, 1.6f, paint)
-                shaded(cv, taper(hw, l - 16, l - 1.4f, 1.0f), hw, cl)
-                cyl(cv, -0.95f, l - 3.6f, 0.95f, l - 1f, SILVER, 0.5f, 0.75f)
-                fill(mix(SILVER, BLACK, 0.3f)); cv.drawCircle(0f, l - 0.75f, 0.55f, paint)
-                if (glitter) sparkle(cv, hw, 8f, l - 36)
+                cyl(cv, -2.6f, 0f, 2.6f, 9f, ink, 2.6f, 0.4f)
+                cyl(cv, -0.8f, l - 4f, 0.8f, l - 0.2f, SILVER, 0.6f, 0.75f)
+                val prof = profile(hw, 5f, 3.2f, l - 17, l - 2.6f, 1.05f)
+                fillPath(cv, prof, hw, cl, frosted = true)
+                cv.save(); cv.clipPath(prof)
+                rrect(cv, -0.9f, 12f, 0.9f, l - 20, 0.9f, withAlpha(ink, 0.5f))
+                band(cv, hw, l - 37, l - 18, mix(c, WHITE, 0.08f), frosted = true)
+                dots(cv, -hw, l - 36, hw, l - 19, withAlpha(mix(c, BLACK, 0.28f), 0.5f), 2.2f, 0.38f)
+                if (glitter) sparkle(cv, hw, 8f, l - 38)
+                cv.restore(); outline(cv, prof, 0x22)
+                rrect(cv, hw - 1.4f, 6.5f, hw + 1.4f, 33f, 1.4f, mix(cl, WHITE, 0.4f), outline = true)
+                fill(c); cv.drawCircle(hw, 31.6f, 1.6f, paint)
             }
             Body.ACADEMIA -> {
-                // A fountain pen: ink-tinted black lacquer, brass bands and clip, a gold nib with a round end.
+                // A fountain pen: the gold nib tucked under the section, ink-tinted lacquer, brass bands and clip.
                 val lac = mix(ink, LACQUER, 0.78f)
-                cyl(cv, -hw + 0.2f, 38f, hw - 0.2f, l - 22, lac, 1.2f, 0.35f)
-                cyl(cv, -hw + 0.1f, l - 24, hw - 0.1f, l - 22, GOLD, 0.3f, 0.75f)
-                shaded(cv, taper(hw - 0.7f, l - 22, l - 9, 1.8f), hw, mix(lac, BLACK, 0.2f))
                 val nib = Path().apply {
-                    moveTo(-2.2f, l - 13); cubicTo(-2.4f, l - 7, -0.9f, l - 2.2f, -0.55f, l - 0.9f)
-                    cubicTo(-0.55f, l - 0.6f, -0.3f, l - 0.35f, 0f, l - 0.35f); cubicTo(0.3f, l - 0.35f, 0.55f, l - 0.6f, 0.55f, l - 0.9f)
-                    cubicTo(0.9f, l - 2.2f, 2.4f, l - 7, 2.2f, l - 13); close()
+                    moveTo(-2.3f, l - 15); cubicTo(-2.5f, l - 7, -0.9f, l - 2.2f, -0.55f, l - 1.1f)
+                    quadTo(0f, l - 0.1f, 0.55f, l - 1.1f); cubicTo(0.9f, l - 2.2f, 2.5f, l - 7, 2.3f, l - 15); close()
                 }
-                shaded(cv, nib, 2.3f, GOLD)
-                fill(mix(GOLD, BLACK, 0.55f)); cv.drawCircle(0f, l - 7.6f, 0.45f, paint)
-                fill(mix(GOLD, BLACK, 0.5f)); paint.strokeWidth = 0.25f; cv.drawLine(0f, l - 7.2f, 0f, l - 1.2f, paint)
-                cyl(cv, -hw - 0.3f, 0f, hw + 0.3f, 39f, lac, hw, 0.4f)
-                cyl(cv, -hw - 0.35f, 33f, hw + 0.35f, 36.4f, GOLD, 0.4f, 0.75f)
-                cyl(cv, hw - 1.1f, 3f, hw + 1.2f, 29f, GOLD, 1f, 0.75f)
-                fill(mix(GOLD, WHITE, 0.2f)); cv.drawCircle(hw + 0.05f, 28.4f, 1.35f, paint)
-                if (glitter) sparkle(cv, hw, 40f, l - 26)
+                shaded(cv, nib, 2.4f, GOLD)
+                fill(mix(GOLD, BLACK, 0.55f)); cv.drawCircle(0f, l - 7.4f, 0.45f, paint)
+                fill(mix(GOLD, BLACK, 0.5f)); paint.strokeWidth = 0.25f; cv.drawLine(0f, l - 7f, 0f, l - 1.4f, paint)
+                val prof = profile(hw - 0.2f, 30f, 2f, l - 24, l - 10.5f, 2.3f)
+                fillPath(cv, prof, hw, lac); outline(cv, prof, 0x30)
+                cyl(cv, -hw + 0.1f, l - 25.4f, hw - 0.1f, l - 23.4f, GOLD, 0.4f, 0.75f)
+                cyl(cv, -hw - 0.3f, 0f, hw + 0.3f, 39.5f, lac, hw, 0.4f)
+                cyl(cv, -hw - 0.35f, 34f, hw + 0.35f, 37.6f, GOLD, 0.5f, 0.75f)
+                cyl(cv, hw - 1.1f, 3f, hw + 1.2f, 30f, GOLD, 1.1f, 0.75f)
+                fill(mix(GOLD, WHITE, 0.2f)); cv.drawCircle(hw + 0.05f, 29.2f, 1.4f, paint)
+                if (glitter) sparkle(cv, hw, 41f, l - 27)
             }
             Body.POP -> {
-                // Dopamine colour block: bright polka-dot barrel, contrasting cap, a sunny clip button.
+                // Dopamine colour block in one piece: contrasting cap, polka-dot barrel, white tip, sunny clip button.
                 val a = bright(ink); val b = contrast(ink)
-                cyl(cv, -hw, 30f, hw, l - 15, a, hw * 0.6f, 0.5f)
-                dots(cv, -hw + 0.9f, 31.5f, hw - 0.9f, l - 16.5f, 0xAAFFFFFF.toInt(), 3.2f, 0.8f)
-                cyl(cv, -hw - 0.4f, 0f, hw + 0.4f, 32f, b, hw, 0.5f)
-                cyl(cv, hw - 1.2f, 4f, hw + 2f, 26f, mix(b, WHITE, 0.35f), 1.6f, 0.6f)
-                fill(0xFFFFE066.toInt()); cv.drawCircle(hw + 0.4f, 6.5f, 2.1f, paint)
-                shaded(cv, taper(hw, l - 16, l - 1.4f, 1.0f), hw, 0xFFFBF7F0.toInt())
-                rrect(cv, -1f, l - 3.5f, 1f, l - 0.9f, 0.9f, ink)
-                if (glitter) sparkle(cv, hw, 32f, l - 17)
+                fill(ink); cv.drawCircle(0f, l - 2f, 1.1f, paint)
+                val prof = profile(hw, 0f, hw * 0.9f, l - 17, l - 2.2f, 1.2f)
+                fillPath(cv, prof, hw, a)
+                cv.save(); cv.clipPath(prof)
+                dots(cv, -hw, 34f, hw, l - 18, 0xAAFFFFFF.toInt(), 3.2f, 0.8f)
+                band(cv, hw, 0f, 32f, b)
+                band(cv, hw, l - 17, l, 0xFFFBF7F0.toInt())
+                if (glitter) sparkle(cv, hw, 34f, l - 19)
+                cv.restore(); outline(cv, prof, 0x30)
+                cyl(cv, hw - 1.3f, 4f, hw + 1.9f, 26f, mix(b, WHITE, 0.35f), 1.6f, 0.6f)
+                fill(0xFFFFE066.toInt()); cv.drawCircle(hw + 0.3f, 6.5f, 2.1f, paint)
             }
         }
     }
@@ -190,62 +221,59 @@ object ToolArt {
     private fun highlighter(cv: Canvas, ink: Int, body: Body) {
         val s = size(ToolType.HIGHLIGHTER); val hw = s.widthMm / 2; val l = s.lengthMm
         val soft = pastel(ink, 0xFFFFE9A0.toInt())
+        // The chisel sits behind the body and comes out of its tapered end.
+        val cw = hw * 0.42f
+        val nib = Path().apply {
+            moveTo(-cw, l - 9); lineTo(cw, l - 9); lineTo(cw, l - 3.4f); quadTo(cw, l - 2.6f, cw - 1.2f, l - 2.3f)
+            lineTo(-cw + 1.2f, l - 0.2f); quadTo(-cw, l, -cw, l - 1.2f); close()
+        }
+        shaded(cv, nib, cw, mix(ink, WHITE, 0.15f))
+        val prof = profile(hw, 0f, hw * 0.8f, l - 14, l - 7, hw * 0.5f)
+        val frosted = body == Body.SOFT
+        val (base, cap) = when (body) {
+            Body.SOFT -> mix(soft, WHITE, 0.6f) to soft
+            Body.ACADEMIA -> mix(ink, LACQUER, 0.8f) to mix(ink, LACQUER, 0.8f)
+            Body.POP -> contrast(ink) to bright(ink)
+        }
+        fillPath(cv, prof, hw, base, frosted)
+        cv.save(); cv.clipPath(prof)
+        band(cv, hw, 0f, 25f, cap, frosted)
+        fill(0x22000000); cv.drawRect(-hw, 25f, hw, 25.6f, paint)
         when (body) {
-            Body.SOFT -> {
-                frost(cv, -hw, 20f, hw, l - 10, mix(soft, WHITE, 0.6f), 3.5f)
-                rrect(cv, -hw, 44f, hw, 58f, 0f, withAlpha(ink, 0.5f))
-                frost(cv, -hw - 0.5f, 0f, hw + 0.5f, 25f, soft, hw * 0.8f)
-            }
+            Body.SOFT -> { fill(withAlpha(ink, 0.5f)); cv.drawRect(-hw, 44f, hw, 58f, paint) }
             Body.ACADEMIA -> {
-                val dark = mix(ink, LACQUER, 0.8f)
-                cyl(cv, -hw, 20f, hw, l - 10, dark, 3f, 0.35f)
-                cyl(cv, -hw, 46f, hw, 48f, GOLD, 0.4f, 0.75f)
-                rrect(cv, -hw + 1.5f, 50f, hw - 1.5f, 58f, 1f, withAlpha(ink, 0.9f))
-                cyl(cv, -hw - 0.5f, 0f, hw + 0.5f, 25f, dark, hw * 0.5f, 0.35f)
-                cyl(cv, -hw - 0.55f, 20f, hw + 0.55f, 23f, GOLD, 0.4f, 0.75f)
+                cyl(cv, -hw - 1, 22f, hw + 1, 25f, GOLD, 0f, 0.75f); cyl(cv, -hw - 1, 46f, hw + 1, 48f, GOLD, 0f, 0.75f)
+                fill(withAlpha(ink, 0.9f)); cv.drawRect(-hw, 50f, hw, 58f, paint)
             }
-            Body.POP -> {
-                val a = bright(ink); val b = contrast(ink)
-                cyl(cv, -hw, 20f, hw, l - 10, b, 4f, 0.5f)
-                stripes(cv, -hw, 20f, hw, l - 10, 4f, intArrayOf(withAlpha(WHITE, 0.55f), 0), 2f, 40f)
-                cyl(cv, -hw - 0.5f, 0f, hw + 0.5f, 25f, a, hw * 0.8f, 0.5f)
-            }
+            Body.POP -> { var y = 28f; fill(withAlpha(WHITE, 0.5f)); while (y < l - 16) { cv.drawRect(-hw, y, hw, y + 1.6f, paint); y += 3.6f } }
         }
-        cyl(cv, -hw * 0.7f, l - 12, hw * 0.7f, l - 7, if (body == Body.SOFT) mix(soft, BLACK, 0.1f) else mix(ink, BLACK, 0.2f), 1.4f, 0.3f)
-        // A chisel with well-rounded corners.
-        val cw = hw * 0.45f; val c = mix(ink, WHITE, 0.15f)
-        val k = 1.4f
-        val p = Path().apply {
-            moveTo(-cw, l - 7.5f); lineTo(cw, l - 7.5f); lineTo(cw, l - 3.2f - k)
-            quadTo(cw, l - 3.2f, cw - k, l - 2.9f); lineTo(-cw + k, l - 0.3f); quadTo(-cw, l, -cw, l - k); close()
-        }
-        gradient(-cw, cw, intArrayOf(mix(c, BLACK, 0.12f), mix(c, WHITE, 0.25f), c), null)
-        cv.drawPath(p, paint)
+        band(cv, hw, l - 14, l, if (frosted) mix(soft, BLACK, 0.08f) else mix(ink, BLACK, 0.15f), frosted)
+        cv.restore(); outline(cv, prof, 0x30)
     }
 
     private fun wax(cv: Canvas, ink: Int, body: Body) {
         val s = size(ToolType.WAX); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm
-        val tip = Path().apply { moveTo(-hw, l - 10); cubicTo(-hw, l - 4, -hw * 0.5f, l, 0f, l); cubicTo(hw * 0.6f, l, hw, l - 3.5f, hw, l - 10); close() }
-        if (body == Body.ACADEMIA) {
-            // Wax in a turned wooden holder with a brass collar.
-            shaded(cv, tip, hw, ink); cyl(cv, -hw, l - 22, hw, l - 9, ink, 1f, 0.35f)
-            cyl(cv, -hw - 0.6f, 0f, hw + 0.6f, l - 20, 0xFF7A4E2C.toInt(), hw, 0.3f)
-            cyl(cv, -hw - 0.7f, l - 23, hw + 0.7f, l - 19.5f, GOLD, 0.6f, 0.75f)
-            return
+        // One crayon, its tip worn round; wrappers and holders are painted on it.
+        val prof = profile(hw, 0f, hw * 0.9f, l - 10, l, hw * 0.55f)
+        fillPath(cv, prof, hw, ink)
+        cv.save(); cv.clipPath(prof)
+        when (body) {
+            Body.SOFT -> {
+                val kraft = 0xFFE4CFAE.toInt(); val top = 13f; val bot = l - 26; val n = 5; val seg = (w + 0.4f) / n
+                val wrap = Path(); wrap.moveTo(-hw - 0.2f, top)
+                for (i in 0 until n) wrap.quadTo(-hw - 0.2f + seg * (i + 0.5f), top - 1.4f, -hw - 0.2f + seg * (i + 1), top)
+                wrap.lineTo(hw + 0.2f, bot)
+                for (i in 0 until n) wrap.quadTo(hw + 0.2f - seg * (i + 0.5f), bot + 1.4f, hw + 0.2f - seg * (i + 1), bot)
+                wrap.close(); shaded(cv, wrap, hw, kraft)
+                fill(withAlpha(ink, 0.8f)); cv.drawRect(-hw, top + 5, hw, top + 6.4f, paint); cv.drawRect(-hw, bot - 6.4f, hw, bot - 5, paint)
+            }
+            Body.ACADEMIA -> { band(cv, hw, 0f, l - 20, 0xFF7A4E2C.toInt()); cyl(cv, -hw - 1, l - 23, hw + 1, l - 19.5f, GOLD, 0f, 0.75f) }
+            Body.POP -> {
+                val cols = intArrayOf(contrast(ink), WHITE, 0xFFFFD84D.toInt()); var y = 10f; var i = 0
+                while (y < l - 24) { fill(withAlpha(cols[i % 3], 0.9f)); cv.drawRect(-hw, y, hw, y + 1.8f, paint); y += 3.6f; i++ }
+            }
         }
-        cyl(cv, -hw, 0f, hw, l - 8, ink, hw, 0.35f); shaded(cv, tip, hw, mix(ink, WHITE, 0.06f))
-        if (body == Body.SOFT) {
-            // A kraft paper wrapper with pinked edges and two stripes.
-            val kraft = 0xFFE4CFAE.toInt(); val top = 13f; val bot = l - 26; val n = 5; val seg = (w + 0.4f) / n
-            val wrap = Path(); wrap.moveTo(-hw - 0.2f, top)
-            for (i in 0 until n) wrap.quadTo(-hw - 0.2f + seg * (i + 0.5f), top - 1.4f, -hw - 0.2f + seg * (i + 1), top)
-            wrap.lineTo(hw + 0.2f, bot)
-            for (i in 0 until n) wrap.quadTo(hw + 0.2f - seg * (i + 0.5f), bot + 1.4f, hw + 0.2f - seg * (i + 1), bot)
-            wrap.close(); shaded(cv, wrap, hw, kraft)
-            fill(withAlpha(ink, 0.8f)); cv.drawRect(-hw, top + 5, hw, top + 6.4f, paint); cv.drawRect(-hw, bot - 6.4f, hw, bot - 5, paint)
-        } else {
-            stripes(cv, -hw, 10f, hw, l - 24, 0f, intArrayOf(withAlpha(contrast(ink), 0.9f), withAlpha(WHITE, 0.9f), withAlpha(0xFFFFD84D.toInt(), 0.9f), 0), 1.8f, -25f)
-        }
+        cv.restore(); outline(cv, prof, 0x30)
     }
 
     private fun eraser(cv: Canvas) {
@@ -258,6 +286,37 @@ object ToolArt {
     }
 
     // ---- drawing helpers ----
+
+    /**
+     * One continuous outline for a tool body: a rounded top, a straight barrel to [bodyEnd],
+     * then a smooth taper to a round nub of radius [tipR] at [tipY]. Never a point.
+     */
+    private fun profile(hw: Float, top: Float, shoulder: Float, bodyEnd: Float, tipY: Float, tipR: Float): Path {
+        val h = tipY - bodyEnd
+        return Path().apply {
+            moveTo(-hw, top + shoulder); quadTo(-hw, top, 0f, top); quadTo(hw, top, hw, top + shoulder)
+            lineTo(hw, bodyEnd)
+            cubicTo(hw, bodyEnd + h * 0.55f, tipR * 1.9f, tipY - tipR * 1.4f, tipR, tipY - tipR * 0.6f)
+            quadTo(0f, tipY + tipR * 0.25f, -tipR, tipY - tipR * 0.6f)
+            cubicTo(-tipR * 1.9f, tipY - tipR * 1.4f, -hw, bodyEnd + h * 0.55f, -hw, bodyEnd)
+            close()
+        }
+    }
+
+    /** Fills [path] as round plastic or lacquer lit from the left ([frosted] for pale frosted plastic). */
+    private fun fillPath(cv: Canvas, path: Path, hw: Float, c: Int, frosted: Boolean = false) {
+        if (frosted) gradient(-hw, hw, intArrayOf(mix(c, BLACK, 0.12f), mix(c, WHITE, 0.5f), mix(c, WHITE, 0.3f), c, mix(c, BLACK, 0.14f)), floatArrayOf(0f, 0.24f, 0.42f, 0.72f, 1f))
+        else gradient(-hw, hw, intArrayOf(mix(c, BLACK, 0.3f), mix(c, WHITE, 0.27f), mix(c, WHITE, 0.45f), c, mix(c, BLACK, 0.12f), mix(c, BLACK, 0.34f)), floatArrayOf(0f, 0.2f, 0.32f, 0.55f, 0.82f, 1f))
+        cv.drawPath(path, paint)
+    }
+
+    /** A painted band from [t] to [b], inside the current clip (the body's outline). */
+    private fun band(cv: Canvas, hw: Float, t: Float, b: Float, c: Int, frosted: Boolean = false) {
+        val p = Path(); p.addRect(-hw - 1, t, hw + 1, b, Path.Direction.CW); fillPath(cv, p, hw, c, frosted)
+    }
+
+    private fun outline(cv: Canvas, path: Path, a: Int) { edgePaint.color = a shl 24; cv.drawPath(path, edgePaint) }
+
 
     private fun fill(c: Int) { paint.reset(); paint.isAntiAlias = true; paint.color = c }
 
@@ -288,13 +347,10 @@ object ToolArt {
         r.set(l, t, rt, b); cv.drawRoundRect(r, rad, rad, paint); edge(cv, 0x1C, rad)
     }
 
-    /**
-     * Fills [path] lit from the left. No stroked outline: stroking curved paths took the CI
-     * emulator's software GPU down (bisected 2026-12-18), so curved parts rely on shading alone.
-     */
+    /** Fills [path] lit from the left, with a faint outline (software canvas only, see [draw]). */
     private fun shaded(cv: Canvas, path: Path, hw: Float, c: Int) {
         gradient(-hw, hw, intArrayOf(mix(c, BLACK, 0.22f), mix(c, WHITE, 0.32f), c, mix(c, BLACK, 0.2f)), floatArrayOf(0f, 0.3f, 0.62f, 1f))
-        cv.drawPath(path, paint)
+        cv.drawPath(path, paint); edgePaint.color = 0x22000000; cv.drawPath(path, edgePaint)
     }
 
     /** A cone that bends in gently and ends in a round nub of radius [tipR]: never a point. */
