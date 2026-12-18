@@ -176,21 +176,14 @@ class OpenBagView(
         canvas.restore()
     }
 
-    private val bookPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bookRects = ArrayList<Pair<RectF, app.gumpaper.core.model.Book>>()
 
     /** Bound Bibles stand on the book divider, covers facing out; the one open in study sits a little raised. */
     private fun drawBooks(canvas: Canvas) {
         bibles().forEachIndexed { i, b ->
-            val x = 18f + i * 46f; val y = if (b.open) 16f else 22f
-            r.set(x + 1.2f, y + 1.6f, x + 38f + 1.2f, y + 110f + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, Paint().apply { color = 0x40000000 })
-            bookPaint.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
-            r.set(x + 2f, y + 2f, x + 39.5f, y + 108f); canvas.drawRect(r, bookPaint)
-            bookPaint.color = b.coverArgb
-            r.set(x, y, x + 37f, y + 110f); canvas.drawRoundRect(r, 2.5f, 2.5f, bookPaint)
-            bookPaint.color = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
-            r.set(x, y, x + 5f, y + 110f); canvas.drawRoundRect(r, 2.5f, 2.5f, bookPaint)
-            bookRects += RectF(fx + x * k, fy + y * k, fx + (x + 38f) * k, fy + (y + 110f) * k) to b.book
+            val at = BookArt.spot(i, b.open)
+            BookArt.draw(canvas, b, at.left, at.top)
+            bookRects += RectF(fx + at.left * k, fy + at.top * k, fx + at.right * k, fy + at.bottom * k) to b.book
         }
     }
 

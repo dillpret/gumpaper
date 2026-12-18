@@ -86,6 +86,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun openWorkshop(): app.gumpaper.app.bag.WorkshopView = workshop ?: app.gumpaper.app.bag.WorkshopView(
         context, bagTools, graph.meshes, { graph.reader.style(it) }, { closeWorkshop() },
         onNewBible = { closeWorkshop(); onNewBible?.invoke() },
+        desk = desk,
     ).also { w ->
         workshop = w
         // Above every study control (they are elevated too).
@@ -296,6 +297,28 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** The bag's bound Bibles with their cover looks, for the book divider (BAG-02). */
+    private fun cover(b: Book): app.gumpaper.app.bag.BookCover {
+        val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
+        return app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id)
+    }
+
+    /** The bag's Bibles for the bag views (BIBLE-08 to BIBLE-10), saved on the save thread. */
+    val desk = object : app.gumpaper.app.bag.BibleDesk {
+        override fun covers() = BibleShelf.bibles(graph.reader, bible.bag).map(::cover)
+        override fun defaultId() = BibleShelf.defaultBible(graph.reader, bible.bag)?.id
+        override fun setDefault(book: Id) { graph.onSaveThread { BibleShelf.setDefaultBible(it, bible.bag, book) } }
+        override fun canTrash(book: Book) = BibleShelf.canTrash(graph.reader, book)
+        override fun trash(book: Book, newDefault: Id?) {
+            if (!graph.onSaveThread { BibleShelf.trash(it, book, newDefault, System.currentTimeMillis()) }) return
+            workshop?.invalidateBooks()
+            // NAV-10: deleting the open Bible lands on the default one, read-first, never on nothing.
+            if (book.id == bible.id) BibleShelf.defaultBible(graph.reader, bible.bag)?.let { next -> post { closeWorkshop(); onOpenBible?.invoke(next) } }
+        }
+        override fun trashed() = BibleShelf.trashed(graph.reader, bible.bag).map(::cover)
+        override fun restore(book: Id) { graph.onSaveThread { BibleShelf.restore(it, book) }; workshop?.invalidateBooks() }
+        override fun dispose(book: Book) { graph.onSaveThread { BibleShelf.dispose(it, book) } }
+    }
+
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
         val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
         app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id)

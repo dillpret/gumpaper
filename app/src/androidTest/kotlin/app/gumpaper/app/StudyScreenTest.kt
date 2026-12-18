@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10
+// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -281,6 +281,36 @@ class StudyScreenTest {
             shot("10b-bag-books")
             on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bibleCovers().first { !it.open }.book) }
             assertTrue(on(s) { a -> a.study!!.bible.id != newBible })
+
+            // WU-18: Bibles on the workshop's book divider. Deleting the default asks for the next
+            // default and warns about disposal (BIBLE-09, BIBLE-10); the open Bible moves on (NAV-10).
+            on(s) { a -> val st = a.study!!; st.closeBag(); val w = st.openWorkshop(); w.showDivider(st.workshopContents().liveDividers.first().id) }
+            shot("11-workshop-bibles")
+            val first = on(s) { a -> a.study!!.bible }
+            assertEquals(first.id, on(s) { a -> a.study!!.desk.defaultId() })
+            val ask = on(s) { a -> a.study!!.workshop!!.confirmTrashBible(first)!! }
+            Thread.sleep(600)
+            shot("11b-delete-default")
+            on(s) { _ -> ask.dismiss() }
+            on(s) { a -> a.study!!.desk.trash(first, newBible) }
+            waitFor("lands on the remaining Bible") { on(s) { a -> a.study?.bible?.id == newBible } }
+            assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
+            assertEquals(1, on(s) { a -> a.study!!.bibleCovers().size })
+            // BIBLE-08: the last Bible can't be deleted, and says why.
+            val last = on(s) { a -> a.study!!.bible }
+            assertTrue(on(s) { a -> !a.study!!.desk.canTrash(last) })
+            on(s) { a -> a.study!!.openWorkshop().openWastebasket() }
+            assertEquals(1, on(s) { a -> a.study!!.workshop!!.wastebasket!!.bibles.size })
+            shot("11c-wastebasket-bible")
+            on(s) { a -> a.study!!.workshop!!.closeWastebasket() }
+            val only = on(s) { a -> a.study!!.workshop!!.confirmTrashBible(last)!! }
+            Thread.sleep(600)
+            shot("11d-only-bible")
+            on(s) { _ -> only.dismiss() }
+            // Restoring brings it back as a Bible, but not as the default (BIBLE-10).
+            on(s) { a -> a.study!!.desk.restore(first.id) }
+            assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
+            assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
         }
     }
 

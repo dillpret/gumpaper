@@ -112,6 +112,45 @@ object BibleShelf {
 
     fun setDefaultBible(store: Store, bag: Id, book: Id) = store.setMeta("bible.default.$bag", book.toString())
 
+    /** BIBLE-08: a Bible may go to the wastebasket only while another bound one stays in its bag. */
+    fun canTrash(store: Store, book: Book): Boolean = bibles(store, book.bag).any { it.id != book.id }
+
+    /**
+     * Moves a Bible to the wastebasket as one unit, margin and ink included (BIBLE-09). Deleting the
+     * default makes [newDefault] (or the oldest remaining Bible) the default (BIBLE-10). Its place
+     * history goes with it (NAV-08). Returns false if it is the last Bible.
+     */
+    fun trash(store: Store, book: Book, newDefault: Id?, now: Long): Boolean {
+        if (!canTrash(store, book)) return false
+        val wasDefault = defaultBible(store, book.bag)?.id == book.id
+        store.db.transaction {
+            store.setBookTrashed(book.id, now)
+            if (wasDefault) {
+                val next = bibles(store, book.bag).firstOrNull { it.id == newDefault } ?: bibles(store, book.bag).first()
+                setDefaultBible(store, book.bag, next.id)
+            }
+            store.setMeta("study.nav.${book.id}", "")
+            if (store.meta(LAST_KEY) == book.id.toString()) store.setMeta(LAST_KEY, "")
+        }
+        return true
+    }
+
+    /** Bibles of [bag] in the wastebasket, most recently deleted first. */
+    fun trashed(store: Store, bag: Id): List<Book> = store.books(bag)
+        .filter { it.kind == BookKind.BIBLE && it.trashedAt != null }.sortedByDescending { it.trashedAt }
+
+    /** Takes a Bible back out of the wastebasket. It does not become the default again (BIBLE-10). */
+    fun restore(store: Store, book: Id) = store.setBookTrashed(book, null)
+
+    /** Throws a Bible away for good: only from the wastebasket, after the stronger warning (BIBLE-09). */
+    fun dispose(store: Store, book: Book) {
+        require(book.trashedAt != null) { "only a Bible in the wastebasket can be thrown away" }
+        store.disposeBook(book.id)
+    }
+
+    /** Meta key of the Bible last open in study. */
+    const val LAST_KEY = "study.last.bible"
+
     /** The scrolls of a bound Bible in canonical order, with Bible book names. */
     fun scrolls(store: Store, book: Book): List<Scroll> {
         val names = book.textSource?.let { BibleImport.books(store, it).toMap() } ?: emptyMap()

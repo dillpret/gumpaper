@@ -44,6 +44,33 @@ class Store(val db: Db) {
         "SELECT id, bag_id, kind, text_source_id, created_at, trashed_at FROM book WHERE bag_id = ? ORDER BY id", bag.toBytes(),
     ) { Book(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<BookKind>(it.string(2)), it.bytesOrNull(3)?.let(Id::fromBytes), it.long(4), it.longOrNull(5)) }
 
+    fun setBookTrashed(book: Id, at: Long?) = db.exec("UPDATE book SET trashed_at = ? WHERE id = ?", at, book.toBytes())
+
+    /**
+     * Permanently removes a book with everything bound into it (BIBLE-09 disposal): its surfaces,
+     * layouts, notes, the ink on them, marks left with no ink, its binding and its undo history.
+     */
+    fun disposeBook(book: Id) = db.transaction {
+        val b = book.toBytes()
+        val seqs = "SELECT seq FROM surface WHERE book_id = ?"
+        val portions = "SELECT seq FROM ink_portion WHERE surface_seq IN ($seqs)"
+        val marks = db.query(
+            "SELECT DISTINCT mark_id FROM ink_portion WHERE surface_seq IN ($seqs) UNION SELECT id FROM mark WHERE annotation_id IN (SELECT id FROM annotation WHERE book_id = ?)", b, b,
+        ) { it.bytes(0) }
+        db.exec("DELETE FROM ink_portion_band WHERE seq IN ($portions)", b)
+        db.exec("DELETE FROM ink_portion_box WHERE seq IN ($portions)", b)
+        db.exec("DELETE FROM ink_portion WHERE surface_seq IN ($seqs)", b)
+        db.exec("UPDATE mark SET annotation_id = NULL WHERE annotation_id IN (SELECT id FROM annotation WHERE book_id = ?)", b)
+        // Ink is per surface, so a mark that also reached another book keeps its other portions.
+        marks.forEach { db.exec("DELETE FROM mark WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ink_portion WHERE mark_id = ?)", it, it) }
+        db.exec("DELETE FROM annotation WHERE book_id = ?", b)
+        db.exec("DELETE FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
+        db.exec("DELETE FROM surface WHERE book_id = ?", b)
+        db.exec("DELETE FROM binding WHERE book_id = ?", b)
+        db.exec("DELETE FROM history WHERE workspace_id = ?", b)
+        db.exec("DELETE FROM book WHERE id = ?", b)
+    }
+
     // The bag's contents (WU-11)
 
     fun insertStationery(s: Stationery, place: Place) = db.transaction {
