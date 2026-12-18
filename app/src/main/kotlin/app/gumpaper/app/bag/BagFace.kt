@@ -35,18 +35,32 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
     private val r = RectF()
 
+    /** A tab being dragged sideways: its divider and where it is now, drawn there until it lands. */
+    var tabOverride: Pair<Id, Float>? = null
+    /** A tab something is being dragged onto: drawn lifted and ringed so the drop target is clear. */
+    var hoverTab: Id? = null
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; color = 0xFFFFF3D6.toInt() }
+
+    private fun tx(d: Divider): Float = tabOverride?.takeIf { it.first == d.id }?.second ?: d.tabX
+
     fun draw(canvas: Canvas, contents: BagContents, divider: Id?, skip: Id? = null, addTab: Boolean = false, open: Id? = null) {
         labelOf = contents::label
         val dividers = contents.liveDividers
         val cur = dividers.firstOrNull { it.id == divider }
         // Tabs: the others behind, the current one joined to its face (BAG-03).
-        for (d in dividers) if (d.id != divider) tab(canvas, d.tabX, d.argb, d.icon, false, contents.label(d.id))
+        for (d in dividers) if (d.id != divider) {
+            val lift = if (d.id == hoverTab) 3f else 0f
+            canvas.save(); canvas.translate(0f, -lift)
+            tab(canvas, tx(d), d.argb, d.icon, false, contents.label(d.id))
+            if (lift > 0f) { val x = (FACE_W - TAB_W).toFloat() * tx(d); r.set(x - 1f, -TAB_H.toFloat() - 1f, x + TAB_W.toFloat() + 1f, 3f); canvas.drawRoundRect(r, 4f, 4f, ring) }
+            canvas.restore()
+        }
         if (addTab) tab(canvas, ADD_TAB_X, 0xFF9C8A70.toInt(), "+", false, LabelInk.EMPTY)
         r.set(1.2f, 1.6f, FACE_W.toFloat() + 1.2f, FACE_H.toFloat() + 1.6f); canvas.drawRoundRect(r, 6f, 6f, shadow)
         bagPaint.color = cur?.argb ?: 0xFF7A5C3E.toInt()
         r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
         r.inset(3f, 3f); canvas.drawRoundRect(r, 4f, 4f, stitch)
-        if (cur != null) tab(canvas, cur.tabX, cur.argb, cur.icon, true, contents.label(cur.id))
+        if (cur != null) tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id))
         if (divider == null) return
         // Closed containers sit on the backing under loose tools; the open one lies over everything.
         val holders = contents.containersOn(divider)

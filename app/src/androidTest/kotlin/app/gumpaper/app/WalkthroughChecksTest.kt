@@ -241,7 +241,22 @@ class WalkthroughChecksTest {
             on(s) { _ -> bag.restyleDivider(w.divider!!, tabX = 0.3f) }
             assertTrue("still in the workshop", on(s) { _ -> st2.workshop === w && w.isAttachedToWindow })
             assertEquals("UX-09: every workshop control is big enough", emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
-            on(s) { _ -> bag.undo(); bag.undo(); st2.closeWorkshop() }
+            // BAG-03 (owner, 2026-12-18): a tab slides by holding and dragging it, in one undo step.
+            val tw = (app.gumpaper.app.bag.BagFace.FACE_W - app.gumpaper.app.bag.BagFace.TAB_W).toFloat()
+            val tabMid = floatArrayOf(tw * 0.3f + app.gumpaper.app.bag.BagFace.TAB_W.toFloat() / 2, -app.gumpaper.app.bag.BagFace.TAB_H.toFloat() / 2)
+            on(s) { _ -> w.dragOnTable(tabMid, floatArrayOf(tabMid[0] + tw * 0.25f, tabMid[1])) }
+            val slid = on(s) { _ -> bag.contents.divider(w.divider!!)!!.tabX }
+            assertTrue("tab slid right by dragging (tabX=$slid)", slid > 0.45f)
+            // BAG-03: dragging a tool up onto another divider's tab moves it to that divider.
+            val other = on(s) { _ -> bag.contents.liveDividers.firstOrNull { it.id != w.divider && it.icon != "book" && kotlin.math.abs(it.tabX - slid) * tw > app.gumpaper.app.bag.BagFace.TAB_W } }
+            if (other != null) {
+                val tool = on(s) { _ -> bag.contents.itemsOn(w.divider!!).first { it.stationery.tool != app.gumpaper.core.model.ToolType.ERASER } }
+                val otherMid = floatArrayOf(tw * other.tabX + app.gumpaper.app.bag.BagFace.TAB_W.toFloat() / 2, -app.gumpaper.app.bag.BagFace.TAB_H.toFloat() / 2)
+                on(s) { _ -> w.dragOnTable(floatArrayOf(tool.place.xMm.toFloat(), tool.place.yMm.toFloat() + 12f), otherMid) }
+                assertEquals("tool moved to the other divider", other.id, on(s) { _ -> bag.contents.item(tool.stationery.id)!!.place.divider })
+                on(s) { _ -> bag.undo() }
+            }
+            on(s) { _ -> bag.undo(); bag.undo(); bag.undo(); st2.closeWorkshop() }
         }
     }
 }

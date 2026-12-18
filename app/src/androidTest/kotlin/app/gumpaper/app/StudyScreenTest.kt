@@ -270,6 +270,10 @@ class StudyScreenTest {
             val pensBefore = penCount()
             shot("03i-workshop")
             val w = on(s) { a -> a.study!!.workshop!! }
+            on(s) { _ -> w.openDividerStyle() }
+            Thread.sleep(500)
+            shot("03i2-divider-style-card")
+            on(s) { _ -> w.stylePicker?.dismiss() }
             val made = on(s) { _ -> w.makeTool(app.gumpaper.core.model.ToolType.PEN)!! }
             on(s) { _ -> val st = graph.reader.style(w.workshop.contents.item(made)!!.stationery.style!!)!!; w.bench!!.commit(st.copy(argb = 0xFF2F6B4F.toInt(), sizeMm = 1.4f)) }
             assertEquals(pensBefore + 1, penCount())

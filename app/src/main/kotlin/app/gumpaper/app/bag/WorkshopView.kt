@@ -115,6 +115,27 @@ class WorkshopView(
             onCrashLogs = { settings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) }))
     }
 
+    /** A finger drag across the worktable between two face points (millimetres), for checks. */
+    internal fun dragOnTable(fromMm: FloatArray, toMm: FloatArray) {
+        val a = table.toView(fromMm[0], fromMm[1]); val b = table.toView(toMm[0], toMm[1])
+        val t = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, x: Float, y: Float, dt: Long) = MotionEvent.obtain(t, t + dt, action, x, y, 0).also { table.dispatchTouchEvent(it); it.recycle() }
+        send(MotionEvent.ACTION_DOWN, a[0], a[1], 0)
+        for (i in 1..12) send(MotionEvent.ACTION_MOVE, a[0] + (b[0] - a[0]) * i / 12f, a[1] + (b[1] - a[1]) * i / 12f, i * 16L)
+        send(MotionEvent.ACTION_UP, b[0], b[1], 220)
+    }
+
+    /** Opens the current divider's colour and tab-picture card (as its menu does). */
+    internal fun openDividerStyle() {
+        val d = divider?.let(contents::divider) ?: return
+        val p = table.toView((FACE_W - BagFace.TAB_W).toFloat() * d.tabX, 0f)
+        table.pickStyle(p[0], p[1], DIVIDER_COLOURS, d.argb, if (d.icon == "book") null else TabIcons.CHOICES, d.icon,
+            onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
+    }
+
+    /** The open colour/picture picker card, if any. */
+    internal var stylePicker: android.widget.PopupWindow? = null
+
     /** The open satchel picker, if any (BAG-17). */
     internal var satchelPicker: android.widget.PopupWindow? = null
         private set
@@ -130,7 +151,7 @@ class WorkshopView(
         satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook) { openLabelPad(workshop.bag, satchelLook().argb) }
     }
 
-    fun release() { workshop.removeListener(listener); settings?.dismiss(); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
+    fun release() { workshop.removeListener(listener); settings?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
     /** The open label writing pad (TOOL-05, BAG-02, BAG-17), if any. */
     var labelPad: LabelPad? = null
@@ -256,6 +277,8 @@ class WorkshopView(
         private var dragDx = 0f; private var dragDy = 0f; private var dragX = 0f; private var dragY = 0f
         private var downX = 0f; private var downY = 0f; private var moved = false
         private var overBin = false
+        /** A divider tab held to slide it along the top edge (owner, 2026-12-18: hold and drag). */
+        private var tabDrag: app.gumpaper.core.model.Divider? = null
         private val books = ArrayList<Pair<RectF, BookCover>>()
         private val stripBand = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5C3D25.toInt() }
         private val stripEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x88F3E3C8.toInt(); strokeWidth = 1.2f; pathEffect = android.graphics.DashPathEffect(floatArrayOf(3f, 2.5f), 0f) }
@@ -375,12 +398,26 @@ class WorkshopView(
                         else -> face.itemAt(contents, divider, mx, my)?.let { dragging = it.stationery.id; dragDx = mx - it.place.xMm.toFloat(); dragDy = my - it.place.yMm.toFloat() }
                             ?: face.containerAt(contents, divider, openContainer, mx, my)?.let { val b = face.bounds(contents, it, false); dragging = it.container.id; dragDx = mx - b.left; dragDy = my - b.top }
                     }
+                    tabDrag = if (dragging == null) tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider else null
                 }
                 MotionEvent.ACTION_MOVE -> if (dragging != null) {
                     if (abs(e.x - downX) + abs(e.y - downY) > 12) moved = true
-                    dragX = e.x; dragY = e.y; overBin = moved && bin.contains(e.x, e.y); invalidate()
+                    dragX = e.x; dragY = e.y; overBin = moved && bin.contains(e.x, e.y)
+                    // Dragging a tool or pouch up onto another divider's tab moves it to that divider.
+                    face.hoverTab = if (moved) (tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider)?.id?.takeIf { it != divider } else null
+                    invalidate()
+                } else tabDrag?.let { t ->
+                    if (abs(e.x - downX) > 12) moved = true
+                    if (moved) { face.tabOverride = t.id to (t.tabX + (e.x - downX) / k / (FACE_W - BagFace.TAB_W).toFloat()).coerceIn(0f, 0.86f); invalidate() }
                 }
                 MotionEvent.ACTION_UP -> {
+                    val slid = tabDrag; tabDrag = null
+                    val slidTo = face.tabOverride
+                    if (slid != null && moved && slidTo != null) {
+                        workshop.restyleDivider(slid.id, tabX = slidTo.second)
+                        face.tabOverride = null; invalidate(); return true
+                    }
+                    face.tabOverride = null
                     val id = dragging; dragging = null
                     if (id != null && moved) drop(id, e.x, e.y, mx, my)
                     else if (id != null && contents.container(id) != null) {
@@ -394,14 +431,17 @@ class WorkshopView(
                         is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
                         else -> openContainer = null
                     }
-                    overBin = false; invalidate()
+                    overBin = false; face.hoverTab = null; invalidate()
                 }
-                MotionEvent.ACTION_CANCEL -> { dragging = null; overBin = false; invalidate() }
+                MotionEvent.ACTION_CANCEL -> { dragging = null; tabDrag = null; face.tabOverride = null; face.hoverTab = null; overBin = false; invalidate() }
             }
             return true
         }
 
         fun moveQuickStrip() { onQuickEdge(!quickTop()); invalidate() }
+
+        /** A face point in this view's pixels. */
+        fun toView(mx: Float, my: Float): FloatArray { layoutFace(); return floatArrayOf(fx + mx * k, fy + my * k) }
 
         private fun drop(id: Id, x: Float, y: Float, mx: Float, my: Float) {
             val holder = contents.container(id)
@@ -412,6 +452,14 @@ class WorkshopView(
                     if (n == 0) workshop.trashContainer(id)
                     else AlertDialog.Builder(context).setMessage("Move this ${holder.container.kind.label()} and the $n things in it to the wastebasket?")
                         .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
+                }
+                return
+            }
+            face.hoverTab?.let { to ->
+                if (holder != null) workshop.move(id, holder.place.copy(divider = to))
+                else contents.item(id)?.let { item ->
+                    if (item.place.container != null) workshop.takeOut(id, Place(to, FACE_W / 2, 30.0))
+                    else workshop.move(id, item.place.copy(divider = to))
                 }
                 return
             }
@@ -431,18 +479,26 @@ class WorkshopView(
             else workshop.move(id, item.place.copy(xMm = px, yMm = py))
         }
 
+        fun pickStyle(x: Float, y: Float, colours: List<Int>, current: Int, icons: List<String>? = null, icon: String? = null,
+                              onIcon: ((String) -> Unit)? = null, onColour: (Int) -> Unit) {
+            stylePicker?.dismiss()
+            val at = IntArray(2).also(this::getLocationOnScreen)
+            stylePicker = StylePicker.show(this, at[0] + x - Ui.dp(context, 40f), at[1] + y + Ui.dp(context, 12f),
+                StylePicker(context, colours, current, icons, icon, onColour = { c -> onColour(c); invalidate() }, onIcon = onIcon?.let { f -> { i: String -> f(i); invalidate() } }))
+        }
+
         private fun containerMenu(id: Id, x: Float, y: Float) {
             val h = contents.container(id) ?: return
             val a = anchor(x, y)
             val colours = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_COLOURS else POUCH_COLOURS
             PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Close"); menu.add(0, 2, 1, "Next colour")
+                menu.add(0, 1, 0, "Close"); menu.add(0, 2, 1, "Colour")
                 if (h.container.kind == ContainerKind.POUCH) menu.add(0, 3, 2, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh")
                 menu.add(0, 4, 3, "Delete")
                 setOnMenuItemClickListener { m ->
                     when (m.itemId) {
                         1 -> openContainer = null
-                        2 -> workshop.restyleContainer(id, h.container.material, colours[(colours.indexOf(h.container.argb) + 1).mod(colours.size)])
+                        2 -> pickStyle(x, y, colours, h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } }
                         3 -> workshop.restyleContainer(id, if (h.container.material == "mesh") "canvas" else "mesh", h.container.argb)
                         4 -> {
                             val n = contents.itemsIn(id).size
@@ -485,7 +541,7 @@ class WorkshopView(
             PopupMenu(context, a).apply {
                 menu.add(0, 1, 0, if (isDefault) "Default Bible" else "Make default Bible").isEnabled = !isDefault
                 // CREATE-07: covers stay decoratable after binding.
-                menu.add(0, 3, 1, "Next cover colour")
+                menu.add(0, 3, 1, "Cover colour")
                 menu.add(0, 2, 2, "Delete Bible")
                 // WU-20: a separate Bible full of test notes for the field trial (PERF-11).
                 menu.add(0, 4, 3, "Make a test copy with heavy data")
@@ -493,7 +549,7 @@ class WorkshopView(
                     4 -> confirmTestBible(b.book)
                     1 -> { desk.setDefault(b.book.id); invalidate() }
                     2 -> confirmTrashBible(b.book)
-                    3 -> { nextCover(b); invalidate() }
+                    3 -> pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) }
                 }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
@@ -503,14 +559,13 @@ class WorkshopView(
         private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Next colour"); if (d.icon != "book") menu.add(0, 5, 0, "Next icon"); menu.add(0, 6, 0, "Write a label"); menu.add(0, 2, 1, "Slide tab left"); menu.add(0, 3, 2, "Slide tab right"); menu.add(0, 4, 3, "Delete divider")
+                // Tabs slide by holding and dragging them; colour and picture come from a picker card.
+                menu.add(0, 1, 0, if (d.icon == "book") "Colour" else "Colour and tab picture"); menu.add(0, 6, 1, "Write a label"); menu.add(0, 4, 2, "Delete divider")
                 setOnMenuItemClickListener { m ->
                     when (m.itemId) {
-                        1 -> workshop.restyleDivider(d.id, argb = DIVIDER_COLOURS[(DIVIDER_COLOURS.indexOf(d.argb) + 1).mod(DIVIDER_COLOURS.size)])
-                        5 -> workshop.restyleDivider(d.id, icon = TabIcons.next(d.icon))
+                        1 -> pickStyle(x, y, DIVIDER_COLOURS, d.argb, if (d.icon == "book") null else TabIcons.CHOICES, d.icon,
+                            onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
                         6 -> openLabelPad(d.id, d.argb)
-                        2 -> workshop.restyleDivider(d.id, tabX = d.tabX - 0.08f)
-                        3 -> workshop.restyleDivider(d.id, tabX = d.tabX + 0.08f)
                         4 -> {
                             val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
                             // BAG-03: deleting a divider with contents asks first.
