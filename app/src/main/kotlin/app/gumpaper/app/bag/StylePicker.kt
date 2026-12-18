@@ -47,7 +47,7 @@ class StylePicker(
             colourViews += c to dot
             grid.addView(dot, GridLayout.LayoutParams().apply { width = s; height = s })
         }
-        addView(grid)
+        addView(grid, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         if (icons != null && onIcon != null) {
             addView(caption("Tab picture"), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
             val ig = GridLayout(context).apply { columnCount = 5 }
@@ -59,7 +59,7 @@ class StylePicker(
                 iconViews += chip
                 ig.addView(chip, GridLayout.LayoutParams().apply { width = Ui.dp(context, 56f).toInt(); height = Ui.dp(context, 52f).toInt() })
             }
-            addView(ig)
+            addView(ig, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
         refresh()
     }

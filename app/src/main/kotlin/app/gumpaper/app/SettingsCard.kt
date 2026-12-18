@@ -45,8 +45,7 @@ class SettingsCard(
         addView(heading(title, 16f), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         addView(TextView(context).apply {
             typeface = Ui.font(context); text = explain; textSize = 13f; setTextColor(Ui.INK); alpha = 0.72f
-            maxWidth = Ui.dp(context, 380f).toInt()
-        })
+        }, LayoutParams(Ui.dp(context, 400f).toInt(), LayoutParams.WRAP_CONTENT))
     }
 
     private fun <T> choices(options: List<Pair<String, T>>, current: T, pick: (T) -> Unit) {

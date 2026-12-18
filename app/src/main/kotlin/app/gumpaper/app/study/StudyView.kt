@@ -422,8 +422,10 @@ class StudyView(
 
     /** Whether the Bible paper is dark (light ink): tints then blend lighter instead of darker. */
     var paperDark = false
-        set(v) { field = v; underText.xfermode = android.graphics.PorterDuffXfermode(if (v) android.graphics.PorterDuff.Mode.SCREEN else android.graphics.PorterDuff.Mode.MULTIPLY) }
-    private val underText = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY) }
+        set(v) { field = v; underText.blendMode = if (v) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY }
+    // BlendMode, not PorterDuff.Mode.MULTIPLY: the latter multiplies alpha too, so the empty parts
+    // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
+    private val underText = Paint().apply { blendMode = android.graphics.BlendMode.MULTIPLY }
 
     class WetTint(val style: BrushStyle) { val xy = ArrayList<Float>() }
     var wetTint: WetTint? = null

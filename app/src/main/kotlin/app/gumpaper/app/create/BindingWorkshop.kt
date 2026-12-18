@@ -82,7 +82,12 @@ class BindingWorkshop(
         column.addView(View(context).apply { setBackgroundColor(Ui.palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 1.5f).toInt()))
         val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(gap * 2, gap, gap * 2, gap) }
         if (!firstLaunch) actions.addView(Ui.pill(context, "Not now") { saveAndLeave() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-        bindPill = Ui.pill(context, if (firstLaunch) "Bind this Bible" else "Bind this Bible") { confirmBind() }.also { Ui.selected(it, true) }
+        bindPill = Ui.pill(context, "Bind this Bible") { confirmBind() }.also {
+            // The one main action, filled so it never reads as disabled.
+            it.background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor(Ui.ACCENT) }
+            it.setTextColor(if (Ui.palette.dark) Ui.palette.desk else 0xFFFFFFFF.toInt())
+            it.typeface = android.graphics.Typeface.create(Ui.font(context), android.graphics.Typeface.BOLD)
+        }
         actions.addView(bindPill)
         column.addView(actions, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         row.addView(column, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 0.36f))
@@ -543,15 +548,25 @@ class BindingWorkshop(
             strokes.forEach { canvas.drawPath(it, ink) }
             live?.let { canvas.drawPath(it, ink) }
             canvas.restore()
-            if (mr > width) { caption.alpha = 150; canvas.drawText("Drag to see more", width - padPx - caption.measureText("Drag to see more"), height - padPx, caption) }
-            if (strokes.isEmpty() && live == null) {
-                caption.alpha = 130
-                val hint = "Try your pen on the page: this writing is never kept."
-                canvas.drawText(hint, padPx, height - padPx, caption)
-            }
+            if (mr > width) plate(canvas, "Drag with a finger to see more", width - padPx, true)
+            if (strokes.isEmpty() && live == null) plate(canvas, "Try your pen on the page: this writing is never kept.", padPx, false)
             // The book as it sits closed in the bag: cover, material and page edges at a glance.
             val bw = Ui.dp(context, 44f); val bh = Ui.dp(context, 60f)
             BindSample.closedBook(canvas, width - padPx - bw, Ui.dp(context, 14f), bw, bh, b.coverArgb, b.coverMaterial, edge)
+            caption.alpha = 150
+            canvas.drawText("Your Bible, closed", width - padPx - bw - caption.measureText("Your Bible, closed") - Ui.dp(context, 8f), Ui.dp(context, 14f) + bh / 2, caption)
+        }
+
+        /** A hint on a small desk-coloured card, so it stays readable over the page. */
+        private fun plate(canvas: Canvas, text: String, x: Float, alignEnd: Boolean) {
+            val w = caption.measureText(text); val p = Ui.dp(context, 8f)
+            val left = if (alignEnd) x - w - 2 * p else x
+            val base = height - padPx
+            fill.color = Ui.DESK; fill.alpha = 235
+            r.set(left, base + caption.ascent() - p, left + w + 2 * p, base + caption.descent() + p)
+            canvas.drawRoundRect(r, p, p, fill); fill.alpha = 255
+            caption.color = Ui.INK; caption.alpha = 170
+            canvas.drawText(text, left + p, base, caption)
         }
 
         private fun toPage(x: Float, y: Float): Pair<Float, Float> {
