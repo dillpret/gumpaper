@@ -56,6 +56,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     val bookIndex get() = index
 
     private val reference = Ui.pill(context, "") { openPicker() }
+    /** What the reference pill shows, e.g. "Psalms 23". */
+    val referenceText: String get() = reference.text.toString()
     private val prevBook = Ui.pill(context, "‹") { if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) } }
     private val nextBook = Ui.pill(context, "›") { if (index < scrolls.lastIndex) changeBook(index + 1) { recordHop(); openBook(index + 1, 0.0) } }
     // The bag's ink tools in bag order (WU-11); study only reads them (BAG-10).

@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09
+// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -277,7 +277,7 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.onNewBible!!.invoke() }
             waitFor("binding workshop") { on(s) { a -> a.binding?.preview?.pages?.isNotEmpty() == true } }
             shot("09-binding-workshop")
-            on(s) { a -> a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), coverArgb = 0xFF2D4A3E.toInt(), redLetters = true, bodyFamily = "literata", bodySizeMm = 4.2f) } }
+            on(s) { a -> a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), coverArgb = 0xFF2D4A3E.toInt(), redLetters = true, bodyFamily = "atkinson-hyperlegible", bodySizeMm = 4.2f, chapterPages = true, marginRuling = "dots") } }
             Thread.sleep(1500)
             shot("09b-binding-changed")
             val newBible = on(s) { a -> a.binding!!.draft.id }
@@ -285,6 +285,8 @@ class StudyScreenTest {
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }
             tilesSettled(s)
             shot("10-second-bible")
+            // BIBLE-03: bound by chapter, the reference names the chapter page.
+            assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })
             // BAG-02: both Bibles stand on the bag's book divider; picking the first goes back to it.
             assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
             on(s) { a -> val st = a.study!!; st.openBag(); val v = st.openBagView!!; v.divider = st.workshopContents().liveDividers.first().id; v.invalidate() }
