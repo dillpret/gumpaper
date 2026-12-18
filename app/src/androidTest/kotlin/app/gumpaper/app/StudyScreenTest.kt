@@ -554,6 +554,7 @@ class StudyScreenTest {
                     if (ok) "" else "w=${p.width} chrome=${p.chromeRightPx} k=${p.pxPerMm} ox=${p.ox} layoutW=${l.widthMm}" }
                 assertEquals("text can come clear of the chrome", "", clear)
                 tilesSettled(s); Thread.sleep(300)
+                on(s) { a -> val p = a.study!!.page; Log.i("GumPaperTest", "left-handed before shot: ox=${p.ox} surface=${p.surface}") }
                 shot("14b-left-handed-panned")
                 on(s) { a ->
                     val st = a.study!!

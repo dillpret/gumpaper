@@ -99,7 +99,8 @@ class StudyView(
 
     /** Shows [surface] with [art], at [yMm] from the top (or the saved camera when given). */
     fun show(surface: Id, layout: FrozenLayout, art: SurfaceArt, yMm: Double, zoom: Float = 0f) {
-        if (this.surface != surface) arts.clear()
+        val newSurface = this.surface != surface
+        if (newSurface) arts.clear()
         arts[surface] = art
         this.surface = surface
         snap = null
@@ -109,7 +110,7 @@ class StudyView(
         oy = yMm
         // CTRL-02: left-handed, the satchel and cluster hang over the panel's right side, so the
         // page starts with its own left paper margin tucked behind the divider and more text clear.
-        ox = if (leftHanded) (layout.runs.asSequence().take(400).minOfOrNull { it.x.toDouble() } ?: 0.0) - START_GAP_MM else 0.0
+        if (newSurface) ox = if (leftHanded) (layout.runs.asSequence().take(400).minOfOrNull { it.x.toDouble() } ?: 0.0) - START_GAP_MM else 0.0
         if (width > 0) fitIfNeeded()
         invalidate()
         onCameraChanged?.invoke()

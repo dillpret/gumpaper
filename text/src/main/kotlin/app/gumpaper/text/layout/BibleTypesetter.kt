@@ -281,7 +281,8 @@ class BibleTypesetter(
             val spaced = ri > 0 && v.plain.getOrNull(pos - charBase) == ' '
             if (spaced) pos += 1
             when {
-                perLine -> if (ri == 0 && v.part <= 1) begin(Kind.VERSE, gapBefore = b.verseGapMm)
+                // A verse continued after a heading (part 2 and on) still needs a line to start on.
+                perLine -> if (ri == 0 && v.part <= 1 || block == null || block!!.kind == Kind.HEADING) begin(Kind.VERSE, gapBefore = b.verseGapMm)
                 r.align == Align.END -> begin(Kind.END, align = Align.END)
                 r.br == Break.PARAGRAPH && r.indent > 0 -> begin(Kind.POETRY, r.indent, gapBefore = lineHeight * 0.5)
                 r.br == Break.PARAGRAPH -> begin(Kind.PROSE, gapBefore = if (b.paragraphIndent) 0.0 else b.paragraphGapMm)
