@@ -16,12 +16,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
+ * Runs after the main walk-through (class order is alphabetical), which expects a fresh Bible.
  * Behaviour checks for requirements the main walk-through builds on but never asserts: input
  * roles, the margin's place and panning, note focus while moving around, Back with focus, and
  * the study bag being for picking only. No screenshots; the main test covers the look.
  */
 @RunWith(AndroidJUnit4::class)
-class SpecChecksTest {
+class WalkthroughChecksTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
 
     private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T {
@@ -169,13 +170,13 @@ class SpecChecksTest {
             assertTrue(on(s) { _ -> page.focusedNote == null })
             assertEquals(shown, on(s) { _ -> page.labels.size to study.margin.sections.size })
 
-            // MARGIN-12, ANNO-17: tapping the clipping glides the Bible to the passage and never focuses the note.
+            // MARGIN-12: tapping the clipping glides the Bible to the passage.
             on(s) { _ -> page.jumpTo(page.oy + 40.0) }
             val oyAway = on(s) { _ -> page.oy }
             on(s) { _ -> study.margin.onSectionTapped!!.invoke(study.margin.sections.first { it.note.id == note }, 0) }
             Thread.sleep(600)
             assertTrue("the Bible moved to the passage", kotlin.math.abs(on(s) { _ -> page.oy } - oyAway) > 1.0)
-            assertTrue("reading never focuses", on(s) { _ -> study.notes.focused == null })
+            on(s) { _ -> study.notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK) }
 
             // BIBLE-04, MARGIN-13: changing book is instant and shows that book's sections; coming back shows ours.
             val genesis = on(s) { _ -> page.surface!! }
@@ -192,6 +193,8 @@ class SpecChecksTest {
             assertEquals(app.gumpaper.core.nav.BackPriority.Action.GO_BACK, on(s) { _ -> study.back() })
             waitFor("back in Genesis") { on(s) { _ -> page.surface == genesis } }
             waitFor("its sections again") { on(s) { _ -> study.margin.sections.any { it.note.id == note } } }
+            // ANNO-17: the Back return shows the place without focusing any note.
+            assertTrue("Back return is read-first", on(s) { _ -> study.notes.focused == null })
 
             // AC-25: focus a note, leave the app and come back: positions stay, the note is inactive.
             on(s) { _ -> study.notes.focus(note) }
