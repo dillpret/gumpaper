@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -252,6 +252,17 @@ class StudyScreenTest {
             shot("03l-bag-open-quick-top")
             on(s) { a -> a.study!!.closeBag(); a.study!!.setQuickEdge(false); a.study!!.openBag() }
             shot("03l-bag-open")
+            // BAG-13: the study bag is for picking only; nothing in it makes Bibles or stationery.
+            assertTrue(on(s) { a -> listOf("New Bible", "New pen", "New pouch").none { d -> visibleWith(a.window.decorView, d) } })
+            // BAG-08: tapping outside the bag closes it and changes nothing else.
+            val inkBefore = on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 2000.0)).size }
+            val focusBefore = on(s) { a -> a.study!!.notes.state }
+            on(s) { a -> val v = a.study!!.openBagView!!; val t = SystemClock.uptimeMillis()
+                for (act in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) MotionEvent.obtain(t, t, act, v.width - 4f, 4f, 0).also { v.dispatchTouchEvent(it); it.recycle() } }
+            assertTrue("tapping outside closes the bag", on(s) { a -> a.study!!.openBagView == null })
+            assertEquals(inkBefore, on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 2000.0)).size })
+            assertEquals(focusBefore, on(s) { a -> a.study!!.notes.state })
+            on(s) { a -> a.study!!.openBag() }
             on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == app.gumpaper.core.model.ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
             assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })
             // BAG-05: a pen roll left open in the study bag stays open; its pens can be picked.
