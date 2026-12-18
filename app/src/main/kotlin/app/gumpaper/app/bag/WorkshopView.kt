@@ -43,6 +43,8 @@ class WorkshopView(
     /** BAG-06: whether the quick slots run along the open bag's top edge; tapping the strip here moves it. */
     private val quickTop: () -> Boolean = { false },
     private val onQuickEdge: (Boolean) -> Unit = {},
+    /** Saves the chrome's light/dark choice and recreates the screen with it (UX-10). */
+    private val onThemeChoice: (Ui.ThemeChoice) -> Unit = {},
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -82,6 +84,15 @@ class WorkshopView(
         // Book creation is reached from the same worktable (BAG-15, WU-17).
         addView(makePill(MakeIcon.Bible, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
+        // UX-10: the chrome's light/dark choice; each tap goes system, light, dark and round again.
+        val choice = Ui.themeChoice(context)
+        val (icon, said) = when (choice) {
+            Ui.ThemeChoice.SYSTEM -> app.gumpaper.app.IconDrawable.Icon.THEME_SYSTEM to "Light or dark: follows the system"
+            Ui.ThemeChoice.LIGHT -> app.gumpaper.app.IconDrawable.Icon.THEME_LIGHT to "Light or dark: always light"
+            Ui.ThemeChoice.DARK -> app.gumpaper.app.IconDrawable.Icon.THEME_DARK to "Light or dark: always dark"
+        }
+        addView(Ui.iconPill(context, icon, said) { onThemeChoice(Ui.ThemeChoice.entries[(choice.ordinal + 1) % Ui.ThemeChoice.entries.size]) },
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 60f).toInt() })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }
@@ -327,7 +338,7 @@ class WorkshopView(
                     else if (!moved && (strip.contains(e.x, e.y) || kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k)) moveQuickStrip()
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
-                        "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "new"); openContainer = null }
+                        "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "star"); openContainer = null }
                         is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
                         else -> openContainer = null
                     }
@@ -430,10 +441,11 @@ class WorkshopView(
         private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Next colour"); menu.add(0, 2, 1, "Slide tab left"); menu.add(0, 3, 2, "Slide tab right"); menu.add(0, 4, 3, "Delete divider")
+                menu.add(0, 1, 0, "Next colour"); if (d.icon != "book") menu.add(0, 5, 0, "Next icon"); menu.add(0, 2, 1, "Slide tab left"); menu.add(0, 3, 2, "Slide tab right"); menu.add(0, 4, 3, "Delete divider")
                 setOnMenuItemClickListener { m ->
                     when (m.itemId) {
                         1 -> workshop.restyleDivider(d.id, argb = DIVIDER_COLOURS[(DIVIDER_COLOURS.indexOf(d.argb) + 1).mod(DIVIDER_COLOURS.size)])
+                        5 -> workshop.restyleDivider(d.id, icon = TabIcons.next(d.icon))
                         2 -> workshop.restyleDivider(d.id, tabX = d.tabX - 0.08f)
                         3 -> workshop.restyleDivider(d.id, tabX = d.tabX + 0.08f)
                         4 -> {

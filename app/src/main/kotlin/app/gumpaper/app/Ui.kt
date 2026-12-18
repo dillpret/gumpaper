@@ -24,9 +24,22 @@ object Ui {
     var palette: Palette = LATTE
         private set
 
+    /** The owner's override (UX-10): follow the system, or always light or dark. */
+    enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+    fun themeChoice(ctx: Context): ThemeChoice =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("chrome.theme", null)
+            ?.let { s -> ThemeChoice.entries.firstOrNull { it.name == s } } ?: ThemeChoice.SYSTEM
+
+    fun setThemeChoice(ctx: Context, c: ThemeChoice) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("chrome.theme", c.name).apply()
+    }
+
+    private const val PREFS = "chrome"
+
     fun applyTheme(ctx: Context) {
         val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        palette = if (night) MOCHA else LATTE
+        palette = when (themeChoice(ctx)) { ThemeChoice.LIGHT -> LATTE; ThemeChoice.DARK -> MOCHA; ThemeChoice.SYSTEM -> if (night) MOCHA else LATTE }
     }
 
     val DESK get() = palette.desk

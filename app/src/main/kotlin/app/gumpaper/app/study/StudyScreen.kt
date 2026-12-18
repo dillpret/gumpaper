@@ -96,6 +96,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         desk = desk,
         quickTop = { quickTop },
         onQuickEdge = ::setQuickEdge,
+        onThemeChoice = { c -> Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
     ).also { w ->
         workshop = w
         // Above every study control (they are elevated too).
@@ -752,7 +753,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         // One entry per Bible book, even when each chapter is its own page (BIBLE-03).
         val books = scrolls.map { it.bookId }.distinct()
         fun pagesOf(b: Int) = scrolls.indices.filter { scrolls[it].bookId == books[b] }
-        val p = BookPicker(context, books.map { b -> scrolls.first { it.bookId == b }.name },
+        val p = BookPicker(context, books.map { b -> scrolls.first { it.bookId == b }.name }, books,
             { b -> pagesOf(b).flatMap { i -> scrolls[i].chapter?.let(::listOf) ?: layoutOf(i).chapters.map { it.chapter } } },
             books.indexOf(scrolls.getOrNull(index)?.bookId).coerceAtLeast(0),
             onPick = { b, c -> closePicker(); jumpTo(pagesOf(b).firstOrNull { scrolls[it].chapter == c } ?: pagesOf(b).first(), c) }, onClose = ::closePicker)
