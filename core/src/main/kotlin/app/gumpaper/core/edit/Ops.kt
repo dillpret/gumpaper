@@ -108,6 +108,13 @@ sealed interface Op {
     class RemoveSwatch(val bag: Id, val index: Int, val argb: Int) : Op {
         override fun inverse() = AddSwatch(bag, index, argb)
     }
+
+    /** The bag's quick slots, in order, up to eight (BAG-06): references, never copies. */
+    class SetQuickSlots(val bag: Id, val from: List<Id>, val to: List<Id>) : Op {
+        init { require(to.size <= MAX_QUICK_SLOTS && to.distinct().size == to.size) { "up to eight distinct quick slots" } }
+        override fun inverse() = SetQuickSlots(bag, to, from)
+        companion object { const val MAX_QUICK_SLOTS = 8 }
+    }
 }
 
 /**

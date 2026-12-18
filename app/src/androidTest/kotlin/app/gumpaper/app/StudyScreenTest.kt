@@ -181,6 +181,12 @@ class StudyScreenTest {
             on(s) { _ -> w.closeBench() }
             shot("03k-workshop-new-pen")
             on(s) { a -> a.study!!.closeWorkshop() }
+
+            // WU-15: the satchel's quick slots and the open bag (picking only).
+            on(s) { a -> a.study!!.openBag() }
+            shot("03l-bag-open")
+            on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == app.gumpaper.core.model.ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
+            assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })
             on(s) { a -> a.study!!.selectPen() }
 
             on(s) { a -> a.study!!.jumpTo(1, 2) }

@@ -43,6 +43,7 @@ object EditCodec {
     private const val SET_DIVIDER = 15
     private const val ADD_SWATCH = 16
     private const val REMOVE_SWATCH = 17
+    private const val SET_QUICK_SLOTS = 18
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -68,6 +69,7 @@ object EditCodec {
                 is Op.SetDivider -> { o.writeByte(SET_DIVIDER); o.divider(op.from); o.divider(op.to) }
                 is Op.AddSwatch -> { o.writeByte(ADD_SWATCH); o.id(op.bag); o.writeInt(op.index); o.writeInt(op.argb) }
                 is Op.RemoveSwatch -> { o.writeByte(REMOVE_SWATCH); o.id(op.bag); o.writeInt(op.index); o.writeInt(op.argb) }
+                is Op.SetQuickSlots -> { o.writeByte(SET_QUICK_SLOTS); o.id(op.bag); o.ids(op.from); o.ids(op.to) }
             }
         }
         return bytes.toByteArray()
@@ -97,6 +99,7 @@ object EditCodec {
                 SET_DIVIDER -> Op.SetDivider(i.divider(), i.divider())
                 ADD_SWATCH -> Op.AddSwatch(i.id(), i.readInt(), i.readInt())
                 REMOVE_SWATCH -> Op.RemoveSwatch(i.id(), i.readInt(), i.readInt())
+                SET_QUICK_SLOTS -> Op.SetQuickSlots(i.id(), i.ids(), i.ids())
                 else -> error("unknown op tag $tag")
             }
         }
@@ -108,6 +111,9 @@ object EditCodec {
     private fun DataInputStream.str(): String? = if (readBoolean()) readUTF() else null
     private fun DataOutputStream.longOrNull(v: Long?) { writeBoolean(v != null); if (v != null) writeLong(v) }
     private fun DataInputStream.longOrNull(): Long? = if (readBoolean()) readLong() else null
+
+    private fun DataOutputStream.ids(l: List<Id>) { writeInt(l.size); l.forEach { id(it) } }
+    private fun DataInputStream.ids(): List<Id> = List(readInt()) { id() }
 
     private fun DataOutputStream.stationery(s: Stationery) {
         id(s.id); id(s.bag); writeUTF(s.tool.code); idOrNull(s.style); idOrNull(s.keepsake); writeLong(s.createdAt); longOrNull(s.trashedAt)

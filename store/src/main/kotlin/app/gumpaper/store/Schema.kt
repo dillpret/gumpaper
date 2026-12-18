@@ -15,6 +15,7 @@ object Schema {
         Migration(2, "Undo and redo history") { db -> V2.forEach { db.exec(it) } },
         Migration(3, "Bound scrolls name their text division") { db -> V3.forEach { db.exec(it) } },
         Migration(4, "Bag dividers, item places and the swatch box") { db -> V4.forEach { db.exec(it) } },
+        Migration(5, "Quick slots") { db -> V5.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -118,5 +119,10 @@ object Schema {
         // One swatch box per bag (UX-14), in order.
         """CREATE TABLE swatch(bag_id BLOB NOT NULL REFERENCES bag(id), idx INTEGER NOT NULL, argb INTEGER NOT NULL)""",
         """CREATE INDEX swatch_bag ON swatch(bag_id, idx)""",
+    )
+
+    private val V5 = listOf(
+        // Up to eight quick slots per bag, in order (BAG-06); they reference items, never copy them.
+        """CREATE TABLE quick_slot(bag_id BLOB NOT NULL REFERENCES bag(id), idx INTEGER NOT NULL, item_id BLOB NOT NULL, PRIMARY KEY(bag_id, idx))""",
     )
 }

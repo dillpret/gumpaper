@@ -94,6 +94,8 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (study?.closePicker() == true) return
         if (study?.backInWorkshop() == true) return
+        // The open bag closes on Back like a tap outside (BAG-08).
+        if (study?.closeBag() == true) return
         // NAV-11: Back first ends the annotation (or cancels an armed one).
         study?.notes?.let { if (it.state != app.gumpaper.core.notes.NoteFocus.State.Idle) { it.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK); return } }
         @Suppress("DEPRECATION") super.onBackPressed()
