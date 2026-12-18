@@ -223,14 +223,36 @@ class WorkshopView(
             return (1f - (d - bin.width()) / (bin.width() * 5f)).coerceIn(0f, 0.8f)
         }
 
+        /** A woven wicker wastebasket, tapering to its base, with a lid that lifts (SAFE-15). */
         private fun drawBin(canvas: Canvas) {
             val open = lidOpen()
-            bagPaint.color = if (overBin) 0xFF6B5B4A.toInt() else 0xFF8A7864.toInt()
-            canvas.drawRoundRect(bin, 6f, 6f, bagPaint)
+            val base = if (overBin) 0xFF8C6A42.toInt() else 0xFFB08A5A.toInt()
+            val inset = bin.width() * 0.12f
+            val body = android.graphics.Path().apply {
+                moveTo(bin.left, bin.top); lineTo(bin.right, bin.top); lineTo(bin.right - inset, bin.bottom); lineTo(bin.left + inset, bin.bottom); close()
+            }
+            canvas.drawPath(android.graphics.Path(body).apply { offset(3f, 4f) }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 })
+            bagPaint.color = base; canvas.drawPath(body, bagPaint)
+            canvas.save(); canvas.clipPath(body)
+            // Weave: alternating darker bands, and slats that lean with the taper.
+            val rows = 7; val rh = bin.height() / rows
+            for (i in 0 until rows) {
+                bagPaint.color = if (i % 2 == 0) ToolArt.mix(base, 0xFF000000.toInt(), 0.12f) else ToolArt.mix(base, 0xFFFFFFFF.toInt(), 0.1f)
+                canvas.drawRect(bin.left, bin.top + i * rh, bin.right, bin.top + i * rh + rh * 0.55f, bagPaint)
+            }
+            bagPaint.color = 0x33000000; bagPaint.strokeWidth = 2f
+            for (k in 1 until 6) {
+                val t = k / 6f
+                canvas.drawLine(bin.left + bin.width() * t, bin.top, bin.left + inset + (bin.width() - 2 * inset) * t, bin.bottom, bagPaint)
+            }
+            canvas.restore()
+            // Rim and lid.
             val lift = 10f * open
-            val lid = RectF(bin.left - 4, bin.top - 8 - lift, bin.right + 4, bin.top - lift)
             canvas.save(); canvas.rotate(-30f * open, bin.left, bin.top)
-            canvas.drawRoundRect(lid, 4f, 4f, bagPaint)
+            bagPaint.color = ToolArt.mix(base, 0xFF000000.toInt(), 0.25f)
+            canvas.drawRoundRect(RectF(bin.left - 5, bin.top - 9 - lift, bin.right + 5, bin.top - lift), 5f, 5f, bagPaint)
+            bagPaint.color = ToolArt.mix(base, 0xFF000000.toInt(), 0.4f)
+            canvas.drawRoundRect(RectF(bin.centerX() - 10, bin.top - 15 - lift, bin.centerX() + 10, bin.top - 8 - lift), 3f, 3f, bagPaint)
             canvas.restore()
         }
 
