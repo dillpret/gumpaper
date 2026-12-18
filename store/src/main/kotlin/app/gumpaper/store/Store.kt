@@ -18,6 +18,9 @@ import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.Picture
+import app.gumpaper.core.model.PictureUse
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.codeOf
@@ -200,22 +203,56 @@ class Store(val db: Db) {
     // Surfaces
 
     fun insertSurface(s: Surface) = db.exec(
-        """INSERT INTO surface(id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        """INSERT INTO surface(id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         s.id.toBytes(), s.book.toBytes(), s.kind.code, s.face.code, s.parent?.toBytes(), s.orderKey,
-        s.size?.width, s.size?.height, s.createdAt, s.modifiedAt, s.division,
+        s.size?.width, s.size?.height, s.createdAt, s.modifiedAt, s.division, s.outline?.encode(),
     )
 
+    /** Changes only a surface's shape (OBJECT-17 to OBJECT-21); its ink is never touched (ENG-15). */
+    fun setOutline(surface: Id, outline: Outline?) =
+        db.exec("UPDATE surface SET outline = ? WHERE id = ?", outline?.encode(), surface.toBytes())
+
     fun surfaces(book: Id): List<Surface> = db.query(
-        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division
+        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline
            FROM surface WHERE book_id = ? ORDER BY order_key, id""", book.toBytes(),
     ) {
         val w = it.doubleOrNull(6); val h = it.doubleOrNull(7)
         Surface(
             Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<SurfaceKind>(it.string(2)), codeOf<Face>(it.string(3)),
             it.bytesOrNull(4)?.let(Id::fromBytes), it.string(5), if (w != null && h != null) MmSize(w, h) else null, it.long(8), it.long(9),
-            it.stringOrNull(10),
+            it.stringOrNull(10), it.bytesOrNull(11)?.let(Outline::decode),
         )
+    }
+
+    // Pictures (ENG-14): files live outside the database; these rows list them and their users.
+
+    fun insertPicture(p: Picture) = db.exec(
+        "INSERT OR IGNORE INTO picture(bag_id, hash, mime, width_px, height_px, bytes, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        p.bag.toBytes(), p.hash, p.mime, p.widthPx, p.heightPx, p.bytes, p.addedAt,
+    )
+
+    fun pictures(bag: Id): List<Picture> = db.query(
+        "SELECT bag_id, hash, mime, width_px, height_px, bytes, added_at FROM picture WHERE bag_id = ? ORDER BY added_at, hash", bag.toBytes(),
+    ) { Picture(Id.fromBytes(it.bytes(0)), it.string(1), it.string(2), it.long(3).toInt(), it.long(4).toInt(), it.long(5), it.long(6)) }
+
+    fun addPictureUse(bag: Id, hash: String, kind: PictureUse, user: Id) = db.exec(
+        "INSERT OR IGNORE INTO picture_use(bag_id, hash, kind, user_id) VALUES (?, ?, ?, ?)", bag.toBytes(), hash, kind.code, user.toBytes(),
+    )
+
+    fun removePictureUse(bag: Id, hash: String, kind: PictureUse, user: Id) = db.exec(
+        "DELETE FROM picture_use WHERE bag_id = ? AND hash = ? AND kind = ? AND user_id = ?", bag.toBytes(), hash, kind.code, user.toBytes(),
+    )
+
+    fun pictureUses(bag: Id, hash: String): Int =
+        db.queryOne("SELECT COUNT(*) FROM picture_use WHERE bag_id = ? AND hash = ?", bag.toBytes(), hash) { it.long(0) }!!.toInt()
+
+    /** Pictures of [bag] that nothing uses any more: only these may be deleted from disk. */
+    fun unusedPictures(bag: Id): List<Picture> = pictures(bag).filter { pictureUses(bag, it.hash) == 0 }
+
+    fun deletePicture(bag: Id, hash: String) = db.transaction {
+        require(pictureUses(bag, hash) == 0) { "picture $hash is still in use" }
+        db.exec("DELETE FROM picture WHERE bag_id = ? AND hash = ?", bag.toBytes(), hash)
     }
 
     private fun surfaceSeq(id: Id): Long =

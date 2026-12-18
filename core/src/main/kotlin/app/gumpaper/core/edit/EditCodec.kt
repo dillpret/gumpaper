@@ -12,6 +12,7 @@ import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
+import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
@@ -27,7 +28,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    private const val FORMAT = 1
+    /** 2 adds the surface outline (ENG-15); format 1 edits still decode. */
+    private const val FORMAT = 2
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -85,7 +87,8 @@ object EditCodec {
 
     fun decode(b: ByteArray): Edit = DataInputStream(ByteArrayInputStream(b)).use { i ->
         val format = i.readUnsignedByte()
-        require(format == FORMAT) { "unknown edit format $format" }
+        require(format == 1 || format == FORMAT) { "unknown edit format $format" }
+        val outlines = format >= 2
         val action = i.id(); val workspace = i.id()
         val n = i.readInt()
         val ops = List(n) {
@@ -94,8 +97,8 @@ object EditCodec {
                 REMOVE_MARK -> Op.RemoveMark(i.mark(), i.portions())
                 REPLACE_PORTIONS -> Op.ReplacePortions(i.portions(), i.portions())
                 SET_MARK_ANNOTATION -> Op.SetMarkAnnotation(i.id(), i.idOrNull(), i.idOrNull())
-                ADD_ANNOTATION -> Op.AddAnnotation(i.note(), i.surface())
-                REMOVE_ANNOTATION -> Op.RemoveAnnotation(i.note(), i.surface())
+                ADD_ANNOTATION -> Op.AddAnnotation(i.note(), i.surface(outlines))
+                REMOVE_ANNOTATION -> Op.RemoveAnnotation(i.note(), i.surface(outlines))
                 TRASH_ANNOTATION -> Op.TrashAnnotation(i.id(), i.longOrNull(), i.longOrNull())
                 ADD_STATIONERY -> Op.AddStationery(i.stationery(), i.place())
                 REMOVE_STATIONERY -> Op.RemoveStationery(i.stationery(), i.place())
@@ -153,10 +156,14 @@ object EditCodec {
         id(s.id); id(s.book); writeUTF(s.kind.code); writeUTF(s.face.code); idOrNull(s.parent); writeUTF(s.orderKey)
         writeBoolean(s.size != null); s.size?.let { writeDouble(it.width); writeDouble(it.height) }
         writeLong(s.createdAt); writeLong(s.modifiedAt); str(s.division)
+        val o = s.outline?.encode()
+        writeBoolean(o != null); if (o != null) { writeInt(o.size); write(o) }
     }
-    private fun DataInputStream.surface() = Surface(
+    /** [outlines]: the edit stores surface outlines (format 2 and later). */
+    private fun DataInputStream.surface(outlines: Boolean) = Surface(
         id(), id(), codeOf<SurfaceKind>(readUTF()), codeOf<Face>(readUTF()), idOrNull(), readUTF(),
         if (readBoolean()) MmSize(readDouble(), readDouble()) else null, readLong(), readLong(), str(),
+        if (outlines && readBoolean()) Outline.decode(ByteArray(readInt()).also { readFully(it) }) else null,
     )
 
     private fun DataOutputStream.id(id: Id) { writeLong(id.hi); writeLong(id.lo) }

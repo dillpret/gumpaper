@@ -55,6 +55,8 @@ enum class SurfaceKind(override val code: String) : Coded {
     STICKY_NOTE("sticky"),
     STICKER("sticker"),
     TAPE("tape"),
+    /** A paper scrap placed in a notebook (SCRAP-01, ADR 0025). */
+    SCRAP("scrap"),
 }
 
 enum class Face(override val code: String) : Coded { FRONT("front"), BACK("back") }
@@ -77,7 +79,15 @@ data class Surface(
     val modifiedAt: Long,
     /** For a bound scroll or page: the text division it holds, encoded (e.g. "bible:PSA"). */
     val division: String? = null,
-)
+    /**
+     * The shape that takes ink, in local millimetres (ENG-15); null means the [size] rectangle.
+     * Ink coordinates are independent of it: for a photo they are relative to the whole picture.
+     */
+    val outline: Outline? = null,
+) {
+    /** The shape ink is clipped to and the eraser reaches: [outline], else the [size] rectangle, else everywhere (null). */
+    val effectiveOutline: Outline? get() = outline ?: size?.let { Outline.rect(it.width, it.height) }
+}
 
 enum class ToolType(override val code: String) : Coded {
     PEN("pen"),

@@ -42,9 +42,14 @@ data class Placement2D(val tx: Double, val ty: Double, val rotationDeg: Double =
 fun interface Region {
     fun contains(x: Double, y: Double): Boolean
 
+    /** Both regions at once, e.g. a surface's outline within the part of it on screen. */
+    infix fun and(other: Region?): Region = if (other == null) this else Region { x, y -> contains(x, y) && other.contains(x, y) }
+
     companion object {
         val EVERYWHERE = Region { _, _ -> true }
         fun rect(r: MmRect) = Region { x, y -> r.contains(x, y) }
+        /** A surface's shape (ENG-15): shaped objects take ink, and lose it to the eraser, only inside it. */
+        fun outline(o: app.gumpaper.core.model.Outline) = Region { x, y -> o.contains(x, y) }
         /** [outer] minus every rectangle in [holes]: a margin section without its ruled line and clipping column (MARGIN-06). */
         fun rectMinus(outer: MmRect, holes: List<MmRect>) = Region { x, y -> outer.contains(x, y) && holes.none { it.contains(x, y) } }
     }

@@ -73,8 +73,8 @@ jobs:
             ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || echo app >> test-failed
             mkdir -p emu-out
-            adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ || true
-            adb logcat -d -s GumPaperTest:I GumPaper:* AndroidRuntime:E TestRunner:* > emu-out/logcat.txt || true
+            timeout 60 adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ || true
+            timeout 60 adb logcat -d -s GumPaperTest:I GumPaper:* AndroidRuntime:E TestRunner:* > emu-out/logcat.txt || true
             cp -r ink/build/outputs/androidTest-results/connected emu-out/ink-results || true
             cp -r app/build/outputs/androidTest-results/connected emu-out/app-results || true
             test ! -f test-failed

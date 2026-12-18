@@ -17,6 +17,7 @@ object Schema {
         Migration(4, "Bag dividers, item places and the swatch box") { db -> V4.forEach { db.exec(it) } },
         Migration(5, "Quick slots") { db -> V5.forEach { db.exec(it) } },
         Migration(6, "Pouches and pen rolls") { db -> V6.forEach { db.exec(it) } },
+        Migration(7, "Surface outlines and picture files") { db -> V7.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -132,5 +133,22 @@ object Schema {
         """CREATE TABLE container(
             id BLOB PRIMARY KEY, bag_id BLOB NOT NULL REFERENCES bag(id), kind TEXT NOT NULL, material TEXT NOT NULL,
             argb INTEGER NOT NULL, created_at INTEGER NOT NULL, trashed_at INTEGER)""",
+    )
+
+    private val V7 = listOf(
+        // ENG-15: a writable surface's shape (Outline format 1); null means its size rectangle.
+        """ALTER TABLE surface ADD COLUMN outline""",
+        // ENG-14: pictures are immutable files outside the database, named by content hash and
+        // owned by a bag; this table only lists them. Nothing imports pictures in Phase 1.
+        """CREATE TABLE picture(
+            bag_id BLOB NOT NULL REFERENCES bag(id), hash TEXT NOT NULL, mime TEXT NOT NULL,
+            width_px INTEGER NOT NULL, height_px INTEGER NOT NULL, bytes INTEGER NOT NULL, added_at INTEGER NOT NULL,
+            PRIMARY KEY(bag_id, hash))""",
+        // One row per thing using a picture: a placed object, sticker, tape pattern, decoration,
+        // an undo history entry or a wastebasket entry. Only a picture with no rows may be freed.
+        """CREATE TABLE picture_use(
+            bag_id BLOB NOT NULL, hash TEXT NOT NULL, kind TEXT NOT NULL, user_id BLOB NOT NULL,
+            PRIMARY KEY(bag_id, hash, kind, user_id))""",
+        """CREATE INDEX picture_use_user ON picture_use(user_id)""",
     )
 }
