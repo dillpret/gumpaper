@@ -71,6 +71,37 @@ class Store(val db: Db) {
         db.exec("DELETE FROM book WHERE id = ?", b)
     }
 
+    /**
+     * Permanently removes a note from the wastebasket (SAFE-12): its section, the writing in it, and
+     * the links from Bible marks (which stay as plain marks). Its Bible's undo history goes too,
+     * since that history can refer to the note.
+     */
+    fun disposeNote(note: Id) = db.transaction {
+        val n = note.toBytes()
+        val (book, section) = db.queryOne("SELECT book_id, section_id FROM annotation WHERE id = ?", n) { it.bytes(0) to it.bytes(1) } ?: return@transaction
+        val seqs = "SELECT seq FROM surface WHERE id = ?"
+        val marks = db.query("SELECT DISTINCT mark_id FROM ink_portion WHERE surface_seq IN ($seqs)", section) { it.bytes(0) }
+        val portions = "SELECT seq FROM ink_portion WHERE surface_seq IN ($seqs)"
+        db.exec("DELETE FROM ink_portion_band WHERE seq IN ($portions)", section)
+        db.exec("DELETE FROM ink_portion_box WHERE seq IN ($portions)", section)
+        db.exec("DELETE FROM ink_portion WHERE surface_seq IN ($seqs)", section)
+        marks.forEach { db.exec("DELETE FROM mark WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ink_portion WHERE mark_id = ?)", it, it) }
+        db.exec("UPDATE mark SET annotation_id = NULL WHERE annotation_id = ?", n)
+        db.exec("DELETE FROM annotation WHERE id = ?", n)
+        db.exec("DELETE FROM layout WHERE surface_id = ?", section)
+        db.exec("DELETE FROM surface WHERE id = ?", section)
+        db.exec("DELETE FROM history WHERE workspace_id = ?", book)
+    }
+
+    /** Notes in the wastebasket on live books of [bag]: id, book, scroll division, colour, deleted at. */
+    fun trashedNotes(bag: Id): List<TrashedNoteRow> = db.query(
+        """SELECT a.id, a.book_id, s.division, a.argb, a.trashed_at FROM annotation a
+           JOIN book b ON b.id = a.book_id JOIN surface s ON s.id = a.scroll_id
+           WHERE b.bag_id = ? AND b.trashed_at IS NULL AND a.trashed_at IS NOT NULL ORDER BY a.trashed_at DESC""", bag.toBytes(),
+    ) { TrashedNoteRow(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), it.stringOrNull(2), it.long(3).toInt(), it.long(4)) }
+
+    class TrashedNoteRow(val id: Id, val book: Id, val division: String?, val argb: Int, val at: Long)
+
     // The bag's contents (WU-11)
 
     fun insertStationery(s: Stationery, place: Place) = db.transaction {

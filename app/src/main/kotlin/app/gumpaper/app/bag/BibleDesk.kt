@@ -23,7 +23,15 @@ interface BibleDesk {
     fun trashed(): List<BookCover>
     fun restore(book: Id)
     fun dispose(book: Book)
+    /** Notes deleted from the bag's Bibles, newest first (SAFE-09, MARGIN-14). */
+    fun trashedNotes(): List<NoteEntry>
+    /** Brings the note back with the links on its marks that still exist. */
+    fun restoreNote(note: NoteEntry)
+    fun disposeNote(note: NoteEntry)
 }
+
+/** A deleted note as the wastebasket shows it. */
+class NoteEntry(val id: Id, val book: Id, val bookName: String, val argb: Int, val at: Long)
 
 /** How bound Bibles look standing in the bag: cover, spine and page edges. */
 object BookArt {

@@ -64,13 +64,17 @@ class WastebasketView(
     /** Bibles waiting in the wastebasket. */
     val bibles: List<BookCover> get() = desk?.trashed() ?: emptyList()
 
+    /** Notes deleted from the bag's Bibles. */
+    val notes: List<NoteEntry> get() = desk?.trashedNotes() ?: emptyList()
+
     fun refresh() {
         grid.removeAllViews()
         val tools = entries
         val books = bibles
-        empty.visibility = if (tools.isEmpty() && books.isEmpty()) View.VISIBLE else View.GONE
+        val notes = notes
+        empty.visibility = if (tools.isEmpty() && books.isEmpty() && notes.isEmpty()) View.VISIBLE else View.GONE
         val w = (resources.displayMetrics.widthPixels - gap * 10) / 4
-        val cards = books.map { (it.book.trashedAt ?: 0L) to bibleCard(it) } + tools.map { it.at to card(it) }
+        val cards = books.map { (it.book.trashedAt ?: 0L) to bibleCard(it) } + tools.map { it.at to card(it) } + notes.map { it.at to noteCard(it) }
         for ((_, v) in cards.sortedByDescending { it.first }) grid.addView(v, GridLayout.LayoutParams().apply { width = w; setMargins(gap / 2, gap / 2, gap / 2, gap / 2) })
     }
 
@@ -93,6 +97,37 @@ class WastebasketView(
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         row.addView(Ui.pill(context, "Restore") { desk?.restore(b.book.id); refresh() }.also { it.textSize = 14f })
         row.addView(Ui.pill(context, "Throw away") { confirmDisposeBible(b) }.also { it.textSize = 14f }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
+        addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+    }
+
+    private fun noteCard(n: NoteEntry): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(gap, gap, gap, gap)
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF8F2E6.toInt()); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000) }
+        addView(object : View(context) {
+            private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val r = RectF()
+            override fun onDraw(canvas: Canvas) {
+                // A ruled margin section with the note's coloured label.
+                val k = height / 120f
+                canvas.save(); canvas.translate(width / 2f, 0f); canvas.scale(k, k)
+                p.color = 0xFFFFFDF6.toInt(); r.set(-46f, 18f, 46f, 104f); canvas.drawRect(r, p)
+                p.color = 0x553A6EA5; p.strokeWidth = 0.8f
+                for (y in 30..98 step 10) canvas.drawLine(-46f, y.toFloat(), 46f, y.toFloat(), p)
+                p.color = n.argb; r.set(-46f, 12f, -16f, 24f); canvas.drawRoundRect(r, 3f, 3f, p)
+                canvas.restore()
+            }
+        }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
+        addView(TextView(context).apply { text = if (n.bookName.isEmpty()) "Note" else "Note beside ${n.bookName}"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
+        addView(TextView(context).apply {
+            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
+        })
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        row.addView(Ui.pill(context, "Restore") { desk?.restoreNote(n); refresh() }.also { it.textSize = 14f })
+        row.addView(Ui.pill(context, "Throw away") {
+            AlertDialog.Builder(context).setMessage("Throw this note away for good? Its writing is lost and can't be undone. The marks on the Bible stay as plain marks.")
+                .setPositiveButton("Throw away") { _, _ -> desk?.disposeNote(n); refresh() }.setNegativeButton("Keep", null).show()
+        }.also { it.textSize = 14f }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
         addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
@@ -134,12 +169,13 @@ class WastebasketView(
     }
 
     private fun confirmEmpty() {
-        val n = entries.size
         val books = bibles
+        val notes = notes
+        val n = entries.size + notes.size
         if (n + books.size == 0) return
         val lost = if (books.isEmpty()) "" else " ${if (books.size == 1) "The Bible" else "The ${books.size} Bibles"} in it will lose every note, highlight and all their ink."
         AlertDialog.Builder(context).setMessage("Throw away all ${n + books.size} things in the wastebasket for good?$lost This can't be undone.")
-            .setPositiveButton("Empty it") { _, _ -> workshop.emptyWastebasket(); books.forEach { desk?.dispose(it.book) }; refresh() }.setNegativeButton("Keep", null).show()
+            .setPositiveButton("Empty it") { _, _ -> workshop.emptyWastebasket(); notes.forEach { desk?.disposeNote(it) }; books.forEach { desk?.dispose(it.book) }; refresh() }.setNegativeButton("Keep", null).show()
     }
 
     /** A small drawing of the entry, in the bag's own art. */
