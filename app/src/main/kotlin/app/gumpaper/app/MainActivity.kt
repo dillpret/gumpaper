@@ -21,6 +21,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // UX-10: chrome follows the system light/dark setting (a change recreates the activity).
+        Ui.applyTheme(this)
+        window.decorView // makes the window's insets controller available
+        @Suppress("DEPRECATION")
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
+            if (Ui.palette.dark) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         // Edge to edge on every Android version: the window is the whole screen and never
         // resizes when system bars or the taskbar appear. Jetpack Ink rebuilds its front buffer
         // when the ink view changes size, and a resize during a stroke can crash its render

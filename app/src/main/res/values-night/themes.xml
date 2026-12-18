@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- UX-10: dark mode (Catppuccin Mocha). -->
+    <style name="GumPaper" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FAB387</item>
+        <item name="android:colorBackground">#1E1E2E</item>
+    </style>
+</resources>

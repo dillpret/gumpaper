@@ -94,6 +94,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         context, bagTools, graph.meshes, { graph.reader.style(it) }, { closeWorkshop() },
         onNewBible = { closeWorkshop(); onNewBible?.invoke() },
         desk = desk,
+        quickTop = { quickTop },
+        onQuickEdge = ::setQuickEdge,
     ).also { w ->
         workshop = w
         // Above every study control (they are elevated too).
@@ -252,7 +254,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             val p = Ui.dp(context, 12f).toInt(); setPadding(p, p / 2, p, p / 2)
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         }
         val dot = object : View(context) {
             val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; color = Ui.ACCENT }
@@ -282,6 +284,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** Opens the bag over the page where it was last left (BAG-01, BAG-05). Focus is kept. */
+    /** BAG-06: the edge of the open bag the quick slots run along, the owner's choice in the workshop. */
+    private val quickEdgeKey get() = "bag.quick.edge.${bible.bag}"
+    var quickTop: Boolean = false
+        get() { if (quickEdgeRead != bible.bag) { quickEdgeRead = bible.bag; field = graph.reader.meta(quickEdgeKey) == "top" }; return field }
+        private set(v) { quickEdgeRead = bible.bag; field = v }
+    private var quickEdgeRead: Id? = null
+
+    fun setQuickEdge(top: Boolean) { quickTop = top; graph.saveMeta(quickEdgeKey, if (top) "top" else "bottom") }
+
     fun openBag(): app.gumpaper.app.bag.OpenBagView = openBagView ?: run {
         val c = bagTools.contents
         if (bagDivider == null) bagDivider = graph.reader.meta("bag.open.divider.${bible.bag}")?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
@@ -296,6 +307,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
+            quickTop = quickTop,
         ).also { v ->
             v.elevation = Ui.dp(context, 30f)
             openBagView = v
@@ -385,7 +397,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val colour = focused?.let { id -> page.surface?.let { s -> doc.annotations(s).firstOrNull { it.id == id }?.argb } }
         focusSwatch.visibility = if (colour != null) VISIBLE else GONE
         if (colour != null) focusSwatch.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(colour); setStroke(Ui.dp(context, 2f).toInt(), Ui.PAPER)
+            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(colour); setStroke(Ui.dp(context, 2f).toInt(), Ui.CARD)
         }
     }
 
@@ -735,7 +747,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     // ---- Book and chapter grids (NAV-01) ----
 
-    private fun openPicker() {
+    internal fun openPicker() {
         closePicker()
         // One entry per Bible book, even when each chapter is its own page (BIBLE-03).
         val books = scrolls.map { it.bookId }.distinct()

@@ -60,7 +60,7 @@ class BindingWorkshop(
         setBackgroundColor(Ui.DESK)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val scroll = ScrollView(context).apply { addView(options); isVerticalScrollBarEnabled = true }
-        scroll.background = GradientDrawable().apply { setColor(0xF7FFFDF7.toInt()) }
+        scroll.background = GradientDrawable().apply { setColor(Ui.CARD and 0x00FFFFFF or 0xF7000000.toInt()) }
         row.addView(scroll, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 0.4f))
         row.addView(preview, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 0.6f))
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -77,7 +77,7 @@ class BindingWorkshop(
         options.addView(TextView(context).apply {
             text = if (firstLaunch) "Everything is ready as it is. Bind it now, or make it your own first; you can bind other Bibles later."
             else "Changes are saved as you go. Binding fixes the paper and layout for good."
-            textSize = 14f; setTextColor(0xAA000000.toInt()); setPadding(0, gap / 2, 0, gap)
+            textSize = 14f; setTextColor(Ui.INK); alpha = 0.75f; setPadding(0, gap / 2, 0, gap)
         })
         val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(Ui.pill(context, if (firstLaunch) "Bind with defaults" else "Bind") { confirmBind() }.also { it.contentDescription = "Bind" })
@@ -203,7 +203,7 @@ class BindingWorkshop(
         chips.forEach { (_, v) -> row.addView(v, LinearLayout.LayoutParams(size, size).apply { rightMargin = gap / 2 }) }
         options.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         val refresh = {
-            chips.forEach { (c, v) -> (v.background as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else 0x33000000) }
+            chips.forEach { (c, v) -> (v.background as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else Ui.palette.line) }
         }
         refreshers += refresh; refresh()
     }
@@ -230,7 +230,7 @@ class BindingWorkshop(
     fun bind() {
         if (busy != null) return
         val b = binding
-        val status = Ui.title(context, "Setting the type…", 20f).apply { setBackgroundColor(0xEEFBF7EC.toInt()); isClickable = true; elevation = Ui.dp(context, 20f) }
+        val status = Ui.title(context, "Setting the type…", 20f).apply { setBackgroundColor(Ui.CARD and 0x00FFFFFF or 0xEE000000.toInt()); isClickable = true; elevation = Ui.dp(context, 20f) }
         busy = status
         addView(status, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         graph.saveHandler.post {

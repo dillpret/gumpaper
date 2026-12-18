@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -58,6 +58,26 @@ class StudyScreenTest {
         throw AssertionError("tiles never settled: $state", e)
     }
 
+    /** Visible views with a click handler smaller than 48 dp either way, described for the failure message. */
+    private fun smallTargets(root: android.view.View): List<String> {
+        val min = 48f * root.resources.displayMetrics.density - 1f
+        val out = ArrayList<String>()
+        fun walk(v: android.view.View) {
+            if (v.visibility != android.view.View.VISIBLE) return
+            if (v.hasOnClickListeners() && (v.width < min || v.height < min))
+                out += "${v.javaClass.simpleName}(${v.contentDescription ?: (v as? android.widget.TextView)?.text}) ${v.width}x${v.height}"
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        return out
+    }
+
+    private fun visibleWith(root: android.view.View, description: String): Boolean {
+        if (root.visibility != android.view.View.VISIBLE) return false
+        if (root.contentDescription == description && root.isShown && root.width > 0) return true
+        return root is android.view.ViewGroup && (0 until root.childCount).any { visibleWith(root.getChildAt(it), description) }
+    }
+
     @Test fun bindReadWriteUndoJumpZoom() {
         val graph = AppGraph.get(inst.targetContext)
         if (BibleSetup.firstBible(graph) == null) {
@@ -69,6 +89,15 @@ class StudyScreenTest {
             waitFor("study screen") { on(s) { it.study != null } }
             tilesSettled(s)
             shot("01-genesis-opening")
+            // ACC-01: every tappable control in the study chrome is at least 48 dp both ways.
+            assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
+            // SAFE-06: Undo and Redo are always on screen.
+            assertTrue(on(s) { a -> listOf("Undo", "Redo").all { d -> visibleWith(a.window.decorView, d) } })
+            // ENG-08: Android Auto Backup never copies the documents.
+            assertEquals(0, inst.targetContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
+            on(s) { a -> a.study!!.openPicker() }
+            assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
+            on(s) { a -> a.study!!.closePicker() }
 
             // A stylus stroke under the first prose line.
             val (doc, page) = on(s) { a -> a.study!!.doc to a.study!!.page }
@@ -209,10 +238,16 @@ class StudyScreenTest {
             on(s) { _ -> w.workshop.restore(gone) }
             assertEquals(1, on(s) { _ -> w.wastebasket!!.entries.size })
             assertTrue("Back closes the wastebasket first", on(s) { a -> a.study!!.back() == app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY && w.wastebasket == null })
+            // BAG-06: tapping the workshop's quick-slot strip moves the slots to the bag's top edge.
+            on(s) { _ -> w.moveQuickStrip() }
+            assertTrue(on(s) { a -> a.study!!.quickTop })
+            shot("03r-workshop-quick-top")
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
             on(s) { a -> a.study!!.openBag() }
+            shot("03l-bag-open-quick-top")
+            on(s) { a -> a.study!!.closeBag(); a.study!!.setQuickEdge(false); a.study!!.openBag() }
             shot("03l-bag-open")
             on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == app.gumpaper.core.model.ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
             assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })
@@ -323,7 +358,36 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.desk.restore(first.id) }
             assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
             assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
+
+            // UX-10, UX-11: the chrome follows the system's dark setting; the paper never changes.
+            on(s) { a -> a.study!!.closeWorkshop() }
+            tilesSettled(s)
+            val before = paperPatch(s)
+            shell("cmd uimode night yes")
+            try {
+                waitFor("dark chrome") { on(s) { a -> app.gumpaper.app.Ui.palette.dark && a.study != null } }
+                tilesSettled(s)
+                shot("12-dark-chrome")
+                val after = paperPatch(s)
+                for (i in 0..2) assertTrue("paper colour kept: ${before.toList()} vs ${after.toList()}", kotlin.math.abs(before[i] - after[i]) <= 6)
+            } finally { shell("cmd uimode night no") }
         }
+    }
+
+    private fun shell(cmd: String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
+    }
+
+    /** The mean colour of a small patch of blank Bible paper, left of and above the first heading, clear of the chrome. */
+    private fun paperPatch(s: ActivityScenario<MainActivity>): IntArray {
+        val (cx, cy) = on(s) { a -> val p = a.study!!.page; val loc = IntArray(2).also(p::getLocationOnScreen)
+            (loc[0] + (p.width * 0.22).toInt()) to (loc[1] + (p.height * 0.12).toInt()) }
+        try { shell("settings put global hide_error_dialogs 1"); shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS") } catch (_: Throwable) {}
+        inst.waitForIdleSync(); Thread.sleep(500)
+        val bmp = inst.uiAutomation.takeScreenshot()!!
+        val sum = IntArray(3)
+        for (dx in -2..2) for (dy in -2..2) { val c = bmp.getPixel(cx + dx, cy + dy); sum[0] += (c shr 16) and 255; sum[1] += (c shr 8) and 255; sum[2] += c and 255 }
+        return IntArray(3) { sum[it] / 25 }
     }
 
     /** A stylus stroke sent straight to [view] in its own coordinates. */

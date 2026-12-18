@@ -9,11 +9,38 @@ import android.widget.TextView
 
 /** Small shared look for Phase 1 controls until the visual system (WU-19) replaces it. */
 object Ui {
-    const val DESK = 0xFFE9E2D3.toInt()
+    /**
+     * Non-diegetic chrome colours (UX-10): Catppuccin Latte in light mode, Mocha in dark. Only
+     * chrome uses these; bound paper, scripture, stationery, ink and pictures never do (UX-11).
+     */
+    class Palette(val desk: Int, val pill: Int, val ink: Int, val accent: Int, val card: Int, val cell: Int, val cellOn: Int, val line: Int, val dark: Boolean)
+
+    // Latte: crust, base (95%), text, maroon, base, mantle, surface0, text at 20%.
+    val LATTE = Palette(0xFFDCE0E8.toInt(), 0xF2EFF1F5.toInt(), 0xFF4C4F69.toInt(), 0xFFE64553.toInt(), 0xFFEFF1F5.toInt(), 0xFFE6E9EF.toInt(), 0xFFCCD0DA.toInt(), 0x334C4F69, false)
+    // Mocha: crust, base (95%), text, peach, base, mantle, surface0, text at 20%.
+    val MOCHA = Palette(0xFF11111B.toInt(), 0xF21E1E2E.toInt(), 0xFFCDD6F4.toInt(), 0xFFFAB387.toInt(), 0xFF1E1E2E.toInt(), 0xFF181825.toInt(), 0xFF313244.toInt(), 0x33CDD6F4, true)
+
+    /** The chrome palette for this activity; set from the system light/dark setting at creation. */
+    var palette: Palette = LATTE
+        private set
+
+    fun applyTheme(ctx: Context) {
+        val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        palette = if (night) MOCHA else LATTE
+    }
+
+    val DESK get() = palette.desk
+    val INK get() = palette.ink
+    val PILL get() = palette.pill
+    val ACCENT get() = palette.accent
+    /** Chrome cards and popups (book picker, eraser sizes). */
+    val CARD get() = palette.card
+
+    /** Text written on the workshop's paper cards and wooden bench, which never change with the theme. */
+    const val PAPER_INK = 0xFF2B2722.toInt()
+
+    /** The default bound paper colour: never themed (UX-11). */
     const val PAPER = 0xFFFBF7EC.toInt()
-    const val INK = 0xFF2B2722.toInt()
-    const val PILL = 0xF2FFFDF7.toInt()
-    const val ACCENT = 0xFF7A3B2E.toInt()
 
     fun dp(ctx: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics)
 
@@ -24,8 +51,9 @@ object Ui {
         gravity = Gravity.CENTER
         val h = dp(ctx, 14f).toInt(); val v = dp(ctx, 8f).toInt()
         setPadding(h, v, h, v)
+        minWidth = dp(ctx, 48f).toInt(); minHeight = dp(ctx, 48f).toInt() // ACC-01
         background = GradientDrawable().apply {
-            cornerRadius = dp(ctx, 20f); setColor(PILL); setStroke(dp(ctx, 1f).toInt(), 0x33000000)
+            cornerRadius = dp(ctx, 20f); setColor(PILL); setStroke(dp(ctx, 1f).toInt(), palette.line)
         }
         elevation = dp(ctx, 3f)
         setOnClickListener { onClick() }
@@ -46,7 +74,7 @@ object Ui {
     }
 
     fun selected(v: TextView, on: Boolean) {
-        (v.background as? GradientDrawable)?.setColor(if (on) 0xFFF1DCC8.toInt() else PILL)
+        (v.background as? GradientDrawable)?.setColor(if (on) palette.cellOn else PILL)
         v.setTextColor(if (on) ACCENT else INK)
     }
 
