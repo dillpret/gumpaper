@@ -40,7 +40,13 @@ class MainActivity : Activity() {
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
         }
-        graph = AppGraph.get(this)
+        graph = try { AppGraph.get(this) } catch (e: app.gumpaper.store.NewerSchemaException) {
+            // ENG-05: a file from a newer GumPaper is refused, never opened or changed.
+            showMessage("Your GumPaper data was saved by a newer version of GumPaper (data version ${e.found}; this app reads up to ${e.supported}). " +
+                "Nothing has been opened or changed. Install the newer GumPaper to carry on.")
+            return
+        }
+        graph.addSaveListener(saveListener)
         val bible = BibleSetup.firstBible(graph)
         val draft = if (bible == null) BibleSetup.pendingDraft(graph) else null
         when {
@@ -57,7 +63,7 @@ class MainActivity : Activity() {
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
-            setContentView(s)
+            show(s)
         }
     }
 
@@ -68,7 +74,7 @@ class MainActivity : Activity() {
         binding = app.gumpaper.app.create.BindingWorkshop(this, graph, draft, firstLaunch,
             onBound = { openStudy(it) },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
-        ).also { setContentView(it); it.requestApplyInsets() }
+        ).also { show(it); it.requestApplyInsets() }
     }
 
     private fun showSetup(message: String?) {
@@ -79,7 +85,7 @@ class MainActivity : Activity() {
         val version = TextView(this).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = "GumPaper ${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT})"; textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         }
-        setContentView(LinearLayout(this).apply {
+        show(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Ui.DESK)
             val gap = Ui.dp(context, 16f).toInt()
             setPadding(gap * 3, gap, gap * 3, gap)
@@ -97,6 +103,8 @@ class MainActivity : Activity() {
         val uri = data?.data
         if (requestCode != REQUEST_PACKAGE || resultCode != RESULT_OK || uri == null) return
         val status = (window.decorView.findViewById<View>(android.R.id.content) as android.view.ViewGroup).getChildAt(0).tag as? TextView
+        // SAVE-06: while storage is full, new imports are refused first.
+        if (graph.saves.refuseImports) { status?.text = "Storage is full, so nothing new can be imported until space is freed. Your writing is safe in memory and keeps retrying."; return }
         status?.text = "Reading the package…"
         graph.saveHandler.post {
             val result = runCatching {
@@ -127,7 +135,31 @@ class MainActivity : Activity() {
         study?.back()
     }
 
+    /** A whole-screen message, for errors that stop GumPaper opening (ENG-05). */
+    private fun showMessage(text: String) {
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Ui.DESK)
+            val gap = Ui.dp(context, 16f).toInt()
+            setPadding(gap * 4, gap, gap * 4, gap)
+            addView(Ui.title(context, text, 18f))
+        })
+    }
+
+    /** SAVE-06: a persistent, non-blocking notice while saving fails; nothing when saving normally (SAVE-05). */
+    internal val saveWarning by lazy { SaveWarning(this) }
+    private val saveListener: (app.gumpaper.store.SaveStatus) -> Unit = { saveWarning.show(it) }
+
+    /** Shows [v] with the save notice floating above it. */
+    private fun show(v: View) {
+        setContentView(v)
+        (saveWarning.parent as? android.view.ViewGroup)?.removeView(saveWarning)
+        addContentView(saveWarning, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(this@MainActivity, 36f).toInt() })
+        saveWarning.show(graph.saves.status)
+    }
+
     override fun onDestroy() {
+        if (::graph.isInitialized) graph.removeSaveListener(saveListener)
         study?.release(); study = null
         binding?.release(); binding = null
         super.onDestroy()

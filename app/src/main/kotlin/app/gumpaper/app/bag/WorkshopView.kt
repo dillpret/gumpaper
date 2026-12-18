@@ -93,6 +93,9 @@ class WorkshopView(
         }
         addView(Ui.iconPill(context, icon, said) { onThemeChoice(Ui.ThemeChoice.entries[(choice.ordinal + 1) % Ui.ThemeChoice.entries.size]) },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 60f).toInt() })
+        // ENG-09: the crash logbook, to read and share logs by hand.
+        addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.LOGBOOK, "Crash logs") { app.gumpaper.app.CrashLogView.open(context) },
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 120f).toInt() })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }

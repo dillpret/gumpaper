@@ -28,6 +28,8 @@ interface BibleDesk {
     /** Brings the note back with the links on its marks that still exist. */
     fun restoreNote(note: NoteEntry)
     fun disposeNote(note: NoteEntry)
+    /** About how many bytes the bag's wastebasket holds (SAFE-10). */
+    fun wastebasketBytes(): Long = 0
 }
 
 /** A deleted note as the wastebasket shows it. */

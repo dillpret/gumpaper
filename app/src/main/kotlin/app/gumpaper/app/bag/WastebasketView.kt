@@ -38,13 +38,17 @@ class WastebasketView(
     private val empty = Ui.title(context, "The wastebasket is empty.", 18f)
     private val gap = Ui.dp(context, 10f).toInt()
     private val listener: () -> Unit = { post { refresh() } }
+    /** "Holds 1.2 MB" beside the title (SAFE-10). */
+    internal val size = android.widget.TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.palette.ink); alpha = 0.7f }
 
     init {
         isClickable = true
         setBackgroundColor(Ui.DESK and 0x00FFFFFF or 0xF2000000.toInt())
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(gap * 3, gap * 3, gap * 3, gap * 3) }
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(Ui.title(context, "Wastebasket", 24f).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(Ui.title(context, "Wastebasket", 24f).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        // SAFE-10: how much storage emptying would free.
+        top.addView(size, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = gap * 2 })
         top.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.EMPTY_BIN, "Empty wastebasket") { confirmEmpty() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         top.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close") { onClose() })
         col.addView(top)
@@ -73,6 +77,8 @@ class WastebasketView(
         val books = bibles
         val notes = notes
         empty.visibility = if (tools.isEmpty() && books.isEmpty() && notes.isEmpty()) View.VISIBLE else View.GONE
+        val bytes = desk?.wastebasketBytes() ?: 0L
+        size.text = if (empty.visibility == View.VISIBLE) "" else "holds " + android.text.format.Formatter.formatShortFileSize(context, bytes.coerceAtLeast(1024))
         val w = (resources.displayMetrics.widthPixels - gap * 10) / 4
         val cards = books.map { (it.book.trashedAt ?: 0L) to bibleCard(it) } + tools.map { it.at to card(it) } + notes.map { it.at to noteCard(it) }
         for ((_, v) in cards.sortedByDescending { it.first }) grid.addView(v, GridLayout.LayoutParams().apply { width = w; setMargins(gap / 2, gap / 2, gap / 2, gap / 2) })

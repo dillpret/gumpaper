@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -269,6 +269,8 @@ class StudyScreenTest {
             on(s) { _ -> w.workshop.trash(gone); w.workshop.trashContainer(pouch) }
             on(s) { _ -> w.openWastebasket() }
             assertEquals(2, on(s) { _ -> w.wastebasket!!.entries.size })
+            // SAFE-10: the wastebasket says how much storage it holds.
+            assertTrue(on(s) { _ -> w.wastebasket!!.size.text.toString() }.startsWith("holds "))
             shot("03q-wastebasket")
             on(s) { _ -> w.workshop.restore(gone) }
             assertEquals(1, on(s) { _ -> w.wastebasket!!.entries.size })
@@ -277,6 +279,23 @@ class StudyScreenTest {
             on(s) { _ -> w.moveQuickStrip() }
             assertTrue(on(s) { a -> a.study!!.quickTop })
             shot("03r-workshop-quick-top")
+            // SAVE-06: a failing save shows a persistent, non-blocking notice; normal saving shows none (SAVE-05).
+            assertEquals(android.view.View.GONE, on(s) { a -> a.saveWarning.visibility })
+            on(s) { a -> a.saveWarning.show(app.gumpaper.store.SaveStatus.Failing(3, 0, "disk is full", diskFull = true)) }
+            assertEquals(android.view.View.VISIBLE, on(s) { a -> a.saveWarning.visibility })
+            shot("03s-save-warning")
+            on(s) { a -> a.saveWarning.show(app.gumpaper.store.SaveStatus.Saved) }
+            assertEquals(android.view.View.GONE, on(s) { a -> a.saveWarning.visibility })
+            // ENG-09: crash logs are listed newest first and shared by hand as plain text.
+            on(s) { a ->
+                java.io.File(CrashLog.dir(a), "gumpaper-crash-2026-01-01-000000.txt").writeText("old")
+                java.io.File(CrashLog.dir(a), "gumpaper-crash-2026-02-01-000000.txt").writeText("newer trace")
+            }
+            val logs = on(s) { a -> CrashLogView.logs(a) }
+            assertEquals("gumpaper-crash-2026-02-01-000000.txt", logs.first().name)
+            val share = CrashLogView.shareIntent(logs.first().name, logs.first().readText())
+            assertEquals("newer trace", share.getStringExtra(android.content.Intent.EXTRA_TEXT))
+            on(s) { _ -> logs.forEach { it.delete() } }
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).

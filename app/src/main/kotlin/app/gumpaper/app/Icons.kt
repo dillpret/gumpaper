@@ -17,6 +17,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         UNDO, REDO, NOTE, CLOSE, DONE, THEME_SYSTEM, THEME_LIGHT, THEME_DARK, RESTORE, THROW_AWAY, EMPTY_BIN, SPONGE, DELETE_NOTE,
         // Stationery bench control groups (UX-13): what each row changes, drawn instead of named.
         COLOUR, SIZE, OPACITY, NIB, PRESSURE, FINISH, BODY, HARDNESS, GRAIN, STRENGTH, MIX,
+        // The crash logbook (ENG-09).
+        LOGBOOK,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -67,6 +69,14 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     val a = Math.toRadians(i * 45.0); val c = Math.cos(a).toFloat(); val s = Math.sin(a).toFloat()
                     canvas.drawLine(12f + c * 7.5f, 12f + s * 7.5f, 12f + c * 9.8f, 12f + s * 9.8f, stroke)
                 }
+            }
+            Icon.LOGBOOK -> {
+                // A small ruled logbook with a ribbon: where GumPaper notes what went wrong.
+                stroke.strokeWidth = 1.8f
+                r.set(5f, 3.5f, 19f, 20.5f); canvas.drawRoundRect(r, 2f, 2f, stroke)
+                stroke.strokeWidth = 1.3f
+                for (y in listOf(8.5f, 11.5f, 14.5f)) canvas.drawLine(8.5f, y, 16f, y, stroke)
+                solid.color = 0xFFE64553.toInt(); r.set(13.2f, 2.5f, 15.2f, 7f); canvas.drawRoundRect(r, 0.8f, 0.8f, solid)
             }
             Icon.RESTORE -> {
                 // An arrow lifting something back up out of a tray.

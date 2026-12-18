@@ -40,7 +40,15 @@ class AppGraph(context: Context) {
 
     private val saveThread = HandlerThread("gumpaper-save").apply { start() }
     val saveHandler = Handler(saveThread.looper)
-    val saves = SaveQueue(writer, { delayMs, task -> saveHandler.postDelayed(task, delayMs) })
+    private val main = Handler(android.os.Looper.getMainLooper())
+    private val saveListeners = java.util.concurrent.CopyOnWriteArrayList<(app.gumpaper.store.SaveStatus) -> Unit>()
+
+    /** SAVE-06: told on the UI thread whenever the save status changes (only failures are shown). */
+    fun addSaveListener(l: (app.gumpaper.store.SaveStatus) -> Unit) { saveListeners += l }
+    fun removeSaveListener(l: (app.gumpaper.store.SaveStatus) -> Unit) { saveListeners -= l }
+
+    val saves = SaveQueue(writer, { delayMs, task -> saveHandler.postDelayed(task, delayMs) },
+        onStatus = { s -> main.post { saveListeners.forEach { it(s) } } })
 
     /** One byte budget for every cache (PERF-13): a quarter of the app's heap allowance. */
     val budget = CacheBudget(
