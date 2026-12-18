@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: ANNO-01, ANNO-03, ANNO-04, ANNO-06, ANNO-08, ANNO-12, SAFE-01, SAFE-02, AC-06
+// Spec: ANNO-09, ANNO-01, ANNO-03, ANNO-04, ANNO-06, ANNO-08, ANNO-12, SAFE-01, SAFE-02, AC-06
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
@@ -151,6 +151,19 @@ class AnnotationRulesTest {
         assertEquals(1, s.portionsOf(bibleMark.id).size)
         assertTrue(s.doc.undo()); assertTrue(s.portionsOf(bibleMark.id).isEmpty())
         assertTrue(s.doc.annotations(s.scroll.id).isEmpty())
+    }
+
+    @Test fun aNoteBelongsToTheScrollItWasMadeOn() {
+        val s = Setup()
+        s.focus.newNotePressed()
+        s.mark(10.0, 10.0)
+        val note = s.focus.focused!!
+        val other = Surface(Id.new(), s.book.id, SurfaceKind.BOUND_SCROLL, orderKey = "c", size = MmSize(150.0, 2000.0), createdAt = t, modifiedAt = t)
+        s.writer.insertSurface(other)
+        // ANNO-09: the margin of another scroll (another chapter page) never lists it.
+        assertEquals(listOf(note), s.doc.annotations(s.scroll.id).map { it.id })
+        assertTrue(s.doc.annotations(other.id).isEmpty())
+        assertEquals(s.scroll.id, s.doc.annotations(s.scroll.id).single().scroll)
     }
 
     @Test fun eachBookKeepsItsOwnHistory() {

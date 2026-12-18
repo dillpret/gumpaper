@@ -13,7 +13,7 @@ import android.graphics.drawable.Drawable
  * word (UX-13). Drawn on a 24-unit grid with round ends, like ink lines.
  */
 class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int = Ui.INK, var fill: Int = 0) : Drawable() {
-    enum class Icon { UNDO, REDO, NOTE, CLOSE, DONE, THEME_SYSTEM, THEME_LIGHT, THEME_DARK }
+    enum class Icon { UNDO, REDO, NOTE, CLOSE, DONE, THEME_SYSTEM, THEME_LIGHT, THEME_DARK, RESTORE, THROW_AWAY, EMPTY_BIN, SPONGE, DELETE_NOTE }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -60,6 +60,31 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     val a = Math.toRadians(i * 45.0); val c = Math.cos(a).toFloat(); val s = Math.sin(a).toFloat()
                     canvas.drawLine(12f + c * 7.5f, 12f + s * 7.5f, 12f + c * 9.8f, 12f + s * 9.8f, stroke)
                 }
+            }
+            Icon.RESTORE -> {
+                // An arrow lifting something back up out of a tray.
+                path.moveTo(4f, 14f); path.lineTo(4f, 20f); path.lineTo(20f, 20f); path.lineTo(20f, 14f); canvas.drawPath(path, stroke)
+                canvas.drawLine(12f, 16f, 12f, 4.5f, stroke); canvas.drawLine(12f, 4.5f, 8f, 8.5f, stroke); canvas.drawLine(12f, 4.5f, 16f, 8.5f, stroke)
+            }
+            Icon.THROW_AWAY, Icon.EMPTY_BIN -> {
+                // A wastebasket; throwing away adds a scrap falling in, emptying tips it with a sweep of lines.
+                if (icon == Icon.EMPTY_BIN) canvas.rotate(-25f, 12f, 20f)
+                path.moveTo(6f, 9f); path.lineTo(7.5f, 21f); path.lineTo(16.5f, 21f); path.lineTo(18f, 9f); path.close(); canvas.drawPath(path, stroke)
+                stroke.strokeWidth = 1.4f; canvas.drawLine(9.5f, 12f, 10f, 18.5f, stroke); canvas.drawLine(14.5f, 12f, 14f, 18.5f, stroke)
+                stroke.strokeWidth = 2.2f
+                if (icon == Icon.THROW_AWAY) { r.set(9.5f, 2f, 14.5f, 6.5f); canvas.drawRoundRect(r, 1.2f, 1.2f, stroke) }
+                else { canvas.drawLine(19f, 6f, 22f, 4f, stroke); canvas.drawLine(19.5f, 9f, 23f, 8.5f, stroke) }
+            }
+            Icon.SPONGE -> {
+                r.set(4f, 9f, 20f, 18f); canvas.drawRoundRect(r, 3f, 3f, stroke)
+                solid.color = ink
+                for ((px, py) in listOf(8f to 12f, 12.5f to 14.5f, 16f to 11.5f)) canvas.drawCircle(px, py, 1.1f, solid)
+                stroke.strokeWidth = 1.4f; canvas.drawCircle(18f, 5.5f, 1.6f, stroke); canvas.drawCircle(14.5f, 4f, 1.1f, stroke)
+            }
+            Icon.DELETE_NOTE -> {
+                // A bookmark tab with a cross: the note goes, its marks stay.
+                path.moveTo(3f, 7f); path.lineTo(15f, 7f); path.lineTo(19f, 11f); path.lineTo(15f, 15f); path.lineTo(3f, 15f); path.close(); canvas.drawPath(path, stroke)
+                canvas.drawLine(15f, 15.5f, 21f, 21.5f, stroke); canvas.drawLine(21f, 15.5f, 15f, 21.5f, stroke)
             }
             Icon.THEME_DARK -> {
                 path.addCircle(12f, 12f, 8f, Path.Direction.CW)

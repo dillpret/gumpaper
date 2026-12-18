@@ -511,7 +511,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private fun offerDelete(sec: MarginView.Section, x: Float, y: Float) {
         deletePopup?.dismiss()
-        val pill = Ui.pill(context, "Delete note") { deletePopup?.dismiss(); deleteNote(sec.note.id) }
+        val pill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note") { deletePopup?.dismiss(); deleteNote(sec.note.id) }
         val popup = android.widget.PopupWindow(pill, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             isOutsideTouchable = true; elevation = Ui.dp(context, 6f)
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
