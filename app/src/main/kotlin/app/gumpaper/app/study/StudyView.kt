@@ -46,6 +46,12 @@ class StudyView(
     var layout: FrozenLayout? = null
         private set
 
+    /** The bound cover colour peeking around the page (null: none) and the page-edge colour. */
+    var coverArgb: Int? = null
+        set(v) { field = v; invalidate() }
+    var edgeArgb: Int = 0xFFE7DFCF.toInt()
+    private val coverPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
     /** Screen pixels per millimetre; 0 until the first layout pass fits the page width. */
     var pxPerMm = 0f
         private set
@@ -204,6 +210,14 @@ class StudyView(
         val k = pxPerMm
         val page = RectF(((0 - ox) * k).toFloat(), ((0 - oy) * k).toFloat(), ((l.widthMm - ox) * k).toFloat(), ((l.heightMm - oy) * k).toFloat())
         canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
+        // CREATE-08: the cover peeks out a little behind the page, with the page edges showing.
+        coverArgb?.let { c ->
+            val o = 1.5f * k
+            coverPaint.color = c
+            canvas.drawRoundRect(page.left - o, page.top - o, page.right + o, page.bottom + o, o, o, coverPaint)
+            coverPaint.color = edgeArgb
+            canvas.drawRect(page.right - 0.2f * k, page.top - 0.6f * k, page.right + 0.8f * k, page.bottom + 0.6f * k, coverPaint)
+        }
         canvas.drawRect(page, paperPaint)
 
         val visible = MmRect(max(0.0, ox), max(0.0, oy), min(l.widthMm, ox + width / k), min(l.heightMm, oy + height / k))
