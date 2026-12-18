@@ -109,28 +109,29 @@ class BenchView(
     private fun buildControls() {
         controls.removeAllViews()
         val s = draft
-        heading("Colour")
+        val I = app.gumpaper.app.IconDrawable.Icon
+        heading(I.COLOUR, "Colour")
         controls.addView(swatches, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         mixer()
         val (lo, hi) = when (s.tool) { ToolType.PEN -> 0.2f to 3f; ToolType.PENCIL -> 0.3f to 2f; ToolType.HIGHLIGHTER -> 2f to 8f; else -> 1f to 5f }
-        slider("Size", lo, hi, s.sizeMm, "%.1f mm") { v, done -> update(draft.copy(sizeMm = v), done) }
+        slider(I.SIZE, "Size", lo, hi, s.sizeMm, "%.1f mm") { v, done -> update(draft.copy(sizeMm = v), done) }
         if (s.tool in BrushStyle.INK_TOOLS) bodyChoice(s)
         when (s.tool) {
             ToolType.PEN -> {
-                slider("Opacity", 0.2f, 1f, s.opacity, "%.0f%%", 100f) { v, done -> update(draft.copy(opacity = v), done) }
-                choice("Nib", listOf("Round", "Chisel"), if (s.nib == Nib.CHISEL) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.CHISEL else Nib.ROUND)); buildControls() }
-                if (s.nib == Nib.CHISEL) slider("Nib angle", 0f, 180f, s.nibAngleDeg, "%.0f°") { v, done -> update(draft.copy(nibAngleDeg = v), done) }
-                choice("Pressure", listOf("Fixed width", "Pressure width"), if (s.pressureWidth) 1 else 0) { i -> commit(draft.copy(pressureWidth = i == 1)) }
-                choice("Finish", Finish.entries.map { it.code.replaceFirstChar(Char::uppercase) }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
+                slider(I.OPACITY, "Opacity", 0.2f, 1f, s.opacity, "%.0f%%", 100f) { v, done -> update(draft.copy(opacity = v), done) }
+                choice(I.NIB, "Nib", listOf("Round nib" to Sample.ROUND_NIB, "Chisel nib" to Sample.CHISEL_NIB), if (s.nib == Nib.CHISEL) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.CHISEL else Nib.ROUND)); buildControls() }
+                if (s.nib == Nib.CHISEL) slider(I.NIB, "Nib angle", 0f, 180f, s.nibAngleDeg, "%.0f°") { v, done -> update(draft.copy(nibAngleDeg = v), done) }
+                choice(I.PRESSURE, "Pressure", listOf("Fixed width" to Sample.FIXED, "Width follows pressure" to Sample.PRESSURE), if (s.pressureWidth) 1 else 0) { i -> commit(draft.copy(pressureWidth = i == 1)) }
+                choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
             }
             ToolType.PENCIL -> {
-                slider("Hardness (H to B)", 0f, 1f, s.hardness, "%.0f%%", 100f) { v, done -> update(draft.copy(hardness = v), done) }
-                slider("Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
+                slider(I.HARDNESS, "Hardness, H to B", 0f, 1f, s.hardness, "%.0f%%", 100f) { v, done -> update(draft.copy(hardness = v), done) }
+                slider(I.GRAIN, "Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
             }
-            ToolType.HIGHLIGHTER -> choice("Nib", listOf("Round", "Rectangle"), if (s.nib == Nib.RECTANGLE) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.RECTANGLE else Nib.ROUND)) }
+            ToolType.HIGHLIGHTER -> choice(I.NIB, "Nib", listOf("Round nib" to Sample.ROUND_NIB, "Flat nib" to Sample.FLAT_NIB), if (s.nib == Nib.RECTANGLE) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.RECTANGLE else Nib.ROUND)) }
             ToolType.WAX -> {
-                slider("Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
-                slider("Strongest colour", 0.3f, 1f, s.saturationCap, "%.0f%%", 100f) { v, done -> update(draft.copy(saturationCap = v), done) }
+                slider(I.GRAIN, "Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
+                slider(I.STRENGTH, "Strongest colour", 0.3f, 1f, s.saturationCap, "%.0f%%", 100f) { v, done -> update(draft.copy(saturationCap = v), done) }
             }
             else -> Unit
         }
@@ -141,7 +142,7 @@ class BenchView(
      * (Japanese and Korean study stationery), Academia and Pop.
      */
     private fun bodyChoice(s: BrushStyle) {
-        heading("Body")
+        heading(app.gumpaper.app.IconDrawable.Icon.BODY, "Body")
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val names = mapOf(Body.SOFT to "Soft pastel body", Body.ACADEMIA to "Dark academia body", Body.POP to "Bright pop body")
         val cells = ArrayList<View>()
@@ -177,17 +178,25 @@ class BenchView(
         if (done) commit(style) else { draft = style; preview.invalidate(); scratch.invalidate() }
     }
 
-    private fun heading(t: String) = controls.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-        text = t; setTextColor(Ui.PAPER_INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 4f).toInt())
+    /** A row's drawn heading (UX-13): an icon, never a word; the name is read aloud by TalkBack. */
+    private fun heading(icon: app.gumpaper.app.IconDrawable.Icon, name: String, value: TextView? = null) = controls.addView(LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 2f).toInt())
+        contentDescription = name
+        val s = Ui.dp(context, 24f).toInt()
+        addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.PAPER_INK) }, LinearLayout.LayoutParams(s, s))
+        if (value != null) addView(value, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = Ui.dp(context, 10f).toInt() })
     })
 
-    private fun slider(name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
-        val label = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); setTextColor(Ui.PAPER_INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, 0) }
+    private fun slider(icon: app.gumpaper.app.IconDrawable.Icon, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
+        // Only the number shows, beside the drawn heading.
+        val label = TextView(context).apply { typeface = Ui.font(context); setTextColor(Ui.PAPER_INK); textSize = 14f }
         fun v(p: Int) = lo + (hi - lo) * p / 1000f
-        fun show(x: Float) { label.text = "$name  " + fmt.format(x * scale) }
+        fun show(x: Float) { label.text = fmt.format(x * scale) }
         show(value)
-        controls.addView(label)
+        heading(icon, name, label)
         controls.addView(SeekBar(context).apply {
+            contentDescription = name
             max = 1000; progress = (((value - lo) / (hi - lo)) * 1000).toInt().coerceIn(0, 1000)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) { show(v(p)); change(v(p), false) } }
@@ -197,14 +206,47 @@ class BenchView(
         })
     }
 
-    private fun choice(name: String, options: List<String>, chosen: Int, pick: (Int) -> Unit) {
-        heading(name)
+    /** Small drawn samples for choices, so a choice shows what it does instead of naming it. */
+    enum class Sample { ROUND_NIB, CHISEL_NIB, FLAT_NIB, FIXED, PRESSURE, MATTE, GLOSSY, METALLIC, GLITTER }
+
+    private fun drawSample(c: Canvas, w: Float, h: Float, sample: Sample) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.PAPER_INK }
+        val cx = w / 2; val cy = h / 2; val u = h / 24f
+        when (sample) {
+            Sample.ROUND_NIB -> c.drawCircle(cx, cy, 5 * u, p)
+            Sample.CHISEL_NIB -> { c.save(); c.rotate(-35f, cx, cy); c.drawRoundRect(cx - 8 * u, cy - 2.2f * u, cx + 8 * u, cy + 2.2f * u, 2 * u, 2 * u, p); c.restore() }
+            Sample.FLAT_NIB -> c.drawRoundRect(cx - 2.2f * u, cy - 8 * u, cx + 2.2f * u, cy + 8 * u, 2 * u, 2 * u, p)
+            Sample.FIXED -> { p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f * u; p.strokeCap = Paint.Cap.ROUND; c.drawLine(cx - 14 * u, cy, cx + 14 * u, cy, p) }
+            Sample.PRESSURE -> c.drawPath(android.graphics.Path().apply {
+                moveTo(cx - 15 * u, cy); cubicTo(cx - 6 * u, cy - 1 * u, cx - 4 * u, cy - 5 * u, cx, cy - 5 * u); cubicTo(cx + 5 * u, cy - 5 * u, cx + 8 * u, cy - 1 * u, cx + 15 * u, cy)
+                cubicTo(cx + 8 * u, cy + 1 * u, cx + 5 * u, cy + 5 * u, cx, cy + 5 * u); cubicTo(cx - 4 * u, cy + 5 * u, cx - 6 * u, cy + 1 * u, cx - 15 * u, cy); close()
+            }, p)
+            else -> {
+                // A swatch of the pen's own colour in each finish.
+                val col = draft.argb or 0xFF000000.toInt(); val rr = android.graphics.RectF(cx - 12 * u, cy - 8 * u, cx + 12 * u, cy + 8 * u)
+                p.color = col; c.drawRoundRect(rr, 3 * u, 3 * u, p)
+                when (sample) {
+                    Sample.GLOSSY -> { p.shader = android.graphics.LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0xB0FFFFFF.toInt(), 0x00FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
+                    Sample.METALLIC -> { p.shader = android.graphics.LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0x40000000, 0xC0FFFFFF.toInt(), 0x30000000, 0x90FFFFFF.toInt()), floatArrayOf(0f, 0.45f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
+                    Sample.GLITTER -> { p.color = 0xEEFFFFFF.toInt(); for (i in 0 until 14) c.drawCircle(rr.left + 2 * u + (i * 7 % 20) * u, rr.top + 2 * u + (i * 5 % 12) * u, if (i % 3 == 0) 1.1f * u else 0.6f * u, p) }
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private fun choice(icon: app.gumpaper.app.IconDrawable.Icon, name: String, options: List<Pair<String, Sample>>, chosen: Int, pick: (Int) -> Unit) {
+        heading(icon, name)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val pills = ArrayList<TextView>()
-        options.forEachIndexed { i, o ->
-            val p = Ui.pill(context, o) { pills.forEachIndexed { j, q -> Ui.selected(q, j == i) }; pick(i) }.apply { textSize = 13f; elevation = 0f }
-            Ui.selected(p, i == chosen); pills += p
-            row.addView(p, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 6f).toInt() })
+        val cells = ArrayList<View>()
+        options.forEachIndexed { i, (label, sample) ->
+            val cell = object : View(context) { override fun onDraw(canvas: Canvas) = drawSample(canvas, width.toFloat(), height.toFloat(), sample) }.apply {
+                contentDescription = label; tooltipText = label; isClickable = true
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(0xFFFFFDF6.toInt()) }
+                setOnClickListener { cells.forEachIndexed { j, c -> mark(c, j == i) }; pick(i); cells.forEach { it.invalidate() } }
+            }
+            mark(cell, i == chosen); cells += cell
+            row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 64f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
         }
         controls.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
     }
@@ -218,8 +260,15 @@ class BenchView(
         val sliders = listOf("Hue" to 360f, "Strength" to 1f, "Lightness" to 1f)
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
         sliders.forEachIndexed { i, (n, max) ->
-            box.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = n; setTextColor(Ui.PAPER_INK); textSize = 12f })
+            // Each slider's track shows what it changes: the rainbow, grey to colour, dark to light.
+            val track = when (i) {
+                0 -> IntArray(7) { h -> Color.HSVToColor(floatArrayOf(h * 60f, 0.7f, 0.95f)) }
+                1 -> intArrayOf(0xFFB8B8B8.toInt(), Color.HSVToColor(floatArrayOf(hsv[0], 1f, 0.9f)))
+                else -> intArrayOf(0xFF1A1A1A.toInt(), Color.HSVToColor(floatArrayOf(hsv[0], 0.6f, 1f)))
+            }
             box.addView(SeekBar(context).apply {
+                contentDescription = n
+                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, track).apply { cornerRadius = Ui.dp(context, 8f) }
                 this.max = 1000; progress = (hsv[i] / max * 1000).toInt()
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) { hsv[i] = p / 1000f * max; paint(); draft = draft.copy(argb = Color.HSVToColor(hsv)); scratch.invalidate(); preview.invalidate() } }
@@ -232,12 +281,12 @@ class BenchView(
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(sample, LinearLayout.LayoutParams(Ui.dp(context, 36f).toInt(), Ui.dp(context, 36f).toInt()))
             addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 8f).toInt(), 1))
-            addView(Ui.pill(context, "Use and keep in box") {
+            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
                 val c = Color.HSVToColor(hsv)
                 workshop.addSwatch(c); commit(draft.copy(argb = c)); swatches.requestLayout()
-            }.apply { textSize = 13f; elevation = 0f })
+            }.apply { elevation = 0f })
         })
-        controls.addView(Ui.pill(context, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }.apply { textSize = 13f; elevation = 0f },
+        controls.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }.apply { elevation = 0f },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
         controls.addView(box)
     }
