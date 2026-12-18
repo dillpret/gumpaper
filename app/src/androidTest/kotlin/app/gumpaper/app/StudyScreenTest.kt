@@ -146,8 +146,15 @@ class StudyScreenTest {
                 val line = on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((y + Math.sin(i / 5.0) * 0.6 - page.oy) * page.pxPerMm).toFloat()) } }
                 stylus(s, line)
             }
+            // W1: wax over the text is under the text while still wet, not only once dry.
+            on(s) { a -> a.study!!.selectInk(3) }
+            val wetY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.53 }
+            val wetUp = stylus(s, on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((wetY - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
+            assertTrue("the page draws the wet tint", on(s) { _ -> page.wetTint != null })
+            shot("03d2-wax-wet-under-text")
+            on(s) { _ -> wetUp() }
             on(s) { a -> a.study!!.selectPen() }
-            waitFor("tool strokes saved") { on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 5 } }
+            waitFor("tool strokes saved") { on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 6 } }
             tilesSettled(s)
             shot("03d-pencil-highlighter-wax")
 
@@ -275,8 +282,12 @@ class StudyScreenTest {
             shot("03j-bench")
             on(s) { _ -> w.closeBench() }
             shot("03k-workshop-new-pen")
-            // UX-10: the light/dark choice sits on the worktable, following the system by default.
-            assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Light or dark: follows the system") })
+            // UX-10, CTRL-01: light/dark and the writing hand are on the settings card, in words, never one tap away.
+            assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Settings") && !visibleWith(a.window.decorView, "Writing hand: right") })
+            on(s) { _ -> w.openSettings() }
+            Thread.sleep(400)
+            shot("03k2-settings-card")
+            on(s) { _ -> w.settings!!.dismiss() }
             // BAG-16: the starter pen roll opens in place; a new pouch takes a pencil.
             val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.PEN_ROLL }.container.id }
             val pouch = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POUCH)!! }

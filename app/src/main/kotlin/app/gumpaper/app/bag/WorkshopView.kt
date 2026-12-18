@@ -94,24 +94,25 @@ class WorkshopView(
         satchelPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SATCHEL, "Satchel look") { openSatchelPicker() }
         addView(satchelPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 + Ui.dp(context, 84f).toInt() })
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
-        // UX-10: the chrome's light/dark choice; each tap goes system, light, dark and round again.
-        val choice = Ui.themeChoice(context)
-        val (icon, said) = when (choice) {
-            Ui.ThemeChoice.SYSTEM -> app.gumpaper.app.IconDrawable.Icon.THEME_SYSTEM to "Light or dark: follows the system"
-            Ui.ThemeChoice.LIGHT -> app.gumpaper.app.IconDrawable.Icon.THEME_LIGHT to "Light or dark: always light"
-            Ui.ThemeChoice.DARK -> app.gumpaper.app.IconDrawable.Icon.THEME_DARK to "Light or dark: always dark"
-        }
-        addView(Ui.iconPill(context, icon, said) { onThemeChoice(Ui.ThemeChoice.entries[(choice.ordinal + 1) % Ui.ThemeChoice.entries.size]) },
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 60f).toInt() })
-        // CTRL-01, CTRL-02: which hand writes; the hand drawn is the writing hand.
-        addView(Ui.iconPill(context, if (leftHanded) app.gumpaper.app.IconDrawable.Icon.HAND_LEFT else app.gumpaper.app.IconDrawable.Icon.HAND_RIGHT,
-            if (leftHanded) "Writing hand: left" else "Writing hand: right") { onHandChoice(!leftHanded) },
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 180f).toInt() })
-        // ENG-09: the crash logbook, to read and share logs by hand.
-        addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.LOGBOOK, "Crash logs") { app.gumpaper.app.CrashLogView.open(context) },
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 120f).toInt() })
+        // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
+        settingsPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
+        addView(settingsPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 60f).toInt() })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
+    }
+
+    private lateinit var settingsPill: View
+
+    /** The open settings card, if any. */
+    internal var settings: android.widget.PopupWindow? = null
+        private set
+
+    fun openSettings() {
+        settings?.dismiss()
+        settings = app.gumpaper.app.SettingsCard.show(settingsPill, app.gumpaper.app.SettingsCard(context, Ui.themeChoice(context), leftHanded,
+            onTheme = { settings?.dismiss(); onThemeChoice(it) },
+            onHand = { settings?.dismiss(); onHandChoice(it) },
+            onCrashLogs = { settings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) }))
     }
 
     /** The open satchel picker, if any (BAG-17). */
@@ -129,7 +130,7 @@ class WorkshopView(
         satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook) { openLabelPad(workshop.bag, satchelLook().argb) }
     }
 
-    fun release() { workshop.removeListener(listener); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
+    fun release() { workshop.removeListener(listener); settings?.dismiss(); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
     /** The open label writing pad (TOOL-05, BAG-02, BAG-17), if any. */
     var labelPad: LabelPad? = null

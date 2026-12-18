@@ -277,6 +277,7 @@ class StudyView(
 
         // 4. Ink committed since its tiles were drawn, drawn directly until the tiles catch up.
         drawFresh(canvas, level)
+        drawWetTint(canvas)
 
         // 5. Note labels, stuck to the paper.
         drawLabels(canvas)
@@ -392,9 +393,64 @@ class StudyView(
             canvas.save()
             canvas.scale(pxPerMm, pxPerMm)
             canvas.translate(-ox.toFloat(), -oy.toFloat())
-            freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, draw))
+            val (tints, inks) = draw.partition { p -> p.second.isTint }
+            // Tints go on blended so the printed text in the tiles shows through as if on top (W1).
+            if (tints.isNotEmpty()) {
+                canvas.saveLayer(null, underText)
+                freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, tints))
+                canvas.restore()
+            }
+            if (inks.isNotEmpty()) freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, inks))
             canvas.restore()
         }
+    }
+
+    // ---- Wet tints (W1: highlighter and wax sit under the text while drawing too) ----
+
+    /** Whether the Bible paper is dark (light ink): tints then blend lighter instead of darker. */
+    var paperDark = false
+        set(v) { field = v; underText.xfermode = android.graphics.PorterDuffXfermode(if (v) android.graphics.PorterDuff.Mode.SCREEN else android.graphics.PorterDuff.Mode.MULTIPLY) }
+    private val underText = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY) }
+
+    class WetTint(val style: BrushStyle) { val xy = ArrayList<Float>() }
+    var wetTint: WetTint? = null
+        private set
+    private val wetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val wetPath = android.graphics.Path()
+
+    fun startWetTint(style: BrushStyle) { wetTint = WetTint(style) }
+
+    /** Adds a pen position in view pixels. */
+    fun addWetTint(xPx: Float, yPx: Float) {
+        val w = wetTint ?: return
+        w.xy += (ox + xPx / pxPerMm).toFloat(); w.xy += (oy + yPx / pxPerMm).toFloat()
+        invalidate()
+    }
+
+    /** Ends the wet tint; with [handOff] the fresh dry ink drawn this frame takes its place. */
+    fun endWetTint(@Suppress("UNUSED_PARAMETER") handOff: Boolean = false) { if (wetTint != null) { wetTint = null; invalidate() } }
+
+    private fun drawWetTint(canvas: Canvas) {
+        val w = wetTint ?: return
+        if (w.xy.size < 2) return
+        val st = w.style
+        // One path stroked once never darkens itself; wax shows at its cap (TOOL-04, W2).
+        val alpha = if (st.tool == app.gumpaper.core.model.ToolType.WAX) st.saturationCap else 1f
+        wetPaint.color = app.gumpaper.ink.Brushes.argb(st)
+        wetPaint.alpha = (wetPaint.alpha * alpha).toInt().coerceIn(0, 255)
+        wetPaint.strokeWidth = st.sizeMm
+        wetPaint.strokeCap = if (st.nib == app.gumpaper.core.model.Nib.RECTANGLE) Paint.Cap.SQUARE else Paint.Cap.ROUND
+        wetPath.reset(); wetPath.moveTo(w.xy[0], w.xy[1])
+        var i = 2
+        while (i + 1 < w.xy.size) { wetPath.lineTo(w.xy[i], w.xy[i + 1]); i += 2 }
+        if (w.xy.size == 2) wetPath.lineTo(w.xy[0] + 0.01f, w.xy[1])
+        canvas.save()
+        canvas.scale(pxPerMm, pxPerMm)
+        canvas.translate(-ox.toFloat(), -oy.toFloat())
+        canvas.saveLayer(null, underText)
+        canvas.drawPath(wetPath, wetPaint)
+        canvas.restore()
+        canvas.restore()
     }
 
     // ---- Note labels (LABEL-01, LABEL-05) ----

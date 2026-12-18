@@ -1,0 +1,72 @@
+package app.gumpaper.app
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.TextView
+
+/**
+ * The settings card (owner, 2026-12-18): app-wide choices that change how the whole screen is
+ * laid out or coloured, named in words because they are rare and hard to guess from an icon
+ * (light or dark chrome, writing hand, crash logs). Opened from one cog in the bag workshop, so
+ * nothing this big can be flipped by an accidental tap.
+ */
+class SettingsCard(
+    context: Context,
+    theme: Ui.ThemeChoice,
+    leftHanded: Boolean,
+    private val onTheme: (Ui.ThemeChoice) -> Unit,
+    private val onHand: (Boolean) -> Unit,
+    private val onCrashLogs: () -> Unit,
+) : LinearLayout(context) {
+    init {
+        orientation = VERTICAL
+        val pad = Ui.dp(context, 18f).toInt()
+        setPadding(pad, pad, pad, pad)
+        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
+        elevation = Ui.dp(context, 12f)
+        addView(heading("Settings", 20f))
+        section("Light or dark", "The colour of the controls around your pages. Pages, paper and ink never change.")
+        choices(listOf("Follow the system" to Ui.ThemeChoice.SYSTEM, "Light" to Ui.ThemeChoice.LIGHT, "Dark" to Ui.ThemeChoice.DARK), theme) { onTheme(it) }
+        section("Writing hand", "The magic margin sits on your writing side, and the bag and controls on the other side, clear of your hand.")
+        choices(listOf("Right hand" to false, "Left hand" to true), leftHanded) { onHand(it) }
+        section("Crash logs", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share.")
+        addView(Ui.pill(context, "Open crash logs") { onCrashLogs() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
+    }
+
+    private fun heading(text: String, size: Float) = TextView(context).apply {
+        typeface = Ui.font(context); this.text = text; textSize = size; setTextColor(Ui.INK)
+    }
+
+    private fun section(title: String, explain: String) {
+        val gap = Ui.dp(context, 16f).toInt()
+        addView(heading(title, 16f), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+        addView(TextView(context).apply {
+            typeface = Ui.font(context); text = explain; textSize = 13f; setTextColor(Ui.INK); alpha = 0.72f
+            maxWidth = Ui.dp(context, 380f).toInt()
+        })
+    }
+
+    private fun <T> choices(options: List<Pair<String, T>>, current: T, pick: (T) -> Unit) {
+        val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val pills = ArrayList<TextView>()
+        for ((label, value) in options) {
+            val p = Ui.pill(context, label) {}
+            p.setOnClickListener { pills.forEach { Ui.selected(it, it === p) }; if (value != current) pick(value) }
+            Ui.selected(p, value == current)
+            pills += p
+            row.addView(p, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 8f).toInt() })
+        }
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
+    }
+
+    companion object {
+        fun show(anchor: View, card: SettingsCard): PopupWindow =
+            PopupWindow(card, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+                elevation = Ui.dp(anchor.context, 50f)
+                showAsDropDown(anchor, 0, Ui.dp(anchor.context, 8f).toInt(), Gravity.END)
+            }
+    }
+}

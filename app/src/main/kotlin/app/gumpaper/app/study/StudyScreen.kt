@@ -205,6 +205,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
         margin.noteMarks = { note -> doc.marksOf(note).toSet() }
         margin.bibleArgb = look.paperArgb
+        page.paperDark = app.gumpaper.app.bag.ToolArt.luma(look.paperArgb) < 0.45f
         margin.onSectionTapped = { s, fragment ->
             notes.focus(s.note.id)
             // MARGIN-12: tapping a clipping glides the Bible so the passage lines up with it.
@@ -466,6 +467,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun openMargin() { if (marginCollapsed) setSplit(split, collapsed = false) }
     fun collapseMargin() { if (!marginCollapsed) setSplit(split, collapsed = true) }
+
+    /**
+     * The Bible panel, divider and margin are measured at their real widths: measured at the full
+     * width, every layout pass resized the Bible panel twice and lost the reader's sideways pan.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val w = measuredWidth; val h = measuredHeight
+        if (w == 0) return
+        val dw = divider.layoutParams.width
+        val marginW = if (marginCollapsed) 0 else (w * split).toInt()
+        fun exact(v: Int) = MeasureSpec.makeMeasureSpec(v.coerceAtLeast(0), MeasureSpec.EXACTLY)
+        page.measure(exact(w - marginW - dw), exact(h))
+        divider.measure(exact(dw), exact(h))
+        margin.measure(exact(marginW), exact(h))
+    }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)

@@ -25,6 +25,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         SATCHEL,
         // Drawn labels (TOOL-05, BAG-02): a tag with a scribble, and the label eraser.
         LABEL, RUB,
+        // The settings card: a cog with rounded teeth.
+        SETTINGS,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -95,6 +97,21 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.moveTo(4.5f, 11f); path.cubicTo(8f, 15f, 16f, 15f, 19.5f, 11f); canvas.drawPath(path, stroke)
                 r.set(9f, 4f, 15f, 10f); canvas.drawArc(r, 180f, 180f, false, stroke)
                 solid.color = 0xFFC9A54A.toInt(); canvas.drawCircle(12f, 14f, 1.3f, solid)
+            }
+            Icon.SETTINGS -> {
+                // A cog drawn as a ring of soft bumps around a hole: no sharp teeth.
+                stroke.strokeWidth = 1.7f
+                path.reset()
+                val teeth = 8
+                for (i in 0 until teeth * 2) {
+                    val a = Math.PI * i / teeth
+                    val rr = if (i % 2 == 0) 8.6f else 6.6f
+                    val x = 12f + (rr * Math.cos(a)).toFloat(); val y = 12f + (rr * Math.sin(a)).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                stroke.pathEffect = android.graphics.CornerPathEffect(1.8f); canvas.drawPath(path, stroke); stroke.pathEffect = soft
+                canvas.drawCircle(12f, 12f, 2.8f, stroke)
             }
             Icon.LABEL -> {
                 // A rounded luggage tag on a loop of string, with a handwritten scribble.
