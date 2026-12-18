@@ -54,7 +54,7 @@ class StudyScreenTest {
         waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
     } catch (e: AssertionError) {
         val g = AppGraph.get(inst.targetContext)
-        val state = on(s) { a -> a.study!!.page.let { p -> "busy=${p.tiles.busy} used=${g.budget.usedBytes shr 20}MB max=${g.budget.maxBytes shr 20}MB " + p.stats.summary(p.tiles.busy, 0.0, 0, p.pxPerMm).replace('\n', ';') } }
+        val state = on(s) { a -> a.study!!.page.let { p -> "busy=${p.tiles.busy} used=${g.budget.usedBytes shr 20}MB max=${g.budget.maxBytes shr 20}MB view=${p.left},${p.width}x${p.height} shown=${p.isShown} attached=${p.isAttachedToWindow} ox=${p.ox} oy=${p.oy} visible=${p.visibleMm()} layoutW=${p.layout?.widthMm} layoutH=${p.layout?.heightMm} " + p.stats.summary(p.tiles.busy, 0.0, 0, p.pxPerMm).replace('\n', ';') } }
         throw AssertionError("tiles never settled: $state", e)
     }
 
