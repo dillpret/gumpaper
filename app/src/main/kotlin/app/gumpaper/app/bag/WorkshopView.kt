@@ -64,16 +64,17 @@ class WorkshopView(
             orientation = LinearLayout.HORIZONTAL
             addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
             addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
+            // UX-13: each "make" control shows the thing itself with a plus, not a word.
             for ((label, tool) in listOf("New pen" to ToolType.PEN, "New pencil" to ToolType.PENCIL, "New highlighter" to ToolType.HIGHLIGHTER, "New wax" to ToolType.WAX))
-                addView(Ui.pill(context, label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-            addView(Ui.pill(context, "New pouch") { makeContainer(ContainerKind.POUCH) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-            addView(Ui.pill(context, "New pen roll") { makeContainer(ContainerKind.PEN_ROLL) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(makePill(MakeIcon.Tool(tool), label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(makePill(MakeIcon.Pouch, "New pouch") { makeContainer(ContainerKind.POUCH) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(makePill(MakeIcon.PenRoll, "New pen roll") { makeContainer(ContainerKind.PEN_ROLL) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val makeScroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(make) }
         makeScroll.elevation = Ui.dp(context, 4f)
         addView(makeScroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
         // Book creation is reached from the same worktable (BAG-15, WU-17).
-        addView(Ui.pill(context, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
+        addView(makePill(MakeIcon.Bible, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
@@ -125,6 +126,16 @@ class WorkshopView(
     }
 
     fun closeBench() { bench?.let { removeView(it) }; bench = null; table.invalidate() }
+
+    /** A control showing [what] with a plus badge; [label] is for TalkBack and long-press (UX-13). */
+    private fun makePill(what: MakeIcon.What, label: String, onClick: () -> Unit) = Ui.pill(context, "", onClick).apply {
+        val h = Ui.dp(context, 30f).toInt()
+        val w = if (what is MakeIcon.Tool || what is MakeIcon.PenRoll) Ui.dp(context, 64f).toInt() else h
+        setCompoundDrawablesRelativeWithIntrinsicBounds(MakeIcon(what, w, h), null, null, null)
+        val pad = Ui.dp(context, 9f).toInt(); setPadding(pad * 2, pad, pad * 2, pad)
+        minHeight = Ui.dp(context, 48f).toInt()
+        contentDescription = label; tooltipText = label
+    }
 
     /** Redraws the Bibles on the book divider after one is deleted or restored. */
     fun invalidateBooks() = table.invalidate()
@@ -212,14 +223,36 @@ class WorkshopView(
             return (1f - (d - bin.width()) / (bin.width() * 5f)).coerceIn(0f, 0.8f)
         }
 
+        /** A woven wicker wastebasket, tapering to its base, with a lid that lifts (SAFE-15). */
         private fun drawBin(canvas: Canvas) {
             val open = lidOpen()
-            bagPaint.color = if (overBin) 0xFF6B5B4A.toInt() else 0xFF8A7864.toInt()
-            canvas.drawRoundRect(bin, 6f, 6f, bagPaint)
+            val base = if (overBin) 0xFF8C6A42.toInt() else 0xFFB08A5A.toInt()
+            val inset = bin.width() * 0.12f
+            val body = android.graphics.Path().apply {
+                moveTo(bin.left, bin.top); lineTo(bin.right, bin.top); lineTo(bin.right - inset, bin.bottom); lineTo(bin.left + inset, bin.bottom); close()
+            }
+            canvas.drawPath(android.graphics.Path(body).apply { offset(3f, 4f) }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 })
+            bagPaint.color = base; canvas.drawPath(body, bagPaint)
+            canvas.save(); canvas.clipPath(body)
+            // Weave: alternating darker bands, and slats that lean with the taper.
+            val rows = 7; val rh = bin.height() / rows
+            for (i in 0 until rows) {
+                bagPaint.color = if (i % 2 == 0) ToolArt.mix(base, 0xFF000000.toInt(), 0.12f) else ToolArt.mix(base, 0xFFFFFFFF.toInt(), 0.1f)
+                canvas.drawRect(bin.left, bin.top + i * rh, bin.right, bin.top + i * rh + rh * 0.55f, bagPaint)
+            }
+            bagPaint.color = 0x33000000; bagPaint.strokeWidth = 2f
+            for (k in 1 until 6) {
+                val t = k / 6f
+                canvas.drawLine(bin.left + bin.width() * t, bin.top, bin.left + inset + (bin.width() - 2 * inset) * t, bin.bottom, bagPaint)
+            }
+            canvas.restore()
+            // Rim and lid.
             val lift = 10f * open
-            val lid = RectF(bin.left - 4, bin.top - 8 - lift, bin.right + 4, bin.top - lift)
             canvas.save(); canvas.rotate(-30f * open, bin.left, bin.top)
-            canvas.drawRoundRect(lid, 4f, 4f, bagPaint)
+            bagPaint.color = ToolArt.mix(base, 0xFF000000.toInt(), 0.25f)
+            canvas.drawRoundRect(RectF(bin.left - 5, bin.top - 9 - lift, bin.right + 5, bin.top - lift), 5f, 5f, bagPaint)
+            bagPaint.color = ToolArt.mix(base, 0xFF000000.toInt(), 0.4f)
+            canvas.drawRoundRect(RectF(bin.centerX() - 10, bin.top - 15 - lift, bin.centerX() + 10, bin.top - 8 - lift), 3f, 3f, bagPaint)
             canvas.restore()
         }
 
