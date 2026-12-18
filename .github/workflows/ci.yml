@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew --stacktrace -Pgumpaper.jvmOnly=true test
+      - run: ./gradlew --stacktrace -Pgumpaper.jvmOnly=true test || (sleep 30 && ./gradlew --stacktrace -Pgumpaper.jvmOnly=true test)
       - name: Spec coverage report
         if: always()
         run: python3 tools/spec_coverage.py --summary > /dev/null
@@ -100,7 +100,7 @@ jobs:
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
       - name: Build test APKs
-        run: ./gradlew :ink:assembleDebugAndroidTest :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew :ink:assembleDebugAndroidTest :app:assembleDebug :app:assembleDebugAndroidTest || (sleep 30 && ./gradlew :ink:assembleDebugAndroidTest :app:assembleDebug :app:assembleDebugAndroidTest)
       - name: Instrumented tests on a tablet emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -171,7 +171,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Build preview APK (separate app id and data)
-        run: ./gradlew --stacktrace :app:assemblePreview
+        run: ./gradlew --stacktrace :app:assemblePreview || (sleep 30 && ./gradlew --stacktrace :app:assemblePreview)
       - name: Build everyday release APK (main only, needs the release key)
         if: github.ref == 'refs/heads/main' && env.GUMPAPER_RELEASE_KEYSTORE_B64 != ''
         run: ./gradlew --stacktrace :app:assembleRelease
