@@ -105,7 +105,7 @@ object ToolArt {
                 // Dopamine colour block: bright polka-dot barrel, contrasting cap, a sunny clip button.
                 val a = bright(ink); val b = contrast(ink)
                 cyl(cv, -hw, 30f, hw, l - 15, a, hw * 0.6f, 0.5f)
-                cv.save(); clipRound(cv, -hw, 30f, hw, l - 15, hw * 0.6f); dots(cv, -hw, 31f, hw, l - 16, 0xAAFFFFFF.toInt(), 3.2f, 0.8f); cv.restore()
+                dots(cv, -hw + 0.9f, 31.5f, hw - 0.9f, l - 16.5f, 0xAAFFFFFF.toInt(), 3.2f, 0.8f)
                 cyl(cv, -hw - 0.4f, 0f, hw + 0.4f, 32f, b, hw, 0.5f)
                 cyl(cv, hw - 1.2f, 4f, hw + 2f, 26f, mix(b, WHITE, 0.35f), 1.6f, 0.6f)
                 fill(0xFFFFE066.toInt()); cv.drawCircle(hw + 0.4f, 6.5f, 2.1f, paint)
@@ -126,7 +126,7 @@ object ToolArt {
         }
         fun sharpened(c: Int, wood: Int, top: Float) {
             val cone = taper(hw, top, l, 1.05f); shaded(cv, cone, hw, wood)
-            cv.save(); cv.clipPath(cone); fill(mix(ink, GRAPHITE, 0.5f)); cv.drawRect(-hw, l - 4.6f, hw, l + 1, paint); cv.restore()
+            fill(mix(ink, GRAPHITE, 0.5f)); cv.drawPath(taper(hw * 0.4f, l - 4.6f, l, 1.05f), paint)
             // The painted scallops a sharpener leaves.
             val sc = Path(); sc.moveTo(-hw, top - 0.2f); val seg = w / 3
             for (i in 0 until 3) sc.quadTo(-hw + seg * (i + 0.5f), top + 2.6f, -hw + seg * (i + 1), top - 0.2f)
@@ -151,7 +151,7 @@ object ToolArt {
             Body.POP -> {
                 val a = bright(ink); val b = contrast(ink)
                 hex(a, 11f, top)
-                cv.save(); clipRound(cv, -hw, 11f, hw, top, 0.2f); stripes(cv, intArrayOf(withAlpha(b, 0.85f), 0), 2.4f, -35f); cv.restore()
+                stripes(cv, -hw, 11f, hw, top, 0.2f, intArrayOf(withAlpha(b, 0.85f), 0), 2.4f, -35f)
                 cyl(cv, -hw + 0.2f, 0f, hw - 0.2f, 7.6f, 0xFFFF8FB1.toInt(), 2.4f, 0.35f)
                 cyl(cv, -hw - 0.2f, 6.6f, hw + 0.2f, 11.6f, 0xFF7FD6C2.toInt(), 0.8f, 0.6f)
                 sharpened(a, CEDAR, top)
@@ -179,7 +179,7 @@ object ToolArt {
             Body.POP -> {
                 val a = bright(ink); val b = contrast(ink)
                 cyl(cv, -hw, 20f, hw, l - 10, b, 4f, 0.5f)
-                cv.save(); clipRound(cv, -hw, 20f, hw, l - 10, 4f); stripes(cv, intArrayOf(withAlpha(WHITE, 0.55f), 0), 2f, 40f); cv.restore()
+                stripes(cv, -hw, 20f, hw, l - 10, 4f, intArrayOf(withAlpha(WHITE, 0.55f), 0), 2f, 40f)
                 cyl(cv, -hw - 0.5f, 0f, hw + 0.5f, 25f, a, hw * 0.8f, 0.5f)
             }
         }
@@ -213,9 +213,7 @@ object ToolArt {
             wrap.close(); shaded(cv, wrap, hw, kraft)
             fill(withAlpha(ink, 0.8f)); cv.drawRect(-hw, top + 5, hw, top + 6.4f, paint); cv.drawRect(-hw, bot - 6.4f, hw, bot - 5, paint)
         } else {
-            cv.save(); clipRound(cv, -hw, 10f, hw, l - 24, 0f)
-            stripes(cv, intArrayOf(withAlpha(contrast(ink), 0.9f), withAlpha(WHITE, 0.9f), withAlpha(0xFFFFD84D.toInt(), 0.9f), 0), 1.8f, -25f)
-            cv.restore()
+            stripes(cv, -hw, 10f, hw, l - 24, 0f, intArrayOf(withAlpha(contrast(ink), 0.9f), withAlpha(WHITE, 0.9f), withAlpha(0xFFFFD84D.toInt(), 0.9f), 0), 1.8f, -25f)
         }
     }
 
@@ -240,9 +238,6 @@ object ToolArt {
         fill(c); r.set(l, t, rt, b); cv.drawRoundRect(r, rad, rad, paint); if (outline) edge(cv, 0x26, rad)
     }
 
-    private fun clipRound(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, rad: Float) {
-        val p = Path(); r.set(l, t, rt, b); p.addRoundRect(r, rad, rad, Path.Direction.CW); cv.clipPath(p)
-    }
 
     private fun gradient(l: Float, rt: Float, colours: IntArray, stops: FloatArray?) {
         paint.reset(); paint.isAntiAlias = true
@@ -289,11 +284,17 @@ object ToolArt {
         }
     }
 
-    /** Diagonal stripes in [colours] (0 = a gap), drawn inside the current clip. */
-    private fun stripes(cv: Canvas, colours: IntArray, w: Float, angle: Float) {
-        cv.save(); cv.rotate(angle); var x = -80f; var i = 0
-        while (x < 80f) { val c = colours[i % colours.size]; if (c != 0) { fill(c); cv.drawRect(x, -200f, x + w, 200f, paint) }; x += w; i++ }
-        cv.restore()
+    /**
+     * Diagonal stripes in [colours] (0 = a gap), each [w] wide, over a rounded rectangle. Drawn
+     * as one repeating hard-stop gradient rather than clipped rectangles: the CI emulator's
+     * software GPU went offline on the first frame that drew clipped paths.
+     */
+    private fun stripes(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, rad: Float, colours: IntArray, w: Float, angle: Float) {
+        val n = colours.size; val cs = IntArray(n * 2); val ps = FloatArray(n * 2)
+        for (i in 0 until n) { cs[2 * i] = colours[i]; cs[2 * i + 1] = colours[i]; ps[2 * i] = i / n.toFloat(); ps[2 * i + 1] = (i + 1) / n.toFloat() }
+        paint.reset(); paint.isAntiAlias = true
+        paint.shader = LinearGradient(0f, 0f, w * n, 0f, cs, ps, Shader.TileMode.REPEAT).apply { setLocalMatrix(android.graphics.Matrix().apply { setRotate(angle) }) }
+        r.set(l, t, rt, b); cv.drawRoundRect(r, rad, rad, paint)
     }
 
     private fun sparkle(cv: Canvas, hw: Float, top: Float, bottom: Float) {
