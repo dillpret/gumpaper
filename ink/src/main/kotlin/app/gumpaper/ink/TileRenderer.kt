@@ -20,7 +20,12 @@ interface SurfaceArt {
 }
 
 /** Everything a tile needs, gathered off the UI thread. */
-class TileContent(val art: SurfaceArt?, val ink: List<Pair<InkPortion, BrushStyle>>)
+class TileContent(
+    val art: SurfaceArt?,
+    val ink: List<Pair<InkPortion, BrushStyle>>,
+    /** The surface's shape when it is not a plain rectangle: everything is clipped to it (ENG-15). */
+    val outline: app.gumpaper.core.model.Outline? = null,
+)
 
 /**
  * Draws one tile in the fixed order paper, highlighters, wax, printed text, pen and pencil ink
@@ -41,7 +46,19 @@ class TileRenderer(private val meshes: Strokes.MeshCache) {
         const val BAR_BELOW_PX_PER_MM = 0.3
     }
 
+    /**
+     * Draws [local] of a surface onto any [canvas] whose units are that surface's millimetres, at
+     * [pxPerMm] device pixels per millimetre: a screen tile, a whole page bitmap, or later a PDF
+     * page (ENG-15, EXPORT-01). Ink outside a shaped surface's outline is hidden, never deleted.
+     */
     fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
+        val shaped = content.outline?.takeIf { !it.isRectangle }
+        if (shaped != null) { canvas.save(); canvas.clipPath(shaped.toPath()) }
+        drawLayers(canvas, local, pxPerMm, content)
+        if (shaped != null) canvas.restore()
+    }
+
+    private fun drawLayers(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
         content.art?.drawPaper(canvas, local, pxPerMm)
 
         val highlighters = content.ink.filter { it.second.tool == ToolType.HIGHLIGHTER }

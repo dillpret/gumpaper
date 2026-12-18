@@ -284,7 +284,8 @@ class StudyInput(
         val l = view.layout!!
         // Only the part of the page in the Bible panel: a stroke never runs on under the margin.
         val page = MmRect(0.0, 0.0, minOf(l.widthMm, view.ox + view.width / view.pxPerMm), l.heightMm)
-        return SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(view.surface!!, Placement2D.at(0.0, 0.0), Region.rect(page)))))
+        // ENG-15: a shaped surface takes ink only inside its outline (bound scrolls are rectangles).
+        return SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(view.surface!!, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline)))))
     }
 
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {

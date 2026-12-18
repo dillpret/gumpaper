@@ -46,6 +46,9 @@ class StudyView(
     var layout: FrozenLayout? = null
         private set
 
+    /** The shown surface's outline when it is not simply its page rectangle (ENG-15). */
+    var outline: app.gumpaper.core.model.Outline? = null
+
     /** The bound cover colour peeking around the page (null: none) and the page-edge colour. */
     var coverArgb: Int? = null
         set(v) { field = v; invalidate() }
