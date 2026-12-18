@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: BIBLE-08, BIBLE-09, BIBLE-10, NAV-08, SAFE-12
+// Spec: BIBLE-08, BIBLE-09, BIBLE-10, NAV-08, SAFE-09, SAFE-12, MARGIN-14
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
@@ -114,5 +114,43 @@ class BibleDeleteTest {
         assertEquals(count(s, "SELECT COUNT(*) FROM ink_portion"), count(s, "SELECT COUNT(*) FROM ink_portion_box"))
         assertEquals(1L, count(s, "SELECT COUNT(*) FROM history WHERE workspace_id = ?", keep.id.toBytes()))
         assertEquals(listOf(keep), BibleShelf.bibles(s, bag))
+    }
+
+    /** SAFE-09, MARGIN-14: a deleted note waits in the wastebasket, comes back linked, or goes for good. */
+    @Test fun deletedNotesRestoreWithTheirLinksOrGoForGood() {
+        val s = store()
+        val source = BibleImport.import(s, BiblePackage.read { mapOf("manifest.json" to manifest, "GEN.json" to gen)[it]?.toByteArray() }, Id.new(), 1)
+        val bag = BibleShelf.firstBag(s, Id::new, 1).id
+        val bible = BibleShelf.bind(s, bag, source, BibleBinding(), HalfEm, 2, Id::new)
+        val style = s.internStyle(BrushStyle(ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
+        annotate(s, bible, style)
+        val note = s.annotations(BibleShelf.scrolls(s, bible).first().surface.id).single()
+        val marks = s.marksOf(note.id)
+        // Writing in the note's own section.
+        val inSection = Mark(Id.new(), Id.new(), style).also(s::insertMark)
+        s.insertPortion(InkPortion(Id.new(), inSection.id, note.section, MmPoint(2.0, 2.0), MmRect(2.0, 1.0, 6.0, 3.0), byteArrayOf(1, 0, 0)))
+
+        // Delete as study does: trash the note, unlink its marks, remember the links.
+        Edits.apply(s, Edit(Id.new(), bible.id, listOf(Op.TrashAnnotation(note.id, null, 50)) + marks.map { Op.SetMarkAnnotation(it, note.id, null) }))
+        BibleShelf.saveNoteLinks(s, note.id, marks)
+        val trashed = BibleShelf.trashedNotes(s, bag).single()
+        assertEquals(note.id, trashed.id); assertEquals("Genesis", trashed.bookName); assertEquals(50L, trashed.at)
+        assertEquals(marks, BibleShelf.noteLinks(s, note.id))
+
+        // Restore links the marks again.
+        Edits.apply(s, Edit(Id.new(), bible.id, listOf(Op.TrashAnnotation(note.id, 50, null)) + BibleShelf.noteLinks(s, note.id).map { Op.SetMarkAnnotation(it, null, note.id) }))
+        assertTrue(BibleShelf.trashedNotes(s, bag).isEmpty())
+        assertEquals(marks, s.marksOf(note.id))
+
+        // Delete again, then throw away: the section and its writing go, the Bible marks stay plain.
+        Edits.apply(s, Edit(Id.new(), bible.id, listOf(Op.TrashAnnotation(note.id, null, 60)) + marks.map { Op.SetMarkAnnotation(it, note.id, null) }))
+        s.disposeNote(note.id)
+        assertTrue(BibleShelf.trashedNotes(s, bag).isEmpty())
+        assertEquals(0L, count(s, "SELECT COUNT(*) FROM annotation"))
+        assertEquals(0L, count(s, "SELECT COUNT(*) FROM surface WHERE id = ?", note.section.toBytes()))
+        assertNull(s.mark(inSection.id), "writing in the section is gone")
+        assertEquals(2L, count(s, "SELECT COUNT(*) FROM mark"), "the Bible's marks stay")
+        assertEquals(0L, count(s, "SELECT COUNT(*) FROM mark WHERE annotation_id IS NOT NULL"))
+        assertEquals(0L, count(s, "SELECT COUNT(*) FROM history WHERE workspace_id = ?", bible.id.toBytes()))
     }
 }

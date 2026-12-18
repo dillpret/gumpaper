@@ -317,6 +317,27 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         override fun trashed() = BibleShelf.trashed(graph.reader, bible.bag).map(::cover)
         override fun restore(book: Id) { graph.onSaveThread { BibleShelf.restore(it, book) }; workshop?.invalidateBooks() }
         override fun dispose(book: Book) { graph.onSaveThread { BibleShelf.dispose(it, book) } }
+
+        override fun trashedNotes(): List<app.gumpaper.app.bag.NoteEntry> {
+            graph.onSaveThread { graph.saves.flush() }
+            return BibleShelf.trashedNotes(graph.reader, bible.bag).map { app.gumpaper.app.bag.NoteEntry(it.id, it.book, it.bookName, it.argb, it.at) }
+        }
+
+        override fun restoreNote(note: app.gumpaper.app.bag.NoteEntry) {
+            val links = BibleShelf.noteLinks(graph.reader, note.id)
+            val ops = listOf<app.gumpaper.core.edit.Op>(app.gumpaper.core.edit.Op.TrashAnnotation(note.id, note.at, null)) +
+                links.map { app.gumpaper.core.edit.Op.SetMarkAnnotation(it, null, note.id) }
+            val edit = app.gumpaper.core.edit.Edit(Id.new(), note.book, ops)
+            if (note.book == bible.id) { doc.perform(edit); refreshUndo(); scheduleMarginRefresh(); graph.onSaveThread { graph.saves.flush() } }
+            // A note of another Bible comes back without an undo step there (its history isn't loaded).
+            else graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
+        }
+
+        override fun disposeNote(note: app.gumpaper.app.bag.NoteEntry) {
+            graph.onSaveThread { graph.saves.flush(); it.disposeNote(note.id); it.setMeta(BibleShelf.noteLinksKey(note.id), "") }
+            // SAFE-12: the Bible's undo history went with it.
+            if (note.book == bible.id) { history.clear(); refreshUndo(); scheduleMarginRefresh() }
+        }
     }
 
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
@@ -487,8 +508,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Moves the note, its section and its mark links to the wastebasket as one undoable edit; the marks stay as plain marks. */
     fun deleteNote(note: Id) {
         val now = System.currentTimeMillis()
+        val marks = doc.marksOf(note)
         val ops = listOf<app.gumpaper.core.edit.Op>(app.gumpaper.core.edit.Op.TrashAnnotation(note, null, now)) +
-            doc.marksOf(note).map { app.gumpaper.core.edit.Op.SetMarkAnnotation(it, note, null) }
+            marks.map { app.gumpaper.core.edit.Op.SetMarkAnnotation(it, note, null) }
+        // Remembered so a restore from the wastebasket links them again (MARGIN-14).
+        graph.saves.submit(app.gumpaper.store.PendingWrite("note links") { BibleShelf.saveNoteLinks(it, note, marks) })
         doc.perform(app.gumpaper.core.edit.Edit(Id.new(), bible.id, ops))
         refreshUndo()
         scheduleMarginRefresh()

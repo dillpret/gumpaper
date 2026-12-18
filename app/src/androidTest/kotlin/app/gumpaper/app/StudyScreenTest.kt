@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34
+// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -161,6 +161,16 @@ class StudyScreenTest {
             waitFor("note deleted") { on(s) { _ -> m.sections.isEmpty() && page.labels.isEmpty() } }
             on(s) { _ -> doc.undo() }
             waitFor("note restored") { on(s) { _ -> m.sections.size == 1 } }
+            // SAFE-09: a deleted note waits in the wastebasket and comes back with its links.
+            on(s) { _ -> study.deleteNote(note) }
+            waitFor("note deleted again") { on(s) { _ -> m.sections.isEmpty() } }
+            val binned = on(s) { _ -> study.desk.trashedNotes() }
+            assertEquals(listOf(note), binned.map { it.id })
+            on(s) { _ -> study.desk.restoreNote(binned[0]) }
+            waitFor("note back from the wastebasket") { on(s) { _ -> m.sections.size == 1 && page.labels.isNotEmpty() } }
+            assertTrue("its marks are linked again", on(s) { _ -> doc.marksOf(note).isNotEmpty() })
+            repeat(2) { on(s) { _ -> doc.undo() } }
+            waitFor("same state as before") { on(s) { _ -> m.sections.size == 1 } }
             repeat(5) { on(s) { _ -> doc.undo() } }
             assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })

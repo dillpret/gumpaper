@@ -148,6 +148,30 @@ object BibleShelf {
         store.disposeBook(book.id)
     }
 
+    /** A note waiting in the wastebasket, with the Bible book it was written beside. */
+    class TrashedNote(val id: Id, val book: Id, val bookName: String, val argb: Int, val at: Long)
+
+    /** Notes deleted from the bag's live Bibles, newest first (SAFE-09). */
+    fun trashedNotes(store: Store, bag: Id): List<TrashedNote> {
+        val names = HashMap<Id, Map<String, String>>()
+        val books = store.books(bag).associateBy { it.id }
+        return store.trashedNotes(bag).map { r ->
+            val src = books[r.book]?.textSource
+            val map = src?.let { s -> names.getOrPut(s) { BibleImport.books(store, s).toMap() } } ?: emptyMap()
+            val code = r.division?.let { DivisionPath.decode(it).parts[0] }
+            TrashedNote(r.id, r.book, code?.let { map[it] ?: it } ?: "", r.argb, r.at)
+        }
+    }
+
+    /** Meta key holding the marks a deleted note was linked to, so a restore can link them again. */
+    fun noteLinksKey(note: Id) = "note.links.$note"
+
+    fun saveNoteLinks(store: Store, note: Id, marks: List<Id>) = store.setMeta(noteLinksKey(note), marks.joinToString(","))
+
+    /** The marks [note] had when deleted that still exist and belong to no other note. */
+    fun noteLinks(store: Store, note: Id): List<Id> = store.meta(noteLinksKey(note)).orEmpty().split(',').filter { it.isNotEmpty() }
+        .map(Id::parse).filter { m -> store.mark(m)?.let { it.annotation == null } == true }
+
     /** Meta key of the Bible last open in study. */
     const val LAST_KEY = "study.last.bible"
 
