@@ -51,6 +51,7 @@ object EditCodec {
     private const val ADD_CONTAINER = 19
     private const val REMOVE_CONTAINER = 20
     private const val SET_CONTAINER = 21
+    private const val SET_LABEL = 22
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -80,6 +81,7 @@ object EditCodec {
                 is Op.AddContainer -> { o.writeByte(ADD_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.RemoveContainer -> { o.writeByte(REMOVE_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.SetContainer -> { o.writeByte(SET_CONTAINER); o.container(op.from); o.container(op.to) }
+                is Op.SetLabel -> { o.writeByte(SET_LABEL); o.id(op.bag); o.id(op.owner); o.blob(op.from); o.blob(op.to) }
             }
         }
         return bytes.toByteArray()
@@ -114,6 +116,7 @@ object EditCodec {
                 ADD_CONTAINER -> Op.AddContainer(i.container(), i.place())
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
+                SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
                 else -> error("unknown op tag $tag")
             }
         }
@@ -123,6 +126,8 @@ object EditCodec {
 
     private fun DataOutputStream.str(v: String?) { writeBoolean(v != null); if (v != null) writeUTF(v) }
     private fun DataInputStream.str(): String? = if (readBoolean()) readUTF() else null
+    private fun DataOutputStream.blob(v: ByteArray?) { writeInt(v?.size ?: -1); if (v != null) write(v) }
+    private fun DataInputStream.blob(): ByteArray? { val n = readInt(); return if (n < 0) null else ByteArray(n).also { readFully(it) } }
     private fun DataOutputStream.longOrNull(v: Long?) { writeBoolean(v != null); if (v != null) writeLong(v) }
     private fun DataInputStream.longOrNull(): Long? = if (readBoolean()) readLong() else null
 

@@ -232,8 +232,11 @@ class StudyInput(
                 } else {
                     mode = Mode.INK
                     predictor.record(e)
-                    val id = ipv.startStroke(e, penPointer, Brushes.brush(p!!.first), view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }, android.graphics.Matrix())
+                    // Tints on the Bible sit under the text even while wet: the page draws them (W1).
+                    val tint = p!!.first.isTint
+                    val id = ipv.startStroke(e, penPointer, if (tint) Brushes.invisible(p.first) else Brushes.brush(p.first), view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }, android.graphics.Matrix())
                     strokeId = id; strokeStyle[id] = p
+                    if (tint) { view.startWetTint(p.first); wetTo(e) }
                 }
             }
             MotionEvent.ACTION_MOVE -> when (mode) {
@@ -241,6 +244,7 @@ class StudyInput(
                     predictor.record(e)
                     val pred = predictor.predict()
                     try { ipv.addToStroke(e, penPointer, strokeId!!, pred) } finally { pred?.recycle() }
+                    if (view.wetTint != null) wetTo(e)
                 }
                 Mode.ERASE -> {
                     val idx = e.findPointerIndex(penPointer).coerceAtLeast(0)
@@ -252,7 +256,7 @@ class StudyInput(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL || (e.flags and MotionEvent.FLAG_CANCELED) != 0
                 when (mode) {
-                    Mode.INK -> strokeId?.let { if (canceled) { ipv.cancelStroke(it, e); strokeStyle.remove(it) } else ipv.finishStroke(e, penPointer, it) }
+                    Mode.INK -> strokeId?.let { if (canceled) { ipv.cancelStroke(it, e); strokeStyle.remove(it); view.endWetTint() } else { if (view.wetTint != null) wetTo(e); ipv.finishStroke(e, penPointer, it) } }
                     Mode.ERASE -> {
                         val op = erase?.finish()
                         erase = null
@@ -295,12 +299,19 @@ class StudyInput(
         return SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(view.surface!!, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline)))))
     }
 
+    /** Adds the pen's positions (with the batched history) to the page's wet tint, in surface mm. */
+    private fun wetTo(e: MotionEvent) {
+        val idx = e.findPointerIndex(penPointer).coerceAtLeast(0)
+        for (h in 0 until e.historySize) view.addWetTint(e.getHistoricalX(idx, h) - view.left, e.getHistoricalY(idx, h))
+        view.addWetTint(e.getX(idx) - view.left, e.getY(idx))
+    }
+
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
         for ((id, stroke) in strokes) {
             val sec = strokeSection.remove(id)
             if (sec != null) { strokeStyle.remove(id)?.let { commitToSection(id, stroke, it, sec) } ?: ipv.removeFinishedStrokes(setOf(id)); continue }
             val p = strokeStyle.remove(id)
-            if (p == null || view.surface == null) { ipv.removeFinishedStrokes(setOf(id)); continue }
+            if (p == null || view.surface == null) { ipv.removeFinishedStrokes(setOf(id)); view.endWetTint(); continue }
             val t0 = System.nanoTime()
             val input = Strokes.committedInput(stroke.inputs) { x, y -> x.toDouble() to y.toDouble() }
             val action = Id.new()
@@ -310,11 +321,12 @@ class StudyInput(
             val noteId = newNote?.first?.id ?: (target as? app.gumpaper.core.notes.NoteFocus.Target.Join)?.note
             val mark = Mark(Id.new(), action, p.second, annotation = noteId)
             val portions = StrokeSplitter.split(stack(), input, mark.id, Brushes.reachMm(p.first), Id::new)
-            if (portions.isEmpty()) { ipv.removeFinishedStrokes(setOf(id)); continue }
+            if (portions.isEmpty()) { ipv.removeFinishedStrokes(setOf(id)); view.endWetTint(); continue }
             val ops = listOfNotNull(newNote?.let { (a, sec) -> Op.AddAnnotation(a, sec) }, Op.AddMark(mark, portions))
             doc.perform(Edit(action, workspace, ops))
             view.stats.lastCommitMs = (System.nanoTime() - t0) / 1e6
             // The wet stroke stays until the dry ink is ready to draw in its place.
+            view.endWetTint(handOff = true)
             view.addFresh(portions.map { it to p.first }) {
                 ipv.removeFinishedStrokes(setOf(id))
                 view.stats.lastHandOffMs = (System.nanoTime() - t0) / 1e6

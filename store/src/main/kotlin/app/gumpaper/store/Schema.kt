@@ -18,6 +18,7 @@ object Schema {
         Migration(5, "Quick slots") { db -> V5.forEach { db.exec(it) } },
         Migration(6, "Pouches and pen rolls") { db -> V6.forEach { db.exec(it) } },
         Migration(7, "Surface outlines and picture files") { db -> V7.forEach { db.exec(it) } },
+        Migration(8, "Drawn labels") { db -> V8.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -150,5 +151,12 @@ object Schema {
             bag_id BLOB NOT NULL, hash TEXT NOT NULL, kind TEXT NOT NULL, user_id BLOB NOT NULL,
             PRIMARY KEY(bag_id, hash, kind, user_id))""",
         """CREATE INDEX picture_use_user ON picture_use(user_id)""",
+    )
+
+    private val V8 = listOf(
+        // TOOL-05, BAG-02, BAG-17: handwriting on a divider tab, a tool or the satchel flap
+        // (LabelInk format 1). One label per owner; no row means no label.
+        """CREATE TABLE label(owner_id BLOB PRIMARY KEY, bag_id BLOB NOT NULL REFERENCES bag(id), ink BLOB NOT NULL)""",
+        """CREATE INDEX label_bag ON label(bag_id)""",
     )
 }

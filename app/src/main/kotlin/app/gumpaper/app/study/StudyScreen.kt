@@ -66,6 +66,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     val bookIndex get() = index
 
     private val reference = Ui.pill(context, "") { openPicker() }
+    /** The reference pill with its previous and next pills, kept centred over the Bible panel. */
+    private val navPills = LinearLayout(context)
+
     /** What the reference pill shows, e.g. "Psalms 23". */
     val referenceText: String get() = reference.text.toString()
     private val prevBook = Ui.pill(context, "‹") { if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) } }
@@ -139,7 +142,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         ipv.setOnHoverListener { _, e -> input.onHover(e) }
 
         val gap = Ui.dp(context, 8f).toInt()
-        val top = LinearLayout(context).apply {
+        val top = navPills.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             listOf(prevBook, reference, nextBook).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
@@ -205,6 +208,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
         margin.noteMarks = { note -> doc.marksOf(note).toSet() }
         margin.bibleArgb = look.paperArgb
+        page.paperDark = app.gumpaper.app.bag.ToolArt.luma(look.paperArgb) < 0.45f
         margin.onSectionTapped = { s, fragment ->
             notes.focus(s.note.id)
             // MARGIN-12: tapping a clipping glides the Bible so the passage lines up with it.
@@ -357,6 +361,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
         override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
 
+        override fun makeTestBible(like: Book, done: (Book?) -> Unit) {
+            Thread({
+                val made = runCatching {
+                    graph.onSaveThread { store ->
+                        graph.saves.flush()
+                        val now = System.currentTimeMillis()
+                        val draft = BibleShelf.newDraft(store, like.bag, like.textSource!!, BibleShelf.binding(store, like.id) ?: app.gumpaper.text.layout.BibleBinding(), now, Id::new)
+                        val book = BibleShelf.bindDraft(store, draft.id, app.gumpaper.ink.text.PaintMeasurer(graph.fonts), now, Id::new)
+                        app.gumpaper.store.HeavyDataset.populate(store, book, now = now)
+                        book
+                    }
+                }.onFailure { android.util.Log.e("GumPaper", "test Bible failed", it) }.getOrNull()
+                post { workshop?.invalidateBooks(); done(made) }
+            }, "gumpaper-test-bible").start()
+        }
+
         override fun restyleCover(book: Id, coverArgb: Int?, coverMaterial: String?) {
             graph.onSaveThread { BibleShelf.restyleCover(it, book, coverArgb, coverMaterial) }
         }
@@ -451,6 +471,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun openMargin() { if (marginCollapsed) setSplit(split, collapsed = false) }
     fun collapseMargin() { if (!marginCollapsed) setSplit(split, collapsed = true) }
 
+    /**
+     * The Bible panel, divider and margin are measured at their real widths: measured at the full
+     * width, every layout pass resized the Bible panel twice and lost the reader's sideways pan.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val w = measuredWidth; val h = measuredHeight
+        if (w == 0) return
+        val dw = divider.layoutParams.width
+        val marginW = if (marginCollapsed) 0 else (w * split).toInt()
+        fun exact(v: Int) = MeasureSpec.makeMeasureSpec(v.coerceAtLeast(0), MeasureSpec.EXACTLY)
+        page.measure(exact(w - marginW - dw), exact(h))
+        divider.measure(exact(dw), exact(h))
+        margin.measure(exact(marginW), exact(h))
+    }
+
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         layoutPanels()
@@ -481,6 +517,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         margin.visibility = if (marginCollapsed) INVISIBLE else VISIBLE
         divider.collapsed = marginCollapsed
+        // The satchel and cluster cover the Bible panel's outer edge; the page can pan clear of them.
+        val chrome = satchel.width.toFloat()
+        page.chromeLeftPx = if (leftHanded) 0f else chrome
+        page.chromeRightPx = if (leftHanded) chrome else 0f
+        // The reference and its pills belong to the Bible, so they sit over the Bible panel
+        // (centred in the part clear of the satchel), never over the magic margin.
+        val clearL = page.left + page.chromeLeftPx; val clearR = page.right - page.chromeRightPx
+        navPills.translationX = ((clearL + clearR) / 2f - w / 2f).coerceIn(-w / 2f + navPills.width / 2f, w / 2f - navPills.width / 2f)
     }
 
     /** The margin's share of the width with the divider dragged to [x]. */

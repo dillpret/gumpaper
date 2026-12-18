@@ -21,6 +21,7 @@ class BagContents(
     swatches: List<Int>,
     quickSlots: List<Id> = emptyList(),
     containers: List<Pair<Container, Place>> = emptyList(),
+    labels: Map<Id, ByteArray> = emptyMap(),
 ) {
     class Item(val stationery: Stationery, val place: Place)
     class Holder(val container: Container, val place: Place)
@@ -57,6 +58,12 @@ class BagContents(
     val swatches: List<Int> get() = swatchList.toList()
 
     private var slots: List<Id> = quickSlots
+
+    private val labelMap = HashMap(labels)
+
+    /** The drawn label on a divider, a tool or the bag's own flap (TOOL-05, BAG-02, BAG-17), as LabelInk bytes. */
+    fun labelBytes(owner: Id): ByteArray? = labelMap[owner]
+    fun label(owner: Id): LabelInk = LabelInk.decode(labelMap[owner])
 
     /**
      * Quick slots in order (BAG-06), skipping items now in the wastebasket. The eraser always has
@@ -130,6 +137,7 @@ class BagContents(
             is Op.AddSwatch -> swatchList.add(op.index.coerceIn(0, swatchList.size), op.argb)
             is Op.RemoveSwatch -> if (op.index in swatchList.indices) swatchList.removeAt(op.index)
             is Op.SetQuickSlots -> slots = op.to
+            is Op.SetLabel -> if (op.to == null) labelMap.remove(op.owner) else labelMap[op.owner] = op.to
             is Op.AddContainer -> containerMap[op.container.id] = Holder(op.container, op.place)
             is Op.RemoveContainer -> containerMap.remove(op.container.id)
             is Op.SetContainer -> containerMap[op.to.id]?.let { containerMap[op.to.id] = Holder(op.to, it.place) }

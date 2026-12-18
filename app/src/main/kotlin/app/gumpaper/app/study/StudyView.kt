@@ -59,7 +59,12 @@ class StudyView(
     var pxPerMm = 0f
         private set
     var ox = 0.0
-        private set
+        private set(v) {
+            if (traceOx && kotlin.math.abs(v - field) > 20.0) android.util.Log.i("GumPaper", "ox $field -> $v", Throwable("ox jump"))
+            field = v
+        }
+    /** Debug: logs where large horizontal camera jumps come from. */
+    var traceOx = false
     var oy = 0.0
         private set
 
@@ -99,7 +104,8 @@ class StudyView(
 
     /** Shows [surface] with [art], at [yMm] from the top (or the saved camera when given). */
     fun show(surface: Id, layout: FrozenLayout, art: SurfaceArt, yMm: Double, zoom: Float = 0f) {
-        if (this.surface != surface) arts.clear()
+        val newSurface = this.surface != surface
+        if (newSurface) arts.clear()
         arts[surface] = art
         this.surface = surface
         snap = null
@@ -107,6 +113,9 @@ class StudyView(
         scroller.forceFinished(true)
         pxPerMm = zoom
         oy = yMm
+        // CTRL-02: left-handed, the satchel and cluster hang over the panel's right side, so the
+        // page starts with its own left paper margin tucked behind the divider and more text clear.
+        if (newSurface) ox = if (leftHanded) (layout.runs.asSequence().take(400).minOfOrNull { it.x.toDouble() } ?: 0.0) - START_GAP_MM else 0.0
         if (width > 0) fitIfNeeded()
         invalidate()
         onCameraChanged?.invoke()
@@ -123,9 +132,15 @@ class StudyView(
     private fun fitIfNeeded() {
         val l = layout ?: return
         if (pxPerMm <= 0f) pxPerMm = fitZoom
-        if (pxPerMm * l.widthMm <= width) ox = -(width / pxPerMm - l.widthMm) / 2
+        if (fits(l)) ox = centredOx(l)
         clamp()
     }
+
+    /** The whole page width shows clear of the satchel and cluster, so it is centred and never pans. */
+    /** Centred in the part of the panel clear of the satchel and cluster. */
+    private fun centredOx(l: FrozenLayout): Double = -(chromeLeftPx / pxPerMm + ((width - chromeLeftPx - chromeRightPx) / pxPerMm - l.widthMm) / 2.0)
+
+    private fun fits(l: FrozenLayout) = l.widthMm * pxPerMm <= width - chromeLeftPx - chromeRightPx + 0.5f
 
     // ---- Camera ----
 
@@ -145,7 +160,7 @@ class StudyView(
         // A pinch holds the tile level steady, but never more than one step from the true one
         // (far too many or far too coarse tiles otherwise).
         gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (kotlin.math.abs(t - g) > 1) gestureLevel = t }
-        if (pxPerMm * l.widthMm <= width) ox = -(width / pxPerMm - l.widthMm) / 2
+        if (fits(l)) ox = centredOx(l)
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
@@ -158,20 +173,29 @@ class StudyView(
     fun fling(vx: Float, vy: Float) {
         val l = layout ?: return
         val s = pxPerMm
-        val maxX = ((l.widthMm * s) - width).toInt().coerceAtLeast(0)
+        val maxX = ((l.widthMm * s) - width + chromeRightPx).toInt().coerceAtLeast(0)
         val maxY = ((l.heightMm * s) - height * 0.5).toInt().coerceAtLeast(0)
-        val canPanX = l.widthMm * s > width
+        val canPanX = !fits(l)
         scroller.fling((ox * s).toInt(), (oy * s).toInt(), if (canPanX) -vx.toInt() else 0, -vy.toInt(),
-            if (canPanX) 0 else (ox * s).toInt(), if (canPanX) maxX else (ox * s).toInt(), (-height * 0.3).toInt(), maxY)
+            if (canPanX) -chromeLeftPx.toInt() else (ox * s).toInt(), if (canPanX) maxX else (ox * s).toInt(), (-height * 0.3).toInt(), maxY)
         postInvalidateOnAnimation()
     }
 
     fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
 
+    /**
+     * Screen pixels on each side of the panel covered by the satchel and control cluster: a page
+     * wider than the panel can always be panned clear of them (CTRL-01, CTRL-02).
+     */
+    var chromeLeftPx = 0f
+        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
+    var chromeRightPx = 0f
+        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
+
     private fun clamp() {
         val l = layout ?: return
         val viewW = width / pxPerMm; val viewH = height / pxPerMm
-        ox = if (l.widthMm <= viewW) -(viewW - l.widthMm) / 2 else ox.coerceIn(0.0, l.widthMm - viewW)
+        ox = if (fits(l)) centredOx(l) else ox.coerceIn(-chromeLeftPx / pxPerMm.toDouble(), l.widthMm - viewW + chromeRightPx / pxPerMm)
         oy = oy.coerceIn(-viewH * 0.3, max(0.0, l.heightMm - viewH * 0.5))
     }
 
@@ -190,8 +214,13 @@ class StudyView(
     fun isFresh(region: MmRect): Boolean {
         val s = surface ?: return true
         val level = gestureLevel ?: TileGrid.levelFor(pxPerMm.toDouble())
-        val vis = visibleMm()
-        return TileGrid.covering(s, region, level).all { !it.rect.intersects(vis) || tiles.isFresh(it) }
+        // Only the page itself has tiles: a camera a hair above the top (oy = -0.000002 after a
+        // jump) must not wait on tiles that are never drawn.
+        val l = layout
+        fun onPage(v: MmRect) = if (l == null) v else MmRect(max(0.0, v.minX), max(0.0, v.minY), min(l.widthMm, v.maxX), min(l.heightMm, v.maxY))
+        val vis = onPage(visibleMm()); val wanted = onPage(region)
+        if (vis.isEmpty || wanted.isEmpty) return true
+        return TileGrid.covering(s, wanted, level).all { !it.rect.intersects(vis) || tiles.isFresh(it) }
     }
 
     // ---- Drawing ----
@@ -261,6 +290,7 @@ class StudyView(
 
         // 4. Ink committed since its tiles were drawn, drawn directly until the tiles catch up.
         drawFresh(canvas, level)
+        drawWetTint(canvas)
 
         // 5. Note labels, stuck to the paper.
         drawLabels(canvas)
@@ -376,9 +406,66 @@ class StudyView(
             canvas.save()
             canvas.scale(pxPerMm, pxPerMm)
             canvas.translate(-ox.toFloat(), -oy.toFloat())
-            freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, draw))
+            val (tints, inks) = draw.partition { p -> p.second.isTint }
+            // Tints go on blended so the printed text in the tiles shows through as if on top (W1).
+            if (tints.isNotEmpty()) {
+                canvas.saveLayer(null, underText)
+                freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, tints))
+                canvas.restore()
+            }
+            if (inks.isNotEmpty()) freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, inks))
             canvas.restore()
         }
+    }
+
+    // ---- Wet tints (W1: highlighter and wax sit under the text while drawing too) ----
+
+    /** Whether the Bible paper is dark (light ink): tints then blend lighter instead of darker. */
+    var paperDark = false
+        set(v) { field = v; underText.blendMode = if (v) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY }
+    // BlendMode, not PorterDuff.Mode.MULTIPLY: the latter multiplies alpha too, so the empty parts
+    // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
+    private val underText = Paint().apply { blendMode = android.graphics.BlendMode.MULTIPLY }
+
+    class WetTint(val style: BrushStyle) { val xy = ArrayList<Float>() }
+    var wetTint: WetTint? = null
+        private set
+    private val wetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val wetPath = android.graphics.Path()
+
+    fun startWetTint(style: BrushStyle) { wetTint = WetTint(style) }
+
+    /** Adds a pen position in view pixels. */
+    fun addWetTint(xPx: Float, yPx: Float) {
+        val w = wetTint ?: return
+        w.xy += (ox + xPx / pxPerMm).toFloat(); w.xy += (oy + yPx / pxPerMm).toFloat()
+        invalidate()
+    }
+
+    /** Ends the wet tint; with [handOff] the fresh dry ink drawn this frame takes its place. */
+    fun endWetTint(@Suppress("UNUSED_PARAMETER") handOff: Boolean = false) { if (wetTint != null) { wetTint = null; invalidate() } }
+
+    private fun drawWetTint(canvas: Canvas) {
+        val w = wetTint ?: return
+        if (w.xy.size < 2) return
+        val st = w.style
+        // One path stroked once never darkens itself; wax shows at its cap (TOOL-04, W2).
+        val alpha = if (st.tool == app.gumpaper.core.model.ToolType.WAX) st.saturationCap else 1f
+        wetPaint.color = app.gumpaper.ink.Brushes.argb(st)
+        wetPaint.alpha = (wetPaint.alpha * alpha).toInt().coerceIn(0, 255)
+        wetPaint.strokeWidth = st.sizeMm
+        wetPaint.strokeCap = if (st.nib == app.gumpaper.core.model.Nib.RECTANGLE) Paint.Cap.SQUARE else Paint.Cap.ROUND
+        wetPath.reset(); wetPath.moveTo(w.xy[0], w.xy[1])
+        var i = 2
+        while (i + 1 < w.xy.size) { wetPath.lineTo(w.xy[i], w.xy[i + 1]); i += 2 }
+        if (w.xy.size == 2) wetPath.lineTo(w.xy[0] + 0.01f, w.xy[1])
+        canvas.save()
+        canvas.scale(pxPerMm, pxPerMm)
+        canvas.translate(-ox.toFloat(), -oy.toFloat())
+        canvas.saveLayer(null, underText)
+        canvas.drawPath(wetPath, wetPaint)
+        canvas.restore()
+        canvas.restore()
     }
 
     // ---- Note labels (LABEL-01, LABEL-05) ----
@@ -498,5 +585,7 @@ class StudyView(
     private companion object {
         const val FLAG_W_MM = 7.0
         const val FLAG_H_MM = 3.2
+        /** Paper left showing between the divider and the text when a left-handed page opens. */
+        const val START_GAP_MM = 4.0
     }
 }

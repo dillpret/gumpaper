@@ -91,4 +91,16 @@ class TileRendererTest {
         val samples = (0 until 80).map { px(b, 8.0 + it * 0.3, 30.0) }.toSet()
         assertTrue("a pencil line is not one flat colour (${samples.size} distinct)", samples.size > 5)
     }
+
+    // Spec: TOOL-04
+    @Test fun aHighlighterStrokeNeverDarkensItselfButSeparateStrokesCompound() {
+        val yellow = 0x80FFE000.toInt()
+        val style = BrushStyle(ToolType.HIGHLIGHTER, yellow, 4f, nib = Nib.RECTANGLE)
+        val once = render(listOf(portion(line(30f)) to style))
+        val selfOverlap = render(listOf(portion(line(30f, back = true)) to style))
+        val twoStrokes = render(listOf(portion(line(30f)) to style, portion(line(30f)) to style))
+        val p1 = px(once, 20.0, 30.0); val pSelf = px(selfOverlap, 20.0, 30.0); val p2 = px(twoStrokes, 20.0, 30.0)
+        assertTrue("one stroke going back over itself is one coat ($p1 vs $pSelf)", kotlin.math.abs(Color.blue(p1) - Color.blue(pSelf)) <= 2)
+        assertTrue("a second stroke over the first compounds (${Color.blue(p2)} < ${Color.blue(p1)})", Color.blue(p2) < Color.blue(p1) - 4)
+    }
 }

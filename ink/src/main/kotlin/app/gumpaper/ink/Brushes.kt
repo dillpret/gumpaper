@@ -78,6 +78,12 @@ object Brushes {
 
     fun brush(s: BrushStyle): Brush = Brush.createWithColorIntArgb(family(s), argb(s), s.sizeMm, EPSILON_MM)
 
+    /**
+     * The same stroke shape with no visible colour: tints on printed text are drawn wet by the
+     * page itself, under the text, so the wet layer above everything must not show them.
+     */
+    fun invisible(s: BrushStyle): Brush = Brush.createWithColorIntArgb(family(s), 0x01000000, s.sizeMm, EPSILON_MM)
+
     /** Half of the widest mark the style can make, in millimetres (stored bounds padding). */
     fun reachMm(s: BrushStyle): Double = s.sizeMm.toDouble() * (if (s.pressureWidth) 0.75 else 0.5) + 0.1
 }

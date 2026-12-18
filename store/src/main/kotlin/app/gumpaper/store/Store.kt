@@ -212,6 +212,17 @@ class Store(val db: Db) {
         db.exec("UPDATE swatch SET idx = idx - 1 WHERE bag_id = ? AND idx > ?", bag.toBytes(), index)
     }
 
+    /** Sets or clears ([ink] null) the drawn label on [owner]. */
+    fun setLabel(bag: Id, owner: Id, ink: ByteArray?) {
+        if (ink == null) db.exec("DELETE FROM label WHERE owner_id = ?", owner.toBytes())
+        else db.exec("INSERT OR REPLACE INTO label(owner_id, bag_id, ink) VALUES (?, ?, ?)", owner.toBytes(), bag.toBytes(), ink)
+    }
+
+    /** Every drawn label in [bag], by owner. */
+    fun labels(bag: Id): Map<Id, ByteArray> = db.query("SELECT owner_id, ink FROM label WHERE bag_id = ?", bag.toBytes()) {
+        Id.fromBytes(it.bytes(0)) to it.bytes(1)
+    }.toMap()
+
     fun swatches(bag: Id): List<Int> = db.query("SELECT argb FROM swatch WHERE bag_id = ? ORDER BY idx", bag.toBytes()) { it.long(0).toInt() }
 
     fun setQuickSlots(bag: Id, items: List<Id>) = db.transaction {

@@ -25,10 +25,17 @@ exist as tool **body looks** in the workshop, never as the base UI:
 - **Shapes:** soft rounded squares (16 dp) for buttons, stitched dashed edges on fabric and
   leather, gentle drop shadows. Avoid capsules with hard outlines and flat grey panels.
 - **Lighting:** from the upper left on every drawn object.
+- **Icons or words (UX-13, owner 2026-12-18):** use an icon only where the meaning is fairly
+  simple, trying it is easy, and space is tight (pens, undo, the bag). Use words for rare or
+  screen-wide settings and for permanent choices: every binding option has a text heading and a
+  faint "?" that explains it. Screen-wide settings (writing hand, light or dark) live on the
+  settings card, never on a one-tap toggle.
 
 ## Process
 
 The impeccable skill lives in `.claude/skills/impeccable` (Apache-2.0). Its web launcher is
 blocked in our build container, so read this file, PRODUCT.md and the skill's references
 (`craft-floor.md`, `android.md`) directly. Check every visual change in CI screenshots, light
-and dark, before handing it over.
+and dark, before handing it over. Before handing a build to the owner: run the fresh-install
+walkthrough on the emulator, critique each screen with `reference/critique-rubric.md`, and do a
+friction review (what would a first-time user misread or get stuck on?). Fix what you find first.

@@ -2,6 +2,7 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
@@ -220,6 +221,8 @@ class Workshop(
                 ops += Op.RemoveDivider(t.divider)
             }
         }
+        if (t is BagContents.Trashed.Panel) gone += t.divider.id
+        for (g in gone) contents.labelBytes(g)?.let { ops += Op.SetLabel(bag, g, it, null) }
         val slots = contents.quickSlotIds
         if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))
         contents.apply(Edit(newId(), bag, ops))
@@ -230,6 +233,17 @@ class Workshop(
 
     /** Empties the wastebasket (SAFE-10, SAFE-12; the caller confirms first). */
     fun emptyWastebasket() { contents.trashed().forEach { dispose(it.id) } }
+
+    /**
+     * Writes or wipes the drawn label on [owner] (TOOL-05, BAG-02, BAG-17) as one undo step.
+     * An empty label is no label.
+     */
+    fun setLabel(owner: Id, ink: LabelInk) {
+        val from = contents.labelBytes(owner)
+        val to = if (ink.isEmpty) null else ink.encode()
+        if (from == null && to == null || from != null && to != null && from.contentEquals(to)) return
+        perform(Op.SetLabel(bag, owner, from, to))
+    }
 
     fun undo(): Boolean = step(history.undo())
     fun redo(): Boolean = step(history.redo())
@@ -262,6 +276,7 @@ class Workshop(
                 store.swatches(bag),
                 store.quickSlots(bag),
                 store.containers(bag).mapNotNull { c -> store.place(c.id)?.let { c to it } },
+                store.labels(bag),
             )
             return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH), saves, intern)
         }

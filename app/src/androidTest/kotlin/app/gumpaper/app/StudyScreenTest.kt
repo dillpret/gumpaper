@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: TOOL-05, CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -54,7 +54,7 @@ class StudyScreenTest {
         waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
     } catch (e: AssertionError) {
         val g = AppGraph.get(inst.targetContext)
-        val state = on(s) { a -> a.study!!.page.let { p -> "busy=${p.tiles.busy} used=${g.budget.usedBytes shr 20}MB max=${g.budget.maxBytes shr 20}MB " + p.stats.summary(p.tiles.busy, 0.0, 0, p.pxPerMm).replace('\n', ';') } }
+        val state = on(s) { a -> a.study!!.page.let { p -> "busy=${p.tiles.busy} used=${g.budget.usedBytes shr 20}MB max=${g.budget.maxBytes shr 20}MB view=${p.left},${p.width}x${p.height} shown=${p.isShown} attached=${p.isAttachedToWindow} ox=${p.ox} oy=${p.oy} visible=${p.visibleMm()} layoutW=${p.layout?.widthMm} layoutH=${p.layout?.heightMm} " + p.stats.summary(p.tiles.busy, 0.0, 0, p.pxPerMm).replace('\n', ';') } }
         throw AssertionError("tiles never settled: $state", e)
     }
 
@@ -146,8 +146,15 @@ class StudyScreenTest {
                 val line = on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((y + Math.sin(i / 5.0) * 0.6 - page.oy) * page.pxPerMm).toFloat()) } }
                 stylus(s, line)
             }
+            // W1: wax over the text is under the text while still wet, not only once dry.
+            on(s) { a -> a.study!!.selectInk(3) }
+            val wetY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.53 }
+            val wetUp = stylus(s, on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((wetY - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
+            assertTrue("the page draws the wet tint", on(s) { _ -> page.wetTint != null })
+            shot("03d2-wax-wet-under-text")
+            on(s) { _ -> wetUp() }
             on(s) { a -> a.study!!.selectPen() }
-            waitFor("tool strokes saved") { on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 5 } }
+            waitFor("tool strokes saved") { on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 6 } }
             tilesSettled(s)
             shot("03d-pencil-highlighter-wax")
 
@@ -263,6 +270,10 @@ class StudyScreenTest {
             val pensBefore = penCount()
             shot("03i-workshop")
             val w = on(s) { a -> a.study!!.workshop!! }
+            on(s) { _ -> w.openDividerStyle() }
+            Thread.sleep(500)
+            shot("03i2-divider-style-card")
+            on(s) { _ -> w.stylePicker?.dismiss() }
             val made = on(s) { _ -> w.makeTool(app.gumpaper.core.model.ToolType.PEN)!! }
             on(s) { _ -> val st = graph.reader.style(w.workshop.contents.item(made)!!.stationery.style!!)!!; w.bench!!.commit(st.copy(argb = 0xFF2F6B4F.toInt(), sizeMm = 1.4f)) }
             assertEquals(pensBefore + 1, penCount())
@@ -275,8 +286,12 @@ class StudyScreenTest {
             shot("03j-bench")
             on(s) { _ -> w.closeBench() }
             shot("03k-workshop-new-pen")
-            // UX-10: the light/dark choice sits on the worktable, following the system by default.
-            assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Light or dark: follows the system") })
+            // UX-10, CTRL-01: light/dark and the writing hand are on the settings card, in words, never one tap away.
+            assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Settings") && !visibleWith(a.window.decorView, "Writing hand: right") })
+            on(s) { _ -> w.openSettings() }
+            Thread.sleep(400)
+            shot("03k2-settings-card")
+            on(s) { _ -> w.settings!!.dismiss() }
             // BAG-16: the starter pen roll opens in place; a new pouch takes a pencil.
             val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.PEN_ROLL }.container.id }
             val pouch = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POUCH)!! }
@@ -321,7 +336,24 @@ class StudyScreenTest {
             on(s) { _ -> w.openSatchelPicker() }
             Thread.sleep(400)
             shot("03t-satchel-picker")
-            on(s) { a -> w.satchelPicker!!.dismiss(); a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
+            // TOOL-05, BAG-02, BAG-17: handwritten labels on a tab, a tool's name tape and the flap; each is one undo step.
+            val pensWord = listOf(
+                floatArrayOf(6f, 6f, 6f, 18f), floatArrayOf(6f, 7f, 10f, 5.5f, 12f, 8f, 10.5f, 11f, 6f, 11f),
+                floatArrayOf(15f, 10f, 19f, 9.5f, 19.5f, 7f, 16.5f, 6.5f, 14.5f, 9f, 15f, 12f, 18f, 13f, 21f, 11.5f),
+                floatArrayOf(23f, 13f, 23f, 7f, 24f, 8f, 26f, 6.3f, 28f, 7.5f, 28.3f, 13f),
+                floatArrayOf(35.5f, 7f, 32.5f, 6.8f, 31.8f, 8.8f, 35.5f, 10f, 36f, 12f, 33f, 13.2f, 31f, 12.5f))
+            on(s) { _ -> w.satchelPicker!!.dismiss(); w.showDivider(w.workshop.contents.liveDividers[2].id); val pad = w.openLabelPad(w.divider!!, w.workshop.contents.divider(w.divider!!)!!.argb); pensWord.forEach { pad.write(*it) } }
+            Thread.sleep(300)
+            shot("03u-label-pad")
+            on(s) { _ -> w.labelPad!!.done() }
+            assertTrue("the tab wears its label", on(s) { _ -> w.workshop.contents.label(w.divider!!).strokes.size == 5 })
+            on(s) { _ -> val tool = w.workshop.contents.itemsOn(w.divider!!).first().stationery.id; val pad = w.openLabelPad(tool, app.gumpaper.app.bag.LabelArt.TAPE); pensWord.forEach { pad.write(*it) }; pad.done()
+                val pad2 = w.openLabelPad(w.workshop.bag, app.gumpaper.core.bag.SatchelLook.COLOURS[4]); pensWord.forEach { pad2.write(*it) }; pad2.done() }
+            shot("03v-labels-on-tab-and-tool")
+            on(s) { _ -> w.workshop.undo() }
+            assertTrue("undo takes the flap label back", on(s) { _ -> w.workshop.contents.label(w.workshop.bag).isEmpty })
+            on(s) { _ -> w.workshop.redo() }
+            on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
@@ -406,6 +438,12 @@ class StudyScreenTest {
             on(s) { a -> a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), coverArgb = 0xFF2D4A3E.toInt(), redLetters = true, bodyFamily = "atkinson-hyperlegible", bodySizeMm = 4.2f, chapterPages = true, marginRuling = "dots", paperTexture = "laid") } }
             Thread.sleep(1500)
             shot("09b-binding-changed")
+            on(s) { a -> a.binding!!.openHelp("Cross-reference letters") }
+            Thread.sleep(800)
+            shot("09c-binding-help")
+            on(s) { a -> a.binding!!.showActualSize(true) }
+            Thread.sleep(500)
+            shot("09d-binding-actual-size")
             val newBible = on(s) { a -> a.binding!!.draft.id }
             on(s) { a -> a.binding!!.bind() }
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }
@@ -530,6 +568,15 @@ class StudyScreenTest {
                 on(s) { a -> a.study!!.openMargin() }
                 tilesSettled(s); Thread.sleep(600)
                 shot("14-left-handed")
+                // CTRL-02: the page pans far enough to bring its right side clear of the satchel.
+                val clear = on(s) { a -> val p = a.study!!.page; p.stopFling(); p.traceOx = true; p.panBy(-100000f, 0f); val l = p.layout!!
+                    val ok = (l.widthMm - p.ox) * p.pxPerMm <= p.width - p.chromeRightPx + 1
+                    Log.i("GumPaperTest", "left-handed pan: left=${p.left} w=${p.width} chrome=${p.chromeRightPx} k=${p.pxPerMm} ox=${p.ox} layoutW=${l.widthMm}")
+                    if (ok) "" else "w=${p.width} chrome=${p.chromeRightPx} k=${p.pxPerMm} ox=${p.ox} layoutW=${l.widthMm}" }
+                assertEquals("text can come clear of the chrome", "", clear)
+                tilesSettled(s); Thread.sleep(300)
+                on(s) { a -> val p = a.study!!.page; Log.i("GumPaperTest", "left-handed before shot: ox=${p.ox} surface=${p.surface}") }
+                shot("14b-left-handed-panned")
                 on(s) { a ->
                     val st = a.study!!
                     assertTrue("margin left of the Bible", st.margin.right <= st.page.left)
