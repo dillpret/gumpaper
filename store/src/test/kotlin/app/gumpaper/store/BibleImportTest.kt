@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TEXT-04, BIBLE-02
+// Spec: TEXT-04, BIBLE-02, CREATE-03, CREATE-05, CREATE-06
 
 import app.gumpaper.core.Id
 import app.gumpaper.text.BiblePackage
@@ -65,5 +65,37 @@ class BibleImportTest {
         assertEquals(listOf(1, 2), layout.chapters.map { it.chapter })
         assertEquals(layout.heightMm, scrolls[0].surface.size!!.height)
         assertTrue(BibleShelf.binding(s, book.id)!!.redLetters)
+    }
+
+    /** CREATE-03, CREATE-05, CREATE-06, BIBLE-10: drafts save and resume, Bind freezes, one default. */
+    @Test fun draftsSaveResumeAndBind() {
+        val s = store()
+        val source = BibleImport.import(s, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), 5)
+        val bag = BibleShelf.firstBag(s, Id::new, 5)
+        val first = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(), HalfEm, 7, Id::new)
+        assertEquals(first, BibleShelf.defaultBible(s, bag.id))
+        // A second Bible starts as a draft with the first one's settings and no content.
+        val draft = BibleShelf.newDraft(s, bag.id, source, BibleShelf.binding(s, first.id)!!.copy(paperArgb = 0xFFEFE6D2.toInt()), 8, Id::new)
+        assertEquals(listOf(draft), BibleShelf.drafts(s, bag.id))
+        assertEquals(listOf(first), BibleShelf.bibles(s, bag.id), "a draft is not a Bible yet")
+        assertTrue(s.surfaces(draft.id).isEmpty())
+        BibleShelf.saveDraft(s, draft.id, BibleShelf.binding(s, draft.id)!!.copy(bodySizeMm = 4.2f, redLetters = true))
+        val resumed = BibleShelf.binding(s, draft.id)!!
+        assertEquals(4.2f, resumed.bodySizeMm); assertEquals(0xFFEFE6D2.toInt(), resumed.paperArgb)
+        BibleShelf.bindDraft(s, draft.id, HalfEm, 9, Id::new)
+        assertEquals(listOf(first, draft), BibleShelf.bibles(s, bag.id))
+        assertTrue(BibleShelf.drafts(s, bag.id).isEmpty())
+        assertEquals(2, BibleShelf.scrolls(s, draft).size)
+        assertTrue(runCatching { BibleShelf.saveDraft(s, draft.id, resumed) }.isFailure, "bound layout is frozen")
+        assertEquals(first, BibleShelf.defaultBible(s, bag.id), "binding another Bible keeps the default")
+        BibleShelf.setDefaultBible(s, bag.id, draft.id)
+        assertEquals(draft.id, BibleShelf.defaultBible(s, bag.id)!!.id)
+    }
+
+    /** Old drafts without the appearance keys read with defaults; every option round-trips. */
+    @Test fun bindingOptionsRoundTripAndOldJsonReads() {
+        val b = app.gumpaper.text.layout.BibleBinding(paperArgb = 0xFF101010.toInt(), coverMaterial = "linen", pageEdges = "gilt", marginRuling = "dots", christArgb = 0xFFAA0000.toInt())
+        assertEquals(b, app.gumpaper.text.layout.BibleBindingJson.decode(app.gumpaper.text.layout.BibleBindingJson.encode(b)))
+        assertEquals(app.gumpaper.text.layout.BibleBinding(), app.gumpaper.text.layout.BibleBindingJson.decode("""{"columnWidthMm":120.0}"""))
     }
 }

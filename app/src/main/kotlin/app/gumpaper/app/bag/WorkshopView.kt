@@ -37,6 +37,7 @@ class WorkshopView(
     private val meshes: Strokes.MeshCache,
     private val styleOf: (Id) -> BrushStyle?,
     private val onClose: () -> Unit,
+    private val onNewBible: () -> Unit = {},
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -69,6 +70,8 @@ class WorkshopView(
         val makeScroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(make) }
         makeScroll.elevation = Ui.dp(context, 4f)
         addView(makeScroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
+        // Book creation is reached from the same worktable (BAG-15, WU-17).
+        addView(Ui.pill(context, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
         addView(Ui.pill(context, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }

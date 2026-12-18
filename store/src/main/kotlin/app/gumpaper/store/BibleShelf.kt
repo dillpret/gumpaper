@@ -43,18 +43,47 @@ object BibleShelf {
         store: Store, bag: Id, source: Id, binding: BibleBinding, measurer: TextMeasurer,
         now: Long, newId: () -> Id, progress: (Int, Int) -> Unit = { _, _ -> },
     ): Book {
+        val book = Book(newId(), bag, BookKind.BIBLE, source, now)
+        store.db.transaction { store.insertBook(book); store.putBinding(book.id, BibleBindingJson.encode(binding), null) }
+        return bindDraft(store, book.id, measurer, now, newId, progress)
+    }
+
+    /** A new unbound Bible (CREATE-03): saved as it is set up, bound later. */
+    fun newDraft(store: Store, bag: Id, source: Id, binding: BibleBinding, now: Long, newId: () -> Id): Book {
+        val book = Book(newId(), bag, BookKind.BIBLE, source, now)
+        store.db.transaction { store.insertBook(book); store.putBinding(book.id, BibleBindingJson.encode(binding), null) }
+        return book
+    }
+
+    /** Saves a draft's options; refuses once the book is bound (CREATE-05). */
+    fun saveDraft(store: Store, book: Id, binding: BibleBinding) {
+        val cur = store.binding(book) ?: error("no such draft")
+        require(cur.second == null) { "a bound book's layout is frozen" }
+        store.putBinding(book, BibleBindingJson.encode(binding), null)
+    }
+
+    /** Unbound, untrashed Bible drafts of [bag], oldest first. */
+    fun drafts(store: Store, bag: Id): List<Book> = store.books(bag).filter { b ->
+        b.kind == BookKind.BIBLE && b.trashedAt == null && store.binding(b.id)?.let { it.second == null } == true
+    }
+
+    /**
+     * Bind (CREATE-05, ENG-01): typesets every book of the draft's text with its options and
+     * freezes the result, all in one transaction; [progress] gets (books done, total).
+     */
+    fun bindDraft(store: Store, bookId: Id, measurer: TextMeasurer, now: Long, newId: () -> Id, progress: (Int, Int) -> Unit = { _, _ -> }): Book {
+        val book = store.books(store.db.queryOne("SELECT bag_id FROM book WHERE id = ?", bookId.toBytes()) { Id.fromBytes(it.bytes(0)) }!!)
+            .first { it.id == bookId }
+        val (json, boundAt) = store.binding(bookId)!!
+        require(boundAt == null) { "already bound" }
+        val binding = BibleBindingJson.decode(json)
+        val source = book.textSource!!
         val books = BibleImport.books(store, source)
         val typesetter = { BibleTypesetter(binding, measurer, fontHashes = BundledFonts.identities(binding.bodyFamily, binding.headingFamily)) }
         val layouts = books.mapIndexed { i, (id, _) ->
-            val chapters = chapterNumbers(store, source, id).map { n ->
-                BibleTypesetter.Chapter(n, ScriptureItem.parseChapter(BibleImport.chapterItems(store, source, id, n)!!))
-            }
-            typesetter().typeset(chapters).also { progress(i + 1, books.size) }
+            typesetter().typeset(chapters(store, source, id)).also { progress(i + 1, books.size) }
         }
-        val book = Book(newId(), bag, BookKind.BIBLE, source, now)
         store.db.transaction {
-            store.insertBook(book)
-            store.putBinding(book.id, BibleBindingJson.encode(binding), now)
             books.forEachIndexed { i, (id, _) ->
                 val l = layouts[i]
                 val s = Surface(
@@ -64,9 +93,24 @@ object BibleShelf {
                 store.insertSurface(s)
                 store.putLayout(s.id, l)
             }
+            store.putBinding(book.id, json, now)
         }
         return book
     }
+
+    /** The parsed chapters of one Bible book, for typesetting. */
+    fun chapters(store: Store, source: Id, book: String): List<BibleTypesetter.Chapter> = chapterNumbers(store, source, book).map { n ->
+        BibleTypesetter.Chapter(n, ScriptureItem.parseChapter(BibleImport.chapterItems(store, source, book, n)!!))
+    }
+
+    /** The default Bible of [bag] (BIBLE-10): the one the owner chose, else the oldest bound one. */
+    fun defaultBible(store: Store, bag: Id): Book? {
+        val all = bibles(store, bag)
+        val chosen = store.meta("bible.default.$bag")
+        return all.firstOrNull { it.id.toString() == chosen } ?: all.firstOrNull()
+    }
+
+    fun setDefaultBible(store: Store, bag: Id, book: Id) = store.setMeta("bible.default.$bag", book.toString())
 
     /** The scrolls of a bound Bible in canonical order, with Bible book names. */
     fun scrolls(store: Store, book: Book): List<Scroll> {

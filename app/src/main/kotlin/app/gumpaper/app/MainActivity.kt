@@ -16,6 +16,8 @@ class MainActivity : Activity() {
     private lateinit var graph: AppGraph
     internal var study: StudyScreen? = null
         private set
+    internal var binding: app.gumpaper.app.create.BindingWorkshop? = null
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,12 +35,33 @@ class MainActivity : Activity() {
         }
         graph = AppGraph.get(this)
         val bible = BibleSetup.firstBible(graph)
-        if (bible != null) openStudy(bible) else showSetup(null)
+        val draft = if (bible == null) BibleSetup.pendingDraft(graph) else null
+        when {
+            bible != null -> openStudy(bible)
+            draft != null -> showBinding(draft, firstLaunch = true)
+            else -> showSetup(null)
+        }
     }
 
-    private fun openStudy(bible: Book) {
+    internal fun openStudy(bible: Book) {
+        binding?.release(); binding = null
         study?.release()
-        study = StudyScreen(this, graph, bible).also { setContentView(it) }
+        graph.saveMeta(BibleSetup.LAST_KEY, bible.id.toString())
+        study = StudyScreen(this, graph, bible).also { s ->
+            s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
+            s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
+            setContentView(s)
+        }
+    }
+
+    /** The book-creation workshop for a Bible draft (WU-17). */
+    internal fun showBinding(draft: Book, firstLaunch: Boolean) {
+        study?.remember(); study?.release(); study = null
+        binding?.release()
+        binding = app.gumpaper.app.create.BindingWorkshop(this, graph, draft, firstLaunch,
+            onBound = { openStudy(it) },
+            onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
+        ).also { setContentView(it); it.requestApplyInsets() }
     }
 
     private fun showSetup(message: String?) {
@@ -71,10 +94,10 @@ class MainActivity : Activity() {
         graph.saveHandler.post {
             val result = runCatching {
                 val files = BibleSetup.readZip(contentResolver, uri)
-                BibleSetup.importAndBind(graph, files) { done, total -> runOnUiThread { status?.text = "Setting the type: book $done of $total" } }
+                BibleSetup.importAndDraft(graph, files)
             }
             runOnUiThread {
-                result.onSuccess { openStudy(it) }.onFailure { showSetup("That package could not be used: ${it.message}") }
+                result.onSuccess { showBinding(it, firstLaunch = true) }.onFailure { showSetup("That package could not be used: ${it.message}") }
             }
         }
     }
@@ -93,11 +116,13 @@ class MainActivity : Activity() {
     @Deprecated("Back handling without AndroidX")
     override fun onBackPressed() {
         // NAV-11 lives in the study screen; Back never exits, closes or backgrounds GumPaper (NAV-03).
+        binding?.let { it.back(); return }
         study?.back()
     }
 
     override fun onDestroy() {
         study?.release(); study = null
+        binding?.release(); binding = null
         super.onDestroy()
     }
 
