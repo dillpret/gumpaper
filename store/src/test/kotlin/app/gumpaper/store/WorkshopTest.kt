@@ -6,6 +6,7 @@ import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Place
@@ -51,13 +52,55 @@ class WorkshopTest {
         val w = s.workshop()
         assertEquals(5, w.contents.liveDividers.size)
         val tools = w.contents.items.groupingBy { it.stationery.tool }.eachCount()
-        assertEquals(4, tools[ToolType.PEN]); assertEquals(2, tools[ToolType.PENCIL])
+        assertEquals(7, tools[ToolType.PEN]); assertEquals(2, tools[ToolType.PENCIL])
         assertEquals(3, tools[ToolType.HIGHLIGHTER]); assertEquals(3, tools[ToolType.WAX]); assertEquals(1, tools[ToolType.ERASER])
         assertEquals(24, w.contents.swatches.size)
-        assertEquals(12, w.contents.inkTools().size)
+        assertEquals(15, w.contents.inkTools().size)
+        val roll = w.contents.containers.single()
+        assertEquals(3, w.contents.itemsIn(roll.container.id).size, "the starter pen roll holds three pens")
         assertTrue(!StarterBag.seedIfEmpty(s.writer, s.bag, Id::new, t), "seeding twice does nothing")
         val slots = w.contents.quickSlots.map { it.stationery.tool }
         assertEquals(listOf(ToolType.PEN, ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.ERASER), slots)
+    }
+
+    @Test fun pouchesHoldItemsOneLevelDeepAndTrashAsOne() {
+        val s = setup()
+        val w = s.workshop()
+        val pens = w.contents.liveDividers[2].id
+        val notebook = w.contents.liveDividers[1].id
+        val starterRoll = w.contents.containers.single().container.id
+        w.trashContainer(starterRoll)
+        val roll = w.addContainer(ContainerKind.PEN_ROLL, "leather", 0xFF8B5A2B.toInt(), Place(pens, 20.0, 100.0))
+        val pouch = w.addContainer(ContainerKind.POUCH, "canvas", 0xFF6A8CAF.toInt(), Place(pens, 120.0, 100.0))
+        val pen = w.contents.inkTools().first { it.stationery.tool == ToolType.PEN }.stationery.id
+        val pen2 = w.contents.inkTools().filter { it.stationery.tool == ToolType.PEN }[1].stationery.id
+        w.putIn(pen, roll); w.putIn(pen2, roll)
+        assertEquals(listOf(pen, pen2), w.contents.itemsIn(roll).map { it.stationery.id })
+        assertTrue(w.contents.itemsOn(pens).none { it.stationery.id == pen }, "loose items leave out the contents")
+        assertEquals(12, w.contents.inkTools().size, "tools in a roll are still tools")
+        // A container never goes inside another.
+        w.move(pouch, Place(pens, 0.0, 0.0, 0f, roll))
+        assertNull(w.contents.container(pouch)!!.place.container)
+        // Moving the roll to another divider takes its pens along, as one step.
+        w.move(roll, Place(notebook, 30.0, 40.0))
+        assertTrue(w.contents.itemsIn(roll).all { it.place.divider == notebook })
+        w.undo()
+        assertTrue(w.contents.itemsIn(roll).all { it.place.divider == pens })
+        assertEquals(2, s.reload().contents.itemsIn(roll).size)
+        // Trashing the roll hides its pens; the eraser can't go in a trashed container.
+        w.trashContainer(roll)
+        assertEquals(10, w.contents.inkTools().size)
+        assertEquals(10, s.reload().contents.inkTools().size)
+        w.undo()
+        assertEquals(12, s.reload().contents.inkTools().size)
+        w.putIn(w.contents.eraser!!.stationery.id, pouch)
+        w.trashContainer(pouch)
+        assertNull(w.contents.container(pouch)!!.container.trashedAt)
+        w.takeOut(w.contents.eraser!!.stationery.id, Place(pens, 5.0, 5.0))
+        assertNull(w.contents.eraser!!.place.container)
+        // The edits survive the codec.
+        val ops = Edits.loadHistory(s.reload().let { s.writer }, s.bag, 200)
+        assertTrue(ops.canUndo)
     }
 
     @Test fun quickSlotsToggleUpToEightAndUndo() {
@@ -123,9 +166,9 @@ class WorkshopTest {
         assertEquals(6, w.contents.itemsOn(tints.id).size)
         w.trashDivider(tints.id)
         assertEquals(4, w.contents.liveDividers.size)
-        assertEquals(6, w.contents.inkTools().size)
+        assertEquals(9, w.contents.inkTools().size)
         w.undo()
-        assertEquals(12, w.contents.inkTools().size)
+        assertEquals(15, w.contents.inkTools().size)
     }
 
     /** TOOL-03: ink keeps the snapshot it was drawn with; editing the tool only changes new ink. */

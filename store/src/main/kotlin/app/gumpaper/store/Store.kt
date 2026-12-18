@@ -9,6 +9,8 @@ import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Container
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
@@ -95,6 +97,28 @@ class Store(val db: Db) {
     fun dividers(bag: Id): List<Divider> = db.query(
         "SELECT id, bag_id, order_key, argb, icon, tab_x, created_at, trashed_at FROM divider WHERE bag_id = ? ORDER BY order_key, id", bag.toBytes(),
     ) { Divider(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), it.string(2), it.long(3).toInt(), it.string(4), it.double(5).toFloat(), it.long(6), it.longOrNull(7)) }
+
+    fun insertContainer(c: Container, place: Place) = db.transaction {
+        db.exec(
+            "INSERT INTO container(id, bag_id, kind, material, argb, created_at, trashed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            c.id.toBytes(), c.bag.toBytes(), c.kind.code, c.material, c.argb, c.createdAt, c.trashedAt,
+        )
+        setPlace(c.id, place)
+    }
+
+    fun deleteContainer(id: Id) = db.transaction {
+        db.exec("DELETE FROM bag_place WHERE item_id = ?", id.toBytes())
+        db.exec("DELETE FROM container WHERE id = ?", id.toBytes())
+    }
+
+    fun updateContainer(c: Container) = db.exec(
+        "UPDATE container SET material = ?, argb = ?, trashed_at = ? WHERE id = ?", c.material, c.argb, c.trashedAt, c.id.toBytes(),
+    )
+
+    /** Every container of [bag], trashed ones included, oldest first. */
+    fun containers(bag: Id): List<Container> = db.query(
+        "SELECT id, bag_id, kind, material, argb, created_at, trashed_at FROM container WHERE bag_id = ? ORDER BY created_at, id", bag.toBytes(),
+    ) { Container(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<ContainerKind>(it.string(2)), it.string(3), it.long(4).toInt(), it.long(5), it.longOrNull(6)) }
 
     fun insertSwatch(bag: Id, index: Int, argb: Int) = db.transaction {
         db.exec("UPDATE swatch SET idx = idx + 1 WHERE bag_id = ? AND idx >= ?", bag.toBytes(), index)

@@ -195,6 +195,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
         loadTools()
         bagTools.addListener(toolsChanged)
+        graph.reader.meta("study.eraser.px")?.toFloatOrNull()?.let { input.eraserRadiusPx = it }
         input.onEdited = { refreshUndo(); liveDepth.clear() }
         chooseInk(0)
 
@@ -217,9 +218,42 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
+        // BAG-11: picking the eraser again while it is in hand offers its sizes.
+        if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && openBagView == null) { offerEraserSizes(); return }
         if (item.stationery.tool == ToolType.ERASER) choose(StudyInput.Tool.ERASER)
         else toolItems.indexOf(item.stationery.id).takeIf { it >= 0 }?.let { chooseInk(it) }
         closeBag()
+    }
+
+    var eraserPopup: android.widget.PopupWindow? = null
+        private set
+
+    /** Three eraser sizes beside the satchel (BAG-11); the choice is remembered. */
+    fun offerEraserSizes() {
+        eraserPopup?.dismiss()
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            val p = Ui.dp(context, 10f).toInt(); setPadding(p, p, p, p)
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 24f); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
+        }
+        for (px in ERASER_SIZES) {
+            val d = (Ui.dp(context, 12f) + px * 1.2f).toInt()
+            row.addView(object : View(context) {
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(c: android.graphics.Canvas) {
+                    paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = Ui.dp(context, 2f)
+                    paint.color = if (input.eraserRadiusPx == px) Ui.ACCENT else 0x88000000.toInt()
+                    c.drawCircle(width / 2f, height / 2f, px.coerceAtMost(width / 2f - 3f), paint)
+                }
+            }.apply {
+                contentDescription = "Eraser ${px.toInt()}"
+                setOnClickListener { input.eraserRadiusPx = px; graph.saveMeta("study.eraser.px", px.toString()); eraserPopup?.dismiss() }
+            }, LinearLayout.LayoutParams(maxOf(d, Ui.dp(context, 48f).toInt()), maxOf(d, Ui.dp(context, 48f).toInt())))
+        }
+        eraserPopup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+            elevation = Ui.dp(context, 6f); isOutsideTouchable = true
+            showAtLocation(this@StudyScreen, Gravity.BOTTOM or Gravity.START, satchel.width + Ui.dp(context, 8f).toInt(), Ui.dp(context, 60f).toInt())
+        }
     }
 
     /** Opens the bag over the page where it was last left (BAG-01, BAG-05). Focus is kept. */
@@ -227,9 +261,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         val c = bagTools.contents
         if (bagDivider == null) bagDivider = graph.reader.meta("bag.open.divider.${bible.bag}")?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
         if (bagDivider?.let { c.divider(it)?.trashedAt == null } != true) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
-        app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.style(it) }, bagDivider,
+        val openKey = "bag.open.container.${bible.bag}"
+        val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
+        app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.style(it) }, bagDivider, open,
             onPick = { pickFromBag(it) },
             onDivider = { d -> bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) },
+            onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
         ).also { v ->
@@ -238,6 +275,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
     }
+
+    /** The Bible bag's contents as the study screen sees them. */
+    fun workshopContents(): app.gumpaper.core.bag.BagContents = bagTools.contents
 
     fun closeBag(): Boolean { val v = openBagView ?: return false; removeView(v); openBagView = null; return true }
 
@@ -515,6 +555,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     }
 
     fun release() {
+        eraserPopup?.dismiss()
         workshop?.release()
         bagTools.removeListener(toolsChanged)
         remember()
@@ -524,6 +565,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     }
 
     private companion object {
+        /** BAG-11: fine (the prototype eraser), medium and broad, in screen pixels. */
+        val ERASER_SIZES = floatArrayOf(9f, 20f, 40f)
         const val HISTORY_DEPTH = 500
         val EVERYWHERE = app.gumpaper.core.MmRect(-100_000.0, -100_000.0, 100_000.0, 100_000.0)
         const val DIVIDER_DP = 18f

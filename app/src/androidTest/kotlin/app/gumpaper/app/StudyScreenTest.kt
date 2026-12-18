@@ -180,6 +180,14 @@ class StudyScreenTest {
             shot("03j-bench")
             on(s) { _ -> w.closeBench() }
             shot("03k-workshop-new-pen")
+            // BAG-16: the starter pen roll opens in place; a new pouch takes a pencil.
+            val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.PEN_ROLL }.container.id }
+            val pouch = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POUCH)!! }
+            on(s) { _ -> w.workshop.putIn(w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL }.stationery.id, pouch) }
+            shot("03m-workshop-pouch-open")
+            on(s) { _ -> w.openContainer = roll }
+            shot("03n-workshop-pen-roll-open")
+            assertEquals(3, on(s) { _ -> w.workshop.contents.itemsIn(roll).size })
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
@@ -187,6 +195,17 @@ class StudyScreenTest {
             shot("03l-bag-open")
             on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == app.gumpaper.core.model.ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
             assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })
+            // BAG-05: a pen roll left open in the study bag stays open; its pens can be picked.
+            on(s) { a -> a.study!!.openBag().let { v -> v.openContainer = roll; v.invalidate() } }
+            shot("03o-bag-pen-roll-open")
+            on(s) { a -> val st = a.study!!; st.pickFromBag(st.workshopContents().itemsIn(roll).last()) }
+            assertTrue(on(s) { a -> a.study!!.openBagView == null })
+            // BAG-11: picking the eraser while it is in hand offers its sizes.
+            on(s) { a -> a.study!!.selectEraser() }
+            on(s) { a -> val st = a.study!!; st.pickFromBag(st.workshopContents().eraser!!) }
+            waitFor("eraser sizes") { on(s) { a -> a.study!!.eraserPopup?.isShowing == true } }
+            shot("03p-eraser-sizes")
+            on(s) { a -> a.study!!.eraserPopup?.dismiss() }
             on(s) { a -> a.study!!.selectPen() }
 
             on(s) { a -> a.study!!.jumpTo(1, 2) }

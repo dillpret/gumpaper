@@ -3,6 +3,7 @@ package app.gumpaper.core.bag
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
@@ -19,8 +20,23 @@ class BagContents(
     stationery: List<Pair<Stationery, Place>>,
     swatches: List<Int>,
     quickSlots: List<Id> = emptyList(),
+    containers: List<Pair<Container, Place>> = emptyList(),
 ) {
     class Item(val stationery: Stationery, val place: Place)
+    class Holder(val container: Container, val place: Place)
+
+    private val containerMap = LinkedHashMap<Id, Holder>().apply { containers.forEach { (c, p) -> put(c.id, Holder(c, p)) } }
+
+    /** Containers not in the wastebasket, on live dividers. */
+    val containers: List<Holder> get() {
+        val live = liveDividers.map { it.id }.toSet()
+        return containerMap.values.filter { it.container.trashedAt == null && it.place.divider in live }
+    }
+    fun container(id: Id): Holder? = containerMap[id]
+    fun containersOn(divider: Id): List<Holder> = containers.filter { it.place.divider == divider }
+
+    /** Items in [container], in the order they went in. */
+    fun itemsIn(container: Id): List<Item> = items.filter { it.place.container == container }.sortedBy { it.place.xMm }
 
     private val dividerMap = LinkedHashMap<Id, Divider>().apply { dividers.forEach { put(it.id, it) } }
     private val itemMap = LinkedHashMap<Id, Item>().apply { stationery.forEach { (s, p) -> put(s.id, Item(s, p)) } }
@@ -29,10 +45,13 @@ class BagContents(
     /** Dividers not in the wastebasket, in order. */
     val liveDividers: List<Divider> get() = dividerMap.values.filter { it.trashedAt == null }.sortedWith(compareBy({ it.orderKey }, { it.id }))
 
-    /** Stationery not in the wastebasket, on a live divider, oldest first. */
+    /** Stationery not in the wastebasket, on a live divider (and in a live container), oldest first. */
     val items: List<Item> get() {
         val live = liveDividers.map { it.id }.toSet()
-        return itemMap.values.filter { it.stationery.trashedAt == null && it.place.divider in live }
+        return itemMap.values.filter {
+            it.stationery.trashedAt == null && it.place.divider in live &&
+                (it.place.container == null || containerMap[it.place.container]?.container?.trashedAt == null && containerMap[it.place.container] != null)
+        }
     }
 
     val swatches: List<Int> get() = swatchList.toList()
@@ -45,7 +64,8 @@ class BagContents(
 
     fun item(id: Id): Item? = itemMap[id]
     fun divider(id: Id): Divider? = dividerMap[id]
-    fun itemsOn(divider: Id): List<Item> = items.filter { it.place.divider == divider }
+    /** Items lying loose on [divider] (not inside a container). */
+    fun itemsOn(divider: Id): List<Item> = items.filter { it.place.divider == divider && it.place.container == null }
 
     /** The one eraser (TOOL-01). */
     val eraser: Item? get() = items.firstOrNull { it.stationery.tool == ToolType.ERASER }
@@ -65,13 +85,19 @@ class BagContents(
             is Op.RemoveStationery -> itemMap.remove(op.item.id)
             is Op.SetStationeryStyle -> itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery.copy(style = op.to), it.place) }
             is Op.TrashStationery -> itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery.copy(trashedAt = op.to), it.place) }
-            is Op.MoveItem -> itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery, op.to) }
+            is Op.MoveItem -> {
+                itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery, op.to) }
+                containerMap[op.item]?.let { containerMap[op.item] = Holder(it.container, op.to) }
+            }
             is Op.AddDivider -> dividerMap[op.divider.id] = op.divider
             is Op.RemoveDivider -> dividerMap.remove(op.divider.id)
             is Op.SetDivider -> dividerMap[op.to.id] = op.to
             is Op.AddSwatch -> swatchList.add(op.index.coerceIn(0, swatchList.size), op.argb)
             is Op.RemoveSwatch -> if (op.index in swatchList.indices) swatchList.removeAt(op.index)
             is Op.SetQuickSlots -> slots = op.to
+            is Op.AddContainer -> containerMap[op.container.id] = Holder(op.container, op.place)
+            is Op.RemoveContainer -> containerMap.remove(op.container.id)
+            is Op.SetContainer -> containerMap[op.to.id]?.let { containerMap[op.to.id] = Holder(op.to, it.place) }
             else -> Unit
         }
     }

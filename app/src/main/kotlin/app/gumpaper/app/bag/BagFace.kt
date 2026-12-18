@@ -7,12 +7,15 @@ import android.graphics.RectF
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.ToolType
 
 /**
  * Draws one divider face of the open bag with its tab row and the items on it, in millimetres
- * (the caller scales the canvas), and finds what is under a point. Shared by the workshop and the
+ * (the caller scales the canvas), and finds what is under a point. Pouches and pen rolls are
+ * stitched to the face; one of them can be open in place at a time (BAG-05, BAG-16), showing its
+ * contents in a row. Shared by the workshop and the
  * study bag so both show the same object (BAG-01, BAG-03).
  */
 class BagFace(private val styleOf: (Id) -> BrushStyle?) {
@@ -22,6 +25,8 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         const val TAB_W = 28.0
         const val TAB_H = 11.0
         const val ADD_TAB_X = 0.98f
+        const val ROLL_PITCH = 14f
+        const val POUCH_PITCH = 17f
     }
 
     private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -30,7 +35,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 40f; textAlign = Paint.Align.CENTER }
     private val r = RectF()
 
-    fun draw(canvas: Canvas, contents: BagContents, divider: Id?, skip: Id? = null, addTab: Boolean = false) {
+    fun draw(canvas: Canvas, contents: BagContents, divider: Id?, skip: Id? = null, addTab: Boolean = false, open: Id? = null) {
         val dividers = contents.liveDividers
         val cur = dividers.firstOrNull { it.id == divider }
         // Tabs: the others behind, the current one joined to its face (BAG-03).
@@ -41,10 +46,131 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
         r.inset(3f, 3f); canvas.drawRoundRect(r, 4f, 4f, stitch)
         if (cur != null) tab(canvas, cur.tabX, cur.argb, cur.icon, true)
-        for (it in divider?.let(contents::itemsOn).orEmpty()) {
+        if (divider == null) return
+        // Closed containers sit on the backing under loose tools; the open one lies over everything.
+        val holders = contents.containersOn(divider)
+        for (h in holders) if (h.container.id != open && h.container.id != skip) drawContainer(canvas, contents, h, false, skip)
+        for (it in contents.itemsOn(divider)) {
             if (it.stationery.id == skip) continue
             drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false)
         }
+        holders.firstOrNull { it.container.id == open && it.container.id != skip }?.let { drawContainer(canvas, contents, it, true, skip) }
+    }
+
+    /** A container's outline in face millimetres; an open one grows to a row of its contents and is kept on the face. */
+    fun bounds(contents: BagContents, h: BagContents.Holder, open: Boolean, out: RectF = RectF()): RectF {
+        val n = contents.itemsIn(h.container.id).size
+        val (w, hh) = when (h.container.kind) {
+            ContainerKind.PEN_ROLL -> if (open) (16f + maxOf(n, 3) * ROLL_PITCH) to 112f else 26f to 96f
+            ContainerKind.POUCH -> if (open) (16f + maxOf(n, 3) * POUCH_PITCH) to 112f else 74f to 36f
+        }
+        var x = h.place.xMm.toFloat(); var y = h.place.yMm.toFloat()
+        // An open one keeps clear of the corner where the study bag's workshop tag is sewn.
+        x = x.coerceAtMost(FACE_W.toFloat() - (if (open) 28f else 4f) - w).coerceAtLeast(4f)
+        y = y.coerceAtMost(FACE_H.toFloat() - 4f - hh).coerceAtLeast(4f)
+        return out.apply { set(x, y, x + w, y + hh) }
+    }
+
+    /** Where the [i]th item of an open container stands: its centre x and top y. */
+    private fun slot(h: BagContents.Holder, b: RectF, i: Int): Pair<Float, Float> {
+        val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
+        return (b.left + 8f + pitch * i + pitch / 2) to (b.top + 5f)
+    }
+
+    private val cb = RectF()
+    private val darker = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun drawContainer(canvas: Canvas, contents: BagContents, h: BagContents.Holder, open: Boolean, skip: Id?) {
+        val b = bounds(contents, h, open, cb)
+        val c = h.container
+        val inside = contents.itemsIn(c.id)
+        bagPaint.color = c.argb
+        darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.22f)
+        r.set(b.left + 0.8f, b.top + 1.2f, b.right + 0.8f, b.bottom + 1.2f); canvas.drawRoundRect(r, 3f, 3f, shadow)
+        when (c.kind) {
+            ContainerKind.PEN_ROLL -> if (!open) {
+                // Rolled up and tied: a fat leather bundle with the pens' ends peeking out of the top.
+                inside.take(4).forEachIndexed { i, it ->
+                    canvas.save(); canvas.translate(b.left + 6f + i * 4.5f, b.top - 6f); canvas.scale(0.55f, 0.55f)
+                    ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
+                }
+                canvas.drawRoundRect(b, 8f, 8f, bagPaint)
+                r.set(b.left + 3f, b.top + 3f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 6f, 6f, stitch)
+                r.set(b.left - 1f, b.centerY() - 3f, b.right + 1f, b.centerY() + 3f); canvas.drawRect(r, darker)
+            } else {
+                // Unrolled flat: a row of stitched loops holding one tool each.
+                canvas.drawRoundRect(b, 4f, 4f, bagPaint)
+                r.set(b.left + 2.5f, b.top + 2.5f, b.right - 2.5f, b.bottom - 2.5f); canvas.drawRoundRect(r, 3f, 3f, stitch)
+                drawInside(canvas, h, b, inside, skip)
+                r.set(b.left + 4f, b.top + 58f, b.right - 4f, b.top + 76f); canvas.drawRoundRect(r, 2f, 2f, darker)
+                var x = b.left + 8f
+                while (x <= b.right - 8f) { canvas.drawLine(x, b.top + 58f, x, b.top + 76f, stitch); x += ROLL_PITCH }
+            }
+            ContainerKind.POUCH -> if (!open) {
+                canvas.drawRoundRect(b, 7f, 7f, bagPaint)
+                canvas.drawLine(b.left + 6f, b.top + 7f, b.right - 6f, b.top + 7f, zip)
+                r.set(b.right - 14f, b.top + 4f, b.right - 9f, b.top + 14f); canvas.drawRoundRect(r, 1.5f, 1.5f, darker)
+                r.set(b.left + 3f, b.top + 11f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
+            } else {
+                // Unzipped: the back panel with the tools standing in it, the front lip over their lower ends.
+                darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.35f)
+                canvas.drawRoundRect(b, 7f, 7f, darker)
+                drawInside(canvas, h, b, inside, skip)
+                if (c.material != "mesh") {
+                    r.set(b.left, b.top + 66f, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, bagPaint)
+                    canvas.drawLine(b.left + 6f, b.top + 68f, b.right - 6f, b.top + 68f, zip)
+                    r.set(b.left + 3f, b.top + 72f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
+                } else {
+                    meshPaint.color = (c.argb and 0x00FFFFFF) or 0x66000000
+                    r.set(b.left, b.top + 66f, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, meshPaint)
+                }
+            }
+        }
+    }
+
+    private val zip = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xCCD8C9A8.toInt(); strokeWidth = 1.4f; pathEffect = DashPathEffect(floatArrayOf(0.9f, 0.7f), 0f) }
+    private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun drawInside(canvas: Canvas, h: BagContents.Holder, b: RectF, inside: List<BagContents.Item>, skip: Id?) {
+        inside.forEachIndexed { i, it ->
+            if (it.stationery.id == skip) return@forEachIndexed
+            val (x, y) = slot(h, b, i)
+            canvas.save(); canvas.translate(x, y)
+            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
+        }
+    }
+
+    /** Draws a container lifted off the face with its top-left at ([left], [top]), while it is dragged. */
+    fun drawLifted(canvas: Canvas, contents: BagContents, h: BagContents.Holder, open: Boolean, left: Float, top: Float) {
+        val b = bounds(contents, h, open, RectF())
+        canvas.save(); canvas.translate(left - b.left, top - b.top - 2.5f)
+        drawContainer(canvas, contents, h, open, null)
+        canvas.restore()
+    }
+
+    /** The container under the point, the open one first. */
+    fun containerAt(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): BagContents.Holder? {
+        val hs = contents.containersOn(divider ?: return null)
+        hs.firstOrNull { it.container.id == open }?.let { if (bounds(contents, it, true, cb).contains(mx, my)) return it }
+        return hs.lastOrNull { it.container.id != open && bounds(contents, it, false, cb).contains(mx, my) }
+    }
+
+    /** The item standing in the open container under the point. */
+    fun itemInOpen(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): BagContents.Item? {
+        val h = contents.containersOn(divider ?: return null).firstOrNull { it.container.id == open } ?: return null
+        val b = bounds(contents, h, true, cb)
+        if (!b.contains(mx, my)) return null
+        val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
+        val i = ((mx - b.left - 8f) / pitch).toInt()
+        if (mx < b.left + 8f) return null
+        return contents.itemsIn(h.container.id).getOrNull(i)
+    }
+
+    /** Where the item stands when its container is open, for dragging it out. */
+    fun slotOf(contents: BagContents, h: BagContents.Holder, item: Id): Pair<Float, Float>? {
+        val i = contents.itemsIn(h.container.id).indexOfFirst { it.stationery.id == item }
+        if (i < 0) return null
+        return slot(h, bounds(contents, h, true, cb), i)
     }
 
     fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean) {

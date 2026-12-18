@@ -92,8 +92,11 @@ class OpenBagView(
     private val contents: () -> BagContents,
     private val styleOf: (Id) -> BrushStyle?,
     var divider: Id?,
+    /** The pouch or pen roll left open in place (BAG-05); it stays open between visits. */
+    var openContainer: Id?,
     private val onPick: (BagContents.Item) -> Unit,
     private val onDivider: (Id) -> Unit,
+    private val onContainer: (Id?) -> Unit,
     private val onWorkshop: () -> Unit,
     private val onDismiss: () -> Unit,
 ) : View(context) {
@@ -137,7 +140,7 @@ class OpenBagView(
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
         canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
         val c = contents()
-        face.draw(canvas, c, divider)
+        face.draw(canvas, c, divider, open = openContainer)
         // The stitched leather tag that opens the workshop (BAG-15), sewn to the face's corner.
         val tx = BagFace.FACE_W.toFloat() - 24f; val ty = BagFace.FACE_H.toFloat() - 20f
         r.set(tx, ty, tx + 18f, ty + 13f); canvas.drawRoundRect(r, 2f, 2f, tag); canvas.drawRoundRect(r, 2f, 2f, slotEdge)
@@ -166,6 +169,8 @@ class OpenBagView(
         canvas.restore()
     }
 
+    private fun setOpen(id: Id?) { if (openContainer != id) { openContainer = id; onContainer(id) }; invalidate() }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
         layoutFace()
@@ -174,7 +179,12 @@ class OpenBagView(
         val mx = (e.x - fx) / k; val my = (e.y - fy) / k
         val c = contents()
         when (val t = face.tabAt(c, mx, my, addTab = false)) {
-            is app.gumpaper.core.model.Divider -> { divider = t.id; onDivider(t.id); invalidate(); return true }
+            is app.gumpaper.core.model.Divider -> { divider = t.id; onDivider(t.id); setOpen(null); return true }
+        }
+        face.itemInOpen(c, divider, openContainer, mx, my)?.let { onPick(it); return true }
+        face.containerAt(c, divider, openContainer, mx, my)?.let { h ->
+            // Tapping an open container's body closes it; a closed one opens in place.
+            setOpen(if (h.container.id == openContainer) null else h.container.id); return true
         }
         face.itemAt(c, divider, mx, my)?.let { onPick(it); return true }
         val onBag = mx in 0f..BagFace.FACE_W.toFloat() && my in -BagFace.TAB_H.toFloat()..(BagFace.FACE_H.toFloat() + stripMm)
