@@ -12,7 +12,7 @@ import android.graphics.drawable.Drawable
  * Small hand-drawn-feeling icons for controls, so controls show an object instead of an English
  * word (UX-13). Drawn on a 24-unit grid with round ends, like ink lines.
  */
-class IconDrawable(private val icon: Icon, private val sizePx: Int, var tint: Int = Ui.INK, var fill: Int = 0) : Drawable() {
+class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int = Ui.INK, var fill: Int = 0) : Drawable() {
     enum class Icon { UNDO, REDO, NOTE, CLOSE, DONE }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -26,7 +26,7 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var tint: In
     override fun draw(canvas: Canvas) {
         val k = bounds.width() / 24f
         canvas.save(); canvas.translate(bounds.left.toFloat(), bounds.top.toFloat()); canvas.scale(k, k)
-        stroke.color = tint; stroke.strokeWidth = 2.2f
+        stroke.color = ink; stroke.strokeWidth = 2.2f
         path.reset()
         when (icon) {
             Icon.UNDO, Icon.REDO -> {
@@ -44,7 +44,7 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var tint: In
                 stroke.strokeWidth = 1.4f; stroke.color = 0x55000000; canvas.drawPath(path, stroke)
                 solid.color = 0x33FFFFFF; r.set(3f, 8f, 7f, 16f); canvas.drawRect(r, solid)
                 // A small plus: a new one.
-                stroke.color = tint; stroke.strokeWidth = 1.8f
+                stroke.color = ink; stroke.strokeWidth = 1.8f
                 canvas.drawLine(10f, 12f, 15f, 12f, stroke); canvas.drawLine(12.5f, 9.5f, 12.5f, 14.5f, stroke)
             }
             Icon.CLOSE -> { canvas.drawLine(6f, 6f, 18f, 18f, stroke); canvas.drawLine(18f, 6f, 6f, 18f, stroke) }
