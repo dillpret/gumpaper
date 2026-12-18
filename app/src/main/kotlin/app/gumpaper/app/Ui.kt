@@ -32,6 +32,19 @@ object Ui {
         isClickable = true
     }
 
+    /**
+     * A round control showing [icon] instead of a word (UX-13); [description] is read aloud by
+     * TalkBack and shown on long press. At least 48 dp to touch (ACC-01).
+     */
+    fun iconPill(ctx: Context, icon: IconDrawable.Icon, description: String, onClick: () -> Unit): TextView = pill(ctx, "", onClick).apply {
+        val s = dp(ctx, 26f).toInt()
+        setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(icon, s), null, null, null)
+        val pad = dp(ctx, 11f).toInt(); setPadding(pad, pad, pad, pad)
+        minWidth = dp(ctx, 48f).toInt(); minHeight = dp(ctx, 48f).toInt()
+        contentDescription = description
+        tooltipText = description
+    }
+
     fun selected(v: TextView, on: Boolean) {
         (v.background as? GradientDrawable)?.setColor(if (on) 0xFFF1DCC8.toInt() else PILL)
         v.setTextColor(if (on) ACCENT else INK)

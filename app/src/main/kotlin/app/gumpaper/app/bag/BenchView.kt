@@ -61,9 +61,9 @@ class BenchView(
             addView(ScrollView(context).apply { addView(controls) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(Ui.pill(context, "Undo") { if (workshop.undo()) reload() })
+                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { if (workshop.undo()) reload() })
                 addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(Ui.pill(context, "Done") { onDone() })
+                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onDone() })
             })
         }
         val sheetSide = LinearLayout(context).apply {

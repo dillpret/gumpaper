@@ -46,7 +46,7 @@ class WastebasketView(
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(Ui.title(context, "Wastebasket", 24f).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         top.addView(Ui.pill(context, "Empty wastebasket") { confirmEmpty() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-        top.addView(Ui.pill(context, "Close") { onClose() })
+        top.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close") { onClose() })
         col.addView(top)
         col.addView(empty, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 4 })
         grid.columnCount = 4
