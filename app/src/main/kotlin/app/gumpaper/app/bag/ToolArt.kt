@@ -2,7 +2,6 @@ package app.gumpaper.app.bag
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.CornerPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -37,7 +36,6 @@ object ToolArt {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.3f }
     private val r = RectF()
-    private val arc = RectF()
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val BLACK = 0xFF000000.toInt()
     private const val GOLD = 0xFFC9A24E.toInt()
@@ -89,7 +87,7 @@ object ToolArt {
                 shaded(cv, taper(hw - 0.7f, l - 22, l - 9, 1.8f), hw, mix(lac, BLACK, 0.2f))
                 val nib = Path().apply {
                     moveTo(-2.2f, l - 13); cubicTo(-2.4f, l - 7, -0.9f, l - 2.2f, -0.55f, l - 0.9f)
-                    arc.set(-0.55f, l - 1.45f, 0.55f, l - 0.35f); arcTo(arc, 180f, -180f, false)
+                    cubicTo(-0.55f, l - 0.6f, -0.3f, l - 0.35f, 0f, l - 0.35f); cubicTo(0.3f, l - 0.35f, 0.55f, l - 0.6f, 0.55f, l - 0.9f)
                     cubicTo(0.9f, l - 2.2f, 2.4f, l - 7, 2.2f, l - 13); close()
                 }
                 shaded(cv, nib, 2.3f, GOLD)
@@ -186,10 +184,13 @@ object ToolArt {
         cyl(cv, -hw * 0.7f, l - 12, hw * 0.7f, l - 7, if (body == Body.SOFT) mix(soft, BLACK, 0.1f) else mix(ink, BLACK, 0.2f), 1.4f, 0.3f)
         // A chisel with well-rounded corners.
         val cw = hw * 0.45f; val c = mix(ink, WHITE, 0.15f)
-        val p = Path().apply { moveTo(-cw, l - 7.5f); lineTo(cw, l - 7.5f); lineTo(cw, l - 3.2f); lineTo(-cw, l); close() }
-        paint.reset(); paint.isAntiAlias = true; paint.pathEffect = CornerPathEffect(2f)
-        paint.shader = LinearGradient(-cw, 0f, cw, 0f, intArrayOf(mix(c, BLACK, 0.12f), mix(c, WHITE, 0.25f), c), null, Shader.TileMode.CLAMP)
-        cv.drawPath(p, paint); paint.reset(); paint.isAntiAlias = true
+        val k = 1.4f
+        val p = Path().apply {
+            moveTo(-cw, l - 7.5f); lineTo(cw, l - 7.5f); lineTo(cw, l - 3.2f - k)
+            quadTo(cw, l - 3.2f, cw - k, l - 2.9f); lineTo(-cw + k, l - 0.3f); quadTo(-cw, l, -cw, l - k); close()
+        }
+        gradient(-cw, cw, intArrayOf(mix(c, BLACK, 0.12f), mix(c, WHITE, 0.25f), c), null)
+        cv.drawPath(p, paint)
     }
 
     private fun wax(cv: Canvas, ink: Int, body: Body) {
@@ -272,7 +273,7 @@ object ToolArt {
         return Path().apply {
             moveTo(-hw, top)
             cubicTo(-hw, top + h * 0.5f, -tipR * 2f, bottom - tipR * 1.6f, -tipR, bottom - tipR)
-            arc.set(-tipR, bottom - 2 * tipR, tipR, bottom); arcTo(arc, 180f, -180f, false)
+            cubicTo(-tipR, bottom - tipR * 0.45f, -tipR * 0.55f, bottom, 0f, bottom); cubicTo(tipR * 0.55f, bottom, tipR, bottom - tipR * 0.45f, tipR, bottom - tipR)
             cubicTo(tipR * 2f, bottom - tipR * 1.6f, hw, top + h * 0.5f, hw, top)
             close()
         }
@@ -288,15 +289,14 @@ object ToolArt {
     }
 
     /**
-     * Diagonal stripes in [colours] (0 = a gap), each [w] wide, over a rounded rectangle. Drawn
-     * as one repeating hard-stop gradient, which needs no clip.
+     * Candy rings in [colours] (0 = a gap), each [w] mm tall, across a barrel from [t] to [b].
+     * Plain rectangles only: the CI emulator's software GPU went offline on clip paths, path
+     * effects and repeating gradients in tool art (bisected 2026-12-18).
      */
+    @Suppress("UNUSED_PARAMETER")
     private fun stripes(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, rad: Float, colours: IntArray, w: Float, angle: Float) {
-        val n = colours.size; val cs = IntArray(n * 2); val ps = FloatArray(n * 2)
-        for (i in 0 until n) { cs[2 * i] = colours[i]; cs[2 * i + 1] = colours[i]; ps[2 * i] = i / n.toFloat(); ps[2 * i + 1] = (i + 1) / n.toFloat() }
-        paint.reset(); paint.isAntiAlias = true
-        paint.shader = LinearGradient(0f, 0f, w * n, 0f, cs, ps, Shader.TileMode.REPEAT).apply { setLocalMatrix(android.graphics.Matrix().apply { setRotate(angle) }) }
-        r.set(l, t, rt, b); cv.drawRoundRect(r, rad, rad, paint)
+        var y = t + rad; var i = 0
+        while (y < b - rad) { val c = colours[i % colours.size]; if (c != 0) { fill(c); cv.drawRect(l, y, rt, minOf(y + w, b - rad), paint) }; y += w; i++ }
     }
 
     private fun sparkle(cv: Canvas, hw: Float, top: Float, bottom: Float) {
