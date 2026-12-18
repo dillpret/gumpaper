@@ -50,16 +50,10 @@ class WorkshopView(
         isClickable = true
         addView(table, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val gap = Ui.dp(context, 10f).toInt()
-        val left = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(Ui.pill(context, "Undo") { workshop.undo() })
-            addView(View(context), LinearLayout.LayoutParams(1, gap))
-            addView(Ui.pill(context, "Redo") { workshop.redo() })
-        }
-        left.elevation = Ui.dp(context, 4f)
-        addView(left, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = gap * 2 })
         val make = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
+            addView(Ui.pill(context, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(Ui.pill(context, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
             for ((label, tool) in listOf("New pen" to ToolType.PEN, "New pencil" to ToolType.PENCIL, "New highlighter" to ToolType.HIGHLIGHTER, "New wax" to ToolType.WAX))
                 addView(Ui.pill(context, label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         }
