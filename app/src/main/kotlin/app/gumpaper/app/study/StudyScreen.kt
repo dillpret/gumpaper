@@ -415,7 +415,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** [share] is the margin's share of the width. Collapsing clears focus (ANNO-13, AC-40). */
-    private fun setSplit(share: Double, collapsed: Boolean, drag: Boolean = false) {
+    internal fun setSplit(share: Double, collapsed: Boolean, drag: Boolean = false) {
         val wasCollapsed = marginCollapsed
         split = share.coerceIn(0.05, 0.85)
         marginCollapsed = collapsed
@@ -589,6 +589,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         // Ink in a margin section: open the margin and line the section up.
         margin.sections.filter { s -> portions.any { it.surface == s.note.section } }.forEach { noteIds += it.note.id }
+        // A collapsed margin may hold no laid-out sections, so also ask the document (AC-36).
+        scrolls.getOrNull(index)?.let { sc -> doc.annotations(sc.surface.id).filter { n -> portions.any { it.surface == n.section } }.forEach { noteIds += it.id } }
         val note = noteIds.firstOrNull { id -> margin.sections.any { it.note.id == id } } ?: noteIds.firstOrNull() ?: return
         openMargin()
         post {

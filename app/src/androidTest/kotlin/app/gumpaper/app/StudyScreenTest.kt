@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -178,6 +178,18 @@ class StudyScreenTest {
             waitFor("section grew") { on(s) { _ -> m.sections.firstOrNull()?.placed?.height ?: 0.0 } > before + 1.0 }
             tilesSettled(s); Thread.sleep(600)
             shot("03h-margin-writing")
+
+            // MARGIN-03, AC-05: moving the divider, collapsing and reopening never rescale the Bible.
+            val scale0 = on(s) { _ -> page.pxPerMm }
+            for ((share, collapsed) in listOf(0.45 to false, 0.65 to false, 0.65 to true, 0.55 to false)) {
+                on(s) { _ -> study.setSplit(share, collapsed) }
+                assertEquals("Bible scale at split $share collapsed=$collapsed", scale0.toDouble(), on(s) { _ -> page.pxPerMm }.toDouble(), 1e-4)
+            }
+            // SAFE-07, AC-36: undoing a section stroke while the margin is collapsed opens the margin.
+            on(s) { _ -> study.collapseMargin() }
+            assertTrue(on(s) { _ -> study.undo() })
+            assertTrue("the margin opened to show the undo", on(s) { _ -> !study.marginCollapsed })
+            assertTrue(on(s) { _ -> study.redo() })
 
             // Erasing in a section cuts only the section's ink.
             on(s) { _ -> study.selectEraser() }
