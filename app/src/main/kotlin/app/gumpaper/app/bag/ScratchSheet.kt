@@ -63,10 +63,7 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
             canvas.drawRect(w * 0.45f, 3 * h + 2, w - 2, 4 * h - 2, p); p.shader = null
             p.color = 0x22000000; p.strokeWidth = 0.25f
             for (i in 1 until strips.size) canvas.drawLine(0f, h * i, w, h * i, p)
-            // Text is set at ten times size and scaled down: tiny text sizes round their advances.
-            canvas.save(); canvas.scale(0.1f, 0.1f)
-            strips.forEachIndexed { i, s -> canvas.drawText(s, 20f, (h * i + 3.6f) * 10, label) }
-            canvas.restore()
+            // No words on the strips (UX-13): each strip shows what it is.
         }
         override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             // Public-domain wording (KJV), never ESV text (TEXT-04).

@@ -48,12 +48,11 @@ object Ui {
         android.graphics.Typeface.Builder(ctx.assets, "fonts/nunito.ttf").setFontVariationSettings("'wght' 700").build()
     }.getOrDefault(android.graphics.Typeface.DEFAULT_BOLD).also { nunito = it }
 
-    /**
-     * Warm shadows under chrome, not grey ones (WU-19). Off for now: with coloured outline
-     * shadows the CI emulator went offline on the first study frame, three runs in a row.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun warmShadow(v: android.view.View) = Unit
+    /** Warm shadows under chrome, not grey ones (WU-19). Ruled out as the CI emulator crash. */
+    fun warmShadow(v: android.view.View) {
+        val c = if (palette.dark) 0xFF000000.toInt() else 0xFF6B4A2A.toInt()
+        v.outlineAmbientShadowColor = c; v.outlineSpotShadowColor = c
+    }
 
     fun applyTheme(ctx: Context) {
         val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES

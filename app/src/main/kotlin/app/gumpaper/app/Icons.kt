@@ -13,12 +13,18 @@ import android.graphics.drawable.Drawable
  * word (UX-13). Drawn on a 24-unit grid with round ends, like ink lines.
  */
 class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int = Ui.INK, var fill: Int = 0) : Drawable() {
-    enum class Icon { UNDO, REDO, NOTE, CLOSE, DONE, THEME_SYSTEM, THEME_LIGHT, THEME_DARK, RESTORE, THROW_AWAY, EMPTY_BIN, SPONGE, DELETE_NOTE }
+    enum class Icon {
+        UNDO, REDO, NOTE, CLOSE, DONE, THEME_SYSTEM, THEME_LIGHT, THEME_DARK, RESTORE, THROW_AWAY, EMPTY_BIN, SPONGE, DELETE_NOTE,
+        // Stationery bench control groups (UX-13): what each row changes, drawn instead of named.
+        COLOUR, SIZE, OPACITY, NIB, PRESSURE, FINISH, BODY, HARDNESS, GRAIN, STRENGTH, MIX,
+    }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val r = RectF()
+    /** Soft corners on every shape: no sharp points (owner, 2026-12-18). */
+    private val soft = android.graphics.CornerPathEffect(1.6f)
 
     override fun getIntrinsicWidth() = sizePx
     override fun getIntrinsicHeight() = sizePx
@@ -27,6 +33,7 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         val k = bounds.width() / 24f
         canvas.save(); canvas.translate(bounds.left.toFloat(), bounds.top.toFloat()); canvas.scale(k, k)
         stroke.color = ink; stroke.strokeWidth = 2.2f
+        stroke.pathEffect = soft; solid.pathEffect = soft
         path.reset()
         when (icon) {
             Icon.UNDO, Icon.REDO -> {
@@ -86,6 +93,50 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.moveTo(3f, 7f); path.lineTo(15f, 7f); path.lineTo(19f, 11f); path.lineTo(15f, 15f); path.lineTo(3f, 15f); path.close(); canvas.drawPath(path, stroke)
                 canvas.drawLine(15f, 15.5f, 21f, 21.5f, stroke); canvas.drawLine(21f, 15.5f, 15f, 21.5f, stroke)
             }
+            Icon.COLOUR -> {
+                // A paint palette with three dabs.
+                path.moveTo(12f, 3.5f); path.cubicTo(4f, 3.5f, 2.5f, 11f, 4.5f, 15.5f); path.cubicTo(6f, 19f, 9f, 17f, 10.5f, 18.5f)
+                path.cubicTo(12f, 20.5f, 13f, 21f, 15f, 20.5f); path.cubicTo(20f, 19f, 21.5f, 14f, 20.5f, 10f); path.cubicTo(19.5f, 6f, 16.5f, 3.5f, 12f, 3.5f)
+                canvas.drawPath(path, stroke)
+                for ((i, pt) in listOf(8f to 9f, 13f to 7.5f, 17f to 11f).withIndex()) { solid.color = intArrayOf(0xFFE58FA8.toInt(), 0xFFF2CC5B.toInt(), 0xFF8FB8E5.toInt())[i]; canvas.drawCircle(pt.first, pt.second, 1.9f, solid) }
+            }
+            Icon.SIZE -> { stroke.strokeWidth = 1.2f; canvas.drawLine(4f, 7f, 20f, 7f, stroke); stroke.strokeWidth = 2.4f; canvas.drawLine(4f, 12f, 20f, 12f, stroke); stroke.strokeWidth = 4.2f; canvas.drawLine(4.5f, 18f, 19.5f, 18f, stroke) }
+            Icon.OPACITY -> { solid.color = ink; canvas.drawCircle(9f, 12f, 6f, solid); solid.color = (ink and 0xFFFFFF) or 0x55000000; canvas.drawCircle(15f, 12f, 6f, solid) }
+            Icon.NIB -> {
+                // A fountain-pen nib with a round end.
+                path.moveTo(7.5f, 3.5f); path.lineTo(16.5f, 3.5f); path.cubicTo(17f, 10f, 14f, 16f, 12f, 20.5f); path.cubicTo(10f, 16f, 7f, 10f, 7.5f, 3.5f); canvas.drawPath(path, stroke)
+                stroke.strokeWidth = 1.4f; canvas.drawLine(12f, 11f, 12f, 18f, stroke); solid.color = ink; canvas.drawCircle(12f, 9.5f, 1.3f, solid)
+            }
+            Icon.PRESSURE -> {
+                // A stroke that swells where it is pressed.
+                path.moveTo(3f, 15f); path.cubicTo(7f, 15f, 9f, 8.5f, 12f, 8.5f); path.cubicTo(15f, 8.5f, 17f, 15f, 21f, 15f)
+                path.cubicTo(17f, 16f, 15f, 13f, 12f, 13f); path.cubicTo(9f, 13f, 7f, 16f, 3f, 15f); solid.color = ink; canvas.drawPath(path, solid)
+                stroke.strokeWidth = 1.6f; canvas.drawLine(12f, 2.5f, 12f, 6f, stroke); canvas.drawLine(10f, 4.5f, 12f, 6.2f, stroke); canvas.drawLine(14f, 4.5f, 12f, 6.2f, stroke)
+            }
+            Icon.FINISH -> { sparkleAt(canvas, 10f, 13f, 7f); sparkleAt(canvas, 18f, 6f, 3.2f) }
+            Icon.BODY -> {
+                // A pen barrel with a clip.
+                r.set(9f, 2.5f, 15f, 17f); canvas.drawRoundRect(r, 3f, 3f, stroke)
+                path.moveTo(9.5f, 17f); path.cubicTo(10f, 19f, 11f, 21.5f, 12f, 21.5f); path.cubicTo(13f, 21.5f, 14f, 19f, 14.5f, 17f); canvas.drawPath(path, stroke)
+                stroke.strokeWidth = 1.6f; canvas.drawLine(16.5f, 4f, 16.5f, 11f, stroke)
+            }
+            Icon.HARDNESS -> {
+                // Pencil marks from faint to dark.
+                for (i in 0 until 4) { stroke.color = (ink and 0xFFFFFF) or ((0x40 + i * 0x3F) shl 24); stroke.strokeWidth = 1.6f + i * 0.5f; canvas.drawLine(5f + i * 4.5f, 18f, 7f + i * 4.5f, 6f, stroke) }
+            }
+            Icon.GRAIN -> { solid.color = ink; for (i in 0 until 22) { val x = 4f + (i * 7 % 17); val y = 5f + (i * 11 % 15); canvas.drawCircle(x, y, 0.6f + (i % 3) * 0.35f, solid) } }
+            Icon.STRENGTH -> {
+                // A wax tint that stops at its cap: a filled bar with an empty end.
+                r.set(3.5f, 8f, 20.5f, 16f); stroke.strokeWidth = 1.6f; canvas.drawRoundRect(r, 3f, 3f, stroke)
+                solid.color = ink; r.set(3.5f, 8f, 15f, 16f); canvas.drawRoundRect(r, 3f, 3f, solid)
+            }
+            Icon.MIX -> {
+                // A colour wheel with a plus.
+                val cols = intArrayOf(0xFFE58FA8.toInt(), 0xFFF2CC5B.toInt(), 0xFF9BD28A.toInt(), 0xFF8FB8E5.toInt(), 0xFFB7A6E0.toInt(), 0xFFF0A070.toInt())
+                r.set(3f, 3f, 21f, 21f); for (i in 0 until 6) { solid.color = cols[i]; canvas.drawArc(r, i * 60f, 60f, true, solid) }
+                solid.color = 0xFFFFFDF6.toInt(); canvas.drawCircle(12f, 12f, 4.8f, solid)
+                stroke.strokeWidth = 1.8f; canvas.drawLine(9.5f, 12f, 14.5f, 12f, stroke); canvas.drawLine(12f, 9.5f, 12f, 14.5f, stroke)
+            }
             Icon.THEME_DARK -> {
                 path.addCircle(12f, 12f, 8f, Path.Direction.CW)
                 val cut = Path().apply { addCircle(16f, 9f, 6.5f, Path.Direction.CW) }
@@ -93,6 +144,12 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
             }
         }
         canvas.restore()
+    }
+
+    private fun sparkleAt(canvas: Canvas, cx: Float, cy: Float, rr: Float) {
+        val q = rr * 0.28f
+        val p = Path().apply { moveTo(cx, cy - rr); quadTo(cx + q, cy - q, cx + rr, cy); quadTo(cx + q, cy + q, cx, cy + rr); quadTo(cx - q, cy + q, cx - rr, cy); quadTo(cx - q, cy - q, cx, cy - rr); close() }
+        solid.color = ink; canvas.drawPath(p, solid)
     }
 
     override fun setAlpha(alpha: Int) { stroke.alpha = alpha; solid.alpha = alpha }
