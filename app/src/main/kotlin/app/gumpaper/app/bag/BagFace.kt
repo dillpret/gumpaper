@@ -65,7 +65,8 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
             ContainerKind.POUCH -> if (open) (16f + maxOf(n, 3) * POUCH_PITCH) to 112f else 74f to 36f
         }
         var x = h.place.xMm.toFloat(); var y = h.place.yMm.toFloat()
-        x = x.coerceAtMost(FACE_W.toFloat() - 4f - w).coerceAtLeast(4f)
+        // An open one keeps clear of the corner where the study bag's workshop tag is sewn.
+        x = x.coerceAtMost(FACE_W.toFloat() - (if (open) 28f else 4f) - w).coerceAtLeast(4f)
         y = y.coerceAtMost(FACE_H.toFloat() - 4f - hh).coerceAtLeast(4f)
         return out.apply { set(x, y, x + w, y + hh) }
     }
