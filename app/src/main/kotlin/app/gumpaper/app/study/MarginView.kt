@@ -168,16 +168,25 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** The first time a book's margin opens it uses the Bible's zoom, then keeps its own (MARGIN-05). */
     fun ensureZoom(fallback: Float) { if (pxPerMm <= 0f) pxPerMm = fallback }
 
+    /**
+     * The margin's zoom, taking the Bible's when it has none yet: a margin that was left open
+     * when the app closed reopens open, and must draw and pan from its first frame.
+     */
+    private fun ready(): Boolean {
+        if (pxPerMm <= 0f && page.pxPerMm > 0f) pxPerMm = page.pxPerMm
+        return pxPerMm > 0f
+    }
+
     // ---- Camera ----
 
     fun panBy(dxPx: Float, dyPx: Float) {
-        if (pxPerMm <= 0f) return
+        if (!ready()) return
         ox -= dxPx / pxPerMm; scrollY -= dyPx / pxPerMm
         clamp(); invalidate()
     }
 
     fun zoomBy(factor: Float, fx: Float, fy: Float) {
-        if (pxPerMm <= 0f) return
+        if (!ready()) return
         val mx = ox + fx / pxPerMm; val my = scrollY + fy / pxPerMm
         pxPerMm = (pxPerMm * factor).coerceIn(MIN_ZOOM, MAX_ZOOM)
         ox = mx - fx / pxPerMm; scrollY = my - fy / pxPerMm
@@ -188,7 +197,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     /** Glides (UX-05) so margin y [yMm] sits at screen y [screenY]; instant with reduced motion. */
     fun glideTo(yMm: Double, screenY: Float) {
-        if (pxPerMm <= 0f) return
+        if (!ready()) return
         val target = yMm - screenY / pxPerMm
         glide?.cancel()
         if (!ValueAnimator.areAnimatorsEnabled()) { scrollY = target; clamp(); invalidate(); return }
@@ -201,7 +210,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     }
 
     private fun clamp() {
-        if (pxPerMm <= 0f) return
+        if (!ready()) return
         val bottom = sections.lastOrNull()?.placed?.bottom ?: 0.0
         scrollY = scrollY.coerceIn(-height / pxPerMm * 0.5, max(0.0, bottom - height / pxPerMm * 0.3))
         ox = ox.coerceAtLeast(0.0) // the margin is infinitely wide to the right only
@@ -214,7 +223,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
-        if (pxPerMm <= 0f) return
+        if (!ready()) return
         if (cacheZoom != pxPerMm && glide?.isRunning != true) { dropClips(); cacheZoom = pxPerMm }
         val viewBottom = scrollY + height / pxPerMm
         val art = page.surface?.let { page.artFor(it) }
@@ -295,7 +304,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     /** The section whose writable area holds view point ([sx], [sy]), or null (ruled lines and the clipping are not writable). */
     fun writableAt(sx: Float, sy: Float): Section? {
-        if (pxPerMm <= 0f) return null
+        if (!ready()) return null
         val x = ox + sx / pxPerMm; val y = scrollY + sy / pxPerMm
         val s = sections.firstOrNull { y > it.placed.top && y < it.placed.bottom } ?: return null
         return if (x > s.ruleX) s else null
