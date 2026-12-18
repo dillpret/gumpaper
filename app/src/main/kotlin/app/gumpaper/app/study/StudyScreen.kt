@@ -357,6 +357,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
         override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
 
+        override fun makeTestBible(like: Book, done: (Book?) -> Unit) {
+            Thread({
+                val made = runCatching {
+                    graph.onSaveThread { store ->
+                        graph.saves.flush()
+                        val now = System.currentTimeMillis()
+                        val draft = BibleShelf.newDraft(store, like.bag, like.textSource!!, BibleShelf.binding(store, like.id) ?: app.gumpaper.text.layout.BibleBinding(), now, Id::new)
+                        val book = BibleShelf.bindDraft(store, draft.id, app.gumpaper.ink.text.PaintMeasurer(graph.fonts), now, Id::new)
+                        app.gumpaper.store.HeavyDataset.populate(store, book, now = now)
+                        book
+                    }
+                }.onFailure { android.util.Log.e("GumPaper", "test Bible failed", it) }.getOrNull()
+                post { workshop?.invalidateBooks(); done(made) }
+            }, "gumpaper-test-bible").start()
+        }
+
         override fun restyleCover(book: Id, coverArgb: Int?, coverMaterial: String?) {
             graph.onSaveThread { BibleShelf.restyleCover(it, book, coverArgb, coverMaterial) }
         }

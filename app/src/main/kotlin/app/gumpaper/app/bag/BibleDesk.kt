@@ -32,6 +32,12 @@ interface BibleDesk {
     fun restyleCover(book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {}
     /** About how many bytes the bag's wastebasket holds (SAFE-10). */
     fun wastebasketBytes(): Long = 0
+    /**
+     * WU-20, PERF-11: binds a separate copy of [like] and fills it with the heavy test dataset
+     * (years of marks and 3,000 notes) for the field trial; real Bibles are never touched.
+     * Runs in the background and calls [done] on the main thread with the new Bible, or null.
+     */
+    fun makeTestBible(like: Book, done: (Book?) -> Unit) { done(null) }
 }
 
 /** A deleted note as the wastebasket shows it. */

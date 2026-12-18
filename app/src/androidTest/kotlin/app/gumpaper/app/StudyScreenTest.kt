@@ -548,9 +548,10 @@ class StudyScreenTest {
                 tilesSettled(s); Thread.sleep(600)
                 shot("14-left-handed")
                 // CTRL-02: the page pans far enough to bring its right side clear of the satchel.
-                on(s) { a -> a.study!!.page.panBy(-100000f, 0f) }
-                assertTrue("text can come clear of the chrome", on(s) { a -> val p = a.study!!.page; val l = p.layout!!
-                    l.widthMm * p.pxPerMm <= p.width || (l.widthMm - p.ox) * p.pxPerMm <= p.width - p.chromeRightPx + 1 })
+                val clear = on(s) { a -> val p = a.study!!.page; p.stopFling(); p.panBy(-100000f, 0f); val l = p.layout!!
+                    val ok = l.widthMm * p.pxPerMm <= p.width || (l.widthMm - p.ox) * p.pxPerMm <= p.width - p.chromeRightPx + 1
+                    if (ok) "" else "w=${p.width} chrome=${p.chromeRightPx} k=${p.pxPerMm} ox=${p.ox} layoutW=${l.widthMm}" }
+                assertEquals("text can come clear of the chrome", "", clear)
                 tilesSettled(s); Thread.sleep(300)
                 shot("14b-left-handed-panned")
                 on(s) { a ->

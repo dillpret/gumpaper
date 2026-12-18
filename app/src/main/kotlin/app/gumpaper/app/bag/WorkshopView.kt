@@ -486,7 +486,10 @@ class WorkshopView(
                 // CREATE-07: covers stay decoratable after binding.
                 menu.add(0, 3, 1, "Next cover colour")
                 menu.add(0, 2, 2, "Delete Bible")
+                // WU-20: a separate Bible full of test notes for the field trial (PERF-11).
+                menu.add(0, 4, 3, "Make a test copy with heavy data")
                 setOnMenuItemClickListener { m -> when (m.itemId) {
+                    4 -> confirmTestBible(b.book)
                     1 -> { desk.setDefault(b.book.id); invalidate() }
                     2 -> confirmTrashBible(b.book)
                     3 -> { nextCover(b); invalidate() }
@@ -521,6 +524,21 @@ class WorkshopView(
                 show()
             }
         }
+    }
+
+    /** WU-20: asks first, then makes the heavy test Bible in the background with a waiting note. */
+    fun confirmTestBible(like: app.gumpaper.core.model.Book): AlertDialog? {
+        val desk = desk ?: return null
+        return AlertDialog.Builder(context).setTitle("Make a test Bible?")
+            .setMessage("This binds a separate copy of this Bible and fills it with years of made-up marks and 3,000 notes, for performance testing. Your own Bibles are not changed. It can take a few minutes, and you can delete the copy from its menu afterwards.")
+            .setPositiveButton("Make it") { _, _ ->
+                val wait = AlertDialog.Builder(context).setMessage("Making the test Bible\u2026").setCancelable(false).show()
+                desk.makeTestBible(like) { made ->
+                    wait.dismiss()
+                    if (made == null) AlertDialog.Builder(context).setMessage("The test Bible couldn't be made. The crash logbook may say why.").setPositiveButton("OK", null).show()
+                    table.invalidate()
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     /**
