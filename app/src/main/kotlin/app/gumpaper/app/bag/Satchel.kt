@@ -87,10 +87,15 @@ class SatchelView(
  * (BAG-13): a drawing tool closes the bag (BAG-07); tapping outside closes it with no other
  * effect (BAG-08); the stitched tag opens the bag workshop (BAG-15).
  */
+/** A bound book as it shows in the bag: its cover and page edges (CREATE-08); [open] is the one in study. */
+class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean)
+
 class OpenBagView(
     context: Context,
     private val contents: () -> BagContents,
     private val styleOf: (Id) -> BrushStyle?,
+    private val bibles: () -> List<BookCover> = { emptyList() },
+    private val onBible: (app.gumpaper.core.model.Book) -> Unit = {},
     var divider: Id?,
     /** The pouch or pen roll left open in place (BAG-05); it stays open between visits. */
     var openContainer: Id?,
@@ -141,6 +146,8 @@ class OpenBagView(
         canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
         val c = contents()
         face.draw(canvas, c, divider, open = openContainer)
+        bookRects.clear()
+        if (divider?.let { c.divider(it) }?.icon == "book") drawBooks(canvas)
         // The stitched leather tag that opens the workshop (BAG-15), sewn to the face's corner.
         val tx = BagFace.FACE_W.toFloat() - 24f; val ty = BagFace.FACE_H.toFloat() - 20f
         r.set(tx, ty, tx + 18f, ty + 13f); canvas.drawRoundRect(r, 2f, 2f, tag); canvas.drawRoundRect(r, 2f, 2f, slotEdge)
@@ -169,6 +176,24 @@ class OpenBagView(
         canvas.restore()
     }
 
+    private val bookPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bookRects = ArrayList<Pair<RectF, app.gumpaper.core.model.Book>>()
+
+    /** Bound Bibles stand on the book divider, covers facing out; the one open in study sits a little raised. */
+    private fun drawBooks(canvas: Canvas) {
+        bibles().forEachIndexed { i, b ->
+            val x = 18f + i * 46f; val y = if (b.open) 16f else 22f
+            r.set(x + 1.2f, y + 1.6f, x + 38f + 1.2f, y + 110f + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, Paint().apply { color = 0x40000000 })
+            bookPaint.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
+            r.set(x + 2f, y + 2f, x + 39.5f, y + 108f); canvas.drawRect(r, bookPaint)
+            bookPaint.color = b.coverArgb
+            r.set(x, y, x + 37f, y + 110f); canvas.drawRoundRect(r, 2.5f, 2.5f, bookPaint)
+            bookPaint.color = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
+            r.set(x, y, x + 5f, y + 110f); canvas.drawRoundRect(r, 2.5f, 2.5f, bookPaint)
+            bookRects += RectF(fx + x * k, fy + y * k, fx + (x + 38f) * k, fy + (y + 110f) * k) to b.book
+        }
+    }
+
     private fun setOpen(id: Id?) { if (openContainer != id) { openContainer = id; onContainer(id) }; invalidate() }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -176,6 +201,7 @@ class OpenBagView(
         layoutFace()
         slotRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onPick(it.second); return true }
         if (tagRect.contains(e.x, e.y)) { onWorkshop(); return true }
+        bookRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onBible(it.second); return true }
         val mx = (e.x - fx) / k; val my = (e.y - fy) / k
         val c = contents()
         when (val t = face.tabAt(c, mx, my, addTab = false)) {

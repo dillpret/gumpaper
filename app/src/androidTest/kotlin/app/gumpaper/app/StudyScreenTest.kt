@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10
+// Spec: CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -251,6 +251,27 @@ class StudyScreenTest {
             assertTrue("Back never exits", on(s) { a -> !a.isFinishing })
             tilesSettled(s)
             shot("08-back-at-root")
+
+            // WU-17: a new Bible from the bag workshop starts as a draft like this one (CREATE-06);
+            // its live preview follows each option (CREATE-04); Bind freezes it (CREATE-05).
+            on(s) { a -> a.study!!.openWorkshop() }
+            on(s) { a -> a.study!!.onNewBible!!.invoke() }
+            waitFor("binding workshop") { on(s) { a -> a.binding?.preview?.pages?.isNotEmpty() == true } }
+            shot("09-binding-workshop")
+            on(s) { a -> a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), coverArgb = 0xFF2D4A3E.toInt(), redLetters = true, bodyFamily = "literata", bodySizeMm = 4.2f) } }
+            Thread.sleep(1500)
+            shot("09b-binding-changed")
+            val newBible = on(s) { a -> a.binding!!.draft.id }
+            on(s) { a -> a.binding!!.bind() }
+            waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }
+            tilesSettled(s)
+            shot("10-second-bible")
+            // BAG-02: both Bibles stand on the bag's book divider; picking the first goes back to it.
+            assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
+            on(s) { a -> val st = a.study!!; st.openBag(); val v = st.openBagView!!; v.divider = st.workshopContents().liveDividers.first().id; v.invalidate() }
+            shot("10b-bag-books")
+            on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bibleCovers().first { !it.open }.book) }
+            assertTrue(on(s) { a -> a.study!!.bible.id != newBible })
         }
     }
 

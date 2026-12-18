@@ -35,9 +35,31 @@ data class BibleBinding(
     val poetryIndentMm: Double = 5.0,
     val chapterGapMm: Double = 8.0,
     val bottomMm: Double = 40.0,
+    // Appearance (CREATE-08). These never change the layout, so they are not frozen into it.
+    val paperArgb: Int = 0xFFFBF7EC.toInt(),
+    val paperTexture: String = "smooth",
+    val bodyArgb: Int = 0xFF262320.toInt(),
+    val verseNumberArgb: Int = 0xFF8A7A62.toInt(),
+    val headingArgb: Int = 0xFF2F3A48.toInt(),
+    val christArgb: Int = 0xFF9E2B22.toInt(),
+    val chapterNumberArgb: Int = 0xFF7A3B2E.toInt(),
+    val coverArgb: Int = 0xFF5A3A2A.toInt(),
+    val coverMaterial: String = "leather",
+    /** "plain", "gilt" or "coloured" (then [edgeArgb]). */
+    val pageEdges: String = "plain",
+    val edgeArgb: Int = 0xFF9E2B22.toInt(),
+    val marginPaperArgb: Int = 0xFFFDFBF5.toInt(),
+    /** Magic margin ruling: "blank", "dots" or "lines" (MARGIN-15). */
+    val marginRuling: String = "lines",
 ) {
     enum class VerseNumbers { SUPERSCRIPT, MARGIN }
     enum class VerseLayout { PARAGRAPHS, VERSE_PER_LINE }
+
+    /** The same binding with only what the typesetter uses, for comparing layouts. */
+    fun layoutOnly() = copy(
+        paperArgb = 0, paperTexture = "", bodyArgb = 0, verseNumberArgb = 0, headingArgb = 0, christArgb = 0, chapterNumberArgb = 0,
+        coverArgb = 0, coverMaterial = "", pageEdges = "", edgeArgb = 0, marginPaperArgb = 0, marginRuling = "",
+    )
 
     /** Page width: the Bible's own margins plus the text column (not the magic margin). */
     val pageWidthMm get() = marginLeftMm + columnWidthMm + marginRightMm
@@ -61,6 +83,10 @@ object BibleBindingJson {
         p("verseLayout", b.verseLayout.name); p("verseGapMm", b.verseGapMm); p("showHeadings", b.showHeadings); p("smallCapsLord", b.smallCapsLord)
         p("redLetters", b.redLetters); p("footnoteMarkers", b.footnoteMarkers); p("xrefLetters", b.xrefLetters)
         p("poetryIndentMm", b.poetryIndentMm); p("chapterGapMm", b.chapterGapMm); p("bottomMm", b.bottomMm)
+        p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("bodyArgb", b.bodyArgb); p("verseNumberArgb", b.verseNumberArgb)
+        p("headingArgb", b.headingArgb); p("christArgb", b.christArgb); p("chapterNumberArgb", b.chapterNumberArgb)
+        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("pageEdges", b.pageEdges); p("edgeArgb", b.edgeArgb)
+        p("marginPaperArgb", b.marginPaperArgb); p("marginRuling", b.marginRuling)
     }.toString()
 
     fun decode(s: String): BibleBinding {
@@ -69,6 +95,7 @@ object BibleBindingJson {
         fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
         fun dbl(k: String, def: Double) = str(k)?.toDoubleOrNull() ?: def
         fun bool(k: String, def: Boolean) = str(k)?.toBooleanStrictOrNull() ?: def
+        fun int(k: String, def: Int) = str(k)?.toLongOrNull()?.toInt() ?: def
         return BibleBinding(
             columnWidthMm = dbl("columnWidthMm", d.columnWidthMm), marginLeftMm = dbl("marginLeftMm", d.marginLeftMm),
             marginRightMm = dbl("marginRightMm", d.marginRightMm), topMm = dbl("topMm", d.topMm),
@@ -85,6 +112,13 @@ object BibleBindingJson {
             footnoteMarkers = bool("footnoteMarkers", d.footnoteMarkers), xrefLetters = bool("xrefLetters", d.xrefLetters),
             poetryIndentMm = dbl("poetryIndentMm", d.poetryIndentMm), chapterGapMm = dbl("chapterGapMm", d.chapterGapMm),
             bottomMm = dbl("bottomMm", d.bottomMm),
+            paperArgb = int("paperArgb", d.paperArgb), paperTexture = str("paperTexture") ?: d.paperTexture,
+            bodyArgb = int("bodyArgb", d.bodyArgb), verseNumberArgb = int("verseNumberArgb", d.verseNumberArgb),
+            headingArgb = int("headingArgb", d.headingArgb), christArgb = int("christArgb", d.christArgb),
+            chapterNumberArgb = int("chapterNumberArgb", d.chapterNumberArgb), coverArgb = int("coverArgb", d.coverArgb),
+            coverMaterial = str("coverMaterial") ?: d.coverMaterial, pageEdges = str("pageEdges") ?: d.pageEdges,
+            edgeArgb = int("edgeArgb", d.edgeArgb), marginPaperArgb = int("marginPaperArgb", d.marginPaperArgb),
+            marginRuling = str("marginRuling") ?: d.marginRuling,
         )
     }
 }

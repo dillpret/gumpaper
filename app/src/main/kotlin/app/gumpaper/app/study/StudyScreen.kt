@@ -29,7 +29,11 @@ import kotlin.math.max
  * a reference pill that opens the book and chapter grids, next and previous book pills beside
  * it (BIBLE-03), pen and eraser, undo and redo. Each Bible reopens where it was left.
  */
-class StudyScreen(context: Context, private val graph: AppGraph, private val bible: Book) : FrameLayout(context) {
+class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book) : FrameLayout(context) {
+    /** Starts a new Bible draft like this one (CREATE-06); set by the activity. */
+    var onNewBible: (() -> Unit)? = null
+    /** Opens another Bible picked in the bag. */
+    var onOpenBible: ((Book) -> Unit)? = null
     private val scrolls = BibleShelf.scrolls(graph.reader, bible)
     private val history: History = Edits.loadHistory(graph.reader, bible.id, HISTORY_DEPTH)
     val doc = Document(graph.reader, graph.saves, history)
@@ -44,7 +48,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         private set
     /** Which note new marks join (Section 6, WU-12). */
     val notes = app.gumpaper.core.notes.NoteFocus()
-    private val colours = TextColours()
+    private val look = BibleShelf.binding(graph.reader, bible.id) ?: app.gumpaper.text.layout.BibleBinding()
+    private val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
     private val layouts = HashMap<Id, FrozenLayout>()
     private var index = 0
     val bookIndex get() = index
@@ -80,6 +85,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     /** Opens the bag workshop over study; study keeps its place, focus and tool. */
     fun openWorkshop(): app.gumpaper.app.bag.WorkshopView = workshop ?: app.gumpaper.app.bag.WorkshopView(
         context, bagTools, graph.meshes, { graph.reader.style(it) }, { closeWorkshop() },
+        onNewBible = { closeWorkshop(); onNewBible?.invoke() },
     ).also { w ->
         workshop = w
         // Above every study control (they are elevated too).
@@ -275,6 +281,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         val openKey = "bag.open.container.${bible.bag}"
         val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
         app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.style(it) }, bagDivider, open,
+            bibles = { bibleCovers() },
+            onBible = { b -> closeBag(); onOpenBible?.invoke(b) },
             onPick = { pickFromBag(it) },
             onDivider = { d -> bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) },
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
@@ -285,6 +293,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             openBagView = v
             addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
+    }
+
+    /** The bag's bound Bibles with their cover looks, for the book divider (BAG-02). */
+    fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
+        val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
+        app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id)
     }
 
     /** The Bible bag's contents as the study screen sees them. */
@@ -602,7 +616,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         page.surface?.let { marginPositions[it] = margin.scrollY }
         index = i
         val l = layoutOf(i)
-        page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), Ui.PAPER), yMm, zoom)
+        page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), look.paperArgb), yMm, zoom)
         post {
             refreshMargin()
             // MARGIN-13: the margin returns to where it was for this book, or to the note nearest the landing point.
