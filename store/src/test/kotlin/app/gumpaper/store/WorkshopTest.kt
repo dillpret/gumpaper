@@ -1,5 +1,7 @@
 package app.gumpaper.store
 
+// Spec: TOOL-01, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14
+
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.EditCodec

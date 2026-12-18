@@ -41,3 +41,10 @@ Bundled third-party material keeps its own licence:
   `hyph-en-us-NOTICE.txt`.
 - Bible text is not part of this repository and is not covered by this licence (TEXT-04).
 
+
+## Spec coverage
+
+Tests name the spec requirements they check (`// Spec: SAFE-05, AC-30` or an ID in a test name).
+`spec/phase1-requirements.tsv` lists the Phase 1 requirements and acceptance checks from the
+spec's work units; `python3 tools/spec_coverage.py` reports which automatable ones no test names
+yet, and CI adds that report to each run's summary.

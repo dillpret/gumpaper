@@ -1,5 +1,7 @@
 package app.gumpaper.text.layout
 
+// Spec: ENG-01, BIBLE-01, CREATE-05, CREATE-08, ENG-10
+
 import app.gumpaper.text.layout.BibleBinding.VerseLayout
 import app.gumpaper.text.layout.BibleBinding.VerseNumbers
 import org.junit.Test

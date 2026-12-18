@@ -1,5 +1,7 @@
 package app.gumpaper.core.notes
 
+// Spec: ANNO-02, ANNO-05, ANNO-11, ANNO-13, ANNO-15, ANNO-16, AC-02
+
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op

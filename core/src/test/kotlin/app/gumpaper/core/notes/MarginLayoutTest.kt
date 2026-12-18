@@ -1,5 +1,7 @@
 package app.gumpaper.core.notes
 
+// Spec: MARGIN-09, MARGIN-11, MARGIN-16, AC-07
+
 import app.gumpaper.core.Id
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,5 +1,7 @@
 package app.gumpaper.app
 
+// Spec: NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10
+
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
@@ -228,6 +230,27 @@ class StudyScreenTest {
             assertEquals("reopens in Matthew", 2, on(s) { a -> a.study!!.bookIndex })
             tilesSettled(s)
             shot("07-reopened")
+
+            // AC-32: the navigation history survives relaunch (Genesis, then Psalms).
+            assertEquals(listOf(0, 1), on(s) { a -> a.study!!.nav.all().map { l -> a.study!!.scrollIndex(l.book) } })
+            // AC-26 / NAV-11 step 1: Back closes an overlay first and nothing else.
+            on(s) { a -> a.study!!.openBag() }
+            on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
+            assertTrue(on(s) { a -> a.study!!.openBagView == null && a.study!!.bookIndex == 2 })
+            // NAV-11 step 4: Back leaves the bag workshop (the bench first).
+            on(s) { a -> a.study!!.openWorkshop() }
+            on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
+            assertTrue(on(s) { a -> a.study!!.workshop == null && a.study!!.bookIndex == 2 })
+            // AC-30: Back retraces the history, then does nothing and never exits (NAV-03).
+            on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
+            assertEquals(1, on(s) { a -> a.study!!.bookIndex })
+            on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
+            assertEquals(0, on(s) { a -> a.study!!.bookIndex })
+            repeat(3) { on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() } }
+            assertEquals(0, on(s) { a -> a.study!!.bookIndex })
+            assertTrue("Back never exits", on(s) { a -> !a.isFinishing })
+            tilesSettled(s)
+            shot("08-back-at-root")
         }
     }
 
