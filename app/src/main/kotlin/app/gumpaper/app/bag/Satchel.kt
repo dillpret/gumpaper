@@ -1,0 +1,184 @@
+package app.gumpaper.app.bag
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import app.gumpaper.app.Ui
+import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.model.BrushStyle
+import kotlin.math.min
+
+/**
+ * The satchel just visible off the non-writing-hand edge in study (BAG-01, BAG-06): the quick-slot
+ * items poke out of its front pocket in order and can be picked without opening it; tapping the
+ * satchel itself opens the bag. The chosen tool pokes out a little further.
+ */
+class SatchelView(
+    context: Context,
+    private val contents: () -> BagContents,
+    private val styleOf: (Id) -> BrushStyle?,
+    private val onPick: (BagContents.Item) -> Unit,
+    private val onOpen: () -> Unit,
+) : View(context) {
+    var chosen: Id? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    private val leather = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF7A5232.toInt() }
+    private val pocket = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8C6240.toInt() }
+    private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F3E3C8.toInt(); strokeWidth = Ui.dp(context, 1.2f); pathEffect = DashPathEffect(floatArrayOf(Ui.dp(context, 4f), Ui.dp(context, 3f)), 0f) }
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
+    private val r = RectF()
+    private val row = Ui.dp(context, 56f)
+    private val body = Ui.dp(context, 46f)
+    private val poke = Ui.dp(context, 64f)
+
+    private fun slots() = contents().quickSlots
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val n = slots().size.coerceAtLeast(2)
+        setMeasuredDimension((body + poke + Ui.dp(context, 16f)).toInt(), (n * row + Ui.dp(context, 40f)).toInt())
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val items = slots()
+        // Tools first, so the pocket's lip covers their lower ends.
+        items.forEachIndexed { i, it ->
+            val cy = Ui.dp(context, 20f) + row * i + row / 2
+            val out = if (it.stationery.id == chosen) Ui.dp(context, 14f) else 0f
+            val s = ToolArt.size(it.stationery.tool)
+            val k = row * 0.62f / s.widthMm.coerceAtLeast(9f)
+            canvas.save()
+            // Lying on its side, tip pointing into the page; the rest is hidden in the pocket.
+            val tipX = body + poke - Ui.dp(context, 10f) + out
+            canvas.translate(tipX - s.lengthMm * k, cy)
+            canvas.scale(k, k); canvas.rotate(-90f)
+            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+            canvas.restore()
+        }
+        r.set(-Ui.dp(context, 20f) + 3f, 6f, body + 3f, height.toFloat() - 2f); canvas.drawRoundRect(r, Ui.dp(context, 14f), Ui.dp(context, 14f), shadow)
+        r.set(-Ui.dp(context, 20f), 4f, body, height.toFloat() - 6f); canvas.drawRoundRect(r, Ui.dp(context, 14f), Ui.dp(context, 14f), leather)
+        r.set(-Ui.dp(context, 20f), Ui.dp(context, 14f), body - Ui.dp(context, 6f), height.toFloat() - Ui.dp(context, 14f))
+        canvas.drawRoundRect(r, Ui.dp(context, 10f), Ui.dp(context, 10f), pocket)
+        r.inset(Ui.dp(context, 4f), Ui.dp(context, 4f)); canvas.drawRoundRect(r, Ui.dp(context, 8f), Ui.dp(context, 8f), stitch)
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked != MotionEvent.ACTION_UP) return true
+        val items = slots()
+        if (e.x > body) {
+            val i = ((e.y - Ui.dp(context, 20f)) / row).toInt()
+            items.getOrNull(i)?.let { onPick(it); return true }
+        }
+        onOpen()
+        return true
+    }
+}
+
+/**
+ * The open bag in study (BAG-01): pulled in over the page from the satchel's edge, showing the
+ * divider it was last left on with large quick slots along its bottom edge. Picking only
+ * (BAG-13): a drawing tool closes the bag (BAG-07); tapping outside closes it with no other
+ * effect (BAG-08); the stitched tag opens the bag workshop (BAG-15).
+ */
+class OpenBagView(
+    context: Context,
+    private val contents: () -> BagContents,
+    private val styleOf: (Id) -> BrushStyle?,
+    var divider: Id?,
+    private val onPick: (BagContents.Item) -> Unit,
+    private val onDivider: (Id) -> Unit,
+    private val onWorkshop: () -> Unit,
+    private val onDismiss: () -> Unit,
+) : View(context) {
+    private val face = BagFace(styleOf)
+    private val scrim = Paint().apply { color = 0x66000000 }
+    private val slotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5C3D25.toInt() }
+    private val slotEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x88F3E3C8.toInt(); strokeWidth = 1.2f; pathEffect = DashPathEffect(floatArrayOf(3f, 2.5f), 0f) }
+    private val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC9A27A.toInt() }
+    private val tagText = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF4A3220.toInt(); textSize = 32f; textAlign = Paint.Align.CENTER }
+    private val r = RectF()
+    private var k = 1f; private var fx = 0f; private var fy = 0f
+    private var slide = 0f
+    private val slotRects = ArrayList<Pair<RectF, BagContents.Item>>()
+    private val tagRect = RectF()
+
+    /** Height of the quick-slot strip under the face, in face millimetres. */
+    private val stripMm = 40f
+
+    init {
+        isClickable = true
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            slide = 1f
+            ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = 220; interpolator = DecelerateInterpolator(1.8f)
+                addUpdateListener { slide = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+    }
+
+    private fun layoutFace() {
+        val totalH = (BagFace.FACE_H + BagFace.TAB_H).toFloat() + stripMm
+        k = min(width * 0.78f / BagFace.FACE_W.toFloat(), height * 0.84f / totalH)
+        fx = (width - BagFace.FACE_W.toFloat() * k) / 2 - slide * width
+        fy = (height - totalH * k) / 2 + BagFace.TAB_H.toFloat() * k
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        layoutFace()
+        scrim.alpha = (0x66 * (1 - slide)).toInt()
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
+        canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
+        val c = contents()
+        face.draw(canvas, c, divider)
+        // The stitched leather tag that opens the workshop (BAG-15), sewn to the face's corner.
+        val tx = BagFace.FACE_W.toFloat() - 24f; val ty = BagFace.FACE_H.toFloat() - 20f
+        r.set(tx, ty, tx + 18f, ty + 13f); canvas.drawRoundRect(r, 2f, 2f, tag); canvas.drawRoundRect(r, 2f, 2f, slotEdge)
+        canvas.save(); canvas.scale(0.1f, 0.1f); canvas.drawText("workshop", (tx + 9f) * 10, (ty + 8f) * 10, tagText); canvas.restore()
+        tagRect.set(fx + tx * k, fy + ty * k, fx + (tx + 18f) * k, fy + (ty + 13f) * k)
+        // Quick slots along the bottom edge (BAG-06): as many as are filled, fewer = bigger.
+        val slots = c.quickSlots
+        slotRects.clear()
+        val sy = BagFace.FACE_H.toFloat() + 3f
+        r.set(0f, sy, BagFace.FACE_W.toFloat(), sy + stripMm - 4f); canvas.drawRoundRect(r, 5f, 5f, slotPaint)
+        if (slots.isNotEmpty()) {
+            val w = BagFace.FACE_W.toFloat() / slots.size
+            slots.forEachIndexed { i, it ->
+                val sr = RectF(i * w + 2f, sy + 2f, (i + 1) * w - 2f, sy + stripMm - 6f)
+                canvas.drawRoundRect(sr, 4f, 4f, slotEdge)
+                val s = ToolArt.size(it.stationery.tool)
+                val scale = min((sr.width() - 6f) / s.lengthMm, (sr.height() - 6f) / s.widthMm)
+                canvas.save()
+                canvas.translate(sr.centerX() - s.lengthMm * scale / 2, sr.centerY())
+                canvas.scale(scale, scale); canvas.rotate(-90f)
+                ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+                canvas.restore()
+                slotRects += RectF(fx + sr.left * k, fy + sr.top * k, fx + sr.right * k, fy + sr.bottom * k) to it
+            }
+        }
+        canvas.restore()
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked != MotionEvent.ACTION_UP) return true
+        layoutFace()
+        slotRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onPick(it.second); return true }
+        if (tagRect.contains(e.x, e.y)) { onWorkshop(); return true }
+        val mx = (e.x - fx) / k; val my = (e.y - fy) / k
+        val c = contents()
+        when (val t = face.tabAt(c, mx, my, addTab = false)) {
+            is app.gumpaper.core.model.Divider -> { divider = t.id; onDivider(t.id); invalidate(); return true }
+        }
+        face.itemAt(c, divider, mx, my)?.let { onPick(it); return true }
+        val onBag = mx in 0f..BagFace.FACE_W.toFloat() && my in -BagFace.TAB_H.toFloat()..(BagFace.FACE_H.toFloat() + stripMm)
+        if (!onBag) onDismiss()
+        return true
+    }
+}

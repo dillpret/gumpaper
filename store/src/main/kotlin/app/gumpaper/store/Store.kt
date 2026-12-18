@@ -108,6 +108,13 @@ class Store(val db: Db) {
 
     fun swatches(bag: Id): List<Int> = db.query("SELECT argb FROM swatch WHERE bag_id = ? ORDER BY idx", bag.toBytes()) { it.long(0).toInt() }
 
+    fun setQuickSlots(bag: Id, items: List<Id>) = db.transaction {
+        db.exec("DELETE FROM quick_slot WHERE bag_id = ?", bag.toBytes())
+        items.forEachIndexed { i, it -> db.exec("INSERT INTO quick_slot(bag_id, idx, item_id) VALUES (?, ?, ?)", bag.toBytes(), i, it.toBytes()) }
+    }
+
+    fun quickSlots(bag: Id): List<Id> = db.query("SELECT item_id FROM quick_slot WHERE bag_id = ? ORDER BY idx", bag.toBytes()) { Id.fromBytes(it.bytes(0)) }
+
     // Surfaces
 
     fun insertSurface(s: Surface) = db.exec(

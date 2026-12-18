@@ -18,6 +18,7 @@ class BagContents(
     dividers: List<Divider>,
     stationery: List<Pair<Stationery, Place>>,
     swatches: List<Int>,
+    quickSlots: List<Id> = emptyList(),
 ) {
     class Item(val stationery: Stationery, val place: Place)
 
@@ -35,6 +36,12 @@ class BagContents(
     }
 
     val swatches: List<Int> get() = swatchList.toList()
+
+    private var slots: List<Id> = quickSlots
+
+    /** Quick slots in order (BAG-06), skipping items now in the wastebasket. */
+    val quickSlots: List<Item> get() { val live = items.associateBy { it.stationery.id }; return slots.mapNotNull { live[it] } }
+    val quickSlotIds: List<Id> get() = slots
 
     fun item(id: Id): Item? = itemMap[id]
     fun divider(id: Id): Divider? = dividerMap[id]
@@ -64,6 +71,7 @@ class BagContents(
             is Op.SetDivider -> dividerMap[op.to.id] = op.to
             is Op.AddSwatch -> swatchList.add(op.index.coerceIn(0, swatchList.size), op.argb)
             is Op.RemoveSwatch -> if (op.index in swatchList.indices) swatchList.removeAt(op.index)
+            is Op.SetQuickSlots -> slots = op.to
             else -> Unit
         }
     }

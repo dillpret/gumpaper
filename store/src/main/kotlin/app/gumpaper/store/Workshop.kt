@@ -95,6 +95,14 @@ class Workshop(
         perform(Op.AddSwatch(bag, contents.swatches.size, argb))
     }
 
+    /** Puts [id] in the quick slots (at the end) or takes it out (BAG-06). False when all eight are full. */
+    fun toggleQuickSlot(id: Id): Boolean {
+        val now = contents.quickSlotIds
+        val next = if (id in now) now - id else if (now.size >= Op.SetQuickSlots.MAX_QUICK_SLOTS) return false else now + id
+        perform(Op.SetQuickSlots(bag, now, next))
+        return true
+    }
+
     fun undo(): Boolean = step(history.undo())
     fun redo(): Boolean = step(history.redo())
 
@@ -124,6 +132,7 @@ class Workshop(
                 bag, store.dividers(bag),
                 store.stationery(bag).mapNotNull { s -> store.place(s.id)?.let { s to it } },
                 store.swatches(bag),
+                store.quickSlots(bag),
             )
             return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH), saves, intern)
         }

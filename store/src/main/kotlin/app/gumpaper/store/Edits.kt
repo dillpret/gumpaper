@@ -27,6 +27,7 @@ object Edits {
             is Op.SetDivider -> store.updateDivider(op.to)
             is Op.AddSwatch -> store.insertSwatch(op.bag, op.index, op.argb)
             is Op.RemoveSwatch -> store.deleteSwatch(op.bag, op.index)
+            is Op.SetQuickSlots -> store.setQuickSlots(op.bag, op.to)
         }
     }
 

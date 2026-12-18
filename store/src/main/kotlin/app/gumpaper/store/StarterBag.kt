@@ -65,5 +65,20 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
+    }.also { seedQuickSlotsOnce(store, bag) }
+
+    /**
+     * Six starter items in the quick slots (BAG-18): the first two pens, the first pencil,
+     * highlighter and wax pencil, and the eraser. Once per bag, so a bag emptied on purpose stays
+     * empty; bags seeded before quick slots existed get them on first use.
+     */
+    fun seedQuickSlotsOnce(store: Store, bag: Id) = store.db.transaction {
+        val key = "bag.quickslots.seeded.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        val items = store.stationery(bag).filter { it.trashedAt == null }
+        fun first(t: ToolType, n: Int = 1) = items.filter { it.tool == t }.take(n).map { it.id }
+        val picks = first(ToolType.PEN, 2) + first(ToolType.PENCIL) + first(ToolType.HIGHLIGHTER) + first(ToolType.WAX) + first(ToolType.ERASER)
+        if (store.quickSlots(bag).isEmpty()) store.setQuickSlots(bag, picks)
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
     }
 }

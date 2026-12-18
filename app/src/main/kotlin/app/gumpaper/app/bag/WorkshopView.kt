@@ -106,20 +106,16 @@ class WorkshopView(
     }
 
     companion object {
-        const val FACE_W = 250.0
-        const val FACE_H = 150.0
-        const val TAB_W = 28.0
-        const val TAB_H = 11.0
+        const val FACE_W = BagFace.FACE_W
+        const val FACE_H = BagFace.FACE_H
+        const val TAB_H = BagFace.TAB_H
     }
 
     /** The worktable, the open bag's current divider face, its tabs, the tools, the wastebasket. */
     private inner class TableView : View(context) {
         private val wood = Paint().apply { color = 0xFFB89A74.toInt() }
         private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F5E9D4.toInt(); pathEffect = DashPathEffect(floatArrayOf(2.2f, 1.6f), 0f); strokeWidth = 0.45f }
-        private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
-        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 4f; textAlign = Paint.Align.CENTER }
-        private val r = RectF()
+        private val face = BagFace(styleOf)
         private var k = 1f; private var fx = 0f; private var fy = 0f
         private var bin = RectF()
         private var dragging: Id? = null
@@ -137,45 +133,15 @@ class WorkshopView(
         override fun onDraw(canvas: Canvas) {
             layoutFace()
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
-            val dividers = contents.liveDividers
-            val cur = dividers.firstOrNull { it.id == divider }
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
-            // Tabs: the others behind, the current one joined to its face (BAG-03).
-            for (d in dividers) if (d.id != divider) tab(canvas, d.tabX, d.argb, d.icon, false)
-            tab(canvas, ADD_TAB_X, 0xFF9C8A70.toInt(), "+", false)
-            r.set(1.2f, 1.6f, FACE_W.toFloat() + 1.2f, FACE_H.toFloat() + 1.6f); canvas.drawRoundRect(r, 6f, 6f, shadow)
-            bagPaint.color = cur?.argb ?: 0xFF7A5C3E.toInt()
-            r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
-            r.inset(3f, 3f); canvas.drawRoundRect(r, 4f, 4f, stitch)
-            if (cur != null) tab(canvas, cur.tabX, cur.argb, cur.icon, true)
-            for (it in divider?.let(contents::itemsOn).orEmpty()) {
-                if (it.stationery.id == dragging) continue
-                drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false)
-            }
+            face.draw(canvas, contents, divider, skip = dragging, addTab = true)
             canvas.restore()
             drawBin(canvas)
             dragging?.let { id -> contents.item(id)?.let { item ->
                 canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
-                drawItem(canvas, item.stationery.tool, item.stationery.style, (dragX - fx) / k - dragDx, (dragY - fy) / k - dragDy, item.place.rotDeg, true)
+                face.drawItem(canvas, item.stationery.tool, item.stationery.style, (dragX - fx) / k - dragDx, (dragY - fy) / k - dragDy, item.place.rotDeg, true)
                 canvas.restore()
             } }
-        }
-
-        private fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean) {
-            canvas.save(); canvas.translate(x, y); canvas.rotate(rot)
-            val s = ToolArt.size(tool)
-            r.set(-s.widthMm / 2 + 0.8f, 0.8f + (if (lifted) 2.5f else 0f), s.widthMm / 2 + 0.8f, s.lengthMm + 0.8f + (if (lifted) 2.5f else 0f))
-            canvas.drawRoundRect(r, 2f, 2f, shadow)
-            ToolArt.draw(canvas, tool, style?.let(styleOf))
-            canvas.restore()
-        }
-
-        private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean) {
-            val x = (FACE_W - TAB_W).toFloat() * tabX
-            r.set(x, -TAB_H.toFloat(), x + TAB_W.toFloat(), if (front) 4f else 2f)
-            bagPaint.color = if (front) argb else ToolArt.mix(argb, 0xFF000000.toInt(), 0.18f)
-            canvas.drawRoundRect(r, 3f, 3f, bagPaint)
-            canvas.drawText(icon, x + TAB_W.toFloat() / 2, -TAB_H.toFloat() / 2 + 1.5f, label)
         }
 
         private fun drawBin(canvas: Canvas) {
@@ -187,21 +153,8 @@ class WorkshopView(
             if (overBin) canvas.restore()
         }
 
-        private fun itemAt(x: Float, y: Float): BagContents.Item? {
-            val mx = (x - fx) / k; val my = (y - fy) / k
-            return contents.itemsOn(divider ?: return null).lastOrNull {
-                val s = ToolArt.size(it.stationery.tool)
-                mx >= it.place.xMm - s.widthMm / 2 - 3 && mx <= it.place.xMm + s.widthMm / 2 + 3 && my >= it.place.yMm - 2 && my <= it.place.yMm + s.lengthMm + 2
-            }
-        }
-
-        private fun tabAt(x: Float, y: Float): Any? {
-            val mx = (x - fx) / k; val my = (y - fy) / k
-            if (my < -TAB_H - 2 || my > 2) return null
-            fun hit(tabX: Float) = mx >= (FACE_W - TAB_W) * tabX && mx <= (FACE_W - TAB_W) * tabX + TAB_W
-            if (hit(ADD_TAB_X)) return "+"
-            return contents.liveDividers.lastOrNull { hit(it.tabX) }
-        }
+        private fun itemAt(x: Float, y: Float): BagContents.Item? = face.itemAt(contents, divider, (x - fx) / k, (y - fy) / k)
+        private fun tabAt(x: Float, y: Float): Any? = face.tabAt(contents, (x - fx) / k, (y - fy) / k, addTab = true)
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
@@ -241,11 +194,14 @@ class WorkshopView(
 
         private fun itemMenu(id: Id, x: Float, y: Float) {
             val item = contents.item(id) ?: return
-            if (item.stationery.tool == ToolType.ERASER) return
+            val eraser = item.stationery.tool == ToolType.ERASER
+            val inSlots = id in contents.quickSlotIds
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Edit"); menu.add(0, 2, 1, "Duplicate"); menu.add(0, 3, 2, "Delete")
-                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id) }; true }
+                if (!eraser) { menu.add(0, 1, 0, "Edit"); menu.add(0, 2, 1, "Duplicate") }
+                menu.add(0, 4, 2, if (inSlots) "Take out of quick slots" else "Put in quick slots").isEnabled = inSlots || contents.quickSlotIds.size < 8
+                if (!eraser) menu.add(0, 3, 3, "Delete")
+                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id) }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
             }
@@ -276,6 +232,5 @@ class WorkshopView(
         }
     }
 
-    private val ADD_TAB_X = 0.98f
     private val DIVIDER_COLOURS = listOf(0xFF7A5C3E, 0xFF8C6A4F, 0xFF3F5E7A, 0xFFB8860B, 0xFF5E7A4F, 0xFF7A3F5E, 0xFF4F4F7A).map { it.toInt() }
 }

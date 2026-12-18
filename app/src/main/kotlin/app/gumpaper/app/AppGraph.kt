@@ -58,6 +58,9 @@ class AppGraph(context: Context) {
         return result!!.getOrThrow()
     }
 
+    /** Saves a small setting behind, on the save thread. */
+    fun saveMeta(key: String, value: String) { saveHandler.post { writer.setMeta(key, value) } }
+
     @Volatile private var workshopCache: Workshop? = null
 
     /**

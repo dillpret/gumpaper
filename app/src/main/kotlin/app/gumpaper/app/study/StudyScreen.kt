@@ -56,10 +56,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     private val bagTools = graph.workshop(bible.bag)
     private var tools = emptyList<Pair<BrushStyle, Id>>()
     private var current = 0
-    private val inkRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    private var chips = emptyList<ToolChip>()
+    private var toolItems = emptyList<Id>()
+    private val satchel = app.gumpaper.app.bag.SatchelView(context, { bagTools.contents }, { graph.reader.style(it) }, { pickFromBag(it) }, { openBag() })
+    val bibleBag: Id get() = bible.bag
+    var openBagView: app.gumpaper.app.bag.OpenBagView? = null
+        private set
+    private var bagDivider: Id? = null
     private val toolsChanged: () -> Unit = { post { loadTools() } }
-    private val eraserButton = Ui.pill(context, "Eraser") { choose(StudyInput.Tool.ERASER) }
     // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
     private val newNoteButton = Ui.pill(context, "New note") { notes.newNotePressed() }
     /** ANNO-14: the focused note's colour, beside New note. */
@@ -71,8 +74,6 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
     }
     private var picker: View? = null
-    // Until the satchel arrives (WU-15) the workshop's stitched tag sits in the cluster (BAG-15).
-    private val workshopButton = Ui.pill(context, "Bag workshop") { openWorkshop() }
     var workshop: app.gumpaper.app.bag.WorkshopView? = null
         private set
 
@@ -90,7 +91,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     fun closeWorkshop() {
         val w = workshop ?: return
         w.release(); removeView(w); workshop = null
-        loadTools(); chooseInk(current.coerceAtMost((tools.size - 1).coerceAtLeast(0)))
+        loadTools(); if (input.tool == StudyInput.Tool.PEN) chooseInk(current.coerceAtMost((tools.size - 1).coerceAtLeast(0)))
     }
 
     /** Back inside the workshop: the bench first, then the workshop itself. */
@@ -115,18 +116,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             listOf(prevBook, reference, nextBook).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
         addView(top, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 2 })
-        val tray = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            // A paper tray behind the tools, so they never sit on top of the printed text.
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000)
-            }
-            elevation = Ui.dp(context, 3f)
-            setPadding(gap, gap, gap, gap)
-            addView(inkRow)
-            addView(eraserButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap, 0, gap / 2, 0) })
-        }
-        addView(tray, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
+        // BAG-01, BAG-06: the satchel off the non-writing-hand edge, quick slots poking out.
+        val tray = satchel
+        satchel.elevation = Ui.dp(context, 3f)
+        addView(satchel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = gap * 4 })
 
         // CTRL-01: one control cluster on the non-writing-hand edge (left for right-handed use).
         val noteRow = LinearLayout(context).apply {
@@ -137,9 +130,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         }
         val cluster = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.START
-            listOf(noteRow, undoButton, redoButton, workshopButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
+            listOf(noteRow, undoButton, redoButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
         }
-        addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = gap * 2 })
+        addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.TOP).apply { leftMargin = gap * 2; topMargin = gap * 10 })
         input.notes = notes
 
         // The page runs under the system bars; the chrome keeps clear of them.
@@ -217,11 +210,36 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
             val id = item.stationery.style ?: return@mapNotNull null
             graph.reader.style(id)?.let { it to id }
         }
-        val gap = Ui.dp(context, 2f).toInt()
-        inkRow.removeAllViews()
-        chips = tools.mapIndexed { i, (st, _) -> ToolChip(context, st) { chooseInk(i) }.also { inkRow.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap, 0, gap, 0) }) } }
+        toolItems = bagTools.contents.inkTools().filter { it.stationery.style != null && graph.reader.style(it.stationery.style!!) != null }.map { it.stationery.id }
         current = tools.indexOfFirst { it.second == keep }.coerceAtLeast(0)
+        satchel.requestLayout(); satchel.invalidate()
     }
+
+    /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
+    fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
+        if (item.stationery.tool == ToolType.ERASER) choose(StudyInput.Tool.ERASER)
+        else toolItems.indexOf(item.stationery.id).takeIf { it >= 0 }?.let { chooseInk(it) }
+        closeBag()
+    }
+
+    /** Opens the bag over the page where it was last left (BAG-01, BAG-05). Focus is kept. */
+    fun openBag(): app.gumpaper.app.bag.OpenBagView = openBagView ?: run {
+        val c = bagTools.contents
+        if (bagDivider == null) bagDivider = graph.reader.meta("bag.open.divider.${bible.bag}")?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
+        if (bagDivider?.let { c.divider(it)?.trashedAt == null } != true) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
+        app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.style(it) }, bagDivider,
+            onPick = { pickFromBag(it) },
+            onDivider = { d -> bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) },
+            onWorkshop = { closeBag(); openWorkshop() },
+            onDismiss = { closeBag() },
+        ).also { v ->
+            v.elevation = Ui.dp(context, 30f)
+            openBagView = v
+            addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    fun closeBag(): Boolean { val v = openBagView ?: return false; removeView(v); openBagView = null; return true }
 
     fun selectPen() = selectInk(0)
     fun selectEraser() = choose(StudyInput.Tool.ERASER)
@@ -400,8 +418,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
 
     private fun choose(t: StudyInput.Tool) {
         input.tool = t
-        chips.forEachIndexed { i, c -> c.chosen = t == StudyInput.Tool.PEN && i == current }
-        Ui.selected(eraserButton, t == StudyInput.Tool.ERASER)
+        satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
     }
 
     private fun refreshUndo() {

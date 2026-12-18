@@ -56,6 +56,26 @@ class WorkshopTest {
         assertEquals(24, w.contents.swatches.size)
         assertEquals(12, w.contents.inkTools().size)
         assertTrue(!StarterBag.seedIfEmpty(s.writer, s.bag, Id::new, t), "seeding twice does nothing")
+        val slots = w.contents.quickSlots.map { it.stationery.tool }
+        assertEquals(listOf(ToolType.PEN, ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.ERASER), slots)
+    }
+
+    @Test fun quickSlotsToggleUpToEightAndUndo() {
+        val s = setup()
+        val w = s.workshop()
+        val extra = w.contents.inkTools().filter { it.stationery.id !in w.contents.quickSlotIds }.map { it.stationery.id }
+        assertTrue(w.toggleQuickSlot(extra[0])); assertTrue(w.toggleQuickSlot(extra[1]))
+        assertEquals(8, w.contents.quickSlots.size)
+        assertTrue(!w.toggleQuickSlot(extra[2]), "only eight")
+        assertEquals(8, s.reload().contents.quickSlots.size)
+        w.trash(extra[0])
+        assertEquals(7, w.contents.quickSlots.size, "a trashed tool leaves its slot")
+        w.undo(); w.undo()
+        assertEquals(7, s.reload().contents.quickSlots.size)
+        // A bag emptied on purpose is not refilled.
+        repeat(7) { w.toggleQuickSlot(w.contents.quickSlotIds.first()) }
+        s.sched.runAll(); StarterBag.seedQuickSlotsOnce(s.writer, s.bag)
+        assertTrue(s.reload().contents.quickSlots.isEmpty())
     }
 
     @Test fun createEditDuplicateMoveAndTrashAreSavedAndUndoable() {
@@ -139,10 +159,10 @@ class WorkshopTest {
         val e = Edit(Id.new(), bag, listOf(
             Op.AddStationery(st, p), Op.RemoveStationery(st, p), Op.SetStationeryStyle(st.id, null, Id.new()), Op.TrashStationery(st.id, null, t),
             Op.MoveItem(st.id, p, p.copy(container = null)), Op.AddDivider(d), Op.RemoveDivider(d), Op.SetDivider(d, d.copy(trashedAt = t)),
-            Op.AddSwatch(bag, 3, 7), Op.RemoveSwatch(bag, 3, 7),
+            Op.AddSwatch(bag, 3, 7), Op.RemoveSwatch(bag, 3, 7), Op.SetQuickSlots(bag, emptyList(), listOf(st.id, d.id)),
         ))
         val back = EditCodec.decode(EditCodec.encode(e))
         assertEquals(EditCodec.encode(e).toList(), EditCodec.encode(back).toList())
-        assertEquals(10, back.ops.size)
+        assertEquals(11, back.ops.size)
     }
 }
