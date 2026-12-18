@@ -94,8 +94,6 @@ class OpenBagView(
     context: Context,
     private val contents: () -> BagContents,
     private val styleOf: (Id) -> BrushStyle?,
-    private val bibles: () -> List<BookCover> = { emptyList() },
-    private val onBible: (app.gumpaper.core.model.Book) -> Unit = {},
     var divider: Id?,
     /** The pouch or pen roll left open in place (BAG-05); it stays open between visits. */
     var openContainer: Id?,
@@ -104,6 +102,8 @@ class OpenBagView(
     private val onContainer: (Id?) -> Unit,
     private val onWorkshop: () -> Unit,
     private val onDismiss: () -> Unit,
+    private val bibles: () -> List<BookCover> = { emptyList() },
+    private val onBible: (app.gumpaper.core.model.Book) -> Unit = {},
 ) : View(context) {
     private val face = BagFace(styleOf)
     private val scrim = Paint().apply { color = 0x66000000 }
