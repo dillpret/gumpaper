@@ -338,7 +338,7 @@ class WorkshopView(
                     else if (!moved && (strip.contains(e.x, e.y) || kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k)) moveQuickStrip()
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
-                        "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "new"); openContainer = null }
+                        "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "star"); openContainer = null }
                         is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
                         else -> openContainer = null
                     }
@@ -441,10 +441,11 @@ class WorkshopView(
         private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Next colour"); menu.add(0, 2, 1, "Slide tab left"); menu.add(0, 3, 2, "Slide tab right"); menu.add(0, 4, 3, "Delete divider")
+                menu.add(0, 1, 0, "Next colour"); if (d.icon != "book") menu.add(0, 5, 0, "Next icon"); menu.add(0, 2, 1, "Slide tab left"); menu.add(0, 3, 2, "Slide tab right"); menu.add(0, 4, 3, "Delete divider")
                 setOnMenuItemClickListener { m ->
                     when (m.itemId) {
                         1 -> workshop.restyleDivider(d.id, argb = DIVIDER_COLOURS[(DIVIDER_COLOURS.indexOf(d.argb) + 1).mod(DIVIDER_COLOURS.size)])
+                        5 -> workshop.restyleDivider(d.id, icon = TabIcons.next(d.icon))
                         2 -> workshop.restyleDivider(d.id, tabX = d.tabX - 0.08f)
                         3 -> workshop.restyleDivider(d.id, tabX = d.tabX + 0.08f)
                         4 -> {

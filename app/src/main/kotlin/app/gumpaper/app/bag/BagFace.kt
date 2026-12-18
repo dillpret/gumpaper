@@ -32,7 +32,6 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
     private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F5E9D4.toInt(); pathEffect = DashPathEffect(floatArrayOf(2.2f, 1.6f), 0f); strokeWidth = 0.45f }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 40f; textAlign = Paint.Align.CENTER }
     private val r = RectF()
 
     fun draw(canvas: Canvas, contents: BagContents, divider: Id?, skip: Id? = null, addTab: Boolean = false, open: Id? = null) {
@@ -188,10 +187,8 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         r.set(x, -TAB_H.toFloat(), x + TAB_W.toFloat(), if (front) 4f else 2f)
         bagPaint.color = if (front) argb else ToolArt.mix(argb, 0xFF000000.toInt(), 0.18f)
         canvas.drawRoundRect(r, 3f, 3f, bagPaint)
-        // Set at ten times size: tiny text sizes round their advances.
-        canvas.save(); canvas.scale(0.1f, 0.1f)
-        canvas.drawText(icon, (x + TAB_W.toFloat() / 2) * 10, (-TAB_H.toFloat() / 2 + 1.5f) * 10, label)
-        canvas.restore()
+        // UX-13: a drawn icon, not a word.
+        TabIcons.draw(canvas, icon, x + TAB_W.toFloat() / 2, -TAB_H.toFloat() / 2 + 0.6f, 7.5f, 0xDDFFF6E6.toInt())
     }
 
     /** The item under ([mx], [my]) face millimetres, topmost first. */
