@@ -43,6 +43,8 @@ class WorkshopView(
     /** BAG-06: whether the quick slots run along the open bag's top edge; tapping the strip here moves it. */
     private val quickTop: () -> Boolean = { false },
     private val onQuickEdge: (Boolean) -> Unit = {},
+    /** Saves the chrome's light/dark choice and recreates the screen with it (UX-10). */
+    private val onThemeChoice: (Ui.ThemeChoice) -> Unit = {},
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -82,6 +84,15 @@ class WorkshopView(
         // Book creation is reached from the same worktable (BAG-15, WU-17).
         addView(makePill(MakeIcon.Bible, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
+        // UX-10: the chrome's light/dark choice; each tap goes system, light, dark and round again.
+        val choice = Ui.themeChoice(context)
+        val (icon, said) = when (choice) {
+            Ui.ThemeChoice.SYSTEM -> app.gumpaper.app.IconDrawable.Icon.THEME_SYSTEM to "Light or dark: follows the system"
+            Ui.ThemeChoice.LIGHT -> app.gumpaper.app.IconDrawable.Icon.THEME_LIGHT to "Light or dark: always light"
+            Ui.ThemeChoice.DARK -> app.gumpaper.app.IconDrawable.Icon.THEME_DARK to "Light or dark: always dark"
+        }
+        addView(Ui.iconPill(context, icon, said) { onThemeChoice(Ui.ThemeChoice.entries[(choice.ordinal + 1) % Ui.ThemeChoice.entries.size]) },
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 60f).toInt() })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }

@@ -9,14 +9,18 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import app.gumpaper.app.Ui
+import app.gumpaper.core.nav.BookGroups
 
 /**
- * The reference pill's grids (NAV-01): Bible books in canonical order, then the chosen book's
- * chapters. Tapping outside the card closes it.
+ * The reference pill's grids (NAV-01): Bible books in canonical order under Old and New
+ * Testament, each tinted by its genre, then the chosen book's chapters. Tapping outside the card
+ * closes it.
  */
 class BookPicker(
     context: Context,
     private val books: List<String>,
+    /** Package codes of [books] ("GEN"), for testament and genre. */
+    private val codes: List<String>,
     private val chapters: (Int) -> List<Int>,
     private val current: Int,
     private val onPick: (book: Int, chapter: Int) -> Unit,
@@ -60,14 +64,45 @@ class BookPicker(
         grid.columnCount = columns
         val gap = Ui.dp(context, 4f).toInt()
         for (c in cells) grid.addView(c, GridLayout.LayoutParams().apply {
-            width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f); setMargins(gap, gap, gap, gap)
+            width = 0; setMargins(gap, gap, gap, gap)
+            columnSpec = if (c.tag == HEADING) GridLayout.spec(0, columns, 1f) else GridLayout.spec(GridLayout.UNDEFINED, 1f)
         })
+    }
+
+    private fun heading(text: String) = TextView(context).apply {
+        this.text = text; tag = HEADING; textSize = 14f; setTextColor(Ui.ACCENT)
+        setPadding(Ui.dp(context, 4f).toInt(), Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 2f).toInt())
     }
 
     private fun showBooks() {
         title.text = "Books"
         val cols = if (resources.configuration.screenWidthDp > 900) 6 else 4
-        fill(cols, books.mapIndexed { i, name -> cell(name, i == current) { showChapters(i) } })
+        val (old, new) = BookGroups.testaments(books.indices.toList()) { codes.getOrElse(it) { "" } }
+        val cells = ArrayList<TextView>()
+        for ((name, group) in listOf("Old Testament" to old, "New Testament" to new)) {
+            if (group.isEmpty()) continue
+            if (old.isNotEmpty() && new.isNotEmpty()) cells += heading(name)
+            for (i in group) cells += cell(books[i], i == current) { showChapters(i) }.also { c ->
+                // NAV-01: a soft genre tint, so law, history, wisdom, prophets, gospels and letters stand apart.
+                if (i != current) BookGroups.genre(codes.getOrElse(i) { "" })?.let { g -> (c.background as GradientDrawable).setColor(genreTint(g)) }
+            }
+        }
+        fill(cols, cells)
+    }
+
+    private fun genreTint(g: BookGroups.Genre): Int {
+        val hue = GENRE_COLOURS[g.ordinal % GENRE_COLOURS.size]
+        val base = Ui.palette.cell
+        val t = if (Ui.palette.dark) 0.28f else 0.32f
+        fun ch(shift: Int) = (((base shr shift) and 255) * (1 - t) + ((hue shr shift) and 255) * t).toInt()
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    private companion object {
+        const val HEADING = "heading"
+        /** Catppuccin accents, one per genre in canonical order. */
+        val GENRE_COLOURS = intArrayOf(0xFFDC8A78.toInt(), 0xFFDF8E1D.toInt(), 0xFF40A02B.toInt(), 0xFF8839EF.toInt(), 0xFFEA76CB.toInt(),
+            0xFFD20F39.toInt(), 0xFFFE640B.toInt(), 0xFF1E66F5.toInt(), 0xFF179299.toInt(), 0xFF7287FD.toInt())
     }
 
     private fun showChapters(book: Int) {

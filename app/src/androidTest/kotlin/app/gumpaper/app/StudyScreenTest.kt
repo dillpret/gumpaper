@@ -97,6 +97,7 @@ class StudyScreenTest {
             assertEquals(0, inst.targetContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
             on(s) { a -> a.study!!.openPicker() }
             assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
+            shot("01b-book-picker")
             on(s) { a -> a.study!!.closePicker() }
 
             // A stylus stroke under the first prose line.
@@ -221,6 +222,8 @@ class StudyScreenTest {
             shot("03j-bench")
             on(s) { _ -> w.closeBench() }
             shot("03k-workshop-new-pen")
+            // UX-10: the light/dark choice sits on the worktable, following the system by default.
+            assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Light or dark: follows the system") })
             // BAG-16: the starter pen roll opens in place; a new pouch takes a pencil.
             val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.PEN_ROLL }.container.id }
             val pouch = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POUCH)!! }
@@ -371,7 +374,28 @@ class StudyScreenTest {
                 val after = paperPatch(s)
                 for (i in 0..2) assertTrue("paper colour kept: ${before.toList()} vs ${after.toList()}", kotlin.math.abs(before[i] - after[i]) <= 6)
             } finally { shell("cmd uimode night no") }
+
+            // ACC-01: chrome text follows the system font size; the page's scale does not.
+            waitFor("light chrome") { on(s) { a -> !app.gumpaper.app.Ui.palette.dark && a.study != null } }
+            tilesSettled(s)
+            val textBefore = on(s) { a -> chromeTextPx(a.window.decorView, a.study!!.referenceText) }
+            val scaleBefore = on(s) { a -> a.study!!.page.pxPerMm }
+            shell("settings put system font_scale 1.3")
+            try {
+                waitFor("larger chrome text") { on(s) { a -> a.study != null && chromeTextPx(a.window.decorView, a.study!!.referenceText) > textBefore * 1.2f } }
+                tilesSettled(s)
+                shot("13-large-text")
+                assertEquals(scaleBefore.toDouble(), on(s) { a -> a.study!!.page.pxPerMm }.toDouble(), 0.01)
+                assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
+            } finally { shell("settings put system font_scale 1.0") }
         }
+    }
+
+    /** Text size in pixels of the chrome label showing [text] (the reference pill), or 0. */
+    private fun chromeTextPx(root: android.view.View, text: String): Float {
+        if (root is android.widget.TextView && root.text.toString() == text && root.isShown) return root.textSize
+        if (root is android.view.ViewGroup) for (i in 0 until root.childCount) chromeTextPx(root.getChildAt(i), text).let { if (it > 0f) return it }
+        return 0f
     }
 
     private fun shell(cmd: String) {

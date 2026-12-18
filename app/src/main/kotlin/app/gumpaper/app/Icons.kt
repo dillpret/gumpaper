@@ -13,7 +13,7 @@ import android.graphics.drawable.Drawable
  * word (UX-13). Drawn on a 24-unit grid with round ends, like ink lines.
  */
 class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int = Ui.INK, var fill: Int = 0) : Drawable() {
-    enum class Icon { UNDO, REDO, NOTE, CLOSE, DONE }
+    enum class Icon { UNDO, REDO, NOTE, CLOSE, DONE, THEME_SYSTEM, THEME_LIGHT, THEME_DARK }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -49,6 +49,23 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
             }
             Icon.CLOSE -> { canvas.drawLine(6f, 6f, 18f, 18f, stroke); canvas.drawLine(18f, 6f, 6f, 18f, stroke) }
             Icon.DONE -> { path.moveTo(5f, 12.5f); path.lineTo(10f, 17.5f); path.lineTo(19.5f, 7f); canvas.drawPath(path, stroke) }
+            // UX-10 theme: half-filled moon (follow the system), a sun (light), a crescent (dark).
+            Icon.THEME_SYSTEM -> {
+                stroke.strokeWidth = 1.8f; canvas.drawCircle(12f, 12f, 7.5f, stroke)
+                r.set(4.5f, 4.5f, 19.5f, 19.5f); solid.color = ink; canvas.drawArc(r, 90f, 180f, true, solid)
+            }
+            Icon.THEME_LIGHT -> {
+                stroke.strokeWidth = 1.8f; canvas.drawCircle(12f, 12f, 4.5f, stroke)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0); val c = Math.cos(a).toFloat(); val s = Math.sin(a).toFloat()
+                    canvas.drawLine(12f + c * 7.5f, 12f + s * 7.5f, 12f + c * 9.8f, 12f + s * 9.8f, stroke)
+                }
+            }
+            Icon.THEME_DARK -> {
+                path.addCircle(12f, 12f, 8f, Path.Direction.CW)
+                val cut = Path().apply { addCircle(16f, 9f, 6.5f, Path.Direction.CW) }
+                path.op(cut, Path.Op.DIFFERENCE); solid.color = ink; canvas.drawPath(path, solid)
+            }
         }
         canvas.restore()
     }
