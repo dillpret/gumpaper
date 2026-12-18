@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- UX-10: system dialogs and menus follow light/dark like the chrome (Catppuccin Latte). -->
+    <!-- UX-10: system dialogs and menus follow light/dark like the chrome (Latte text and lavender on warm cream). -->
     <style name="GumPaper" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#E64553</item>
-        <item name="android:colorBackground">#EFF1F5</item>
+        <item name="android:colorAccent">#7287FD</item>
+        <item name="android:colorBackground">#FBF6EA</item>
     </style>
 </resources>

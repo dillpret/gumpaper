@@ -1,5 +1,6 @@
 package app.gumpaper.store
 
+import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Nib
@@ -24,7 +25,10 @@ object BrushStyleCodec {
         "grain" to s.grain.toString(),
         "cap" to s.saturationCap.toString(),
         "finish" to s.finish.code,
-    ).entries.joinToString(";") { "${it.key}=${it.value}" }
+    ).apply {
+        // Written only when not the default, so styles saved before body looks keep their hash.
+        if (s.body != Body.SOFT) put("body", s.body.code)
+    }.entries.joinToString(";") { "${it.key}=${it.value}" }
 
     fun decode(text: String): BrushStyle {
         val m = text.split(';').associate { it.substringBefore('=') to it.substringAfter('=') }
@@ -41,6 +45,7 @@ object BrushStyleCodec {
             grain = f("grain", 0f),
             saturationCap = f("cap", 0.7f),
             finish = m["finish"]?.let { codeOf<Finish>(it) } ?: Finish.MATTE,
+            body = m["body"]?.let { codeOf<Body>(it) } ?: Body.SOFT,
         )
     }
 

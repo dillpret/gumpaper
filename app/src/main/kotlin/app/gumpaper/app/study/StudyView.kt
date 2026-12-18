@@ -414,6 +414,9 @@ class StudyView(
             val y0 = ((b.minY - oy) * k).toFloat(); val y1 = ((b.maxY - oy) * k).toFloat()
             if (y1 < 0 || y0 > height) return@forEachIndexed
             val point = (y1 - y0) * 0.45f
+            // Soft corners: a sticky tab is cut paper, never a sharp point (owner, 2026-12-18).
+            val soft = android.graphics.CornerPathEffect((y1 - y0) * 0.22f)
+            flagPaint.pathEffect = soft; flagShadow.pathEffect = soft
             flagPath.reset()
             flagPath.moveTo(x0, (y0 + y1) / 2); flagPath.lineTo(x0 + point, y0); flagPath.lineTo(x1, y0)
             flagPath.lineTo(x1, y1); flagPath.lineTo(x0 + point, y1); flagPath.close()

@@ -56,7 +56,7 @@ class WorkshopTest {
         val tools = w.contents.items.groupingBy { it.stationery.tool }.eachCount()
         assertEquals(7, tools[ToolType.PEN]); assertEquals(2, tools[ToolType.PENCIL])
         assertEquals(3, tools[ToolType.HIGHLIGHTER]); assertEquals(3, tools[ToolType.WAX]); assertEquals(1, tools[ToolType.ERASER])
-        assertEquals(24, w.contents.swatches.size)
+        assertEquals(StarterBag.SWATCHES.size, w.contents.swatches.size)
         assertEquals(15, w.contents.inkTools().size)
         val roll = w.contents.containers.single()
         assertEquals(3, w.contents.itemsIn(roll.container.id).size, "the starter pen roll holds three pens")
@@ -233,10 +233,10 @@ class WorkshopTest {
         val s = setup()
         val w = s.workshop()
         w.addSwatch(0xFF123456.toInt()); w.addSwatch(0xFF123456.toInt())
-        assertEquals(25, w.contents.swatches.size)
+        assertEquals(StarterBag.SWATCHES.size + 1, w.contents.swatches.size)
         assertEquals(0xFF123456.toInt(), s.reload().contents.swatches.last())
         w.undo()
-        assertEquals(24, s.reload().contents.swatches.size)
+        assertEquals(StarterBag.SWATCHES.size, s.reload().contents.swatches.size)
     }
 
     @Test fun workshopOpsRoundTripThroughTheCodec() {

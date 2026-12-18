@@ -47,7 +47,7 @@ class BookPicker(
         showBooks()
     }
 
-    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = TextView(context).apply {
+    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         text = label
         textSize = 15f
         setTextColor(if (highlighted) Ui.ACCENT else Ui.INK)
@@ -69,7 +69,7 @@ class BookPicker(
         })
     }
 
-    private fun heading(text: String) = TextView(context).apply {
+    private fun heading(text: String) = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         this.text = text; tag = HEADING; textSize = 14f; setTextColor(Ui.ACCENT)
         setPadding(Ui.dp(context, 4f).toInt(), Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 2f).toInt())
     }

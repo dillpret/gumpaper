@@ -81,7 +81,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
     private val undoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { redo() }
-    private val debug = TextView(context).apply {
+    private val debug = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
     }

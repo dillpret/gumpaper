@@ -14,6 +14,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
+import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Nib
@@ -113,6 +114,7 @@ class BenchView(
         mixer()
         val (lo, hi) = when (s.tool) { ToolType.PEN -> 0.2f to 3f; ToolType.PENCIL -> 0.3f to 2f; ToolType.HIGHLIGHTER -> 2f to 8f; else -> 1f to 5f }
         slider("Size", lo, hi, s.sizeMm, "%.1f mm") { v, done -> update(draft.copy(sizeMm = v), done) }
+        if (s.tool in BrushStyle.INK_TOOLS) bodyChoice(s)
         when (s.tool) {
             ToolType.PEN -> {
                 slider("Opacity", 0.2f, 1f, s.opacity, "%.0f%%", 100f) { v, done -> update(draft.copy(opacity = v), done) }
@@ -134,16 +136,53 @@ class BenchView(
         }
     }
 
+    /**
+     * Body looks (TOOL-06): the tool itself drawn lying down in each look, no words. Soft
+     * (Japanese and Korean study stationery), Academia and Pop.
+     */
+    private fun bodyChoice(s: BrushStyle) {
+        heading("Body")
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val names = mapOf(Body.SOFT to "Soft pastel body", Body.ACADEMIA to "Dark academia body", Body.POP to "Bright pop body")
+        val cells = ArrayList<View>()
+        Body.entries.forEach { b ->
+            val cell = object : View(context) {
+                override fun onDraw(canvas: Canvas) {
+                    val size = ToolArt.size(s.tool)
+                    val k = minOf(width * 0.84f / size.lengthMm, height * 0.7f / size.widthMm)
+                    canvas.save(); canvas.translate(width * 0.08f, height / 2f); canvas.scale(k, k); canvas.rotate(-90f)
+                    ToolArt.draw(canvas, s.tool, draft.copy(body = b)); canvas.restore()
+                }
+            }.apply {
+                contentDescription = names[b]; tooltipText = names[b]; isClickable = true
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(0xFFFFFDF6.toInt()) }
+                setOnClickListener {
+                    commit(draft.copy(body = b))
+                    cells.forEachIndexed { j, c -> mark(c, Body.entries[j] == b) }
+                    cells.forEach { it.invalidate() }
+                }
+            }
+            mark(cell, b == s.body); cells += cell
+            row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 104f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
+        }
+        controls.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
+    }
+
+    private fun mark(v: View, on: Boolean) {
+        (v.background as? android.graphics.drawable.GradientDrawable)?.setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else 0x33000000)
+        v.isSelected = on
+    }
+
     private fun update(style: BrushStyle, done: Boolean) {
         if (done) commit(style) else { draft = style; preview.invalidate(); scratch.invalidate() }
     }
 
-    private fun heading(t: String) = controls.addView(TextView(context).apply {
+    private fun heading(t: String) = controls.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         text = t; setTextColor(Ui.PAPER_INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 4f).toInt())
     })
 
     private fun slider(name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
-        val label = TextView(context).apply { setTextColor(Ui.PAPER_INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, 0) }
+        val label = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); setTextColor(Ui.PAPER_INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, 0) }
         fun v(p: Int) = lo + (hi - lo) * p / 1000f
         fun show(x: Float) { label.text = "$name  " + fmt.format(x * scale) }
         show(value)
@@ -179,7 +218,7 @@ class BenchView(
         val sliders = listOf("Hue" to 360f, "Strength" to 1f, "Lightness" to 1f)
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
         sliders.forEachIndexed { i, (n, max) ->
-            box.addView(TextView(context).apply { text = n; setTextColor(Ui.PAPER_INK); textSize = 12f })
+            box.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = n; setTextColor(Ui.PAPER_INK); textSize = 12f })
             box.addView(SeekBar(context).apply {
                 this.max = 1000; progress = (hsv[i] / max * 1000).toInt()
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
