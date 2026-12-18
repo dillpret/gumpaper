@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: ACC-01, SAFE-06, ENG-08, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -358,7 +358,35 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.desk.restore(first.id) }
             assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
             assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
+
+            // UX-10, UX-11: the chrome follows the system's dark setting; the paper never changes.
+            tilesSettled(s)
+            val before = paperPatch(s)
+            shell("cmd uimode night yes")
+            try {
+                waitFor("dark chrome") { on(s) { a -> app.gumpaper.app.Ui.palette.dark && a.study != null } }
+                tilesSettled(s)
+                shot("12-dark-chrome")
+                val after = paperPatch(s)
+                for (i in 0..2) assertTrue("paper colour kept: $before vs $after", kotlin.math.abs(before[i] - after[i]) <= 6)
+            } finally { shell("cmd uimode night no") }
         }
+    }
+
+    private fun shell(cmd: String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
+    }
+
+    /** The mean colour of a small patch of blank Bible paper just inside the page's left edge. */
+    private fun paperPatch(s: ActivityScenario<MainActivity>): IntArray {
+        val (cx, cy) = on(s) { a -> val p = a.study!!.page; val loc = IntArray(2).also(p::getLocationOnScreen)
+            (loc[0] + ((2.5 - p.ox) * p.pxPerMm).toInt()) to (loc[1] + p.height / 2) }
+        try { shell("settings put global hide_error_dialogs 1"); shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS") } catch (_: Throwable) {}
+        inst.waitForIdleSync(); Thread.sleep(500)
+        val bmp = inst.uiAutomation.takeScreenshot()!!
+        val sum = IntArray(3)
+        for (dx in -2..2) for (dy in -2..2) { val c = bmp.getPixel(cx + dx, cy + dy); sum[0] += (c shr 16) and 255; sum[1] += (c shr 8) and 255; sum[2] += c and 255 }
+        return IntArray(3) { sum[it] / 25 }
     }
 
     /** A stylus stroke sent straight to [view] in its own coordinates. */

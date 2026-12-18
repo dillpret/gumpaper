@@ -254,7 +254,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             val p = Ui.dp(context, 12f).toInt(); setPadding(p, p / 2, p, p / 2)
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         }
         val dot = object : View(context) {
             val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; color = Ui.ACCENT }
@@ -397,7 +397,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val colour = focused?.let { id -> page.surface?.let { s -> doc.annotations(s).firstOrNull { it.id == id }?.argb } }
         focusSwatch.visibility = if (colour != null) VISIBLE else GONE
         if (colour != null) focusSwatch.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(colour); setStroke(Ui.dp(context, 2f).toInt(), Ui.PAPER)
+            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(colour); setStroke(Ui.dp(context, 2f).toInt(), Ui.CARD)
         }
     }
 

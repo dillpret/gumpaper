@@ -26,7 +26,7 @@ class BookPicker(
         orientation = LinearLayout.VERTICAL
         val pad = Ui.dp(context, 18f).toInt()
         setPadding(pad, pad, pad, pad)
-        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor(Ui.PAPER) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor(Ui.CARD) }
         elevation = Ui.dp(context, 8f)
         isClickable = true
     }
@@ -34,7 +34,7 @@ class BookPicker(
     private val grid = GridLayout(context)
 
     init {
-        setBackgroundColor(0x55000000)
+        setBackgroundColor(if (Ui.palette.dark) 0x88000000.toInt() else 0x55000000)
         setOnClickListener { onClose() }
         card.addView(title)
         card.addView(ScrollView(context).apply { addView(grid) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -51,7 +51,7 @@ class BookPicker(
         val p = Ui.dp(context, 10f).toInt()
         setPadding(p, p, p, p)
         minHeight = Ui.dp(context, 48f).toInt() // ACC-01
-        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 10f); setColor(if (highlighted) 0xFFF1DCC8.toInt() else 0xFFF3EEE2.toInt()) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 10f); setColor(if (highlighted) Ui.palette.cellOn else Ui.palette.cell) }
         setOnClickListener { onTap() }
     }
 

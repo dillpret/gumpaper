@@ -139,11 +139,11 @@ class BenchView(
     }
 
     private fun heading(t: String) = controls.addView(TextView(context).apply {
-        text = t; setTextColor(Ui.INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 4f).toInt())
+        text = t; setTextColor(Ui.PAPER_INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 4f).toInt())
     })
 
     private fun slider(name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
-        val label = TextView(context).apply { setTextColor(Ui.INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, 0) }
+        val label = TextView(context).apply { setTextColor(Ui.PAPER_INK); textSize = 14f; setPadding(0, Ui.dp(context, 10f).toInt(), 0, 0) }
         fun v(p: Int) = lo + (hi - lo) * p / 1000f
         fun show(x: Float) { label.text = "$name  " + fmt.format(x * scale) }
         show(value)
@@ -179,7 +179,7 @@ class BenchView(
         val sliders = listOf("Hue" to 360f, "Strength" to 1f, "Lightness" to 1f)
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
         sliders.forEachIndexed { i, (n, max) ->
-            box.addView(TextView(context).apply { text = n; setTextColor(Ui.INK); textSize = 12f })
+            box.addView(TextView(context).apply { text = n; setTextColor(Ui.PAPER_INK); textSize = 12f })
             box.addView(SeekBar(context).apply {
                 this.max = 1000; progress = (hsv[i] / max * 1000).toInt()
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
