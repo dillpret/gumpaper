@@ -30,7 +30,7 @@ class BookPicker(
         elevation = Ui.dp(context, 8f)
         isClickable = true
     }
-    private val title = Ui.title(context, "Books", 20f)
+    private val title = Ui.title(context, "Books", 20f).apply { minHeight = Ui.dp(context, 48f).toInt() }
     private val grid = GridLayout(context)
 
     init {
@@ -50,6 +50,7 @@ class BookPicker(
         gravity = Gravity.CENTER
         val p = Ui.dp(context, 10f).toInt()
         setPadding(p, p, p, p)
+        minHeight = Ui.dp(context, 48f).toInt() // ACC-01
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 10f); setColor(if (highlighted) 0xFFF1DCC8.toInt() else 0xFFF3EEE2.toInt()) }
         setOnClickListener { onTap() }
     }

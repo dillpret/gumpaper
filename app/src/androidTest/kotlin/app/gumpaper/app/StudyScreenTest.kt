@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: ACC-01, SAFE-06, ENG-08, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -58,6 +58,26 @@ class StudyScreenTest {
         throw AssertionError("tiles never settled: $state", e)
     }
 
+    /** Visible views with a click handler smaller than 48 dp either way, described for the failure message. */
+    private fun smallTargets(root: android.view.View): List<String> {
+        val min = 48f * root.resources.displayMetrics.density - 1f
+        val out = ArrayList<String>()
+        fun walk(v: android.view.View) {
+            if (v.visibility != android.view.View.VISIBLE) return
+            if (v.hasOnClickListeners() && (v.width < min || v.height < min))
+                out += "${v.javaClass.simpleName}(${v.contentDescription ?: (v as? android.widget.TextView)?.text}) ${v.width}x${v.height}"
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        return out
+    }
+
+    private fun visibleWith(root: android.view.View, description: String): Boolean {
+        if (root.visibility != android.view.View.VISIBLE) return false
+        if (root.contentDescription == description && root.isShown && root.width > 0) return true
+        return root is android.view.ViewGroup && (0 until root.childCount).any { visibleWith(root.getChildAt(it), description) }
+    }
+
     @Test fun bindReadWriteUndoJumpZoom() {
         val graph = AppGraph.get(inst.targetContext)
         if (BibleSetup.firstBible(graph) == null) {
@@ -69,6 +89,15 @@ class StudyScreenTest {
             waitFor("study screen") { on(s) { it.study != null } }
             tilesSettled(s)
             shot("01-genesis-opening")
+            // ACC-01: every tappable control in the study chrome is at least 48 dp both ways.
+            assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
+            // SAFE-06: Undo and Redo are always on screen.
+            assertTrue(on(s) { a -> listOf("Undo", "Redo").all { d -> visibleWith(a.window.decorView, d) } })
+            // ENG-08: Android Auto Backup never copies the documents.
+            assertEquals(0, inst.targetContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
+            on(s) { a -> a.study!!.openPicker() }
+            assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
+            on(s) { a -> a.study!!.closePicker() }
 
             // A stylus stroke under the first prose line.
             val (doc, page) = on(s) { a -> a.study!!.doc to a.study!!.page }

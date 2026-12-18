@@ -1,6 +1,6 @@
 package app.gumpaper.core.nav
 
-// Spec: NAV-03, NAV-04, NAV-08, NAV-11
+// Spec: NAV-03, NAV-04, NAV-05, NAV-06, NAV-08, NAV-11
 
 import app.gumpaper.core.nav.BackPriority.Action
 import app.gumpaper.core.nav.BackPriority.State
@@ -35,6 +35,17 @@ class NavTest {
         h.removeIf { it.book == "B3" }
         assertEquals("B2", h.pop()!!.book)
         h.pop(); assertNull(h.pop())
+    }
+
+    @Test fun aJumpAfterBackIsAnOrdinaryEntry() {
+        // NAV-05: no Forward. Going Back and jumping again simply pushes.
+        val h = NavHistory()
+        h.push(loc(1)); h.push(loc(2))
+        assertEquals("B2", h.pop()!!.book)
+        h.push(loc(3))
+        assertEquals(listOf("B1", "B3"), h.all().map { it.book })
+        // NAV-06: an entry is a place and view state only, never document content.
+        assertEquals(listOf("book", "yMm", "zoom", "xMm", "link"), NavLocation::class.java.declaredFields.map { it.name }.filter { it != "Companion" })
     }
 
     /** WU-16 acceptance 3: each step of the Back priority list, in order. */

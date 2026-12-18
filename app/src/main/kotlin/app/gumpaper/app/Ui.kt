@@ -24,6 +24,7 @@ object Ui {
         gravity = Gravity.CENTER
         val h = dp(ctx, 14f).toInt(); val v = dp(ctx, 8f).toInt()
         setPadding(h, v, h, v)
+        minWidth = dp(ctx, 48f).toInt(); minHeight = dp(ctx, 48f).toInt() // ACC-01
         background = GradientDrawable().apply {
             cornerRadius = dp(ctx, 20f); setColor(PILL); setStroke(dp(ctx, 1f).toInt(), 0x33000000)
         }

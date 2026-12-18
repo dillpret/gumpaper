@@ -735,7 +735,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     // ---- Book and chapter grids (NAV-01) ----
 
-    private fun openPicker() {
+    internal fun openPicker() {
         closePicker()
         // One entry per Bible book, even when each chapter is its own page (BIBLE-03).
         val books = scrolls.map { it.bookId }.distinct()
