@@ -56,12 +56,14 @@ class WorkshopView(
             addView(View(context), LinearLayout.LayoutParams(1, gap))
             addView(Ui.pill(context, "Redo") { workshop.redo() })
         }
+        left.elevation = Ui.dp(context, 4f)
         addView(left, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = gap * 2 })
         val make = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             for ((label, tool) in listOf("New pen" to ToolType.PEN, "New pencil" to ToolType.PENCIL, "New highlighter" to ToolType.HIGHLIGHTER, "New wax" to ToolType.WAX))
                 addView(Ui.pill(context, label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         }
+        make.elevation = Ui.dp(context, 4f)
         addView(make, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
         addView(Ui.pill(context, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         workshop.addListener(listener)
@@ -91,7 +93,7 @@ class WorkshopView(
         val it = contents.item(item) ?: return
         if (it.stationery.style == null) return
         closeBench()
-        bench = BenchView(context, workshop, item, meshes, styleOf) { closeBench() }.also { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets() }
+        bench = BenchView(context, workshop, item, meshes, styleOf) { closeBench() }.also { it.elevation = Ui.dp(context, 24f); addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets() }
     }
 
     fun closeBench() { bench?.let { removeView(it) }; bench = null; table.invalidate() }

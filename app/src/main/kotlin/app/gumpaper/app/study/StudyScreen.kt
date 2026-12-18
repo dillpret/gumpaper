@@ -81,6 +81,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
         context, bagTools, graph.meshes, { graph.reader.style(it) }, { closeWorkshop() },
     ).also { w ->
         workshop = w
+        // Above every study control (they are elevated too).
+        w.elevation = Ui.dp(context, 40f)
         addView(w, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         w.requestApplyInsets()
     }

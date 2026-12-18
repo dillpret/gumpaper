@@ -52,8 +52,8 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
 
     private val art = object : SurfaceArt {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; color = 0xFF2B2722.toInt(); textSize = 4.2f }
-        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt(); textSize = 2.6f }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; color = 0xFF2B2722.toInt(); textSize = 42f }
+        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt(); textSize = 26f }
         override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             val w = widthMm.toFloat(); val h = stripH.toFloat()
             p.shader = null; p.color = 0xFFFBF7EC.toInt(); canvas.drawRect(0f, 0f, w, h * strips.size, p)
@@ -63,12 +63,17 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
             canvas.drawRect(w * 0.45f, 3 * h + 2, w - 2, 4 * h - 2, p); p.shader = null
             p.color = 0x22000000; p.strokeWidth = 0.25f
             for (i in 1 until strips.size) canvas.drawLine(0f, h * i, w, h * i, p)
-            strips.forEachIndexed { i, s -> canvas.drawText(s, 2f, h * i + 3.6f, label) }
+            // Text is set at ten times size and scaled down: tiny text sizes round their advances.
+            canvas.save(); canvas.scale(0.1f, 0.1f)
+            strips.forEachIndexed { i, s -> canvas.drawText(s, 20f, (h * i + 3.6f) * 10, label) }
+            canvas.restore()
         }
         override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             // Public-domain wording (KJV), never ESV text (TEXT-04).
-            canvas.drawText("In the beginning God created the heaven and the earth.", 6f, stripH.toFloat() * 2 + 11f, text)
-            canvas.drawText("And the earth was without form, and void.", 6f, stripH.toFloat() * 2 + 18f, text)
+            canvas.save(); canvas.scale(0.1f, 0.1f)
+            canvas.drawText("In the beginning God created the heaven and the earth.", 60f, (stripH.toFloat() * 2 + 9f) * 10, text)
+            canvas.drawText("And the earth was without form, and void.", 60f, (stripH.toFloat() * 2 + 16f) * 10, text)
+            canvas.restore()
         }
     }
 
