@@ -44,8 +44,38 @@ object ToolArt {
     private const val CEDAR = 0xFFE2BF8E.toInt()
     private const val GRAPHITE = 0xFF4A4A50.toInt()
 
-    /** Draws in millimetre units; the caller scales and places the canvas. */
+    /** Pixels per millimetre for cached tool pictures: a little sharper than a 320 dpi screen. */
+    private const val PX_PER_MM = 14f
+    private val cache = object : android.util.LruCache<String, android.graphics.Bitmap>(32 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.allocationByteCount
+    }
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val dst = RectF()
+
+    /**
+     * Draws in millimetre units; the caller scales and places the canvas. The picture is drawn
+     * once on the CPU into a cached bitmap and then placed, so the GPU only ever scales a
+     * bitmap. (Drawn as vectors on a hardware canvas, the new art took the CI emulator's
+     * software GPU offline at the first frame, 2026-12-18; caching is also cheaper per frame.)
+     */
     fun draw(canvas: Canvas, tool: ToolType, style: BrushStyle?) {
+        val s = size(tool)
+        val key = "${tool.code}|$style"
+        val bmp = cache.get(key) ?: run {
+            val pad = 1f // mm around the tool for clips and sparkles that stand proud
+            val w = ((s.widthMm + 2 * pad + 4f) * PX_PER_MM).toInt(); val h = ((s.lengthMm + 2 * pad) * PX_PER_MM).toInt()
+            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(w / PX_PER_MM / 2f, pad)
+                drawVector(c, tool, style); cache.put(key, b)
+            }
+        }
+        val wMm = bmp.width / PX_PER_MM; val hMm = bmp.height / PX_PER_MM
+        dst.set(-wMm / 2f, -1f, wMm / 2f, hMm - 1f)
+        canvas.drawBitmap(bmp, null, dst, bitmapPaint)
+    }
+
+    /** The vector drawing, for software canvases only (see [draw]). */
+    private fun drawVector(canvas: Canvas, tool: ToolType, style: BrushStyle?) {
         val ink = (style?.argb ?: 0xFF888888.toInt()) or BLACK
         val body = style?.body ?: Body.SOFT
         val glitter = style?.finish == Finish.GLITTER
