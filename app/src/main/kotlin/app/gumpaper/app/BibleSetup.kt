@@ -70,5 +70,5 @@ object BibleSetup {
         BibleShelf.newDraft(store, from.bag, from.textSource!!, BibleShelf.binding(store, from.id) ?: BibleBinding(), System.currentTimeMillis(), Id::new)
     }
 
-    const val LAST_KEY = "study.last.bible"
+    const val LAST_KEY = BibleShelf.LAST_KEY
 }

@@ -38,6 +38,8 @@ class WorkshopView(
     private val styleOf: (Id) -> BrushStyle?,
     private val onClose: () -> Unit,
     private val onNewBible: () -> Unit = {},
+    /** The bag's Bibles, shown on the book divider with a menu (BIBLE-08 to BIBLE-10). */
+    val desk: BibleDesk? = null,
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -93,7 +95,7 @@ class WorkshopView(
         private set
 
     /** The worktable bin opens the wastebasket (WU-18). */
-    fun openWastebasket(): WastebasketView = wastebasket ?: WastebasketView(context, workshop, styleOf) { closeWastebasket() }.also {
+    fun openWastebasket(): WastebasketView = wastebasket ?: WastebasketView(context, workshop, styleOf, desk) { closeWastebasket() }.also {
         it.elevation = Ui.dp(context, 24f)
         wastebasket = it
         addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets()
@@ -123,6 +125,9 @@ class WorkshopView(
     }
 
     fun closeBench() { bench?.let { removeView(it) }; bench = null; table.invalidate() }
+
+    /** Redraws the Bibles on the book divider after one is deleted or restored. */
+    fun invalidateBooks() = table.invalidate()
 
     fun showDivider(id: Id) { divider = id; openContainer = null; table.invalidate() }
 
@@ -169,6 +174,7 @@ class WorkshopView(
         private var dragDx = 0f; private var dragDy = 0f; private var dragX = 0f; private var dragY = 0f
         private var downX = 0f; private var downY = 0f; private var moved = false
         private var overBin = false
+        private val books = ArrayList<Pair<RectF, BookCover>>()
 
         private fun layoutFace() {
             k = min(width * 0.74f / FACE_W.toFloat(), height * 0.72f / (FACE_H + TAB_H).toFloat())
@@ -182,6 +188,12 @@ class WorkshopView(
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             face.draw(canvas, contents, divider, skip = dragging, addTab = true, open = openContainer)
+            books.clear()
+            if (divider?.let(contents::divider)?.icon == "book") desk?.covers()?.forEachIndexed { i, b ->
+                val at = BookArt.spot(i, false)
+                BookArt.draw(canvas, b, at.left, at.top)
+                books += at to b
+            }
             canvas.restore()
             drawBin(canvas)
             val id = dragging ?: return
@@ -243,6 +255,7 @@ class WorkshopView(
                         if (id == openContainer) containerMenu(id, e.x, e.y) else openContainer = id
                     } else if (id != null) itemMenu(id, e.x, e.y)
                     else if (bin.contains(e.x, e.y)) openWastebasket()
+                    else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
                         "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "new"); openContainer = null }
                         is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
@@ -329,6 +342,19 @@ class WorkshopView(
             }
         }
 
+        private fun bibleMenu(b: BookCover, x: Float, y: Float) {
+            val desk = desk ?: return
+            val isDefault = desk.defaultId() == b.book.id
+            val a = anchor(x, y)
+            PopupMenu(context, a).apply {
+                menu.add(0, 1, 0, if (isDefault) "Default Bible" else "Make default Bible").isEnabled = !isDefault
+                menu.add(0, 2, 1, "Delete Bible")
+                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> { desk.setDefault(b.book.id); invalidate() }; 2 -> confirmTrashBible(b.book) }; true }
+                setOnDismissListener { this@WorkshopView.removeView(a) }
+                show()
+            }
+        }
+
         private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
@@ -352,6 +378,40 @@ class WorkshopView(
                 show()
             }
         }
+    }
+
+    /**
+     * BIBLE-08 to BIBLE-10: the last Bible can't go (and says why); deleting warns that its notes
+     * and ink are lost once it is thrown away, and deleting the default picks the next default.
+     */
+    fun confirmTrashBible(book: app.gumpaper.core.model.Book): AlertDialog? {
+        val desk = desk ?: return null
+        if (!desk.canTrash(book)) return AlertDialog.Builder(context).setTitle("This is your only Bible")
+            .setMessage("A bag with Bibles always keeps at least one. Make another Bible first if you want to replace this one.")
+            .setPositiveButton("OK", null).show()
+        val warning = "It goes to the wastebasket with its magic margin, highlights and ink, and you can restore it from there. " +
+            "Once you throw it away, all of its notes and ink are gone for good."
+        val others = desk.covers().filter { it.book.id != book.id }
+        if (desk.defaultId() != book.id) return AlertDialog.Builder(context).setTitle("Delete this Bible?").setMessage(warning)
+            .setPositiveButton("Move to wastebasket") { _, _ -> desk.trash(book, null) }.setNegativeButton("Keep", null).show()
+        // The default: choose which remaining Bible takes over, inside the same confirmation.
+        var chosen = others.first().book.id
+        val pad = Ui.dp(context, 20f).toInt()
+        val body = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0)
+            addView(android.widget.TextView(context).apply { text = "$warning\n\nThis is your default Bible. Which one should be the default instead?"; setTextColor(Ui.INK); textSize = 15f })
+            addView(android.widget.RadioGroup(context).apply {
+                others.forEachIndexed { i, c ->
+                    addView(android.widget.RadioButton(context).apply {
+                        id = View.generateViewId(); text = "Bible ${desk.covers().indexOfFirst { it.book.id == c.book.id } + 1}"
+                        buttonTintList = android.content.res.ColorStateList.valueOf(c.coverArgb); isChecked = i == 0
+                        setOnCheckedChangeListener { _, on -> if (on) chosen = c.book.id }
+                    })
+                }
+            })
+        }
+        return AlertDialog.Builder(context).setTitle("Delete your default Bible?").setView(body)
+            .setPositiveButton("Move to wastebasket") { _, _ -> desk.trash(book, chosen) }.setNegativeButton("Keep", null).show()
     }
 
     private val ROLL_COLOURS = listOf(0xFF8B5A2B, 0xFF5A3A22, 0xFF2F2A26, 0xFFA0522D, 0xFF6B4E3D).map { it.toInt() }

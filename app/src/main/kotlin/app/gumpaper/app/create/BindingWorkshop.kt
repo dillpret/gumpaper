@@ -234,10 +234,12 @@ class BindingWorkshop(
         graph.saveHandler.post {
             val result = runCatching {
                 BibleShelf.saveDraft(graph.writer, draft.id, b)
+                // BIBLE-10: binding another Bible keeps the default; the first one bound becomes it.
+                val before = BibleShelf.defaultBible(graph.writer, draft.bag)
                 val book = BibleShelf.bindDraft(graph.writer, draft.id, PaintMeasurer(graph.fonts), System.currentTimeMillis(), Id::new) { done, total ->
                     post { status.text = "Setting the type: book $done of $total" }
                 }
-                if (graph.writer.meta("bible.default.${book.bag}") == null) BibleShelf.setDefaultBible(graph.writer, book.bag, book.id)
+                if (graph.writer.meta("bible.default.${book.bag}").isNullOrEmpty()) BibleShelf.setDefaultBible(graph.writer, book.bag, (before ?: book).id)
                 book
             }
             post {
