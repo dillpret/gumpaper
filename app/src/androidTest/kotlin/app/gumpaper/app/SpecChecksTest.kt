@@ -150,7 +150,7 @@ class SpecChecksTest {
                 val sec = study.margin.sections.first { it.note.id == note }
                 assertTrue("the clipping never shrinks", sec.clipWidth >= narrowW - 1e-6)
                 assertTrue("writing clears the clipping", sec.originX > sec.clipLeft + sec.clipWidth)
-                assertTrue("the section holds its clipping", sec.placed.height + 1e-6 >= MarginView.clipHeight(sec.fragments))
+                assertTrue("the section holds its clipping", sec.placed.height + 1e-6 >= app.gumpaper.app.study.MarginView.clipHeight(sec.fragments))
             }
             on(s) { _ -> page.jumpTo(page.oy - 90.0) }
             Thread.sleep(300)
