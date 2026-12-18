@@ -186,7 +186,10 @@ class WalkthroughChecksTest {
             // AC-31: focus and write in the new book; Back clears focus first, then follows history.
             Thread.sleep(400)
             on(s) { _ -> study.selectInk(2); study.pressNewNote() }
-            gesture(s, underline(0.3), stylus = true)
+            // Under the first verse's first words, wherever the camera landed.
+            val firstVerse = on(s) { _ -> val r = page.layout!!.runs.first { it.verse >= 1 }; page.jumpTo(r.baseline - 30.0); r }
+            Thread.sleep(300)
+            gesture(s, on(s) { _ -> (0 until 20).map { listOf(screen(firstVerse.x + it * 1.5, firstVerse.baseline + 0.8)) } }, stylus = true)
             waitFor("note in the new book") { on(s) { _ -> study.notes.focused != null } }
             val other = on(s) { _ -> page.surface!! }
             assertEquals(app.gumpaper.core.nav.BackPriority.Action.CLEAR_FOCUS, on(s) { _ -> study.back() })

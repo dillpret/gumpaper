@@ -548,7 +548,7 @@ class StudyScreenTest {
                 tilesSettled(s); Thread.sleep(600)
                 shot("14-left-handed")
                 // CTRL-02: the page pans far enough to bring its right side clear of the satchel.
-                val clear = on(s) { a -> val p = a.study!!.page; p.stopFling(); p.panBy(-100000f, 0f); val l = p.layout!!
+                val clear = on(s) { a -> val p = a.study!!.page; p.stopFling(); p.traceOx = true; p.panBy(-100000f, 0f); val l = p.layout!!
                     val ok = l.widthMm * p.pxPerMm <= p.width || (l.widthMm - p.ox) * p.pxPerMm <= p.width - p.chromeRightPx + 1
                     Log.i("GumPaperTest", "left-handed pan: left=${p.left} w=${p.width} chrome=${p.chromeRightPx} k=${p.pxPerMm} ox=${p.ox} layoutW=${l.widthMm}")
                     if (ok) "" else "w=${p.width} chrome=${p.chromeRightPx} k=${p.pxPerMm} ox=${p.ox} layoutW=${l.widthMm}" }

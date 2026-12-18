@@ -59,6 +59,12 @@ class StudyView(
     var pxPerMm = 0f
         private set
     var ox = 0.0
+        set(v) {
+            if (traceOx && kotlin.math.abs(v - field) > 20.0) android.util.Log.i("GumPaper", "ox $field -> $v", Throwable("ox jump"))
+            field = v
+        }
+    /** Debug: logs where large horizontal camera jumps come from. */
+    var traceOx = false
         private set
     var oy = 0.0
         private set
