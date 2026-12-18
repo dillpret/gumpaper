@@ -1,0 +1,76 @@
+package app.gumpaper.app.bag
+
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ToolType
+
+/**
+ * The picture on a "make a new ..." control in the workshop (UX-13): the thing itself, lying
+ * down, with a small plus badge, instead of a word.
+ */
+class MakeIcon(private val what: What, private val widthPx: Int, private val heightPx: Int) : Drawable() {
+    sealed interface What
+    class Tool(val tool: ToolType) : What
+    object Pouch : What
+    object PenRoll : What
+    object Bible : What
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+
+    override fun getIntrinsicWidth() = widthPx
+    override fun getIntrinsicHeight() = heightPx
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        canvas.save(); canvas.translate(b.left.toFloat(), b.top.toFloat())
+        val w = b.width().toFloat(); val h = b.height().toFloat()
+        when (val t = what) {
+            is Tool -> {
+                val s = ToolArt.size(t.tool)
+                val k = minOf((w * 0.86f) / s.lengthMm, (h * 0.8f) / s.widthMm)
+                canvas.save()
+                canvas.translate(w * 0.06f, h / 2); canvas.scale(k, k); canvas.rotate(-90f)
+                ToolArt.draw(canvas, t.tool, SAMPLE[t.tool])
+                canvas.restore()
+            }
+            Pouch -> {
+                p.color = 0xFF6E8FA8.toInt(); r.set(w * 0.08f, h * 0.22f, w * 0.86f, h * 0.84f); canvas.drawRoundRect(r, h * 0.16f, h * 0.16f, p)
+                p.color = 0xFFDCC48A.toInt(); r.set(w * 0.08f, h * 0.36f, w * 0.86f, h * 0.42f); canvas.drawRect(r, p)
+            }
+            PenRoll -> {
+                p.color = 0xFF8B5A2B.toInt(); r.set(w * 0.06f, h * 0.28f, w * 0.88f, h * 0.76f); canvas.drawRoundRect(r, h * 0.24f, h * 0.24f, p)
+                p.color = 0xFF5A3A22.toInt(); r.set(w * 0.62f, h * 0.24f, w * 0.68f, h * 0.8f); canvas.drawRect(r, p)
+            }
+            Bible -> {
+                p.color = 0xFFEDE6D6.toInt(); r.set(w * 0.2f, h * 0.18f, w * 0.78f, h * 0.9f); canvas.drawRect(r, p)
+                p.color = 0xFF5A3A2A.toInt(); r.set(w * 0.16f, h * 0.12f, w * 0.74f, h * 0.88f); canvas.drawRoundRect(r, 3f, 3f, p)
+                p.color = 0xFFC9A54A.toInt(); r.set(w * 0.4f, h * 0.3f, w * 0.48f, h * 0.62f); canvas.drawRect(r, p); r.set(w * 0.32f, h * 0.38f, w * 0.56f, h * 0.45f); canvas.drawRect(r, p)
+            }
+        }
+        // The plus badge in the corner: "a new one".
+        val cr = minOf(w, h) * 0.2f; val cx = w - cr; val cy = h - cr
+        p.color = 0xFF7A3B2E.toInt(); canvas.drawCircle(cx, cy, cr, p)
+        p.color = 0xFFFFFDF7.toInt(); val a = cr * 0.55f; val t2 = cr * 0.16f
+        canvas.drawRect(cx - a, cy - t2, cx + a, cy + t2, p); canvas.drawRect(cx - t2, cy - a, cx + t2, cy + a, p)
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) { p.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { p.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+
+    private companion object {
+        val SAMPLE = mapOf(
+            ToolType.PEN to BrushStyle(ToolType.PEN, 0xFF2B3A67.toInt(), 0.5f),
+            ToolType.PENCIL to BrushStyle(ToolType.PENCIL, 0xFF4A4A4A.toInt(), 0.5f),
+            ToolType.HIGHLIGHTER to BrushStyle(ToolType.HIGHLIGHTER, 0xFFFFD54A.toInt(), 5f),
+            ToolType.WAX to BrushStyle(ToolType.WAX, 0xFFE58FA8.toInt(), 3f),
+        )
+    }
+}
