@@ -71,6 +71,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb logcat -c || true
+            # Stream the device log to the host as it runs, so the last moments survive the
+            # emulator dying mid-run (it has dropped offline several times).
+            mkdir -p emu-out
+            (adb logcat -v time GumPaperTest:I GumPaper:* AndroidRuntime:E TestRunner:* ActivityManager:W lowmemorykiller:* libc:F DEBUG:F *:S > emu-out/live-logcat.txt 2>&1 &) || true
             # System app crashes on the busy emulator raise dialogs that swallow injected touches.
             adb shell settings put global hide_error_dialogs 1 || true
             ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed
@@ -86,6 +90,8 @@ jobs:
         run: |
           grep -h -A25 "<failure" -r emu-out/ink-results emu-out/app-results | head -200 || true
           grep -h "GumPaperTest\|AndroidRuntime" emu-out/logcat.txt | head -100 || true
+          echo "--- last lines of the live device log ---"; tail -60 emu-out/live-logcat.txt || true
+          free -m || true
       - name: Publish screenshots to the ci-results branch
         if: always()
         run: |
