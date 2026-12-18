@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -72,6 +72,12 @@ class StudyScreenTest {
         return out
     }
 
+    private fun undoCentreX(root: android.view.View): Int {
+        if (root.contentDescription == "Undo" && root.isShown) { val l = IntArray(2).also(root::getLocationOnScreen); return l[0] + root.width / 2 }
+        if (root is android.view.ViewGroup) for (i in 0 until root.childCount) undoCentreX(root.getChildAt(i)).let { if (it > 0) return it }
+        return 0
+    }
+
     private fun visibleWith(root: android.view.View, description: String): Boolean {
         if (root.visibility != android.view.View.VISIBLE) return false
         if (root.contentDescription == description && root.isShown && root.width > 0) return true
@@ -91,6 +97,8 @@ class StudyScreenTest {
             shot("01-genesis-opening")
             // ACC-01: every tappable control in the study chrome is at least 48 dp both ways.
             assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
+            // CTRL-01: one control cluster on the non-writing-hand edge (left for the right-handed default).
+            assertTrue(on(s) { a -> undoCentreX(a.window.decorView) in 1 until a.window.decorView.width / 4 })
             // SAFE-06: Undo and Redo are always on screen.
             assertTrue(on(s) { a -> listOf("Undo", "Redo").all { d -> visibleWith(a.window.decorView, d) } })
             // ENG-08: Android Auto Backup never copies the documents.
@@ -161,8 +169,20 @@ class StudyScreenTest {
             // WU-13: the new note opened the margin with its section, clipping and Bible label.
             waitFor("margin shows the note") { on(s) { _ -> !study.marginCollapsed && study.margin.sections.size == 1 && page.labels.size == 1 } }
             assertEquals(1, on(s) { _ -> study.margin.sections[0].fragments.size })
+            // LABEL-02: the first linked mark's ink colour is the label colour.
+            val inkArgb = on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).map { graph.reader.mark(it.first.mark)!! }
+                .first { it.annotation == note }.let { graph.reader.style(it.style)!!.argb } }
+            assertEquals(inkArgb or 0xFF000000.toInt(), on(s) { _ -> page.labels.single().argb } or 0xFF000000.toInt())
+            // LABEL-05: the focused note's label is the raised one.
+            assertEquals(note, on(s) { _ -> page.focusedNote })
             tilesSettled(s); Thread.sleep(600)
             shot("03g-margin-open")
+            // MARGIN-04: the margin scrolls on its own; the Bible stays put.
+            val bibleY = on(s) { _ -> page.oy }
+            val marginY = on(s) { _ -> study.margin.scrollY }
+            on(s) { _ -> study.margin.scrollToY(marginY + 40.0) }
+            assertEquals(bibleY, on(s) { _ -> page.oy }, 1e-6)
+            on(s) { _ -> study.margin.scrollToY(marginY) }
 
             // Writing in the section lands on its own surface; writing in the buffer grows it.
             val m = study.margin
