@@ -28,6 +28,9 @@ object Edits {
             is Op.AddSwatch -> store.insertSwatch(op.bag, op.index, op.argb)
             is Op.RemoveSwatch -> store.deleteSwatch(op.bag, op.index)
             is Op.SetQuickSlots -> store.setQuickSlots(op.bag, op.to)
+            is Op.AddContainer -> store.insertContainer(op.container, op.place)
+            is Op.RemoveContainer -> store.deleteContainer(op.container.id)
+            is Op.SetContainer -> store.updateContainer(op.to)
         }
     }
 

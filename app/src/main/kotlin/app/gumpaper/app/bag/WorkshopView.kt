@@ -16,6 +16,7 @@ import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.ToolType
@@ -43,8 +44,14 @@ class WorkshopView(
     var bench: BenchView? = null
         private set
 
+    /** The pouch or pen roll lying open in place on this divider (BAG-16), if any. */
+    var openContainer: Id? = null
+        set(v) { field = v; table.invalidate() }
+
     private val table = TableView()
-    private val listener: () -> Unit = { post { if (divider?.let(contents::divider)?.trashedAt != null || divider == null) divider = contents.liveDividers.firstOrNull()?.id; table.invalidate() } }
+    private val listener: () -> Unit = { post { if (divider?.let(contents::divider)?.trashedAt != null || divider == null) divider = contents.liveDividers.firstOrNull()?.id
+        if (openContainer?.let { c -> contents.containersOn(divider ?: return@let null).none { it.container.id == c } } != false) openContainer = null
+        table.invalidate() } }
 
     init {
         isClickable = true
@@ -56,9 +63,12 @@ class WorkshopView(
             addView(Ui.pill(context, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
             for ((label, tool) in listOf("New pen" to ToolType.PEN, "New pencil" to ToolType.PENCIL, "New highlighter" to ToolType.HIGHLIGHTER, "New wax" to ToolType.WAX))
                 addView(Ui.pill(context, label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(Ui.pill(context, "New pouch") { makeContainer(ContainerKind.POUCH) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(Ui.pill(context, "New pen roll") { makeContainer(ContainerKind.PEN_ROLL) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
-        make.elevation = Ui.dp(context, 4f)
-        addView(make, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
+        val makeScroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(make) }
+        makeScroll.elevation = Ui.dp(context, 4f)
+        addView(makeScroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
         addView(Ui.pill(context, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
@@ -92,20 +102,35 @@ class WorkshopView(
 
     fun closeBench() { bench?.let { removeView(it) }; bench = null; table.invalidate() }
 
-    fun showDivider(id: Id) { divider = id; table.invalidate() }
+    fun showDivider(id: Id) { divider = id; openContainer = null; table.invalidate() }
+
+    /** A new pouch or pen roll at a free spot on this divider, opened so it can be filled. */
+    fun makeContainer(kind: ContainerKind): Id? {
+        val d = divider ?: return null
+        val (material, argb) = if (kind == ContainerKind.PEN_ROLL) "leather" to 0xFF8B5A2B.toInt() else "canvas" to 0xFF6E8FA8.toInt()
+        val taken = contents.containersOn(d).size
+        val id = workshop.addContainer(kind, material, argb, Place(d, 150.0 - taken * 12.0, 20.0 + taken * 10.0))
+        openContainer = id
+        return id
+    }
 
     private fun freeSpot(d: Id, tool: ToolType): Place {
         val w = ToolArt.size(tool)
         val taken = contents.itemsOn(d)
+        val boxes = contents.containersOn(d).map { face0.bounds(contents, it, false) }
         for (row in 0 until 3) for (col in 0 until 20) {
             val x = 20.0 + col * 20.0; val y = 20.0 + row * 112.0
             if (x + w.widthMm > FACE_W) break
-            if (taken.none { abs(it.place.xMm - x) < 16 && abs(it.place.yMm - y) < 60 }) return Place(d, x, y)
+            if (taken.none { abs(it.place.xMm - x) < 16 && abs(it.place.yMm - y) < 60 } &&
+                boxes.none { x + w.widthMm / 2 > it.left && x - w.widthMm / 2 < it.right && y + w.lengthMm > it.top && y < it.bottom }) return Place(d, x, y)
         }
         return Place(d, FACE_W / 2, FACE_H / 3)
     }
 
+    private val face0 = BagFace(styleOf)
+
     companion object {
+        fun ContainerKind.label() = if (this == ContainerKind.PEN_ROLL) "pen roll" else "pouch"
         const val FACE_W = BagFace.FACE_W
         const val FACE_H = BagFace.FACE_H
         const val TAB_H = BagFace.TAB_H
@@ -134,14 +159,15 @@ class WorkshopView(
             layoutFace()
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
-            face.draw(canvas, contents, divider, skip = dragging, addTab = true)
+            face.draw(canvas, contents, divider, skip = dragging, addTab = true, open = openContainer)
             canvas.restore()
             drawBin(canvas)
-            dragging?.let { id -> contents.item(id)?.let { item ->
-                canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
-                face.drawItem(canvas, item.stationery.tool, item.stationery.style, (dragX - fx) / k - dragDx, (dragY - fy) / k - dragDy, item.place.rotDeg, true)
-                canvas.restore()
-            } }
+            val id = dragging ?: return
+            canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
+            val mx = (dragX - fx) / k - dragDx; val my = (dragY - fy) / k - dragDy
+            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null) 0f else it.place.rotDeg, true) }
+            contents.container(id)?.let { face.drawLifted(canvas, contents, it, id == openContainer, mx, my) }
+            canvas.restore()
         }
 
         private fun drawBin(canvas: Canvas) {
@@ -153,14 +179,26 @@ class WorkshopView(
             if (overBin) canvas.restore()
         }
 
-        private fun itemAt(x: Float, y: Float): BagContents.Item? = face.itemAt(contents, divider, (x - fx) / k, (y - fy) / k)
-        private fun tabAt(x: Float, y: Float): Any? = face.tabAt(contents, (x - fx) / k, (y - fy) / k, addTab = true)
+        private fun mxOf(x: Float) = (x - fx) / k
+        private fun myOf(y: Float) = (y - fy) / k
+        private fun tabAt(x: Float, y: Float): Any? = face.tabAt(contents, mxOf(x), myOf(y), addTab = true)
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            val mx = mxOf(e.x); val my = myOf(e.y)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = e.x; downY = e.y; moved = false
-                    itemAt(e.x, e.y)?.let { dragging = it.stationery.id; dragDx = (e.x - fx) / k - it.place.xMm.toFloat(); dragDy = (e.y - fy) / k - it.place.yMm.toFloat(); dragX = e.x; dragY = e.y }
+                    downX = e.x; downY = e.y; moved = false; dragX = e.x; dragY = e.y
+                    val open = face.containerAt(contents, divider, openContainer, mx, my)?.takeIf { it.container.id == openContainer }
+                    val inOpen = face.itemInOpen(contents, divider, openContainer, mx, my)
+                    when {
+                        inOpen != null -> {
+                            val (sx, sy) = face.slotOf(contents, open!!, inOpen.stationery.id)!!
+                            dragging = inOpen.stationery.id; dragDx = mx - sx; dragDy = my - sy
+                        }
+                        open != null -> { val b = face.bounds(contents, open, true); dragging = open.container.id; dragDx = mx - b.left; dragDy = my - b.top }
+                        else -> face.itemAt(contents, divider, mx, my)?.let { dragging = it.stationery.id; dragDx = mx - it.place.xMm.toFloat(); dragDy = my - it.place.yMm.toFloat() }
+                            ?: face.containerAt(contents, divider, openContainer, mx, my)?.let { val b = face.bounds(contents, it, false); dragging = it.container.id; dragDx = mx - b.left; dragDy = my - b.top }
+                    }
                 }
                 MotionEvent.ACTION_MOVE -> if (dragging != null) {
                     if (abs(e.x - downX) + abs(e.y - downY) > 12) moved = true
@@ -168,24 +206,75 @@ class WorkshopView(
                 }
                 MotionEvent.ACTION_UP -> {
                     val id = dragging; dragging = null
-                    if (id != null && moved) {
-                        if (bin.contains(e.x, e.y)) workshop.trash(id)
-                        else {
-                            val item = contents.item(id)!!; val s = ToolArt.size(item.stationery.tool)
-                            val x = ((e.x - fx) / k - dragDx).toDouble().coerceIn(s.widthMm / 2.0, FACE_W - s.widthMm / 2)
-                            val y = ((e.y - fy) / k - dragDy).toDouble().coerceIn(0.0, FACE_H - 20.0)
-                            workshop.move(id, item.place.copy(xMm = x, yMm = y))
-                        }
+                    if (id != null && moved) drop(id, e.x, e.y, mx, my)
+                    else if (id != null && contents.container(id) != null) {
+                        if (id == openContainer) containerMenu(id, e.x, e.y) else openContainer = id
                     } else if (id != null) itemMenu(id, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
-                        "+" -> divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "new")
-                        is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else divider = t.id
+                        "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "new"); openContainer = null }
+                        is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
+                        else -> openContainer = null
                     }
                     overBin = false; invalidate()
                 }
                 MotionEvent.ACTION_CANCEL -> { dragging = null; overBin = false; invalidate() }
             }
             return true
+        }
+
+        private fun drop(id: Id, x: Float, y: Float, mx: Float, my: Float) {
+            val holder = contents.container(id)
+            if (bin.contains(x, y)) {
+                if (holder == null) workshop.trash(id)
+                else {
+                    val n = contents.itemsIn(id).size
+                    if (n == 0) workshop.trashContainer(id)
+                    else AlertDialog.Builder(context).setMessage("Move this ${holder.container.kind.label()} and the $n things in it to the wastebasket?")
+                        .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
+                }
+                return
+            }
+            if (holder != null) {
+                val left = (mx - dragDx).toDouble(); val top = (my - dragDy).toDouble()
+                workshop.move(id, holder.place.copy(xMm = left.coerceIn(0.0, FACE_W - 20), yMm = top.coerceIn(0.0, FACE_H - 30)))
+                return
+            }
+            val item = contents.item(id) ?: return
+            val target = face.containerAt(contents, divider, openContainer, mx, my)
+            if (target != null && target.container.id != item.place.container) { workshop.putIn(id, target.container.id); return }
+            if (target != null) return
+            val s = ToolArt.size(item.stationery.tool)
+            val px = (mx - dragDx).toDouble().coerceIn(s.widthMm / 2.0, FACE_W - s.widthMm / 2)
+            val py = (my - dragDy).toDouble().coerceIn(0.0, FACE_H - 20.0)
+            if (item.place.container != null) workshop.takeOut(id, Place(item.place.divider, px, py))
+            else workshop.move(id, item.place.copy(xMm = px, yMm = py))
+        }
+
+        private fun containerMenu(id: Id, x: Float, y: Float) {
+            val h = contents.container(id) ?: return
+            val a = anchor(x, y)
+            val colours = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_COLOURS else POUCH_COLOURS
+            PopupMenu(context, a).apply {
+                menu.add(0, 1, 0, "Close"); menu.add(0, 2, 1, "Next colour")
+                if (h.container.kind == ContainerKind.POUCH) menu.add(0, 3, 2, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh")
+                menu.add(0, 4, 3, "Delete")
+                setOnMenuItemClickListener { m ->
+                    when (m.itemId) {
+                        1 -> openContainer = null
+                        2 -> workshop.restyleContainer(id, h.container.material, colours[(colours.indexOf(h.container.argb) + 1).mod(colours.size)])
+                        3 -> workshop.restyleContainer(id, if (h.container.material == "mesh") "canvas" else "mesh", h.container.argb)
+                        4 -> {
+                            val n = contents.itemsIn(id).size
+                            if (n == 0) workshop.trashContainer(id)
+                            else AlertDialog.Builder(context).setMessage("Move this ${h.container.kind.label()} and the $n things in it to the wastebasket?")
+                                .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
+                        }
+                    }
+                    true
+                }
+                setOnDismissListener { this@WorkshopView.removeView(a) }
+                show()
+            }
         }
 
         private fun anchor(x: Float, y: Float): View = View(context).also { a ->
@@ -217,7 +306,7 @@ class WorkshopView(
                         2 -> workshop.restyleDivider(d.id, tabX = d.tabX - 0.08f)
                         3 -> workshop.restyleDivider(d.id, tabX = d.tabX + 0.08f)
                         4 -> {
-                            val n = contents.itemsOn(d.id).size
+                            val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
                             // BAG-03: deleting a divider with contents asks first.
                             if (n == 0) workshop.trashDivider(d.id)
                             else AlertDialog.Builder(context).setMessage("Move this divider and the $n things on it to the wastebasket?")
@@ -231,6 +320,9 @@ class WorkshopView(
             }
         }
     }
+
+    private val ROLL_COLOURS = listOf(0xFF8B5A2B, 0xFF5A3A22, 0xFF2F2A26, 0xFFA0522D, 0xFF6B4E3D).map { it.toInt() }
+    private val POUCH_COLOURS = listOf(0xFF6E8FA8, 0xFFD9A5B3, 0xFF9DB89A, 0xFFE3C27A, 0xFF8E7CC3, 0xFF4A4A4A).map { it.toInt() }
 
     private val DIVIDER_COLOURS = listOf(0xFF7A5C3E, 0xFF8C6A4F, 0xFF3F5E7A, 0xFFB8860B, 0xFF5E7A4F, 0xFF7A3F5E, 0xFF4F4F7A).map { it.toInt() }
 }

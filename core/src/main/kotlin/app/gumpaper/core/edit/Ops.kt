@@ -2,6 +2,7 @@ package app.gumpaper.core.edit
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
@@ -107,6 +108,22 @@ sealed interface Op {
 
     class RemoveSwatch(val bag: Id, val index: Int, val argb: Int) : Op {
         override fun inverse() = AddSwatch(bag, index, argb)
+    }
+
+    /** A pouch or pen roll is placed (BAG-16). */
+    class AddContainer(val container: Container, val place: Place) : Op {
+        init { require(place.container == null) { "a container never holds another container" } }
+        override fun inverse() = RemoveContainer(container, place)
+    }
+
+    class RemoveContainer(val container: Container, val place: Place) : Op {
+        override fun inverse() = AddContainer(container, place)
+    }
+
+    /** Restyling or trashing a container (its contents go with it). */
+    class SetContainer(val from: Container, val to: Container) : Op {
+        init { require(from.id == to.id) { "same container" } }
+        override fun inverse() = SetContainer(to, from)
     }
 
     /** The bag's quick slots, in order, up to eight (BAG-06): references, never copies. */

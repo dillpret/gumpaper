@@ -2,6 +2,8 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Container
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Nib
@@ -65,7 +67,30 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now) }
+
+    /**
+     * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
+     * glitter (BAG-16, BAG-18: show off how lots of stuff fits). Once per bag, like quick slots.
+     */
+    fun seedPenRollOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
+        val key = "bag.penroll.seeded.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        val pens = store.dividers(bag).firstOrNull { it.icon == "pen" && it.trashedAt == null } ?: return@transaction
+        val roll = Container(newId(), bag, ContainerKind.PEN_ROLL, "leather", 0xFF8B5A2B.toInt(), now)
+        store.insertContainer(roll, Place(pens.id, 190.0, 30.0))
+        ROLL_PENS.forEachIndexed { i, st ->
+            val style = store.internStyle(st, newId())
+            store.insertStationery(Stationery(newId(), bag, ToolType.PEN, style, createdAt = now + 1 + i), Place(pens.id, i.toDouble(), 0.0, 0f, roll.id))
+        }
+    }
+
+    private val ROLL_PENS = listOf(
+        BrushStyle(ToolType.PEN, 0xFF6B4F2A.toInt(), 0.3f),
+        BrushStyle(ToolType.PEN, 0xFF2F6B6B.toInt(), 0.4f),
+        BrushStyle(ToolType.PEN, 0xFFC98A7A.toInt(), 0.6f, finish = Finish.GLITTER),
+    )
 
     /**
      * Six starter items in the quick slots (BAG-18): the first two pens, the first pencil,

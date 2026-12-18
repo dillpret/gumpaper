@@ -5,6 +5,8 @@ import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.Container
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
@@ -44,6 +46,9 @@ object EditCodec {
     private const val ADD_SWATCH = 16
     private const val REMOVE_SWATCH = 17
     private const val SET_QUICK_SLOTS = 18
+    private const val ADD_CONTAINER = 19
+    private const val REMOVE_CONTAINER = 20
+    private const val SET_CONTAINER = 21
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -70,6 +75,9 @@ object EditCodec {
                 is Op.AddSwatch -> { o.writeByte(ADD_SWATCH); o.id(op.bag); o.writeInt(op.index); o.writeInt(op.argb) }
                 is Op.RemoveSwatch -> { o.writeByte(REMOVE_SWATCH); o.id(op.bag); o.writeInt(op.index); o.writeInt(op.argb) }
                 is Op.SetQuickSlots -> { o.writeByte(SET_QUICK_SLOTS); o.id(op.bag); o.ids(op.from); o.ids(op.to) }
+                is Op.AddContainer -> { o.writeByte(ADD_CONTAINER); o.container(op.container); o.place(op.place) }
+                is Op.RemoveContainer -> { o.writeByte(REMOVE_CONTAINER); o.container(op.container); o.place(op.place) }
+                is Op.SetContainer -> { o.writeByte(SET_CONTAINER); o.container(op.from); o.container(op.to) }
             }
         }
         return bytes.toByteArray()
@@ -100,6 +108,9 @@ object EditCodec {
                 ADD_SWATCH -> Op.AddSwatch(i.id(), i.readInt(), i.readInt())
                 REMOVE_SWATCH -> Op.RemoveSwatch(i.id(), i.readInt(), i.readInt())
                 SET_QUICK_SLOTS -> Op.SetQuickSlots(i.id(), i.ids(), i.ids())
+                ADD_CONTAINER -> Op.AddContainer(i.container(), i.place())
+                REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
+                SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
                 else -> error("unknown op tag $tag")
             }
         }
@@ -111,6 +122,11 @@ object EditCodec {
     private fun DataInputStream.str(): String? = if (readBoolean()) readUTF() else null
     private fun DataOutputStream.longOrNull(v: Long?) { writeBoolean(v != null); if (v != null) writeLong(v) }
     private fun DataInputStream.longOrNull(): Long? = if (readBoolean()) readLong() else null
+
+    private fun DataOutputStream.container(c: Container) {
+        id(c.id); id(c.bag); writeUTF(c.kind.code); writeUTF(c.material); writeInt(c.argb); writeLong(c.createdAt); longOrNull(c.trashedAt)
+    }
+    private fun DataInputStream.container() = Container(id(), id(), codeOf<ContainerKind>(readUTF()), readUTF(), readInt(), readLong(), longOrNull())
 
     private fun DataOutputStream.ids(l: List<Id>) { writeInt(l.size); l.forEach { id(it) } }
     private fun DataInputStream.ids(): List<Id> = List(readInt()) { id() }

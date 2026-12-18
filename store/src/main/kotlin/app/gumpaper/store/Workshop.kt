@@ -6,6 +6,8 @@ import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Container
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
@@ -57,9 +59,64 @@ class Workshop(
         if (to != it.stationery.style) perform(Op.SetStationeryStyle(id, it.stationery.style, to))
     }
 
+    /**
+     * Moves an item or a container. A container never goes into another container (BAG-16), and
+     * moving one to another divider takes its contents along, all as one undoable step.
+     */
     fun move(id: Id, to: Place) {
-        val it = contents.item(id) ?: return
-        if (it.place != to) perform(Op.MoveItem(id, it.place, to))
+        contents.item(id)?.let { item ->
+            val into = to.container
+            val fixed = if (into == null) to else {
+                val holder = contents.container(into) ?: return
+                to.copy(divider = holder.place.divider)
+            }
+            if (item.place != fixed) perform(Op.MoveItem(id, item.place, fixed))
+            return
+        }
+        val holder = contents.container(id) ?: return
+        val dest = to.copy(container = null)
+        if (holder.place == dest) return
+        val ops = ArrayList<Op>()
+        ops += Op.MoveItem(id, holder.place, dest)
+        if (dest.divider != holder.place.divider) {
+            contents.itemsIn(id).forEach { ops += Op.MoveItem(it.stationery.id, it.place, it.place.copy(divider = dest.divider)) }
+        }
+        perform(*ops.toTypedArray())
+    }
+
+    /** Puts [item] into [container] at the end of its row, or takes it out onto the panel at [out]. */
+    fun putIn(item: Id, container: Id) {
+        val c = contents.container(container) ?: return
+        val i = contents.item(item) ?: return
+        if (i.place.container == container) return
+        val slot = (contents.itemsIn(container).maxOfOrNull { it.place.xMm } ?: -1.0) + 1.0
+        perform(Op.MoveItem(item, i.place, Place(c.place.divider, slot, 0.0, 0f, container)))
+    }
+
+    fun takeOut(item: Id, out: Place) {
+        val i = contents.item(item) ?: return
+        if (i.place.container == null) return
+        perform(Op.MoveItem(item, i.place, out.copy(container = null)))
+    }
+
+    fun addContainer(kind: ContainerKind, material: String, argb: Int, place: Place): Id {
+        val c = Container(newId(), bag, kind, material, argb, clock())
+        perform(Op.AddContainer(c, place.copy(container = null)))
+        return c.id
+    }
+
+    fun restyleContainer(id: Id, material: String, argb: Int) {
+        val h = contents.container(id) ?: return
+        val to = h.container.copy(material = material, argb = argb)
+        if (to != h.container) perform(Op.SetContainer(h.container, to))
+    }
+
+    /** A container and its contents go to the wastebasket as one undoable item; never with the eraser inside. */
+    fun trashContainer(id: Id) {
+        val h = contents.container(id) ?: return
+        if (h.container.trashedAt != null) return
+        if (contents.itemsIn(id).any { it.stationery.tool == ToolType.ERASER }) return
+        perform(Op.SetContainer(h.container, h.container.copy(trashedAt = clock())))
     }
 
     fun trash(id: Id) {
@@ -85,7 +142,7 @@ class Workshop(
     fun trashDivider(id: Id) {
         val d = contents.divider(id) ?: return
         if (d.trashedAt != null) return
-        if (contents.itemsOn(id).any { it.stationery.tool == ToolType.ERASER }) return
+        if (contents.items.any { it.place.divider == id && it.stationery.tool == ToolType.ERASER }) return
         perform(Op.SetDivider(d, d.copy(trashedAt = clock())))
     }
 
@@ -133,6 +190,7 @@ class Workshop(
                 store.stationery(bag).mapNotNull { s -> store.place(s.id)?.let { s to it } },
                 store.swatches(bag),
                 store.quickSlots(bag),
+                store.containers(bag).mapNotNull { c -> store.place(c.id)?.let { c to it } },
             )
             return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH), saves, intern)
         }

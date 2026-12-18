@@ -168,6 +168,27 @@ data class Divider(
     val trashedAt: Long? = null,
 )
 
+enum class ContainerKind(override val code: String) : Coded {
+    /** A zip pencil case or pouch (canvas, leather or clear mesh). */
+    POUCH("pouch"),
+    /** A strip that unrolls along the panel into one row of loops (BAG-16). */
+    PEN_ROLL("penroll"),
+}
+
+/**
+ * A container placed on a divider (BAG-16): it holds items but never another container. Its
+ * [material] is a drawn look ("canvas", "leather", "mesh"); its size is natural, never scaled.
+ */
+data class Container(
+    val id: Id,
+    val bag: Id,
+    val kind: ContainerKind,
+    val material: String,
+    val argb: Int,
+    val createdAt: Long,
+    val trashedAt: Long? = null,
+)
+
 /**
  * Where an item sits in the bag (BAG-03): on [divider] at ([xMm], [yMm]) from the divider's
  * top-left, turned [rotDeg]; inside [container] when it is in a pouch or roll (one level, BAG-16).
