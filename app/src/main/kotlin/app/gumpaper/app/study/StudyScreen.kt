@@ -357,6 +357,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
         override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
 
+        override fun restyleCover(book: Id, coverArgb: Int?, coverMaterial: String?) {
+            graph.onSaveThread { BibleShelf.restyleCover(it, book, coverArgb, coverMaterial) }
+        }
+
         override fun trashedNotes(): List<app.gumpaper.app.bag.NoteEntry> {
             graph.onSaveThread { graph.saves.flush() }
             return BibleShelf.trashedNotes(graph.reader, bible.bag).map { app.gumpaper.app.bag.NoteEntry(it.id, it.book, it.bookName, it.argb, it.at) }

@@ -66,6 +66,17 @@ object BibleShelf {
         store.putBinding(book, BibleBindingJson.encode(binding), null)
     }
 
+    /**
+     * Covers stay decoratable after binding (CREATE-07): a bound Bible's cover colour and material
+     * can change; nothing that affects the frozen layout or the paper can.
+     */
+    fun restyleCover(store: Store, book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {
+        val cur = store.binding(book) ?: error("no such book")
+        val b = BibleBindingJson.decode(cur.first)
+        val next = b.copy(coverArgb = coverArgb ?: b.coverArgb, coverMaterial = coverMaterial ?: b.coverMaterial)
+        store.putBinding(book, BibleBindingJson.encode(next), cur.second)
+    }
+
     /** Unbound, untrashed Bible drafts of [bag], oldest first. */
     fun drafts(store: Store, bag: Id): List<Book> = store.books(bag).filter { b ->
         b.kind == BookKind.BIBLE && b.trashedAt == null && store.binding(b.id)?.let { it.second == null } == true

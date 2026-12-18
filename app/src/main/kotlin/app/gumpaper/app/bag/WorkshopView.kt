@@ -118,6 +118,12 @@ class WorkshopView(
     internal var satchelPicker: android.widget.PopupWindow? = null
         private set
 
+    /** CREATE-07: the next cover colour for a bound Bible. */
+    fun nextCover(b: BookCover) {
+        val colours = app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS
+        desk?.restyleCover(b.book.id, coverArgb = colours[(colours.indexOf(b.coverArgb) + 1).mod(colours.size)])
+    }
+
     fun openSatchelPicker() {
         satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook)
     }
@@ -456,8 +462,14 @@ class WorkshopView(
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
                 menu.add(0, 1, 0, if (isDefault) "Default Bible" else "Make default Bible").isEnabled = !isDefault
-                menu.add(0, 2, 1, "Delete Bible")
-                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> { desk.setDefault(b.book.id); invalidate() }; 2 -> confirmTrashBible(b.book) }; true }
+                // CREATE-07: covers stay decoratable after binding.
+                menu.add(0, 3, 1, "Next cover colour")
+                menu.add(0, 2, 2, "Delete Bible")
+                setOnMenuItemClickListener { m -> when (m.itemId) {
+                    1 -> { desk.setDefault(b.book.id); invalidate() }
+                    2 -> confirmTrashBible(b.book)
+                    3 -> { nextCover(b); invalidate() }
+                }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
             }

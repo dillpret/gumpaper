@@ -28,6 +28,8 @@ interface BibleDesk {
     /** Brings the note back with the links on its marks that still exist. */
     fun restoreNote(note: NoteEntry)
     fun disposeNote(note: NoteEntry)
+    /** CREATE-07: a bound Bible's cover can still change colour and material. */
+    fun restyleCover(book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {}
     /** About how many bytes the bag's wastebasket holds (SAFE-10). */
     fun wastebasketBytes(): Long = 0
 }

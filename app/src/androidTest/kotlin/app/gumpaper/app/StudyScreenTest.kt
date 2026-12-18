@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -217,7 +217,7 @@ class StudyScreenTest {
             // AC-40: collapsing the margin clears focus; new marks are standalone.
             on(s) { _ -> study.notes.focus(note) }
             on(s) { _ -> study.collapseMargin() }
-            assertEquals(null, on(s) { _ -> study.notes.focused })
+            assertTrue("focus cleared", on(s) { _ -> study.notes.focused == null })
             on(s) { _ -> study.openMargin() }
 
             // MARGIN-03, AC-05: moving the divider, collapsing and reopening never rescale the Bible.
@@ -424,6 +424,10 @@ class StudyScreenTest {
             // default and warns about disposal (BIBLE-09, BIBLE-10); the open Bible moves on (NAV-10).
             on(s) { a -> val st = a.study!!; st.closeBag(); val w = st.openWorkshop(); w.showDivider(st.workshopContents().liveDividers.first().id) }
             shot("11-workshop-bibles")
+            // CREATE-07: a bound Bible's cover can still change.
+            val coverBefore = on(s) { a -> a.study!!.bibleCovers().first().coverArgb }
+            on(s) { a -> a.study!!.workshop!!.nextCover(a.study!!.bibleCovers().first()) }
+            assertTrue(on(s) { a -> a.study!!.bibleCovers().first().coverArgb } != coverBefore)
             val first = on(s) { a -> a.study!!.bible }
             assertEquals(first.id, on(s) { a -> a.study!!.desk.defaultId() })
             val ask = on(s) { a -> a.study!!.workshop!!.confirmTrashBible(first)!! }
