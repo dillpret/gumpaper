@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TOOL-01, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14
+// Spec: TOOL-01, BAG-11, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
@@ -95,11 +95,14 @@ class WorkshopTest {
         assertEquals(10, s.reload().contents.inkTools().size)
         w.undo()
         assertEquals(12, s.reload().contents.inkTools().size)
-        w.putIn(w.contents.eraser!!.stationery.id, pouch)
+        // The eraser lives in its own quick slot: it never goes into a container or moves.
+        val eraser = w.contents.eraser!!
+        w.putIn(eraser.stationery.id, pouch)
+        w.move(eraser.stationery.id, Place(notebook, 5.0, 5.0))
+        assertEquals(eraser.place, w.contents.eraser!!.place)
+        assertTrue(w.contents.itemsOn(pens).none { it.stationery.tool == ToolType.ERASER })
         w.trashContainer(pouch)
-        assertNull(w.contents.container(pouch)!!.container.trashedAt)
-        w.takeOut(w.contents.eraser!!.stationery.id, Place(pens, 5.0, 5.0))
-        assertNull(w.contents.eraser!!.place.container)
+        assertTrue(w.contents.container(pouch)!!.container.trashedAt != null)
         // The edits survive the codec.
         val ops = Edits.loadHistory(s.reload().let { s.writer }, s.bag, 200)
         assertTrue(ops.canUndo)
@@ -118,9 +121,10 @@ class WorkshopTest {
         w.undo(); w.undo()
         assertEquals(7, s.reload().contents.quickSlots.size)
         // A bag emptied on purpose is not refilled.
-        repeat(7) { w.toggleQuickSlot(w.contents.quickSlotIds.first()) }
+        assertTrue(!w.toggleQuickSlot(w.contents.eraser!!.stationery.id), "the eraser's slot is fixed")
+        while (true) { val id = w.contents.quickSlots.firstOrNull { it.stationery.tool != ToolType.ERASER } ?: break; w.toggleQuickSlot(id.stationery.id) }
         s.sched.runAll(); StarterBag.seedQuickSlotsOnce(s.writer, s.bag)
-        assertTrue(s.reload().contents.quickSlots.isEmpty())
+        assertEquals(listOf(ToolType.ERASER), s.reload().contents.quickSlots.map { it.stationery.tool }, "only the eraser's own slot")
     }
 
     @Test fun createEditDuplicateMoveAndTrashAreSavedAndUndoable() {

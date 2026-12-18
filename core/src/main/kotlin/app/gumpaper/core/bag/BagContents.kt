@@ -36,7 +36,7 @@ class BagContents(
     fun containersOn(divider: Id): List<Holder> = containers.filter { it.place.divider == divider }
 
     /** Items in [container], in the order they went in. */
-    fun itemsIn(container: Id): List<Item> = items.filter { it.place.container == container }.sortedBy { it.place.xMm }
+    fun itemsIn(container: Id): List<Item> = items.filter { it.place.container == container && it.stationery.tool != ToolType.ERASER }.sortedBy { it.place.xMm }
 
     private val dividerMap = LinkedHashMap<Id, Divider>().apply { dividers.forEach { put(it.id, it) } }
     private val itemMap = LinkedHashMap<Id, Item>().apply { stationery.forEach { (s, p) -> put(s.id, Item(s, p)) } }
@@ -58,23 +58,34 @@ class BagContents(
 
     private var slots: List<Id> = quickSlots
 
-    /** Quick slots in order (BAG-06), skipping items now in the wastebasket. */
-    val quickSlots: List<Item> get() { val live = items.associateBy { it.stationery.id }; return slots.mapNotNull { live[it] } }
+    /**
+     * Quick slots in order (BAG-06), skipping items now in the wastebasket. The eraser always has
+     * the last slot of its own (owner, 2026-12-18), so up to seven others go before it.
+     */
+    val quickSlots: List<Item> get() {
+        val live = items.associateBy { it.stationery.id }
+        return slots.mapNotNull { live[it] }.filter { it.stationery.tool != ToolType.ERASER }.take(USER_QUICK_SLOTS) + listOfNotNull(eraser)
+    }
     val quickSlotIds: List<Id> get() = slots
 
     fun item(id: Id): Item? = itemMap[id]
     fun divider(id: Id): Divider? = dividerMap[id]
     /** Items lying loose on [divider] (not inside a container). */
-    fun itemsOn(divider: Id): List<Item> = items.filter { it.place.divider == divider && it.place.container == null }
+    fun itemsOn(divider: Id): List<Item> = items.filter { it.place.divider == divider && it.place.container == null && it.stationery.tool != ToolType.ERASER }
 
-    /** The one eraser (TOOL-01). */
-    val eraser: Item? get() = items.firstOrNull { it.stationery.tool == ToolType.ERASER }
+    /** The one eraser (TOOL-01). It lives in its own quick slot, never on a divider or in a container. */
+    val eraser: Item? get() = itemMap.values.firstOrNull { it.stationery.tool == ToolType.ERASER && it.stationery.trashedAt == null }
 
     /** Ink tools in bag order: divider by divider, then top to bottom, left to right. */
     fun inkTools(): List<Item> {
         val order = liveDividers.withIndex().associate { (i, d) -> d.id to i }
         return items.filter { it.stationery.tool != ToolType.ERASER && it.stationery.style != null }
             .sortedWith(compareBy({ order[it.place.divider] ?: Int.MAX_VALUE }, { it.place.yMm }, { it.place.xMm }))
+    }
+
+    companion object {
+        /** Quick slots the user fills; the eraser's own slot makes eight (BAG-06). */
+        const val USER_QUICK_SLOTS = 7
     }
 
     fun apply(edit: Edit) { for (op in edit.ops) apply(op) }
