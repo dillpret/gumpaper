@@ -163,6 +163,26 @@ class StudyScreenTest {
             assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
 
+            // WU-11: the bag workshop. Make a pen, restyle it on the bench, try it on the sheet.
+            val penCount = { on(s) { a -> a.study!!.openWorkshop().workshop.contents.items.count { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } } }
+            val pensBefore = penCount()
+            shot("03i-workshop")
+            val w = on(s) { a -> a.study!!.workshop!! }
+            val made = on(s) { _ -> w.makeTool(app.gumpaper.core.model.ToolType.PEN)!! }
+            on(s) { _ -> val st = graph.reader.style(w.workshop.contents.item(made)!!.stationery.style!!)!!; w.bench!!.commit(st.copy(argb = 0xFF2F6B4F.toInt(), sizeMm = 1.4f)) }
+            assertEquals(pensBefore + 1, penCount())
+            val k = inst.targetContext.resources.displayMetrics.xdpi / 25.4f
+            for (row in listOf(2.5f, 4.5f)) {
+                val sheetPts = on(s) { _ -> val sh = w.bench!!.scratch; (0 until 30).map { i -> floatArrayOf(sh.width * (0.12f + i * 0.025f), row * 20f * k + (Math.sin(i / 3.0) * 6).toFloat()) } }
+                touch(s, { w.bench!!.scratch }, sheetPts)
+            }
+            assertEquals(2, on(s) { _ -> w.bench!!.scratch.strokes })
+            shot("03j-bench")
+            on(s) { _ -> w.closeBench() }
+            shot("03k-workshop-new-pen")
+            on(s) { a -> a.study!!.closeWorkshop() }
+            on(s) { a -> a.study!!.selectPen() }
+
             on(s) { a -> a.study!!.jumpTo(1, 2) }
             tilesSettled(s)
             shot("04-psalm-2")
@@ -183,6 +203,20 @@ class StudyScreenTest {
             assertEquals("reopens in Matthew", 2, on(s) { a -> a.study!!.bookIndex })
             tilesSettled(s)
             shot("07-reopened")
+        }
+    }
+
+    /** A stylus stroke sent straight to [view] in its own coordinates. */
+    private fun touch(s: ActivityScenario<MainActivity>, view: () -> android.view.View, pts: List<FloatArray>) {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
+        val t0 = SystemClock.uptimeMillis()
+        fun ev(action: Int, i: Int) = MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props,
+            arrayOf(MotionEvent.PointerCoords().apply { x = pts[i][0]; y = pts[i][1]; pressure = 0.6f; size = 0.01f }), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+        on(s) { _ ->
+            val v = view()
+            v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 0))
+            for (i in 1 until pts.size - 1) v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, i))
+            v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, pts.size - 1))
         }
     }
 

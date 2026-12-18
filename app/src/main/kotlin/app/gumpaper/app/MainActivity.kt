@@ -93,6 +93,7 @@ class MainActivity : Activity() {
     @Deprecated("Back handling without AndroidX")
     override fun onBackPressed() {
         if (study?.closePicker() == true) return
+        if (study?.backInWorkshop() == true) return
         // NAV-11: Back first ends the annotation (or cancels an armed one).
         study?.notes?.let { if (it.state != app.gumpaper.core.notes.NoteFocus.State.Idle) { it.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK); return } }
         @Suppress("DEPRECATION") super.onBackPressed()

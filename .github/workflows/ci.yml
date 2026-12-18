@@ -1,7 +1,10 @@
 name: CI
 
+# Pull requests are checked once (not again for the branch push), and main is built and the
+# preview published after each merge: every Actions minute counts on a private repo.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
