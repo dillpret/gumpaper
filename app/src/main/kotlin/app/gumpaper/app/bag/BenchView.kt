@@ -13,6 +13,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import app.gumpaper.app.Ui
+import app.gumpaper.app.IconDrawable.Icon as I
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
@@ -109,7 +110,6 @@ class BenchView(
     private fun buildControls() {
         controls.removeAllViews()
         val s = draft
-        val I = app.gumpaper.app.IconDrawable.Icon
         heading(I.COLOUR, "Colour")
         controls.addView(swatches, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         mixer()
