@@ -45,7 +45,7 @@ class WastebasketView(
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(gap * 3, gap * 3, gap * 3, gap * 3) }
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(Ui.title(context, "Wastebasket", 24f).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(Ui.pill(context, "Empty wastebasket") { confirmEmpty() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+        top.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.EMPTY_BIN, "Empty wastebasket") { confirmEmpty() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         top.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close") { onClose() })
         col.addView(top)
         col.addView(empty, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 4 })
@@ -95,8 +95,8 @@ class WastebasketView(
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.pill(context, "Restore") { desk?.restore(b.book.id); refresh() }.also { it.textSize = 14f })
-        row.addView(Ui.pill(context, "Throw away") { confirmDisposeBible(b) }.also { it.textSize = 14f }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
+        row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Restore") { desk?.restore(b.book.id); refresh() })
+        row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") { confirmDisposeBible(b) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
         addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
@@ -123,11 +123,11 @@ class WastebasketView(
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.pill(context, "Restore") { desk?.restoreNote(n); refresh() }.also { it.textSize = 14f })
-        row.addView(Ui.pill(context, "Throw away") {
+        row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Restore") { desk?.restoreNote(n); refresh() })
+        row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") {
             AlertDialog.Builder(context).setMessage("Throw this note away for good? Its writing is lost and can't be undone. The marks on the Bible stay as plain marks.")
                 .setPositiveButton("Throw away") { _, _ -> desk?.disposeNote(n); refresh() }.setNegativeButton("Keep", null).show()
-        }.also { it.textSize = 14f }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
         addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
@@ -150,8 +150,8 @@ class WastebasketView(
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.pill(context, "Restore") { workshop.restore(t.id) }.also { it.textSize = 14f })
-        row.addView(Ui.pill(context, "Throw away") { confirmDispose(t) }.also { it.textSize = 14f }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
+        row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Restore") { workshop.restore(t.id) })
+        row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") { confirmDispose(t) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
         addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 

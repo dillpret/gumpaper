@@ -82,7 +82,7 @@ class BindingWorkshop(
         val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(Ui.pill(context, if (firstLaunch) "Bind with defaults" else "Bind") { confirmBind() }.also { it.contentDescription = "Bind" })
         if (!firstLaunch) actions.addView(Ui.pill(context, "Later") { saveAndLeave() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
-        actions.addView(Ui.pill(context, "Wipe test ink") { preview.wipe() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+        actions.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe test ink") { preview.wipe() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         options.addView(actions)
 
         section("Cover and paper")
