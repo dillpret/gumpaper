@@ -45,6 +45,12 @@ class WorkshopView(
     private val onQuickEdge: (Boolean) -> Unit = {},
     /** Saves the chrome's light/dark choice and recreates the screen with it (UX-10). */
     private val onThemeChoice: (Ui.ThemeChoice) -> Unit = {},
+    /** CTRL-01, CTRL-02: handedness; tapping the hand swaps it and recreates the screen. */
+    private val leftHanded: Boolean = false,
+    private val onHandChoice: (Boolean) -> Unit = {},
+    /** BAG-17: the satchel's material and colour. */
+    private val satchelLook: () -> app.gumpaper.core.bag.SatchelLook = { app.gumpaper.core.bag.SatchelLook() },
+    private val onSatchelLook: (app.gumpaper.core.bag.SatchelLook) -> Unit = {},
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -57,6 +63,7 @@ class WorkshopView(
         set(v) { field = v; table.invalidate() }
 
     private val table = TableView()
+    private lateinit var satchelPill: android.view.View
 
     /** The tap on the quick-slot strip: moves it to the open bag's other edge (BAG-06). */
     fun moveQuickStrip() = table.moveQuickStrip()
@@ -83,6 +90,9 @@ class WorkshopView(
         addView(makeScroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
         // Book creation is reached from the same worktable (BAG-15, WU-17).
         addView(makePill(MakeIcon.Bible, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
+        // BAG-17: the satchel itself: material and colour.
+        satchelPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SATCHEL, "Satchel look") { openSatchelPicker() }
+        addView(satchelPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 + Ui.dp(context, 84f).toInt() })
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         // UX-10: the chrome's light/dark choice; each tap goes system, light, dark and round again.
         val choice = Ui.themeChoice(context)
@@ -93,6 +103,10 @@ class WorkshopView(
         }
         addView(Ui.iconPill(context, icon, said) { onThemeChoice(Ui.ThemeChoice.entries[(choice.ordinal + 1) % Ui.ThemeChoice.entries.size]) },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 60f).toInt() })
+        // CTRL-01, CTRL-02: which hand writes; the hand drawn is the writing hand.
+        addView(Ui.iconPill(context, if (leftHanded) app.gumpaper.app.IconDrawable.Icon.HAND_LEFT else app.gumpaper.app.IconDrawable.Icon.HAND_RIGHT,
+            if (leftHanded) "Writing hand: left" else "Writing hand: right") { onHandChoice(!leftHanded) },
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 180f).toInt() })
         // ENG-09: the crash logbook, to read and share logs by hand.
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.LOGBOOK, "Crash logs") { app.gumpaper.app.CrashLogView.open(context) },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 120f).toInt() })
@@ -100,7 +114,21 @@ class WorkshopView(
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }
 
-    fun release() { workshop.removeListener(listener); closeBench(); closeWastebasket() }
+    /** The open satchel picker, if any (BAG-17). */
+    internal var satchelPicker: android.widget.PopupWindow? = null
+        private set
+
+    /** CREATE-07: the next cover colour for a bound Bible. */
+    fun nextCover(b: BookCover) {
+        val colours = app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS
+        desk?.restyleCover(b.book.id, coverArgb = colours[(colours.indexOf(b.coverArgb) + 1).mod(colours.size)])
+    }
+
+    fun openSatchelPicker() {
+        satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook)
+    }
+
+    fun release() { workshop.removeListener(listener); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
     /** Back: the bench or the wastebasket first, then the workshop (Back priority list). */
     fun back(): Boolean {
@@ -434,8 +462,14 @@ class WorkshopView(
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
                 menu.add(0, 1, 0, if (isDefault) "Default Bible" else "Make default Bible").isEnabled = !isDefault
-                menu.add(0, 2, 1, "Delete Bible")
-                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> { desk.setDefault(b.book.id); invalidate() }; 2 -> confirmTrashBible(b.book) }; true }
+                // CREATE-07: covers stay decoratable after binding.
+                menu.add(0, 3, 1, "Next cover colour")
+                menu.add(0, 2, 2, "Delete Bible")
+                setOnMenuItemClickListener { m -> when (m.itemId) {
+                    1 -> { desk.setDefault(b.book.id); invalidate() }
+                    2 -> confirmTrashBible(b.book)
+                    3 -> { nextCover(b); invalidate() }
+                }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
             }

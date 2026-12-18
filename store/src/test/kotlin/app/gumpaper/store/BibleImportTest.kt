@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TEXT-04, BIBLE-02, BIBLE-03, CREATE-03, CREATE-05, CREATE-06
+// Spec: TEXT-04, BIBLE-02, BIBLE-03, CREATE-03, CREATE-05, CREATE-06, CREATE-07
 
 import app.gumpaper.core.Id
 import app.gumpaper.text.BiblePackage
@@ -103,6 +103,13 @@ class BibleImportTest {
         assertTrue(BibleShelf.drafts(s, bag.id).isEmpty())
         assertEquals(2, BibleShelf.scrolls(s, draft).size)
         assertTrue(runCatching { BibleShelf.saveDraft(s, draft.id, resumed) }.isFailure, "bound layout is frozen")
+        // CREATE-07: the cover can still change after binding; the layout and paper cannot.
+        val boundAt = s.binding(draft.id)!!.second
+        BibleShelf.restyleCover(s, draft.id, coverArgb = 0xFF2D4A3E.toInt(), coverMaterial = "linen")
+        val restyled = BibleShelf.binding(s, draft.id)!!
+        assertEquals(0xFF2D4A3E.toInt(), restyled.coverArgb); assertEquals("linen", restyled.coverMaterial)
+        assertEquals(resumed.copy(coverArgb = restyled.coverArgb, coverMaterial = "linen"), restyled)
+        assertEquals(boundAt, s.binding(draft.id)!!.second, "still bound")
         assertEquals(first, BibleShelf.defaultBible(s, bag.id), "binding another Bible keeps the default")
         BibleShelf.setDefaultBible(s, bag.id, draft.id)
         assertEquals(draft.id, BibleShelf.defaultBible(s, bag.id)!!.id)

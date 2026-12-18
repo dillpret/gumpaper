@@ -398,11 +398,12 @@ class StudyView(
     /** The flag's box in surface mm: in the outer margin on the margin side, pointing at the text. */
     private fun flagBox(l: Label, index: Int): MmRect {
         val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
-        // In the outer margin, but never hidden behind the divider when the Bible panel is narrow.
-        val right = min(layout.widthMm - 3.0, ox + width / pxPerMm - 1.5)
-        // Overlapping labels fan apart (LABEL-03): each later one at the same line steps outward.
-        val sameLine = labels.take(index).count { abs(it.yMm - l.yMm) < FLAG_H_MM }
-        val x0 = right - FLAG_W_MM - sameLine * (FLAG_W_MM * 0.45)
+        // Overlapping labels fan apart, and a tapped stack spreads further (LABEL-03).
+        val step = app.gumpaper.core.notes.LabelFan.offsets(labels.map { it.yMm }, FLAG_H_MM, FLAG_W_MM, spreadY)[index]
+        // In the outer margin on the margin side (CTRL-02 mirrors it for left-handed use), but
+        // never hidden behind the divider when the Bible panel is narrow.
+        val x0 = if (leftHanded) kotlin.math.max(3.0, ox + 1.5) + step
+            else min(layout.widthMm - 3.0, ox + width / pxPerMm - 1.5) - FLAG_W_MM - step
         return MmRect(x0 - 0.0, l.yMm, x0 + FLAG_W_MM, l.yMm + FLAG_H_MM)
     }
 
@@ -418,8 +419,14 @@ class StudyView(
             val soft = android.graphics.CornerPathEffect((y1 - y0) * 0.22f)
             flagPaint.pathEffect = soft; flagShadow.pathEffect = soft
             flagPath.reset()
-            flagPath.moveTo(x0, (y0 + y1) / 2); flagPath.lineTo(x0 + point, y0); flagPath.lineTo(x1, y0)
-            flagPath.lineTo(x1, y1); flagPath.lineTo(x0 + point, y1); flagPath.close()
+            if (leftHanded) {
+                // Mirrored: the pointed end faces the text on the right.
+                flagPath.moveTo(x1, (y0 + y1) / 2); flagPath.lineTo(x1 - point, y0); flagPath.lineTo(x0, y0)
+                flagPath.lineTo(x0, y1); flagPath.lineTo(x1 - point, y1); flagPath.close()
+            } else {
+                flagPath.moveTo(x0, (y0 + y1) / 2); flagPath.lineTo(x0 + point, y0); flagPath.lineTo(x1, y0)
+                flagPath.lineTo(x1, y1); flagPath.lineTo(x0 + point, y1); flagPath.close()
+            }
             // The flat end looks very slightly lifted: a little more shadow there; more when focused.
             val lift = if (l.note == focusedNote) 3.5f else 1.5f
             canvas.save(); canvas.translate(lift * 0.6f, lift); canvas.drawPath(flagPath, flagShadow); canvas.restore()
@@ -429,6 +436,32 @@ class StudyView(
     }
 
     /** The note whose label is under screen point ([sx], [sy]), or null. */
+    /** CTRL-02: the margin, and so the note labels, sit on the left for left-handed use. */
+    var leftHanded = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    /** The line of the label stack spread by a tap (LABEL-03), or null. */
+    var spreadY: Double? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    /**
+     * A finger tap on the labels: a crowded stack first spreads so each flag can be picked
+     * (returns null, the tap is used); a tap on a lone or spread flag returns its note. A tap
+     * anywhere else closes a spread stack.
+     */
+    fun tapLabel(sx: Float, sy: Float): Id? {
+        val note = labelAt(sx, sy)
+        val l = labels.firstOrNull { it.note == note }
+        if (l == null) { spreadY = null; return null }
+        val ys = labels.map { it.yMm }
+        val spread = spreadY?.let { abs(it - l.yMm) < FLAG_H_MM } == true
+        if (!spread && app.gumpaper.core.notes.LabelFan.stackSize(ys, l.yMm, FLAG_H_MM) > 1) { spreadY = l.yMm; return null }
+        return note
+    }
+
+    /** Whether a tap at ([sx], [sy]) lands on a label. */
+    fun onLabel(sx: Float, sy: Float) = labelAt(sx, sy) != null
+
     fun labelAt(sx: Float, sy: Float): Id? {
         val (x, y) = toSurface(sx, sy)
         val slop = 2.0

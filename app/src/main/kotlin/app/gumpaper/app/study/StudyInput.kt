@@ -94,7 +94,7 @@ class StudyInput(
 
     override fun onTouch(v: View, e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN && dividerSpan?.contains(e.x) == true) return false
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) inMargin = margin != null && e.x >= marginLeft
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) inMargin = margin != null && e.x >= marginLeft && e.x < marginRight
         if (inMargin) {
             if (mode == Mode.MARGIN_INK || mode == Mode.MARGIN_ERASE || (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0))) return marginPen(v, e)
             if (mode == Mode.IGNORE && penPointer >= 0) return true
@@ -104,8 +104,15 @@ class StudyInput(
         }
         if (mode == Mode.INK || mode == Mode.ERASE || (mode == Mode.IGNORE && penPointer >= 0)) return pen(v, e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0)) return pen(v, e)
-        return finger(e)
+        // The Bible panel sits right of the margin for left-handed use (CTRL-02): fingers work in its coordinates.
+        val bx = view.left.toFloat()
+        if (bx == 0f) return finger(e)
+        e.offsetLocation(-bx, 0f)
+        try { return finger(e) } finally { e.offsetLocation(bx, 0f) }
     }
+
+    /** Right edge of the margin panel in ink-view pixels (the screen edge for right-handed use). */
+    var marginRight = Float.MAX_VALUE
 
     // ---- Stylus in the magic margin ----
 
@@ -220,12 +227,12 @@ class StudyInput(
                     // The eraser is a fixed size on screen, like a real one held over the page.
                     erase = EraseSession(stack(), (eraserRadiusPx / view.pxPerMm).toDouble(), { s, r -> doc.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
                         { Brushes.reachMm(view.style(markStyles.getValue(it.mark))) }, Id::new)
-                    val (x, y) = view.toSurface(e.x, e.y); lastEx = x; lastEy = y
-                    sweepTo(e.x, e.y)
+                    val (x, y) = view.toSurface(e.x - view.left, e.y); lastEx = x; lastEy = y
+                    sweepTo(e.x - view.left, e.y)
                 } else {
                     mode = Mode.INK
                     predictor.record(e)
-                    val id = ipv.startStroke(e, penPointer, Brushes.brush(p!!.first), view.screenToSurface(), android.graphics.Matrix())
+                    val id = ipv.startStroke(e, penPointer, Brushes.brush(p!!.first), view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }, android.graphics.Matrix())
                     strokeId = id; strokeStyle[id] = p
                 }
             }
@@ -237,8 +244,8 @@ class StudyInput(
                 }
                 Mode.ERASE -> {
                     val idx = e.findPointerIndex(penPointer).coerceAtLeast(0)
-                    for (h in 0 until e.historySize) sweepTo(e.getHistoricalX(idx, h), e.getHistoricalY(idx, h))
-                    sweepTo(e.getX(idx), e.getY(idx))
+                    for (h in 0 until e.historySize) sweepTo(e.getHistoricalX(idx, h) - view.left, e.getHistoricalY(idx, h))
+                    sweepTo(e.getX(idx) - view.left, e.getY(idx))
                 }
                 else -> {}
             }
@@ -360,7 +367,11 @@ class StudyInput(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved) {
-                    view.labelAt(e.x, e.y)?.let { note -> onLabelTap?.invoke(note); mode = Mode.NONE; velocity?.recycle(); velocity = null; return true }
+                    if (view.onLabel(e.x, e.y)) {
+                        view.tapLabel(e.x, e.y)?.let { note -> onLabelTap?.invoke(note) }
+                        mode = Mode.NONE; velocity?.recycle(); velocity = null; return true
+                    }
+                    view.spreadY = null
                 }
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && fingerIds.size <= 1) {
                     velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); view.fling(it.xVelocity, it.yVelocity) }

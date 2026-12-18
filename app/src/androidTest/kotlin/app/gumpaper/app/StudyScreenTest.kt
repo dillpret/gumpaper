@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -198,6 +198,27 @@ class StudyScreenTest {
             waitFor("section grew") { on(s) { _ -> m.sections.firstOrNull()?.placed?.height ?: 0.0 } > before + 1.0 }
             tilesSettled(s); Thread.sleep(600)
             shot("03h-margin-writing")
+            // MARGIN-07: a reference line names the verses under the clipping.
+            assertTrue(on(s) { _ -> app.gumpaper.text.layout.Clipping.reference(page.layout!!, m.sections[0].fragments[0], m.bookName) }!!.startsWith("Genesis 1:"))
+            // AC-38, AC-41: tapping the clipping glides the Bible so the passage lines up with it; neither zoom changes.
+            val zooms = on(s) { _ -> page.pxPerMm to m.pxPerMm }
+            on(s) { _ -> page.jumpTo(page.oy + 30.0); m.onSectionTapped!!.invoke(m.sections[0], 0) }
+            Thread.sleep(500)
+            on(s) { _ ->
+                val sec = m.sections[0]
+                val want = m.screenY(sec.fragmentTops()[0]).toDouble()
+                // Unless the page is already at its top edge, the passage sits level with the clipping.
+                if (sec.fragments[0].top - want / page.pxPerMm > 0.5) {
+                    val bibleY = (sec.fragments[0].top - page.oy) * page.pxPerMm
+                    assertEquals(want, bibleY, 3.0)
+                }
+            }
+            assertEquals(zooms, on(s) { _ -> page.pxPerMm to m.pxPerMm })
+            // AC-40: collapsing the margin clears focus; new marks are standalone.
+            on(s) { _ -> study.notes.focus(note) }
+            on(s) { _ -> study.collapseMargin() }
+            assertTrue("focus cleared", on(s) { _ -> study.notes.focused == null })
+            on(s) { _ -> study.openMargin() }
 
             // MARGIN-03, AC-05: moving the divider, collapsing and reopening never rescale the Bible.
             val scale0 = on(s) { _ -> page.pxPerMm }
@@ -296,6 +317,11 @@ class StudyScreenTest {
             val share = CrashLogView.shareIntent(logs.first().name, logs.first().readText())
             assertEquals("newer trace", share.getStringExtra(android.content.Intent.EXTRA_TEXT))
             on(s) { _ -> logs.forEach { it.delete() } }
+            // BAG-17: the satchel's material and colour are chosen in the workshop, with no words.
+            on(s) { _ -> w.openSatchelPicker() }
+            Thread.sleep(400)
+            shot("03t-satchel-picker")
+            on(s) { a -> w.satchelPicker!!.dismiss(); a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
@@ -398,6 +424,10 @@ class StudyScreenTest {
             // default and warns about disposal (BIBLE-09, BIBLE-10); the open Bible moves on (NAV-10).
             on(s) { a -> val st = a.study!!; st.closeBag(); val w = st.openWorkshop(); w.showDivider(st.workshopContents().liveDividers.first().id) }
             shot("11-workshop-bibles")
+            // CREATE-07: a bound Bible's cover can still change.
+            val coverBefore = on(s) { a -> a.study!!.bibleCovers().first().coverArgb }
+            on(s) { a -> a.study!!.workshop!!.nextCover(a.study!!.bibleCovers().first()) }
+            assertTrue(on(s) { a -> a.study!!.bibleCovers().first().coverArgb } != coverBefore)
             val first = on(s) { a -> a.study!!.bible }
             assertEquals(first.id, on(s) { a -> a.study!!.desk.defaultId() })
             val ask = on(s) { a -> a.study!!.workshop!!.confirmTrashBible(first)!! }
@@ -491,6 +521,23 @@ class StudyScreenTest {
                 assertEquals(scaleBefore.toDouble(), on(s) { a -> a.study!!.page.pxPerMm }.toDouble(), 0.01)
                 assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
             } finally { shell("settings put system font_scale 1.0") }
+
+            // CTRL-01, CTRL-02: left-handed use mirrors the margin, labels, satchel and cluster; content never mirrors.
+            waitFor("normal text again") { on(s) { a -> a.study != null } }
+            on(s) { a -> app.gumpaper.app.Ui.setLeftHanded(a, true); a.recreate() }
+            try {
+                waitFor("left-handed study") { on(s) { a -> a.study?.leftHanded == true && a.study!!.width > 0 } }
+                on(s) { a -> a.study!!.openMargin() }
+                tilesSettled(s); Thread.sleep(600)
+                shot("14-left-handed")
+                on(s) { a ->
+                    val st = a.study!!
+                    assertTrue("margin left of the Bible", st.margin.right <= st.page.left)
+                }
+            } finally {
+                on(s) { a -> app.gumpaper.app.Ui.setLeftHanded(a, false); a.recreate() }
+                waitFor("right-handed again") { on(s) { a -> a.study?.leftHanded == false } }
+            }
         }
     }
 

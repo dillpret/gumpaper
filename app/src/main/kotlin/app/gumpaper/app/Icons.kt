@@ -19,6 +19,10 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         COLOUR, SIZE, OPACITY, NIB, PRESSURE, FINISH, BODY, HARDNESS, GRAIN, STRENGTH, MIX,
         // The crash logbook (ENG-09).
         LOGBOOK,
+        // The writing hand (CTRL-01): a mitten-like hand holding a pen, palm facing the screen.
+        HAND_RIGHT, HAND_LEFT,
+        // The satchel's look (BAG-17).
+        SATCHEL,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -69,6 +73,26 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     val a = Math.toRadians(i * 45.0); val c = Math.cos(a).toFloat(); val s = Math.sin(a).toFloat()
                     canvas.drawLine(12f + c * 7.5f, 12f + s * 7.5f, 12f + c * 9.8f, 12f + s * 9.8f, stroke)
                 }
+            }
+            Icon.HAND_RIGHT, Icon.HAND_LEFT -> {
+                if (icon == Icon.HAND_LEFT) canvas.scale(-1f, 1f, 12f, 12f)
+                // A rounded hand from the side with a pen in it, nib down to the left.
+                stroke.strokeWidth = 1.8f
+                path.moveTo(10f, 20f); path.cubicTo(7f, 18f, 7f, 13f, 9f, 11f); path.lineTo(12f, 8f)
+                path.cubicTo(13.5f, 6.5f, 16f, 6.5f, 17.5f, 8f); path.cubicTo(19.5f, 10f, 19.5f, 14f, 18f, 17f); path.lineTo(16f, 20f)
+                canvas.drawPath(path, stroke)
+                stroke.strokeWidth = 2.4f; stroke.color = 0xFF7287FD.toInt()
+                canvas.drawLine(16f, 4f, 6f, 16.5f, stroke)
+                stroke.color = ink; stroke.strokeWidth = 1.4f
+                canvas.drawCircle(5.6f, 17.1f, 0.9f, stroke)
+            }
+            Icon.SATCHEL -> {
+                // A small satchel with a flap and handle.
+                stroke.strokeWidth = 1.8f
+                r.set(4f, 9f, 20f, 20f); canvas.drawRoundRect(r, 3f, 3f, stroke)
+                path.moveTo(4.5f, 11f); path.cubicTo(8f, 15f, 16f, 15f, 19.5f, 11f); canvas.drawPath(path, stroke)
+                r.set(9f, 4f, 15f, 10f); canvas.drawArc(r, 180f, 180f, false, stroke)
+                solid.color = 0xFFC9A54A.toInt(); canvas.drawCircle(12f, 14f, 1.3f, solid)
             }
             Icon.LOGBOOK -> {
                 // A small ruled logbook with a ribbon: where GumPaper notes what went wrong.

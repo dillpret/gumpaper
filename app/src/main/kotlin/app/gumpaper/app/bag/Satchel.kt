@@ -32,6 +32,42 @@ class SatchelView(
 
     private val leather = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF7A5232.toInt() }
     private val pocket = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8C6240.toInt() }
+    private val weave = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = Ui.dp(context, 0.7f) }
+
+    /** BAG-17: the satchel's material and colour, chosen in the bag workshop. */
+    var look: app.gumpaper.core.bag.SatchelLook = app.gumpaper.core.bag.SatchelLook()
+        set(v) {
+            field = v
+            leather.color = v.argb
+            pocket.color = ToolArt.mix(v.argb, 0xFFFFFFFF.toInt(), 0.1f)
+            invalidate()
+        }
+
+    /** The material's surface over [rect]: canvas weave, felt fibres, or leather left smooth. */
+    private fun texture(canvas: Canvas, rect: RectF) {
+        canvas.save(); canvas.clipRect(rect)
+        when (look.material) {
+            app.gumpaper.core.bag.SatchelLook.Material.CANVAS -> {
+                weave.color = 0x1E000000
+                val step = Ui.dp(context, 3f)
+                var x = rect.left; while (x < rect.right) { canvas.drawLine(x, rect.top, x, rect.bottom, weave); x += step }
+                weave.color = 0x16FFFFFF
+                var y = rect.top; while (y < rect.bottom) { canvas.drawLine(rect.left, y, rect.right, y, weave); y += step }
+            }
+            app.gumpaper.core.bag.SatchelLook.Material.FELT -> {
+                val rnd = java.util.Random(7)
+                weave.color = 0x22FFFFFF
+                repeat(((rect.width() * rect.height()) / (Ui.dp(context, 3f) * Ui.dp(context, 3f))).toInt().coerceAtMost(4000)) {
+                    val x = rect.left + rnd.nextFloat() * rect.width(); val y = rect.top + rnd.nextFloat() * rect.height()
+                    val a = rnd.nextFloat() * 6.28f; val l = Ui.dp(context, 1.6f)
+                    weave.color = if (it % 2 == 0) 0x22FFFFFF else 0x1A000000
+                    canvas.drawLine(x, y, x + Math.cos(a.toDouble()).toFloat() * l, y + Math.sin(a.toDouble()).toFloat() * l, weave)
+                }
+            }
+            else -> {}
+        }
+        canvas.restore()
+    }
     private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F3E3C8.toInt(); strokeWidth = Ui.dp(context, 1.2f); pathEffect = DashPathEffect(floatArrayOf(Ui.dp(context, 4f), Ui.dp(context, 3f)), 0f) }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
     private val r = RectF()
@@ -64,8 +100,10 @@ class SatchelView(
         }
         r.set(-Ui.dp(context, 20f) + 3f, 6f, body + 3f, height.toFloat() - 2f); canvas.drawRoundRect(r, Ui.dp(context, 14f), Ui.dp(context, 14f), shadow)
         r.set(-Ui.dp(context, 20f), 4f, body, height.toFloat() - 6f); canvas.drawRoundRect(r, Ui.dp(context, 14f), Ui.dp(context, 14f), leather)
+        texture(canvas, r)
         r.set(-Ui.dp(context, 20f), Ui.dp(context, 14f), body - Ui.dp(context, 6f), height.toFloat() - Ui.dp(context, 14f))
         canvas.drawRoundRect(r, Ui.dp(context, 10f), Ui.dp(context, 10f), pocket)
+        texture(canvas, r)
         r.inset(Ui.dp(context, 4f), Ui.dp(context, 4f)); canvas.drawRoundRect(r, Ui.dp(context, 8f), Ui.dp(context, 8f), stitch)
     }
 

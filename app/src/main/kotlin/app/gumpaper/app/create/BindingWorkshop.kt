@@ -73,64 +73,59 @@ class BindingWorkshop(
 
     private fun buildOptions() {
         options.setPadding(gap * 2, gap * 2, gap * 2, gap * 4)
-        options.addView(Ui.title(context, if (firstLaunch) "Your Bible" else "A new Bible", 24f).apply { gravity = Gravity.START })
-        options.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-            text = if (firstLaunch) "Everything is ready as it is. Bind it now, or make it your own first; you can bind other Bibles later."
-            else "Changes are saved as you go. Binding fixes the paper and layout for good."
-            textSize = 14f; setTextColor(Ui.INK); alpha = 0.75f; setPadding(0, gap / 2, 0, gap)
-        })
+        // UX-13: no words on the page of options. Every row shows what it changes, drawn.
         val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(Ui.pill(context, if (firstLaunch) "Bind with defaults" else "Bind") { confirmBind() }.also { it.contentDescription = "Bind" })
-        if (!firstLaunch) actions.addView(Ui.pill(context, "Later") { saveAndLeave() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+        actions.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, if (firstLaunch) "Bind with defaults" else "Bind") { confirmBind() })
+        if (!firstLaunch) actions.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, "Later") { saveAndLeave() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         actions.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe test ink") { preview.wipe() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         options.addView(actions)
 
-        section("Cover and paper")
-        swatches("Cover colour", COVER_COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
-        choice("Cover material", listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
-        choice("Page edges", listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
-        swatches("Edge colour", EDGE_COLOURS, { it.edgeArgb }) { b, c -> b.copy(edgeArgb = c) }
-        swatches("Paper colour", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
-        choice("Paper texture", app.gumpaper.ink.text.PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+        section()
+        swatches("cover", "Cover colour", COVER_COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
+        choice("material", "Cover material", listOf("leather", "cloth", "linen", "kraft"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
+        choice("edges", "Page edges", listOf("plain", "gilt", "coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
+        swatches("edge", "Edge colour", EDGE_COLOURS, { it.edgeArgb }) { b, c -> b.copy(edgeArgb = c) }
+        swatches("paper", "Paper colour", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
+        choice("texture", "Paper texture", app.gumpaper.ink.text.PaperTexture.KINDS.map { it.first }, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
 
-        section("Type")
-        choice("Body typeface", FAMILIES, { it.bodyFamily }, layout = true) { b, v -> b.copy(bodyFamily = v) }
-        choice("Heading typeface", FAMILIES, { it.headingFamily }, layout = true) { b, v -> b.copy(headingFamily = v) }
-        slider("Text size", 2.6, 5.4, 0.05, { it.bodySizeMm.toDouble() }, { "%.1f pt".format(it / 0.3528) }) { b, v -> b.copy(bodySizeMm = v.toFloat()) }
-        slider("Line spacing", 1.1, 1.9, 0.02, { it.lineSpacing }, { "%.2f".format(it) }) { b, v -> b.copy(lineSpacing = v) }
-        choice("Lines", listOf("j" to "Justified", "r" to "Ragged right"), { if (it.justify) "j" else "r" }, layout = true) { b, v -> b.copy(justify = v == "j") }
-        toggle("Hyphenation", { it.hyphenate }) { b, v -> b.copy(hyphenate = v) }
-        choice("Paragraphs", listOf("i" to "First-line indent", "s" to "Space between"), { if (it.paragraphIndent) "i" else "s" }, layout = true) { b, v -> b.copy(paragraphIndent = v == "i") }
+        section()
+        choice("family", "Body typeface", FAMILIES.map { it.first }, { it.bodyFamily }) { b, v -> b.copy(bodyFamily = v) }
+        choice("family", "Heading typeface", FAMILIES.map { it.first }, { it.headingFamily }, heading = "heading") { b, v -> b.copy(headingFamily = v) }
+        slider("size", "Text size", 2.6, 5.4, 0.05, { it.bodySizeMm.toDouble() }, { "%.1f pt".format(it / 0.3528) }) { b, v -> b.copy(bodySizeMm = v.toFloat()) }
+        slider("spacing", "Line spacing", 1.1, 1.9, 0.02, { it.lineSpacing }, { "%.2f".format(it) }) { b, v -> b.copy(lineSpacing = v) }
+        choice("lines", "Lines", listOf("j", "r"), { if (it.justify) "j" else "r" }) { b, v -> b.copy(justify = v == "j") }
+        toggle("hyphenate", "Hyphenation", { it.hyphenate }) { b, v -> b.copy(hyphenate = v) }
+        choice("paragraphs", "Paragraphs", listOf("i", "s"), { if (it.paragraphIndent) "i" else "s" }) { b, v -> b.copy(paragraphIndent = v == "i") }
 
-        section("Verses and chapters")
-        choice("Verse numbers", listOf("SUPERSCRIPT" to "In the text", "MARGIN" to "In the margin"), { it.verseNumbers.name }, layout = true) { b, v -> b.copy(verseNumbers = BibleBinding.VerseNumbers.valueOf(v)) }
-        toggle("Large chapter numbers", { it.dropChapterNumeral }) { b, v -> b.copy(dropChapterNumeral = v) }
-        toggle("Each chapter on its own page", { it.chapterPages }) { b, v -> b.copy(chapterPages = v) }
-        choice("Verse layout", listOf("PARAGRAPHS" to "Paragraphs", "VERSE_PER_LINE" to "One verse per line"), { it.verseLayout.name }, layout = true) { b, v -> b.copy(verseLayout = BibleBinding.VerseLayout.valueOf(v)) }
-        slider("Space between verses", 0.0, 5.0, 0.1, { it.verseGapMm }, { "%.1f mm".format(it) }) { b, v -> b.copy(verseGapMm = v) }
+        section()
+        choice("verseNumbers", "Verse numbers", listOf("SUPERSCRIPT", "MARGIN"), { it.verseNumbers.name }) { b, v -> b.copy(verseNumbers = BibleBinding.VerseNumbers.valueOf(v)) }
+        toggle("dropNumeral", "Large chapter numbers", { it.dropChapterNumeral }) { b, v -> b.copy(dropChapterNumeral = v) }
+        toggle("chapterPages", "Each chapter on its own page", { it.chapterPages }) { b, v -> b.copy(chapterPages = v) }
+        choice("verseLayout", "Verse layout", listOf("PARAGRAPHS", "VERSE_PER_LINE"), { it.verseLayout.name }) { b, v -> b.copy(verseLayout = BibleBinding.VerseLayout.valueOf(v)) }
+        slider("versegap", "Space between verses", 0.0, 5.0, 0.1, { it.verseGapMm }, { "%.1f mm".format(it) }) { b, v -> b.copy(verseGapMm = v) }
 
-        section("Page")
-        slider("Text column", 70.0, 170.0, 1.0, { it.columnWidthMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(columnWidthMm = v) }
-        slider("Left margin", 6.0, 50.0, 1.0, { it.marginLeftMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginLeftMm = v) }
-        slider("Right margin", 6.0, 50.0, 1.0, { it.marginRightMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginRightMm = v) }
+        section()
+        slider("column", "Text column", 70.0, 170.0, 1.0, { it.columnWidthMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(columnWidthMm = v) }
+        slider("marginLeft", "Left margin", 6.0, 50.0, 1.0, { it.marginLeftMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginLeftMm = v) }
+        slider("marginRight", "Right margin", 6.0, 50.0, 1.0, { it.marginRightMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginRightMm = v) }
 
-        section("What the text shows")
-        toggle("Section headings and Psalm titles", { it.showHeadings }) { b, v -> b.copy(showHeadings = v) }
-        toggle("Small caps for LORD", { it.smallCapsLord }) { b, v -> b.copy(smallCapsLord = v) }
-        toggle("Words of Christ in red", { it.redLetters }) { b, v -> b.copy(redLetters = v) }
-        toggle("Footnote markers", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
-        toggle("Cross-reference letters", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
+        section()
+        toggle("headings", "Section headings and Psalm titles", { it.showHeadings }) { b, v -> b.copy(showHeadings = v) }
+        toggle("smallCaps", "Small caps for LORD", { it.smallCapsLord }) { b, v -> b.copy(smallCapsLord = v) }
+        toggle("redLetters", "Words of Christ in red", { it.redLetters }) { b, v -> b.copy(redLetters = v) }
+        toggle("footnotes", "Footnote markers", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
+        toggle("xrefs", "Cross-reference letters", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
 
-        section("Text colours")
-        swatches("Text", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
-        swatches("Verse numbers", ACCENT_COLOURS, { it.verseNumberArgb }) { b, c -> b.copy(verseNumberArgb = c) }
-        swatches("Headings", TEXT_COLOURS + ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
-        swatches("Words of Christ", RED_COLOURS, { it.christArgb }) { b, c -> b.copy(christArgb = c) }
-        swatches("Chapter numbers", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
+        section()
+        swatches("text", "Text", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
+        swatches("verse", "Verse numbers", ACCENT_COLOURS, { it.verseNumberArgb }) { b, c -> b.copy(verseNumberArgb = c) }
+        swatches("heading", "Headings", TEXT_COLOURS + ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
+        swatches("christ", "Words of Christ", RED_COLOURS, { it.christArgb }) { b, c -> b.copy(christArgb = c) }
+        swatches("chapter", "Chapter numbers", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
 
-        section("Magic margin")
-        swatches("Margin paper", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
-        choice("Ruling", listOf("blank" to "Blank", "dots" to "Dots", "lines" to "Lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
+        section()
+        swatches("margin", "Margin paper", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
+        choice("ruling", "Ruling", listOf("blank", "dots", "lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
     }
 
     /**
@@ -151,13 +146,33 @@ class BindingWorkshop(
         )
     }
 
-    private fun section(title: String) {
-        options.addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-            text = title; textSize = 18f; setTextColor(Ui.ACCENT); setPadding(0, gap * 2, 0, gap / 2)
-        })
+    /** A soft stitched line between groups of options, instead of a written section title. */
+    private fun section() {
+        options.addView(View(context).apply {
+            background = GradientDrawable().apply { setColor(Ui.palette.line) }
+        }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 1.5f).toInt()).apply { topMargin = gap * 2; bottomMargin = gap })
     }
 
-    private fun label(text: String) = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); this.text = text; textSize = 14f; setTextColor(Ui.INK); setPadding(0, gap / 2, 0, gap / 3) }
+    /** A row heading: a small drawing of what the row changes; [name] is for TalkBack and long-press. */
+    private fun heading(icon: String, name: String, value: TextView? = null): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, gap / 2, 0, gap / 4)
+        addView(SampleView("icon", icon).apply { contentDescription = name; tooltipText = name },
+            LinearLayout.LayoutParams(Ui.dp(context, 42f).toInt(), Ui.dp(context, 28f).toInt()))
+        if (value != null) addView(value, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+        options.addView(this)
+    }
+
+    /** A drawn option sample (BindSample). */
+    inner class SampleView(val kind: String, val value: String, private val face: android.graphics.Typeface? = null) : View(context) {
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val k = kotlin.math.min(width / BindSample.W, height / BindSample.H)
+            canvas.save()
+            canvas.translate((width - BindSample.W * k) / 2, (height - BindSample.H * k) / 2); canvas.scale(k, k)
+            BindSample.draw(canvas, kind, value, Ui.INK, face)
+            canvas.restore()
+        }
+    }
 
     /** Applies a change: saved to the draft at once, the preview retypesets only when the layout changes. */
     fun change(f: (BibleBinding) -> BibleBinding) {
@@ -171,22 +186,34 @@ class BindingWorkshop(
         if (relayout) preview.retypeset() else preview.invalidate()
     }
 
-    private fun choice(name: String, values: List<Pair<String, String>>, get: (BibleBinding) -> String, @Suppress("UNUSED_PARAMETER") layout: Boolean = false, set: (BibleBinding, String) -> BibleBinding) {
-        options.addView(label(name))
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val pills = values.map { (v, text) -> v to Ui.pill(context, text) { change { b -> set(b, v) } }.also { it.textSize = 14f } }
-        pills.forEach { (_, p) -> row.addView(p, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap / 2 }) }
+    /**
+     * A choice drawn as samples (UX-13): each chip shows what the option does. [kind] picks the
+     * drawing, [heading] the row's icon (none when the samples speak for themselves).
+     */
+    private fun choice(kind: String, name: String, values: List<String>, get: (BibleBinding) -> String, heading: String? = null, set: (BibleBinding, String) -> BibleBinding) {
+        heading?.let { heading(it, name) }
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, gap / 3, 0, gap / 3) }
+        val chips = values.map { v ->
+            val face = if (kind == "family") runCatching { graph.fonts.typeface(app.gumpaper.text.layout.FontRef(v)) }.getOrNull() else null
+            v to SampleView(kind, v, face).apply {
+                contentDescription = "$name: $v"; tooltipText = contentDescription
+                background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.pill) }
+                setOnClickListener { change { b -> set(b, v) } }
+            }
+        }
+        chips.forEach { (_, c) -> row.addView(c, LinearLayout.LayoutParams(Ui.dp(context, 66f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = gap / 2 }) }
         options.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
-        val refresh = { pills.forEach { (v, p) -> Ui.selected(p, get(binding) == v) } }
+        val refresh = { chips.forEach { (v, c) -> (c.background as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == v) 2.5f else 1f).toInt(), if (get(binding) == v) Ui.ACCENT else Ui.palette.line); c.isSelected = get(binding) == v } }
         refreshers += refresh; refresh()
     }
 
-    private fun toggle(name: String, get: (BibleBinding) -> Boolean, set: (BibleBinding, Boolean) -> BibleBinding) =
-        choice(name, listOf("on" to "On", "off" to "Off"), { if (get(it)) "on" else "off" }) { b, v -> set(b, v == "on") }
+    /** On and off as two samples of the feature: with it, and the same scrap without it. */
+    private fun toggle(kind: String, name: String, get: (BibleBinding) -> Boolean, set: (BibleBinding, Boolean) -> BibleBinding) =
+        choice(kind, name, listOf("on", "off"), { if (get(it)) "on" else "off" }) { b, v -> set(b, v == "on") }
 
-    private fun slider(name: String, min: Double, max: Double, step: Double, get: (BibleBinding) -> Double, show: (Double) -> String, set: (BibleBinding, Double) -> BibleBinding) {
-        val l = label(name)
-        options.addView(l)
+    private fun slider(icon: String, name: String, min: Double, max: Double, step: Double, get: (BibleBinding) -> Double, show: (Double) -> String, set: (BibleBinding, Double) -> BibleBinding) {
+        val l = TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK) }
+        heading(icon, name, l)
         val steps = ((max - min) / step).roundToInt()
         val bar = SeekBar(context).apply {
             this.max = steps
@@ -200,15 +227,15 @@ class BindingWorkshop(
         options.addView(bar, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 48f).toInt()))
         val refresh = {
             val v = get(binding)
-            l.text = "$name: ${show(v)}"
+            l.text = show(v)
             val p = ((v - min) / step).roundToInt().coerceIn(0, steps)
             if (bar.progress != p) bar.progress = p
         }
         refreshers += refresh; refresh()
     }
 
-    private fun swatches(name: String, colours: List<Int>, get: (BibleBinding) -> Int, set: (BibleBinding, Int) -> BibleBinding) {
-        options.addView(label(name))
+    private fun swatches(icon: String, name: String, colours: List<Int>, get: (BibleBinding) -> Int, set: (BibleBinding, Int) -> BibleBinding) {
+        heading(icon, name)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val size = Ui.dp(context, 40f).toInt()
         val chips = colours.map { c ->

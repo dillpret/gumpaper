@@ -36,6 +36,13 @@ object Ui {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("chrome.theme", c.name).apply()
     }
 
+    /** CTRL-01, CTRL-02: handedness. Left-handed use mirrors the margin, labels, satchel and cluster. */
+    fun leftHanded(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("hand.left", false)
+
+    fun setLeftHanded(ctx: Context, left: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("hand.left", left).commit()
+    }
+
     private const val PREFS = "chrome"
 
     private var nunito: android.graphics.Typeface? = null
