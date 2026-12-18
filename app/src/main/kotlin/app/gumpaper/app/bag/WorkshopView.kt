@@ -62,8 +62,8 @@ class WorkshopView(
         val gap = Ui.dp(context, 10f).toInt()
         val make = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(Ui.pill(context, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-            addView(Ui.pill(context, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
+            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
             for ((label, tool) in listOf("New pen" to ToolType.PEN, "New pencil" to ToolType.PENCIL, "New highlighter" to ToolType.HIGHLIGHTER, "New wax" to ToolType.WAX))
                 addView(Ui.pill(context, label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
             addView(Ui.pill(context, "New pouch") { makeContainer(ContainerKind.POUCH) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
@@ -74,7 +74,7 @@ class WorkshopView(
         addView(makeScroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
         // Book creation is reached from the same worktable (BAG-15, WU-17).
         addView(Ui.pill(context, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
-        addView(Ui.pill(context, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
+        addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }

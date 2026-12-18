@@ -76,11 +76,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var bagDivider: Id? = null
     private val toolsChanged: () -> Unit = { post { loadTools() } }
     // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
-    private val newNoteButton = Ui.pill(context, "New note") { notes.newNotePressed() }
+    private val newNoteButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.NOTE, "New note") { notes.newNotePressed() }
     /** ANNO-14: the focused note's colour, beside New note. */
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
-    private val undoButton = Ui.pill(context, "Undo") { undo() }
-    private val redoButton = Ui.pill(context, "Redo") { redo() }
+    private val undoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { undo() }
+    private val redoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { redo() }
     private val debug = TextView(context).apply {
         textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
@@ -377,15 +377,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun refreshNotes() {
         val armed = notes.state == app.gumpaper.core.notes.NoteFocus.State.Armed
         Ui.selected(newNoteButton, armed)
-        val size = Ui.dp(context, 12f).toInt()
         // (Outside apply: inside it, `current` would be the drawable's own getCurrent().)
         val nextColour = (tools.getOrNull(current)?.first?.let { app.gumpaper.ink.Brushes.argb(it) } ?: 0xFF1F2A44.toInt()) or 0xFF000000.toInt()
-        val next = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(nextColour)
-            setStroke(Ui.dp(context, 1f).toInt(), 0x44000000); setSize(size, size)
-        }
-        newNoteButton.setCompoundDrawablesRelativeWithIntrinsicBounds(next, null, null, null)
-        newNoteButton.compoundDrawablePadding = Ui.dp(context, 8f).toInt()
+        // The tab icon takes the colour the next note will have.
+        (newNoteButton.compoundDrawablesRelative[0] as? app.gumpaper.app.IconDrawable)?.let { it.fill = nextColour; it.invalidateSelf() }
         val focused = notes.focused
         val colour = focused?.let { id -> page.surface?.let { s -> doc.annotations(s).firstOrNull { it.id == id }?.argb } }
         focusSwatch.visibility = if (colour != null) VISIBLE else GONE

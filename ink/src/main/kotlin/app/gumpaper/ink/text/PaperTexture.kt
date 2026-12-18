@@ -27,7 +27,7 @@ object PaperTexture {
                 // Signed darkness: positive darkens, negative lightens; kept within a few percent.
                 val v = when (kind) {
                     "vellum" -> (r.nextFloat() - 0.5f) * 0.10f
-                    "laid" -> (if (y % 4 == 0) 0.05f else 0f) + (if (x % 64 == 0) 0.06f else 0f) + (r.nextFloat() - 0.5f) * 0.04f
+                    "laid" -> (if (y % 4 == 0) 0.05f else 0f) + (if (x % 64 == 0) 0.035f else 0f) + (r.nextFloat() - 0.5f) * 0.04f
                     "linen" -> (if (x % 3 == 0) 0.035f else 0f) + (if (y % 3 == 0) 0.035f else 0f) + (r.nextFloat() - 0.5f) * 0.05f
                     else -> 0f
                 }
