@@ -434,6 +434,12 @@ class StudyScreenTest {
             on(s) { a -> a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), coverArgb = 0xFF2D4A3E.toInt(), redLetters = true, bodyFamily = "atkinson-hyperlegible", bodySizeMm = 4.2f, chapterPages = true, marginRuling = "dots", paperTexture = "laid") } }
             Thread.sleep(1500)
             shot("09b-binding-changed")
+            on(s) { a -> a.binding!!.openHelp("Cross-reference letters") }
+            Thread.sleep(800)
+            shot("09c-binding-help")
+            on(s) { a -> a.binding!!.showActualSize(true) }
+            Thread.sleep(500)
+            shot("09d-binding-actual-size")
             val newBible = on(s) { a -> a.binding!!.draft.id }
             on(s) { a -> a.binding!!.bind() }
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }

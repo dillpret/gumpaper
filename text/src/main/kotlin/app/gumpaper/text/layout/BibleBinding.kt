@@ -39,16 +39,16 @@ data class BibleBinding(
     val chapterPages: Boolean = false,
     // Appearance (CREATE-08). These never change the layout, so they are not frozen into it.
     val paperArgb: Int = 0xFFFBF7EC.toInt(),
-    val paperTexture: String = "smooth",
+    val paperTexture: String = "vellum",
     val bodyArgb: Int = 0xFF262320.toInt(),
     val verseNumberArgb: Int = 0xFF8A7A62.toInt(),
     val headingArgb: Int = 0xFF2F3A48.toInt(),
     val christArgb: Int = 0xFF9E2B22.toInt(),
     val chapterNumberArgb: Int = 0xFF7A3B2E.toInt(),
-    val coverArgb: Int = 0xFF5A3A2A.toInt(),
-    val coverMaterial: String = "leather",
+    val coverArgb: Int = 0xFF2D4A3E.toInt(),
+    val coverMaterial: String = "cloth",
     /** "plain", "gilt" or "coloured" (then [edgeArgb]). */
-    val pageEdges: String = "plain",
+    val pageEdges: String = "gilt",
     val edgeArgb: Int = 0xFF9E2B22.toInt(),
     val marginPaperArgb: Int = 0xFFFDFBF5.toInt(),
     /** Magic margin ruling: "blank", "dots" or "lines" (MARGIN-15). */

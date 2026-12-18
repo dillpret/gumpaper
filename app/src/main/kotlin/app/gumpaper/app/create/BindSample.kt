@@ -119,4 +119,26 @@ object BindSample {
             }
         }
     }
+    /** A cover material's grain over [rect], in whatever units the canvas is in (millimetres on pages). */
+    fun grain(c: Canvas, material: String, rect: RectF) {
+        val u = kotlin.math.max(0.35f, kotlin.math.min(rect.width(), rect.height()) / 60f)
+        line.strokeWidth = u * 0.25f; line.pathEffect = null
+        when (material) {
+            "leather" -> { val rnd = java.util.Random(3); fill.color = 0x14000000; repeat(((rect.width() * rect.height()) / (u * u * 6f)).toInt().coerceAtMost(2500)) { c.drawCircle(rect.left + rnd.nextFloat() * rect.width(), rect.top + rnd.nextFloat() * rect.height(), u * 0.35f, fill) } }
+            "cloth" -> { line.color = 0x1AFFFFFF; var x = rect.left; while (x < rect.right) { c.drawLine(x, rect.top, x, rect.bottom, line); x += u * 0.7f } }
+            "linen" -> { line.color = 0x1EFFFFFF; var x = rect.left; while (x < rect.right) { c.drawLine(x, rect.top, x, rect.bottom, line); x += u } ; var y = rect.top; while (y < rect.bottom) { c.drawLine(rect.left, y, rect.right, y, line); y += u } }
+            "kraft" -> { val rnd = java.util.Random(5); fill.color = 0x22000000; repeat(((rect.width() * rect.height()) / (u * u * 10f)).toInt().coerceAtMost(2000)) { c.drawCircle(rect.left + rnd.nextFloat() * rect.width(), rect.top + rnd.nextFloat() * rect.height(), u * 0.25f, fill) } }
+        }
+    }
+
+    /** The bound book as it stands closed: cover in its colour and material, page block edge on the right. */
+    fun closedBook(c: Canvas, x: Float, y: Float, w: Float, h: Float, cover: Int, material: String, edge: Int) {
+        val block = w * 0.14f
+        fill.color = edge; r.set(x + w - block - w * 0.04f, y + h * 0.03f, x + w, y + h * 0.97f); c.drawRect(r, fill)
+        line.color = 0x26000000; line.strokeWidth = 1f; var ly = r.top + 2f; while (ly < r.bottom) { c.drawLine(r.left, ly, r.right, ly, line); ly += 3f }
+        fill.color = cover; r.set(x, y, x + w - block, y + h); c.drawRoundRect(r, w * 0.06f, w * 0.06f, fill)
+        c.save(); c.clipRect(r); grain(c, material, r); c.restore()
+        fill.color = 0x30000000; r.set(x, y, x + w * 0.1f, y + h); c.drawRect(r, fill)
+        if (material == "leather") { line.color = 0x55F3E3C8; line.strokeWidth = 1f; line.pathEffect = android.graphics.DashPathEffect(floatArrayOf(4f, 3f), 0f); r.set(x + w * 0.16f, y + w * 0.08f, x + w - block - w * 0.08f, y + h - w * 0.08f); c.drawRoundRect(r, w * 0.04f, w * 0.04f, line); line.pathEffect = null }
+    }
 }

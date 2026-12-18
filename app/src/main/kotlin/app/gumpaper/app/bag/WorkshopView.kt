@@ -64,6 +64,7 @@ class WorkshopView(
 
     private val table = TableView()
     private lateinit var satchelPill: android.view.View
+    private lateinit var settingsPill: android.view.View
 
     /** The tap on the quick-slot strip: moves it to the open bag's other edge (BAG-06). */
     fun moveQuickStrip() = table.moveQuickStrip()
@@ -101,7 +102,6 @@ class WorkshopView(
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }
 
-    private lateinit var settingsPill: View
 
     /** The open settings card, if any. */
     internal var settings: android.widget.PopupWindow? = null
