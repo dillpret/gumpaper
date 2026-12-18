@@ -41,7 +41,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         val cur = dividers.firstOrNull { it.id == divider }
         // Tabs: the others behind, the current one joined to its face (BAG-03).
         for (d in dividers) if (d.id != divider) tab(canvas, d.tabX, d.argb, d.icon, false, contents.label(d.id))
-        if (addTab) tab(canvas, ADD_TAB_X, 0xFF9C8A70.toInt(), "+", false)
+        if (addTab) tab(canvas, ADD_TAB_X, 0xFF9C8A70.toInt(), "+", false, LabelInk.EMPTY)
         r.set(1.2f, 1.6f, FACE_W.toFloat() + 1.2f, FACE_H.toFloat() + 1.6f); canvas.drawRoundRect(r, 6f, 6f, shadow)
         bagPaint.color = cur?.argb ?: 0xFF7A5C3E.toInt()
         r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)

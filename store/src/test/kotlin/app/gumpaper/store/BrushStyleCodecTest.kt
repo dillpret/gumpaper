@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TOOL-06
+// Spec: TOOL-06, ENG-12
 
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
@@ -23,5 +23,17 @@ class BrushStyleCodecTest {
             assertEquals(s, BrushStyleCodec.decode(BrushStyleCodec.encode(s)))
         }
         assertTrue("body=pop" in BrushStyleCodec.encode(soft.copy(body = Body.POP)))
+    }
+
+    /** ENG-12: every style snapshot carries a finish (matte in Phase 1); later finishes need no migration. */
+    @Test fun finishIsCarriedAndDefaultsToMatte() {
+        val pen = BrushStyle(ToolType.PEN, 0xFF2B3A67.toInt(), 0.5f)
+        assertEquals(app.gumpaper.core.model.Finish.MATTE, pen.finish)
+        for (f in app.gumpaper.core.model.Finish.entries) {
+            val s = pen.copy(finish = f)
+            assertEquals(f, BrushStyleCodec.decode(BrushStyleCodec.encode(s)).finish)
+        }
+        val old = BrushStyleCodec.encode(pen).replace("finish=matte;", "")
+        assertEquals(app.gumpaper.core.model.Finish.MATTE, BrushStyleCodec.decode(old).finish, "a style saved without the field reads as matte")
     }
 }

@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TEXT-04, BIBLE-02, BIBLE-03, CREATE-03, CREATE-05, CREATE-06, CREATE-07
+// Spec: CREATE-01, CREATE-02, MARGIN-01, MARGIN-15, ENG-02, BIBLE-05, TEXT-04, BIBLE-02, BIBLE-03, CREATE-03, CREATE-05, CREATE-06, CREATE-07
 
 import app.gumpaper.core.Id
 import app.gumpaper.text.BiblePackage
@@ -120,5 +120,34 @@ class BibleImportTest {
         val b = app.gumpaper.text.layout.BibleBinding(paperArgb = 0xFF101010.toInt(), coverMaterial = "linen", pageEdges = "gilt", marginRuling = "dots", christArgb = 0xFFAA0000.toInt())
         assertEquals(b, app.gumpaper.text.layout.BibleBindingJson.decode(app.gumpaper.text.layout.BibleBindingJson.encode(b)))
         assertEquals(app.gumpaper.text.layout.BibleBinding(), app.gumpaper.text.layout.BibleBindingJson.decode("""{"columnWidthMm":120.0}"""))
+    }
+
+    /**
+     * CREATE-01, CREATE-02: the first Bible is a draft with every default already chosen, and
+     * binding it needs no choice at all. MARGIN-01, MARGIN-15: its magic margin is part of the
+     * binding, with its own paper and ruling. ENG-02, BIBLE-05: the bound geometry is in
+     * millimetres and fixed by the binding alone, so any screen or orientation shows the same page.
+     */
+    @Test fun theFirstDraftBindsWithDefaultsAndItsMarginIsPartOfTheBinding() {
+        val s = store()
+        val source = BibleImport.import(s, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), 5)
+        val bag = BibleShelf.firstBag(s, Id::new, 5)
+        assertTrue(BibleShelf.drafts(s, bag.id).isEmpty())
+        val draft = BibleShelf.newDraft(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(), 6, Id::new)
+        val defaults = BibleShelf.binding(s, draft.id)!!
+        assertTrue(defaults.marginPaperArgb != 0 && defaults.marginRuling.isNotEmpty(), "the margin comes with the binding")
+        val bound = BibleShelf.bindDraft(s, draft.id, HalfEm, 7, Id::new)
+        assertEquals(listOf(bound.id), BibleShelf.bibles(s, bag.id).map { it.id })
+        val layout = BibleShelf.layout(s, BibleShelf.scrolls(s, bound)[0].surface)!!
+        assertEquals(defaults.pageWidthMm, layout.widthMm, 1e-6)
+        // The same binding typesets to the same millimetres every time (no screen in the input).
+        val again = BibleShelf.bind(s, bag.id, source, defaults, HalfEm, 8, Id::new)
+        val layout2 = BibleShelf.layout(s, BibleShelf.scrolls(s, again)[0].surface)!!
+        assertEquals(layout.widthMm, layout2.widthMm); assertEquals(layout.heightMm, layout2.heightMm)
+        assertEquals(layout.runs.map { it.x to it.baseline }, layout2.runs.map { it.x to it.baseline })
+        // MARGIN-15: margin paper and ruling are set apart from the Bible paper.
+        val own = BibleShelf.bind(s, bag.id, source, defaults.copy(paperArgb = 0xFF20242E.toInt(), marginPaperArgb = 0xFFF4E9D0.toInt(), marginRuling = "grid"), HalfEm, 9, Id::new)
+        val b = BibleShelf.binding(s, own.id)!!
+        assertEquals(0xFF20242E.toInt(), b.paperArgb); assertEquals(0xFFF4E9D0.toInt(), b.marginPaperArgb); assertEquals("grid", b.marginRuling)
     }
 }
