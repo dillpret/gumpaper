@@ -23,6 +23,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         HAND_RIGHT, HAND_LEFT,
         // The satchel's look (BAG-17).
         SATCHEL,
+        // Drawn labels (TOOL-05, BAG-02): a tag with a scribble, and the label eraser.
+        LABEL, RUB,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -93,6 +95,25 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.moveTo(4.5f, 11f); path.cubicTo(8f, 15f, 16f, 15f, 19.5f, 11f); canvas.drawPath(path, stroke)
                 r.set(9f, 4f, 15f, 10f); canvas.drawArc(r, 180f, 180f, false, stroke)
                 solid.color = 0xFFC9A54A.toInt(); canvas.drawCircle(12f, 14f, 1.3f, solid)
+            }
+            Icon.LABEL -> {
+                // A rounded luggage tag on a loop of string, with a handwritten scribble.
+                stroke.strokeWidth = 1.7f
+                r.set(3.5f, 7f, 20.5f, 17f); canvas.drawRoundRect(r, 3f, 3f, stroke)
+                canvas.drawCircle(6.8f, 12f, 1f, stroke)
+                stroke.strokeWidth = 1.3f
+                path.moveTo(9.5f, 13.5f); path.cubicTo(10.5f, 9.5f, 11.5f, 9.5f, 12f, 13f); path.cubicTo(12.6f, 15f, 14f, 9.5f, 15f, 11.5f); path.cubicTo(15.8f, 13.5f, 16.8f, 12.5f, 18f, 11f)
+                canvas.drawPath(path, stroke)
+                path.reset(); path.moveTo(6.8f, 11f); path.cubicTo(5f, 5f, 9f, 3f, 11f, 4.5f); canvas.drawPath(path, stroke)
+            }
+            Icon.RUB -> {
+                // A soft block eraser, tilted, with a crumb or two.
+                stroke.strokeWidth = 1.7f
+                canvas.save(); canvas.rotate(-30f, 12f, 12f)
+                r.set(5f, 8.5f, 19f, 15.5f); canvas.drawRoundRect(r, 2.2f, 2.2f, stroke)
+                canvas.drawLine(10.5f, 8.8f, 10.5f, 15.2f, stroke)
+                canvas.restore()
+                solid.color = ink; canvas.drawCircle(7f, 19.5f, 0.9f, solid); canvas.drawCircle(10f, 20.5f, 0.7f, solid)
             }
             Icon.LOGBOOK -> {
                 // A small ruled logbook with a ribbon: where GumPaper notes what went wrong.

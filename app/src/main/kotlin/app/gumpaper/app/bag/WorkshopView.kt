@@ -125,20 +125,40 @@ class WorkshopView(
     }
 
     fun openSatchelPicker() {
-        satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook)
+        // BAG-17: the flap's drawn label identifies the bag; it is written from the same picker.
+        satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook) { openLabelPad(workshop.bag, satchelLook().argb) }
     }
 
-    fun release() { workshop.removeListener(listener); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
+    fun release() { workshop.removeListener(listener); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
-    /** Back: the bench or the wastebasket first, then the workshop (Back priority list). */
+    /** The open label writing pad (TOOL-05, BAG-02, BAG-17), if any. */
+    var labelPad: LabelPad? = null
+        private set
+
+    /** Opens the label strip for [owner] (a divider, a tool or the bag's flap) over the worktable. */
+    fun openLabelPad(owner: Id, surfaceArgb: Int): LabelPad {
+        closeLabelPad()
+        satchelPicker?.dismiss()
+        return LabelPad(context, contents.label(owner), surfaceArgb, contents.swatches,
+            onDone = { workshop.setLabel(owner, it); closeLabelPad() }, onCancel = { closeLabelPad() }).also {
+            it.elevation = Ui.dp(context, 30f)
+            labelPad = it
+            addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets()
+        }
+    }
+
+    fun closeLabelPad() { labelPad?.let { removeView(it) }; labelPad = null; table.invalidate() }
+
+    /** Back: the label pad, the bench or the wastebasket first, then the workshop (Back priority list). */
     fun back(): Boolean {
+        if (labelPad != null) { closeLabelPad(); return true }
         if (bench != null) { closeBench(); return true }
         if (wastebasket != null) { closeWastebasket(); return true }
         return false
     }
 
     /** Something drawn over the worktable that Back closes first. */
-    val overlayOpen get() = bench != null || wastebasket != null
+    val overlayOpen get() = labelPad != null || bench != null || wastebasket != null
 
     var wastebasket: WastebasketView? = null
         private set
@@ -270,7 +290,7 @@ class WorkshopView(
             val id = dragging ?: return
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             val mx = (dragX - fx) / k - dragDx; val my = (dragY - fy) / k - dragDy
-            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null) 0f else it.place.rotDeg, true) }
+            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null) 0f else it.place.rotDeg, true, contents.label(id)) }
             contents.container(id)?.let { face.drawLifted(canvas, contents, it, id == openContainer, mx, my) }
             canvas.restore()
         }
@@ -449,8 +469,9 @@ class WorkshopView(
             PopupMenu(context, a).apply {
                 if (!eraser) { menu.add(0, 1, 0, "Edit"); menu.add(0, 2, 1, "Duplicate") }
                 menu.add(0, 4, 2, if (inSlots) "Take out of quick slots" else "Put in quick slots").isEnabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS
-                if (!eraser) menu.add(0, 3, 3, "Delete")
-                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id) }; true }
+                if (!eraser) menu.add(0, 5, 3, "Write a label")
+                if (!eraser) menu.add(0, 3, 4, "Delete")
+                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id); 5 -> openLabelPad(id, LabelArt.TAPE) }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
             }
@@ -478,11 +499,12 @@ class WorkshopView(
         private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Next colour"); if (d.icon != "book") menu.add(0, 5, 0, "Next icon"); menu.add(0, 2, 1, "Slide tab left"); menu.add(0, 3, 2, "Slide tab right"); menu.add(0, 4, 3, "Delete divider")
+                menu.add(0, 1, 0, "Next colour"); if (d.icon != "book") menu.add(0, 5, 0, "Next icon"); menu.add(0, 6, 0, "Write a label"); menu.add(0, 2, 1, "Slide tab left"); menu.add(0, 3, 2, "Slide tab right"); menu.add(0, 4, 3, "Delete divider")
                 setOnMenuItemClickListener { m ->
                     when (m.itemId) {
                         1 -> workshop.restyleDivider(d.id, argb = DIVIDER_COLOURS[(DIVIDER_COLOURS.indexOf(d.argb) + 1).mod(DIVIDER_COLOURS.size)])
                         5 -> workshop.restyleDivider(d.id, icon = TabIcons.next(d.icon))
+                        6 -> openLabelPad(d.id, d.argb)
                         2 -> workshop.restyleDivider(d.id, tabX = d.tabX - 0.08f)
                         3 -> workshop.restyleDivider(d.id, tabX = d.tabX + 0.08f)
                         4 -> {

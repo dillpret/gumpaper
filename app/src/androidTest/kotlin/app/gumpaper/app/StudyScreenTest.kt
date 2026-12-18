@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: TOOL-05, CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -321,7 +321,24 @@ class StudyScreenTest {
             on(s) { _ -> w.openSatchelPicker() }
             Thread.sleep(400)
             shot("03t-satchel-picker")
-            on(s) { a -> w.satchelPicker!!.dismiss(); a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
+            // TOOL-05, BAG-02, BAG-17: handwritten labels on a tab, a tool's name tape and the flap; each is one undo step.
+            val pensWord = listOf(
+                floatArrayOf(6f, 6f, 6f, 18f), floatArrayOf(6f, 7f, 10f, 5.5f, 12f, 8f, 10.5f, 11f, 6f, 11f),
+                floatArrayOf(15f, 10f, 19f, 9.5f, 19.5f, 7f, 16.5f, 6.5f, 14.5f, 9f, 15f, 12f, 18f, 13f, 21f, 11.5f),
+                floatArrayOf(23f, 13f, 23f, 7f, 24f, 8f, 26f, 6.3f, 28f, 7.5f, 28.3f, 13f),
+                floatArrayOf(35.5f, 7f, 32.5f, 6.8f, 31.8f, 8.8f, 35.5f, 10f, 36f, 12f, 33f, 13.2f, 31f, 12.5f))
+            on(s) { _ -> w.satchelPicker!!.dismiss(); w.showDivider(w.workshop.contents.liveDividers[2].id); val pad = w.openLabelPad(w.divider!!, w.workshop.contents.divider(w.divider!!)!!.argb); pensWord.forEach { pad.write(*it) } }
+            Thread.sleep(300)
+            shot("03u-label-pad")
+            on(s) { _ -> w.labelPad!!.done() }
+            assertTrue("the tab wears its label", on(s) { _ -> w.workshop.contents.label(w.divider!!).strokes.size == 5 })
+            on(s) { _ -> val tool = w.workshop.contents.itemsOn(w.divider!!).first().stationery.id; val pad = w.openLabelPad(tool, app.gumpaper.app.bag.LabelArt.TAPE); pensWord.forEach { pad.write(*it) }; pad.done()
+                val pad2 = w.openLabelPad(w.workshop.bag, app.gumpaper.core.bag.SatchelLook.COLOURS[4]); pensWord.forEach { pad2.write(*it) }; pad2.done() }
+            shot("03v-labels-on-tab-and-tool")
+            on(s) { _ -> w.workshop.undo() }
+            assertTrue("undo takes the flap label back", on(s) { _ -> w.workshop.contents.label(w.workshop.bag).isEmpty })
+            on(s) { _ -> w.workshop.redo() }
+            on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).

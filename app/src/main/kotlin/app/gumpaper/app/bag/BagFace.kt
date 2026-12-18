@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
@@ -35,23 +36,24 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
     private val r = RectF()
 
     fun draw(canvas: Canvas, contents: BagContents, divider: Id?, skip: Id? = null, addTab: Boolean = false, open: Id? = null) {
+        labelOf = contents::label
         val dividers = contents.liveDividers
         val cur = dividers.firstOrNull { it.id == divider }
         // Tabs: the others behind, the current one joined to its face (BAG-03).
-        for (d in dividers) if (d.id != divider) tab(canvas, d.tabX, d.argb, d.icon, false)
+        for (d in dividers) if (d.id != divider) tab(canvas, d.tabX, d.argb, d.icon, false, contents.label(d.id))
         if (addTab) tab(canvas, ADD_TAB_X, 0xFF9C8A70.toInt(), "+", false)
         r.set(1.2f, 1.6f, FACE_W.toFloat() + 1.2f, FACE_H.toFloat() + 1.6f); canvas.drawRoundRect(r, 6f, 6f, shadow)
         bagPaint.color = cur?.argb ?: 0xFF7A5C3E.toInt()
         r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
         r.inset(3f, 3f); canvas.drawRoundRect(r, 4f, 4f, stitch)
-        if (cur != null) tab(canvas, cur.tabX, cur.argb, cur.icon, true)
+        if (cur != null) tab(canvas, cur.tabX, cur.argb, cur.icon, true, contents.label(cur.id))
         if (divider == null) return
         // Closed containers sit on the backing under loose tools; the open one lies over everything.
         val holders = contents.containersOn(divider)
         for (h in holders) if (h.container.id != open && h.container.id != skip) drawContainer(canvas, contents, h, false, skip)
         for (it in contents.itemsOn(divider)) {
             if (it.stationery.id == skip) continue
-            drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false)
+            drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false, contents.label(it.stationery.id))
         }
         holders.firstOrNull { it.container.id == open && it.container.id != skip }?.let { drawContainer(canvas, contents, it, true, skip) }
     }
@@ -130,12 +132,16 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
     private val zip = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xCCD8C9A8.toInt(); strokeWidth = 1.4f; pathEffect = DashPathEffect(floatArrayOf(0.9f, 0.7f), 0f) }
     private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    private var labelOf: ((Id) -> LabelInk)? = null
+
     private fun drawInside(canvas: Canvas, h: BagContents.Holder, b: RectF, inside: List<BagContents.Item>, skip: Id?) {
         inside.forEachIndexed { i, it ->
             if (it.stationery.id == skip) return@forEachIndexed
             val (x, y) = slot(h, b, i)
             canvas.save(); canvas.translate(x, y)
-            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
+            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+            labelOf?.invoke(it.stationery.id)?.let { l -> ToolArt.size(it.stationery.tool).let { s -> LabelArt.nameTape(canvas, l, s.widthMm, s.lengthMm) } }
+            canvas.restore()
         }
     }
 
@@ -172,22 +178,25 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         return slot(h, bounds(contents, h, true, cb), i)
     }
 
-    fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean) {
+    fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean, label: LabelInk = LabelInk.EMPTY) {
         canvas.save(); canvas.translate(x, y); canvas.rotate(rot)
         val s = ToolArt.size(tool)
         val lift = if (lifted) 2.5f else 0f
         val st = style?.let(styleOf)
         ToolArt.drawShadow(canvas, tool, st, 0.8f + lift * 0.4f, 0.8f + lift)
         ToolArt.draw(canvas, tool, st)
+        // TOOL-05: the tool's handwritten name tape, if it has one.
+        LabelArt.nameTape(canvas, label, s.widthMm, s.lengthMm)
         canvas.restore()
     }
 
-    private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean) {
+    private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean, label: LabelInk) {
         val x = (FACE_W - TAB_W).toFloat() * tabX
         r.set(x, -TAB_H.toFloat(), x + TAB_W.toFloat(), if (front) 4f else 2f)
         bagPaint.color = if (front) argb else ToolArt.mix(argb, 0xFF000000.toInt(), 0.18f)
         canvas.drawRoundRect(r, 3f, 3f, bagPaint)
-        // UX-13: a drawn icon, not a word.
+        // BAG-02: a handwritten label when the tab has one; otherwise a drawn icon, not a word (UX-13).
+        if (!label.isEmpty) { r.set(x + 1.5f, -TAB_H.toFloat() + 1f, x + TAB_W.toFloat() - 1.5f, 1f); LabelArt.draw(canvas, label, r); return }
         TabIcons.draw(canvas, icon, x + TAB_W.toFloat() / 2, -TAB_H.toFloat() / 2 + 0.6f, 7.5f, 0xDDFFF6E6.toInt())
     }
 

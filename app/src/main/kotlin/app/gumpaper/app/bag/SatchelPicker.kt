@@ -15,7 +15,7 @@ import app.gumpaper.core.bag.SatchelLook
  * Choosing the satchel's material and colour (BAG-17), with no words: three small satchel
  * swatches (leather, canvas, felt) above a row of colours. Each tap applies at once.
  */
-class SatchelPicker(context: Context, initial: SatchelLook, private val onChange: (SatchelLook) -> Unit) : LinearLayout(context) {
+class SatchelPicker(context: Context, initial: SatchelLook, private val onChange: (SatchelLook) -> Unit, private val onWriteFlap: (() -> Unit)? = null) : LinearLayout(context) {
     var look = initial
         private set
     private val swatches = ArrayList<Swatch>()
@@ -45,6 +45,9 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
             grid.addView(dot, android.widget.GridLayout.LayoutParams().apply { width = s; height = s; setMargins(pad / 4, pad / 4, pad / 4, pad / 4) })
         }
         addView(grid, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
+        // BAG-17: write the bag's name on its flap by hand.
+        onWriteFlap?.let { write -> addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.LABEL, "Write on the flap") { write() },
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad; gravity = Gravity.CENTER_HORIZONTAL }) }
         refresh()
     }
 
@@ -82,8 +85,8 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
     }
 
     companion object {
-        fun show(anchor: View, initial: SatchelLook, onChange: (SatchelLook) -> Unit): PopupWindow {
-            val picker = SatchelPicker(anchor.context, initial, onChange)
+        fun show(anchor: View, initial: SatchelLook, onChange: (SatchelLook) -> Unit, onWriteFlap: (() -> Unit)? = null): PopupWindow {
+            val picker = SatchelPicker(anchor.context, initial, onChange, onWriteFlap)
             return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(anchor.context, 50f)
                 showAsDropDown(anchor)

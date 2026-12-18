@@ -105,6 +105,19 @@ class SatchelView(
         canvas.drawRoundRect(r, Ui.dp(context, 10f), Ui.dp(context, 10f), pocket)
         texture(canvas, r)
         r.inset(Ui.dp(context, 4f), Ui.dp(context, 4f)); canvas.drawRoundRect(r, Ui.dp(context, 8f), Ui.dp(context, 8f), stitch)
+        // BAG-17: the bag's handwritten name, written down the flap's visible edge.
+        val label = contents().let { it.label(it.bag) }
+        if (!label.isEmpty) {
+            val w = body - Ui.dp(context, 16f)
+            val len = min(w * 3f, height * 0.42f)
+            val cx = Ui.dp(context, 2f) + w / 2; val cy = height - Ui.dp(context, 24f) - len / 2
+            canvas.save()
+            // Left-handed, the whole satchel is mirrored; the writing never is.
+            if (scaleX < 0) canvas.scale(-1f, 1f, cx, cy)
+            canvas.rotate(-90f, cx, cy)
+            LabelArt.draw(canvas, label, RectF(cx - len / 2, cy - w / 2, cx + len / 2, cy + w / 2))
+            canvas.restore()
+        }
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

@@ -31,6 +31,7 @@ object Edits {
             is Op.AddContainer -> store.insertContainer(op.container, op.place)
             is Op.RemoveContainer -> store.deleteContainer(op.container.id)
             is Op.SetContainer -> store.updateContainer(op.to)
+            is Op.SetLabel -> store.setLabel(op.bag, op.owner, op.to)
         }
     }
 

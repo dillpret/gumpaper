@@ -126,6 +126,14 @@ sealed interface Op {
         override fun inverse() = SetContainer(to, from)
     }
 
+    /**
+     * A drawn label on [owner] (a divider, a tool or the bag itself for its flap) changes:
+     * TOOL-05, BAG-02, BAG-17. [from] and [to] are LabelInk bytes; null is no label.
+     */
+    class SetLabel(val bag: Id, val owner: Id, val from: ByteArray?, val to: ByteArray?) : Op {
+        override fun inverse() = SetLabel(bag, owner, to, from)
+    }
+
     /** The bag's quick slots, in order, up to eight (BAG-06): references, never copies. */
     class SetQuickSlots(val bag: Id, val from: List<Id>, val to: List<Id>) : Op {
         init { require(to.size <= MAX_QUICK_SLOTS && to.distinct().size == to.size) { "up to eight distinct quick slots" } }
