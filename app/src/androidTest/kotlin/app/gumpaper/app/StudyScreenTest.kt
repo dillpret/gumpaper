@@ -238,10 +238,16 @@ class StudyScreenTest {
             on(s) { _ -> w.workshop.restore(gone) }
             assertEquals(1, on(s) { _ -> w.wastebasket!!.entries.size })
             assertTrue("Back closes the wastebasket first", on(s) { a -> a.study!!.back() == app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY && w.wastebasket == null })
+            // BAG-06: tapping the workshop's quick-slot strip moves the slots to the bag's top edge.
+            on(s) { _ -> w.moveQuickStrip() }
+            assertTrue(on(s) { a -> a.study!!.quickTop })
+            shot("03r-workshop-quick-top")
             on(s) { a -> a.study!!.closeWorkshop() }
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
             on(s) { a -> a.study!!.openBag() }
+            shot("03l-bag-open-quick-top")
+            on(s) { a -> a.study!!.closeBag(); a.study!!.setQuickEdge(false); a.study!!.openBag() }
             shot("03l-bag-open")
             on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == app.gumpaper.core.model.ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
             assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })

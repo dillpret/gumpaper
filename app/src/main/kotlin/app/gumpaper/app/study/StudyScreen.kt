@@ -94,6 +94,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         context, bagTools, graph.meshes, { graph.reader.style(it) }, { closeWorkshop() },
         onNewBible = { closeWorkshop(); onNewBible?.invoke() },
         desk = desk,
+        quickTop = { quickTop },
+        onQuickEdge = ::setQuickEdge,
     ).also { w ->
         workshop = w
         // Above every study control (they are elevated too).
@@ -282,6 +284,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** Opens the bag over the page where it was last left (BAG-01, BAG-05). Focus is kept. */
+    /** BAG-06: the edge of the open bag the quick slots run along, the owner's choice in the workshop. */
+    private val quickEdgeKey get() = "bag.quick.edge.${bible.bag}"
+    var quickTop: Boolean = false
+        get() { if (quickEdgeRead != bible.bag) { quickEdgeRead = bible.bag; field = graph.reader.meta(quickEdgeKey) == "top" }; return field }
+        private set(v) { quickEdgeRead = bible.bag; field = v }
+    private var quickEdgeRead: Id? = null
+
+    fun setQuickEdge(top: Boolean) { quickTop = top; graph.saveMeta(quickEdgeKey, if (top) "top" else "bottom") }
+
     fun openBag(): app.gumpaper.app.bag.OpenBagView = openBagView ?: run {
         val c = bagTools.contents
         if (bagDivider == null) bagDivider = graph.reader.meta("bag.open.divider.${bible.bag}")?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
@@ -296,6 +307,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
+            quickTop = quickTop,
         ).also { v ->
             v.elevation = Ui.dp(context, 30f)
             openBagView = v

@@ -40,6 +40,9 @@ class WorkshopView(
     private val onNewBible: () -> Unit = {},
     /** The bag's Bibles, shown on the book divider with a menu (BIBLE-08 to BIBLE-10). */
     val desk: BibleDesk? = null,
+    /** BAG-06: whether the quick slots run along the open bag's top edge; tapping the strip here moves it. */
+    private val quickTop: () -> Boolean = { false },
+    private val onQuickEdge: (Boolean) -> Unit = {},
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -52,6 +55,9 @@ class WorkshopView(
         set(v) { field = v; table.invalidate() }
 
     private val table = TableView()
+
+    /** The tap on the quick-slot strip: moves it to the open bag's other edge (BAG-06). */
+    fun moveQuickStrip() = table.moveQuickStrip()
     private val listener: () -> Unit = { post { if (divider?.let(contents::divider)?.trashedAt != null || divider == null) divider = contents.liveDividers.firstOrNull()?.id
         if (openContainer?.let { c -> contents.containersOn(divider ?: return@let null).none { it.container.id == c } } != false) openContainer = null
         table.invalidate() } }
@@ -172,6 +178,8 @@ class WorkshopView(
         const val FACE_W = BagFace.FACE_W
         const val FACE_H = BagFace.FACE_H
         const val TAB_H = BagFace.TAB_H
+        /** The workshop's slim quick-slot strip, in face millimetres. */
+        const val STRIP_MM = 22f
     }
 
     /** The worktable, the open bag's current divider face, its tabs, the tools, the wastebasket. */
@@ -186,10 +194,19 @@ class WorkshopView(
         private var downX = 0f; private var downY = 0f; private var moved = false
         private var overBin = false
         private val books = ArrayList<Pair<RectF, BookCover>>()
+        private val stripBand = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5C3D25.toInt() }
+        private val stripEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x88F3E3C8.toInt(); strokeWidth = 1.2f; pathEffect = android.graphics.DashPathEffect(floatArrayOf(3f, 2.5f), 0f) }
+        private val badge = Paint(Paint.ANTI_ALIAS_FLAG)
+        /** The quick-slot strip in screen pixels, for the tap that moves it to the other edge. */
+        val strip = RectF()
 
         private fun layoutFace() {
-            k = min(width * 0.74f / FACE_W.toFloat(), height * 0.72f / (FACE_H + TAB_H).toFloat())
-            fx = (width - FACE_W.toFloat() * k) / 2; fy = (height - FACE_H.toFloat() * k) / 2 + TAB_H.toFloat() * k * 0.5f
+            val top = quickTop()
+            k = min(width * 0.74f / FACE_W.toFloat(), height * 0.72f / ((FACE_H + TAB_H).toFloat() + STRIP_MM))
+            fx = (width - FACE_W.toFloat() * k) / 2
+            fy = (height - ((FACE_H + TAB_H).toFloat() + STRIP_MM) * k) / 2 + (TAB_H.toFloat() + if (top) STRIP_MM else 0f) * k
+            val sy = QuickStrip.top(top, STRIP_MM)
+            strip.set(fx, fy + sy * k, fx + FACE_W.toFloat() * k, fy + (sy + STRIP_MM - 4f) * k)
             val b = 30f * k
             bin.set(width - b * 1.6f, height - b * 1.9f, width - b * 0.6f, height - b * 0.6f)
         }
@@ -199,6 +216,7 @@ class WorkshopView(
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             face.draw(canvas, contents, divider, skip = dragging, addTab = true, open = openContainer)
+            drawStrip(canvas)
             books.clear()
             if (divider?.let(contents::divider)?.icon == "book") desk?.covers()?.forEachIndexed { i, b ->
                 val at = BookArt.spot(i, false)
@@ -213,6 +231,24 @@ class WorkshopView(
             contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null) 0f else it.place.rotDeg, true) }
             contents.container(id)?.let { face.drawLifted(canvas, contents, it, id == openContainer, mx, my) }
             canvas.restore()
+        }
+
+        /**
+         * The quick slots in a slim band on their edge, with a round brass stud showing two arrows:
+         * tapping the band moves it to the other edge of the open bag (BAG-06).
+         */
+        private fun drawStrip(canvas: Canvas) {
+            val top = quickTop()
+            QuickStrip.draw(canvas, contents.quickSlots, styleOf, top, STRIP_MM, stripBand, stripEdge)
+            val sy = QuickStrip.top(top, STRIP_MM)
+            val cx = FACE_W.toFloat() + 9f; val cy = sy + (STRIP_MM - 4f) / 2; val r = 7f
+            badge.style = Paint.Style.FILL; badge.color = 0xFFC9A27A.toInt(); canvas.drawCircle(cx, cy, r, badge)
+            badge.style = Paint.Style.STROKE; badge.strokeWidth = 1.3f; badge.color = 0xFF4A3220.toInt(); badge.strokeCap = Paint.Cap.ROUND
+            canvas.drawLine(cx, cy - 4.2f, cx, cy + 4.2f, badge)
+            for (d in listOf(-1f, 1f)) {
+                canvas.drawLine(cx, cy + 4.2f * d, cx - 2.4f, cy + 1.8f * d, badge)
+                canvas.drawLine(cx, cy + 4.2f * d, cx + 2.4f, cy + 1.8f * d, badge)
+            }
         }
 
         /** SAFE-15: the lid lifts as something is dragged toward the bin, fully open over it. */
@@ -288,6 +324,7 @@ class WorkshopView(
                         if (id == openContainer) containerMenu(id, e.x, e.y) else openContainer = id
                     } else if (id != null) itemMenu(id, e.x, e.y)
                     else if (bin.contains(e.x, e.y)) openWastebasket()
+                    else if (!moved && (strip.contains(e.x, e.y) || kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k)) moveQuickStrip()
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
                         "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "new"); openContainer = null }
@@ -300,6 +337,8 @@ class WorkshopView(
             }
             return true
         }
+
+        fun moveQuickStrip() { onQuickEdge(!quickTop()); invalidate() }
 
         private fun drop(id: Id, x: Float, y: Float, mx: Float, my: Float) {
             val holder = contents.container(id)

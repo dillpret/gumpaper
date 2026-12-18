@@ -83,7 +83,7 @@ class SatchelView(
 
 /**
  * The open bag in study (BAG-01): pulled in over the page from the satchel's edge, showing the
- * divider it was last left on with large quick slots along its bottom edge. Picking only
+ * divider it was last left on with large quick slots along its top or bottom edge. Picking only
  * (BAG-13): a drawing tool closes the bag (BAG-07); tapping outside closes it with no other
  * effect (BAG-08); the stitched tag opens the bag workshop (BAG-15).
  */
@@ -104,6 +104,8 @@ class OpenBagView(
     private val onDismiss: () -> Unit,
     private val bibles: () -> List<BookCover> = { emptyList() },
     private val onBible: (app.gumpaper.core.model.Book) -> Unit = {},
+    /** The quick-slot strip runs along the top edge instead of the bottom (BAG-06, chosen in the workshop). */
+    private val quickTop: Boolean = false,
 ) : View(context) {
     private val face = BagFace(styleOf)
     private val scrim = Paint().apply { color = 0x66000000 }
@@ -136,7 +138,7 @@ class OpenBagView(
         val totalH = (BagFace.FACE_H + BagFace.TAB_H).toFloat() + stripMm
         k = min(width * 0.78f / BagFace.FACE_W.toFloat(), height * 0.84f / totalH)
         fx = (width - BagFace.FACE_W.toFloat() * k) / 2 - slide * width
-        fy = (height - totalH * k) / 2 + BagFace.TAB_H.toFloat() * k
+        fy = (height - totalH * k) / 2 + (BagFace.TAB_H.toFloat() + if (quickTop) stripMm else 0f) * k
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -153,26 +155,10 @@ class OpenBagView(
         r.set(tx, ty, tx + 18f, ty + 13f); canvas.drawRoundRect(r, 2f, 2f, tag); canvas.drawRoundRect(r, 2f, 2f, slotEdge)
         canvas.save(); canvas.scale(0.1f, 0.1f); canvas.drawText("workshop", (tx + 9f) * 10, (ty + 8f) * 10, tagText); canvas.restore()
         tagRect.set(fx + tx * k, fy + ty * k, fx + (tx + 18f) * k, fy + (ty + 13f) * k)
-        // Quick slots along the bottom edge (BAG-06): as many as are filled, fewer = bigger.
-        val slots = c.quickSlots
+        // Quick slots along the owner's chosen edge (BAG-06): as many as are filled, fewer = bigger.
         slotRects.clear()
-        val sy = BagFace.FACE_H.toFloat() + 3f
-        r.set(0f, sy, BagFace.FACE_W.toFloat(), sy + stripMm - 4f); canvas.drawRoundRect(r, 5f, 5f, slotPaint)
-        if (slots.isNotEmpty()) {
-            val w = BagFace.FACE_W.toFloat() / slots.size
-            slots.forEachIndexed { i, it ->
-                val sr = RectF(i * w + 2f, sy + 2f, (i + 1) * w - 2f, sy + stripMm - 6f)
-                canvas.drawRoundRect(sr, 4f, 4f, slotEdge)
-                val s = ToolArt.size(it.stationery.tool)
-                val scale = min((sr.width() - 6f) / s.lengthMm, (sr.height() - 6f) / s.widthMm)
-                canvas.save()
-                canvas.translate(sr.centerX() - s.lengthMm * scale / 2, sr.centerY())
-                canvas.scale(scale, scale); canvas.rotate(-90f)
-                ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
-                canvas.restore()
-                slotRects += RectF(fx + sr.left * k, fy + sr.top * k, fx + sr.right * k, fy + sr.bottom * k) to it
-            }
-        }
+        for ((sr, it) in QuickStrip.draw(canvas, c.quickSlots, styleOf, quickTop, stripMm, slotPaint, slotEdge))
+            slotRects += RectF(fx + sr.left * k, fy + sr.top * k, fx + sr.right * k, fy + sr.bottom * k) to it
         canvas.restore()
     }
 
@@ -206,8 +192,42 @@ class OpenBagView(
             setOpen(if (h.container.id == openContainer) null else h.container.id); return true
         }
         face.itemAt(c, divider, mx, my)?.let { onPick(it); return true }
-        val onBag = mx in 0f..BagFace.FACE_W.toFloat() && my in -BagFace.TAB_H.toFloat()..(BagFace.FACE_H.toFloat() + stripMm)
+        val top = -BagFace.TAB_H.toFloat() - if (quickTop) stripMm else 0f
+        val onBag = mx in 0f..BagFace.FACE_W.toFloat() && my in top..(BagFace.FACE_H.toFloat() + if (quickTop) 0f else stripMm)
         if (!onBag) onDismiss()
         return true
+    }
+}
+
+/**
+ * The band of quick slots along one edge of the open bag (BAG-06): below the face, or above its
+ * tabs. Shared by the study bag (large, for picking) and the workshop (slim, tap to move it).
+ */
+object QuickStrip {
+    /** Top of a strip [heightMm] tall, in face millimetres. */
+    fun top(atTop: Boolean, heightMm: Float) =
+        if (atTop) -BagFace.TAB_H.toFloat() - heightMm + 1f else BagFace.FACE_H.toFloat() + 3f
+
+    /** Draws the band and its slots in face millimetres; returns each slot's rectangle there. */
+    fun draw(canvas: Canvas, slots: List<BagContents.Item>, styleOf: (Id) -> BrushStyle?, atTop: Boolean, heightMm: Float, band: Paint, edge: Paint): List<Pair<RectF, BagContents.Item>> {
+        val sy = top(atTop, heightMm)
+        canvas.drawRoundRect(RectF(0f, sy, BagFace.FACE_W.toFloat(), sy + heightMm - 4f), 5f, 5f, band)
+        if (slots.isEmpty()) return emptyList()
+        val out = ArrayList<Pair<RectF, BagContents.Item>>()
+        val w = BagFace.FACE_W.toFloat() / slots.size
+        val pad = heightMm * 0.05f
+        slots.forEachIndexed { i, it ->
+            val sr = RectF(i * w + 2f, sy + pad, (i + 1) * w - 2f, sy + heightMm - 4f - pad)
+            canvas.drawRoundRect(sr, 4f, 4f, edge)
+            val s = ToolArt.size(it.stationery.tool)
+            val scale = min((sr.width() - 6f) / s.lengthMm, (sr.height() - pad * 3) / s.widthMm)
+            canvas.save()
+            canvas.translate(sr.centerX() - s.lengthMm * scale / 2, sr.centerY())
+            canvas.scale(scale, scale); canvas.rotate(-90f)
+            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+            canvas.restore()
+            out += sr to it
+        }
+        return out
     }
 }
