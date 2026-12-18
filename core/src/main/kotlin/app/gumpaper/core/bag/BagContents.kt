@@ -83,6 +83,30 @@ class BagContents(
             .sortedWith(compareBy({ order[it.place.divider] ?: Int.MAX_VALUE }, { it.place.yMm }, { it.place.xMm }))
     }
 
+    /** Something in the wastebasket (SAFE-09): a tool, a container with its contents, or a divider with everything on it. */
+    sealed class Trashed(val id: Id, val at: Long) {
+        class Tool(val item: Item) : Trashed(item.stationery.id, item.stationery.trashedAt!!)
+        class Box(val holder: Holder, val contents: List<Item>) : Trashed(holder.container.id, holder.container.trashedAt!!)
+        class Panel(val divider: Divider, val items: List<Item>, val boxes: List<Holder>) : Trashed(divider.id, divider.trashedAt!!)
+    }
+
+    /** Everything in [container], trashed or not (for disposal). */
+    fun trashedOrLiveIn(container: Id): List<Item> = itemMap.values.filter { it.place.container == container }
+
+    /** The bag's wastebasket, newest first. Things inside a trashed container or divider go with it. */
+    fun trashed(): List<Trashed> {
+        val out = ArrayList<Trashed>()
+        val deadDividers = dividerMap.values.filter { it.trashedAt != null }.map { it.id }.toSet()
+        for (d in dividerMap.values) if (d.trashedAt != null)
+            out += Trashed.Panel(d, itemMap.values.filter { it.place.divider == d.id && it.stationery.tool != ToolType.ERASER }, containerMap.values.filter { it.place.divider == d.id })
+        for (h in containerMap.values) if (h.container.trashedAt != null && h.place.divider !in deadDividers)
+            out += Trashed.Box(h, itemMap.values.filter { it.place.container == h.container.id })
+        for (i in itemMap.values) if (i.stationery.trashedAt != null && i.place.divider !in deadDividers &&
+            containerMap[i.place.container]?.container?.trashedAt == null)
+            out += Trashed.Tool(i)
+        return out.sortedByDescending { it.at }
+    }
+
     companion object {
         /** Quick slots the user fills; the eraser's own slot makes eight (BAG-06). */
         const val USER_QUICK_SLOTS = 7

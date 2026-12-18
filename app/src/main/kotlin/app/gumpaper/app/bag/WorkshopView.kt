@@ -77,10 +77,29 @@ class WorkshopView(
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }
 
-    fun release() { workshop.removeListener(listener); closeBench() }
+    fun release() { workshop.removeListener(listener); closeBench(); closeWastebasket() }
 
-    /** Back: the bench first, then the workshop (Back priority list). */
-    fun back(): Boolean { if (bench != null) { closeBench(); return true }; return false }
+    /** Back: the bench or the wastebasket first, then the workshop (Back priority list). */
+    fun back(): Boolean {
+        if (bench != null) { closeBench(); return true }
+        if (wastebasket != null) { closeWastebasket(); return true }
+        return false
+    }
+
+    /** Something drawn over the worktable that Back closes first. */
+    val overlayOpen get() = bench != null || wastebasket != null
+
+    var wastebasket: WastebasketView? = null
+        private set
+
+    /** The worktable bin opens the wastebasket (WU-18). */
+    fun openWastebasket(): WastebasketView = wastebasket ?: WastebasketView(context, workshop, styleOf) { closeWastebasket() }.also {
+        it.elevation = Ui.dp(context, 24f)
+        wastebasket = it
+        addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets()
+    }
+
+    fun closeWastebasket() { wastebasket?.let { it.release(); removeView(it) }; wastebasket = null; table.invalidate() }
 
     /** A new tool starts as a copy of the first of its kind, at a free spot on this divider. */
     fun makeTool(tool: ToolType): Id? {
@@ -173,13 +192,23 @@ class WorkshopView(
             canvas.restore()
         }
 
+        /** SAFE-15: the lid lifts as something is dragged toward the bin, fully open over it. */
+        private fun lidOpen(): Float {
+            if (dragging == null || !moved) return 0f
+            if (overBin) return 1f
+            val d = kotlin.math.hypot(dragX - bin.centerX(), dragY - bin.centerY())
+            return (1f - (d - bin.width()) / (bin.width() * 5f)).coerceIn(0f, 0.8f)
+        }
+
         private fun drawBin(canvas: Canvas) {
+            val open = lidOpen()
             bagPaint.color = if (overBin) 0xFF6B5B4A.toInt() else 0xFF8A7864.toInt()
             canvas.drawRoundRect(bin, 6f, 6f, bagPaint)
-            val lid = RectF(bin.left - 4, bin.top - (if (overBin) 18 else 8), bin.right + 4, bin.top - (if (overBin) 10 else 0))
-            if (overBin) { canvas.save(); canvas.rotate(-14f, bin.left, bin.top) }
+            val lift = 10f * open
+            val lid = RectF(bin.left - 4, bin.top - 8 - lift, bin.right + 4, bin.top - lift)
+            canvas.save(); canvas.rotate(-30f * open, bin.left, bin.top)
             canvas.drawRoundRect(lid, 4f, 4f, bagPaint)
-            if (overBin) canvas.restore()
+            canvas.restore()
         }
 
         private fun mxOf(x: Float) = (x - fx) / k
@@ -213,6 +242,7 @@ class WorkshopView(
                     else if (id != null && contents.container(id) != null) {
                         if (id == openContainer) containerMenu(id, e.x, e.y) else openContainer = id
                     } else if (id != null) itemMenu(id, e.x, e.y)
+                    else if (bin.contains(e.x, e.y)) openWastebasket()
                     else when (val t = tabAt(e.x, e.y)) {
                         "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "new"); openContainer = null }
                         is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }

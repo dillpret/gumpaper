@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TOOL-01, BAG-11, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14
+// Spec: SAFE-09, SAFE-10, SAFE-11, SAFE-12, SAFE-13, TOOL-01, BAG-11, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
@@ -106,6 +106,44 @@ class WorkshopTest {
         // The edits survive the codec.
         val ops = Edits.loadHistory(s.reload().let { s.writer }, s.bag, 200)
         assertTrue(ops.canUndo)
+    }
+
+    /** SAFE-09 to SAFE-13: the wastebasket keeps things until restored or thrown away. */
+    @Test fun wastebasketRestoresAndThrowsAway() {
+        val s = setup()
+        val w = s.workshop()
+        val pens = w.contents.liveDividers[2]
+        val tints = w.contents.liveDividers[3]
+        val pen = w.contents.inkTools().first { it.stationery.tool == ToolType.PEN && it.place.container == null }.stationery.id
+        val wax = w.contents.inkTools().first { it.stationery.tool == ToolType.WAX }.stationery.id
+        w.trash(pen); Thread.sleep(3)
+        w.trashDivider(tints.id); Thread.sleep(3)
+        val roll = w.contents.containers.single().container.id
+        w.trashContainer(roll)
+        assertEquals(listOf(roll, tints.id, pen), w.contents.trashed().map { it.id }, "newest first, contents go with their divider or container")
+        assertEquals(6, (w.contents.trashed()[1] as app.gumpaper.core.bag.BagContents.Trashed.Panel).items.size)
+        // Restoring a tool goes back where it was.
+        w.restore(pen)
+        assertEquals(pens.id, w.contents.item(pen)!!.place.divider)
+        w.undo(); assertTrue(w.contents.item(pen)!!.stationery.trashedAt != null, "restoring is undoable")
+        w.redo()
+        // SAFE-11: a tool restored after its divider is gone lands on the first divider.
+        w.dispose(tints.id)
+        assertNull(w.contents.item(wax))
+        assertTrue(!w.history.canUndo, "throwing away clears the bag's undo")
+        assertTrue(w.contents.liveDividers.none { it.id == tints.id })
+        val r = s.reload()
+        assertNull(r.contents.item(wax)); assertNull(r.contents.divider(tints.id))
+        assertTrue(!r.history.canUndo)
+        // Throwing away the pen divider keeps the eraser.
+        w.trashDivider(pens.id); w.dispose(pens.id)
+        assertTrue(w.contents.eraser != null)
+        assertTrue(s.reload().contents.eraser != null)
+        // Empty the rest.
+        w.emptyWastebasket()
+        assertTrue(w.contents.trashed().isEmpty())
+        assertTrue(s.reload().contents.trashed().isEmpty())
+        assertEquals(listOf(ToolType.ERASER), s.reload().contents.quickSlots.map { it.stationery.tool }.distinct().takeLast(1))
     }
 
     @Test fun quickSlotsToggleUpToEightAndUndo() {
