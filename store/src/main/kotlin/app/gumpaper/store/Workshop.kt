@@ -65,6 +65,7 @@ class Workshop(
      */
     fun move(id: Id, to: Place) {
         contents.item(id)?.let { item ->
+            if (item.stationery.tool == ToolType.ERASER) return
             val into = to.container
             val fixed = if (into == null) to else {
                 val holder = contents.container(into) ?: return
@@ -88,7 +89,7 @@ class Workshop(
     fun putIn(item: Id, container: Id) {
         val c = contents.container(container) ?: return
         val i = contents.item(item) ?: return
-        if (i.place.container == container) return
+        if (i.place.container == container || i.stationery.tool == ToolType.ERASER) return
         val slot = (contents.itemsIn(container).maxOfOrNull { it.place.xMm } ?: -1.0) + 1.0
         perform(Op.MoveItem(item, i.place, Place(c.place.divider, slot, 0.0, 0f, container)))
     }
@@ -115,7 +116,6 @@ class Workshop(
     fun trashContainer(id: Id) {
         val h = contents.container(id) ?: return
         if (h.container.trashedAt != null) return
-        if (contents.itemsIn(id).any { it.stationery.tool == ToolType.ERASER }) return
         perform(Op.SetContainer(h.container, h.container.copy(trashedAt = clock())))
     }
 
@@ -142,7 +142,6 @@ class Workshop(
     fun trashDivider(id: Id) {
         val d = contents.divider(id) ?: return
         if (d.trashedAt != null) return
-        if (contents.items.any { it.place.divider == id && it.stationery.tool == ToolType.ERASER }) return
         perform(Op.SetDivider(d, d.copy(trashedAt = clock())))
     }
 
@@ -155,7 +154,9 @@ class Workshop(
     /** Puts [id] in the quick slots (at the end) or takes it out (BAG-06). False when all eight are full. */
     fun toggleQuickSlot(id: Id): Boolean {
         val now = contents.quickSlotIds
-        val next = if (id in now) now - id else if (now.size >= Op.SetQuickSlots.MAX_QUICK_SLOTS) return false else now + id
+        if (contents.item(id)?.stationery?.tool == ToolType.ERASER) return false // its slot is fixed
+        val users = now.count { contents.item(it)?.stationery?.tool != ToolType.ERASER }
+        val next = if (id in now) now - id else if (users >= BagContents.USER_QUICK_SLOTS || now.size >= Op.SetQuickSlots.MAX_QUICK_SLOTS) return false else now + id
         perform(Op.SetQuickSlots(bag, now, next))
         return true
     }

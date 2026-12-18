@@ -228,30 +228,41 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     var eraserPopup: android.widget.PopupWindow? = null
         private set
 
-    /** Three eraser sizes beside the satchel (BAG-11); the choice is remembered. */
+    /**
+     * The eraser's size (BAG-11): a small popup with a slider beside the satchel, opened by tapping
+     * the eraser again while it is in hand. The size is fixed on screen, whatever the zoom
+     * (owner, 2026-12-18), and remembered.
+     */
     fun offerEraserSizes() {
         eraserPopup?.dismiss()
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            val p = Ui.dp(context, 10f).toInt(); setPadding(p, p, p, p)
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 24f); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
+            val p = Ui.dp(context, 12f).toInt(); setPadding(p, p / 2, p, p / 2)
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.PAPER); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
         }
-        for (px in ERASER_SIZES) {
-            val d = (Ui.dp(context, 12f) + px * 1.2f).toInt()
-            row.addView(object : View(context) {
-                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                override fun onDraw(c: android.graphics.Canvas) {
-                    paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = Ui.dp(context, 2f)
-                    paint.color = if (input.eraserRadiusPx == px) Ui.ACCENT else 0x88000000.toInt()
-                    c.drawCircle(width / 2f, height / 2f, px.coerceAtMost(width / 2f - 3f), paint)
-                }
-            }.apply {
-                contentDescription = "Eraser ${px.toInt()}"
-                setOnClickListener { input.eraserRadiusPx = px; graph.saveMeta("study.eraser.px", px.toString()); eraserPopup?.dismiss() }
-            }, LinearLayout.LayoutParams(maxOf(d, Ui.dp(context, 48f).toInt()), maxOf(d, Ui.dp(context, 48f).toInt())))
+        val dot = object : View(context) {
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; color = Ui.ACCENT }
+            override fun onDraw(c: android.graphics.Canvas) {
+                paint.strokeWidth = Ui.dp(context, 2f)
+                c.drawCircle(width / 2f, height / 2f, input.eraserRadiusPx.coerceAtMost(width / 2f - 2f), paint)
+            }
         }
+        val side = (ERASER_MAX_PX * 2 + Ui.dp(context, 8f)).toInt()
+        row.addView(dot, LinearLayout.LayoutParams(side, side))
+        val slider = android.widget.SeekBar(context).apply {
+            contentDescription = "Eraser size"
+            max = (ERASER_MAX_PX - ERASER_MIN_PX).toInt()
+            progress = (input.eraserRadiusPx - ERASER_MIN_PX).toInt().coerceIn(0, max)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, fromUser: Boolean) { input.eraserRadiusPx = ERASER_MIN_PX + v; dot.invalidate() }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) = Unit
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
+            })
+        }
+        row.addView(slider, LinearLayout.LayoutParams(Ui.dp(context, 220f).toInt(), Ui.dp(context, 48f).toInt()))
         eraserPopup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
+            setOnDismissListener { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
             showAtLocation(this@StudyScreen, Gravity.BOTTOM or Gravity.START, satchel.width + Ui.dp(context, 8f).toInt(), Ui.dp(context, 60f).toInt())
         }
     }
@@ -682,8 +693,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, private val bib
     }
 
     private companion object {
-        /** BAG-11: fine (the prototype eraser), medium and broad, in screen pixels. */
-        val ERASER_SIZES = floatArrayOf(9f, 20f, 40f)
+        /** BAG-11: eraser radius range in screen pixels (fixed on screen at any zoom). */
+        const val ERASER_MIN_PX = 6f
+        const val ERASER_MAX_PX = 60f
         const val HISTORY_DEPTH = 500
         val EVERYWHERE = app.gumpaper.core.MmRect(-100_000.0, -100_000.0, 100_000.0, 100_000.0)
         const val DIVIDER_DP = 18f

@@ -288,7 +288,7 @@ class WorkshopView(
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
                 if (!eraser) { menu.add(0, 1, 0, "Edit"); menu.add(0, 2, 1, "Duplicate") }
-                menu.add(0, 4, 2, if (inSlots) "Take out of quick slots" else "Put in quick slots").isEnabled = inSlots || contents.quickSlotIds.size < 8
+                menu.add(0, 4, 2, if (inSlots) "Take out of quick slots" else "Put in quick slots").isEnabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS
                 if (!eraser) menu.add(0, 3, 3, "Delete")
                 setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id) }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
