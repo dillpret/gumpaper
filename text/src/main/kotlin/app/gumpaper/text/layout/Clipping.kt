@@ -159,7 +159,7 @@ object Clipping {
                     for (k in 0..steps) {
                         val t = k.toDouble() / steps
                         val px = ax + (bx - ax) * t; val py = ay + (by - ay) * t
-                        if (px in zx0..zx1 && py in zy0..zy1) { hit = true; break }
+                        if (px in zx0..zx1 && py in zy0..zy1 && !inOtherLetters(layout, ln, py)) { hit = true; break }
                     }
                     i += 2
                 }
@@ -176,6 +176,14 @@ object Clipping {
         }
         return out
     }
+
+    /**
+     * True when [y] is inside the letters (top to baseline) of a line other than [ln]: ink there
+     * marks that line's words, so a highlight across the next line never counts as underlining
+     * this one (owner screenshots, 2026-12-19).
+     */
+    private fun inOtherLetters(layout: FrozenLayout, ln: FrozenLayout.PlacedLine, y: Double): Boolean =
+        layout.linesIn(y, y + 1e-6).any { li -> val o = layout.lines[li]; o !== ln && y >= o.top && y <= o.baseline }
 
     /** Even-odd point-in-polygon over a stroke's centre line, closed from its end to its start. */
     private fun inside(st: DoubleArray, x: Double, y: Double): Boolean {

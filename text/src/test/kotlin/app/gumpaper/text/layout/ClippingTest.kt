@@ -71,6 +71,16 @@ class ClippingTest {
         assertTrue(runsOn(4).any { it !in marked } || layout.runs[runsOn(4).last()].x < 50.0)
     }
 
+    @Test fun aHighlightAcrossTheNextLineDoesNotMarkTheLineAbove() {
+        // A broad highlighter stroke drawn high across line 5's letters, just under line 4.
+        val l4 = layout.lines[4]; val l5 = layout.lines[5]
+        val y = l4.bottom + (l4.bottom - l4.baseline) * 0.25
+        assertTrue(y >= l5.top && y <= l5.baseline, "inside line 5's letters")
+        val marked = Clipping.emphasis(layout, whole, listOf(doubleArrayOf(20.0, y, 35.0, y, 50.0, y)))
+        assertTrue(marked.isNotEmpty())
+        assertTrue(marked.none { it in runsOn(4) }, "line 4 is not underlined by line 5's highlight")
+    }
+
     @Test fun aGenerousCircleMarksWhatItEnclosesNotTheLinesItTouches() {
         val ri = runsOn(6)[1]; val r = layout.runs[ri]; val ln = layout.lines[6]
         val cx = r.x + r.width / 2; val cy = (ln.top + ln.baseline) / 2
