@@ -121,6 +121,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun closeWorkshop() {
         val w = workshop ?: return
         w.release(); removeView(w); workshop = null
+        // The settings card may have moved margin clippings above or beside the writing.
+        if (Ui.clipBeside(context) == stacked) refreshMargin()
         loadTools(); if (input.tool == StudyInput.Tool.PEN) chooseInk(current.coerceAtMost((tools.size - 1).coerceAtLeast(0)))
     }
 
@@ -537,6 +539,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Rebuilds sections and labels from the notes of the scroll on screen. */
     fun refreshMargin() {
+        stacked = !Ui.clipBeside(context)
         val scroll = page.surface ?: return
         val layout = page.layout ?: return
         val all = doc.annotations(scroll).filter { it.trashedAt == null }
@@ -557,7 +560,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val written = doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }
             sectionInk[n.id] = written
             val bottom = written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0
-            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, max(bottom, liveDepth[n.id] ?: 0.0))
+            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, max(bottom, liveDepth[n.id] ?: 0.0), stacked)
         }
         lastInputs = inputs
         lastFrags = frags
@@ -565,6 +568,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     private var lastInputs: List<app.gumpaper.core.notes.MarginLayout.Input> = emptyList()
+    /** MARGIN-06: clippings above each note's writing (default) or beside it (settings card). */
+    private var stacked = true
     private var lastFrags: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>> = emptyMap()
     private val sectionInk = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
     /** MARGIN-09: how deep the pen has gone in a section during the current stroke. */
@@ -575,11 +580,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val layout = page.layout ?: return
         val scroll = page.surface ?: return
         val all = doc.annotations(scroll).filter { it.trashedAt == null }
-        val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) app.gumpaper.core.notes.MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d) else i } ?: i }
+        val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) app.gumpaper.core.notes.MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d, i.stacked) else i } ?: i }
         val frags = lastFrags
         val placed = app.gumpaper.core.notes.MarginLayout.place(inputs)
         val byId = all.associateBy { it.id }
-        margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty()) })
+        margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty(), stacked) })
         page.labels = placed.mapNotNull { p ->
             val f = frags[p.note]?.minByOrNull { it.firstLine } ?: return@mapNotNull null
             StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb)

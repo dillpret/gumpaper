@@ -43,6 +43,16 @@ object Ui {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("hand.left", left).commit()
     }
 
+    /**
+     * MARGIN-06 (owner, 2026-12-19): magic margin clippings sit above each note's writing by
+     * default, giving the writing the margin's full width; some people prefer them beside it.
+     */
+    fun clipBeside(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("margin.clip.beside", false)
+
+    fun setClipBeside(ctx: Context, beside: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("margin.clip.beside", beside).apply()
+    }
+
     private const val PREFS = "chrome"
 
     private var nunito: android.graphics.Typeface? = null

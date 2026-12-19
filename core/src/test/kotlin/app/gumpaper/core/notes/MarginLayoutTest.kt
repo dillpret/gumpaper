@@ -1,6 +1,6 @@
 package app.gumpaper.core.notes
 
-// Spec: MARGIN-09, MARGIN-11, MARGIN-16, AC-07
+// Spec: MARGIN-06, MARGIN-09, MARGIN-11, MARGIN-16, AC-07
 
 import app.gumpaper.core.Id
 import kotlin.test.Test
@@ -33,5 +33,14 @@ class MarginLayoutTest {
         val new = MarginLayout.place(listOf(input("1", 1, content = 80.0, id = a), input("2", 2, id = b)))
         val scroll = old[1].top + 5
         assertEquals(new[1].top + 5, MarginLayout.compensate(old, new, scroll, b), 1e-9)
+    }
+
+    @Test fun withTheClippingAboveTheWritingAddsBelowIt() {
+        val id = Id.new()
+        val empty = MarginLayout.place(listOf(MarginLayout.Input(id, "k", 1, 12.0, 0.0, stacked = true))).single()
+        assertEquals(MarginLayout.HEADER_MM + 12.0 + MarginLayout.STACK_GAP_MM + MarginLayout.BUFFER_MM, empty.height)
+        // Writing only 5 mm deep still sits under the clipping, so it grows the section even though the clipping is taller.
+        val written = MarginLayout.place(listOf(MarginLayout.Input(id, "k", 1, 12.0, 5.0, stacked = true))).single()
+        assertEquals(empty.height + 5.0, written.height, 1e-9)
     }
 }

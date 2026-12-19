@@ -10,7 +10,7 @@ import android.widget.TextView
 /**
  * The settings card (owner, 2026-12-18): app-wide choices that change how the whole screen is
  * laid out or coloured, named in words because they are rare and hard to guess from an icon
- * (light or dark chrome, writing hand, crash logs). Opened from one cog in the bag workshop, so
+ * (light or dark chrome, writing hand, where margin clippings sit, crash logs). Opened from one cog in the bag workshop, so
  * nothing this big can be flipped by an accidental tap.
  */
 class SettingsCard(
@@ -32,6 +32,8 @@ class SettingsCard(
         choices(listOf("Follow the system" to Ui.ThemeChoice.SYSTEM, "Light" to Ui.ThemeChoice.LIGHT, "Dark" to Ui.ThemeChoice.DARK), theme) { onTheme(it) }
         section("Writing hand", "The magic margin sits on your writing side, and the bag and controls on the other side, clear of your hand.")
         choices(listOf("Right hand" to false, "Left hand" to true), leftHanded) { onHand(it) }
+        section("Margin clippings", "Where each note's clipping of the verses sits: above your writing, so you can write across the whole margin, or beside it.")
+        choices(listOf("Above my notes" to false, "Beside my notes" to true), Ui.clipBeside(context)) { Ui.setClipBeside(context, it) }
         section("Crash logs", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share.")
         addView(Ui.pill(context, "Open crash logs") { onCrashLogs() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
     }
