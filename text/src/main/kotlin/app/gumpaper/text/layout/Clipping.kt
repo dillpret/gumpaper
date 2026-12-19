@@ -26,7 +26,12 @@ object Clipping {
             val r = layout.linesIn(b.minY, b.maxY)
             val first = if (r.isEmpty()) nearestLine(layout, (b.minY + b.maxY) / 2) else r.first
             val last = if (r.isEmpty()) first else r.last
-            Span(first, last, b.minX, b.maxX)
+            // Owner 2026-12-19: a long thin vertical mark (a bracket or a line down the side)
+            // marks every line beside it, so its clipping takes those lines whole.
+            if (isVerticalMark(layout, b, first, last)) {
+                val (a, z) = lineExtent(layout, first, last)
+                Span(first, last, min(a, b.minX), max(z, b.maxX))
+            } else Span(first, last, b.minX, b.maxX)
         }.sortedBy { it.first }
         val out = ArrayList<Fragment>()
         var first = spans[0].first; var last = spans[0].last; var lo = spans[0].minX; var hi = spans[0].maxX
@@ -76,43 +81,82 @@ object Clipping {
     }
 
     /**
-     * How far each printed word in [f] fades (MARGIN-07; owner 2026-12-19: the mockup's faded
-     * print). Words the note marks ([marked], from [emphasis]) keep full strength. Every other word
-     * fades more the further it is, in reading order, from the nearest marked word, like the last
+     * How far each printed word in [f] fades (MARGIN-07; owner 2026-12-19: "a radius from any ink
+     * so that ink is never faded; the fading can be faster up and down than left and right").
+     * Words the note marks ([marked], from [emphasis]) keep full strength. Every other word fades
+     * with its distance from the nearest ink in the fragment ([ink], centre lines as x, y pairs in
+     * scroll millimetres), counting vertical distance [VERTICAL_WEIGHT] times, like the last
      * copies of a print run thinning out, but never vanishes. A word the fragment's edge would cut
-     * is gone entirely, so a clipping never shows a sliver of a word. Returns run index to level,
-     * 0 (full strength) to 1 (gone); runs not listed are not in the fragment.
+     * is gone entirely, so a clipping never shows a sliver of a word. Ink itself is drawn on top of
+     * the faded print and never fades. Returns run index to level, 0 (full strength) to 1 (gone);
+     * runs not listed are not in the fragment.
      */
-    fun fadeLevels(layout: FrozenLayout, f: Fragment, marked: Set<Int>): Map<Int, Double> {
-        val order = ArrayList<Int>()
+    fun fadeLevels(layout: FrozenLayout, f: Fragment, marked: Set<Int>, ink: List<DoubleArray> = emptyList()): Map<Int, Double> {
+        val out = HashMap<Int, Double>()
         for (li in f.firstLine..f.lastLine) {
             val ln = layout.lines[li]
             for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
                 val r = layout.runs[ri]
-                if (r.charLength > 0 && r.x <= f.maxX && r.x + r.width >= f.minX) order += ri
-            }
-        }
-        val marks = order.indices.filter { order[it] in marked }
-        val out = HashMap<Int, Double>()
-        for ((i, ri) in order.withIndex()) {
-            val r = layout.runs[ri]
-            out[ri] = when {
-                r.x < f.minX - 1e-6 || r.x + r.width > f.maxX + 1e-6 -> 1.0
-                ri in marked -> 0.0
-                marks.isEmpty() -> FADE_FIRST
-                else -> {
-                    val d = marks.minOf { kotlin.math.abs(it - i) }
-                    min(FADE_MAX, FADE_FIRST + FADE_STEP * (d - 1))
+                if (r.charLength <= 0 || r.x > f.maxX || r.x + r.width < f.minX) continue
+                out[ri] = when {
+                    r.x < f.minX - 1e-6 || r.x + r.width > f.maxX + 1e-6 -> 1.0
+                    ri in marked -> 0.0
+                    ink.isEmpty() -> FADE_FIRST
+                    else -> {
+                        val d = inkDistance(ink, r.x, ln.top, r.x + r.width, ln.baseline)
+                        min(FADE_MAX, FADE_FIRST + FADE_PER_MM * d)
+                    }
                 }
             }
         }
         return out
     }
 
-    /** The fade of an unmarked word next to a marked one, the extra fade per word further away, and the most an uncut word fades. */
-    const val FADE_FIRST = 0.55
-    const val FADE_STEP = 0.05
+    /** Distance from the box to the nearest ink point, vertical distance weighted (0 when ink touches it). */
+    internal fun inkDistance(ink: List<DoubleArray>, x0: Double, y0: Double, x1: Double, y1: Double): Double {
+        var best = Double.MAX_VALUE
+        for (st in ink) {
+            var i = 0
+            while (i + 1 < st.size) {
+                val dx = max(0.0, max(x0 - st[i], st[i] - x1))
+                val dy = max(0.0, max(y0 - st[i + 1], st[i + 1] - y1)) * VERTICAL_WEIGHT
+                best = min(best, kotlin.math.hypot(dx, dy))
+                i += 2
+            }
+        }
+        return best
+    }
+
+    /** The fade of an unmarked word touching ink, the extra fade per millimetre away, and the most an uncut word fades. */
+    const val FADE_FIRST = 0.3
+    const val FADE_PER_MM = 0.06
     const val FADE_MAX = 0.88
+    /** Fading runs this many times faster up and down than sideways. */
+    const val VERTICAL_WEIGHT = 2.5
+
+    /**
+     * A long thin vertical mark (owner 2026-12-19): taller than one and a half lines and much
+     * narrower than tall. It marks every line beside it rather than the words it touches.
+     */
+    fun isVerticalMark(layout: FrozenLayout, b: Box, first: Int, last: Int): Boolean {
+        val lineH = layout.lines[first].let { it.bottom - it.top }
+        val h = b.maxY - b.minY; val w = b.maxX - b.minX
+        return last > first && h > lineH * 1.5 && w < h * 0.35
+    }
+
+    /** The left and right ends of the printed text on lines [first]..[last]. */
+    private fun lineExtent(layout: FrozenLayout, first: Int, last: Int): Pair<Double, Double> {
+        var a = Double.MAX_VALUE; var z = -Double.MAX_VALUE
+        for (li in first..last) {
+            val ln = layout.lines[li]
+            for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
+                val r = layout.runs[ri]
+                if (r.charLength <= 0) continue
+                a = min(a, r.x); z = max(z, r.x + r.width)
+            }
+        }
+        return if (a > z) 0.0 to layout.widthMm else a to z
+    }
 
     /**
      * Which printed words a note's ink marks (MARGIN-07, GATE-09), worked out from the ink's
@@ -141,7 +185,11 @@ object Clipping {
             val diag = kotlin.math.hypot(x1 - x0, y1 - y0)
             val closed = n >= 8 && diag > 2.0 && gap < diag * 0.3
             val lineH = layout.lines[f.firstLine].let { it.bottom - it.top }
-            val bracket = !closed && (y1 - y0) > lineH * 1.5 && (x1 - x0) < (y1 - y0) * 0.3
+            // Owner 2026-12-19: long thin horizontal marks pick the words they mark, long thin
+            // vertical ones every line beside them, and wider shapes (circlings, borders, a
+            // bracket round a phrase) the text they go around.
+            val bracket = !closed && (y1 - y0) > lineH * 1.5 && (x1 - x0) < (y1 - y0) * 0.35
+            val around = !closed && !bracket && (y1 - y0) > lineH * 1.2 && (x1 - x0) > lineH * 1.2 && n >= 8
             for (ri in runs) {
                 if (ri in out) continue
                 val r = layout.runs[ri]; val ln = lineOf(ri)
@@ -166,11 +214,10 @@ object Clipping {
                 if (!hit && n == 1 && !closed) hit = st[0] in zx0..zx1 && st[1] in zy0..zy1
                 // Enclosed by a loop or box.
                 if (!hit && closed && cx in x0..x1 && cy in y0..y1) hit = inside(st, cx, cy)
-                // Beside a bracket: the lines it spans, on the text side of it.
-                if (!hit && bracket && cy in y0..y1) {
-                    val textLeft = runs.minOf { layout.runs[it].x }; val textRight = runs.maxOf { layout.runs[it].x + layout.runs[it].width }
-                    hit = if ((x0 + x1) / 2 < (textLeft + textRight) / 2) r.x >= x0 else r.x + r.width <= x1
-                }
+                // An open shape that goes around text (a C, a border with a gap) marks what it encloses.
+                if (!hit && around && cx in x0..x1 && cy in y0..y1) hit = inside(st, cx, cy)
+                // Beside a bracket or a line down the side: every word of the lines it spans.
+                if (!hit && bracket && cy in y0..y1) hit = true
                 if (hit) out += ri
             }
         }

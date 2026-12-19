@@ -337,10 +337,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
             quickTop = quickTop,
+            // BAG-06: the bag turns out of the satchel, whose poking-out tools become the quick slots.
+            satchelRect = android.graphics.RectF(satchel.left.toFloat(), satchel.top.toFloat(), satchel.right.toFloat(), satchel.bottom.toFloat()).takeIf { satchel.width > 0 },
+            satchelRight = leftHanded,
         ).also { v ->
             v.elevation = Ui.dp(context, 30f)
             openBagView = v
             addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            satchel.visibility = INVISIBLE
         }
     }
 
@@ -418,7 +422,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** The Bible bag's contents as the study screen sees them. */
     fun workshopContents(): app.gumpaper.core.bag.BagContents = bagTools.contents
 
-    fun closeBag(): Boolean { val v = openBagView ?: return false; removeView(v); openBagView = null; return true }
+    fun closeBag(): Boolean {
+        val v = openBagView ?: return false
+        openBagView = null
+        // It turns back into the satchel, which shows again once it has.
+        v.close { removeView(v); if (openBagView == null) satchel.visibility = VISIBLE }
+        return true
+    }
 
     fun selectPen() = selectInk(0)
     fun selectEraser() = choose(StudyInput.Tool.ERASER)
@@ -443,7 +453,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         // (Outside apply: inside it, `current` would be the drawable's own getCurrent().)
         val nextColour = (tools.getOrNull(current)?.first?.let { app.gumpaper.ink.Brushes.argb(it) } ?: 0xFF1F2A44.toInt()) or 0xFF000000.toInt()
         // The tab icon takes the colour the next note will have.
-        (newNoteButton.compoundDrawablesRelative[0] as? app.gumpaper.app.IconDrawable)?.let { it.fill = nextColour; it.invalidateSelf() }
+        (newNoteButton.compoundDrawablesRelative[0] as? app.gumpaper.app.IconDrawable)?.let { it.fill = nextColour; it.ink = if (armed) Ui.ACCENT else Ui.INK; it.invalidateSelf() }
         val focused = notes.focused
         val colour = focused?.let { id -> page.surface?.let { s -> doc.annotations(s).firstOrNull { it.id == id }?.argb } }
         focusSwatch.visibility = if (colour != null) VISIBLE else GONE
@@ -660,7 +670,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun undo(): Boolean = doc.undo().also { if (it) afterStep() }
     fun redo(): Boolean = doc.redo().also { if (it) afterStep() }
 
-    private fun afterStep() { page.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
+    private fun afterStep() { page.clearFresh(); margin.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
 
     /**
      * SAFE-07: if a step changed something off screen, in another book or in a collapsed margin,

@@ -62,7 +62,7 @@ class BookPicker(
         showBooks()
     }
 
-    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
+    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = WholeWords(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         text = label
         textSize = 16f
         setTextColor(if (highlighted) Ui.ACCENT else Ui.INK)
@@ -135,5 +135,24 @@ class BookPicker(
         back.visibility = VISIBLE
         val cols = if (resources.configuration.screenWidthDp > 900) 10 else 6
         fill(cols, list.map { n -> cell(n.toString(), false) { onPick(book, n) } })
+    }
+}
+
+/**
+ * A name that never breaks inside a word (owner 2026-12-19: "Deuteronom / y"): the text shrinks
+ * a little until its longest word fits the cell, and only spaces wrap ("Song of / Solomon").
+ */
+private class WholeWords(context: android.content.Context) : TextView(context) {
+    private var baseSp = 0f
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        if (baseSp == 0f) baseSp = textSize / resources.displayMetrics.scaledDensity
+        if (w > 0 && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+            val probe = android.graphics.Paint(paint).apply { textSize = baseSp * resources.displayMetrics.scaledDensity }
+            val longest = text.split(' ').maxOfOrNull { probe.measureText(it) } ?: 0f
+            val sp = if (longest > w) (baseSp * w / longest * 0.97f).coerceAtLeast(10f) else baseSp
+            if (kotlin.math.abs(textSize - sp * resources.displayMetrics.scaledDensity) > 0.5f) setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }

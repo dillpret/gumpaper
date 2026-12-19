@@ -99,25 +99,54 @@ class ClippingTest {
         assertTrue(runsOn(6).none { it in marked })
     }
 
-    @Test fun unmarkedWordsFadeMoreWithDistanceAndCutWordsVanish() {
+    @Test fun unmarkedWordsFadeWithDistanceFromInkFasterUpAndDownAndCutWordsVanish() {
         // Marks on line 4 and line 6 make a fragment wider than line 5's middle words.
         val f = Clipping.plan(layout, listOf(underline(4, 30.0, 40.0), underline(6, 30.0, 40.0))).single()
-        val marked = Clipping.emphasis(layout, f, listOf(doubleArrayOf(30.0, layout.lines[4].baseline + 0.5, 40.0, layout.lines[4].baseline + 0.5)))
+        val ink = listOf(doubleArrayOf(30.0, layout.lines[4].baseline + 0.5, 40.0, layout.lines[4].baseline + 0.5))
+        val marked = Clipping.emphasis(layout, f, ink)
         assertTrue(marked.isNotEmpty())
-        val levels = Clipping.fadeLevels(layout, f, marked)
+        val levels = Clipping.fadeLevels(layout, f, marked, ink)
         for (ri in marked) assertEquals(0.0, levels[ri])
         val faded = levels.filter { it.value in 0.01..0.99 }
         assertTrue(faded.isNotEmpty())
         assertTrue(faded.values.all { it >= Clipping.FADE_FIRST && it <= Clipping.FADE_MAX })
-        // Further from the marks is fainter: the last word of the fragment fades at least as much as the first unmarked one after the marks.
-        val order = levels.keys.sorted()
-        val afterMarks = order.filter { it > marked.max() && levels[it]!! < 1.0 }
-        if (afterMarks.size >= 2) assertTrue(levels[afterMarks.last()]!! >= levels[afterMarks.first()]!!)
+        // Owner 2026-12-19: a radius from the ink, faster up and down than sideways. A word the
+        // same distance below the ink as another is beside it fades more.
+        val d = 4.0
+        val side = Clipping.inkDistance(ink, 40.0 + d, 0.0, 50.0, layout.lines[4].baseline + 0.5)
+        val below = Clipping.inkDistance(ink, 30.0, layout.lines[4].baseline + 0.5 + d, 40.0, 1000.0)
+        assertTrue(below > side * 2, "vertical distance counts more: $below vs $side")
+        // Words on the line two below the ink fade more than the nearest unmarked word on its own line.
+        val sameLine = runsOn(4).filter { levels[it] != null && it !in marked && levels[it]!! < 1.0 }.minOfOrNull { levels[it]!! }
+        val farLine = runsOn(6).filter { levels[it] != null && levels[it]!! < 1.0 }.minOfOrNull { levels[it]!! }
+        if (sameLine != null && farLine != null) assertTrue(farLine > sameLine, "$farLine vs $sameLine")
         // A word that crosses the fragment's edge is gone, never shown as a sliver.
         for ((ri, lv) in levels) {
             val r = layout.runs[ri]
             if (r.x < f.minX || r.x + r.width > f.maxX) assertEquals(1.0, lv, r.text)
         }
+    }
+
+    @Test fun aLongVerticalMarkBesideTheTextClipsAndMarksWholeLines() {
+        // Owner screenshot 2026-12-19: a wavy bracket right of the text picked only the last word of each line.
+        val (a, z) = (2..5).flatMap { runsOn(it) }.let { rs -> rs.minOf { layout.runs[it].x } to rs.maxOf { layout.runs[it].x + layout.runs[it].width } }
+        val top = layout.lines[2].top + 0.5; val bottom = layout.lines[5].bottom - 0.5
+        val x = z + 3.0
+        val squiggle = DoubleArray(24) { i -> val k = i / 2; if (i % 2 == 0) x + if (k % 2 == 0) 0.0 else 1.5 else top + (bottom - top) * k / 11 }
+        val f = Clipping.plan(layout, listOf(Clipping.Box(x, top, x + 1.5, bottom))).single()
+        assertTrue(f.minX <= a + 1e-6, "the clipping takes the lines whole: ${f.minX} vs $a")
+        val marked = Clipping.emphasis(layout, f, listOf(squiggle))
+        for (li in 2..5) assertTrue(runsOn(li).all { it in marked }, "line $li is marked whole")
+    }
+
+    @Test fun anOpenShapeAroundAPhraseMarksWhatItGoesAround() {
+        // A "C" drawn around a word, open on the right: thicker than a line, so it marks what it surrounds.
+        val ri = runsOn(6)[1]; val r = layout.runs[ri]; val ln = layout.lines[6]
+        val cx = r.x + r.width / 2; val cy = (ln.top + ln.baseline) / 2
+        val rx = r.width / 2 + 1.5; val ry = (ln.bottom - ln.top) * 0.9
+        val pts = DoubleArray(60) { i -> val a = Math.PI * 0.3 + (i / 2) * Math.PI * 1.4 / 29; if (i % 2 == 0) cx + rx * Math.cos(a) else cy + ry * Math.sin(a) }
+        val marked = Clipping.emphasis(layout, whole, listOf(pts))
+        assertTrue(ri in marked)
     }
 
     @Test fun withNoMarkedWordsEveryWholeWordFadesEvenly() {

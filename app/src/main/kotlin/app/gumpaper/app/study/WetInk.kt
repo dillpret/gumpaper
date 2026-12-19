@@ -1,0 +1,71 @@
+package app.gumpaper.app.study
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import app.gumpaper.core.StrokePoints
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.GrainRenderer
+import app.gumpaper.ink.Strokes
+import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+
+/**
+ * A stroke still being written that the page or margin draws itself instead of Jetpack Ink's
+ * wet layer, because the wet layer sits above everything and cannot draw grain (owner
+ * 2026-12-19: "pencil grain doesn't show when wet", "in the margin the wet ink is over the text"):
+ *
+ * - Highlighters and wax go beneath printed text and ink while wet, exactly where they will dry.
+ * - Pencil and wax show their paper grain while wet, drawn by the same [GrainRenderer] as dry ink.
+ * - A rectangular highlighter nib keeps its fixed angle to the paper while wet (Section 9.2): it
+ *   is drawn with the very Ink brush its dry stroke uses, never as a path with square caps that
+ *   turns with the pen.
+ *
+ * Points are in the target surface's millimetres. Wet and dry look identical (WU-10).
+ */
+class WetInk(val style: BrushStyle) {
+    private val xs = ArrayList<Float>(); private val ys = ArrayList<Float>()
+    private val ps = ArrayList<Float>(); private val ts = ArrayList<Int>()
+    private var t0 = -1L
+
+    /** Whether this ink goes under the printed text (W1). */
+    val under get() = style.isTint
+
+    val isEmpty get() = xs.isEmpty()
+
+    fun add(xMm: Float, yMm: Float, pressure: Float, timeMs: Long) {
+        if (xs.isNotEmpty() && xs.last() == xMm && ys.last() == yMm) return
+        if (t0 < 0) t0 = timeMs
+        xs += xMm; ys += yMm; ps += pressure.coerceIn(0f, 1f); ts += (timeMs - t0).toInt().coerceAtLeast(ts.lastOrNull() ?: 0)
+    }
+
+    private fun points() = StrokePoints(xs.toFloatArray(), ys.toFloatArray(), ps.toFloatArray(), ts.toIntArray())
+
+    /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer. */
+    fun draw(canvas: Canvas) {
+        if (xs.isEmpty()) return
+        val pts = points()
+        when (style.tool) {
+            ToolType.WAX -> {
+                // Composited once at the cap, like the dry tile's wax layer (W2).
+                cap.alpha = (255 * style.saturationCap).toInt().coerceIn(0, 255)
+                canvas.saveLayer(null, cap)
+                grain.drawWax(canvas, style, pts, 0f, 0f)
+                canvas.restore()
+            }
+            ToolType.PENCIL -> grain.drawPencil(canvas, style, pts, 0f, 0f)
+            else -> {
+                if (pts.size < 1) return
+                strokes.draw(canvas, Strokes.build(style, pts), canvas.matrix)
+            }
+        }
+    }
+
+    companion object {
+        /** Tools whose wet ink the page draws itself instead of Ink's wet layer. */
+        fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL
+
+        private val grain = GrainRenderer()
+        private val strokes = CanvasStrokeRenderer.create()
+        private val cap = Paint()
+    }
+}
