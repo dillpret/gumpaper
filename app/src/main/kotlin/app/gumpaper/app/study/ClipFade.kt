@@ -143,7 +143,19 @@ object ClipFade {
         }
         val all = ink.map { line(it.first) }
         val strokes = ink.indices.filter { ink[it].first.mark in marks }.map { all[it] }
-        val levels = Clipping.fadeLevels(layout, f, Clipping.emphasis(layout, f, strokes), all)
+        fade(c, layout, f, Clipping.fadeLevels(layout, f, Clipping.emphasis(layout, f, strokes), all))
+    }
+
+    /**
+     * Fades [f]'s words around the runs in [marked] (indices into the layout's runs), which print
+     * at full strength, measuring distance from [ink] centre lines (scroll mm). Like [apply], [c]
+     * must hold only the printed text, in its own layer. The binding workshop's sample notes use
+     * this with marks it chose itself.
+     */
+    fun applyMarked(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, marked: Set<Int>, ink: List<DoubleArray> = emptyList()) =
+        fade(c, layout, f, Clipping.fadeLevels(layout, f, marked, ink))
+
+    private fun fade(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, levels: Map<Int, Double>) {
         gone.color = 0xFF000000.toInt(); gone.xfermode = out
         wash.xfermode = out
         grain.xfermode = out

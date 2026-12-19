@@ -152,6 +152,6 @@ class ClippingTest {
     @Test fun withNoMarkedWordsEveryWholeWordFadesEvenly() {
         val f = Clipping.plan(layout, listOf(underline(4, 20.0, 50.0))).single()
         val levels = Clipping.fadeLevels(layout, f, emptySet())
-        assertTrue(levels.values.filter { it < 1.0 }.all { it == Clipping.FADE_FIRST })
+        assertTrue(levels.values.filter { it < 1.0 }.all { it == Clipping.FADE_NO_INK })
     }
 }

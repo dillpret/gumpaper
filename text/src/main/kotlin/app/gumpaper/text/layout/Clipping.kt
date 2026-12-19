@@ -101,7 +101,7 @@ object Clipping {
                 out[ri] = when {
                     r.x < f.minX - 1e-6 || r.x + r.width > f.maxX + 1e-6 -> 1.0
                     ri in marked -> 0.0
-                    ink.isEmpty() -> FADE_FIRST
+                    ink.isEmpty() -> FADE_NO_INK
                     else -> {
                         val d = inkDistance(ink, r.x, ln.top, r.x + r.width, ln.baseline)
                         min(FADE_MAX, FADE_FIRST + FADE_PER_MM * d)
@@ -131,6 +131,8 @@ object Clipping {
     const val FADE_FIRST = 0.3
     const val FADE_PER_MM = 0.06
     const val FADE_MAX = 0.88
+    /** The even fade of unmarked words when no ink positions are given (the binding workshop's samples). */
+    const val FADE_NO_INK = 0.6
     /** Fading runs this many times faster up and down than sideways. */
     const val VERTICAL_WEIGHT = 2.5
 

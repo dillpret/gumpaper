@@ -60,6 +60,23 @@ class TypesetterTest {
         assertTrue(l.runs.any { it.text == "d" } && l.runs.any { it.text == "e" })
     }
 
+    @Test fun aPressOnAMarkerFindsWhatItStandsFor() {
+        val l = set(binding.copy(footnoteMarkers = true, xrefLetters = true))
+        val items = app.gumpaper.text.ScriptureItem.parseChapter(Samples.psalm23)
+        val d = l.runs.first { it.text == "d" && Markers.isMarker(l, it) }
+        val di = l.runs.indexOf(d)
+        val line = l.lines.first { di >= it.firstRun && di < it.firstRun + it.runCount }
+        val hit = Markers.at(l, d.x + d.width / 2 + 1.0, line.top + 0.5)
+        assertEquals("d", hit?.text, "a press within reach finds the marker")
+        val note = Markers.find(hit!!, items)!!
+        assertEquals("x", note.footnote); assertEquals(2, note.verse)
+        val e = l.runs.first { it.text == "e" && Markers.isMarker(l, it) }
+        val xref = Markers.find(e, items)!!
+        assertEquals(listOf("Psalm 19:7"), xref.refs); assertEquals(null, xref.footnote)
+        assertTrue(l.runs.none { it.charLength == 0 && it.text == "1" && Markers.isMarker(l, it) }, "verse numbers are not markers")
+        assertEquals(null, Markers.at(l, 2.0, 2.0), "far from any marker finds nothing")
+    }
+
     @Test fun dropNumeralSpansTwoLinesAndIndentsThem() {
         val l = set()
         val drop = l.runs.first { l.styles[it.style].role == ColorRole.CHAPTER_NUMBER && it.text == "23" }
