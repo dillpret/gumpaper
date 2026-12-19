@@ -126,7 +126,12 @@ class StudyView(
         super.onSizeChanged(w, h, oldw, oldh)
         // Until the reader pinches, the zoom follows the panel: opening the margin refits the text
         // column instead of leaving it running under the margin (critique 2026-12-19).
-        if (autoZoom && oldw > 0 && w != oldw && layout != null) { pxPerMm = fitZoom; startPending = true }
+        if (autoZoom && oldw > 0 && w != oldw && layout != null && pxPerMm > 0f) {
+            // Keep the line in the middle of the panel where it was, so the text doesn't jump away.
+            val midY = oy + h / 2.0 / pxPerMm
+            pxPerMm = fitZoom; startPending = true
+            oy = midY - h / 2.0 / pxPerMm
+        }
         fitIfNeeded()
         clamp()
     }

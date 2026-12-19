@@ -162,7 +162,9 @@ class StudyScreenTest {
             val study = on(s) { a -> a.study!! }
             on(s) { _ -> study.selectInk(2); study.pressNewNote() }
             shot("03e-new-note-armed")
-            fun underline(frac: Double) = on(s) { _ -> val y = page.oy + page.height / page.pxPerMm * frac; (0 until 30).map { i -> floatArrayOf(((40.0 + i * 2.0 - page.ox) * page.pxPerMm).toFloat(), ((y - page.oy) * page.pxPerMm).toFloat()) } }
+            // Page millimetres, fixed before the margin opens (the Bible panel refits when it does).
+            val (y54, y60) = on(s) { _ -> (page.oy + page.height / page.pxPerMm * 0.54) to (page.oy + page.height / page.pxPerMm * 0.6) }
+            fun underline(frac: Double) = on(s) { _ -> val y = if (frac == 0.54) y54 else if (frac == 0.6) y60 else page.oy + page.height / page.pxPerMm * frac; (0 until 30).map { i -> floatArrayOf(((40.0 + i * 2.0 - page.ox) * page.pxPerMm).toFloat(), ((y - page.oy) * page.pxPerMm).toFloat()) } }
             stylus(s, underline(0.54))
             waitFor("note created") { on(s) { _ -> study.notes.focused != null } }
             val note = on(s) { _ -> study.notes.focused!! }
