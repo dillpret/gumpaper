@@ -270,6 +270,7 @@ class StudyScreenTest {
             // WU-11: the bag workshop. Make a pen, restyle it on the bench, try it on the sheet.
             val penCount = { on(s) { a -> a.study!!.openWorkshop().workshop.contents.items.count { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } } }
             val pensBefore = penCount()
+            Thread.sleep(600) // the workshop slides in; the shot used to catch the study screen
             shot("03i-workshop")
             val w = on(s) { a -> a.study!!.workshop!! }
             on(s) { _ -> w.openDividerStyle() }
