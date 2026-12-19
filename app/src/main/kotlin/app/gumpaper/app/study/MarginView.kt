@@ -93,7 +93,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         set(v) { field = v; invalidate() }
     var paperArgb: Int
         get() = paper.color
-        set(v) { paper.color = v; invalidate() }
+        set(v) { if (paper.color != v) dropClips(); paper.color = v; invalidate() }
     private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
 
@@ -111,6 +111,24 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         }
     }
     private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
+
+    private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = app.gumpaper.app.Ui.font(context); textAlign = Paint.Align.CENTER }
+
+    /**
+     * An empty margin says what it is for (critique 2026-12-19: a blank panel with no clue): two
+     * faint lines in the middle, gone as soon as the first note is made.
+     */
+    private fun drawEmptyHint(canvas: Canvas) {
+        val c = paper.color
+        val dark = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
+        hint.color = if (dark) 0x99E6E1D6.toInt() else 0x885C5F77.toInt()
+        val cx = width / 2f; val cy = height * 0.42f
+        val w = width - 2 * resources.displayMetrics.density * 24
+        hint.textSize = 17 * resources.displayMetrics.scaledDensity
+        fun line(t: String, y: Float, size: Float) { hint.textSize = size; var sz = size; while (hint.measureText(t) > w && sz > 8f) { sz -= 1f; hint.textSize = sz }; canvas.drawText(t, cx, y, hint) }
+        line("Your notes gather here", cy, 18 * resources.displayMetrics.scaledDensity)
+        line("Tap the note button, then write on or beside a verse", cy + 30 * resources.displayMetrics.density, 14 * resources.displayMetrics.scaledDensity)
+    }
     private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = app.gumpaper.app.Ui.font(context) }
 
     /** The Bible's paper colour, which unmarked words in clippings fade into. */
@@ -223,6 +241,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
+        if (sections.isEmpty()) drawEmptyHint(canvas)
         if (!ready()) return
         if (cacheZoom != pxPerMm && glide?.isRunning != true) { dropClips(); cacheZoom = pxPerMm }
         val viewBottom = scrollY + height / pxPerMm
@@ -294,8 +313,15 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         c.scale(w / f.width.toFloat(), h / f.height.toFloat())
         c.translate(-f.minX.toFloat(), -f.top.toFloat())
         val ink = page.inkFor(scroll, region)
-        renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
-        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb or 0xFF000000.toInt()) }
+        // Printed straight onto the margin when the papers allow it, so the clipping reads as a
+        // stamped impression rather than a window onto the Bible (owner, 2026-12-19).
+        val direct = ClipFade.printsDirect(bibleArgb, paper.color)
+        val drawn = if (direct) object : SurfaceArt {
+            override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
+            override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) = art.drawPrinted(canvas, local, pxPerMm)
+        } else art
+        renderer.draw(c, region, k.toDouble(), TileContent(drawn, ink))
+        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb or 0xFF000000.toInt(), direct) }
         clips[key] = bmp
         return bmp
     }

@@ -75,7 +75,7 @@ class BenchView(
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)
                 addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo on sheet") { scratch.undo() })
                 addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Sponge the sheet clean") { scratch.sponge() })
+                addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe the sheet") { scratch.sponge() })
             })
         }
         val row = LinearLayout(context).apply {

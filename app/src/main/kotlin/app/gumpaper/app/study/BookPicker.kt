@@ -35,21 +35,36 @@ class BookPicker(
         isClickable = true
     }
     private val title = Ui.title(context, "Books", 20f).apply { minHeight = Ui.dp(context, 48f).toInt() }
+    /** In the chapter grid: back to all the books, named (critique 2026-12-19: tapping the title was hidden). */
+    private val back = Ui.pill(context, "All books") { showBooks() }
     private val grid = GridLayout(context)
+
+    /** A scroll that grows with its grid up to most of the screen, so a short list is a short card. */
+    private inner class Scroll : ScrollView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val max = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
+        }
+    }
 
     init {
         setBackgroundColor(if (Ui.palette.dark) 0x88000000.toInt() else 0x55000000)
         setOnClickListener { onClose() }
-        card.addView(title)
-        card.addView(ScrollView(context).apply { addView(grid) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(back, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        head.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(android.view.View(context), LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), 1))
+        card.addView(head)
+        card.addView(Scroll().apply { addView(grid) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val m = Ui.dp(context, 32f).toInt()
-        addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { setMargins(m, m * 2, m, m * 2) })
+        // Hangs from just under the reference pill, as wide as it needs, never a full-screen sheet.
+        addView(card, LayoutParams(kotlin.math.min(Ui.dp(context, 860f).toInt(), resources.displayMetrics.widthPixels - 2 * m), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(context, 84f).toInt() })
         showBooks()
     }
 
     private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         text = label
-        textSize = 15f
+        textSize = 16f
         setTextColor(if (highlighted) Ui.ACCENT else Ui.INK)
         gravity = Gravity.CENTER
         val p = Ui.dp(context, 10f).toInt()
@@ -76,6 +91,7 @@ class BookPicker(
 
     private fun showBooks() {
         title.text = "Books"
+        back.visibility = INVISIBLE
         val cols = if (resources.configuration.screenWidthDp > 900) 6 else 4
         val (old, new) = BookGroups.testaments(books.indices.toList()) { codes.getOrElse(it) { "" } }
         val cells = ArrayList<TextView>()
@@ -84,7 +100,14 @@ class BookPicker(
             if (old.isNotEmpty() && new.isNotEmpty()) cells += heading(name)
             for (i in group) cells += cell(books[i], i == current) { showChapters(i) }.also { c ->
                 // NAV-01: a soft genre tint, so law, history, wisdom, prophets, gospels and letters stand apart.
-                if (i != current) BookGroups.genre(codes.getOrElse(i) { "" })?.let { g -> (c.background as GradientDrawable).setColor(genreTint(g)) }
+                // Each book reads as a little spine: a band of its genre colour down the left edge.
+                BookGroups.genre(codes.getOrElse(i) { "" })?.let { g ->
+                    if (i != current) (c.background as GradientDrawable).setColor(genreTint(g))
+                    val spine = GradientDrawable().apply { cornerRadii = Ui.dp(context, 10f).let { r -> floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r) }; setColor(GENRE_COLOURS[g.ordinal % GENRE_COLOURS.size]) }
+                    c.background = android.graphics.drawable.LayerDrawable(arrayOf(c.background, spine)).apply {
+                        setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL); setLayerWidth(1, Ui.dp(context, 7f).toInt())
+                    }
+                }
             }
         }
         fill(cols, cells)
@@ -109,7 +132,7 @@ class BookPicker(
         val list = chapters(book)
         if (list.size <= 1) { onPick(book, list.firstOrNull() ?: 1); return }
         title.text = books[book]
-        title.setOnClickListener { showBooks() }
+        back.visibility = VISIBLE
         val cols = if (resources.configuration.screenWidthDp > 900) 10 else 6
         fill(cols, list.map { n -> cell(n.toString(), false) { onPick(book, n) } })
     }
