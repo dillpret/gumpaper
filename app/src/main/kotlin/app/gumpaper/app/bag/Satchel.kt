@@ -159,8 +159,10 @@ class OpenBagView(
     private val onBible: (app.gumpaper.core.model.Book) -> Unit = {},
     /** The quick-slot strip runs along the top edge instead of the bottom (BAG-06, chosen in the workshop). */
     private val quickTop: Boolean = false,
+    /** Draws ink written on the bag with the real brushes (owner, 2026-12-19). */
+    inkArt: BagInkArt? = null,
 ) : View(context) {
-    private val face = BagFace(styleOf)
+    private val face = BagFace(styleOf, inkArt)
     private val scrim = Paint().apply { color = 0x66000000 }
     private val slotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5C3D25.toInt() }
     private val slotEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x88F3E3C8.toInt(); strokeWidth = 1.2f; pathEffect = DashPathEffect(floatArrayOf(3f, 2.5f), 0f) }
@@ -195,6 +197,7 @@ class OpenBagView(
         layoutFace()
         scrim.alpha = (0x66 * (1 - slide)).toInt()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
+        face.pxPerMm = k
         canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
         val c = contents()
         face.draw(canvas, c, divider, open = openContainer)
@@ -213,7 +216,7 @@ class OpenBagView(
     private fun drawBooks(canvas: Canvas) {
         bibles().forEachIndexed { i, b ->
             val at = BookArt.spot(i, b.open)
-            BookArt.draw(canvas, b, at.left, at.top)
+            BookArt.draw(canvas, b, at.left, at.top, face)
             bookRects += RectF(fx + at.left * k, fy + at.top * k, fx + at.right * k, fy + at.bottom * k) to b.book
         }
     }

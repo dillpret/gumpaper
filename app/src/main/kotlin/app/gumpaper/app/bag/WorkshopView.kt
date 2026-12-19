@@ -15,6 +15,7 @@ import android.widget.PopupMenu
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Nib
@@ -71,8 +72,29 @@ class WorkshopView(
     private lateinit var settingsPill: android.view.View
     private lateinit var makePill: View
 
-    /** The tap on the quick-slot strip: moves it to the open bag's other edge (BAG-06). */
+    /** The tap on the quick-slot strip's brass stud: moves it to the open bag's other edge (BAG-06). */
     fun moveQuickStrip() = table.moveQuickStrip()
+
+    /** The tool in hand for writing on the bag: tapped in the quick-slot strip; the first pen at first. */
+    var held: Id? = null
+        private set
+
+    fun heldTool(): BagContents.Item? = held?.let { h -> contents.quickSlots.firstOrNull { it.stationery.id == h } }
+        ?: contents.quickSlots.firstOrNull { it.stationery.tool == ToolType.PEN } ?: contents.quickSlots.firstOrNull()
+
+    fun hold(id: Id) { held = id; table.invalidate() }
+
+    /** A stylus line across the worktable through face points (millimetres), for checks. */
+    internal fun penOnTable(pointsMm: List<FloatArray>, eraser: Boolean = false) {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (eraser) MotionEvent.TOOL_TYPE_ERASER else MotionEvent.TOOL_TYPE_STYLUS })
+        val t0 = android.os.SystemClock.uptimeMillis()
+        pointsMm.forEachIndexed { i, mm ->
+            val v = table.toView(mm[0], mm[1])
+            val c = MotionEvent.PointerCoords().apply { x = v[0]; y = v[1]; pressure = 0.6f; size = 0.01f }
+            val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; pointsMm.size - 1 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+            MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_STYLUS, 0).also { table.dispatchTouchEvent(it); it.recycle() }
+        }
+    }
     private val listener: () -> Unit = { post { if (divider?.let(contents::divider)?.trashedAt != null || divider == null) divider = contents.liveDividers.firstOrNull()?.id
         if (openContainer?.let { c -> contents.containersOn(divider ?: return@let null).none { it.container.id == c } } != false) openContainer = null
         table.invalidate() } }
@@ -92,6 +114,13 @@ class WorkshopView(
         }
         make.elevation = Ui.dp(context, 4f)
         addView(make, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
+        // How writing on the bag works, said once in words: it isn't guessable from the objects.
+        addView(android.widget.TextView(context).apply {
+            typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.8f; gravity = Gravity.CENTER
+            text = "Tap a tool in the strip, then write or draw on the bag with your pen. Fingers move things."
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
+            val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p)
+        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 4 })
         // BAG-17: the satchel itself: material and colour.
         satchelPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SATCHEL, "Satchel look") { openSatchelPicker() }
         addView(satchelPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
@@ -163,7 +192,8 @@ class WorkshopView(
     fun openLabelPad(owner: Id, surfaceArgb: Int): LabelPad {
         closeLabelPad()
         satchelPicker?.dismiss()
-        return LabelPad(context, contents.label(owner), surfaceArgb, contents.swatches,
+        // The pad writes strip labels; ink written straight on the thing starts over here.
+        return LabelPad(context, contents.label(owner).takeIf { it.space == LabelInk.Space.STRIP } ?: LabelInk.EMPTY, surfaceArgb, contents.swatches,
             onDone = { workshop.setLabel(owner, it); closeLabelPad() }, onCancel = { closeLabelPad() }).also {
             it.elevation = Ui.dp(context, 30f)
             labelPad = it
@@ -298,7 +328,7 @@ class WorkshopView(
     private inner class TableView : View(context) {
         private val wood = Paint().apply { color = Ui.palette.table }
         private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val face = BagFace(styleOf)
+        val face = BagFace(styleOf, BagInkArt(meshes, styleOf))
         private var k = 1f; private var fx = 0f; private var fy = 0f
         private var bin = RectF()
         private var dragging: Id? = null
@@ -313,6 +343,9 @@ class WorkshopView(
         private val badge = Paint(Paint.ANTI_ALIAS_FLAG)
         /** The quick-slot strip in screen pixels, for the tap that moves it to the other edge. */
         val strip = RectF()
+        /** Each quick slot's rectangle in face millimetres, from the last draw. */
+        val slotRects = ArrayList<Pair<RectF, BagContents.Item>>()
+        private val heldRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f }
 
         private fun layoutFace() {
             val top = quickTop()
@@ -328,13 +361,14 @@ class WorkshopView(
         override fun onDraw(canvas: Canvas) {
             layoutFace()
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
+            face.pxPerMm = k
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             face.draw(canvas, contents, divider, skip = dragging, addTab = true, open = openContainer)
             drawStrip(canvas)
             books.clear()
             if (divider?.let(contents::divider)?.icon == "book") desk?.covers()?.forEachIndexed { i, b ->
                 val at = BookArt.spot(i, false)
-                BookArt.draw(canvas, b, at.left, at.top)
+                BookArt.draw(canvas, b, at.left, at.top, face)
                 books += at to b
             }
             canvas.restore()
@@ -342,7 +376,7 @@ class WorkshopView(
             val id = dragging ?: return
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             val mx = (dragX - fx) / k - dragDx; val my = (dragY - fy) / k - dragDy
-            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null) 0f else it.place.rotDeg, true, contents.label(id)) }
+            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null) 0f else it.place.rotDeg, true, contents.label(id), id) }
             contents.container(id)?.let { face.drawLifted(canvas, contents, it, id == openContainer, mx, my) }
             canvas.restore()
         }
@@ -353,7 +387,11 @@ class WorkshopView(
          */
         private fun drawStrip(canvas: Canvas) {
             val top = quickTop()
-            QuickStrip.draw(canvas, contents.quickSlots, styleOf, top, STRIP_MM, stripBand, stripEdge)
+            slotRects.clear(); slotRects += QuickStrip.draw(canvas, contents.quickSlots, styleOf, top, STRIP_MM, stripBand, stripEdge)
+            // The tool in hand for writing on the bag is ringed (owner, 2026-12-19).
+            slotRects.firstOrNull { it.second.stationery.id == heldTool()?.stationery?.id }?.let { (r, _) ->
+                heldRing.color = Ui.ACCENT; canvas.drawRoundRect(RectF(r.left - 0.8f, r.top - 0.8f, r.right + 0.8f, r.bottom + 0.8f), 4.5f, 4.5f, heldRing)
+            }
             val sy = QuickStrip.top(top, STRIP_MM)
             val cx = FACE_W.toFloat() + 9f; val cy = sy + (STRIP_MM - 4f) / 2; val r = 7f
             badge.style = Paint.Style.FILL; badge.color = 0xFFC9A27A.toInt(); canvas.drawCircle(cx, cy, r, badge)
@@ -412,6 +450,7 @@ class WorkshopView(
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val mx = mxOf(e.x); val my = myOf(e.y)
+            if (!replaying && (writing != null || e.actionMasked == MotionEvent.ACTION_DOWN && penWrites(e, mx, my))) { write(e); return true }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y; moved = false; dragX = e.x; dragY = e.y
@@ -452,7 +491,8 @@ class WorkshopView(
                         if (id == openContainer) containerMenu(id, e.x, e.y) else openContainer = id
                     } else if (id != null) itemMenu(id, e.x, e.y)
                     else if (bin.contains(e.x, e.y)) openWastebasket()
-                    else if (!moved && (strip.contains(e.x, e.y) || kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k)) moveQuickStrip()
+                    else if (!moved && kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k) moveQuickStrip()
+                    else if (!moved && strip.contains(e.x, e.y)) slotRects.firstOrNull { it.first.contains(mx, my) }?.let { hold(it.second.stationery.id) }
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
                         "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "star"); openContainer = null }
@@ -467,6 +507,128 @@ class WorkshopView(
         }
 
         fun moveQuickStrip() { onQuickEdge(!quickTop()); invalidate() }
+
+        /**
+         * Something on the bag that takes ink: its wearer id, its ink as object ink, and how a
+         * face point maps into its own millimetres (owner, 2026-12-19: use stationery on the bag
+         * the same way as on a page; the pen writes, fingers arrange).
+         */
+        inner class Wearer(val owner: Id, val base: LabelInk, val local: (Float, Float) -> FloatArray)
+
+        fun wearerAt(mx: Float, my: Float): Wearer? {
+            (face.tabAt(contents, mx, my, addTab = false) as? app.gumpaper.core.model.Divider)?.let { d ->
+                val x0 = (FACE_W - BagFace.TAB_W).toFloat() * d.tabX
+                return Wearer(d.id, contents.label(d.id).toObject(1.5f, 1f, BagFace.TAB_W.toFloat() - 1.5f, BagFace.TAB_H.toFloat() + 1f)) { x, y -> floatArrayOf(x - x0, y + BagFace.TAB_H.toFloat()) }
+            }
+            books.firstOrNull { it.first.contains(mx, my) }?.let { (at, b) ->
+                val plateW = BookArt.W - 12f
+                return Wearer(b.book.id, b.label.toObject(10f, 21.5f, BookArt.W - 5f, 21.5f + plateW * LabelInk.H / LabelInk.W)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
+            }
+            val open = face.itemInOpen(contents, divider, openContainer, mx, my)
+            val item = open ?: face.itemAt(contents, divider, mx, my)
+            if (item != null) {
+                val label = contents.label(item.stationery.id)
+                if (label.space == LabelInk.Space.OBJECT || !label.isEmpty) {
+                    val (x0, y0, rot) = if (open != null) face.slotOf(contents, contents.containersOn(divider!!).first { it.container.id == openContainer }, item.stationery.id)!!.let { Triple(it.first, it.second, 0f) }
+                        else Triple(item.place.xMm.toFloat(), item.place.yMm.toFloat(), item.place.rotDeg)
+                    val toLocal = { x: Float, y: Float ->
+                        val a = Math.toRadians(-rot.toDouble()); val dx = x - x0; val dy = y - y0
+                        floatArrayOf((dx * Math.cos(a) - dy * Math.sin(a)).toFloat(), (dx * Math.sin(a) + dy * Math.cos(a)).toFloat())
+                    }
+                    val p = toLocal(mx, my)
+                    if (face.tapeRect(item.stationery.tool).contains(p[0], p[1])) {
+                        val sz = ToolArt.size(item.stationery.tool)
+                        val len = sz.lengthMm * 0.34f - 1.2f; val thick = sz.widthMm * 0.92f - 0.8f; val cy = sz.lengthMm * 0.46f + sz.lengthMm * 0.17f
+                        return Wearer(item.stationery.id, label.toObject(-thick / 2, cy - len / 2, thick / 2, cy + len / 2, turned = true), toLocal)
+                    }
+                }
+                // A tool without a name tape: ink goes on the face beneath it, hidden by the tool.
+            }
+            val d = divider ?: return null
+            if (mx !in 0f..FACE_W.toFloat() || my !in 0f..FACE_H.toFloat()) return null
+            val faceOwner = app.gumpaper.core.bag.BagInk.faceOf(d)
+            return Wearer(faceOwner, contents.label(faceOwner).toObject(0f, 0f, 1f, 1f)) { x, y -> floatArrayOf(x, y) }
+        }
+
+        private var writing: Wearer? = null
+        private var writePts = ArrayList<Float>()
+        private var writePressure = ArrayList<Float>()
+        private var writeTimes = ArrayList<Int>()
+        private var writeT0 = 0L
+        private var rubbed: LabelInk? = null
+        private var rubbing = false
+        private var penDownX = 0f; private var penDownY = 0f
+        private var replaying = false
+
+        private fun replayTap(x0: Float, y0: Float, x1: Float, y1: Float) {
+            replaying = true
+            val t = android.os.SystemClock.uptimeMillis()
+            MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x0, y0, 0).also { onTouchEvent(it); it.recycle() }
+            MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x1, y1, 0).also { onTouchEvent(it); it.recycle() }
+            replaying = false
+        }
+
+        /** Whether this touch is a pen writing on the bag: a stylus, a tool in hand, and something there to take ink. */
+        private fun penWrites(e: MotionEvent, mx: Float, my: Float): Boolean {
+            val type = e.getToolType(0)
+            if (type != MotionEvent.TOOL_TYPE_STYLUS && type != MotionEvent.TOOL_TYPE_ERASER) return false
+            if (heldTool() == null && type != MotionEvent.TOOL_TYPE_ERASER) return false
+            if (strip.contains(e.x, e.y) || bin.contains(e.x, e.y)) return false
+            return wearerAt(mx, my) != null
+        }
+
+        private fun write(e: MotionEvent) {
+            val mx = mxOf(e.x); val my = myOf(e.y)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val w = wearerAt(mx, my) ?: return
+                    penDownX = e.x; penDownY = e.y
+                    writing = w; writePts.clear(); writePressure.clear(); writeTimes.clear(); writeT0 = e.eventTime
+                    rubbing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || heldTool()?.stationery?.tool == ToolType.ERASER
+                    rubbed = w.base
+                    addPoint(w, e.x, e.y, e.pressure, e.eventTime)
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_MOVE -> writing?.let { w ->
+                    for (h in 0 until e.historySize) addPoint(w, e.getHistoricalX(h), e.getHistoricalY(h), e.getHistoricalPressure(h), e.getHistoricalEventTime(h))
+                    addPoint(w, e.x, e.y, e.pressure, e.eventTime)
+                }
+                MotionEvent.ACTION_UP -> writing?.let { w ->
+                    // A quick pen tap acts like a finger tap (switch tab, open a menu), not a dot.
+                    if (e.eventTime - writeT0 < 250 && kotlin.math.hypot(e.x - penDownX, e.y - penDownY) < 1.5f * k) {
+                        endWriting(); replayTap(penDownX, penDownY, e.x, e.y); return
+                    }
+                    addPoint(w, e.x, e.y, e.pressure, e.eventTime)
+                    if (rubbing) rubbed?.let { r -> if (r.strokes.size != w.base.strokes.size) workshop.setLabel(w.owner, r) }
+                    else liveStroke()?.let { (st, _) -> workshop.setLabel(w.owner, w.base.plus(st)) }
+                    endWriting()
+                }
+                MotionEvent.ACTION_CANCEL -> endWriting()
+            }
+        }
+
+        private fun endWriting() { writing = null; rubbed = null; face.setWorking(null, null, null); invalidate() }
+
+        private fun addPoint(w: Wearer, x: Float, y: Float, pressure: Float, t: Long) {
+            val p = w.local(mxOf(x), myOf(y))
+            if (rubbing) {
+                // The eraser rubs out whole strokes under it, about as wide as on a page.
+                rubbed = rubbed?.erase(p[0], p[1], 9f / k)
+                face.setWorking(w.owner, rubbed, null)
+            } else {
+                writePts += p[0]; writePts += p[1]; writePressure += pressure.coerceIn(0f, 1f); writeTimes += (t - writeT0).toInt()
+                face.setWorking(w.owner, w.base, liveStroke())
+            }
+            invalidate()
+        }
+
+        private fun liveStroke(): Pair<LabelInk.Stroke, BrushStyle>? {
+            val tool = heldTool() ?: return null
+            val styleId = tool.stationery.style ?: return null
+            val st = styleOf(styleId) ?: return null
+            if (writePts.size < 2) return null
+            return LabelInk.Stroke(st.argb, st.sizeMm, writePts.toFloatArray(), styleId, writePressure.toFloatArray(), writeTimes.toIntArray()) to st
+        }
 
         /** A face point in this view's pixels. */
         fun toView(mx: Float, my: Float): FloatArray { layoutFace(); return floatArrayOf(fx + mx * k, fy + my * k) }
@@ -555,9 +717,11 @@ class WorkshopView(
             PopupMenu(context, a).apply {
                 if (!eraser) { menu.add(0, 1, 0, "Edit"); menu.add(0, 2, 1, "Duplicate") }
                 menu.add(0, 4, 2, if (inSlots) "Take out of quick slots" else "Put in quick slots").isEnabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS
-                if (!eraser) menu.add(0, 5, 3, "Write a label")
+                // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
+                val taped = !contents.label(id).isEmpty
+                if (!eraser) menu.add(0, 5, 3, if (taped) "Peel off the name tape" else "Wrap a name tape")
                 if (!eraser) menu.add(0, 3, 4, "Delete")
-                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id); 5 -> openLabelPad(id, LabelArt.TAPE) }; true }
+                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id); 5 -> workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK) }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
             }
@@ -571,14 +735,11 @@ class WorkshopView(
                 menu.add(0, 1, 0, if (isDefault) "Default Bible" else "Make default Bible").isEnabled = !isDefault
                 // CREATE-07: covers stay decoratable after binding.
                 menu.add(0, 3, 1, "Cover colour")
-                // BAG-17: a name written on the cover tells Bibles apart on the shelf.
-                menu.add(0, 5, 2, if (b.label.isEmpty) "Write a name on the cover" else "Rewrite the name on the cover")
                 menu.add(0, 2, 3, "Delete Bible")
                 // WU-20: a separate Bible full of test notes for the field trial (PERF-11).
                 menu.add(0, 4, 4, "Make a test copy with heavy data")
                 setOnMenuItemClickListener { m -> when (m.itemId) {
                     4 -> confirmTestBible(b.book)
-                    5 -> openLabelPad(b.book.id, BookArt.PLATE)
                     1 -> { desk.setDefault(b.book.id); invalidate() }
                     2 -> confirmTrashBible(b.book)
                     3 -> pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) }
@@ -592,12 +753,11 @@ class WorkshopView(
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
                 // Tabs slide by holding and dragging them; colour and picture come from a picker card.
-                menu.add(0, 1, 0, if (d.icon == "book") "Colour" else "Colour and tab picture"); menu.add(0, 6, 1, "Write a label"); menu.add(0, 4, 2, "Delete divider")
+                menu.add(0, 1, 0, if (d.icon == "book") "Colour" else "Colour and tab picture"); menu.add(0, 4, 2, "Delete divider")
                 setOnMenuItemClickListener { m ->
                     when (m.itemId) {
                         1 -> pickStyle(x, y, DIVIDER_COLOURS, d.argb, if (d.icon == "book") null else TabIcons.CHOICES, d.icon,
                             onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
-                        6 -> openLabelPad(d.id, d.argb)
                         4 -> {
                             val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
                             // BAG-03: deleting a divider with contents asks first.

@@ -3,6 +3,7 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
@@ -129,14 +130,18 @@ class Workshop(
     fun addDivider(argb: Int, icon: String): Id {
         val last = contents.liveDividers.lastOrNull()?.orderKey ?: ""
         val d = Divider(newId(), bag, OrderKeys.after(last), argb, icon, 0.5f, clock())
-        perform(Op.AddDivider(d))
+        // Its tab picture is starter ink, erasable like anything written on the bag (owner, 2026-12-19).
+        perform(Op.AddDivider(d), Op.SetLabel(bag, d.id, null, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
         return d.id
     }
 
     fun restyleDivider(id: Id, argb: Int = contents.divider(id)!!.argb, icon: String = contents.divider(id)!!.icon, tabX: Float = contents.divider(id)!!.tabX) {
         val d = contents.divider(id) ?: return
         val to = d.copy(argb = argb, icon = icon, tabX = tabX.coerceIn(0f, 1f))
-        if (to != d) perform(Op.SetDivider(d, to))
+        if (to == d) return
+        // Choosing a picture redraws the tab's ink as that picture, in the same undo step.
+        if (icon != d.icon) perform(Op.SetDivider(d, to), Op.SetLabel(bag, id, contents.labelBytes(id), TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
+        else perform(Op.SetDivider(d, to))
     }
 
     /** A divider and everything on it go to the wastebasket as one undoable item (BAG-03). */
@@ -221,7 +226,7 @@ class Workshop(
                 ops += Op.RemoveDivider(t.divider)
             }
         }
-        if (t is BagContents.Trashed.Panel) gone += t.divider.id
+        if (t is BagContents.Trashed.Panel) { gone += t.divider.id; gone += app.gumpaper.core.bag.BagInk.faceOf(t.divider.id) }
         for (g in gone) contents.labelBytes(g)?.let { ops += Op.SetLabel(bag, g, it, null) }
         val slots = contents.quickSlotIds
         if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))

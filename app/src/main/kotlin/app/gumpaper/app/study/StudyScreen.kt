@@ -337,6 +337,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
             quickTop = quickTop,
+            inkArt = app.gumpaper.app.bag.BagInkArt(graph.meshes) { graph.reader.style(it) },
         ).also { v ->
             v.elevation = Ui.dp(context, 30f)
             openBagView = v

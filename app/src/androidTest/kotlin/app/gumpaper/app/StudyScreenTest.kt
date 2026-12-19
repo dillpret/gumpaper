@@ -415,6 +415,25 @@ class StudyScreenTest {
             on(s) { _ -> w.workshop.undo() }
             assertTrue("undo takes the flap label back", on(s) { _ -> w.workshop.contents.label(w.workshop.bag).isEmpty })
             on(s) { _ -> w.workshop.redo() }
+            // Owner, 2026-12-19: real stationery on the bag. The pen writes on the face, a tab and a
+            // tool's name tape; fingers still arrange; the eraser rubs bag ink out; all undoable.
+            val face = on(s) { _ -> app.gumpaper.core.bag.BagInk.faceOf(w.divider!!) }
+            assertTrue("tab pictures are starter ink", on(s) { _ -> w.workshop.contents.label(w.workshop.contents.liveDividers[3].id).let { it.space == app.gumpaper.core.bag.LabelInk.Space.OBJECT && it.hasInk } })
+            val swirl = (0..30).map { i -> floatArrayOf(120f + i * 3f, 120f + (Math.sin(i / 3.0) * 6).toFloat()) }
+            on(s) { _ -> w.penOnTable(swirl) }
+            assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            assertTrue("bag ink keeps the tool's look", on(s) { _ -> w.workshop.contents.label(face).strokes[0].style != null })
+            val tapeTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL } }
+            on(s) { _ -> w.workshop.setLabel(tapeTool.stationery.id, app.gumpaper.core.bag.LabelInk.BLANK) }
+            val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + app.gumpaper.app.bag.ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
+            on(s) { _ -> w.penOnTable((0..10).map { i -> floatArrayOf(tx - 2.5f + i * 0.5f, ty + (i % 3) * 0.6f) }) }
+            assertTrue("the pen wrote on the name tape", on(s) { _ -> w.workshop.contents.label(tapeTool.stationery.id).hasInk })
+            Thread.sleep(300)
+            shot("03w-ink-on-bag")
+            on(s) { _ -> w.penOnTable(swirl, eraser = true) }
+            assertEquals(0, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            on(s) { _ -> w.workshop.undo() }
+            assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
             on(s) { a -> a.study!!.closeWorkshop() }
 
