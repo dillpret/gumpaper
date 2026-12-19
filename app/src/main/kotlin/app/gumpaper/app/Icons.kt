@@ -60,9 +60,10 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 // small swatch at its corner (ANNO-14), never the tab itself (owner 2026-12-19:
                 // a tab in the pen's colour read badly and hid the plus).
                 path.moveTo(2.5f, 6.5f); path.lineTo(16.5f, 6.5f); path.lineTo(21.5f, 12f); path.lineTo(16.5f, 17.5f); path.lineTo(2.5f, 17.5f); path.close()
-                stroke.strokeWidth = 1.9f; canvas.drawPath(path, stroke)
-                stroke.strokeWidth = 2.6f
-                canvas.drawLine(6.5f, 12f, 14.5f, 12f, stroke); canvas.drawLine(10.5f, 8f, 10.5f, 16f, stroke)
+                stroke.strokeWidth = 1.6f; canvas.drawPath(path, stroke)
+                // The plus floats clear of the outline, so it reads as a plus and not a split tab.
+                stroke.strokeWidth = 2.3f
+                canvas.drawLine(7.5f, 12f, 13.5f, 12f, stroke); canvas.drawLine(10.5f, 9f, 10.5f, 15f, stroke)
                 if (fill != 0) {
                     solid.color = Ui.palette.pill; canvas.drawCircle(19f, 19.5f, 4.6f, solid)
                     solid.color = fill or 0xFF000000.toInt(); canvas.drawCircle(19f, 19.5f, 3.4f, solid)
