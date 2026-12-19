@@ -286,6 +286,10 @@ class StudyScreenTest {
             }
             assertEquals(2, on(s) { _ -> w.bench!!.scratch.strokes })
             shot("03j-bench")
+            // F9: the lower groups (body and finish) are reachable by scrolling the controls.
+            on(s) { _ -> w.bench!!.scrollControlsToEnd() }
+            Thread.sleep(400)
+            shot("03j2-bench-lower-groups")
             on(s) { _ -> w.closeBench() }
             shot("03k-workshop-new-pen")
             // UX-10, CTRL-01: light/dark and the writing hand are on the settings card, in words, never one tap away.
