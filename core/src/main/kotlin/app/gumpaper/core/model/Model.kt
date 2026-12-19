@@ -57,6 +57,10 @@ enum class SurfaceKind(override val code: String) : Coded {
     TAPE("tape"),
     /** A paper scrap placed in a notebook (SCRAP-01, ADR 0025). */
     SCRAP("scrap"),
+    /** Typed lettering (LETTER-01, ADR 0026): covers only its letter shapes and takes no ink. */
+    LETTERING("lettering"),
+    /** Pasted text fixed at placing, writable like a scripture clipping (PASTE-01, ADR 0026). */
+    TEXT_CLIPPING("text-clipping"),
 }
 
 enum class Face(override val code: String) : Coded { FRONT("front"), BACK("back") }
@@ -99,6 +103,8 @@ enum class ToolType(override val code: String) : Coded {
     STICKY_NOTE("sticky"),
     STICKER("sticker"),
     RULER("ruler"),
+    /** A type case of lettering styles (Section 9.4, Phase 3). Code reserved now (ENG-16). */
+    LETTERING("lettering"),
 }
 
 enum class Finish(override val code: String) : Coded {
