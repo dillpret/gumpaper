@@ -306,7 +306,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
                 }
                 fy += f.height.toFloat()
                 Clipping.reference(l, f, name)?.let { ref ->
-                    label.textSize = 2.3f; label.color = if (night) 0xAAC9D6F0.toInt() else 0x996B5B4A
+                    label.textSize = 2.3f; label.color = if (night) 0xAAC9D6F0.toInt() else 0x996B5B4A.toInt()
                     c.drawText(ref, 2.1f, fy + 2.8f, label)
                 }
                 fy += 4.2f
