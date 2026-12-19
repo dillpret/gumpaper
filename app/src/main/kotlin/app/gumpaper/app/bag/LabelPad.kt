@@ -48,7 +48,7 @@ class LabelPad(
         row.addView(Ui.iconPill(context, IconDrawable.Icon.UNDO, "Take back the last stroke") { if (history.isNotEmpty()) { label = history.removeAt(history.size - 1); strip.invalidate() } }, lp())
         rubPill = Ui.iconPill(context, IconDrawable.Icon.RUB, "Rub out strokes") { setRubbing(!rubbing) }
         row.addView(rubPill, lp())
-        row.addView(Ui.iconPill(context, IconDrawable.Icon.SPONGE, "Wipe the label clean") { if (!label.isEmpty) { history += label; label = LabelInk.EMPTY; strip.invalidate() } }, lp(gap * 3))
+        row.addView(Ui.iconTextPill(context, IconDrawable.Icon.SPONGE, "Wipe clean") { if (!label.isEmpty) { history += label; label = LabelInk.EMPTY; strip.invalidate() } }, lp(gap * 3))
         // Ink colours: light and dark first, then the bag's own swatches.
         for (c in (listOf(0xFFF6EEDC.toInt(), 0xFF1F2A44.toInt()) + inks).distinct().take(9)) {
             row.addView(View(context).apply {

@@ -301,7 +301,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         eraserPopup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
             setOnDismissListener { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
-            showAtLocation(this@StudyScreen, Gravity.BOTTOM or side, satchel.width + Ui.dp(context, 8f).toInt(), Ui.dp(context, 60f).toInt())
+            // Beside the eraser in the satchel (critique 2026-12-19: a shadowed name sent it to the
+            // middle of the screen, far from the eraser it belongs to).
+            showAtLocation(this@StudyScreen, Gravity.BOTTOM or (if (leftHanded) Gravity.END else Gravity.START), satchel.width + Ui.dp(context, 8f).toInt(), Ui.dp(context, 96f).toInt())
         }
     }
 

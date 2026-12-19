@@ -113,9 +113,9 @@ class StudyView(
         scroller.forceFinished(true)
         pxPerMm = zoom
         oy = yMm
-        // CTRL-02: left-handed, the satchel and cluster hang over the panel's right side, so the
-        // page starts with its own left paper margin tucked behind the divider and more text clear.
-        if (newSurface) ox = if (leftHanded) (layout.runs.asSequence().take(400).minOfOrNull { it.x.toDouble() } ?: 0.0) - START_GAP_MM else 0.0
+        // A new page starts with its text column centred in the part of the panel clear of the
+        // satchel and cluster (CTRL-01, CTRL-02), once the zoom is known.
+        if (newSurface) startPending = true
         if (width > 0) fitIfNeeded()
         invalidate()
         onCameraChanged?.invoke()
@@ -127,11 +127,39 @@ class StudyView(
         clamp()
     }
 
-    private val fitZoom: Float get() = layout?.let { (width / it.widthMm).toFloat() } ?: 1f
+    private var startPending = false
+
+    /** The text column of the first screenful, in page millimetres. */
+    private fun textSpan(l: FrozenLayout): Pair<Double, Double> {
+        val rs = l.runs.asSequence().take(400)
+        val a = rs.minOfOrNull { it.x } ?: 0.0
+        val b = rs.maxOfOrNull { it.x + it.width } ?: l.widthMm
+        return a to b
+    }
+
+    /** The whole page width in the panel: the furthest a pinch zooms out is a bit beyond this. */
+    private val pageFitZoom: Float get() = layout?.let { (width / it.widthMm).toFloat() } ?: 1f
+
+    /**
+     * The starting zoom (critique 2026-12-19: fitting the whole page made the print tiny beside
+     * an open margin): the text column with a little paper either side fills the part of the
+     * panel clear of the satchel, but never larger than 1.25 times actual size.
+     */
+    private val fitZoom: Float get() = layout?.let { l ->
+        val (a, b) = textSpan(l)
+        val clear = width - chromeLeftPx - chromeRightPx
+        val actual = resources.displayMetrics.xdpi / 25.4f
+        (clear / (b - a + 2 * START_GAP_MM)).toFloat().coerceAtMost(actual * 1.25f).coerceAtLeast(pageFitZoom)
+    } ?: 1f
 
     private fun fitIfNeeded() {
         val l = layout ?: return
         if (pxPerMm <= 0f) pxPerMm = fitZoom
+        if (startPending) {
+            startPending = false
+            val (a, b) = textSpan(l)
+            ox = (a + b) / 2 - (chromeLeftPx + (width - chromeLeftPx - chromeRightPx) / 2f) / pxPerMm
+        }
         if (fits(l)) ox = centredOx(l)
         clamp()
     }
@@ -151,7 +179,7 @@ class StudyView(
 
     fun zoomBy(factor: Float, fx: Float, fy: Float) {
         val l = layout ?: return
-        val minZoom = fitZoom * 0.6f
+        val minZoom = pageFitZoom * 0.6f
         val maxZoom = TileGrid.pxPerMm(TileGrid.MAX_LEVEL).toFloat()
         val next = (pxPerMm * factor).coerceIn(minZoom, max(minZoom, maxZoom))
         val mx = ox + fx / pxPerMm; val my = oy + fy / pxPerMm

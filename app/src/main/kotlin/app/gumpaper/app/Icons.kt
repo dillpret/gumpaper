@@ -155,10 +155,15 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 else { canvas.drawLine(19f, 6f, 22f, 4f, stroke); canvas.drawLine(19.5f, 9f, 23f, 8.5f, stroke) }
             }
             Icon.SPONGE -> {
-                r.set(4f, 9f, 20f, 18f); canvas.drawRoundRect(r, 3f, 3f, stroke)
-                solid.color = ink
-                for ((px, py) in listOf(8f to 12f, 12.5f to 14.5f, 16f to 11.5f)) canvas.drawCircle(px, py, 1.1f, solid)
-                stroke.strokeWidth = 1.4f; canvas.drawCircle(18f, 5.5f, 1.6f, stroke); canvas.drawCircle(14.5f, 4f, 1.1f, stroke)
+                // A soft yellow kitchen sponge, tilted, wiping a clean streak under it (critique
+                // 2026-12-19: the old outline with bubbles read as a robot face).
+                canvas.save(); canvas.rotate(-14f, 12f, 10f)
+                r.set(5f, 4f, 19f, 13f); solid.color = 0xFFF2CC5B.toInt(); canvas.drawRoundRect(r, 3f, 3f, solid)
+                solid.color = 0xFF6FA86B.toInt(); r.set(5f, 4f, 19f, 6.5f); canvas.drawRoundRect(r, 2f, 2f, solid)
+                canvas.drawRoundRect(RectF(5f, 4f, 19f, 13f), 3f, 3f, stroke)
+                solid.color = 0x66000000; for ((px, py) in listOf(9f to 9.5f, 13f to 11f, 15.5f to 8.5f)) canvas.drawCircle(px, py, 0.9f, solid)
+                canvas.restore()
+                stroke.strokeWidth = 1.6f; path.reset(); path.moveTo(3.5f, 19.5f); path.quadTo(12f, 15.5f, 20.5f, 19f); canvas.drawPath(path, stroke)
             }
             Icon.DELETE_NOTE -> {
                 // A bookmark tab with a cross: the note goes, its marks stay.

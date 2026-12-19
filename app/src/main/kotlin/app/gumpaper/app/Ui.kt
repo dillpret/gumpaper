@@ -112,6 +112,12 @@ object Ui {
         tooltipText = description
     }
 
+    /** A control with both its icon and a short name, for actions whose icon alone isn't obvious. */
+    fun iconTextPill(ctx: Context, icon: IconDrawable.Icon, label: String, onClick: () -> Unit): TextView = pill(ctx, label, onClick).apply {
+        setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(icon, dp(ctx, 24f).toInt()), null, null, null)
+        compoundDrawablePadding = dp(ctx, 8f).toInt()
+    }
+
     fun selected(v: TextView, on: Boolean) {
         (v.background as? GradientDrawable)?.setColor(if (on) palette.cellOn else PILL)
         v.setTextColor(if (on) ACCENT else INK)
