@@ -80,7 +80,12 @@ class WorkshopView(
             orientation = LinearLayout.HORIZONTAL
             addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
             addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
-            // UX-13: each "make" control shows the thing itself with a plus, not a word.
+            // UX-13: each "make" control shows the thing itself with a plus. A short caption says what
+            // the row is for (critique 2026-12-19: the plus badges alone were read as "add to page").
+            addView(android.widget.TextView(context).apply {
+                text = "Make new"; textSize = 14f; typeface = Ui.font(context); setTextColor(Ui.palette.ink)
+                gravity = Gravity.CENTER_VERTICAL
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply { rightMargin = gap })
             for ((label, tool) in listOf("New pen" to ToolType.PEN, "New pencil" to ToolType.PENCIL, "New highlighter" to ToolType.HIGHLIGHTER, "New wax" to ToolType.WAX))
                 addView(makePill(MakeIcon.Tool(tool), label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
             addView(makePill(MakeIcon.Pouch, "New pouch") { makeContainer(ContainerKind.POUCH) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })

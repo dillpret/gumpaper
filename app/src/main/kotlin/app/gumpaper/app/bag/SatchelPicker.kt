@@ -46,7 +46,7 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
         }
         addView(grid, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         // BAG-17: write the bag's name on its flap by hand.
-        onWriteFlap?.let { write -> addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.LABEL, "Write on the flap") { write() },
+        onWriteFlap?.let { write -> addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.LABEL, "Write a name on the flap") { write() },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad; gravity = Gravity.CENTER_HORIZONTAL }) }
         refresh()
     }
