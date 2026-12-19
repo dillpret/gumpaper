@@ -33,7 +33,7 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
                 for (e in chunk) addView(cell(e), LayoutParams(Ui.dp(context, CELL_W).toInt(), LayoutParams.WRAP_CONTENT).apply {
                     val m = Ui.dp(context, 4f).toInt(); setMargins(m, m, m, m)
                 })
-            })
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) // A vertical parent's default is match_parent, which squeezed the rows to the title's width.
         }
     }
 
