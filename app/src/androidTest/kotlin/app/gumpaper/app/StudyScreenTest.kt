@@ -267,11 +267,14 @@ class StudyScreenTest {
             }
             val afterFirst = dragSweep()
             assertEquals("no drift after dragging back and forth", afterFirst, dragSweep(), 0.05)
-            // Screenshots of the divider at three places, dragged there step by step.
+            // Screenshots of the divider at three places, dragged there step by step, zoomed out
+            // so the text column first fits with paper to spare.
+            on(s) { _ -> study.setSplit(0.20, false, drag = true); page.zoomBy(0.62f, 0f, 0f) }
             for ((share, name) in listOf(0.25 to "03g2-divider-narrow-margin", 0.45 to "03g3-divider-paper-trimmed", 0.62 to "03g4-divider-text-covered")) {
                 on(s) { _ -> for (i in 20..(share * 100).toInt()) study.setSplit(i / 100.0, false, drag = true) }
                 shot(name)
             }
+            on(s) { _ -> study.setSplit(0.20, false, drag = true); page.zoomBy(1f / 0.62f, 0f, 0f) }
             on(s) { _ -> study.setSplit(0.55, false) }
             // SAFE-07, AC-36: undoing a section stroke while the margin is collapsed opens the margin.
             on(s) { _ -> study.collapseMargin() }
