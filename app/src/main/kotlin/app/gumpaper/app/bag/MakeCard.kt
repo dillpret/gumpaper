@@ -4,7 +4,6 @@ import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.PopupWindow
 import android.widget.TextView
 import app.gumpaper.app.Ui
 
@@ -57,14 +56,5 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
     companion object {
         const val COLUMNS = 4
         const val CELL_W = 96f
-
-        /** Shows [card] just above [anchor], the "Make new" button at the bottom of the worktable. */
-        fun show(anchor: View, card: MakeCard): PopupWindow {
-            card.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-            return PopupWindow(card, card.measuredWidth, card.measuredHeight, true).apply {
-                elevation = Ui.dp(anchor.context, 50f)
-                showAsDropDown(anchor, (anchor.width - card.measuredWidth) / 2, -(anchor.height + card.measuredHeight + Ui.dp(anchor.context, 10f).toInt()))
-            }
-        }
     }
 }

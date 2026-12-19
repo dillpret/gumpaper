@@ -175,6 +175,7 @@ class WorkshopView(
 
     /** Back: the label pad, the bench or the wastebasket first, then the workshop (Back priority list). */
     fun back(): Boolean {
+        makeCard?.let { it.dismiss(); return true }
         if (labelPad != null) { closeLabelPad(); return true }
         if (bench != null) { closeBench(); return true }
         if (wastebasket != null) { closeWastebasket(); return true }
@@ -182,7 +183,7 @@ class WorkshopView(
     }
 
     /** Something drawn over the worktable that Back closes first. */
-    val overlayOpen get() = labelPad != null || bench != null || wastebasket != null
+    val overlayOpen get() = makeCard != null || labelPad != null || bench != null || wastebasket != null
 
     var wastebasket: WastebasketView? = null
         private set
@@ -219,9 +220,11 @@ class WorkshopView(
 
     fun closeBench() { bench?.let { removeView(it) }; bench = null; table.invalidate() }
 
-    /** The open "Make new" card, if any. */
-    internal var makeCard: android.widget.PopupWindow? = null
+    /** The open "Make new" card, if any: laid over the worktable above the button, closed by tapping outside it. */
+    internal var makeCard: Shown? = null
         private set
+
+    inner class Shown(private val catcher: View) { fun dismiss() { removeView(catcher); if (makeCard === this) makeCard = null } }
 
     fun openMakeCard() {
         makeCard?.dismiss()
@@ -239,7 +242,17 @@ class WorkshopView(
             // Book creation is reached from the same worktable (BAG-15, WU-17).
             MakeCard.Group("Books", listOf(MakeCard.Entry(MakeIcon.Bible, "Bible") { onNewBible() })),
         )
-        makeCard = MakeCard.show(makePill, MakeCard(context, groups) { makeCard?.dismiss() })
+        val card = MakeCard(context, groups) { makeCard?.dismiss() }.apply { isClickable = true }
+        val catcher = FrameLayout(context).apply {
+            isClickable = true; elevation = Ui.dp(context, 20f)
+            addView(card, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = (this@WorkshopView.height - this@WorkshopView.paddingBottom - (makePill.parent as View).top).coerceAtLeast(0) + Ui.dp(context, 10f).toInt()
+            })
+        }
+        val shown = Shown(catcher)
+        catcher.setOnClickListener { shown.dismiss() }
+        makeCard = shown
+        addView(catcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     /** Redraws the Bibles on the book divider after one is deleted or restored. */
