@@ -48,8 +48,11 @@ sealed class ScriptureItem {
         val noSpace: Boolean = false,
     )
 
-    /** A footnote or cross-reference marker before or after word [word] (index into the verse's words). */
-    class Marker(val word: Int, val letter: String)
+    /**
+     * A footnote or cross-reference marker before or after word [word] (index into the verse's
+     * words). A footnote carries its [text]; a cross-reference letter carries its [refs].
+     */
+    class Marker(val word: Int, val letter: String, val text: String = "", val refs: List<String> = emptyList())
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -81,7 +84,7 @@ sealed class ScriptureItem {
 
         private fun markers(o: JsonObject, key: String) = o[key]?.jsonArray?.map {
             val m = it.jsonObject
-            Marker(m["w"]!!.jsonPrimitive.int, m.s("a") ?: "")
+            Marker(m["w"]!!.jsonPrimitive.int, m.s("a") ?: "", m.s("t") ?: "", m["refs"]?.jsonArray?.map { r -> r.jsonPrimitive.content } ?: emptyList())
         } ?: emptyList()
 
         private fun JsonObject.s(k: String) = this[k]?.jsonPrimitive?.content

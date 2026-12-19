@@ -20,15 +20,13 @@ import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
-import app.gumpaper.ink.text.PrintedText
-import app.gumpaper.ink.text.TextColours
 import app.gumpaper.store.BibleShelf
-import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding
-import app.gumpaper.text.layout.BibleTypesetter
 import app.gumpaper.text.layout.BundledFonts
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -49,6 +47,24 @@ class BindingWorkshop(
     var binding: BibleBinding = BibleShelf.binding(graph.reader, draft.id) ?: BibleBinding()
         private set
     private var changed = false
+    /** The sample and how it is drawn, shared by the sample beside the options and the full-screen try-out. */
+    val art = SampleArt(context, graph, draft)
+
+    /**
+     * The magic margin's share of the screen in the sample (owner, 2026-12-19: show the margin at
+     * the width it really takes, and let it be resized). Starts where the reader last left it.
+     */
+    internal var marginShare: Double = run {
+        val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val saved = runCatching { graph.reader.meta("study.split." + if (portrait) "portrait" else "landscape") }.getOrNull()?.split(',')?.getOrNull(0)?.toDoubleOrNull()
+        (saved ?: if (portrait) 0.5 else 2.0 / 3).coerceIn(MIN_SHARE, MAX_SHARE)
+    }
+        set(v) { field = v.coerceIn(MIN_SHARE, MAX_SHARE); preview.invalidate(); tryOut?.board?.invalidate() }
+
+    /** Test writing on the sample page, in spread millimetres, shared by both views; never saved. */
+    private val strokes = ArrayList<Path>()
+    private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = 0.5f }
+
     val preview = Preview()
     private val options = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val scroll = ScrollView(context).apply { addView(options); isVerticalScrollBarEnabled = true }
@@ -78,6 +94,8 @@ class BindingWorkshop(
             text = "Choose how it is printed. The sample page shows every change. Once bound, the paper and layout stay as they are, so take your time; covers can still be decorated later."
             setPadding(gap * 2, gap / 2, gap * 2, gap)
         })
+        column.addView(lookRow(), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        column.addView(View(context).apply { setBackgroundColor(Ui.palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 1.5f).toInt()))
         column.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         column.addView(View(context).apply { setBackgroundColor(Ui.palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 1.5f).toInt()))
         val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(gap * 2, gap, gap * 2, gap) }
@@ -97,6 +115,7 @@ class BindingWorkshop(
         val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(gap * 2, gap, gap * 2, 0) }
         sizePill = Ui.pill(context, "") { showActualSize(!preview.actualSize) }
         bar.addView(sizePill)
+        bar.addView(Ui.pill(context, "Try it full screen") { showTryOut(true) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         wipePill = Ui.pill(context, "Wipe the test writing") { preview.wipe() }
         wipePill.setCompoundDrawablesRelativeWithIntrinsicBounds(app.gumpaper.app.IconDrawable(app.gumpaper.app.IconDrawable.Icon.SPONGE, Ui.dp(context, 22f).toInt()), null, null, null)
         wipePill.compoundDrawablePadding = gap / 2
@@ -120,6 +139,71 @@ class BindingWorkshop(
                 val dot = row.getChildAt(j)
                 if (dot is HelpDot && dot.contentDescription == "What is $name?") { dot.performClick(); scroll.post { scroll.smoothScrollTo(0, (row.top - gap * 4).coerceAtLeast(0)) }; return }
             }
+        }
+    }
+
+    /**
+     * Light or dark, at the top of the options where it can be flipped at any time (owner,
+     * 2026-12-19). It only sets the paper and print colours, which can all still be changed and
+     * mixed; on first launch it also sets the app's own colours and, at binding, the starter pens.
+     */
+    private fun lookRow(): LinearLayout {
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(gap * 2, 0, gap * 2, gap) }
+        col.addView(TextView(context).apply { typeface = Ui.font(context); textSize = 15.5f; setTextColor(Ui.INK); text = "Light or dark" })
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val chips = listOf(false to "Light", true to "Dark").map { (night, caption) ->
+            val chip = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(gap, gap / 2, gap * 3 / 2, gap / 2)
+                contentDescription = "$caption look"
+                background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.pill) }
+                isClickable = true
+                setOnClickListener { chooseLook(night) }
+                addView(LookSwatch(night), LinearLayout.LayoutParams(Ui.dp(context, 44f).toInt(), Ui.dp(context, 36f).toInt()))
+                addView(TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.INK); text = caption; setPadding(gap, 0, 0, 0) })
+            }
+            row.addView(chip, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dp(context, 52f).toInt()).apply { rightMargin = gap })
+            night to chip
+        }
+        col.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+        col.addView(TextView(context).apply {
+            typeface = Ui.font(context); textSize = 13.5f; setTextColor(Ui.INK); alpha = 0.72f
+            text = if (firstLaunch) "A starting point for the paper, the print, the app's own colours and your starter pens. Every colour can still be changed, mixed and matched."
+                else "A starting point for the paper and print. Every colour below can still be changed, mixed and matched."
+            setPadding(0, gap / 2, 0, 0)
+        })
+        val refresh = { chips.forEach { (night, c) -> val on = binding.night == night; (c.background as GradientDrawable).setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line); c.isSelected = on } }
+        refreshers += refresh; refresh()
+        return col
+    }
+
+    /** Picks the light or dark look; on first launch the app's own colours follow at once. */
+    internal fun chooseLook(night: Boolean) {
+        change { it.withLook(night) }
+        if (!firstLaunch) return
+        Ui.setThemeChoice(context, if (night) Ui.ThemeChoice.DARK else Ui.ThemeChoice.LIGHT)
+        // Recreated once the draft is saved, so the workshop comes back as it was in the new colours.
+        if (Ui.palette.dark != night) graph.saveHandler.post { post { (context as? android.app.Activity)?.recreate() } }
+    }
+
+    /** A scrap of page in the light or dark look: paper, a few lines of print, a margin strip. */
+    inner class LookSwatch(private val night: Boolean) : View(context) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val look = BibleBinding().withLook(night)
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat(); val u = w / 44f
+            p.style = Paint.Style.FILL
+            p.color = look.paperArgb; canvas.drawRoundRect(0f, 0f, w * 0.66f, h, 3 * u, 3 * u, p)
+            p.color = look.marginPaperArgb; canvas.drawRoundRect(w * 0.7f, 0f, w, h, 3 * u, 3 * u, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f * u; p.color = Ui.palette.line
+            canvas.drawRoundRect(0f, 0f, w * 0.66f, h, 3 * u, 3 * u, p); canvas.drawRoundRect(w * 0.7f, 0f, w, h, 3 * u, 3 * u, p)
+            p.strokeWidth = 2f * u; p.strokeCap = Paint.Cap.ROUND
+            for (i in 0 until 4) {
+                p.color = if (i == 0) look.headingArgb else look.bodyArgb
+                canvas.drawLine(5 * u, (8 + i * 7) * u, (if (i == 3) 18 else 25) * u, (8 + i * 7) * u, p)
+            }
+            p.color = if (night) 0xFFF7F4EC.toInt() else 0xFF1F2A44.toInt(); p.strokeWidth = 1.2f * u
+            canvas.drawLine(34 * u, 12 * u, 40 * u, 11 * u, p); canvas.drawLine(34 * u, 19 * u, 39 * u, 19 * u, p)
         }
     }
 
@@ -183,8 +267,8 @@ class BindingWorkshop(
         toggle("Section headings and Psalm titles", "Headings such as \"The Beatitudes\" and the titles above Psalms. They are not part of the original text.", { it.showHeadings }) { b, v -> b.copy(showHeadings = v) }
         toggle("Small caps for LORD", "Prints LORD in small capitals where the Hebrew has God's name, as most English Bibles do.", { it.smallCapsLord }) { b, v -> b.copy(smallCapsLord = v) }
         toggle("Words of Christ in red", "Prints the words Jesus speaks in red, as in a red-letter Bible.", { it.redLetters }) { b, v -> b.copy(redLetters = v) }
-        toggle("Footnote markers", "Small raised numbers where the translation has a footnote, for example about another reading. They are marks only; the footnotes themselves are not shown.", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
-        toggle("Cross-reference letters", "Small raised letters, as in a printed reference Bible, marking words where related verses are listed. They are marks only. To see related verses, press and hold any verse with your finger; that works either way.", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
+        toggle("Footnote markers", "Small raised letters where the translation has a footnote, for example about another reading. Press and hold one with your finger to read its footnote; try it on the sample page.", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
+        toggle("Cross-reference letters", "Small raised letters, as in a printed reference Bible, marking words where related verses are listed. Press and hold one with your finger to see its list; try it on the sample page.", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
 
         group("Ink colours")
         swatches("Text", "The colour of the Bible text.", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
@@ -284,13 +368,21 @@ class BindingWorkshop(
         refreshers.forEach { it() }
         val snapshot = next
         graph.saveHandler.post { runCatching { BibleShelf.saveDraft(graph.writer, draft.id, snapshot) } }
+        art.dropClips()
         if (relayout) preview.retypeset() else preview.invalidate()
+        tryOut?.board?.invalidate()
     }
 
     /** A choice drawn as samples, each named underneath. */
     private fun choice(kind: String, name: String, help: String, values: List<Pair<String, String>>, get: (BibleBinding) -> String, set: (BibleBinding, String) -> BibleBinding) {
         heading(name, help)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, gap / 3) }
+        // Every chip in a row is the same width, and a row whose names need two lines gives them
+        // all two (owner, 2026-12-19: captions were cut to "In the", and a longer typeface name
+        // made its chip odd one out).
+        val captionPaint = android.text.TextPaint().apply { typeface = Ui.font(context); textSize = Ui.dp(context, 12.5f) }
+        val chipW = Ui.dp(context, 100f).toInt()
+        val twoLines = values.any { captionPaint.measureText(it.second) > chipW - gap }
         val chips = values.map { (v, caption) ->
             val face = if (kind == "family") runCatching { graph.fonts.typeface(app.gumpaper.text.layout.FontRef(v)) }.getOrNull() else null
             val chip = LinearLayout(context).apply {
@@ -301,11 +393,14 @@ class BindingWorkshop(
                 isClickable = true
                 setOnClickListener { change { b -> set(b, v) } }
                 addView(SampleView(kind, v, face), LinearLayout.LayoutParams(Ui.dp(context, 60f).toInt(), Ui.dp(context, 40f).toInt()))
-                addView(TextView(context).apply { typeface = Ui.font(context); textSize = 12.5f; setTextColor(Ui.INK); text = caption; gravity = Gravity.CENTER; maxWidth = Ui.dp(context, 96f).toInt() })
+                addView(TextView(context).apply {
+                    typeface = Ui.font(context); textSize = 12.5f; setTextColor(Ui.INK); text = caption; gravity = Gravity.CENTER
+                    maxLines = 2; setLines(if (twoLines) 2 else 1); ellipsize = android.text.TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             }
             v to chip
         }
-        chips.forEach { (_, c) -> row.addView(c, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap / 2 }) }
+        chips.forEach { (_, c) -> row.addView(c, LinearLayout.LayoutParams(chipW, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap / 2 }) }
         options.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         val refresh = { chips.forEach { (v, c) -> val on = get(binding) == v; (c.background as GradientDrawable).setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line); c.isSelected = on } }
         refreshers += refresh; refresh()
@@ -370,7 +465,7 @@ class BindingWorkshop(
     // ---- Leaving and binding ----
 
     /** Back (NAV-11 step 4): the draft is already saved, so just leave. False on first launch: there is nowhere to go. */
-    fun back(): Boolean { if (firstLaunch) return false; saveAndLeave(); return true }
+    fun back(): Boolean { if (closeTryOut()) return true; if (firstLaunch) return false; saveAndLeave(); return true }
 
     private fun saveAndLeave() {
         val b = binding
@@ -401,6 +496,8 @@ class BindingWorkshop(
                     post { status.text = "Setting the type: book $done of $total" }
                 }
                 if (graph.writer.meta("bible.default.${book.bag}").isNullOrEmpty()) BibleShelf.setDefaultBible(graph.writer, book.bag, (before ?: book).id)
+                // First launch: the starter pens suit the chosen look (owner, 2026-12-19).
+                if (firstLaunch) app.gumpaper.store.StarterBag.seedIfEmpty(graph.writer, book.bag, Id::new, System.currentTimeMillis(), night = b.night)
                 book
             }
             post {
@@ -414,17 +511,39 @@ class BindingWorkshop(
 
     // ---- The live sample page (CREATE-04) ----
 
+    private fun drawStrokes(canvas: Canvas, live: Path?) {
+        inkPaint.color = if (binding.night) 0xFFF7F4EC.toInt() else 0xFF1F2A44.toInt()
+        strokes.forEach { canvas.drawPath(it, inkPaint) }
+        live?.let { canvas.drawPath(it, inkPaint) }
+    }
+
+    /** What the reader's starting zoom beside this margin means for the print, in words. */
+    private fun zoomNote(z: Float): String {
+        val pct = (z / art.actualPxPerMm * 100).roundToInt()
+        return if (pct >= 98) "Beside the magic margin, the text starts at full print size."
+            else "Beside the magic margin, the text starts at $pct% of print size. A narrower column or margin keeps it bigger."
+    }
+
+    private var tryOut: TryOut? = null
+
+    /** "Try it full screen" (owner, 2026-12-19): the sample as the reader shows it, Bible and magic margin side by side. */
+    internal fun showTryOut(on: Boolean) {
+        if (on == (tryOut != null)) return
+        if (on) TryOut().also { tryOut = it; addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.elevation = Ui.dp(context, 24f) }
+        else { tryOut?.let { removeView(it) }; tryOut = null; preview.invalidate() }
+    }
+
+    /** Back closes the try-out first. */
+    private fun closeTryOut(): Boolean { if (tryOut == null) return false; showTryOut(false); return true }
+
     inner class Preview : View(context) {
-        /** Screen pixels per millimetre at actual size (CREATE-04). */
-        private val k = context.resources.displayMetrics.xdpi / 25.4f
         private val worker = Executors.newSingleThreadExecutor()
         @Volatile private var generation = 0
-        var pages: List<FrozenLayout> = emptyList()
-            private set
+        val pages: List<FrozenLayout> get() = art.sheets.map { it.layout }
         /** Actual size, panned by finger; otherwise the whole page and margin shrunk to fit. */
         var actualSize = false
             set(v) { field = v; panXMm = 0f; scale = 0f; invalidate() }
-        /** While a slider is dragged the scale holds still, so the page doesn't jitter. */
+        /** While a slider or the margin's edge is dragged the scale holds still, so the page doesn't jitter. */
         var holdScale = false
         private var scale = 0f
         private var scrollMm = 0f
@@ -432,30 +551,25 @@ class BindingWorkshop(
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val caption = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = Ui.dp(context, 13f) }
-        private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xFF1F2A44.toInt() }
-        /** Test strokes in page millimetres, so they stay put when the scale changes. */
-        private val strokes = ArrayList<Path>()
         private var live: Path? = null
         private var lastX = 0f
         private var lastY = 0f
+        private var downX = 0f
+        private var downY = 0f
+        private var moved = false
+        private var resizing = false
+        private var touchedEdge = false
         private val r = RectF()
         private val bookShadow = android.graphics.BlurMaskFilter(Ui.dp(context, 5f), android.graphics.BlurMaskFilter.Blur.NORMAL)
-
-        /** The sample: a psalm with a superscription and LORD, and a Gospel passage with headings, red letters, notes and cross references. */
-        private val sample: List<BibleTypesetter.Chapter> by lazy {
-            val source = draft.textSource ?: return@lazy emptyList()
-            val books = runCatching { app.gumpaper.store.BibleImport.books(graph.reader, source).map { it.first } }.getOrDefault(emptyList())
-            fun chapter(book: String, n: Int, maxVerse: Int): BibleTypesetter.Chapter? {
-                val json = app.gumpaper.store.BibleImport.chapterItems(graph.reader, source, book, n) ?: return null
-                val items = ScriptureItem.parseChapter(json)
-                val cut = items.indexOfFirst { it is ScriptureItem.Verse && it.verse > maxVerse }.let { if (it < 0) items.size else it }
-                return BibleTypesetter.Chapter(n, items.take(cut))
-            }
-            listOfNotNull(
-                if ("PSA" in books) chapter("PSA", 23, 99) else null,
-                if ("MAT" in books) chapter("MAT", 5, 12) else null,
-            ).ifEmpty { listOfNotNull(books.firstOrNull()?.let { chapter(it, 1, 12) }) }
-        }
+        /** A pressed marker's slip, until the next touch. */
+        var slip: SampleArt.Slip? = null
+            private set
+        // Where the last frame put things, for touches.
+        private var drawnScale = 1f
+        private var drawnLeft = 0f
+        private var drawnTop = 0f
+        private var edgeX = 0f
+        private var tops: List<Float> = emptyList()
 
         /** Typesets the sample off the main thread; a newer change makes older work skip itself. */
         fun retypeset() {
@@ -463,97 +577,72 @@ class BindingWorkshop(
             val g = ++generation
             worker.execute {
                 if (g != generation) return@execute
-                val measurer = PaintMeasurer(graph.fonts)
-                val out = sample.map { ch ->
-                    BibleTypesetter(b.copy(bottomMm = 6.0), measurer, fontHashes = BundledFonts.identities(b.bodyFamily, b.headingFamily)).typeset(listOf(ch))
-                }
-                post { if (g == generation) { pages = out; invalidate() } }
+                val result = runCatching { art.typeset(b) }.getOrNull() ?: return@execute
+                post { if (g == generation) { art.use(result); invalidate() } }
             }
         }
 
-        fun wipe() { strokes.clear(); live = null; onTestInk(false); invalidate() }
+        fun wipe() { strokes.clear(); live = null; onTestInk(false); invalidate(); tryOut?.board?.invalidate() }
         fun release() { worker.shutdownNow() }
 
-        private val marginMm = 48f
         private val gapMm = 4f
         private val padPx get() = Ui.dp(context, 24f)
-        /** Room above the page for the size pill, the captions and the closed book (F14). */
-        private val topPx get() = Ui.dp(context, 136f)
+        private val gripPx get() = Ui.dp(context, 22f)
+        /** Room above the page for the size pills, the zoom note, the captions and the closed book (F14). */
+        private val topPx get() = Ui.dp(context, 150f)
 
-        /** The whole spread, page plus magic margin, in millimetres. */
-        private fun spreadMm(b: BibleBinding) = b.pageWidthMm.toFloat() + 3f + gapMm + marginMm
-
-        private fun currentScale(b: BibleBinding): Float {
+        private fun currentScale(b: BibleBinding, marginMm: Float): Float {
+            val k = art.actualPxPerMm
             if (actualSize) return k
-            if (scale <= 0f || !holdScale) scale = kotlin.math.min(k, (width - 2 * padPx) / spreadMm(b)).coerceAtLeast(k * 0.25f)
+            if (scale <= 0f || !holdScale) scale = min(k, (width - 2 * padPx - gripPx) / (b.pageWidthMm.toFloat() + 3f + gapMm + marginMm)).coerceAtLeast(k * 0.2f)
             return scale
         }
 
-        /** Sheets to draw: one per chapter when chapters get their own pages, else one long one. */
-        private fun sheets(): List<Pair<Float, Float>> {
-            val gaps = if (binding.chapterPages) 8f else 0f
-            var y = 0f
-            return pages.map { l -> val h = l.heightMm.toFloat(); val s = y to h; y += h + gaps; s }
-        }
+        private fun sheetGap(s: Float) = max(8f, Ui.dp(context, 30f) / s)
 
         override fun onDraw(canvas: Canvas) {
             val b = binding
             canvas.drawColor(Ui.DESK)
-            val s = currentScale(b)
+            val z = art.studyZoom(b, marginShare)
+            val mm = art.marginMm(marginShare, z)
+            val s = currentScale(b, mm)
             val pw = b.pageWidthMm.toFloat()
-            val sheets = sheets()
-            val totalMm = sheets.lastOrNull()?.let { it.first + it.second } ?: 60f
+            tops = art.tops(sheetGap(s))
+            val totalMm = art.totalMm(sheetGap(s))
             val left = padPx - panXMm * s
             val top = topPx - scrollMm * s
-            caption.color = Ui.INK; caption.alpha = 150
-            // Captions sit clear of the cover, which reaches 1.5 mm above the page (F13).
-            val captionY = top - 1.5f * s - Ui.dp(context, 10f)
-            canvas.drawText("Sample page" + if (actualSize) ", actual size" else "", left, captionY, caption)
-            val ml = left + (pw + 3f + gapMm) * s; val mr = ml + marginMm * s
-            canvas.drawText("Magic margin", ml, captionY, caption)
+            drawnScale = s; drawnLeft = left; drawnTop = top
+            caption.color = Ui.INK
+            // Each sheet is named above it, clear of the cover (F13).
+            for ((i, sh) in art.sheets.withIndex()) {
+                caption.alpha = 150
+                val y = top + (tops[i] - 1.5f) * s - Ui.dp(context, 10f)
+                canvas.drawText(sh.caption + if (i == 0 && actualSize) ", actual size" else "", left, y, caption)
+            }
+            val ml = left + (pw + 3f + gapMm) * s
+            caption.alpha = 150
+            canvas.drawText("Magic margin", ml, top - 1.5f * s - Ui.dp(context, 10f), caption)
             canvas.save(); canvas.translate(left, top); canvas.scale(s, s)
-            val colours = TextColours(b.bodyArgb, b.verseNumberArgb, b.headingArgb, b.christArgb, b.chapterNumberArgb)
-            val edge = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFE7DFCF.toInt() }
-            for ((i, sh) in sheets.withIndex()) {
-                val (y0, h) = sh
-                // The cover peeks out behind the page and the page block's edge shows down its side (CREATE-08).
-                fill.color = b.coverArgb
-                r.set(-1.5f, y0 - 1.5f, pw + 3f, y0 + h + 1.5f); canvas.drawRoundRect(r, 1.5f, 1.5f, fill)
-                BindSample.grain(canvas, b.coverMaterial, r)
-                fill.color = edge
-                r.set(pw - 0.2f, y0 - 0.5f, pw + 1.6f, y0 + h + 0.5f); canvas.drawRect(r, fill)
-                line.color = 0x22000000; line.strokeWidth = 0.12f
-                var ly = y0; while (ly < y0 + h) { canvas.drawLine(pw, ly, pw + 1.6f, ly + 0.4f, line); ly += 0.7f }
-                fill.color = b.paperArgb
-                canvas.drawRect(0f, y0, pw, y0 + h, fill)
-                canvas.save(); canvas.scale(1f / s, 1f / s)
-                app.gumpaper.ink.text.PaperTexture.paint(b.paperTexture, s, 0f, y0 * s)?.let { canvas.drawRect(0f, y0 * s, pw * s, (y0 + h) * s, it) }
-                canvas.restore()
-                canvas.save(); canvas.translate(0f, y0)
-                pages.getOrNull(i)?.let { l -> PrintedText(l, graph.fonts, colours).draw(canvas, app.gumpaper.core.MmRect(0.0, 0.0, l.widthMm, l.heightMm)) }
-                canvas.restore()
-            }
-            // The magic margin beside it, in its own paper and ruling (MARGIN-15).
-            val mx = pw + 3f + gapMm
-            fill.color = b.marginPaperArgb
-            r.set(mx, 0f, mx + marginMm, totalMm); canvas.drawRect(r, fill)
-            line.color = 0x30000000; line.strokeWidth = 0.15f; canvas.drawRect(r, line)
-            line.color = 0x553B5B8C
-            var y = 9f
-            while (y < totalMm) {
-                when (b.marginRuling) {
-                    "lines" -> canvas.drawLine(mx + 3f, y, mx + marginMm - 3f, y, line)
-                    "dots" -> { var x = mx + 4f; fill.color = 0x553B5B8C; while (x < mx + marginMm - 3f) { canvas.drawCircle(x, y, 0.3f, fill); x += 5f } }
-                }
-                y += 7f
-            }
-            // The disposable writing test: never saved.
-            ink.strokeWidth = 0.5f
-            strokes.forEach { canvas.drawPath(it, ink) }
-            live?.let { canvas.drawPath(it, ink) }
+            art.drawSheets(canvas, b, s, tops)
+            drawStrokes(canvas, live)
             canvas.restore()
-            if (mr > width) plate(canvas, "Drag with a finger to see more", width - padPx, true)
-            if (strokes.isEmpty() && live == null) plate(canvas, "Try your pen on the page: this writing is never kept.", padPx, false)
+            // The magic margin beside it, as wide as it really is beside the Bible (owner, 2026-12-19).
+            canvas.save(); canvas.translate(ml, top); canvas.scale(s, s)
+            art.drawMargin(canvas, b, mm, totalMm, tops, s)
+            canvas.restore()
+            edgeX = ml + mm * s
+            drawGrip(canvas, edgeX, max(top, topPx), min(top + totalMm * s, height.toFloat()))
+            // What that margin means for the size of the print.
+            caption.alpha = 200
+            canvas.drawText(zoomNote(z), padPx, Ui.dp(context, 92f), caption)
+            if (edgeX + gripPx > width) plate(canvas, "Drag with a finger to see more", width - padPx, true)
+            val hint = when {
+                strokes.isNotEmpty() || live != null -> null
+                !touchedEdge -> "Drag the margin's edge to try it wider or narrower. Your pen writes on the page; nothing is kept."
+                (b.footnoteMarkers || b.xrefLetters) && slip == null -> "Press and hold a small raised letter to read it."
+                else -> "Try your pen on the page: this writing is never kept."
+            }
+            if (hint != null) plate(canvas, hint, padPx, false)
             // The book as it sits closed in the bag: cover, material and page edges at a glance,
             // big enough to judge them (F14), in a printed Bible's proportions, on a soft shadow.
             val bh = Ui.dp(context, 104f)
@@ -562,9 +651,24 @@ class BindingWorkshop(
             fill.color = 0x386B4A2A; fill.maskFilter = bookShadow
             r.set(bx + Ui.dp(context, 3f), by + Ui.dp(context, 5f), bx + bw + Ui.dp(context, 2f), by + bh + Ui.dp(context, 4f)); canvas.drawRoundRect(r, bw * 0.06f, bw * 0.06f, fill)
             fill.maskFilter = null
+            val edge = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFE7DFCF.toInt() }
             BindSample.closedBook(canvas, bx, by, bw, bh, b.coverArgb, b.coverMaterial, edge)
             caption.alpha = 150
             canvas.drawText("Your Bible, closed", bx - caption.measureText("Your Bible, closed") - Ui.dp(context, 12f), by + bh / 2, caption)
+            slip?.let { art.drawSlip(canvas, it, left + it.xMm * s, top + it.yMm * s, width, height) }
+        }
+
+        /** The margin's outer edge: a tab with a grip, dragged to make the margin wider or narrower. */
+        private fun drawGrip(canvas: Canvas, x: Float, y0: Float, y1: Float) {
+            if (y1 <= y0) return
+            val cy = (y0 + min(y1, height - padPx * 3)) / 2
+            val h = Ui.dp(context, 64f); val w = gripPx * 0.7f
+            r.set(x + Ui.dp(context, 2f), cy - h / 2, x + Ui.dp(context, 2f) + w, cy + h / 2)
+            fill.color = Ui.CARD; canvas.drawRoundRect(r, w / 2, w / 2, fill)
+            line.color = Ui.palette.line; line.strokeWidth = Ui.dp(context, 1f); canvas.drawRoundRect(r, w / 2, w / 2, line)
+            fill.color = Ui.INK; fill.alpha = 140
+            for (d in -1..1) canvas.drawCircle(r.centerX(), cy + d * Ui.dp(context, 9f), Ui.dp(context, 2f), fill)
+            fill.alpha = 255
         }
 
         /** A hint on a small desk-coloured card, so it stays readable over the page. */
@@ -581,33 +685,217 @@ class BindingWorkshop(
             canvas.drawText(text, left + p, base, caption)
         }
 
-        private fun toPage(x: Float, y: Float): Pair<Float, Float> {
-            val s = currentScale(binding)
-            return ((x - padPx) / s + panXMm) to ((y - topPx) / s + scrollMm)
+        private fun toPage(x: Float, y: Float): Pair<Float, Float> = ((x - drawnLeft) / drawnScale) to ((y - drawnTop) / drawnScale)
+
+        /** Shows the slip of the marker at view point ([x], [y]), if there is one there. */
+        internal fun pressMarker(x: Float, y: Float): Boolean {
+            val (px, py) = toPage(x, y)
+            slip = art.markerAt(px, py, tops) ?: return false
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            invalidate(); return true
+        }
+
+        /** For checks and screenshots: presses the first marker on the first sheet. */
+        internal fun pressFirstMarker(): Boolean {
+            val sh = art.sheets.firstOrNull() ?: return false
+            val run = sh.layout.runs.firstOrNull { app.gumpaper.text.layout.Markers.isMarker(sh.layout, it) } ?: return false
+            return pressMarker(drawnLeft + (run.x + run.width / 2).toFloat() * drawnScale, drawnTop + (tops[0] + run.baseline.toFloat() - 1f) * drawnScale)
+        }
+
+        private val hold = Runnable { if (!moved) pressMarker(downX, downY) }
+
+        /** The margin share whose width at the reader's zoom is [targetMm] (wider share, wider margin). */
+        private fun shareFor(targetMm: Float): Double {
+            var lo = MIN_SHARE; var hi = MAX_SHARE
+            repeat(30) { val mid = (lo + hi) / 2; if (art.marginMm(mid, art.studyZoom(binding, mid)) < targetMm) lo = mid else hi = mid }
+            return (lo + hi) / 2
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val stylus = e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
-            val s = currentScale(binding)
+            val s = drawnScale
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> if (stylus) { val (x, y) = toPage(e.x, e.y); live = Path().apply { moveTo(x, y) } } else { lastX = e.x; lastY = e.y }
-                MotionEvent.ACTION_MOVE -> if (live != null) {
-                    for (i in 0 until e.historySize) { val (x, y) = toPage(e.getHistoricalX(i), e.getHistoricalY(i)); live!!.lineTo(x, y) }
-                    val (x, y) = toPage(e.x, e.y); live!!.lineTo(x, y); invalidate()
-                } else {
-                    val totalMm = sheets().lastOrNull()?.let { it.first + it.second } ?: 0f
-                    scrollMm = (scrollMm + (lastY - e.y) / s).coerceIn(0f, (totalMm - height / 2f / s).coerceAtLeast(0f))
-                    val spread = spreadMm(binding)
-                    panXMm = (panXMm + (lastX - e.x) / s).coerceIn(0f, (spread - (width - 2 * padPx) / s).coerceAtLeast(0f))
-                    lastX = e.x; lastY = e.y; invalidate()
+                MotionEvent.ACTION_DOWN -> {
+                    if (slip != null) { slip = null; invalidate() }
+                    downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false
+                    when {
+                        stylus -> { val (x, y) = toPage(e.x, e.y); live = Path().apply { moveTo(x, y) } }
+                        kotlin.math.abs(e.x - (edgeX + gripPx * 0.4f)) < Ui.dp(context, 28f) -> { resizing = true; holdScale = true; touchedEdge = true }
+                        else -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                    }
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { live?.let { strokes += it; onTestInk(true) }; live = null; invalidate() }
+                MotionEvent.ACTION_MOVE -> when {
+                    live != null -> {
+                        for (i in 0 until e.historySize) { val (x, y) = toPage(e.getHistoricalX(i), e.getHistoricalY(i)); live!!.lineTo(x, y) }
+                        val (x, y) = toPage(e.x, e.y); live!!.lineTo(x, y); invalidate()
+                    }
+                    resizing -> {
+                        val z = art.studyZoom(binding, marginShare)
+                        marginShare = shareFor(art.marginMm(marginShare, z) + (e.x - lastX) / s)
+                        lastX = e.x; lastY = e.y
+                    }
+                    else -> {
+                        if (kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
+                        if (moved) {
+                            val totalMm = art.totalMm(sheetGap(s))
+                            scrollMm = (scrollMm + (lastY - e.y) / s).coerceIn(0f, (totalMm - height / 2f / s).coerceAtLeast(0f))
+                            val spread = binding.pageWidthMm.toFloat() + 3f + gapMm + art.marginMm(marginShare, art.studyZoom(binding, marginShare))
+                            panXMm = (panXMm + (lastX - e.x) / s).coerceIn(0f, (spread - (width - 2 * padPx - gripPx) / s).coerceAtLeast(0f))
+                            lastX = e.x; lastY = e.y; invalidate()
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    removeCallbacks(hold)
+                    live?.let { strokes += it; onTestInk(true) }; live = null
+                    if (resizing) { resizing = false; holdScale = false }
+                    invalidate()
+                }
             }
             return true
         }
     }
 
+    /**
+     * The sample as the reader shows it, full screen (owner, 2026-12-19: "try it on full page"):
+     * the Bible panel at the zoom the reader would start at, clear of the satchel, the divider,
+     * and the magic margin with its sample notes. Drag the divider to try other margin widths;
+     * the pen writes on the page; nothing is kept.
+     */
+    inner class TryOut : FrameLayout(context) {
+        val board = Board()
+        init {
+            isClickable = true
+            setBackgroundColor(Ui.DESK)
+            addView(board, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            val back = Ui.pill(context, "Back to the options") { showTryOut(false) }
+            addView(back, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 2; rightMargin = gap * 2 })
+        }
+
+        inner class Board : View(context) {
+            private var scrollMm = 0f
+            private var live: Path? = null
+            private var lastY = 0f
+            private var downX = 0f
+            private var downY = 0f
+            private var moved = false
+            private var dragging = false
+            private var slip: SampleArt.Slip? = null
+            private var z = 1f
+            private var pageLeft = 0f
+            private var top = 0f
+            private var tops: List<Float> = emptyList()
+            private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+            private val note = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = Ui.dp(context, 14f) }
+            private val r = RectF()
+            private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F3E3C8.toInt(); strokeWidth = Ui.dp(context, 1.2f); pathEffect = android.graphics.DashPathEffect(floatArrayOf(Ui.dp(context, 4f), Ui.dp(context, 3f)), 0f) }
+            private val startTop get() = Ui.dp(context, 96f)
+
+            override fun onDraw(canvas: Canvas) {
+                val b = binding
+                val share = marginShare
+                z = art.studyZoom(b, share)
+                val panel = art.panelPx(share)
+                pageLeft = art.pageLeftPx(share, z)
+                val gapMm = max(8f, Ui.dp(context, 30f) / z)
+                tops = art.tops(gapMm)
+                val total = art.totalMm(gapMm)
+                top = startTop - scrollMm * z
+                canvas.drawColor(Ui.DESK)
+                // The Bible panel.
+                canvas.save(); canvas.clipRect(0f, 0f, panel, height.toFloat())
+                canvas.save(); canvas.translate(pageLeft, top); canvas.scale(z, z)
+                art.drawSheets(canvas, b, z, tops)
+                drawStrokes(canvas, live)
+                canvas.restore()
+                // The satchel at the Bible's outer edge, where the reader keeps it (its outline only).
+                val sw = art.chromePx - Ui.dp(context, 64f); val sh = Ui.dp(context, 360f)
+                r.set(-Ui.dp(context, 12f), height - sh - Ui.dp(context, 40f), sw, height - Ui.dp(context, 40f))
+                fill.color = 0xFF7A5232.toInt(); fill.alpha = 150; canvas.drawRoundRect(r, Ui.dp(context, 10f), Ui.dp(context, 10f), fill); fill.alpha = 255
+                r.inset(Ui.dp(context, 7f), Ui.dp(context, 7f)); canvas.drawRoundRect(r, Ui.dp(context, 6f), Ui.dp(context, 6f), stitch)
+                canvas.restore()
+                // The divider, with its grip.
+                val dl = panel; val dr = panel + art.dividerPx
+                fill.color = Ui.palette.pill; canvas.drawRect(dl, 0f, dr, height.toFloat(), fill)
+                line.color = Ui.palette.line; line.strokeWidth = Ui.dp(context, 1f)
+                canvas.drawLine(dl, 0f, dl, height.toFloat(), line); canvas.drawLine(dr, 0f, dr, height.toFloat(), line)
+                fill.color = Ui.INK; fill.alpha = 120
+                r.set((dl + dr) / 2 - Ui.dp(context, 2f), height / 2f - Ui.dp(context, 28f), (dl + dr) / 2 + Ui.dp(context, 2f), height / 2f + Ui.dp(context, 28f))
+                canvas.drawRoundRect(r, Ui.dp(context, 2f), Ui.dp(context, 2f), fill); fill.alpha = 255
+                // The magic margin, from the divider to the screen's edge.
+                fill.color = b.marginPaperArgb; canvas.drawRect(dr, 0f, width.toFloat(), height.toFloat(), fill)
+                val mw = width - dr
+                canvas.save(); canvas.translate(dr, top); canvas.scale(z, z)
+                art.drawMargin(canvas, b, mw / z, max(total, (height - top) / z), tops, z)
+                canvas.restore()
+                // What this means for the print, on a card clear of the satchel.
+                val text = zoomNote(z) + " Drag the divider to try other widths; your pen writes on the page and nothing is kept."
+                val w = (panel - art.chromePx - Ui.dp(context, 32f)).toInt().coerceAtLeast(Ui.dp(context, 160f).toInt())
+                note.color = Ui.INK
+                val sl = android.text.StaticLayout.Builder.obtain(text, 0, text.length, note, w).build()
+                val p = Ui.dp(context, 10f)
+                val x = art.chromePx; val y = Ui.dp(context, 16f)
+                r.set(x - p, y - p, x + sl.width + p, y + sl.height + p)
+                fill.color = Ui.CARD; canvas.drawRoundRect(r, p, p, fill)
+                canvas.drawRoundRect(r, p, p, line)
+                canvas.save(); canvas.translate(x, y); sl.draw(canvas); canvas.restore()
+                slip?.let { art.drawSlip(canvas, it, pageLeft + it.xMm * z, top + it.yMm * z, width, height) }
+            }
+
+            private fun toPage(x: Float, y: Float) = ((x - pageLeft) / z) to ((y - top) / z)
+
+            private val hold = Runnable {
+                if (moved) return@Runnable
+                val (x, y) = toPage(downX, downY)
+                slip = art.markerAt(x, y, tops) ?: return@Runnable
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); invalidate()
+            }
+
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                val stylus = e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
+                val panel = art.panelPx(marginShare)
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        if (slip != null) { slip = null; invalidate() }
+                        downX = e.x; downY = e.y; lastY = e.y; moved = false
+                        when {
+                            e.x > panel - Ui.dp(context, 14f) && e.x < panel + art.dividerPx + Ui.dp(context, 14f) -> dragging = true
+                            stylus && e.x < panel -> { val (x, y) = toPage(e.x, e.y); live = Path().apply { moveTo(x, y) } }
+                            !stylus -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                        }
+                    }
+                    MotionEvent.ACTION_MOVE -> when {
+                        dragging -> marginShare = 1.0 - e.x / width.toDouble()
+                        live != null -> {
+                            for (i in 0 until e.historySize) { val (x, y) = toPage(e.getHistoricalX(i), e.getHistoricalY(i)); live!!.lineTo(x, y) }
+                            val (x, y) = toPage(e.x, e.y); live!!.lineTo(x, y); invalidate()
+                        }
+                        else -> {
+                            if (kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
+                            if (moved) {
+                                val total = art.totalMm(max(8f, Ui.dp(context, 30f) / z))
+                                scrollMm = (scrollMm + (lastY - e.y) / z).coerceIn(0f, (total - height / 2f / z).coerceAtLeast(0f))
+                                lastY = e.y; invalidate()
+                            }
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        removeCallbacks(hold)
+                        live?.let { strokes += it; onTestInk(true) }; live = null
+                        dragging = false
+                        invalidate(); preview.invalidate()
+                    }
+                }
+                return true
+            }
+        }
+    }
+
     companion object {
+        /** The narrowest and widest the sample's magic margin goes, as shares of the screen. */
+        const val MIN_SHARE = 0.15
+        const val MAX_SHARE = 0.8
         val FAMILIES = BundledFonts.all.map { it.id to it.displayName }
         /** Light papers, then night papers: warm and cool greys and dark blues. */
         val PAPER_COLOURS = listOf(0xFFFBF7EC, 0xFFFFFFFF, 0xFFF6F1E4, 0xFFF3EAD7, 0xFFEFE6D2, 0xFFE9DFC8, 0xFFF4EFE9, 0xFFEEF0EA, 0xFFEAF0F2, 0xFFF3ECEF, 0xFFF5EBDD, 0xFFE8E4DA, 0xFFDCD5C5,
