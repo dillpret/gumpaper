@@ -112,7 +112,6 @@ class StudyView(
         this.layout = layout
         scroller.forceFinished(true)
         pxPerMm = zoom
-        autoZoom = zoom <= 0f
         oy = yMm
         // A new page starts with its text column centred in the part of the panel clear of the
         // satchel and cluster (CTRL-01, CTRL-02), once the zoom is known.
@@ -124,21 +123,11 @@ class StudyView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        // Until the reader pinches, the zoom follows the panel: opening the margin refits the text
-        // column instead of leaving it running under the margin (critique 2026-12-19).
-        if (autoZoom && oldw > 0 && w != oldw && layout != null && pxPerMm > 0f) {
-            // Keep the line in the middle of the panel where it was, so the text doesn't jump away.
-            val midY = oy + h / 2.0 / pxPerMm
-            pxPerMm = fitZoom; startPending = true
-            oy = midY - h / 2.0 / pxPerMm
-        }
         fitIfNeeded()
         clamp()
     }
 
     private var startPending = false
-    /** The zoom is still the automatic fit, so it follows the panel's width. */
-    private var autoZoom = true
 
     /** The text column of the first screenful, in page millimetres. */
     private fun textSpan(l: FrozenLayout): Pair<Double, Double> {
@@ -193,7 +182,6 @@ class StudyView(
         val minZoom = pageFitZoom * 0.6f
         val maxZoom = TileGrid.pxPerMm(TileGrid.MAX_LEVEL).toFloat()
         val next = (pxPerMm * factor).coerceIn(minZoom, max(minZoom, maxZoom))
-        if (factor != 1f) autoZoom = false
         val mx = ox + fx / pxPerMm; val my = oy + fy / pxPerMm
         pxPerMm = next
         ox = mx - fx / pxPerMm; oy = my - fy / pxPerMm
