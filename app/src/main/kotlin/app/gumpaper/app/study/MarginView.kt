@@ -38,15 +38,26 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val fragments: List<Clipping.Fragment>,
         /** Ink written in the section, in section-local mm (origin at the vertical rule and ruled line). */
         val ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
+        /**
+         * MARGIN-06 (owner, 2026-12-19): true puts the clipping above the writing, which then runs
+         * across the margin's full width; false puts the writing beside the clipping.
+         */
+        val stacked: Boolean = false,
     ) {
         val clipLeft get() = CLIP_INSET_MM
         val clipTop get() = placed.top + MarginLayout.HEADER_MM
         val clipWidth get() = fragments.maxOfOrNull { it.width } ?: 0.0
         /** Section-local x of the vertical rule (the writing area starts right of it). */
         val ruleX get() = clipLeft + clipWidth + 2.0
-        /** Margin x and y of the section surface's local origin (MARGIN-10). */
-        val originX get() = ruleX
-        val originY get() = placed.top
+        /**
+         * Margin x and y of the section surface's local origin (MARGIN-10): the top-left of its
+         * writing area, at the divider under the clipping when stacked, or at the vertical rule
+         * and ruled line when beside it.
+         */
+        val originX get() = if (stacked) 0.0 else ruleX
+        val originY get() = if (stacked) clipTop + clipHeight(fragments) + MarginLayout.STACK_GAP_MM else placed.top
+        /** True when margin point ([x], [y]) is in the section's writing area. */
+        fun writable(x: Double, y: Double) = y > originY && y < placed.bottom && x > originX
         /** Margin y of each fragment's top, stacked with a small gap (the skip marker). */
         fun fragmentTops(): List<Double> {
             var y = clipTop
@@ -102,7 +113,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (ruling == "blank") return
         faint.strokeWidth = (0.15 * pxPerMm).toFloat().coerceAtLeast(1f)
         val r = (0.25 * pxPerMm).toFloat().coerceAtLeast(1.2f)
-        var y = s.placed.top + RULING_PITCH_MM
+        var y = s.originY + RULING_PITCH_MM
         while (y < s.placed.bottom - 1.0) {
             val sy = screenY(y)
             if (ruling == "lines") canvas.drawLine(left + 3f, sy, right - 3f, sy, faint)
@@ -263,9 +274,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val tops = s.fragmentTops()
             s.fragments.forEachIndexed { i, f ->
                 val y = screenY(tops[i]); val x = screenX(s.clipLeft)
-                dst.set(x, y, x + (f.width * pxPerMm).toFloat(), y + (f.height * pxPerMm).toFloat())
+                val pad = (ClipFade.PAD_MM * pxPerMm).toFloat()
+                dst.set(x - pad, y - pad, x + (f.width * pxPerMm).toFloat() + pad, y + (f.height * pxPerMm).toFloat() + pad)
                 val bmp = if (art != null) clip(s, i, f, art) else null
                 if (bmp != null) canvas.drawBitmap(bmp, null, dst, bmpPaint)
+                dst.inset(pad, pad)
                 // The verse reference line beneath the clipping (MARGIN-07).
                 val ref = page.layout?.let { l -> Clipping.reference(l, f, bookName) }
                 if (ref != null) {
@@ -277,16 +290,17 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                     for (d in -1..1) canvas.drawCircle(dst.centerX() + d * 8f, cy, 2.5f, skip)
                 }
             }
-            // Ruled vertical line from the clipping's outer edge to the section's bottom.
+            // The writing area's ruling: across the full width under a clipping that sits above,
+            // or beside the clipping behind a ruled vertical line down to the section's bottom.
             rule.color = 0x553B5B8C
-            val rx = screenX(s.ruleX)
-            drawRuling(canvas, s, rx, width.toFloat())
-            canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
+            val rx = screenX(s.originX); val ry = screenY(s.originY)
+            drawRuling(canvas, s, if (s.stacked) 0f else rx, width.toFloat())
+            if (!s.stacked) canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
             // The section's writing, clipped to its writable area (MARGIN-06).
             if (s.ink.isNotEmpty()) {
                 canvas.save()
-                canvas.clipRect(rx, top, width.toFloat(), bottom)
-                canvas.translate(rx, top)
+                canvas.clipRect(maxOf(rx, 0f), ry, width.toFloat(), bottom)
+                canvas.translate(rx, ry)
                 canvas.scale(pxPerMm, pxPerMm)
                 val local = MmRect(ox - s.originX, scrollY - s.originY, ox - s.originX + width / pxPerMm, scrollY - s.originY + height / pxPerMm)
                 renderer.draw(canvas, local, pxPerMm.toDouble(), TileContent(null, s.ink))
@@ -301,27 +315,32 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     var eraser: Triple<Float, Float, Float>? = null
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0x88000000.toInt() }
 
+    /**
+     * The fragment as a scrap cut from the Bible page (ClipFade): shadow, Bible paper and print
+     * inside a scissor-cut outline, faded words, cut edge. The bitmap is [ClipFade.PAD_MM] larger
+     * than the fragment on every side, for the shadow.
+     */
     private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Bitmap? {
         val key = s.note.id to i
         clips[key]?.let { return it }
         val scroll = page.surface ?: return null
-        val k = pxPerMm
-        val w = (f.width * k).toInt().coerceIn(1, 4096); val h = (f.height * k).toInt().coerceIn(1, 4096)
+        val pad = ClipFade.PAD_MM
+        val k = minOf(pxPerMm, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
+        val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val region = MmRect(f.minX, f.top, f.maxX, f.bottom)
-        c.scale(w / f.width.toFloat(), h / f.height.toFloat())
+        ClipFade.drawShadow(c, f, k, paper.color)
+        c.save()
+        c.clipPath(ClipFade.scrapPath(f, k))
+        c.translate((pad * k).toFloat(), (pad * k).toFloat())
+        c.scale(k, k)
         c.translate(-f.minX.toFloat(), -f.top.toFloat())
+        val region = MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
         val ink = page.inkFor(scroll, region)
-        // Printed straight onto the margin when the papers allow it, so the clipping reads as a
-        // stamped impression rather than a window onto the Bible (owner, 2026-12-19).
-        val direct = ClipFade.printsDirect(bibleArgb, paper.color)
-        val drawn = if (direct) object : SurfaceArt {
-            override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
-            override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) = art.drawPrinted(canvas, local, pxPerMm)
-        } else art
-        renderer.draw(c, region, k.toDouble(), TileContent(drawn, ink))
-        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb or 0xFF000000.toInt(), direct) }
+        renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
+        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb) }
+        c.restore()
+        ClipFade.drawEdge(c, f, k, bibleArgb)
         clips[key] = bmp
         return bmp
     }
@@ -333,7 +352,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (!ready()) return null
         val x = ox + sx / pxPerMm; val y = scrollY + sy / pxPerMm
         val s = sections.firstOrNull { y > it.placed.top && y < it.placed.bottom } ?: return null
-        return if (x > s.ruleX) s else null
+        return if (s.writable(x, y)) s else null
     }
 
     /** View pixels to [s]'s section-local millimetres, as Ink's wet-stroke transform. */

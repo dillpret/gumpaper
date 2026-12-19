@@ -141,7 +141,7 @@ class WalkthroughChecksTest {
             assertEquals(note, on(s) { _ -> study.notes.focused })
 
             // MARGIN-08, AC-39: marking far lower in the same note adds a second fragment; the
-            // section's writing starts right of the clipping and the section is at least as tall.
+            // section's writing clears the clipping and the section is at least as tall.
             val narrowW = on(s) { _ -> study.margin.sections.first { it.note.id == note }.clipWidth }
             on(s) { _ -> page.jumpTo(page.oy + 90.0) }
             Thread.sleep(500)
@@ -150,7 +150,9 @@ class WalkthroughChecksTest {
             on(s) { _ ->
                 val sec = study.margin.sections.first { it.note.id == note }
                 assertTrue("the clipping never shrinks", sec.clipWidth >= narrowW - 1e-6)
-                assertTrue("writing clears the clipping", sec.originX > sec.clipLeft + sec.clipWidth)
+                // MARGIN-06: writing starts below the clipping (default) or right of it (settings).
+                if (sec.stacked) assertTrue("writing starts below the clipping", sec.originY >= sec.clipTop + app.gumpaper.app.study.MarginView.clipHeight(sec.fragments))
+                else assertTrue("writing clears the clipping", sec.originX > sec.clipLeft + sec.clipWidth)
                 assertTrue("the section holds its clipping", sec.placed.height + 1e-6 >= app.gumpaper.app.study.MarginView.clipHeight(sec.fragments))
             }
             on(s) { _ -> page.jumpTo(page.oy - 90.0) }

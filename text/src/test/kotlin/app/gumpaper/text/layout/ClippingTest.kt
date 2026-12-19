@@ -71,6 +71,16 @@ class ClippingTest {
         assertTrue(runsOn(4).any { it !in marked } || layout.runs[runsOn(4).last()].x < 50.0)
     }
 
+    @Test fun aHighlightAcrossTheNextLineDoesNotMarkTheLineAbove() {
+        // A broad highlighter stroke drawn high across line 5's letters, just under line 4.
+        val l4 = layout.lines[4]; val l5 = layout.lines[5]
+        val y = l4.bottom + (l4.bottom - l4.baseline) * 0.25
+        assertTrue(y >= l5.top && y <= l5.baseline, "inside line 5's letters")
+        val marked = Clipping.emphasis(layout, whole, listOf(doubleArrayOf(20.0, y, 35.0, y, 50.0, y)))
+        assertTrue(marked.isNotEmpty())
+        assertTrue(marked.none { it in runsOn(4) }, "line 4 is not underlined by line 5's highlight")
+    }
+
     @Test fun aGenerousCircleMarksWhatItEnclosesNotTheLinesItTouches() {
         val ri = runsOn(6)[1]; val r = layout.runs[ri]; val ln = layout.lines[6]
         val cx = r.x + r.width / 2; val cy = (ln.top + ln.baseline) / 2
@@ -87,5 +97,32 @@ class ClippingTest {
         val marked = Clipping.emphasis(layout, whole, listOf(doubleArrayOf(x + 1, top, x, top + 1, x, bottom - 1, x + 1, bottom)))
         assertTrue(runsOn(3).all { it in marked })
         assertTrue(runsOn(6).none { it in marked })
+    }
+
+    @Test fun unmarkedWordsFadeMoreWithDistanceAndCutWordsVanish() {
+        // Marks on line 4 and line 6 make a fragment wider than line 5's middle words.
+        val f = Clipping.plan(layout, listOf(underline(4, 30.0, 40.0), underline(6, 30.0, 40.0))).single()
+        val marked = Clipping.emphasis(layout, f, listOf(doubleArrayOf(30.0, layout.lines[4].baseline + 0.5, 40.0, layout.lines[4].baseline + 0.5)))
+        assertTrue(marked.isNotEmpty())
+        val levels = Clipping.fadeLevels(layout, f, marked)
+        for (ri in marked) assertEquals(0.0, levels[ri])
+        val faded = levels.filter { it.value in 0.01..0.99 }
+        assertTrue(faded.isNotEmpty())
+        assertTrue(faded.values.all { it >= Clipping.FADE_FIRST && it <= Clipping.FADE_MAX })
+        // Further from the marks is fainter: the last word of the fragment fades at least as much as the first unmarked one after the marks.
+        val order = levels.keys.sorted()
+        val afterMarks = order.filter { it > marked.max() && levels[it]!! < 1.0 }
+        if (afterMarks.size >= 2) assertTrue(levels[afterMarks.last()]!! >= levels[afterMarks.first()]!!)
+        // A word that crosses the fragment's edge is gone, never shown as a sliver.
+        for ((ri, lv) in levels) {
+            val r = layout.runs[ri]
+            if (r.x < f.minX || r.x + r.width > f.maxX) assertEquals(1.0, lv, r.text)
+        }
+    }
+
+    @Test fun withNoMarkedWordsEveryWholeWordFadesEvenly() {
+        val f = Clipping.plan(layout, listOf(underline(4, 20.0, 50.0))).single()
+        val levels = Clipping.fadeLevels(layout, f, emptySet())
+        assertTrue(levels.values.filter { it < 1.0 }.all { it == Clipping.FADE_FIRST })
     }
 }

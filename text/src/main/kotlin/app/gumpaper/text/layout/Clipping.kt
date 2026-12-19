@@ -76,6 +76,45 @@ object Clipping {
     }
 
     /**
+     * How far each printed word in [f] fades (MARGIN-07; owner 2026-12-19: the mockup's faded
+     * print). Words the note marks ([marked], from [emphasis]) keep full strength. Every other word
+     * fades more the further it is, in reading order, from the nearest marked word, like the last
+     * copies of a print run thinning out, but never vanishes. A word the fragment's edge would cut
+     * is gone entirely, so a clipping never shows a sliver of a word. Returns run index to level,
+     * 0 (full strength) to 1 (gone); runs not listed are not in the fragment.
+     */
+    fun fadeLevels(layout: FrozenLayout, f: Fragment, marked: Set<Int>): Map<Int, Double> {
+        val order = ArrayList<Int>()
+        for (li in f.firstLine..f.lastLine) {
+            val ln = layout.lines[li]
+            for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
+                val r = layout.runs[ri]
+                if (r.charLength > 0 && r.x <= f.maxX && r.x + r.width >= f.minX) order += ri
+            }
+        }
+        val marks = order.indices.filter { order[it] in marked }
+        val out = HashMap<Int, Double>()
+        for ((i, ri) in order.withIndex()) {
+            val r = layout.runs[ri]
+            out[ri] = when {
+                r.x < f.minX - 1e-6 || r.x + r.width > f.maxX + 1e-6 -> 1.0
+                ri in marked -> 0.0
+                marks.isEmpty() -> FADE_FIRST
+                else -> {
+                    val d = marks.minOf { kotlin.math.abs(it - i) }
+                    min(FADE_MAX, FADE_FIRST + FADE_STEP * (d - 1))
+                }
+            }
+        }
+        return out
+    }
+
+    /** The fade of an unmarked word next to a marked one, the extra fade per word further away, and the most an uncut word fades. */
+    const val FADE_FIRST = 0.55
+    const val FADE_STEP = 0.05
+    const val FADE_MAX = 0.88
+
+    /**
      * Which printed words a note's ink marks (MARGIN-07, GATE-09), worked out from the ink's
      * footprint rather than its bounding box: words the ink covers or underlines, words inside a
      * loop or box drawn around them (even one that touches neighbouring lines), and the lines
@@ -120,7 +159,7 @@ object Clipping {
                     for (k in 0..steps) {
                         val t = k.toDouble() / steps
                         val px = ax + (bx - ax) * t; val py = ay + (by - ay) * t
-                        if (px in zx0..zx1 && py in zy0..zy1) { hit = true; break }
+                        if (px in zx0..zx1 && py in zy0..zy1 && !inOtherLetters(layout, ln, py)) { hit = true; break }
                     }
                     i += 2
                 }
@@ -137,6 +176,14 @@ object Clipping {
         }
         return out
     }
+
+    /**
+     * True when [y] is inside the letters (top to baseline) of a line other than [ln]: ink there
+     * marks that line's words, so a highlight across the next line never counts as underlining
+     * this one (owner screenshots, 2026-12-19).
+     */
+    private fun inOtherLetters(layout: FrozenLayout, ln: FrozenLayout.PlacedLine, y: Double): Boolean =
+        layout.linesIn(y, y + 1e-6).any { li -> val o = layout.lines[li]; o !== ln && y >= o.top && y <= o.baseline }
 
     /** Even-odd point-in-polygon over a stroke's centre line, closed from its end to its start. */
     private fun inside(st: DoubleArray, x: Double, y: Double): Boolean {
