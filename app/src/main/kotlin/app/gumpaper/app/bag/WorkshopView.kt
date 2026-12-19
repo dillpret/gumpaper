@@ -71,6 +71,20 @@ class WorkshopView(
     private lateinit var satchelPill: android.view.View
     private lateinit var settingsPill: android.view.View
     private lateinit var makePill: View
+    private lateinit var decoratePill: android.widget.TextView
+    private lateinit var decorateHint: View
+
+    /** Decorate mode: touches draw on the bag with the tool in hand instead of moving things. */
+    var decorating = false
+        private set
+
+    fun setDecorating(on: Boolean) {
+        decorating = on
+        Ui.selected(decoratePill, on)
+        decorateHint.visibility = if (on) VISIBLE else GONE
+        makePill.isEnabled = !on; makePill.alpha = if (on) 0.5f else 1f
+        table.invalidate()
+    }
 
     /** The tap on the quick-slot strip's brass stud: moves it to the open bag's other edge (BAG-06). */
     fun moveQuickStrip() = table.moveQuickStrip()
@@ -85,8 +99,8 @@ class WorkshopView(
     fun hold(id: Id) { held = id; table.invalidate() }
 
     /** A stylus line across the worktable through face points (millimetres), for checks. */
-    internal fun penOnTable(pointsMm: List<FloatArray>, eraser: Boolean = false) {
-        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (eraser) MotionEvent.TOOL_TYPE_ERASER else MotionEvent.TOOL_TYPE_STYLUS })
+    internal fun penOnTable(pointsMm: List<FloatArray>, eraser: Boolean = false, finger: Boolean = false) {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (eraser) MotionEvent.TOOL_TYPE_ERASER else if (finger) MotionEvent.TOOL_TYPE_FINGER else MotionEvent.TOOL_TYPE_STYLUS })
         val t0 = android.os.SystemClock.uptimeMillis()
         pointsMm.forEachIndexed { i, mm ->
             val v = table.toView(mm[0], mm[1])
@@ -111,16 +125,20 @@ class WorkshopView(
             // 2026-12-19: a row of make buttons won't scale as stationery types are added).
             makePill = Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MAKE, "Make new") { openMakeCard() }
             addView(makePill)
+            decoratePill = Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.EDIT, "Decorate") { setDecorating(!decorating) }
+            addView(decoratePill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         }
         make.elevation = Ui.dp(context, 4f)
         addView(make, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
-        // How writing on the bag works, said once in words: it isn't guessable from the objects.
-        addView(android.widget.TextView(context).apply {
-            typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.8f; gravity = Gravity.CENTER
-            text = "Tap a tool in the strip, then write or draw on the bag with your pen. Fingers move things."
+        // Decorate mode (owner, 2026-12-19): while it is on, finger or pen draws on the bag with the
+        // tool picked in the quick-slot strip and nothing moves; off, the workshop arranges as before.
+        decorateHint = android.widget.TextView(context).apply {
+            typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
+            text = "Decorating: tap a tool in the strip, then draw on the bag, its tabs, name tapes and covers. Nothing moves until you tap Decorate again."
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
-            val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p)
-        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 4 })
+            val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
+        }
+        addView(decorateHint, LayoutParams(Ui.dp(context, 560f).toInt(), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 3 })
         // BAG-17: the satchel itself: material and colour.
         satchelPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SATCHEL, "Satchel look") { openSatchelPicker() }
         addView(satchelPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
@@ -206,6 +224,7 @@ class WorkshopView(
     /** Back: the label pad, the bench or the wastebasket first, then the workshop (Back priority list). */
     fun back(): Boolean {
         makeCard?.let { it.dismiss(); return true }
+        if (decorating) { setDecorating(false); return true }
         if (labelPad != null) { closeLabelPad(); return true }
         if (bench != null) { closeBench(); return true }
         if (wastebasket != null) { closeWastebasket(); return true }
@@ -213,7 +232,7 @@ class WorkshopView(
     }
 
     /** Something drawn over the worktable that Back closes first. */
-    val overlayOpen get() = makeCard != null || labelPad != null || bench != null || wastebasket != null
+    val overlayOpen get() = makeCard != null || decorating || labelPad != null || bench != null || wastebasket != null
 
     var wastebasket: WastebasketView? = null
         private set
@@ -451,6 +470,13 @@ class WorkshopView(
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val mx = mxOf(e.x); val my = myOf(e.y)
             if (!replaying && (writing != null || e.actionMasked == MotionEvent.ACTION_DOWN && penWrites(e, mx, my))) { write(e); return true }
+            if (decorating && !replaying) {
+                if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    if (kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k) moveQuickStrip()
+                    else slotRects.firstOrNull { it.first.contains(mx, my) }?.let { hold(it.second.stationery.id) }
+                }
+                return true
+            }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y; moved = false; dragX = e.x; dragY = e.y
@@ -561,6 +587,15 @@ class WorkshopView(
         private var replaying = false
 
         private fun replayTap(x0: Float, y0: Float, x1: Float, y1: Float) {
+            if (decorating) {
+                // While decorating a tap only turns to another divider or opens or closes a holder.
+                val mx = mxOf(x1); val my = myOf(y1)
+                when (val t = face.tabAt(contents, mx, my, addTab = false)) {
+                    is app.gumpaper.core.model.Divider -> { if (t.id != divider) { divider = t.id; openContainer = null }; invalidate(); return }
+                }
+                face.containerAt(contents, divider, openContainer, mx, my)?.let { h -> openContainer = if (h.container.id == openContainer) null else h.container.id }
+                return
+            }
             replaying = true
             val t = android.os.SystemClock.uptimeMillis()
             MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x0, y0, 0).also { onTouchEvent(it); it.recycle() }
@@ -568,10 +603,10 @@ class WorkshopView(
             replaying = false
         }
 
-        /** Whether this touch is a pen writing on the bag: a stylus, a tool in hand, and something there to take ink. */
+        /** Whether this touch draws on the bag: Decorate mode on, a tool in hand, and something there to take ink. */
         private fun penWrites(e: MotionEvent, mx: Float, my: Float): Boolean {
+            if (!decorating) return false
             val type = e.getToolType(0)
-            if (type != MotionEvent.TOOL_TYPE_STYLUS && type != MotionEvent.TOOL_TYPE_ERASER) return false
             if (heldTool() == null && type != MotionEvent.TOOL_TYPE_ERASER) return false
             if (strip.contains(e.x, e.y) || bin.contains(e.x, e.y)) return false
             return wearerAt(mx, my) != null

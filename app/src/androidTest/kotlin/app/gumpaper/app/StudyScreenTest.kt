@@ -415,11 +415,16 @@ class StudyScreenTest {
             on(s) { _ -> w.workshop.undo() }
             assertTrue("undo takes the flap label back", on(s) { _ -> w.workshop.contents.label(w.workshop.bag).isEmpty })
             on(s) { _ -> w.workshop.redo() }
-            // Owner, 2026-12-19: real stationery on the bag. The pen writes on the face, a tab and a
-            // tool's name tape; fingers still arrange; the eraser rubs bag ink out; all undoable.
+            // Owner, 2026-12-19: real stationery on the bag in Decorate mode. Off, a pen does nothing to
+            // the bag; on, it writes on the face and a tool's name tape, a finger draws too and nothing
+            // moves; the eraser rubs bag ink out; all undoable.
             val face = on(s) { _ -> app.gumpaper.core.bag.BagInk.faceOf(w.divider!!) }
             assertTrue("tab pictures are starter ink", on(s) { _ -> w.workshop.contents.label(w.workshop.contents.liveDividers[3].id).let { it.space == app.gumpaper.core.bag.LabelInk.Space.OBJECT && it.hasInk } })
-            val swirl = (0..30).map { i -> floatArrayOf(120f + i * 3f, 120f + (Math.sin(i / 3.0) * 6).toFloat()) }
+            on(s) { _ -> w.openContainer = null }
+            val swirl = (0..30).map { i -> floatArrayOf(120f + i * 3f, 140f + (Math.sin(i / 3.0) * 5).toFloat()) }
+            on(s) { _ -> w.penOnTable(swirl) }
+            assertEquals("no drawing outside Decorate mode", 0, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            on(s) { _ -> w.setDecorating(true) }
             on(s) { _ -> w.penOnTable(swirl) }
             assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             assertTrue("bag ink keeps the tool's look", on(s) { _ -> w.workshop.contents.label(face).strokes[0].style != null })
@@ -428,12 +433,17 @@ class StudyScreenTest {
             val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + app.gumpaper.app.bag.ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
             on(s) { _ -> w.penOnTable((0..10).map { i -> floatArrayOf(tx - 2.5f + i * 0.5f, ty + (i % 3) * 0.6f) }) }
             assertTrue("the pen wrote on the name tape", on(s) { _ -> w.workshop.contents.label(tapeTool.stationery.id).hasInk })
+            val fingerTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).last { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } }
+            on(s) { _ -> w.penOnTable((0..12).map { i -> floatArrayOf(fingerTool.place.xMm.toFloat() + i * 2f, 141f) }, finger = true) }
+            assertEquals("a finger draws in Decorate mode", 2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            assertEquals("and moves nothing", fingerTool.place.xMm, on(s) { _ -> w.workshop.contents.item(fingerTool.stationery.id)!!.place.xMm }, 0.001)
             Thread.sleep(300)
             shot("03w-ink-on-bag")
             on(s) { _ -> w.penOnTable(swirl, eraser = true) }
-            assertEquals(0, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
-            on(s) { _ -> w.workshop.undo() }
             assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            on(s) { _ -> w.workshop.undo() }
+            assertEquals(2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            on(s) { _ -> w.setDecorating(false) }
             on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
             on(s) { a -> a.study!!.closeWorkshop() }
 
