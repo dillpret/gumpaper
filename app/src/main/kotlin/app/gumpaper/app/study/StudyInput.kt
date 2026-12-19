@@ -302,8 +302,8 @@ class StudyInput(
     /** Adds the pen's positions (with the batched history) to the page's wet tint, in surface mm. */
     private fun wetTo(e: MotionEvent) {
         val idx = e.findPointerIndex(penPointer).coerceAtLeast(0)
-        for (h in 0 until e.historySize) view.addWetTint(e.getHistoricalX(idx, h) - view.left, e.getHistoricalY(idx, h))
-        view.addWetTint(e.getX(idx) - view.left, e.getY(idx))
+        for (h in 0 until e.historySize) view.addWetTint(e.getHistoricalX(idx, h) - view.left, e.getHistoricalY(idx, h), e.getHistoricalPressure(idx, h))
+        view.addWetTint(e.getX(idx) - view.left, e.getY(idx), e.getPressure(idx))
     }
 
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {

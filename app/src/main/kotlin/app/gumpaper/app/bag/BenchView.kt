@@ -39,16 +39,26 @@ class BenchView(
 ) : FrameLayout(context) {
     private var draft: BrushStyle = current() ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
     val scratch = ScratchSheet(context, meshes) { draft }
+    /** The tool lying on the bench under the title, large enough to see its body and colour. */
     private val preview = object : View(context) {
         override fun onDraw(canvas: Canvas) {
-            val k = height / (ToolArt.size(draft.tool).lengthMm + 10f)
-            canvas.translate(width / 2f, 5f * k)
+            val size = ToolArt.size(draft.tool)
+            val k = minOf(width * 0.92f / size.lengthMm, height * 0.8f / size.widthMm)
+            canvas.translate((width - size.lengthMm * k) / 2f, height / 2f)
             canvas.scale(k, k)
+            canvas.rotate(-90f)
             ToolArt.draw(canvas, draft.tool, draft)
         }
     }
     private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    /** The group card that rows are being added to (F9: controls are grouped under named cards). */
+    private var target: LinearLayout = controls
     private val swatches = SwatchGrid(context, { workshop.contents.swatches }, { draft.argb }) { c -> commit(draft.copy(argb = c or 0xFF000000.toInt())) }
+
+    private val controlsScroll = ScrollView(context)
+
+    /** Scrolls the controls to their last group (for checks and screenshots). */
+    internal fun scrollControlsToEnd() { controlsScroll.fullScroll(View.FOCUS_DOWN) }
 
     private fun current(): BrushStyle? = workshop.contents.item(item)?.stationery?.style?.let(styleOf)
 
@@ -58,14 +68,24 @@ class BenchView(
         val gap = Ui.dp(context, 12f).toInt()
         val left = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(gap, gap, gap, gap)
-            addView(preview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 170f).toInt()))
-            addView(ScrollView(context).apply { addView(controls) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            setPadding(gap * 3 / 2, gap, gap * 3 / 2, gap)
+            // F9: a title names what is on the bench, and one line says how changes apply (TOOL-03).
+            addView(TextView(context).apply {
+                typeface = Ui.font(context); textSize = 24f; setTextColor(Ui.PAPER_INK)
+                text = toolName(draft.tool)
+            })
+            addView(TextView(context).apply {
+                typeface = Ui.font(context); textSize = 13f; setTextColor(0xB32B2722.toInt())
+                text = "Changes apply at once. Ink already on your pages keeps its old look."
+            })
+            addView(preview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 64f).toInt()).apply { topMargin = gap / 2; bottomMargin = gap / 2 })
+            addView(controlsScroll.apply { addView(controls) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { if (workshop.undo()) reload() })
+                setPadding(0, gap, 0, 0)
+                addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { if (workshop.undo()) reload() }))
                 addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onDone() })
+                addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onDone() }))
             })
         }
         val sheetSide = LinearLayout(context).apply {
@@ -73,9 +93,9 @@ class BenchView(
             addView(scratch, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)
-                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo on sheet") { scratch.undo() })
+                addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo on sheet") { scratch.undo() }))
                 addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe the sheet") { scratch.sponge() })
+                addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe the sheet") { scratch.sponge() }))
             })
         }
         val row = LinearLayout(context).apply {
@@ -108,21 +128,22 @@ class BenchView(
     }
 
     private fun buildControls() {
+        // The swatch box is kept between rebuilds; free it from its old group card first.
+        (swatches.parent as? android.view.ViewGroup)?.removeView(swatches)
         controls.removeAllViews()
         val s = draft
-        heading(I.COLOUR, "Colour")
-        controls.addView(swatches, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        group("Colour")
+        target.addView(swatches, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         mixer()
+        group(if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) "Line and nib" else "Line")
         val (lo, hi) = when (s.tool) { ToolType.PEN -> 0.2f to 3f; ToolType.PENCIL -> 0.3f to 2f; ToolType.HIGHLIGHTER -> 2f to 8f; else -> 1f to 5f }
         slider(I.SIZE, "Size", lo, hi, s.sizeMm, "%.1f mm") { v, done -> update(draft.copy(sizeMm = v), done) }
-        if (s.tool in BrushStyle.INK_TOOLS) bodyChoice(s)
         when (s.tool) {
             ToolType.PEN -> {
                 slider(I.OPACITY, "Opacity", 0.2f, 1f, s.opacity, "%.0f%%", 100f) { v, done -> update(draft.copy(opacity = v), done) }
                 choice(I.NIB, "Nib", listOf("Round nib" to Sample.ROUND_NIB, "Chisel nib" to Sample.CHISEL_NIB), if (s.nib == Nib.CHISEL) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.CHISEL else Nib.ROUND)); buildControls() }
                 if (s.nib == Nib.CHISEL) slider(I.NIB, "Nib angle", 0f, 180f, s.nibAngleDeg, "%.0f°") { v, done -> update(draft.copy(nibAngleDeg = v), done) }
                 choice(I.PRESSURE, "Pressure", listOf("Fixed width" to Sample.FIXED, "Width follows pressure" to Sample.PRESSURE), if (s.pressureWidth) 1 else 0) { i -> commit(draft.copy(pressureWidth = i == 1)) }
-                choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
             }
             ToolType.PENCIL -> {
                 slider(I.HARDNESS, "Hardness, H to B", 0f, 1f, s.hardness, "%.0f%%", 100f) { v, done -> update(draft.copy(hardness = v), done) }
@@ -135,6 +156,48 @@ class BenchView(
             }
             else -> Unit
         }
+        if (s.tool in BrushStyle.INK_TOOLS) {
+            group(if (s.tool == ToolType.PEN) "Body and finish" else "Body")
+            bodyChoice(s)
+            if (s.tool == ToolType.PEN) choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
+        }
+        target = controls
+    }
+
+    /** Starts a named group: a paper card on the bench that the next rows go into (F9). */
+    private fun group(name: String) {
+        val pad = Ui.dp(context, 14f).toInt()
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad * 3 / 4, pad, pad)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = Ui.dp(context, 16f); setColor(0xFFFBF6EA.toInt()); setStroke(Ui.dp(context, 1f).toInt(), 0x1F6B4A2A)
+            }
+            addView(TextView(context).apply {
+                typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.PAPER_INK); text = name
+                isFocusable = true; isAccessibilityHeading = true
+            })
+        }
+        controls.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(context, 10f).toInt() })
+        target = card
+    }
+
+    /**
+     * The bench is paper and wood and never follows the chrome theme (UX-11), so its buttons keep
+     * the light cream look in dark mode too; dark pills clashed on the kraft bench.
+     */
+    private fun paper(v: TextView): TextView = v.apply {
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = Ui.dp(context, 16f); setColor(Ui.LATTE.pill); setStroke(Ui.dp(context, 1f).toInt(), Ui.LATTE.line)
+        }
+        setTextColor(Ui.PAPER_INK)
+        compoundDrawablesRelative.filterIsInstance<app.gumpaper.app.IconDrawable>().forEach { it.ink = Ui.PAPER_INK; it.invalidateSelf() }
+        outlineAmbientShadowColor = 0xFF6B4A2A.toInt(); outlineSpotShadowColor = 0xFF6B4A2A.toInt()
+    }
+
+    private fun toolName(t: ToolType) = when (t) {
+        ToolType.PEN -> "Pen"; ToolType.PENCIL -> "Pencil"; ToolType.HIGHLIGHTER -> "Highlighter"; ToolType.WAX -> "Wax pencil"
+        else -> t.code.replaceFirstChar { it.uppercase() }
     }
 
     /**
@@ -142,7 +205,7 @@ class BenchView(
      * (Japanese and Korean study stationery), Academia and Pop.
      */
     private fun bodyChoice(s: BrushStyle) {
-        heading(app.gumpaper.app.IconDrawable.Icon.BODY, "Body")
+        heading(app.gumpaper.app.IconDrawable.Icon.BODY, "Look")
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val names = mapOf(Body.SOFT to "Soft pastel body", Body.ACADEMIA to "Dark academia body", Body.POP to "Bright pop body")
         val cells = ArrayList<View>()
@@ -166,7 +229,7 @@ class BenchView(
             mark(cell, b == s.body); cells += cell
             row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 104f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
         }
-        controls.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
+        target.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
     }
 
     private fun mark(v: View, on: Boolean) {
@@ -178,14 +241,18 @@ class BenchView(
         if (done) commit(style) else { draft = style; preview.invalidate(); scratch.invalidate() }
     }
 
-    /** A row's drawn heading (UX-13): an icon, never a word; the name is read aloud by TalkBack. */
-    private fun heading(icon: app.gumpaper.app.IconDrawable.Icon, name: String, value: TextView? = null) = controls.addView(LinearLayout(context).apply {
+    /**
+     * A row's heading: a small drawn icon and a short name (UX-13: the bench has room, and names
+     * like "Strongest colour" aren't simple enough for an icon alone), with the value at the end.
+     */
+    private fun heading(icon: app.gumpaper.app.IconDrawable.Icon, name: String, value: TextView? = null) = target.addView(LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 2f).toInt())
-        contentDescription = name
-        val s = Ui.dp(context, 24f).toInt()
-        addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.PAPER_INK) }, LinearLayout.LayoutParams(s, s))
-        if (value != null) addView(value, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = Ui.dp(context, 10f).toInt() })
+        setPadding(0, Ui.dp(context, 12f).toInt(), 0, Ui.dp(context, 4f).toInt())
+        val s = Ui.dp(context, 20f).toInt()
+        addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.PAPER_INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
+        addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(0xCC2B2722.toInt()); text = name },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Ui.dp(context, 8f).toInt() })
+        if (value != null) addView(value, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     })
 
     private fun slider(icon: app.gumpaper.app.IconDrawable.Icon, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
@@ -195,7 +262,7 @@ class BenchView(
         fun show(x: Float) { label.text = fmt.format(x * scale) }
         show(value)
         heading(icon, name, label)
-        controls.addView(SeekBar(context).apply {
+        target.addView(SeekBar(context).apply {
             contentDescription = name
             max = 1000; progress = (((value - lo) / (hi - lo)) * 1000).toInt().coerceIn(0, 1000)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -248,7 +315,7 @@ class BenchView(
             mark(cell, i == chosen); cells += cell
             row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 64f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
         }
-        controls.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
+        target.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
     }
 
     /** A precise colour mixer (UX-14): hue, strength and lightness; a mixed colour joins the swatch box. */
@@ -281,14 +348,14 @@ class BenchView(
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(sample, LinearLayout.LayoutParams(Ui.dp(context, 36f).toInt(), Ui.dp(context, 36f).toInt()))
             addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 8f).toInt(), 1))
-            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
+            addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
                 val c = Color.HSVToColor(hsv)
                 workshop.addSwatch(c); commit(draft.copy(argb = c)); swatches.requestLayout()
-            }.apply { elevation = 0f })
+            }).apply { elevation = 0f })
         })
-        controls.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }.apply { elevation = 0f },
+        target.addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }).apply { elevation = 0f; textSize = 14f },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
-        controls.addView(box)
+        target.addView(box)
     }
 }
 

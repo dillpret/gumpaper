@@ -439,6 +439,7 @@ class BindingWorkshop(
         private var lastX = 0f
         private var lastY = 0f
         private val r = RectF()
+        private val bookShadow = android.graphics.BlurMaskFilter(Ui.dp(context, 5f), android.graphics.BlurMaskFilter.Blur.NORMAL)
 
         /** The sample: a psalm with a superscription and LORD, and a Gospel passage with headings, red letters, notes and cross references. */
         private val sample: List<BibleTypesetter.Chapter> by lazy {
@@ -476,7 +477,8 @@ class BindingWorkshop(
         private val marginMm = 48f
         private val gapMm = 4f
         private val padPx get() = Ui.dp(context, 24f)
-        private val topPx get() = Ui.dp(context, 96f)
+        /** Room above the page for the size pill, the captions and the closed book (F14). */
+        private val topPx get() = Ui.dp(context, 136f)
 
         /** The whole spread, page plus magic margin, in millimetres. */
         private fun spreadMm(b: BibleBinding) = b.pageWidthMm.toFloat() + 3f + gapMm + marginMm
@@ -504,9 +506,11 @@ class BindingWorkshop(
             val left = padPx - panXMm * s
             val top = topPx - scrollMm * s
             caption.color = Ui.INK; caption.alpha = 150
-            canvas.drawText("Sample page" + if (actualSize) ", actual size" else "", left, top - Ui.dp(context, 10f), caption)
+            // Captions sit clear of the cover, which reaches 1.5 mm above the page (F13).
+            val captionY = top - 1.5f * s - Ui.dp(context, 10f)
+            canvas.drawText("Sample page" + if (actualSize) ", actual size" else "", left, captionY, caption)
             val ml = left + (pw + 3f + gapMm) * s; val mr = ml + marginMm * s
-            canvas.drawText("Magic margin", ml, top - Ui.dp(context, 10f), caption)
+            canvas.drawText("Magic margin", ml, captionY, caption)
             canvas.save(); canvas.translate(left, top); canvas.scale(s, s)
             val colours = TextColours(b.bodyArgb, b.verseNumberArgb, b.headingArgb, b.christArgb, b.chapterNumberArgb)
             val edge = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFE7DFCF.toInt() }
@@ -550,11 +554,17 @@ class BindingWorkshop(
             canvas.restore()
             if (mr > width) plate(canvas, "Drag with a finger to see more", width - padPx, true)
             if (strokes.isEmpty() && live == null) plate(canvas, "Try your pen on the page: this writing is never kept.", padPx, false)
-            // The book as it sits closed in the bag: cover, material and page edges at a glance.
-            val bw = Ui.dp(context, 44f); val bh = Ui.dp(context, 60f)
-            BindSample.closedBook(canvas, width - padPx - bw, Ui.dp(context, 14f), bw, bh, b.coverArgb, b.coverMaterial, edge)
+            // The book as it sits closed in the bag: cover, material and page edges at a glance,
+            // big enough to judge them (F14), in a printed Bible's proportions, on a soft shadow.
+            val bh = Ui.dp(context, 104f)
+            val bw = bh * 0.7f
+            val bx = width - padPx - bw; val by = Ui.dp(context, 14f)
+            fill.color = 0x386B4A2A; fill.maskFilter = bookShadow
+            r.set(bx + Ui.dp(context, 3f), by + Ui.dp(context, 5f), bx + bw + Ui.dp(context, 2f), by + bh + Ui.dp(context, 4f)); canvas.drawRoundRect(r, bw * 0.06f, bw * 0.06f, fill)
+            fill.maskFilter = null
+            BindSample.closedBook(canvas, bx, by, bw, bh, b.coverArgb, b.coverMaterial, edge)
             caption.alpha = 150
-            canvas.drawText("Your Bible, closed", width - padPx - bw - caption.measureText("Your Bible, closed") - Ui.dp(context, 8f), Ui.dp(context, 14f) + bh / 2, caption)
+            canvas.drawText("Your Bible, closed", bx - caption.measureText("Your Bible, closed") - Ui.dp(context, 12f), by + bh / 2, caption)
         }
 
         /** A hint on a small desk-coloured card, so it stays readable over the page. */
@@ -562,10 +572,12 @@ class BindingWorkshop(
             val w = caption.measureText(text); val p = Ui.dp(context, 8f)
             val left = if (alignEnd) x - w - 2 * p else x
             val base = height - padPx
-            fill.color = Ui.DESK; fill.alpha = 235
+            // Opaque: at actual size the hint sits over scripture, which showed through before.
+            fill.color = Ui.CARD; fill.alpha = 255
             r.set(left, base + caption.ascent() - p, left + w + 2 * p, base + caption.descent() + p)
             canvas.drawRoundRect(r, p, p, fill); fill.alpha = 255
-            caption.color = Ui.INK; caption.alpha = 170
+            line.color = Ui.palette.line; line.strokeWidth = Ui.dp(context, 1f); canvas.drawRoundRect(r, p, p, line)
+            caption.color = Ui.INK; caption.alpha = 200
             canvas.drawText(text, left + p, base, caption)
         }
 

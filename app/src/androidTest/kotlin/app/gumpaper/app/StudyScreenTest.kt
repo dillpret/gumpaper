@@ -270,6 +270,7 @@ class StudyScreenTest {
             // WU-11: the bag workshop. Make a pen, restyle it on the bench, try it on the sheet.
             val penCount = { on(s) { a -> a.study!!.openWorkshop().workshop.contents.items.count { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } } }
             val pensBefore = penCount()
+            Thread.sleep(600) // the workshop slides in; the shot used to catch the study screen
             shot("03i-workshop")
             val w = on(s) { a -> a.study!!.workshop!! }
             on(s) { _ -> w.openDividerStyle() }
@@ -286,6 +287,10 @@ class StudyScreenTest {
             }
             assertEquals(2, on(s) { _ -> w.bench!!.scratch.strokes })
             shot("03j-bench")
+            // F9: the lower groups (body and finish) are reachable by scrolling the controls.
+            on(s) { _ -> w.bench!!.scrollControlsToEnd() }
+            Thread.sleep(400)
+            shot("03j2-bench-lower-groups")
             on(s) { _ -> w.closeBench() }
             shot("03k-workshop-new-pen")
             // UX-10, CTRL-01: light/dark and the writing hand are on the settings card, in words, never one tap away.

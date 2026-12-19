@@ -455,7 +455,7 @@ class StudyView(
     // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
     private val underText = Paint().apply { blendMode = android.graphics.BlendMode.MULTIPLY }
 
-    class WetTint(val style: BrushStyle) { val xy = ArrayList<Float>() }
+    class WetTint(val style: BrushStyle) { val xy = ArrayList<Float>(); val pressure = ArrayList<Float>() }
     var wetTint: WetTint? = null
         private set
     private val wetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -463,35 +463,48 @@ class StudyView(
 
     fun startWetTint(style: BrushStyle) { wetTint = WetTint(style) }
 
-    /** Adds a pen position in view pixels. */
-    fun addWetTint(xPx: Float, yPx: Float) {
+    /** Adds a pen position in view pixels, with the pen's pressure (wax grain follows it, F15). */
+    fun addWetTint(xPx: Float, yPx: Float, pressure: Float = 0.6f) {
         val w = wetTint ?: return
         w.xy += (ox + xPx / pxPerMm).toFloat(); w.xy += (oy + yPx / pxPerMm).toFloat()
+        w.pressure += pressure.coerceIn(0f, 1f)
         invalidate()
     }
 
     /** Ends the wet tint; with [handOff] the fresh dry ink drawn this frame takes its place. */
     fun endWetTint(@Suppress("UNUSED_PARAMETER") handOff: Boolean = false) { if (wetTint != null) { wetTint = null; invalidate() } }
 
+    private val wetGrain = app.gumpaper.ink.GrainRenderer()
+    private val wetCap = Paint()
+
     private fun drawWetTint(canvas: Canvas) {
         val w = wetTint ?: return
         if (w.xy.size < 2) return
         val st = w.style
-        // One path stroked once never darkens itself; wax shows at its cap (TOOL-04, W2).
-        val alpha = if (st.tool == app.gumpaper.core.model.ToolType.WAX) st.saturationCap else 1f
-        wetPaint.color = app.gumpaper.ink.Brushes.argb(st)
-        wetPaint.alpha = (wetPaint.alpha * alpha).toInt().coerceIn(0, 255)
-        wetPaint.strokeWidth = st.sizeMm
-        wetPaint.strokeCap = if (st.nib == app.gumpaper.core.model.Nib.RECTANGLE) Paint.Cap.SQUARE else Paint.Cap.ROUND
-        wetPath.reset(); wetPath.moveTo(w.xy[0], w.xy[1])
-        var i = 2
-        while (i + 1 < w.xy.size) { wetPath.lineTo(w.xy[i], w.xy[i + 1]); i += 2 }
-        if (w.xy.size == 2) wetPath.lineTo(w.xy[0] + 0.01f, w.xy[1])
         canvas.save()
         canvas.scale(pxPerMm, pxPerMm)
         canvas.translate(-ox.toFloat(), -oy.toFloat())
         canvas.saveLayer(null, underText)
-        canvas.drawPath(wetPath, wetPaint)
+        if (st.tool == app.gumpaper.core.model.ToolType.WAX) {
+            // Wet wax is drawn exactly as it will dry: the same grain passes, fixed to the paper,
+            // composited once at the cap (F15: it used to be a smooth bar until it dried).
+            val n = w.xy.size / 2
+            val pts = app.gumpaper.core.StrokePoints(FloatArray(n) { w.xy[2 * it] }, FloatArray(n) { w.xy[2 * it + 1] }, FloatArray(n) { w.pressure.getOrElse(it) { 0.6f } }, null)
+            wetCap.alpha = (255 * st.saturationCap).toInt().coerceIn(0, 255)
+            canvas.saveLayer(null, wetCap)
+            wetGrain.drawWax(canvas, st, pts, 0f, 0f)
+            canvas.restore()
+        } else {
+            // One path stroked once never darkens itself (TOOL-04).
+            wetPaint.color = app.gumpaper.ink.Brushes.argb(st)
+            wetPaint.strokeWidth = st.sizeMm
+            wetPaint.strokeCap = if (st.nib == app.gumpaper.core.model.Nib.RECTANGLE) Paint.Cap.SQUARE else Paint.Cap.ROUND
+            wetPath.reset(); wetPath.moveTo(w.xy[0], w.xy[1])
+            var i = 2
+            while (i + 1 < w.xy.size) { wetPath.lineTo(w.xy[i], w.xy[i + 1]); i += 2 }
+            if (w.xy.size == 2) wetPath.lineTo(w.xy[0] + 0.01f, w.xy[1])
+            canvas.drawPath(wetPath, wetPaint)
+        }
         canvas.restore()
         canvas.restore()
     }
