@@ -342,7 +342,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
     private val tapePath = android.graphics.Path()
     private val tapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean, stored: LabelInk, owner: Id) {
+    private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean, stored: LabelInk, owner: Id? = null) {
         val label = shown(owner, stored)
         val x = (FACE_W - TAB_W).toFloat() * tabX
         r.set(x, -TAB_H.toFloat(), x + TAB_W.toFloat(), if (front) 4f else 2f)
@@ -351,7 +351,9 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         // BAG-02: a handwritten label when the tab has one; otherwise a drawn icon, not a word (UX-13).
         // Ink written on the tab itself, in tab millimetres (starter pictures are ink too).
         if (label.space == LabelInk.Space.OBJECT) {
-            canvas.save(); canvas.clipRect(r); canvas.translate(x, -TAB_H.toFloat()); drawInk(canvas, owner, label); canvas.restore(); return
+            canvas.save(); canvas.clipRect(r); canvas.translate(x, -TAB_H.toFloat())
+            if (owner != null) drawInk(canvas, owner, label) else label.strokes.forEach { LabelArt.stroke(canvas, it) }
+            canvas.restore(); return
         }
         if (!label.isEmpty) { r.set(x + 1.5f, -TAB_H.toFloat() + 1f, x + TAB_W.toFloat() - 1.5f, 1f); LabelArt.draw(canvas, label, r); return }
         TabIcons.draw(canvas, icon, x + TAB_W.toFloat() / 2, -TAB_H.toFloat() / 2 + 0.6f, 7.5f, 0xDDFFF6E6.toInt())
