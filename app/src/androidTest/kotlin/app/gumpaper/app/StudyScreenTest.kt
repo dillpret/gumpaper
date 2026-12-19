@@ -467,8 +467,10 @@ class StudyScreenTest {
             val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + app.gumpaper.app.bag.ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
             on(s) { _ -> w.penOnTable((0..10).map { i -> floatArrayOf(tx - 2.5f + i * 0.5f, ty + (i % 3) * 0.6f) }) }
             assertTrue("the pen wrote on the name tape", on(s) { _ -> w.workshop.contents.label(tapeTool.stationery.id).hasInk })
-            val fingerTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).last { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } }
-            on(s) { _ -> w.penOnTable((0..12).map { i -> floatArrayOf(fingerTool.place.xMm.toFloat() + i * 2f, 141f) }, finger = true) }
+            // Starts on the second starter pen (no name tape) and runs down-right, well clear of the swirl.
+            val fingerTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).filter { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.minByOrNull { Math.abs(it.place.xMm - 46.0) + Math.abs(it.place.yMm - 30.0) }!! }
+            val fx0 = fingerTool.place.xMm.toFloat()
+            on(s) { _ -> w.penOnTable((0..12).map { i -> floatArrayOf(fx0 + i * 2f, 110f + i * 2.5f) }, finger = true) }
             assertEquals("a finger draws in Decorate mode", 2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             assertEquals("and moves nothing", fingerTool.place.xMm, on(s) { _ -> w.workshop.contents.item(fingerTool.stationery.id)!!.place.xMm }, 0.001)
             Thread.sleep(300)
