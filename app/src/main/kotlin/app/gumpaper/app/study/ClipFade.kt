@@ -32,7 +32,7 @@ object ClipFade {
     /** Room around the scrap in its bitmap for the shadow. */
     const val PAD_MM = 1.2
     /** How much a faded word's ink pales towards the paper at full fade, before grain breaks it up. */
-    private const val PALE = 0.55f
+    private const val PALE = 0.8f
     /** How sharply the grain threshold cuts: higher is crisper flecks, lower is a softer wash. */
     private const val GRAIN_EDGE = 3.2f
     /** Millimetres per grain texel: flecks of about 0.1 to 0.2 mm, finer than a letter's stroke. */
@@ -171,7 +171,7 @@ object ClipFade {
      */
     private fun grainFilter(t: Float, paper: Int): ColorMatrixColorFilter {
         val r = ((paper shr 16) and 255).toFloat(); val g = ((paper shr 8) and 255).toFloat(); val b = (paper and 255).toFloat()
-        val level = 0.12f + 0.62f * t
+        val level = 0.08f + 0.72f * t
         return ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
             0f, 0f, 0f, 0f, r,
             0f, 0f, 0f, 0f, g,

@@ -110,9 +110,9 @@ object Clipping {
     }
 
     /** The fade of an unmarked word next to a marked one, the extra fade per word further away, and the most an uncut word fades. */
-    const val FADE_FIRST = 0.4
-    const val FADE_STEP = 0.07
-    const val FADE_MAX = 0.82
+    const val FADE_FIRST = 0.55
+    const val FADE_STEP = 0.05
+    const val FADE_MAX = 0.88
 
     /**
      * Which printed words a note's ink marks (MARGIN-07, GATE-09), worked out from the ink's
