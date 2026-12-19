@@ -46,9 +46,14 @@ class GrainRenderer {
             for (k in from..to) { if (k > from) path.lineTo(ox + xs[k], oy + ys[k]); sum += pr(k) }
             val p = (sum / (to - from + 1)).coerceIn(0f, 1f)
             paint.color = rgb or ((255 * (0.55f + 0.35f * p)).toInt() shl 24)
-            // Ragged edge: the full width only catches the highest tooth...
-            paint.shader = Grain.edge(s.grain)
-            paint.strokeWidth = s.sizeMm
+            // A rough edge, not a smooth outline with texture inside (owner 2026-12-19): the outer
+            // rim catches only scattered tooth tops, so the stroke's border is broken and bitten,
+            // the next band in catches most of it, and the paper's grain decides the shape.
+            paint.shader = Grain.rim(0)
+            paint.strokeWidth = s.sizeMm * 1.06f
+            canvas.drawPath(path, paint)
+            paint.shader = Grain.rim(1)
+            paint.strokeWidth = s.sizeMm * 0.92f
             canvas.drawPath(path, paint)
             // ...while the core fills as much of the tooth as the pressure reaches.
             paint.shader = Grain.shader(p, s.grain)
@@ -146,6 +151,30 @@ object Grain {
         b.copyPixelsFromBuffer(ByteBuffer.wrap(px))
         return BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
             setLocalMatrix(Matrix().apply { setScale(TEXEL_MM, TEXEL_MM) })
+        }
+    }
+
+    private val rims: Array<BitmapShader> by lazy { Array(2) { makeRim(it) } }
+
+    /**
+     * Hard-edged tooth masks for a wax stroke's border, with coarser features than the fill grain
+     * (bites of 0.2 to 0.5 mm) and no floor, so the border reads as broken wax on rough paper.
+     * [band] 0 is the outer rim (about a third covered), 1 the band inside it (most of it).
+     */
+    fun rim(band: Int): BitmapShader = rims[band.coerceIn(0, 1)]
+
+    private fun makeRim(band: Int): BitmapShader {
+        val threshold = if (band == 0) 0.58f else 0.38f
+        val px = ByteArray(N * N)
+        for (k in px.indices) {
+            val t = ((noise[k] - threshold) / 0.05f + 0.5f).coerceIn(0f, 1f)
+            px[k] = (t * 255).toInt().toByte()
+        }
+        val b = Bitmap.createBitmap(N, N, Bitmap.Config.ALPHA_8)
+        b.copyPixelsFromBuffer(ByteBuffer.wrap(px))
+        return BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+            // Coarser than the fill grain, and offset so its bites do not line up with it.
+            setLocalMatrix(Matrix().apply { setScale(TEXEL_MM * 1.6f, TEXEL_MM * 1.6f); postTranslate(3.7f, 1.9f) })
         }
     }
 

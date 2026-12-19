@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** The light or dark starting look at the top of the binding workshop (owner, 2026-12-19). */
+/** CREATE-09: the light or dark starting look at the top of the binding workshop (owner, 2026-12-19). */
 class BindingLookTest {
     @Test fun darkLookChangesOnlyColoursAndGoesBack() {
         val start = BibleBinding(columnWidthMm = 100.0, coverArgb = 0xFF7A2E2A.toInt(), marginRuling = "dots", redLetters = true)

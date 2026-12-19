@@ -296,20 +296,85 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val rx = screenX(s.originX); val ry = screenY(s.originY)
             drawRuling(canvas, s, if (s.stacked) 0f else rx, width.toFloat())
             if (!s.stacked) canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
-            // The section's writing, clipped to its writable area (MARGIN-06).
-            if (s.ink.isNotEmpty()) {
+            // The section's writing, clipped to its writable area (MARGIN-06): its stored ink, ink
+            // just written that the section does not hold yet, and the stroke being written.
+            val ink = withFresh(s)
+            val wets = wetsIn(s.note.id)
+            if (ink.isNotEmpty() || wets.isNotEmpty()) {
                 canvas.save()
                 canvas.clipRect(maxOf(rx, 0f), ry, width.toFloat(), bottom)
                 canvas.translate(rx, ry)
                 canvas.scale(pxPerMm, pxPerMm)
+                for (w in wets) if (w.under) { canvas.saveLayer(null, underInk); w.draw(canvas); canvas.restore() }
                 val local = MmRect(ox - s.originX, scrollY - s.originY, ox - s.originX + width / pxPerMm, scrollY - s.originY + height / pxPerMm)
-                renderer.draw(canvas, local, pxPerMm.toDouble(), TileContent(null, s.ink))
+                if (ink.isNotEmpty()) renderer.draw(canvas, local, pxPerMm.toDouble(), TileContent(null, ink))
+                for (w in wets) if (!w.under) w.draw(canvas)
                 canvas.restore()
             }
             canvas.restore()
         }
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
     }
+
+    // ---- Wet and fresh ink (owner 2026-12-19: ink blinked as it dried, tints went over the text) ----
+
+    /** The stroke being written in a section when the margin draws it itself (WetInk), with its section. */
+    var wet: WetInk? = null
+        private set
+    private var wetSection: Section? = null
+    private val handing = ArrayList<Pair<Id, WetInk>>()
+    private val fresh = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>>()
+    /** Tints blend into the paper and its ruling, deeper on light paper and lighter on dark (W1). */
+    private val underInk = Paint()
+
+    fun startWet(s: Section, style: app.gumpaper.core.model.BrushStyle) {
+        wet = WetInk(style); wetSection = s
+        val c = paper.color
+        val dark = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
+        underInk.blendMode = if (dark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
+    }
+
+    /** Adds a pen position in view pixels to the wet stroke, in its section's millimetres. */
+    fun addWet(vx: Float, vy: Float, pressure: Float, timeMs: Long) {
+        val w = wet ?: return; val s = wetSection ?: return
+        w.add((ox + vx / pxPerMm - s.originX).toFloat(), (scrollY + vy / pxPerMm - s.originY).toFloat(), pressure, timeMs)
+        invalidate()
+    }
+
+    fun endWet() { if (wet != null) { wet = null; wetSection = null; invalidate() } }
+
+    /** The pen lifted: the wet stroke keeps drawing until [dropWet], while a new one may start. */
+    fun releaseWet(): WetInk? {
+        val w = wet ?: return null; val s = wetSection ?: return null
+        handing += s.note.id to w; wet = null; wetSection = null
+        return w
+    }
+
+    fun dropWet(w: WetInk?) { if (w != null && handing.removeAll { it.second === w }) invalidate() }
+
+    private fun wetsIn(note: Id): List<WetInk> {
+        val out = handing.filter { it.first == note }.map { it.second }
+        val w = wet
+        return if (w != null && wetSection?.note?.id == note) out + w else out
+    }
+
+    /** Ink just committed to [note]'s section, drawn until the section is rebuilt holding it. */
+    fun addFresh(note: Id, ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>) {
+        fresh[note] = fresh[note].orEmpty() + ink
+        invalidate()
+    }
+
+    private fun withFresh(s: Section): List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> {
+        val f = fresh[s.note.id] ?: return s.ink
+        val have = s.ink.mapTo(HashSet()) { it.first.id }
+        val missing = f.filter { it.first.id !in have }
+        if (missing.isEmpty()) { fresh.remove(s.note.id); return s.ink }
+        if (missing.size < f.size) fresh[s.note.id] = missing
+        return s.ink + missing
+    }
+
+    /** After undo, redo or erasing, the document is the truth again. */
+    fun clearFresh() { if (fresh.isNotEmpty()) { fresh.clear(); invalidate() } }
 
     /** View x, y and radius of the eraser while erasing in a section. */
     var eraser: Triple<Float, Float, Float>? = null
@@ -337,8 +402,15 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         c.translate(-f.minX.toFloat(), -f.top.toFloat())
         val region = MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
         val ink = page.inkFor(scroll, region)
-        renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
-        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb) }
+        // Paper and tints, then the print in a layer of its own where it fades, then ink on top:
+        // ink is never faded (owner 2026-12-19).
+        val (tints, inks) = ink.partition { it.second.isTint }
+        renderer.draw(c, region, k.toDouble(), TileContent(ClipFade.PaperOnly(art), tints))
+        c.saveLayer(null, null)
+        art.drawPrinted(c, region, k.toDouble())
+        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id)) }
+        c.restore()
+        if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), TileContent(null, inks))
         c.restore()
         ClipFade.drawEdge(c, f, k, bibleArgb)
         clips[key] = bmp

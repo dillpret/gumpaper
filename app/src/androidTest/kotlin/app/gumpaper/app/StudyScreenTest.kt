@@ -50,6 +50,13 @@ class StudyScreenTest {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
+    /** A screenshot taken at once, without waiting for the screen to settle (to catch an animation). */
+    private fun quickShot(name: String) {
+        val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
     /** Screens where printed text sat under the satchel or a chrome button, gathered over the run. */
     private val covered = ArrayList<String>()
 
@@ -168,9 +175,27 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.selectInk(3) }
             val wetY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.53 }
             val wetUp = stylus(s, on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((wetY - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
-            assertTrue("the page draws the wet tint", on(s) { _ -> page.wetTint != null })
+            assertTrue("the page draws the wet tint", on(s) { _ -> page.wet != null })
             shot("03d2-wax-wet-under-text")
             on(s) { _ -> wetUp() }
+            // Owner 2026-12-19: a rectangular highlighter nib stays upright on the paper while wet,
+            // even on a diagonal stroke, and wet pencil shows its grain.
+            on(s) { a -> a.study!!.selectInk(2) }
+            val diagY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.6 }
+            val diagUp = stylus(s, on(s) { _ -> (0 until 40).map { i -> floatArrayOf(((40.0 + i * 1.5 - page.ox) * page.pxPerMm).toFloat(), ((diagY + i * 0.9 - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
+            assertTrue("the page draws the wet highlighter", on(s) { _ -> page.wet != null })
+            shot("03d3-highlighter-wet-diagonal")
+            on(s) { _ -> diagUp() }
+            on(s) { a -> a.study!!.selectInk(1) }
+            val pencilY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.7 }
+            val pencilUp = stylus(s, on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 1.6 - page.ox) * page.pxPerMm).toFloat(), ((pencilY + Math.sin(i / 3.0) * 2.0 - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
+            assertTrue("the page draws the wet pencil with its grain", on(s) { _ -> page.wet != null })
+            shot("03d4-pencil-wet-grain")
+            on(s) { _ -> pencilUp() }
+            // Zooming right after writing never shows a tile without the new ink (owner 2026-12-19).
+            on(s) { _ -> page.zoomBy(2.1f, page.width / 2f, page.height / 2f) }
+            shot("03d5-zoomed-after-writing")
+            on(s) { _ -> page.zoomBy(1 / 2.1f, page.width / 2f, page.height / 2f) }
             on(s) { a -> a.study!!.selectPen() }
             waitFor("tool strokes saved") { on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 6 } }
             tilesSettled(s)
@@ -223,6 +248,14 @@ class StudyScreenTest {
             waitFor("section ink") { on(s) { _ -> doc.inkIn(sectionId, MmRect(-1e4, -1e4, 1e4, 1e4)).isNotEmpty() } }
             stylus(s, inSection(6.0, on(s) { _ -> m.sections[0].let { it.placed.bottom - it.originY } } - 4.0))
             waitFor("section grew") { on(s) { _ -> m.sections.firstOrNull()?.placed?.height ?: 0.0 } > before + 1.0 }
+            // Owner 2026-12-19: a highlighter in the margin is drawn by the margin, inside the
+            // section and under its writing, while wet.
+            on(s) { a -> a.study!!.selectInk(2) }
+            val hlUp = stylus(s, inSection(4.0, 8.5, 20), lift = false)
+            assertTrue("the margin draws the wet highlighter", on(s) { _ -> m.wet != null })
+            shot("03h2-margin-highlighter-wet")
+            on(s) { _ -> hlUp() }
+            on(s) { a -> a.study!!.selectPen() }
             tilesSettled(s); Thread.sleep(600)
             shot("03h-margin-writing")
             // MARGIN-07: a reference line names the verses under the clipping.
@@ -304,7 +337,8 @@ class StudyScreenTest {
             assertTrue("its marks are linked again", on(s) { _ -> doc.marksOf(note).isNotEmpty() })
             repeat(2) { on(s) { _ -> doc.undo() } }
             waitFor("same state as before") { on(s) { _ -> m.sections.size == 1 } }
-            repeat(5) { on(s) { _ -> doc.undo() } }
+            // One more step than the section's writing: the margin highlighter stroke (03h2).
+            repeat(6) { on(s) { _ -> doc.undo() } }
             assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
 
@@ -449,6 +483,9 @@ class StudyScreenTest {
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
             on(s) { a -> a.study!!.openBag() }
+            // BAG-06: the bag turns out of the satchel; caught mid-turn.
+            Thread.sleep(90)
+            quickShot("03l0-bag-turning-out")
             shot("03l-bag-open-quick-top")
             on(s) { a -> a.study!!.closeBag(); a.study!!.setQuickEdge(false); a.study!!.openBag() }
             shot("03l-bag-open")
@@ -560,11 +597,21 @@ class StudyScreenTest {
             Thread.sleep(500)
             shot("09i-binding-try-narrow-margin")
             assertTrue("Back closes the try-out first", on(s) { a -> a.binding!!.back() && a.binding != null })
-            on(s) { a -> a.binding!!.chooseLook(false); a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), footnoteMarkers = false, xrefLetters = false, chapterPages = true) } }
+            on(s) { a -> a.binding!!.chooseLook(false); a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), footnoteMarkers = true, xrefLetters = true, chapterPages = true) } }
             val newBible = on(s) { a -> a.binding!!.draft.id }
             on(s) { a -> a.binding!!.bind() }
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }
             tilesSettled(s)
+            // Owner (2026-12-19): holding a finger on a marker in the Bible shows what it stands for.
+            assertTrue("a held marker opens its slip", on(s) { a ->
+                val p = a.study!!.page; val l = p.layout!!
+                val m = l.runs.first { app.gumpaper.text.layout.Markers.isMarker(l, it) }
+                val li = l.lines.first { l.runs.indexOf(m) in it.firstRun until it.firstRun + it.runCount }
+                a.study!!.showMarker(((m.x + m.width / 2 - p.ox) * p.pxPerMm).toFloat(), ((li.top + 0.5 - p.oy) * p.pxPerMm).toFloat())
+            })
+            Thread.sleep(500)
+            shot("10-bible-marker-slip")
+            on(s) { a -> a.study!!.dismissMarker() }
             shot("10-second-bible")
             // BIBLE-03: bound by chapter, the reference names the chapter page.
             assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })

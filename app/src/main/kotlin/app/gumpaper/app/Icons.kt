@@ -59,14 +59,21 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 canvas.drawPath(path, stroke)
             }
             Icon.NOTE -> {
-                // A sticky bookmark tab: pointed end stuck down, flat end lifted, in the next note's colour.
-                path.moveTo(3f, 8f); path.lineTo(17f, 8f); path.lineTo(21f, 12f); path.lineTo(17f, 16f); path.lineTo(3f, 16f); path.close()
-                solid.color = if (fill != 0) fill else 0xFFF3D36B.toInt(); canvas.drawPath(path, solid)
-                stroke.strokeWidth = 1.4f; stroke.color = 0x55000000; canvas.drawPath(path, stroke)
-                solid.color = 0x33FFFFFF; r.set(3f, 8f, 7f, 16f); canvas.drawRect(r, solid)
-                // A small plus: a new one.
-                stroke.color = ink; stroke.strokeWidth = 1.8f
-                canvas.drawLine(10f, 12f, 15f, 12f, stroke); canvas.drawLine(12.5f, 9.5f, 12.5f, 14.5f, stroke)
+                // A bookmark tab drawn in the chrome's ink with a bold plus inside: "a new note",
+                // legible on light and dark chrome. The colour the note will take is a separate
+                // small swatch at its corner (ANNO-14), never the tab itself (owner 2026-12-19:
+                // a tab in the pen's colour read badly and hid the plus).
+                path.moveTo(2.5f, 6.5f); path.lineTo(16.5f, 6.5f); path.lineTo(21.5f, 12f); path.lineTo(16.5f, 17.5f); path.lineTo(2.5f, 17.5f); path.close()
+                stroke.strokeWidth = 1.6f; canvas.drawPath(path, stroke)
+                // The plus floats clear of the outline, so it reads as a plus and not a split tab.
+                stroke.strokeWidth = 2.3f
+                canvas.drawLine(7.5f, 12f, 13.5f, 12f, stroke); canvas.drawLine(10.5f, 9f, 10.5f, 15f, stroke)
+                if (fill != 0) {
+                    solid.color = Ui.palette.pill; canvas.drawCircle(19f, 19.5f, 4.6f, solid)
+                    solid.color = fill or 0xFF000000.toInt(); canvas.drawCircle(19f, 19.5f, 3.4f, solid)
+                    stroke.strokeWidth = 0.8f; stroke.color = 0x40000000; canvas.drawCircle(19f, 19.5f, 3.4f, stroke)
+                    stroke.color = ink
+                }
             }
             Icon.CLOSE -> { canvas.drawLine(6f, 6f, 18f, 18f, stroke); canvas.drawLine(18f, 6f, 6f, 18f, stroke) }
             Icon.DONE -> { path.moveTo(5f, 12.5f); path.lineTo(10f, 17.5f); path.lineTo(19.5f, 7f); canvas.drawPath(path, stroke) }

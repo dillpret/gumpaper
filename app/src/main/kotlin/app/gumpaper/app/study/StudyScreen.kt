@@ -211,6 +211,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             else if (depth > (liveDepth[sec.note.id] ?: 0.0) + 1.0) { liveDepth[sec.note.id] = depth; placeSections() }
         }
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
+        input.onHold = { x, y -> showMarker(x, y) }
         margin.noteMarks = { note -> doc.marksOf(note).toSet() }
         margin.bibleArgb = look.paperArgb
         page.paperDark = app.gumpaper.app.bag.ToolArt.luma(look.paperArgb) < 0.45f
@@ -338,11 +339,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onDismiss = { closeBag() },
             quickTop = quickTop,
             inkArt = app.gumpaper.app.bag.BagInkArt(graph.meshes) { graph.reader.style(it) },
+            // BAG-06: the bag turns out of the satchel, whose poking-out tools become the quick slots.
+            satchelRect = android.graphics.RectF(satchel.left.toFloat(), satchel.top.toFloat(), satchel.right.toFloat(), satchel.bottom.toFloat()).takeIf { satchel.width > 0 },
+            satchelRight = leftHanded,
         ).also { v ->
             v.elevation = Ui.dp(context, 30f)
             openBagView = v
             addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             addBagChrome()
+            satchel.visibility = INVISIBLE
         }
     }
 
@@ -456,8 +461,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun closeBag(): Boolean {
         val v = openBagView ?: return false
-        removeView(v); openBagView = null
+        openBagView = null
         bagChrome?.let { removeView(it) }; bagChrome = null
+        // It turns back into the satchel, which shows again once it has.
+        v.close { removeView(v); if (openBagView == null) satchel.visibility = VISIBLE }
         return true
     }
 
@@ -484,7 +491,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         // (Outside apply: inside it, `current` would be the drawable's own getCurrent().)
         val nextColour = (tools.getOrNull(current)?.first?.let { app.gumpaper.ink.Brushes.argb(it) } ?: 0xFF1F2A44.toInt()) or 0xFF000000.toInt()
         // The tab icon takes the colour the next note will have.
-        (newNoteButton.compoundDrawablesRelative[0] as? app.gumpaper.app.IconDrawable)?.let { it.fill = nextColour; it.invalidateSelf() }
+        (newNoteButton.compoundDrawablesRelative[0] as? app.gumpaper.app.IconDrawable)?.let { it.fill = nextColour; it.ink = if (armed) Ui.ACCENT else Ui.INK; it.invalidateSelf() }
         val focused = notes.focused
         val colour = focused?.let { id -> page.surface?.let { s -> doc.annotations(s).firstOrNull { it.id == id }?.argb } }
         focusSwatch.visibility = if (colour != null) VISIBLE else GONE
@@ -580,6 +587,51 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.chromeTopPx = if (navPills.height > 0) navPills.bottom.toFloat() else 0f
         val clearL = page.left + page.chromeLeftPx; val clearR = page.right - page.chromeRightPx
         navPills.translationX = ((clearL + clearR) / 2f - w / 2f).coerceIn(-w / 2f + navPills.width / 2f, w / 2f - navPills.width / 2f)
+    }
+
+    private var markerSlip: android.widget.PopupWindow? = null
+
+    internal fun dismissMarker() { markerSlip?.dismiss(); markerSlip = null }
+
+    /**
+     * A finger held on a footnote marker or cross-reference letter shows what it stands for on a
+     * small paper slip (owner, 2026-12-19: a marker with nothing behind it is odd). [x], [y] are
+     * Bible panel coordinates. False when no marker is there.
+     */
+    internal fun showMarker(x: Float, y: Float): Boolean {
+        val layout = page.layout ?: return false
+        val scroll = scrolls.getOrNull(index) ?: return false
+        val source = bible.textSource ?: return false
+        val (xMm, yMm) = page.toSurface(x, y)
+        val run = app.gumpaper.text.layout.Markers.at(layout, xMm, yMm, reachMm = 18.0 / page.pxPerMm.coerceAtLeast(1f) + 1.5) ?: return false
+        val json = app.gumpaper.store.BibleImport.chapterItems(graph.reader, source, scroll.bookId, run.chapter) ?: return false
+        val found = app.gumpaper.text.layout.Markers.find(run, app.gumpaper.text.ScriptureItem.parseChapter(json)) ?: return false
+        val where = "${scroll.name} ${found.chapter}:${found.verse}"
+        val footnote = found.footnote
+        val title = if (footnote != null) "Footnote ${found.letter}, $where" else "Related verses ${found.letter}, $where"
+        val body = footnote ?: found.refs.joinToString("; ").ifEmpty { "None listed." }
+        markerSlip?.dismiss()
+        val pad = Ui.dp(context, 14f).toInt()
+        val card = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            // A slip of paper, warm whatever the theme (UX-11).
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFBF6EA.toInt()); setStroke(Ui.dp(context, 1f).toInt(), 0x336B4A2A) }
+            elevation = Ui.dp(context, 8f)
+            addView(android.widget.TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.PAPER_INK); alpha = 0.65f; text = title })
+            addView(android.widget.TextView(context).apply { typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.PAPER_INK); text = body; setPadding(0, pad / 2, 0, 0) })
+        }
+        val w = Ui.dp(context, 320f).toInt()
+        markerSlip = android.widget.PopupWindow(card, w, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            elevation = Ui.dp(context, 8f)
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            val loc = IntArray(2); page.getLocationInWindow(loc)
+            val sx = (loc[0] + x - w / 2).toInt().coerceIn(pad, (this@StudyScreen.width - w - pad).coerceAtLeast(pad))
+            val sy = (loc[1] + y + Ui.dp(context, 24f)).toInt()
+            showAtLocation(this@StudyScreen, android.view.Gravity.TOP or android.view.Gravity.START, sx, sy)
+        }
+        return true
     }
 
     /** The margin's share of the width with the divider dragged to [x]. */
@@ -701,7 +753,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun undo(): Boolean = doc.undo().also { if (it) afterStep() }
     fun redo(): Boolean = doc.redo().also { if (it) afterStep() }
 
-    private fun afterStep() { page.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
+    private fun afterStep() { page.clearFresh(); margin.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
 
     /**
      * SAFE-07: if a step changed something off screen, in another book or in a collapsed margin,
@@ -989,6 +1041,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun release() {
         eraserPopup?.dismiss()
+        dismissMarker()
         workshop?.release()
         bagTools.removeListener(toolsChanged)
         remember()
