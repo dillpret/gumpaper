@@ -253,6 +253,21 @@ class StudyScreenTest {
                 on(s) { _ -> study.setSplit(share, collapsed) }
                 assertEquals("Bible scale at split $share collapsed=$collapsed", scale0.toDouble(), on(s) { _ -> page.pxPerMm }.toDouble(), 1e-4)
             }
+            // MARGIN-03 (owner 2026-12-19): dragging the divider trims blank paper before text and
+            // retraces the same positions on the way back; the line starts never go under the satchel.
+            val sweep = (20..70).map { it / 100.0 }.let { it + it.reversed() }
+            fun dragSweep(): Double = on(s) { _ ->
+                val lineStart = page.layout!!.runs.asSequence().take(400).minOf { it.x }
+                for (share in sweep) {
+                    study.setSplit(share, false, drag = true)
+                    val startPx = (lineStart - page.ox) * page.pxPerMm
+                    assertTrue("line starts clear of the satchel at $share", startPx >= page.chromeLeftPx - 1.0)
+                }
+                page.ox
+            }
+            val afterFirst = dragSweep()
+            assertEquals("no drift after dragging back and forth", afterFirst, dragSweep(), 0.05)
+            on(s) { _ -> study.setSplit(0.55, false) }
             // SAFE-07, AC-36: undoing a section stroke while the margin is collapsed opens the margin.
             on(s) { _ -> study.collapseMargin() }
             assertTrue(on(s) { _ -> study.undo() })

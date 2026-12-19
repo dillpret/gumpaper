@@ -13,6 +13,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.nav.DividerFollow
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.ink.Strokes
@@ -124,12 +125,39 @@ class StudyView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        fitIfNeeded()
-        // The divider moved or the margin opened: the page pans (never rescales, MARGIN-03) so
-        // its text rests clear of the satchel and cluster again.
+        // The divider moved or the margin opened or closed: the page never rescales (MARGIN-03);
+        // it slides with the divider only as far as keeps the text in view (DividerFollow).
         val l = layout
-        if (l != null && oldw > 0 && w != oldw && pxPerMm > 0f && !fits(l)) ox = restOx(l)
-        clamp()
+        if (l != null && oldw > 0 && pxPerMm > 0f && !startPending) followDivider(l, lastLeft, oldw)
+        else fitIfNeeded()
+        lastLeft = left
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        lastLeft = left
+    }
+
+    /** Where the panel's left edge was, to tell which edge the divider moved. */
+    private var lastLeft = 0
+
+    /**
+     * Owner 2026-12-19: widening the margin trims blank paper before it covers Bible text, and
+     * narrowing it brings the text back before the paper, without the page ever jumping.
+     */
+    private fun followDivider(l: FrozenLayout, oldLeft: Int, oldW: Int) {
+        val k = pxPerMm.toDouble()
+        // First hold the page still on screen (left-handed, the panel's own left edge moved).
+        val dl = left - oldLeft
+        ox += dl / k
+        val edgeMove = if (dl != 0) dl.toDouble() else (width - oldW).toDouble()
+        // When the whole page fits, it is the page that centres; otherwise the text column.
+        val whole = fits(l)
+        val (a, b) = if (whole) 0.0 to l.widthMm else textSpan(l)
+        val m = DividerFollow.shift(edgeMove, (a - ox) * k, (b - ox) * k, chromeLeftPx.toDouble(),
+            (width - chromeRightPx).toDouble(), if (whole) 0.0 else START_GAP_MM * k)
+        ox -= m / k
+        clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
     private var startPending = false
@@ -203,7 +231,9 @@ class StudyView(
 
     fun panBy(dxPx: Float, dyPx: Float) {
         if (dyPx != 0f) atTop = false
-        ox -= dxPx / pxPerMm; oy -= dyPx / pxPerMm
+        // A page that fits beside the satchel does not pan sideways.
+        if (layout?.let { fits(it) } != true) ox -= dxPx / pxPerMm
+        oy -= dyPx / pxPerMm
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
@@ -273,7 +303,10 @@ class StudyView(
     private fun clamp() {
         val l = layout ?: return
         val viewW = width / pxPerMm; val viewH = height / pxPerMm
-        ox = if (fits(l)) centredOx(l) else ox.coerceIn(-chromeLeftPx / pxPerMm.toDouble(), l.widthMm - viewW + chromeRightPx / pxPerMm)
+        // A page wider than the clear part can pan until either edge meets it; a page that fits
+        // stays wholly inside it (centred where it rests: start, zoom; DividerFollow on resize).
+        val a = -chromeLeftPx / pxPerMm.toDouble(); val b = l.widthMm - viewW + chromeRightPx / pxPerMm
+        ox = ox.coerceIn(min(a, b), max(a, b))
         oy = oy.coerceIn(-viewH * 0.3, max(0.0, l.heightMm - viewH * 0.5))
     }
 
