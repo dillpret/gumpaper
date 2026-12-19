@@ -55,8 +55,30 @@ object StarterBag {
         Section(0xFF5E7A4F.toInt(), "tape", emptyList()),
     )
 
-    /** Seeds [bag] if it has no dividers yet. Returns true if it did. Run on the writer. */
-    fun seedIfEmpty(store: Store, bag: Id, newId: () -> Id, now: Long): Boolean = store.db.transaction {
+    /**
+     * Light inks for a bag started with the dark preset (owner, 2026-12-19: the starter pens should
+     * suit the light or dark choice made when the first Bible is set up). Dark writing inks become
+     * light ones; tints (highlighters, wax) already read on dark paper and stay as they are.
+     */
+    val NIGHT_INKS: Map<Int, Int> = mapOf(
+        0xFF1F2A44 to 0xFFF7F4EC, // navy ballpoint -> white gel
+        0xFF101114 to 0xFFEDE3C8, // black fineliner -> cream
+        0xFFC0392B to 0xFFF0938A, // red -> coral
+        0xFF9B5DE5 to 0xFFC9B6F0, // purple glitter -> lavender glitter
+        0xFF3C3C40 to 0xFFC9CCD2, // graphite -> silver pencil
+        0xFF2D5D8A to 0xFFCFE3F5, // blue pencil -> ice blue
+        0xFF6B4F2A to 0xFFE8CF8A, // brown -> pale gold
+        0xFF2F6B6B to 0xFF8FD3C7, // teal -> mint
+    ).entries.associate { (k, v) -> k.toInt() to v.toInt() }
+
+    /** [style] as it starts in a night bag. */
+    fun forNight(style: BrushStyle): BrushStyle = NIGHT_INKS[style.argb]?.let { style.copy(argb = it) } ?: style
+
+    /**
+     * Seeds [bag] if it has no dividers yet. Returns true if it did. Run on the writer. [night]
+     * starts the pens and pencils with light inks for dark paper (the dark preset).
+     */
+    fun seedIfEmpty(store: Store, bag: Id, newId: () -> Id, now: Long, night: Boolean = false): Boolean = store.db.transaction {
         if (store.dividers(bag).isNotEmpty()) return@transaction false
         var key = ""
         for (s in SECTIONS) {
@@ -64,19 +86,19 @@ object StarterBag {
             val d = Divider(newId(), bag, key, s.argb, s.icon, 0.15f + 0.17f * SECTIONS.indexOf(s), now)
             store.insertDivider(d)
             for (t in s.tools) {
-                val style = t.style?.let { store.internStyle(it, newId()) }
+                val style = t.style?.let { store.internStyle(if (night) forNight(it) else it, newId()) }
                 store.insertStationery(Stationery(newId(), bag, t.tool, style, createdAt = now), Place(d.id, t.xMm, t.yMm, t.rotDeg))
             }
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
      * glitter (BAG-16, BAG-18: show off how lots of stuff fits). Once per bag, like quick slots.
      */
-    fun seedPenRollOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
+    fun seedPenRollOnce(store: Store, bag: Id, newId: () -> Id, now: Long, night: Boolean = false) = store.db.transaction {
         val key = "bag.penroll.seeded.$bag"
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
@@ -84,7 +106,7 @@ object StarterBag {
         val roll = Container(newId(), bag, ContainerKind.PEN_ROLL, "leather", 0xFF8B5A2B.toInt(), now)
         store.insertContainer(roll, Place(pens.id, 190.0, 30.0))
         ROLL_PENS.forEachIndexed { i, st ->
-            val style = store.internStyle(st, newId())
+            val style = store.internStyle(if (night) forNight(st) else st, newId())
             store.insertStationery(Stationery(newId(), bag, ToolType.PEN, style, createdAt = now + 1 + i), Place(pens.id, i.toDouble(), 0.0, 0f, roll.id))
         }
     }

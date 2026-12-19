@@ -55,7 +55,32 @@ data class BibleBinding(
     val marginRuling: String = "lines",
 ) {
     enum class VerseNumbers { SUPERSCRIPT, MARGIN }
+
+    companion object {
+        /** The dark look: cool grey paper and margin, light print (owner, 2026-12-18: light inks on greys and dark blues). */
+        val NIGHT = BibleBinding(
+            paperArgb = 0xFF2A2D35.toInt(), marginPaperArgb = 0xFF34363C.toInt(), bodyArgb = 0xFFECE6DA.toInt(),
+            verseNumberArgb = 0xFFC9B48E.toInt(), headingArgb = 0xFFDCE3EE.toInt(), christArgb = 0xFFF0938A.toInt(), chapterNumberArgb = 0xFFE2C28A.toInt(),
+        )
+
+        /** True for a paper or ink dark enough to need light marks on it. */
+        fun dark(argb: Int): Boolean = (0.299 * ((argb shr 16) and 255) + 0.587 * ((argb shr 8) and 255) + 0.114 * (argb and 255)) < 110
+    }
     enum class VerseLayout { PARAGRAPHS, VERSE_PER_LINE }
+
+    /** True when the paper is dark enough to need light print (the dark look). */
+    val night: Boolean get() = dark(paperArgb)
+
+    /**
+     * The light or dark starting look chosen at the top of the binding workshop (owner,
+     * 2026-12-19): only paper and print colours change, never the layout, cover or ruling, and
+     * every colour can still be changed and mixed afterwards.
+     */
+    fun withLook(night: Boolean): BibleBinding {
+        val d = if (night) NIGHT else BibleBinding()
+        return copy(paperArgb = d.paperArgb, marginPaperArgb = d.marginPaperArgb, bodyArgb = d.bodyArgb, verseNumberArgb = d.verseNumberArgb,
+            headingArgb = d.headingArgb, christArgb = d.christArgb, chapterNumberArgb = d.chapterNumberArgb)
+    }
 
     /** The same binding with only what the typesetter uses, for comparing layouts. */
     fun layoutOnly() = copy(

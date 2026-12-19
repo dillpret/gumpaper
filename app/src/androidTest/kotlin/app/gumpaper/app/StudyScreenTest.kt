@@ -494,6 +494,26 @@ class StudyScreenTest {
             on(s) { a -> a.binding!!.showActualSize(true) }
             Thread.sleep(500)
             shot("09d-binding-actual-size")
+            // Owner (2026-12-19): the light or dark look, markers that show what they stand for,
+            // the magic margin with sample notes, and trying it full screen.
+            on(s) { a -> a.binding!!.showActualSize(false); a.binding!!.change { it.copy(footnoteMarkers = true, xrefLetters = true, chapterPages = false) } }
+            Thread.sleep(1500)
+            shot("09e-binding-margin-notes")
+            assertTrue("a marker can be pressed", on(s) { a -> a.binding!!.preview.pressFirstMarker() })
+            Thread.sleep(300)
+            shot("09f-binding-marker-slip")
+            on(s) { a -> a.binding!!.chooseLook(true) }
+            assertTrue(on(s) { a -> a.binding!!.binding.night })
+            Thread.sleep(1500)
+            shot("09g-binding-dark-look")
+            on(s) { a -> a.binding!!.showTryOut(true) }
+            Thread.sleep(800)
+            shot("09h-binding-try-full-screen")
+            on(s) { a -> a.binding!!.marginShare = 0.4 }
+            Thread.sleep(500)
+            shot("09i-binding-try-narrow-margin")
+            assertTrue("Back closes the try-out first", on(s) { a -> a.binding!!.back() && a.binding != null })
+            on(s) { a -> a.binding!!.chooseLook(false); a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), footnoteMarkers = false, xrefLetters = false, chapterPages = true) } }
             val newBible = on(s) { a -> a.binding!!.draft.id }
             on(s) { a -> a.binding!!.bind() }
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }

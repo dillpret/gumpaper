@@ -30,7 +30,13 @@ object SamplePackage {
             val text = prose[(v + n) % prose.size]
             val br = if (v % 5 == 1) ""","br":"p"""" else ""
             val r = if (red && v in 6..10) ""","red":1""" else ""
-            items += """{"k":"v","v":$v,"plain":"${esc(text)}","runs":[{"t":"${esc(text)}"$br$r}]}"""
+            // A footnote and a cross-reference letter, so markers can be pressed in the binding sample.
+            val marks = when (v) {
+                2 -> ""","notes":[{"w":3,"a":"a","t":"Or the keepers of the garden"}]"""
+                3 -> ""","xrefs":[{"w":0,"a":"b","refs":["Genesis 2:8","Psalm 1:3","Revelation 22:2"]}]"""
+                else -> ""
+            }
+            items += """{"k":"v","v":$v,"plain":"${esc(text)}","runs":[{"t":"${esc(text)}"$br$r}]$marks}"""
             if (v == 8) items += """{"k":"h","kind":"section","t":"Visitors from the Hills"}"""
         }
         return """{"n":$n,"items":[${items.joinToString(",")}]}"""
@@ -46,7 +52,8 @@ object SamplePackage {
             val runs = if (a2 != null) """{"t":"${esc(a1)}","br":"${if (v % 4 == 1) "p" else "l"}","ind":1},{"t":"Lord","sc":1},{"t":"${esc(a2)}"},{"t":"${esc(b)}","br":"l","ind":2}"""
                 else """{"t":"${esc(a)}","br":"${if (v % 4 == 1) "p" else "l"}","ind":1},{"t":"${esc(b)}","br":"l","ind":2}"""
             val plain = (a.replace(" Lord ", " LORD ") + " " + b)
-            items += """{"k":"v","v":$v,"plain":"${esc(plain)}","runs":[$runs]}"""
+            val marks = if (v == 1) ""","notes":[{"w":2,"a":"a","t":"Or a song at dawn"}],"xrefs":[{"w":0,"a":"b","refs":["Psalm 5:3","Psalm 92:1–2"]}]""" else ""
+            items += """{"k":"v","v":$v,"plain":"${esc(plain)}","runs":[$runs]$marks}"""
             if (v == 4) items += """{"k":"h","kind":"acrostic","t":"Beth"}"""
         }
         return """{"n":$n,"items":[${items.joinToString(",")}]}"""
