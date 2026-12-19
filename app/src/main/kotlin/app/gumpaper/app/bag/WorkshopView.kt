@@ -547,11 +547,14 @@ class WorkshopView(
                 menu.add(0, 1, 0, if (isDefault) "Default Bible" else "Make default Bible").isEnabled = !isDefault
                 // CREATE-07: covers stay decoratable after binding.
                 menu.add(0, 3, 1, "Cover colour")
-                menu.add(0, 2, 2, "Delete Bible")
+                // BAG-17: a name written on the cover tells Bibles apart on the shelf.
+                menu.add(0, 5, 2, if (b.label.isEmpty) "Write a name on the cover" else "Rewrite the name on the cover")
+                menu.add(0, 2, 3, "Delete Bible")
                 // WU-20: a separate Bible full of test notes for the field trial (PERF-11).
-                menu.add(0, 4, 3, "Make a test copy with heavy data")
+                menu.add(0, 4, 4, "Make a test copy with heavy data")
                 setOnMenuItemClickListener { m -> when (m.itemId) {
                     4 -> confirmTestBible(b.book)
+                    5 -> openLabelPad(b.book.id, BookArt.PLATE)
                     1 -> { desk.setDefault(b.book.id); invalidate() }
                     2 -> confirmTrashBible(b.book)
                     3 -> pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) }

@@ -342,7 +342,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** The bag's bound Bibles with their cover looks, for the book divider (BAG-02). */
     private fun cover(b: Book): app.gumpaper.app.bag.BookCover {
         val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
-        return app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id)
+        return app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id, graph.workshop(b.bag).contents.label(b.id))
     }
 
     /** The bag's Bibles for the bag views (BIBLE-08 to BIBLE-10), saved on the save thread. */
@@ -407,7 +407,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
         val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
-        app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id)
+        app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id, graph.workshop(b.bag).contents.label(b.id))
     }
 
     /** The Bible bag's contents as the study screen sees them. */
