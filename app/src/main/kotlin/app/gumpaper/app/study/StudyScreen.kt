@@ -88,6 +88,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val newNoteButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.NOTE, "New note") { notes.newNotePressed() }
     /** ANNO-14: the focused note's colour, beside New note. */
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
+    /** The New note / Undo / Redo column, set once in init. */
+    private var clusterView: View? = null
     private val undoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { redo() }
     private val debug = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
@@ -166,6 +168,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             orientation = LinearLayout.VERTICAL; gravity = side
             listOf(noteRow, undoButton, redoButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
         }
+        clusterView = cluster
         addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, side or Gravity.TOP).apply { leftMargin = gap * 2; rightMargin = gap * 2; topMargin = gap * 10 })
         input.notes = notes
         page.leftHanded = leftHanded
@@ -198,7 +201,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             }
             scheduleMarginRefresh()
         }
-        doc.addListener { _, _ -> scheduleMarginRefresh() }
+        doc.addListener { surface, _ -> staleSections += surface; scheduleMarginRefresh() }
         notes.onChanged = { refreshNotes(); margin.focused = notes.focused; page.focusedNote = notes.focused }
         input.margin = margin
         input.onSectionWriting = { sec, depth ->
@@ -520,11 +523,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         margin.visibility = if (marginCollapsed) INVISIBLE else VISIBLE
         divider.collapsed = marginCollapsed
         // The satchel and cluster cover the Bible panel's outer edge; the page can pan clear of them.
-        val chrome = satchel.width.toFloat()
+        // The cluster can reach further in than the satchel; text rests clear of both. Its Undo
+        // pill sets the reach (the focus swatch beside New note comes and goes; the page must
+        // not jump when it does).
+        val cl = clusterView
+        val clusterReach = if (cl == null || undoButton.width == 0) 0
+            else if (leftHanded) w - (cl.left + undoButton.left) else cl.left + undoButton.right
+        val chrome = max(satchel.width, clusterReach).toFloat()
         page.chromeLeftPx = if (leftHanded) 0f else chrome
         page.chromeRightPx = if (leftHanded) chrome else 0f
         // The reference and its pills belong to the Bible, so they sit over the Bible panel
         // (centred in the part clear of the satchel), never over the magic margin.
+        page.chromeTopPx = if (navPills.height > 0) navPills.bottom.toFloat() else 0f
         val clearL = page.left + page.chromeLeftPx; val clearR = page.right - page.chromeRightPx
         navPills.translationX = ((clearL + clearR) / 2f - w / 2f).coerceIn(-w / 2f + navPills.width / 2f, w / 2f - navPills.width / 2f)
     }
@@ -541,6 +551,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val layout = page.layout ?: return
         val all = doc.annotations(scroll).filter { it.trashedAt == null }
         val bounds = doc.noteBounds(scroll)
+        if (scroll != inkScroll) { sectionInk.clear(); inkScroll = scroll }
+        val stale = HashSet(staleSections).also { staleSections.removeAll(it) }
         margin.bookName = scrolls.getOrNull(index)?.name ?: ""
         val inputs = ArrayList<app.gumpaper.core.notes.MarginLayout.Input>()
         val frags = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
@@ -554,8 +566,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // MARGIN-11: a focused note keeps its place; it re-sorts once it loses focus.
             val key = if (n.id == notes.focused) sortKeys[n.id] else app.gumpaper.text.layout.Clipping.startKey(layout, f)
             if (key != null) sortKeys[n.id] = key
-            val written = doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }
-            sectionInk[n.id] = written
+            // Only sections whose ink changed are read again (PERF-05: a margin refresh after a
+            // stroke in a book with hundreds of notes read every section; HeavyBench measures it).
+            val written = sectionInk[n.id]?.takeIf { n.section !in stale }
+                ?: doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }.also { sectionInk[n.id] = it }
             val bottom = written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0
             inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, max(bottom, liveDepth[n.id] ?: 0.0))
         }
@@ -567,6 +581,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var lastInputs: List<app.gumpaper.core.notes.MarginLayout.Input> = emptyList()
     private var lastFrags: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>> = emptyMap()
     private val sectionInk = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
+    /** Surfaces whose ink changed since the last margin refresh (document listeners may run on any thread). */
+    private val staleSections: MutableSet<Id> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** The scroll [sectionInk] belongs to. */
+    private var inkScroll: Id? = null
     /** MARGIN-09: how deep the pen has gone in a section during the current stroke. */
     private val liveDepth = HashMap<Id, Double>()
 
@@ -873,6 +891,54 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val p = picker ?: return false
         removeView(p); picker = null
         return true
+    }
+
+    /**
+     * Printed words on screen that the satchel or a chrome button covers, for the screenshot
+     * checks: "<control> over '<word>'". Text the page could rest clear of always counts. When
+     * the text column is wider than the clear part of the panel, only the line-start side
+     * counts, because the line ends must then sit somewhere off the clear area until panned.
+     * [withTop] also checks the reference pills, which text passes under while scrolling.
+     */
+    internal fun textUnderChrome(withTop: Boolean = false): List<String> {
+        val l = page.layout ?: return emptyList()
+        val k = page.pxPerMm
+        if (k <= 0f || page.width == 0) return emptyList()
+        fun rectOf(v: View): android.graphics.RectF? {
+            if (!v.isShown || v.width == 0 || v.alpha < 0.05f) return null
+            val at = IntArray(2).also(v::getLocationInWindow)
+            val me = IntArray(2).also(this::getLocationInWindow)
+            return android.graphics.RectF((at[0] - me[0]).toFloat(), (at[1] - me[1]).toFloat(), (at[0] - me[0] + v.width).toFloat(), (at[1] - me[1] + v.height).toFloat())
+        }
+        val chrome = buildList<Pair<String, View>> {
+            add("satchel" to satchel); add("new note" to newNoteButton); add("undo" to undoButton); add("redo" to redoButton)
+            if (withTop) { add("previous book" to prevBook); add("reference" to reference); add("next book" to nextBook) }
+        }.mapNotNull { (name, v) -> rectOf(v)?.let { name to it } }
+        // The text column's width against the clear part of the panel decides which side counts.
+        val runs = l.runs.asSequence().take(400)
+        val span = ((runs.maxOfOrNull { it.x + it.width } ?: 0.0) - (runs.minOfOrNull { it.x } ?: 0.0)) * k
+        val fitsClear = span <= page.width - page.chromeLeftPx - page.chromeRightPx + 1f
+        val out = ArrayList<String>()
+        val inset = Ui.dp(context, 2f)
+        for (li in l.linesIn(page.oy, page.oy + page.height / k)) {
+            val line = l.lines[li]
+            val top = ((line.top - page.oy) * k).toFloat(); val bottom = ((line.bottom - page.oy) * k).toFloat()
+            for (ri in line.firstRun until line.firstRun + line.runCount) {
+                val r = l.runs[ri]
+                if (r.text.isBlank()) continue
+                val left = (page.left + (r.x - page.ox) * k).toFloat().coerceAtLeast(page.left.toFloat())
+                val right = (page.left + (r.x + r.width - page.ox) * k).toFloat().coerceAtMost(page.right.toFloat())
+                if (right <= left) continue
+                for ((name, c) in chrome) {
+                    if (left >= c.right - inset || right <= c.left + inset || top >= c.bottom - inset || bottom <= c.top + inset) continue
+                    val onLeft = c.centerX() < page.left + page.width / 2f
+                    // Lines start on the left, so the left side always counts.
+                    val counts = fitsClear || onLeft
+                    if (counts) out += "$name over '${r.text}' at ${left.toInt()},${top.toInt()}"
+                }
+            }
+        }
+        return out
     }
 
     fun release() {

@@ -14,10 +14,13 @@ import app.gumpaper.store.SaveStatus
 class SaveWarning(context: Context) : TextView(context) {
     init {
         typeface = Ui.font(context)
-        textSize = 14f
+        // Readable at arm's length on the tablet (critique 2026-12-19: 14 sp was too small to notice).
+        textSize = TEXT_SP
+        setLineSpacing(0f, 1.15f)
+        maxWidth = Ui.dp(context, 820f).toInt() // two lines, clear of the workshop's quick strip
         gravity = Gravity.CENTER
         setTextColor(0xFF4C4F69.toInt()) // always dark on the butter card, in light and dark chrome
-        val pad = Ui.dp(context, 12f).toInt()
+        val pad = Ui.dp(context, 16f).toInt()
         setPadding(pad * 2, pad, pad * 2, pad)
         background = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = Ui.dp(context, 16f)
@@ -45,4 +48,8 @@ class SaveWarning(context: Context) : TextView(context) {
     }
 
     override fun onTouchEvent(event: android.view.MotionEvent?) = false
+
+    companion object {
+        const val TEXT_SP = 18f
+    }
 }
