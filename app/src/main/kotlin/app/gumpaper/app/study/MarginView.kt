@@ -263,9 +263,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val tops = s.fragmentTops()
             s.fragments.forEachIndexed { i, f ->
                 val y = screenY(tops[i]); val x = screenX(s.clipLeft)
-                dst.set(x, y, x + (f.width * pxPerMm).toFloat(), y + (f.height * pxPerMm).toFloat())
+                val pad = (ClipFade.PAD_MM * pxPerMm).toFloat()
+                dst.set(x - pad, y - pad, x + (f.width * pxPerMm).toFloat() + pad, y + (f.height * pxPerMm).toFloat() + pad)
                 val bmp = if (art != null) clip(s, i, f, art) else null
                 if (bmp != null) canvas.drawBitmap(bmp, null, dst, bmpPaint)
+                dst.inset(pad, pad)
                 // The verse reference line beneath the clipping (MARGIN-07).
                 val ref = page.layout?.let { l -> Clipping.reference(l, f, bookName) }
                 if (ref != null) {
@@ -301,27 +303,32 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     var eraser: Triple<Float, Float, Float>? = null
     private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0x88000000.toInt() }
 
+    /**
+     * The fragment as a scrap cut from the Bible page (ClipFade): shadow, Bible paper and print
+     * inside a scissor-cut outline, faded words, cut edge. The bitmap is [ClipFade.PAD_MM] larger
+     * than the fragment on every side, for the shadow.
+     */
     private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Bitmap? {
         val key = s.note.id to i
         clips[key]?.let { return it }
         val scroll = page.surface ?: return null
-        val k = pxPerMm
-        val w = (f.width * k).toInt().coerceIn(1, 4096); val h = (f.height * k).toInt().coerceIn(1, 4096)
+        val pad = ClipFade.PAD_MM
+        val k = minOf(pxPerMm, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
+        val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val region = MmRect(f.minX, f.top, f.maxX, f.bottom)
-        c.scale(w / f.width.toFloat(), h / f.height.toFloat())
+        ClipFade.drawShadow(c, f, k, paper.color)
+        c.save()
+        c.clipPath(ClipFade.scrapPath(f, k))
+        c.translate((pad * k).toFloat(), (pad * k).toFloat())
+        c.scale(k, k)
         c.translate(-f.minX.toFloat(), -f.top.toFloat())
+        val region = MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
         val ink = page.inkFor(scroll, region)
-        // Printed straight onto the margin when the papers allow it, so the clipping reads as a
-        // stamped impression rather than a window onto the Bible (owner, 2026-12-19).
-        val direct = ClipFade.printsDirect(bibleArgb, paper.color)
-        val drawn = if (direct) object : SurfaceArt {
-            override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
-            override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) = art.drawPrinted(canvas, local, pxPerMm)
-        } else art
-        renderer.draw(c, region, k.toDouble(), TileContent(drawn, ink))
-        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb or 0xFF000000.toInt(), direct) }
+        renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
+        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb) }
+        c.restore()
+        ClipFade.drawEdge(c, f, k, bibleArgb)
         clips[key] = bmp
         return bmp
     }

@@ -1,10 +1,14 @@
 package app.gumpaper.app.study
 
-import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.LinearGradient
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import app.gumpaper.core.Id
 import app.gumpaper.core.StrokeCodec
@@ -14,120 +18,165 @@ import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 
 /**
- * The clipping fade (MARGIN-07, GATE-09): printed words the note's ink does not mark recede, and
- * every edge of the clipping wears away unevenly into the margin paper, like the trailing edge of
- * a rubber stamp or the last copies of a fading print run: broken up by grain, ragged, never a
- * smooth digital gradient or a neat window. When the Bible paper sits well on the margin paper the
- * clipping is printed straight onto the margin (no paper rectangle at all); otherwise it keeps its
- * own paper, as a scrap whose edges are worn the same way.
+ * The margin clipping's look (MARGIN-06, MARGIN-07, GATE-09; owner 2026-12-19: "the faded print
+ * effect the mockup had, and a diegetic clipping rather than a little window on the text").
+ *
+ * A clipping is a scrap cut from the Bible page with scissors and laid on the margin paper: Bible
+ * paper with slightly uneven straight cuts and a soft shadow under it. On the scrap, the words the
+ * note marks print at full strength; every other word is a faded impression, paler and broken up
+ * by grain, more so the further it is from the marks (Clipping.fadeLevels), as ink thins on the
+ * last copies of a print run. A word the scrap's edge would cut is not printed at all.
  * Drawn once into the cached clipping bitmap, so it never flashes during zoom or a glide.
  */
 object ClipFade {
-    /** How far unmarked words fade (0 = not at all, 1 = gone). */
-    private const val WORD_FADE = 0.55f
-    /** Deepest wear at the left and right edges, and at the top and bottom (which cut through ascenders, so stay shallow). */
-    private const val SIDE_MM = 2.4
-    private const val END_MM = 0.9
-    /** Length of one stretch of edge with its own wear depth. */
-    private const val STEP_MM = 0.7
+    /** Room around the scrap in its bitmap for the shadow. */
+    const val PAD_MM = 1.2
+    /** How much a faded word's ink pales towards the paper at full fade, before grain breaks it up. */
+    private const val PALE = 0.55f
+    /** How sharply the grain threshold cuts: higher is crisper flecks, lower is a softer wash. */
+    private const val GRAIN_EDGE = 3.2f
+    /** Millimetres per grain texel: flecks of about 0.1 to 0.2 mm, finer than a letter's stroke. */
+    private const val GRAIN_MM = 0.045f
 
-    /** A tile of uneven speckles: the paper showing through thinning ink. */
-    private val grain: Bitmap by lazy {
-        val n = 96
+    /**
+     * Smooth tiling value noise in the red, green and blue channels (0..255), two octaves plus a
+     * little speckle, so thresholding it gives clumped, irregular flecks like worn letterpress.
+     */
+    private val noise: Bitmap by lazy {
+        val n = 128
         val rnd = java.util.Random(23)
-        val px = IntArray(n * n) {
-            val v = rnd.nextFloat()
-            // Mostly faint, with clumps of stronger flecks, as worn stamp ink breaks up.
-            val a = when { v < 0.55f -> 0; v < 0.85f -> 70; v < 0.96f -> 150; else -> 230 }
-            (a shl 24) or 0xFFFFFF
+        fun lattice(cells: Int) = Array(cells) { FloatArray(cells) { rnd.nextFloat() } }
+        val a = lattice(16); val b = lattice(32)
+        fun sample(g: Array<FloatArray>, x: Int, y: Int): Float {
+            val cells = g.size; val fx = x * cells / n.toFloat(); val fy = y * cells / n.toFloat()
+            val x0 = fx.toInt(); val y0 = fy.toInt(); val tx = fx - x0; val ty = fy - y0
+            fun v(i: Int, j: Int) = g[j % cells][i % cells]
+            val sx = tx * tx * (3 - 2 * tx); val sy = ty * ty * (3 - 2 * ty)
+            val top = v(x0, y0) + (v(x0 + 1, y0) - v(x0, y0)) * sx
+            val bot = v(x0, y0 + 1) + (v(x0 + 1, y0 + 1) - v(x0, y0 + 1)) * sx
+            return top + (bot - top) * sy
+        }
+        val px = IntArray(n * n) { i ->
+            val x = i % n; val y = i / n
+            val v = (0.55f * sample(a, x, y) + 0.3f * sample(b, x, y) + 0.15f * rnd.nextFloat()).coerceIn(0f, 1f)
+            val g = (v * 255).toInt()
+            (0xFF shl 24) or (g shl 16) or (g shl 8) or g
         }
         Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
     }
 
-    private val wash = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val speckle = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val wear = Paint()
-    private val wearSpeckle = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val wash = Paint()
+    private val grain = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val gone = Paint()
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     /**
-     * True when the clipping can be printed straight onto [marginPaper]: the Bible's own paper is
-     * close enough in lightness that its text keeps its contrast there.
+     * The scrap's outline in fragment millimetres (origin at the fragment's top-left): four
+     * scissor cuts, each a few straight snips at very slightly different angles, never a ruler
+     * edge and never torn. Seeded by the fragment, so it is the same shape every time it is drawn.
      */
-    fun printsDirect(biblePaper: Int, marginPaper: Int): Boolean = kotlin.math.abs(lum(biblePaper) - lum(marginPaper)) < 0.3
+    fun outline(f: Clipping.Fragment): Path {
+        val rnd = java.util.Random((f.minX * 1000).toLong() * 31 + (f.top * 1000).toLong() * 17 + f.firstLine)
+        val w = f.width.toFloat(); val h = f.height.toFloat()
+        fun j(max: Float) = (rnd.nextFloat() * 2 - 1) * max
+        val p = Path()
+        // Corners sit a little off square, as hand-cut corners do.
+        val c = arrayOf(floatArrayOf(j(0.25f), j(0.2f)), floatArrayOf(w + j(0.25f), j(0.2f)), floatArrayOf(w + j(0.25f), h + j(0.2f)), floatArrayOf(j(0.25f), h + j(0.2f)))
+        p.moveTo(c[0][0], c[0][1])
+        for (k in 0 until 4) {
+            val s = c[k]; val e = c[(k + 1) % 4]
+            val len = kotlin.math.hypot(e[0] - s[0], e[1] - s[1])
+            // One snip every 5 to 12 mm, each landing slightly off the straight line.
+            var t = 0f
+            while (true) {
+                t += (5f + rnd.nextFloat() * 7f) / len.coerceAtLeast(1f)
+                if (t >= 0.97f) break
+                val x = s[0] + (e[0] - s[0]) * t; val y = s[1] + (e[1] - s[1]) * t
+                if (k % 2 == 0) p.lineTo(x, y + j(0.12f)) else p.lineTo(x + j(0.12f), y)
+            }
+            p.lineTo(e[0], e[1])
+        }
+        p.close()
+        return p
+    }
 
-    private fun lum(c: Int) = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) / 255
+    /** True when [argb] is a dark paper, which needs a deeper shadow to lift the scrap. */
+    private fun dark(argb: Int) = (0.299 * ((argb shr 16) and 255) + 0.587 * ((argb shr 8) and 255) + 0.114 * (argb and 255)) < 110
 
-    private fun grainShader() = BitmapShader(grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
-        // About 12 flecks per millimetre whatever the zoom.
-        setLocalMatrix(android.graphics.Matrix().apply { setScale(1f / 12f, 1f / 12f) })
+    /**
+     * Draws the scrap's shadow and cut edge on [c], which is in bitmap pixels with the fragment's
+     * top-left at ([PAD_MM], [PAD_MM]) times [k]. Call [clipToScrap] before drawing its content.
+     */
+    fun drawShadow(c: Canvas, f: Clipping.Fragment, k: Float, marginPaper: Int) {
+        val path = scrapPath(f, k)
+        val m = Matrix().apply { setTranslate(0.12f * k, 0.3f * k) }
+        val s = Path(path).apply { transform(m) }
+        shadow.color = if (dark(marginPaper)) 0x8C000000.toInt() else 0x3D3A2A18
+        shadow.maskFilter = BlurMaskFilter((0.45f * k).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+        c.drawPath(s, shadow)
+    }
+
+    /** The scrap outline in bitmap pixels. */
+    fun scrapPath(f: Clipping.Fragment, k: Float): Path = outline(f).apply {
+        transform(Matrix().apply { setScale(k, k); postTranslate(PAD_MM.toFloat() * k, PAD_MM.toFloat() * k) })
+    }
+
+    /** A fine cut edge: the paper's fibres catch the light along the scissor line. */
+    fun drawEdge(c: Canvas, f: Clipping.Fragment, k: Float, biblePaper: Int) {
+        edge.strokeWidth = (0.08f * k).coerceAtLeast(1f)
+        edge.color = if (dark(biblePaper)) 0x33FFFFFF else 0x24000000
+        c.drawPath(scrapPath(f, k), edge)
     }
 
     /**
-     * Fades [f]'s unmarked words on [c], which is set up in scroll millimetres. [ink] is all ink
-     * in the fragment; only the portions of [marks] count as the note's own. [paper] is the Bible
-     * paper; [direct] says the bitmap has no paper (see [printsDirect]), so fading takes ink away.
+     * Fades [f]'s words on [c], which is set up in scroll millimetres and already holds the
+     * printed text and ink on Bible paper. [ink] is all ink in the fragment; only the portions of
+     * [marks] count as the note's own. [paper] is the Bible paper, which faded ink thins into.
      */
-    fun apply(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, ink: List<Pair<InkPortion, BrushStyle>>, marks: Set<Id>, paper: Int, direct: Boolean = false) {
+    fun apply(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, ink: List<Pair<InkPortion, BrushStyle>>, marks: Set<Id>, paper: Int) {
         val strokes = ink.filter { it.first.mark in marks }.map { (p, _) ->
             val pts = StrokeCodec.decode(p.points)
             DoubleArray(pts.size * 2) { i -> if (i % 2 == 0) p.origin.x + pts.xs[i / 2] else p.origin.y + pts.ys[i / 2] }
         }
-        val marked = Clipping.emphasis(layout, f, strokes)
-        val out = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
-        speckle.shader = grainShader()
-        if (direct) {
-            wash.color = 0xFF000000.toInt(); wash.alpha = (WORD_FADE * 255).toInt(); wash.xfermode = out
-            speckle.colorFilter = null; speckle.xfermode = out
-        } else {
-            wash.color = paper; wash.alpha = (WORD_FADE * 255).toInt(); wash.xfermode = null
-            speckle.xfermode = null
-            speckle.colorFilter = android.graphics.PorterDuffColorFilter(paper, android.graphics.PorterDuff.Mode.SRC_IN)
+        val levels = Clipping.fadeLevels(layout, f, Clipping.emphasis(layout, f, strokes))
+        val opaque = paper or 0xFF000000.toInt()
+        gone.color = opaque
+        grain.shader = BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+            setLocalMatrix(Matrix().apply { setScale(GRAIN_MM, GRAIN_MM) })
         }
         for (li in f.firstLine..f.lastLine) {
             val ln = layout.lines[li]
             for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
+                val t = levels[ri]?.toFloat() ?: continue
+                if (t <= 0f) continue
                 val r = layout.runs[ri]
-                if (r.charLength <= 0 || ri in marked || r.x > f.maxX || r.x + r.width < f.minX) continue
-                val x0 = (r.x - 0.25).toFloat(); val x1 = (r.x + r.width + 0.25).toFloat()
-                c.drawRect(x0, ln.top.toFloat(), x1, ln.bottom.toFloat(), wash)
-                c.drawRect(x0, ln.top.toFloat(), x1, ln.bottom.toFloat(), speckle)
+                val x0 = (r.x - 0.2).toFloat(); val x1 = (r.x + r.width + 0.2).toFloat()
+                val y0 = ln.top.toFloat(); val y1 = ln.bottom.toFloat()
+                if (t >= 1f) { c.drawRect(x0, y0, x1, y1, gone); continue }
+                // Pale the ink towards the paper...
+                wash.color = opaque; wash.alpha = (PALE * t * 255).toInt()
+                c.drawRect(x0, y0, x1, y1, wash)
+                // ...then let the paper show through in clumps of flecks where the ink gave out.
+                grain.colorFilter = grainFilter(t, opaque)
+                c.drawRect(x0, y0, x1, y1, grain)
             }
         }
-        wearEdges(c, f)
     }
 
     /**
-     * Wears all four edges away into the margin: each short stretch of edge gets its own depth, so
-     * the boundary wanders like a stamp pressed unevenly, and a band of grain breaks it up further.
+     * Maps noise to paper colour whose alpha is high where the noise is below the fade level, so
+     * more of the word is lost the more it fades: alpha = GRAIN_EDGE * (t' - noise), clamped,
+     * where t' grows from 0 at no fade to about 0.75 at full fade.
      */
-    private fun wearEdges(c: Canvas, f: Clipping.Fragment) {
-        val out = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
-        wear.xfermode = out
-        wearSpeckle.shader = grainShader(); wearSpeckle.xfermode = out
-        val l = f.minX.toFloat(); val r = f.maxX.toFloat(); val t = f.top.toFloat(); val b = f.bottom.toFloat()
-        val rnd = java.util.Random((f.minX * 1000).toLong() * 31 + (f.top * 1000).toLong())
-        val gone = 0xFF000000.toInt(); val kept = 0x00000000
-        fun depth(max: Double) = (max * (0.35 + 0.65 * rnd.nextDouble())).toFloat()
-        val step = STEP_MM.toFloat()
-        // Left and right.
-        var y = t
-        while (y < b) {
-            val y1 = minOf(b, y + step)
-            val dl = depth(SIDE_MM); val dr = depth(SIDE_MM)
-            wear.shader = LinearGradient(l, 0f, l + dl, 0f, gone, kept, Shader.TileMode.CLAMP); c.drawRect(l, y, l + dl, y1, wear)
-            wear.shader = LinearGradient(r - dr, 0f, r, 0f, kept, gone, Shader.TileMode.CLAMP); c.drawRect(r - dr, y, r, y1, wear)
-            c.drawRect(l, y, l + dl * 1.5f, y1, wearSpeckle); c.drawRect(r - dr * 1.5f, y, r, y1, wearSpeckle)
-            y = y1
-        }
-        // Top and bottom: shallow, so ascenders and descenders only thin, never vanish.
-        var x = l
-        while (x < r) {
-            val x1 = minOf(r, x + step)
-            val dt = depth(END_MM); val db = depth(END_MM)
-            wear.shader = LinearGradient(0f, t, 0f, t + dt, gone, kept, Shader.TileMode.CLAMP); c.drawRect(x, t, x1, t + dt, wear)
-            wear.shader = LinearGradient(0f, b - db, 0f, b, kept, gone, Shader.TileMode.CLAMP); c.drawRect(x, b - db, x1, b, wear)
-            c.drawRect(x, t, x1, t + dt * 1.6f, wearSpeckle); c.drawRect(x, b - db * 1.6f, x1, b, wearSpeckle)
-            x = x1
-        }
+    private fun grainFilter(t: Float, paper: Int): ColorMatrixColorFilter {
+        val r = ((paper shr 16) and 255).toFloat(); val g = ((paper shr 8) and 255).toFloat(); val b = (paper and 255).toFloat()
+        val level = 0.12f + 0.62f * t
+        return ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+            0f, 0f, 0f, 0f, r,
+            0f, 0f, 0f, 0f, g,
+            0f, 0f, 0f, 0f, b,
+            -GRAIN_EDGE, 0f, 0f, 0f, GRAIN_EDGE * level * 255f,
+        )))
     }
 }
