@@ -407,8 +407,8 @@ class WorkshopView(
         private fun drawStrip(canvas: Canvas) {
             val top = quickTop()
             slotRects.clear(); slotRects += QuickStrip.draw(canvas, contents.quickSlots, styleOf, top, STRIP_MM, stripBand, stripEdge)
-            // The tool in hand for writing on the bag is ringed (owner, 2026-12-19).
-            slotRects.firstOrNull { it.second.stationery.id == heldTool()?.stationery?.id }?.let { (r, _) ->
+            // While decorating, the tool in hand is ringed (owner, 2026-12-19).
+            if (decorating) slotRects.firstOrNull { it.second.stationery.id == heldTool()?.stationery?.id }?.let { (r, _) ->
                 heldRing.color = Ui.ACCENT; canvas.drawRoundRect(RectF(r.left - 0.8f, r.top - 0.8f, r.right + 0.8f, r.bottom + 0.8f), 4.5f, 4.5f, heldRing)
             }
             val sy = QuickStrip.top(top, STRIP_MM)
