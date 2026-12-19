@@ -112,6 +112,7 @@ class StudyView(
         this.layout = layout
         scroller.forceFinished(true)
         pxPerMm = zoom
+        autoZoom = false
         oy = yMm
         // A new page starts with its text column centred in the part of the panel clear of the
         // satchel and cluster (CTRL-01, CTRL-02), once the zoom is known.
@@ -124,10 +125,16 @@ class StudyView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         fitIfNeeded()
+        // The divider moved or the margin opened: the page pans (never rescales, MARGIN-03) so
+        // its text rests clear of the satchel and cluster again.
+        val l = layout
+        if (l != null && oldw > 0 && w != oldw && pxPerMm > 0f && !fits(l)) ox = restOx(l)
         clamp()
     }
 
     private var startPending = false
+    /** The zoom is still the starting fit (not restored or pinched), so it may follow the chrome. */
+    private var autoZoom = false
 
     /** The text column of the first screenful, in page millimetres. */
     private fun textSpan(l: FrozenLayout): Pair<Double, Double> {
@@ -154,18 +161,40 @@ class StudyView(
 
     private fun fitIfNeeded() {
         val l = layout ?: return
-        if (pxPerMm <= 0f) pxPerMm = fitZoom
+        if (pxPerMm <= 0f) { pxPerMm = fitZoom; autoZoom = true }
         if (startPending) {
             startPending = false
-            val (a, b) = textSpan(l)
-            ox = (a + b) / 2 - (chromeLeftPx + (width - chromeLeftPx - chromeRightPx) / 2f) / pxPerMm
+            ox = restOx(l)
+            atTop = oy <= 0.0
+            if (atTop) oy = restOy(l)
         }
         if (fits(l)) ox = centredOx(l)
         clamp()
     }
 
+    /**
+     * Where the page rests sideways, so no text sits under the satchel or cluster: the text
+     * column centred in the part of the panel clear of them when it fits there; otherwise its
+     * line starts just clear of them (reading starts at the line start; the rest pans into view).
+     */
+    private fun restOx(l: FrozenLayout): Double {
+        val (a, b) = textSpan(l)
+        val k = pxPerMm
+        val clear = (width - chromeLeftPx - chromeRightPx) / k
+        return if (b - a + 2 * START_GAP_MM <= clear) (a + b) / 2 - (chromeLeftPx / k + clear / 2)
+        else a - START_GAP_MM - chromeLeftPx / k
+    }
+
+    /** At the top of a page, the first line rests below the reference pills. */
+    private fun restOy(l: FrozenLayout): Double {
+        val first = l.lines.firstOrNull()?.top ?: return 0.0
+        return minOf(0.0, first - chromeTopPx / pxPerMm - 1.0)
+    }
+
+    /** The page is still at its starting top position (not scrolled or jumped). */
+    private var atTop = false
+
     /** The whole page width shows clear of the satchel and cluster, so it is centred and never pans. */
-    /** Centred in the part of the panel clear of the satchel and cluster. */
     private fun centredOx(l: FrozenLayout): Double = -(chromeLeftPx / pxPerMm + ((width - chromeLeftPx - chromeRightPx) / pxPerMm - l.widthMm) / 2.0)
 
     private fun fits(l: FrozenLayout) = l.widthMm * pxPerMm <= width - chromeLeftPx - chromeRightPx + 0.5f
@@ -173,6 +202,7 @@ class StudyView(
     // ---- Camera ----
 
     fun panBy(dxPx: Float, dyPx: Float) {
+        if (dyPx != 0f) atTop = false
         ox -= dxPx / pxPerMm; oy -= dyPx / pxPerMm
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
@@ -182,6 +212,7 @@ class StudyView(
         val minZoom = pageFitZoom * 0.6f
         val maxZoom = TileGrid.pxPerMm(TileGrid.MAX_LEVEL).toFloat()
         val next = (pxPerMm * factor).coerceIn(minZoom, max(minZoom, maxZoom))
+        autoZoom = false
         val mx = ox + fx / pxPerMm; val my = oy + fy / pxPerMm
         pxPerMm = next
         ox = mx - fx / pxPerMm; oy = my - fy / pxPerMm
@@ -194,11 +225,13 @@ class StudyView(
 
     fun jumpTo(yMm: Double) {
         scroller.forceFinished(true)
+        atTop = false
         oy = yMm
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
     fun fling(vx: Float, vy: Float) {
+        if (vy != 0f) atTop = false
         val l = layout ?: return
         val s = pxPerMm
         val maxX = ((l.widthMm * s) - width + chromeRightPx).toInt().coerceAtLeast(0)
@@ -216,9 +249,26 @@ class StudyView(
      * wider than the panel can always be panned clear of them (CTRL-01, CTRL-02).
      */
     var chromeLeftPx = 0f
-        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
+        set(v) { if (field != v) { val first = field == 0f && chromeRightPx == 0f; field = v; chromeChanged(first) } }
     var chromeRightPx = 0f
-        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
+        set(v) { if (field != v) { val first = field == 0f && chromeLeftPx == 0f; field = v; chromeChanged(first) } }
+    /** Screen pixels from the top covered by the reference pills. */
+    var chromeTopPx = 0f
+        set(v) { if (field != v) { field = v; chromeChanged(false) } }
+
+    /** The satchel is measured after the page's first layout, so the page rests again once it is known. */
+    private fun chromeChanged(first: Boolean) {
+        if (width <= 0) return
+        val l = layout
+        if (l != null && pxPerMm > 0f) {
+            // Only the first measurement refits a starting zoom; later the zoom never changes by itself.
+            if (autoZoom && first) pxPerMm = fitZoom
+            autoZoom = false
+            ox = restOx(l)
+            if (atTop) oy = restOy(l)
+        }
+        clamp(); invalidate(); onCameraChanged?.invoke()
+    }
 
     private fun clamp() {
         val l = layout ?: return
@@ -455,7 +505,7 @@ class StudyView(
     // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
     private val underText = Paint().apply { blendMode = android.graphics.BlendMode.MULTIPLY }
 
-    class WetTint(val style: BrushStyle) { val xy = ArrayList<Float>() }
+    class WetTint(val style: BrushStyle) { val xy = ArrayList<Float>(); val pressure = ArrayList<Float>() }
     var wetTint: WetTint? = null
         private set
     private val wetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -463,35 +513,48 @@ class StudyView(
 
     fun startWetTint(style: BrushStyle) { wetTint = WetTint(style) }
 
-    /** Adds a pen position in view pixels. */
-    fun addWetTint(xPx: Float, yPx: Float) {
+    /** Adds a pen position in view pixels, with the pen's pressure (wax grain follows it, F15). */
+    fun addWetTint(xPx: Float, yPx: Float, pressure: Float = 0.6f) {
         val w = wetTint ?: return
         w.xy += (ox + xPx / pxPerMm).toFloat(); w.xy += (oy + yPx / pxPerMm).toFloat()
+        w.pressure += pressure.coerceIn(0f, 1f)
         invalidate()
     }
 
     /** Ends the wet tint; with [handOff] the fresh dry ink drawn this frame takes its place. */
     fun endWetTint(@Suppress("UNUSED_PARAMETER") handOff: Boolean = false) { if (wetTint != null) { wetTint = null; invalidate() } }
 
+    private val wetGrain = app.gumpaper.ink.GrainRenderer()
+    private val wetCap = Paint()
+
     private fun drawWetTint(canvas: Canvas) {
         val w = wetTint ?: return
         if (w.xy.size < 2) return
         val st = w.style
-        // One path stroked once never darkens itself; wax shows at its cap (TOOL-04, W2).
-        val alpha = if (st.tool == app.gumpaper.core.model.ToolType.WAX) st.saturationCap else 1f
-        wetPaint.color = app.gumpaper.ink.Brushes.argb(st)
-        wetPaint.alpha = (wetPaint.alpha * alpha).toInt().coerceIn(0, 255)
-        wetPaint.strokeWidth = st.sizeMm
-        wetPaint.strokeCap = if (st.nib == app.gumpaper.core.model.Nib.RECTANGLE) Paint.Cap.SQUARE else Paint.Cap.ROUND
-        wetPath.reset(); wetPath.moveTo(w.xy[0], w.xy[1])
-        var i = 2
-        while (i + 1 < w.xy.size) { wetPath.lineTo(w.xy[i], w.xy[i + 1]); i += 2 }
-        if (w.xy.size == 2) wetPath.lineTo(w.xy[0] + 0.01f, w.xy[1])
         canvas.save()
         canvas.scale(pxPerMm, pxPerMm)
         canvas.translate(-ox.toFloat(), -oy.toFloat())
         canvas.saveLayer(null, underText)
-        canvas.drawPath(wetPath, wetPaint)
+        if (st.tool == app.gumpaper.core.model.ToolType.WAX) {
+            // Wet wax is drawn exactly as it will dry: the same grain passes, fixed to the paper,
+            // composited once at the cap (F15: it used to be a smooth bar until it dried).
+            val n = w.xy.size / 2
+            val pts = app.gumpaper.core.StrokePoints(FloatArray(n) { w.xy[2 * it] }, FloatArray(n) { w.xy[2 * it + 1] }, FloatArray(n) { w.pressure.getOrElse(it) { 0.6f } }, null)
+            wetCap.alpha = (255 * st.saturationCap).toInt().coerceIn(0, 255)
+            canvas.saveLayer(null, wetCap)
+            wetGrain.drawWax(canvas, st, pts, 0f, 0f)
+            canvas.restore()
+        } else {
+            // One path stroked once never darkens itself (TOOL-04).
+            wetPaint.color = app.gumpaper.ink.Brushes.argb(st)
+            wetPaint.strokeWidth = st.sizeMm
+            wetPaint.strokeCap = if (st.nib == app.gumpaper.core.model.Nib.RECTANGLE) Paint.Cap.SQUARE else Paint.Cap.ROUND
+            wetPath.reset(); wetPath.moveTo(w.xy[0], w.xy[1])
+            var i = 2
+            while (i + 1 < w.xy.size) { wetPath.lineTo(w.xy[i], w.xy[i + 1]); i += 2 }
+            if (w.xy.size == 2) wetPath.lineTo(w.xy[0] + 0.01f, w.xy[1])
+            canvas.drawPath(wetPath, wetPaint)
+        }
         canvas.restore()
         canvas.restore()
     }

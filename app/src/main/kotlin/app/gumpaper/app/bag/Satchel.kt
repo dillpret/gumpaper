@@ -139,7 +139,9 @@ class SatchelView(
  * effect (BAG-08); the stitched tag opens the bag workshop (BAG-15).
  */
 /** A bound book as it shows in the bag: its cover and page edges (CREATE-08); [open] is the one in study. */
-class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean)
+/** A Bible as the bag shows it; [label] is the name written on its cover (BAG-17), empty if none. */
+class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean,
+    val label: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.decode(null))
 
 class OpenBagView(
     context: Context,

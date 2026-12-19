@@ -93,6 +93,8 @@ class BibleDeleteTest {
         val gone = BibleShelf.bind(s, bag, source, BibleBinding(), HalfEm, 3, Id::new)
         val style = s.internStyle(BrushStyle(ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
         annotate(s, keep, style); annotate(s, gone, style)
+        // BAG-17: names written on the covers.
+        s.setLabel(bag, keep.id, byteArrayOf(1)); s.setLabel(bag, gone.id, byteArrayOf(2))
         assertEquals(2L, count(s, "SELECT COUNT(*) FROM annotation"))
         assertEquals(4L, count(s, "SELECT COUNT(*) FROM mark"))
 
@@ -114,6 +116,7 @@ class BibleDeleteTest {
         assertEquals(count(s, "SELECT COUNT(*) FROM ink_portion"), count(s, "SELECT COUNT(*) FROM ink_portion_box"))
         assertEquals(1L, count(s, "SELECT COUNT(*) FROM history WHERE workspace_id = ?", keep.id.toBytes()))
         assertEquals(listOf(keep), BibleShelf.bibles(s, bag))
+        assertEquals(setOf(keep.id), s.labels(bag).keys, "the cover name goes with its Bible")
     }
 
     /** SAFE-09, MARGIN-14: a deleted note waits in the wastebasket, comes back linked, or goes for good. */

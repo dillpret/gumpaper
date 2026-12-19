@@ -17,3 +17,19 @@ dependencies {
 tasks.test {
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
+
+// The heavy dataset benchmark (PERF-11, ENG-11): `./gradlew :store:bench`. Kept out of `test`
+// because it writes a full-size Bible with 3,000 notes first.
+tasks.test { exclude("**/bench/**") }
+val bench by tasks.registering(Test::class) {
+    description = "Times the study data paths on the PERF-11 Bible data."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter { includeTestsMatching("app.gumpaper.store.bench.*") }
+    systemProperty("gumpaper.bench", "true")
+    systemProperty("gumpaper.benchOut", layout.buildDirectory.dir("bench").get().asFile.path)
+    maxHeapSize = "2g"
+    outputs.upToDateWhen { false }
+    testLogging { events("failed", "standard_out"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }
+}
