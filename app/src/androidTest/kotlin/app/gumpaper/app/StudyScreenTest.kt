@@ -337,7 +337,8 @@ class StudyScreenTest {
             assertTrue("its marks are linked again", on(s) { _ -> doc.marksOf(note).isNotEmpty() })
             repeat(2) { on(s) { _ -> doc.undo() } }
             waitFor("same state as before") { on(s) { _ -> m.sections.size == 1 } }
-            repeat(5) { on(s) { _ -> doc.undo() } }
+            // One more step than the section's writing: the margin highlighter stroke (03h2).
+            repeat(6) { on(s) { _ -> doc.undo() } }
             assertTrue("undoing the first mark removes the note", on(s) { _ -> study.notes.focused == null })
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
 
