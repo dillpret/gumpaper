@@ -93,7 +93,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         set(v) { field = v; invalidate() }
     var paperArgb: Int
         get() = paper.color
-        set(v) { paper.color = v; invalidate() }
+        set(v) { if (paper.color != v) dropClips(); paper.color = v; invalidate() }
     private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
 
@@ -313,8 +313,15 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         c.scale(w / f.width.toFloat(), h / f.height.toFloat())
         c.translate(-f.minX.toFloat(), -f.top.toFloat())
         val ink = page.inkFor(scroll, region)
-        renderer.draw(c, region, k.toDouble(), TileContent(art, ink))
-        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb or 0xFF000000.toInt()) }
+        // Printed straight onto the margin when the papers allow it, so the clipping reads as a
+        // stamped impression rather than a window onto the Bible (owner, 2026-12-19).
+        val direct = ClipFade.printsDirect(bibleArgb, paper.color)
+        val drawn = if (direct) object : SurfaceArt {
+            override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
+            override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) = art.drawPrinted(canvas, local, pxPerMm)
+        } else art
+        renderer.draw(c, region, k.toDouble(), TileContent(drawn, ink))
+        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id), bibleArgb or 0xFF000000.toInt(), direct) }
         clips[key] = bmp
         return bmp
     }
