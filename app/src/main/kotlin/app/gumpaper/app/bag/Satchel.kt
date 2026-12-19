@@ -136,7 +136,7 @@ class SatchelView(
  * The open bag in study (BAG-01): pulled in over the page from the satchel's edge, showing the
  * divider it was last left on with large quick slots along its top or bottom edge. Picking only
  * (BAG-13): a drawing tool closes the bag (BAG-07); tapping outside closes it with no other
- * effect (BAG-08); the stitched tag opens the bag workshop (BAG-15).
+ * effect (BAG-08). The study screen puts an "Edit bag" control and the settings cog over it (BAG-15).
  */
 /** A bound book as it shows in the bag: its cover and page edges (CREATE-08); [open] is the one in study. */
 /** A Bible as the bag shows it; [label] is the name written on its cover (BAG-17), empty if none. */
@@ -164,13 +164,10 @@ class OpenBagView(
     private val scrim = Paint().apply { color = 0x66000000 }
     private val slotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5C3D25.toInt() }
     private val slotEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x88F3E3C8.toInt(); strokeWidth = 1.2f; pathEffect = DashPathEffect(floatArrayOf(3f, 2.5f), 0f) }
-    private val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC9A27A.toInt() }
-    private val tagText = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF4A3220.toInt(); textSize = 32f; textAlign = Paint.Align.CENTER }
     private val r = RectF()
     private var k = 1f; private var fx = 0f; private var fy = 0f
     private var slide = 0f
     private val slotRects = ArrayList<Pair<RectF, BagContents.Item>>()
-    private val tagRect = RectF()
 
     /** Height of the quick-slot strip under the face, in face millimetres. */
     private val stripMm = 40f
@@ -203,11 +200,6 @@ class OpenBagView(
         face.draw(canvas, c, divider, open = openContainer)
         bookRects.clear()
         if (divider?.let { c.divider(it) }?.icon == "book") drawBooks(canvas)
-        // The stitched leather tag that opens the workshop (BAG-15), sewn to the face's corner.
-        val tx = BagFace.FACE_W.toFloat() - 24f; val ty = BagFace.FACE_H.toFloat() - 20f
-        r.set(tx, ty, tx + 18f, ty + 13f); canvas.drawRoundRect(r, 2f, 2f, tag); canvas.drawRoundRect(r, 2f, 2f, slotEdge)
-        drawSpool(canvas, tx + 9f, ty + 6.5f)
-        tagRect.set(fx + tx * k, fy + ty * k, fx + (tx + 18f) * k, fy + (ty + 13f) * k)
         // Quick slots along the owner's chosen edge (BAG-06): as many as are filled, fewer = bigger.
         slotRects.clear()
         for ((sr, it) in QuickStrip.draw(canvas, c.quickSlots, styleOf, quickTop, stripMm, slotPaint, slotEdge))
@@ -226,13 +218,19 @@ class OpenBagView(
         }
     }
 
-    private fun setOpen(id: Id?) { if (openContainer != id) { openContainer = id; onContainer(id) }; invalidate() }
+    private fun setOpen(id: Id?) {
+        val was = openContainer
+        if (was != id) {
+            openContainer = id; onContainer(id)
+            if (id != null) face.animate(this, id, true) else if (was != null) face.animate(this, was, false)
+        }
+        invalidate()
+    }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
         layoutFace()
         slotRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onPick(it.second); return true }
-        if (tagRect.contains(e.x, e.y)) { onWorkshop(); return true }
         bookRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onBible(it.second); return true }
         val mx = (e.x - fx) / k; val my = (e.y - fy) / k
         val c = contents()
@@ -283,18 +281,4 @@ object QuickStrip {
         }
         return out
     }
-}
-
-/**
- * A cotton reel with a needle through its thread, in millimetres around ([cx], [cy]): the
- * workshop tag's picture, instead of the word (UX-13).
- */
-private fun drawSpool(canvas: android.graphics.Canvas, cx: Float, cy: Float) {
-    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    p.color = 0xFFD9B98A.toInt()
-    canvas.drawRoundRect(cx - 4f, cy - 4.2f, cx + 4f, cy - 3f, 0.6f, 0.6f, p); canvas.drawRoundRect(cx - 4f, cy + 3f, cx + 4f, cy + 4.2f, 0.6f, 0.6f, p)
-    p.color = 0xFFC75B6B.toInt(); canvas.drawRoundRect(cx - 3.2f, cy - 3f, cx + 3.2f, cy + 3f, 0.8f, 0.8f, p)
-    p.color = 0x33FFFFFF; for (i in 0 until 4) canvas.drawRect(cx - 3.2f, cy - 2.4f + i * 1.5f, cx + 3.2f, cy - 2.1f + i * 1.5f, p)
-    p.color = 0xFFE8E8EC.toInt(); p.strokeWidth = 0.45f; p.strokeCap = android.graphics.Paint.Cap.ROUND
-    canvas.drawLine(cx - 5.5f, cy + 4.5f, cx + 5.5f, cy - 4.5f, p)
 }

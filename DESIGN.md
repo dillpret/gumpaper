@@ -22,6 +22,9 @@ exist as tool **body looks** in the workshop, never as the base UI:
   cards (#FBF6EA, #FFFDF6) over a kraft desk (#E9DCC4). Shadows are warm brown, not grey.
 - **Dark chrome:** Catppuccin Mocha. It must look right beside night papers (#232838 and other
   dark blues and greys) with light inks; every dark-mode screenshot set includes one.
+- **Workshops follow the theme (owner, 2026-12-19):** the worktable, the stationery bench and
+  their cards and buttons use the chrome palette (kraft and cream in light, Mocha with a dark
+  walnut table in dark). The scratch sheet, bound paper, stationery and ink never change.
 - **Shapes:** soft rounded squares (16 dp) for buttons, stitched dashed edges on fabric and
   leather, gentle drop shadows. Avoid capsules with hard outlines and flat grey panels.
 - **Lighting:** from the upper left on every drawn object.

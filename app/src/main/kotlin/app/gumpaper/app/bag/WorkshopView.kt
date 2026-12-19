@@ -60,11 +60,16 @@ class WorkshopView(
 
     /** The pouch or pen roll lying open in place on this divider (BAG-16), if any. */
     var openContainer: Id? = null
-        set(v) { field = v; table.invalidate() }
+        set(v) {
+            val was = field; field = v
+            if (v != was) { if (v != null) table.face.animate(table, v, true) else if (was != null) table.face.animate(table, was, false) }
+            table.invalidate()
+        }
 
     private val table = TableView()
     private lateinit var satchelPill: android.view.View
     private lateinit var settingsPill: android.view.View
+    private lateinit var makePill: View
 
     /** The tap on the quick-slot strip: moves it to the open bag's other edge (BAG-06). */
     fun moveQuickStrip() = table.moveQuickStrip()
@@ -80,25 +85,16 @@ class WorkshopView(
             orientation = LinearLayout.HORIZONTAL
             addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
             addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
-            // UX-13: each "make" control shows the thing itself with a plus. A short caption says what
-            // the row is for (critique 2026-12-19: the plus badges alone were read as "add to page").
-            addView(android.widget.TextView(context).apply {
-                text = "Make new"; textSize = 14f; typeface = Ui.font(context); setTextColor(Ui.palette.ink)
-                gravity = Gravity.CENTER_VERTICAL
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply { rightMargin = gap })
-            for ((label, tool) in listOf("New pen" to ToolType.PEN, "New pencil" to ToolType.PENCIL, "New highlighter" to ToolType.HIGHLIGHTER, "New wax" to ToolType.WAX))
-                addView(makePill(MakeIcon.Tool(tool), label) { makeTool(tool) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-            addView(makePill(MakeIcon.Pouch, "New pouch") { makeContainer(ContainerKind.POUCH) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-            addView(makePill(MakeIcon.PenRoll, "New pen roll") { makeContainer(ContainerKind.PEN_ROLL) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            // One "Make new" button opens a card of everything that can be made, grouped (owner,
+            // 2026-12-19: a row of make buttons won't scale as stationery types are added).
+            makePill = Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MAKE, "Make new") { openMakeCard() }
+            addView(makePill)
         }
-        val makeScroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(make) }
-        makeScroll.elevation = Ui.dp(context, 4f)
-        addView(makeScroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
-        // Book creation is reached from the same worktable (BAG-15, WU-17).
-        addView(makePill(MakeIcon.Bible, "New Bible") { onNewBible() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
+        make.elevation = Ui.dp(context, 4f)
+        addView(make, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
         // BAG-17: the satchel itself: material and colour.
         satchelPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SATCHEL, "Satchel look") { openSatchelPicker() }
-        addView(satchelPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 + Ui.dp(context, 84f).toInt() })
+        addView(satchelPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
         settingsPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
@@ -117,7 +113,8 @@ class WorkshopView(
         settings = app.gumpaper.app.SettingsCard.show(settingsPill, app.gumpaper.app.SettingsCard(context, Ui.themeChoice(context), leftHanded,
             onTheme = { settings?.dismiss(); onThemeChoice(it) },
             onHand = { settings?.dismiss(); onHandChoice(it) },
-            onCrashLogs = { settings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) }))
+            onCrashLogs = { settings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) },
+            onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }))
     }
 
     /** A finger drag across the worktable between two face points (millimetres), for checks. */
@@ -156,7 +153,7 @@ class WorkshopView(
         satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook) { openLabelPad(workshop.bag, satchelLook().argb) }
     }
 
-    fun release() { workshop.removeListener(listener); settings?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
+    fun release() { workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
     /** The open label writing pad (TOOL-05, BAG-02, BAG-17), if any. */
     var labelPad: LabelPad? = null
@@ -222,14 +219,27 @@ class WorkshopView(
 
     fun closeBench() { bench?.let { removeView(it) }; bench = null; table.invalidate() }
 
-    /** A control showing [what] with a plus badge; [label] is for TalkBack and long-press (UX-13). */
-    private fun makePill(what: MakeIcon.What, label: String, onClick: () -> Unit) = Ui.pill(context, "", onClick).apply {
-        val h = Ui.dp(context, 30f).toInt()
-        val w = if (what is MakeIcon.Tool || what is MakeIcon.PenRoll) Ui.dp(context, 64f).toInt() else h
-        setCompoundDrawablesRelativeWithIntrinsicBounds(MakeIcon(what, w, h), null, null, null)
-        val pad = Ui.dp(context, 9f).toInt(); setPadding(pad * 2, pad, pad * 2, pad)
-        minHeight = Ui.dp(context, 48f).toInt()
-        contentDescription = label; tooltipText = label
+    /** The open "Make new" card, if any. */
+    internal var makeCard: android.widget.PopupWindow? = null
+        private set
+
+    fun openMakeCard() {
+        makeCard?.dismiss()
+        val groups = listOf(
+            MakeCard.Group("Writing tools", listOf(
+                MakeCard.Entry(MakeIcon.Tool(ToolType.PEN), "Pen") { makeTool(ToolType.PEN) },
+                MakeCard.Entry(MakeIcon.Tool(ToolType.PENCIL), "Pencil") { makeTool(ToolType.PENCIL) },
+                MakeCard.Entry(MakeIcon.Tool(ToolType.HIGHLIGHTER), "Highlighter") { makeTool(ToolType.HIGHLIGHTER) },
+                MakeCard.Entry(MakeIcon.Tool(ToolType.WAX), "Wax pencil") { makeTool(ToolType.WAX) },
+            )),
+            MakeCard.Group("Holders", listOf(
+                MakeCard.Entry(MakeIcon.Pouch, "Pouch") { makeContainer(ContainerKind.POUCH) },
+                MakeCard.Entry(MakeIcon.PenRoll, "Pen roll") { makeContainer(ContainerKind.PEN_ROLL) },
+            )),
+            // Book creation is reached from the same worktable (BAG-15, WU-17).
+            MakeCard.Group("Books", listOf(MakeCard.Entry(MakeIcon.Bible, "Bible") { onNewBible() })),
+        )
+        makeCard = MakeCard.show(makePill, MakeCard(context, groups) { makeCard?.dismiss() })
     }
 
     /** Redraws the Bibles on the book divider after one is deleted or restored. */
@@ -273,9 +283,9 @@ class WorkshopView(
 
     /** The worktable, the open bag's current divider face, its tabs, the tools, the wastebasket. */
     private inner class TableView : View(context) {
-        private val wood = Paint().apply { color = 0xFFB89A74.toInt() }
+        private val wood = Paint().apply { color = Ui.palette.table }
         private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val face = BagFace(styleOf)
+        val face = BagFace(styleOf)
         private var k = 1f; private var fx = 0f; private var fy = 0f
         private var bin = RectF()
         private var dragging: Id? = null
@@ -469,8 +479,9 @@ class WorkshopView(
                 return
             }
             if (holder != null) {
-                val left = (mx - dragDx).toDouble(); val top = (my - dragDy).toDouble()
-                workshop.move(id, holder.place.copy(xMm = left.coerceIn(0.0, FACE_W - 20), yMm = top.coerceIn(0.0, FACE_H - 30)))
+                val left = mx - dragDx; val top = my - dragDy
+                val (px, py) = if (id == openContainer) face.placeForOpenAt(contents, holder, left, top) else left.toDouble() to top.toDouble()
+                workshop.move(id, holder.place.copy(xMm = px.coerceIn(0.0, FACE_W - 20), yMm = py.coerceIn(0.0, FACE_H - 30)))
                 return
             }
             val item = contents.item(id) ?: return

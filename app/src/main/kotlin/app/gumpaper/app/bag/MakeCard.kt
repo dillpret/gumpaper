@@ -1,0 +1,70 @@
+package app.gumpaper.app.bag
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.GridLayout
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.TextView
+import app.gumpaper.app.Ui
+
+/**
+ * The workshop's "Make new" card (owner, 2026-12-19: a row of make buttons along the bottom
+ * won't scale as stationery types are added). One button opens this card; things are grouped
+ * under short headings (writing tools, holders, books), each shown as itself with its name
+ * underneath, so a new type is one more cell in its group rather than one more button on the table.
+ */
+class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> Unit) : LinearLayout(context) {
+    class Entry(val what: MakeIcon.What, val name: String, val make: () -> Unit)
+    class Group(val heading: String, val entries: List<Entry>)
+
+    init {
+        orientation = VERTICAL
+        val pad = Ui.dp(context, 18f).toInt()
+        setPadding(pad, pad * 3 / 4, pad, pad)
+        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.CARD); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
+        elevation = Ui.dp(context, 12f)
+        addView(TextView(context).apply { typeface = Ui.font(context); text = "Make new"; textSize = 20f; setTextColor(Ui.INK); isAccessibilityHeading = true })
+        for (g in groups) {
+            addView(TextView(context).apply { typeface = Ui.font(context); text = g.heading; textSize = 14f; setTextColor(Ui.INK); alpha = 0.72f; isAccessibilityHeading = true },
+                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad * 2 / 3; bottomMargin = pad / 4 })
+            val grid = GridLayout(context).apply { columnCount = COLUMNS }
+            for (e in g.entries) grid.addView(cell(e), GridLayout.LayoutParams().apply {
+                width = Ui.dp(context, CELL_W).toInt(); height = LayoutParams.WRAP_CONTENT
+                val m = Ui.dp(context, 4f).toInt(); setMargins(m, m, m, m)
+            })
+            addView(grid)
+        }
+    }
+
+    private fun cell(e: Entry): View = LinearLayout(context).apply {
+        orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        val p = Ui.dp(context, 8f).toInt(); setPadding(p, p, p, p)
+        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
+        isClickable = true; isFocusable = true
+        contentDescription = "New ${e.name.lowercase()}"
+        minimumHeight = Ui.dp(context, 48f).toInt()
+        val iw = Ui.dp(context, CELL_W - 20f).toInt(); val ih = Ui.dp(context, 34f).toInt()
+        addView(View(context).apply { background = MakeIcon(e.what, iw, ih); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LayoutParams(iw, ih))
+        addView(TextView(context).apply {
+            typeface = Ui.font(context); text = e.name; textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = p / 2 })
+        setOnClickListener { onPick(); e.make() }
+    }
+
+    companion object {
+        const val COLUMNS = 4
+        const val CELL_W = 96f
+
+        /** Shows [card] just above [anchor], the "Make new" button at the bottom of the worktable. */
+        fun show(anchor: View, card: MakeCard): PopupWindow {
+            card.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            return PopupWindow(card, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+                elevation = Ui.dp(anchor.context, 50f)
+                showAsDropDown(anchor, (anchor.width - card.measuredWidth) / 2, -(anchor.height + card.measuredHeight + Ui.dp(anchor.context, 10f).toInt()))
+            }
+        }
+    }
+}

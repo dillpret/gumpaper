@@ -87,7 +87,7 @@ class WastebasketView(
     private fun bibleCard(b: BookCover): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(gap, gap, gap, gap)
-        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF8F2E6.toInt()); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000) }
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         addView(object : View(context) {
             override fun onDraw(canvas: Canvas) {
                 val k = height / 120f
@@ -96,7 +96,7 @@ class WastebasketView(
                 canvas.restore()
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
-        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER })
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
@@ -109,7 +109,7 @@ class WastebasketView(
     private fun noteCard(n: NoteEntry): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(gap, gap, gap, gap)
-        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF8F2E6.toInt()); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000) }
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         addView(object : View(context) {
             private val p = Paint(Paint.ANTI_ALIAS_FLAG)
             private val r = RectF()
@@ -124,7 +124,7 @@ class WastebasketView(
                 canvas.restore()
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
-        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = if (n.bookName.isEmpty()) "Note" else "Note beside ${n.bookName}"; textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER })
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = if (n.bookName.isEmpty()) "Note" else "Note beside ${n.bookName}"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
@@ -147,10 +147,10 @@ class WastebasketView(
     private fun card(t: BagContents.Trashed): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(gap, gap, gap, gap)
-        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF8F2E6.toInt()); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), 0x22000000) }
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         addView(Art(t), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-            text = describe(t); textSize = 14f; setTextColor(Ui.PAPER_INK); gravity = Gravity.CENTER
+            text = describe(t); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
         })
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER

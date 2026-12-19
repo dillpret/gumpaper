@@ -27,6 +27,10 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         LABEL, RUB,
         // The settings card: a cog with rounded teeth.
         SETTINGS,
+        // Edit the bag (BAG-15): a pencil laid across, its tip rounded.
+        EDIT,
+        // Make something new: a plus in a soft square.
+        MAKE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -112,6 +116,22 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.close()
                 stroke.pathEffect = android.graphics.CornerPathEffect(1.8f); canvas.drawPath(path, stroke); stroke.pathEffect = soft
                 canvas.drawCircle(12f, 12f, 2.8f, stroke)
+            }
+            Icon.EDIT -> {
+                stroke.strokeWidth = 1.8f
+                canvas.save(); canvas.rotate(-45f, 12f, 12f)
+                // Barrel, ferrule line, and a cone that ends in a round nub (no perfect points).
+                r.set(8.5f, 9.5f, 21f, 14.5f); canvas.drawRoundRect(r, 1.6f, 1.6f, stroke)
+                canvas.drawLine(18f, 9.5f, 18f, 14.5f, stroke)
+                path.moveTo(8.5f, 9.5f); path.lineTo(4.2f, 11.4f); path.quadTo(3.4f, 12f, 4.2f, 12.6f); path.lineTo(8.5f, 14.5f)
+                canvas.drawPath(path, stroke)
+                canvas.restore()
+            }
+            Icon.MAKE -> {
+                stroke.strokeWidth = 1.8f
+                r.set(4f, 4f, 20f, 20f); canvas.drawRoundRect(r, 4.5f, 4.5f, stroke)
+                stroke.strokeWidth = 2.2f
+                canvas.drawLine(12f, 8.5f, 12f, 15.5f, stroke); canvas.drawLine(8.5f, 12f, 15.5f, 12f, stroke)
             }
             Icon.LABEL -> {
                 // A rounded luggage tag on a loop of string, with a handwritten scribble.

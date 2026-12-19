@@ -10,7 +10,7 @@ import android.widget.TextView
 /**
  * The settings card (owner, 2026-12-18): app-wide choices that change how the whole screen is
  * laid out or coloured, named in words because they are rare and hard to guess from an icon
- * (light or dark chrome, writing hand, where margin clippings sit, crash logs). Opened from one cog in the bag workshop, so
+ * (light or dark chrome, writing hand, where margin clippings sit, crash logs, testing). Opened from one cog on the open bag and in the bag workshop, so
  * nothing this big can be flipped by an accidental tap.
  */
 class SettingsCard(
@@ -20,6 +20,8 @@ class SettingsCard(
     private val onTheme: (Ui.ThemeChoice) -> Unit,
     private val onHand: (Boolean) -> Unit,
     private val onCrashLogs: () -> Unit,
+    /** WU-20: makes a separate Bible full of test notes; null where there is no Bible to copy. */
+    private val onTestBible: (() -> Unit)? = null,
 ) : LinearLayout(context) {
     init {
         orientation = VERTICAL
@@ -36,6 +38,11 @@ class SettingsCard(
         choices(listOf("Above my notes" to false, "Beside my notes" to true), Ui.clipBeside(context)) { Ui.setClipBeside(context, it) }
         section("Crash logs", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share.")
         addView(Ui.pill(context, "Open crash logs") { onCrashLogs() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
+        onTestBible?.let { make ->
+            // Found from the bag, not buried in a Bible's menu (owner, 2026-12-19).
+            section("Testing", "Makes a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.")
+            addView(Ui.pill(context, "Make a test copy with heavy data") { make() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
+        }
     }
 
     private fun heading(text: String, size: Float) = TextView(context).apply {
@@ -65,7 +72,7 @@ class SettingsCard(
 
     companion object {
         fun show(anchor: View, card: SettingsCard): PopupWindow =
-            PopupWindow(card, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+            PopupWindow(android.widget.ScrollView(anchor.context).apply { addView(card); isVerticalScrollBarEnabled = false }, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(anchor.context, 50f)
                 showAsDropDown(anchor, 0, Ui.dp(anchor.context, 8f).toInt(), Gravity.END)
             }

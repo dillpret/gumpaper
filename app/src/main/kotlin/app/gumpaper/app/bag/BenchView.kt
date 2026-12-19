@@ -63,7 +63,7 @@ class BenchView(
     private fun current(): BrushStyle? = workshop.contents.item(item)?.stationery?.style?.let(styleOf)
 
     init {
-        setBackgroundColor(0xFFD9CBB2.toInt())
+        setBackgroundColor(Ui.palette.bench)
         isClickable = true
         val gap = Ui.dp(context, 12f).toInt()
         val left = LinearLayout(context).apply {
@@ -71,11 +71,11 @@ class BenchView(
             setPadding(gap * 3 / 2, gap, gap * 3 / 2, gap)
             // F9: a title names what is on the bench, and one line says how changes apply (TOOL-03).
             addView(TextView(context).apply {
-                typeface = Ui.font(context); textSize = 24f; setTextColor(Ui.PAPER_INK)
+                typeface = Ui.font(context); textSize = 24f; setTextColor(Ui.INK)
                 text = toolName(draft.tool)
             })
             addView(TextView(context).apply {
-                typeface = Ui.font(context); textSize = 13f; setTextColor(0xB32B2722.toInt())
+                typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.72f
                 text = "Changes apply at once. Ink already on your pages keeps its old look."
             })
             addView(preview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 64f).toInt()).apply { topMargin = gap / 2; bottomMargin = gap / 2 })
@@ -171,10 +171,10 @@ class BenchView(
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad * 3 / 4, pad, pad)
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = Ui.dp(context, 16f); setColor(0xFFFBF6EA.toInt()); setStroke(Ui.dp(context, 1f).toInt(), 0x1F6B4A2A)
+                cornerRadius = Ui.dp(context, 16f); setColor(Ui.CARD); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line)
             }
             addView(TextView(context).apply {
-                typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.PAPER_INK); text = name
+                typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.INK); text = name
                 isFocusable = true; isAccessibilityHeading = true
             })
         }
@@ -182,18 +182,8 @@ class BenchView(
         target = card
     }
 
-    /**
-     * The bench is paper and wood and never follows the chrome theme (UX-11), so its buttons keep
-     * the light cream look in dark mode too; dark pills clashed on the kraft bench.
-     */
-    private fun paper(v: TextView): TextView = v.apply {
-        background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = Ui.dp(context, 16f); setColor(Ui.LATTE.pill); setStroke(Ui.dp(context, 1f).toInt(), Ui.LATTE.line)
-        }
-        setTextColor(Ui.PAPER_INK)
-        compoundDrawablesRelative.filterIsInstance<app.gumpaper.app.IconDrawable>().forEach { it.ink = Ui.PAPER_INK; it.invalidateSelf() }
-        outlineAmbientShadowColor = 0xFF6B4A2A.toInt(); outlineSpotShadowColor = 0xFF6B4A2A.toInt()
-    }
+    /** Bench buttons wear the chrome theme like every other workshop control (owner, 2026-12-19). */
+    private fun paper(v: TextView): TextView = v
 
     private fun toolName(t: ToolType) = when (t) {
         ToolType.PEN -> "Pen"; ToolType.PENCIL -> "Pencil"; ToolType.HIGHLIGHTER -> "Highlighter"; ToolType.WAX -> "Wax pencil"
@@ -219,7 +209,7 @@ class BenchView(
                 }
             }.apply {
                 contentDescription = names[b]; tooltipText = names[b]; isClickable = true
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(0xFFFFFDF6.toInt()) }
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
                 setOnClickListener {
                     commit(draft.copy(body = b))
                     cells.forEachIndexed { j, c -> mark(c, Body.entries[j] == b) }
@@ -233,7 +223,7 @@ class BenchView(
     }
 
     private fun mark(v: View, on: Boolean) {
-        (v.background as? android.graphics.drawable.GradientDrawable)?.setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else 0x33000000)
+        (v.background as? android.graphics.drawable.GradientDrawable)?.setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line)
         v.isSelected = on
     }
 
@@ -249,15 +239,15 @@ class BenchView(
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(0, Ui.dp(context, 12f).toInt(), 0, Ui.dp(context, 4f).toInt())
         val s = Ui.dp(context, 20f).toInt()
-        addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.PAPER_INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
-        addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(0xCC2B2722.toInt()); text = name },
+        addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
+        addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.85f; text = name },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Ui.dp(context, 8f).toInt() })
         if (value != null) addView(value, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     })
 
     private fun slider(icon: app.gumpaper.app.IconDrawable.Icon, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
         // Only the number shows, beside the drawn heading.
-        val label = TextView(context).apply { typeface = Ui.font(context); setTextColor(Ui.PAPER_INK); textSize = 14f }
+        val label = TextView(context).apply { typeface = Ui.font(context); setTextColor(Ui.INK); textSize = 14f }
         fun v(p: Int) = lo + (hi - lo) * p / 1000f
         fun show(x: Float) { label.text = fmt.format(x * scale) }
         show(value)
@@ -277,7 +267,7 @@ class BenchView(
     enum class Sample { ROUND_NIB, CHISEL_NIB, FLAT_NIB, FIXED, PRESSURE, MATTE, GLOSSY, METALLIC, GLITTER }
 
     private fun drawSample(c: Canvas, w: Float, h: Float, sample: Sample) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.PAPER_INK }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.INK }
         val cx = w / 2; val cy = h / 2; val u = h / 24f
         when (sample) {
             Sample.ROUND_NIB -> c.drawCircle(cx, cy, 5 * u, p)
@@ -309,7 +299,7 @@ class BenchView(
         options.forEachIndexed { i, (label, sample) ->
             val cell = object : View(context) { override fun onDraw(canvas: Canvas) = drawSample(canvas, width.toFloat(), height.toFloat(), sample) }.apply {
                 contentDescription = label; tooltipText = label; isClickable = true
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(0xFFFFFDF6.toInt()) }
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
                 setOnClickListener { cells.forEachIndexed { j, c -> mark(c, j == i) }; pick(i); cells.forEach { it.invalidate() } }
             }
             mark(cell, i == chosen); cells += cell
@@ -364,7 +354,7 @@ class SwatchGrid(context: Context, private val colours: () -> List<Int>, private
     private val dot = Ui.dp(context, 30f); private val gap = Ui.dp(context, 8f)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(context, 2.5f); color = Ui.ACCENT }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(context, 1f); color = 0x33000000 }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(context, 1f); color = Ui.palette.line or 0x22000000 }
     private fun perRow() = ((width + gap) / (dot + gap)).toInt().coerceAtLeast(1)
 
     override fun onMeasure(w: Int, h: Int) {

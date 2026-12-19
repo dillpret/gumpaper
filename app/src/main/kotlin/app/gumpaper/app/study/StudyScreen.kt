@@ -341,7 +341,42 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             v.elevation = Ui.dp(context, 30f)
             openBagView = v
             addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            addBagChrome()
         }
+    }
+
+    /**
+     * Two plain controls on the open bag (owner, 2026-12-19): "Edit bag" opens the bag workshop
+     * (BAG-15; the stitched tag alone wasn't obvious) and the cog opens the settings card. Neither
+     * creates anything, so the study bag stays safe to tap (BAG-13).
+     */
+    private var bagChrome: android.widget.LinearLayout? = null
+    internal var bagSettings: android.widget.PopupWindow? = null
+        private set
+
+    private fun addBagChrome() {
+        val gap = Ui.dp(context, 10f).toInt()
+        val row = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.HORIZONTAL; elevation = Ui.dp(context, 32f) }
+        lateinit var cog: View
+        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit bag") { closeBag(); openWorkshop() }.apply { contentDescription = "Edit bag" })
+        cog = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openBagSettings(cog) }
+        row.addView(cog, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+        bagChrome = row
+        val top = rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetTop } ?: 0
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = top + gap * 2; rightMargin = gap * 2; marginEnd = gap * 2 })
+    }
+
+    fun openBagSettings(anchor: View = bagChrome ?: this) {
+        bagSettings?.dismiss()
+        lateinit var card: app.gumpaper.app.SettingsCard
+        card = app.gumpaper.app.SettingsCard(context, Ui.themeChoice(context), leftHanded,
+            onTheme = { c -> bagSettings?.dismiss(); Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
+            onHand = { left -> bagSettings?.dismiss(); Ui.setLeftHanded(context, left); (context as? android.app.Activity)?.recreate() },
+            onCrashLogs = { bagSettings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) },
+            onTestBible = { bagSettings?.dismiss(); closeBag(); openWorkshop().confirmTestBible(bible) })
+        bagSettings = app.gumpaper.app.SettingsCard.show(anchor, card)
+        // Margin clippings above or beside: picked up when the card closes.
+        bagSettings?.setOnDismissListener { if (Ui.clipBeside(context) == stacked) refreshMargin() }
     }
 
     /** The bag's bound Bibles with their cover looks, for the book divider (BAG-02). */
@@ -418,7 +453,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** The Bible bag's contents as the study screen sees them. */
     fun workshopContents(): app.gumpaper.core.bag.BagContents = bagTools.contents
 
-    fun closeBag(): Boolean { val v = openBagView ?: return false; removeView(v); openBagView = null; return true }
+    fun closeBag(): Boolean {
+        val v = openBagView ?: return false
+        removeView(v); openBagView = null
+        bagChrome?.let { removeView(it) }; bagChrome = null
+        return true
+    }
 
     fun selectPen() = selectInk(0)
     fun selectEraser() = choose(StudyInput.Tool.ERASER)

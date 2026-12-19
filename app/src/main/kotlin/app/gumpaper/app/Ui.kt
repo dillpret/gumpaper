@@ -13,13 +13,15 @@ object Ui {
      * Non-diegetic chrome colours (UX-10): Catppuccin Latte in light mode, Mocha in dark. Only
      * chrome uses these; bound paper, scripture, stationery, ink and pictures never do (UX-11).
      */
-    class Palette(val desk: Int, val pill: Int, val ink: Int, val accent: Int, val card: Int, val cell: Int, val cellOn: Int, val line: Int, val dark: Boolean)
+    class Palette(val desk: Int, val pill: Int, val ink: Int, val accent: Int, val card: Int, val cell: Int, val cellOn: Int, val line: Int, val dark: Boolean,
+        /** The workshop's worktable and the stationery bench behind its cards (owner, 2026-12-19: workshops follow light or dark too). */
+        val table: Int = desk, val bench: Int = desk)
 
     // Light: Catppuccin Latte text and lavender on warm cream and kraft, as in the approved mockups
     // (desk kraft, pill and card cream, cells parchment, selected lavender wash, warm brown hairline).
-    val LATTE = Palette(0xFFE9DCC4.toInt(), 0xF7FFFDF6.toInt(), 0xFF4C4F69.toInt(), 0xFF7287FD.toInt(), 0xFFFBF6EA.toInt(), 0xFFF3ECDC.toInt(), 0xFFE4E0F7.toInt(), 0x2E6B4A2A, false)
+    val LATTE = Palette(0xFFE9DCC4.toInt(), 0xF7FFFDF6.toInt(), 0xFF4C4F69.toInt(), 0xFF7287FD.toInt(), 0xFFFBF6EA.toInt(), 0xFFF3ECDC.toInt(), 0xFFE4E0F7.toInt(), 0x2E6B4A2A, false, table = 0xFFB89A74.toInt(), bench = 0xFFD9CBB2.toInt())
     // Mocha: crust, base (95%), text, peach, base, mantle, surface0, text at 20%.
-    val MOCHA = Palette(0xFF11111B.toInt(), 0xF21E1E2E.toInt(), 0xFFCDD6F4.toInt(), 0xFFFAB387.toInt(), 0xFF1E1E2E.toInt(), 0xFF181825.toInt(), 0xFF313244.toInt(), 0x33CDD6F4, true)
+    val MOCHA = Palette(0xFF11111B.toInt(), 0xF21E1E2E.toInt(), 0xFFCDD6F4.toInt(), 0xFFFAB387.toInt(), 0xFF1E1E2E.toInt(), 0xFF181825.toInt(), 0xFF313244.toInt(), 0x33CDD6F4, true, table = 0xFF2A2420.toInt(), bench = 0xFF181825.toInt())
 
     /** The chrome palette for this activity; set from the system light/dark setting at creation. */
     var palette: Palette = LATTE
