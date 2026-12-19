@@ -184,8 +184,23 @@ object ToolArt {
             r.set(-hw, t, hw, b); edge(cv, 0x26)
         }
         fun sharpened(c: Int, wood: Int, top: Float) {
-            val cone = taper(hw, top, l, 1.05f); shaded(cv, cone, hw, wood)
-            fill(mix(ink, GRAPHITE, 0.5f)); cv.drawPath(taper(hw * 0.4f, l - 4.6f, l, 1.05f), paint)
+            // A sharpened cone with straight sides (owner, 2026-12-19: the old bulging cone with a
+            // separate lead stuck on looked wrong). The lead is the same cone's last few millimetres,
+            // cut off by a gentle curve, ending in a small round nub: never a perfect point.
+            val tipR = 0.6f
+            val cone = Path().apply {
+                moveTo(-hw, top); lineTo(-tipR, l - tipR)
+                quadTo(0f, l + tipR * 0.7f, tipR, l - tipR); lineTo(hw, top); close()
+            }
+            shaded(cv, cone, hw, wood)
+            // Faint grain lines running down the shaved wood.
+            edgePaint.color = 0x1A5A3A1A
+            for (f in floatArrayOf(-0.45f, 0.1f, 0.55f)) cv.drawLine(hw * f, top + 1.5f, hw * f * 0.35f, l - 6f, edgePaint)
+            val cut = l - 5.4f
+            val lead = Path().apply { moveTo(-hw, cut + 0.5f); quadTo(0f, cut - 0.7f, hw, cut + 0.5f); lineTo(hw, l + 1f); lineTo(-hw, l + 1f); close() }
+            cv.save(); cv.clipPath(cone)
+            shaded(cv, lead, hw * 0.55f, mix(ink, GRAPHITE, 0.55f))
+            cv.restore()
             // The painted scallops a sharpener leaves.
             val sc = Path(); sc.moveTo(-hw, top - 0.2f); val seg = w / 3
             for (i in 0 until 3) sc.quadTo(-hw + seg * (i + 0.5f), top + 2.6f, -hw + seg * (i + 1), top - 0.2f)

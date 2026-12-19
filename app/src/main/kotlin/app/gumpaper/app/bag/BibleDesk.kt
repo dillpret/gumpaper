@@ -53,7 +53,7 @@ object BookArt {
     private val r = RectF()
 
     /** Draws [b] with its top-left corner at ([x], [y]) in face millimetres. */
-    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float) {
+    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null) {
         r.set(x + 1.2f, y + 1.6f, x + W + 2.2f, y + H + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
         p.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
         r.set(x + 2f, y + 2f, x + W + 2.5f, y + H - 2f); canvas.drawRect(r, p)
@@ -61,7 +61,13 @@ object BookArt {
         r.set(x, y, x + W, y + H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
         p.color = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
         r.set(x, y, x + 5f, y + H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
-        if (!b.label.isEmpty) bookplate(canvas, b, x, y)
+        // Ink written straight on the cover, in cover millimetres (owner, 2026-12-19).
+        val label = face?.shown(b.book.id, b.label) ?: b.label
+        if (label.space == LabelInk.Space.OBJECT) {
+            canvas.save(); r.set(x, y, x + W, y + H); canvas.clipRect(r); canvas.translate(x, y)
+            face?.drawInk(canvas, b.book.id, label) ?: label.strokes.forEach { LabelArt.stroke(canvas, it) }
+            canvas.restore()
+        } else if (!b.label.isEmpty) bookplate(canvas, b, x, y)
     }
 
     /** Paper for the name plate on a cover: a cream label pasted on, so any ink reads on any cover. */

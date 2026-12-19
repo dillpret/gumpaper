@@ -374,12 +374,24 @@ class StudyScreenTest {
             Thread.sleep(400)
             shot("03k2-settings-card")
             on(s) { _ -> w.settings!!.dismiss() }
+            // One "Make new" button opens a grouped card (owner, 2026-12-19).
+            on(s) { _ -> w.openMakeCard() }
+            Thread.sleep(400)
+            shot("03k3-make-card")
+            on(s) { _ -> w.makeCard!!.dismiss() }
             // BAG-16: the starter pen roll opens in place; a new pouch takes a pencil.
             val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.PEN_ROLL }.container.id }
             val pouch = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POUCH)!! }
             on(s) { _ -> w.workshop.putIn(w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL }.stationery.id, pouch) }
+            Thread.sleep(400)
             shot("03m-workshop-pouch-open")
+            // A pouch opens and closes without moving where it sits (owner, 2026-12-19).
+            val closedAt = on(s) { _ -> w.workshop.contents.container(pouch)!!.place.xMm }
+            on(s) { _ -> w.openContainer = null }
+            Thread.sleep(400)
+            assertEquals(closedAt, on(s) { _ -> w.workshop.contents.container(pouch)!!.place.xMm }, 0.001)
             on(s) { _ -> w.openContainer = roll }
+            Thread.sleep(400)
             shot("03n-workshop-pen-roll-open")
             assertEquals(3, on(s) { _ -> w.workshop.contents.itemsIn(roll).size })
             // WU-18: deleting a tool and the new pouch puts them in the wastebasket; the bin opens it.
@@ -437,6 +449,37 @@ class StudyScreenTest {
             on(s) { _ -> w.workshop.undo() }
             assertTrue("undo takes the flap label back", on(s) { _ -> w.workshop.contents.label(w.workshop.bag).isEmpty })
             on(s) { _ -> w.workshop.redo() }
+            // Owner, 2026-12-19: real stationery on the bag in Decorate mode. Off, a pen does nothing to
+            // the bag; on, it writes on the face and a tool's name tape, a finger draws too and nothing
+            // moves; the eraser rubs bag ink out; all undoable.
+            val face = on(s) { _ -> app.gumpaper.core.bag.BagInk.faceOf(w.divider!!) }
+            assertTrue("tab pictures are starter ink", on(s) { _ -> w.workshop.contents.label(w.workshop.contents.liveDividers[3].id).let { it.space == app.gumpaper.core.bag.LabelInk.Space.OBJECT && it.hasInk } })
+            on(s) { _ -> w.openContainer = null }
+            val swirl = (0..30).map { i -> floatArrayOf(120f + i * 3f, 140f + (Math.sin(i / 3.0) * 5).toFloat()) }
+            on(s) { _ -> w.penOnTable(swirl) }
+            assertEquals("no drawing outside Decorate mode", 0, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            on(s) { _ -> w.setDecorating(true) }
+            on(s) { _ -> w.penOnTable(swirl) }
+            assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            assertTrue("bag ink keeps the tool's look", on(s) { _ -> w.workshop.contents.label(face).strokes[0].style != null })
+            val tapeTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL } }
+            on(s) { _ -> w.workshop.setLabel(tapeTool.stationery.id, app.gumpaper.core.bag.LabelInk.BLANK) }
+            val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + app.gumpaper.app.bag.ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
+            on(s) { _ -> w.penOnTable((0..10).map { i -> floatArrayOf(tx - 2.5f + i * 0.5f, ty + (i % 3) * 0.6f) }) }
+            assertTrue("the pen wrote on the name tape", on(s) { _ -> w.workshop.contents.label(tapeTool.stationery.id).hasInk })
+            // Starts on the second starter pen (no name tape) and runs down-right, well clear of the swirl.
+            val fingerTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).filter { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.minByOrNull { Math.abs(it.place.xMm - 46.0) + Math.abs(it.place.yMm - 30.0) }!! }
+            val fx0 = fingerTool.place.xMm.toFloat()
+            on(s) { _ -> w.penOnTable((0..12).map { i -> floatArrayOf(fx0 + i * 2f, 110f + i * 2.5f) }, finger = true) }
+            assertEquals("a finger draws in Decorate mode", 2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            assertEquals("and moves nothing", fingerTool.place.xMm, on(s) { _ -> w.workshop.contents.item(fingerTool.stationery.id)!!.place.xMm }, 0.001)
+            Thread.sleep(300)
+            shot("03w-ink-on-bag")
+            on(s) { _ -> w.penOnTable(swirl, eraser = true) }
+            assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            on(s) { _ -> w.workshop.undo() }
+            assertEquals(2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            on(s) { _ -> w.setDecorating(false) }
             on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
             on(s) { a -> a.study!!.closeWorkshop() }
 
@@ -448,6 +491,12 @@ class StudyScreenTest {
             shot("03l-bag-open-quick-top")
             on(s) { a -> a.study!!.closeBag(); a.study!!.setQuickEdge(false); a.study!!.openBag() }
             shot("03l-bag-open")
+            // Settings and "Edit bag" are on the open bag itself (owner, 2026-12-19).
+            assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Edit bag") && visibleWith(a.window.decorView, "Settings") })
+            on(s) { a -> a.study!!.openBagSettings() }
+            Thread.sleep(400)
+            shot("03l2-bag-settings")
+            on(s) { a -> a.study!!.bagSettings!!.dismiss() }
             // BAG-13: the study bag is for picking only; nothing in it makes Bibles or stationery.
             assertTrue(on(s) { a -> listOf("New Bible", "New pen", "New pouch").none { d -> visibleWith(a.window.decorView, d) } })
             // BAG-08: tapping outside the bag closes it and changes nothing else.
@@ -671,7 +720,13 @@ class StudyScreenTest {
                 on(s) { a -> a.study!!.closeBag(); val w = a.study!!.openWorkshop(); w.openBench(w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.stationery.id) }
                 Thread.sleep(600)
                 shot("12e-dark-bench-bodies")
-                on(s) { a -> a.study!!.workshop!!.closeBench(); a.study!!.closeWorkshop() }
+                on(s) { a -> a.study!!.workshop!!.closeBench() }
+                Thread.sleep(300)
+                shot("12f-dark-workshop")
+                on(s) { a -> a.study!!.workshop!!.openMakeCard() }
+                Thread.sleep(400)
+                shot("12g-dark-make-card")
+                on(s) { a -> a.study!!.workshop!!.makeCard!!.dismiss(); a.study!!.closeWorkshop() }
             } finally { shell("cmd uimode night no") }
 
             // ACC-01: chrome text follows the system font size; the page's scale does not.

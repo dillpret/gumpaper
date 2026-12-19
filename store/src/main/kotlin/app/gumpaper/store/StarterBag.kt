@@ -92,7 +92,7 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
@@ -109,6 +109,19 @@ object StarterBag {
             val style = store.internStyle(if (night) forNight(st) else st, newId())
             store.insertStationery(Stationery(newId(), bag, ToolType.PEN, style, createdAt = now + 1 + i), Place(pens.id, i.toDouble(), 0.0, 0f, roll.id))
         }
+    }
+
+    /**
+     * Tab pictures become real ink (owner, 2026-12-19): every tab without a label gets its picture
+     * traced as erasable pen lines. Once per bag; tabs already labelled keep their handwriting.
+     */
+    fun seedTabInkOnce(store: Store, bag: Id) = store.db.transaction {
+        val key = "bag.tabink.seeded.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        val labelled = store.labels(bag).keys
+        for (d in store.dividers(bag)) if (d.id !in labelled)
+            store.setLabel(bag, d.id, app.gumpaper.core.bag.TabInk.starter(d.icon, app.gumpaper.core.bag.TabInk.TAB_W, app.gumpaper.core.bag.TabInk.TAB_H).encode())
     }
 
     private val ROLL_PENS = listOf(

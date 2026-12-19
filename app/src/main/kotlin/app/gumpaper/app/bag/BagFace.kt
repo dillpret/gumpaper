@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
@@ -19,7 +20,32 @@ import app.gumpaper.core.model.ToolType
  * contents in a row. Shared by the workshop and the
  * study bag so both show the same object (BAG-01, BAG-03).
  */
-class BagFace(private val styleOf: (Id) -> BrushStyle?) {
+class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagInkArt? = null) {
+    /** Screen pixels per face millimetre, set by the view before drawing (the ink renderer's detail level). */
+    var pxPerMm = 4f
+    /** A stroke still under the pen, drawn on its wearer: (wearer, stroke, look). */
+    var live: Triple<Id, LabelInk.Stroke, BrushStyle>? = null
+    /** The wearer's ink while a stroke or rub-out is under way (converted to object ink, or part rubbed out). */
+    var liveBase: LabelInk? = null
+    private var liveOwner: Id? = null
+
+    /** What [owner] shows now: its working copy while the pen is on it, else [label]. */
+    fun shown(owner: Id?, label: LabelInk): LabelInk = if (owner != null && owner == liveOwner) liveBase ?: label else label
+
+    /** Starts showing a working copy of [owner]'s ink; [stroke] is the line being drawn, if any. */
+    fun setWorking(owner: Id?, base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?) {
+        liveOwner = owner; liveBase = base
+        live = if (owner != null && stroke != null) Triple(owner, stroke.first, stroke.second) else null
+    }
+
+    /** Ink written on the bag, at 1:1 in the canvas's millimetres (owner, 2026-12-19). */
+    fun drawInk(canvas: Canvas, owner: Id, label: LabelInk) {
+        val l = live?.takeIf { it.first == owner }
+        if (!label.hasInk && l == null) return
+        if (inkArt != null) inkArt.draw(canvas, label, pxPerMm, l?.let { it.second to it.third })
+        else { label.strokes.forEach { LabelArt.stroke(canvas, it) }; l?.let { LabelArt.stroke(canvas, it.second) } }
+    }
+
     companion object {
         const val FACE_W = 250.0
         const val FACE_H = 150.0
@@ -28,6 +54,8 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         const val ADD_TAB_X = 0.98f
         const val ROLL_PITCH = 14f
         const val POUCH_PITCH = 17f
+        /** Containers keep this far inside the face's edge, in millimetres. */
+        const val EDGE = 4f
     }
 
     private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -51,7 +79,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         for (d in dividers) if (d.id != divider) {
             val lift = if (d.id == hoverTab) 3f else 0f
             canvas.save(); canvas.translate(0f, -lift)
-            tab(canvas, tx(d), d.argb, d.icon, false, contents.label(d.id))
+            tab(canvas, tx(d), d.argb, d.icon, false, contents.label(d.id), d.id)
             if (lift > 0f) { val x = (FACE_W - TAB_W).toFloat() * tx(d); r.set(x - 1f, -TAB_H.toFloat() - 1f, x + TAB_W.toFloat() + 1f, 3f); canvas.drawRoundRect(r, 4f, 4f, ring) }
             canvas.restore()
         }
@@ -60,30 +88,110 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         bagPaint.color = cur?.argb ?: 0xFF7A5C3E.toInt()
         r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
         r.inset(3f, 3f); canvas.drawRoundRect(r, 4f, 4f, stitch)
-        if (cur != null) tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id))
+        // Ink written on the divider's own face, under everything held on it.
+        if (cur != null) {
+            canvas.save(); r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.clipRect(r)
+            val owner = BagInk.faceOf(cur.id); drawInk(canvas, owner, shown(owner, contents.label(owner)))
+            canvas.restore()
+        }
+        if (cur != null) tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id), cur.id)
         if (divider == null) return
         // Closed containers sit on the backing under loose tools; the open one lies over everything.
         val holders = contents.containersOn(divider)
-        for (h in holders) if (h.container.id != open && h.container.id != skip) drawContainer(canvas, contents, h, false, skip)
+        for (h in holders) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, false, skip)
         for (it in contents.itemsOn(divider)) {
             if (it.stationery.id == skip) continue
-            drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false, contents.label(it.stationery.id))
+            drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false, contents.label(it.stationery.id), it.stationery.id)
         }
-        holders.firstOrNull { it.container.id == open && it.container.id != skip }?.let { drawContainer(canvas, contents, it, true, skip) }
+        holders.firstOrNull { it.container.id == open && it.container.id != skip && it.container.id != animating }?.let { drawContainer(canvas, contents, it, true, skip) }
+        holders.firstOrNull { it.container.id == animating && it.container.id != skip }?.let { drawOpening(canvas, contents, it, openness, skip) }
     }
 
-    /** A container's outline in face millimetres; an open one grows to a row of its contents and is kept on the face. */
-    fun bounds(contents: BagContents, h: BagContents.Holder, open: Boolean, out: RectF = RectF()): RectF {
+    private val from = RectF(); private val to = RectF(); private val mid = RectF()
+
+    /**
+     * A container part way open: the open one revealed from the closed outline outward while the
+     * closed one fades, so it unrolls or unzips in place instead of popping (owner, 2026-12-19).
+     */
+    private fun drawOpening(canvas: Canvas, contents: BagContents, h: BagContents.Holder, t: Float, skip: Id?) {
+        bounds(contents, h, false, from); bounds(contents, h, true, to)
+        val e = 1f - (1f - t) * (1f - t) * (1f - t)
+        mid.set(from.left + (to.left - from.left) * e, from.top + (to.top - from.top) * e, from.right + (to.right - from.right) * e, from.bottom + (to.bottom - from.bottom) * e)
+        canvas.save(); canvas.clipRect(mid.left - 1f, mid.top - 1f, mid.right + 2f, mid.bottom + 2f)
+        canvas.saveLayerAlpha(null, (255 * (t * 1.5f).coerceAtMost(1f)).toInt())
+        drawContainer(canvas, contents, h, true, skip)
+        canvas.restore(); canvas.restore()
+        if (t < 1f) { canvas.saveLayerAlpha(null, (255 * (1f - t) * (1f - t)).toInt()); drawContainer(canvas, contents, h, false, skip); canvas.restore() }
+    }
+
+    /** Closed and open sizes, in millimetres. An open pouch is never narrower than the closed one. */
+    private fun closedSize(h: BagContents.Holder) = when (h.container.kind) {
+        ContainerKind.PEN_ROLL -> 26f to 96f
+        ContainerKind.POUCH -> 74f to 36f
+    }
+
+    private fun openSize(contents: BagContents, h: BagContents.Holder): Pair<Float, Float> {
         val n = contents.itemsIn(h.container.id).size
-        val (w, hh) = when (h.container.kind) {
-            ContainerKind.PEN_ROLL -> if (open) (16f + maxOf(n, 3) * ROLL_PITCH) to 112f else 26f to 96f
-            ContainerKind.POUCH -> if (open) (16f + maxOf(n, 3) * POUCH_PITCH) to 112f else 74f to 36f
+        return when (h.container.kind) {
+            ContainerKind.PEN_ROLL -> (16f + maxOf(n, 3) * ROLL_PITCH) to 112f
+            ContainerKind.POUCH -> maxOf(closedSize(h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
         }
-        var x = h.place.xMm.toFloat(); var y = h.place.yMm.toFloat()
-        // An open one keeps clear of the corner where the study bag's workshop tag is sewn.
-        x = x.coerceAtMost(FACE_W.toFloat() - (if (open) 28f else 4f) - w).coerceAtLeast(4f)
-        y = y.coerceAtMost(FACE_H.toFloat() - 4f - hh).coerceAtLeast(4f)
-        return out.apply { set(x, y, x + w, y + hh) }
+    }
+
+    /**
+     * A container's outline in face millimetres. Its place is where it sits closed; opening grows
+     * it from there, rightward and downward if there is room, otherwise back from its far edge, so
+     * opening and closing never move where the closed one sits (owner, 2026-12-19: a pouch on the
+     * far right jumped when it closed).
+     */
+    fun bounds(contents: BagContents, h: BagContents.Holder, open: Boolean, out: RectF = RectF()): RectF {
+        val (cw, ch) = closedSize(h)
+        val cx = h.place.xMm.toFloat().coerceIn(EDGE, FACE_W.toFloat() - EDGE - cw)
+        val cy = h.place.yMm.toFloat().coerceIn(EDGE, FACE_H.toFloat() - EDGE - ch)
+        if (!open) return out.apply { set(cx, cy, cx + cw, cy + ch) }
+        val (ow, oh) = openSize(contents, h)
+        var x = if (cx + ow <= FACE_W - EDGE) cx else cx + cw - ow
+        var y = if (cy + oh <= FACE_H - EDGE) cy else cy + ch - oh
+        x = x.coerceIn(EDGE, (FACE_W.toFloat() - EDGE - ow).coerceAtLeast(EDGE))
+        y = y.coerceIn(EDGE, (FACE_H.toFloat() - EDGE - oh).coerceAtLeast(EDGE))
+        return out.apply { set(x, y, x + ow, y + oh) }
+    }
+
+    /**
+     * The place to store for an open container dropped with its open outline's top-left at
+     * ([left], [top]): it keeps the edge it grew from, so it opens again exactly there.
+     */
+    fun placeForOpenAt(contents: BagContents, h: BagContents.Holder, left: Float, top: Float): Pair<Double, Double> {
+        val (cw, ch) = closedSize(h); val (ow, oh) = openSize(contents, h)
+        val l = left.coerceIn(EDGE, (FACE_W.toFloat() - EDGE - ow).coerceAtLeast(EDGE))
+        val t = top.coerceIn(EDGE, (FACE_H.toFloat() - EDGE - oh).coerceAtLeast(EDGE))
+        val now = bounds(contents, h, true, RectF()); val closed = bounds(contents, h, false, RectF())
+        // Grown back from the right (or bottom) edge: keep the closed one under that edge.
+        val x = if (now.left < closed.left - 0.5f) l + ow - cw else l
+        val y = if (now.top < closed.top - 0.5f) t + oh - ch else t
+        return x.toDouble() to y.toDouble()
+    }
+
+    /** The container opening or closing right now, and how open it is (0 closed, 1 open). */
+    var animating: Id? = null
+        private set
+    var openness = 1f
+        private set
+    private var anim: android.animation.ValueAnimator? = null
+
+    /** Plays [id] opening or closing in [view] over a quarter second; instant with animations off (ACC-01). */
+    fun animate(view: android.view.View, id: Id, opening: Boolean) {
+        anim?.cancel(); anim = null
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { animating = null; view.invalidate(); return }
+        animating = id; openness = if (opening) 0f else 1f
+        anim = android.animation.ValueAnimator.ofFloat(openness, if (opening) 1f else 0f).apply {
+            duration = 240
+            addUpdateListener { openness = it.animatedValue as Float; view.invalidate() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { if (anim === a) { animating = null; anim = null; view.invalidate() } }
+            })
+            start()
+        }
     }
 
     /** Where the [i]th item of an open container stands: its centre x and top y. */
@@ -154,7 +262,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
             val (x, y) = slot(h, b, i)
             canvas.save(); canvas.translate(x, y)
             ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
-            labelOf?.invoke(it.stationery.id)?.let { l -> ToolArt.size(it.stationery.tool).let { s -> LabelArt.nameTape(canvas, l, s.widthMm, s.lengthMm) } }
+            labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
             canvas.restore()
         }
     }
@@ -192,7 +300,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         return slot(h, bounds(contents, h, true, cb), i)
     }
 
-    fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean, label: LabelInk = LabelInk.EMPTY) {
+    fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean, label: LabelInk = LabelInk.EMPTY, owner: Id? = null) {
         canvas.save(); canvas.translate(x, y); canvas.rotate(rot)
         val s = ToolArt.size(tool)
         val lift = if (lifted) 2.5f else 0f
@@ -200,18 +308,62 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?) {
         ToolArt.drawShadow(canvas, tool, st, 0.8f + lift * 0.4f, 0.8f + lift)
         ToolArt.draw(canvas, tool, st)
         // TOOL-05: the tool's handwritten name tape, if it has one.
-        LabelArt.nameTape(canvas, label, s.widthMm, s.lengthMm)
+        nameTape(canvas, tool, owner, label)
         canvas.restore()
     }
 
-    private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean, label: LabelInk) {
+    /**
+     * A tool's name tape in its own millimetres (tip at the top): written straight on with real
+     * ink, and shaded across the barrel after the ink so tape and writing both wrap round it
+     * (owner, 2026-12-19: the flat label looked stuck on the picture, not on the pen).
+     */
+    private fun nameTape(canvas: Canvas, tool: ToolType, owner: Id?, stored: LabelInk) {
+        val label = shown(owner, stored)
+        val s = ToolArt.size(tool)
+        if (label.space != LabelInk.Space.OBJECT) { LabelArt.nameTape(canvas, label, s.widthMm, s.lengthMm); return }
+        val t = tapeRect(tool, tape)
+        val curve = t.width() * 0.12f
+        tapePath.reset()
+        tapePath.moveTo(t.left, t.top); tapePath.quadTo(t.centerX(), t.top + curve, t.right, t.top)
+        tapePath.lineTo(t.right, t.bottom); tapePath.quadTo(t.centerX(), t.bottom + curve, t.left, t.bottom); tapePath.close()
+        tapePaint.shader = null; tapePaint.color = 0x30000000
+        canvas.save(); canvas.translate(0.25f, 0.4f); canvas.drawPath(tapePath, tapePaint); canvas.restore()
+        tapePaint.color = LabelArt.TAPE; canvas.drawPath(tapePath, tapePaint)
+        canvas.save(); canvas.clipPath(tapePath)
+        if (owner != null) drawInk(canvas, owner, label) else label.strokes.forEach { LabelArt.stroke(canvas, it) }
+        // Light from the upper left: a bright band, then the barrel turning away into shade.
+        tapePaint.shader = android.graphics.LinearGradient(t.left, 0f, t.right, 0f,
+            intArrayOf(0x40000000, 0x00000000, 0x30FFFFFF, 0x00000000, 0x48000000), floatArrayOf(0f, 0.18f, 0.32f, 0.62f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawPath(tapePath, tapePaint); tapePaint.shader = null
+        canvas.restore()
+    }
+
+    private val tape = RectF()
+    private val tapePath = android.graphics.Path()
+    private val tapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean, stored: LabelInk, owner: Id? = null) {
+        val label = shown(owner, stored)
         val x = (FACE_W - TAB_W).toFloat() * tabX
         r.set(x, -TAB_H.toFloat(), x + TAB_W.toFloat(), if (front) 4f else 2f)
         bagPaint.color = if (front) argb else ToolArt.mix(argb, 0xFF000000.toInt(), 0.18f)
         canvas.drawRoundRect(r, 3f, 3f, bagPaint)
         // BAG-02: a handwritten label when the tab has one; otherwise a drawn icon, not a word (UX-13).
+        // Ink written on the tab itself, in tab millimetres (starter pictures are ink too).
+        if (label.space == LabelInk.Space.OBJECT) {
+            canvas.save(); canvas.clipRect(r); canvas.translate(x, -TAB_H.toFloat())
+            if (owner != null) drawInk(canvas, owner, label) else label.strokes.forEach { LabelArt.stroke(canvas, it) }
+            canvas.restore(); return
+        }
         if (!label.isEmpty) { r.set(x + 1.5f, -TAB_H.toFloat() + 1f, x + TAB_W.toFloat() - 1.5f, 1f); LabelArt.draw(canvas, label, r); return }
         TabIcons.draw(canvas, icon, x + TAB_W.toFloat() / 2, -TAB_H.toFloat() / 2 + 0.6f, 7.5f, 0xDDFFF6E6.toInt())
+    }
+
+    /** A tool's name tape in its own millimetres (tip at the top), wrapping a little past the barrel. */
+    fun tapeRect(tool: ToolType, out: RectF = RectF()): RectF {
+        val s = ToolArt.size(tool)
+        val tw = s.widthMm * 1.04f; val top = s.lengthMm * 0.46f
+        return out.apply { set(-tw / 2, top, tw / 2, top + s.lengthMm * 0.34f) }
     }
 
     /** The item under ([mx], [my]) face millimetres, topmost first. */
