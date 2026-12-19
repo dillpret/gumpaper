@@ -60,6 +60,7 @@ class TypesetterTest {
         assertTrue(l.runs.any { it.text == "d" } && l.runs.any { it.text == "e" })
     }
 
+    /** CREATE-10: a press and hold on a marker finds what it stands for. */
     @Test fun aPressOnAMarkerFindsWhatItStandsFor() {
         val l = set(binding.copy(footnoteMarkers = true, xrefLetters = true))
         val items = app.gumpaper.text.ScriptureItem.parseChapter(Samples.psalm23)

@@ -54,6 +54,20 @@ class StudyInput(
     var marginLeft = Float.MAX_VALUE
     /** A finger tap on a note label in the Bible (MARGIN-12). */
     var onLabelTap: ((Id) -> Unit)? = null
+
+    /**
+     * A finger held still on the Bible (owner, 2026-12-19): given the view point, shows what a
+     * footnote marker or cross-reference letter there stands for and returns true, or false when
+     * no marker is there.
+     */
+    var onHold: ((Float, Float) -> Boolean)? = null
+    private var held = false
+    private val hold = Runnable {
+        if (mode == Mode.PAN && !tapMoved && fingerIds.size <= 1 && onHold?.invoke(tapX, tapY) == true) {
+            held = true
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
     /** Screen x span of the divider: touches there pass through to it. */
     var dividerSpan: ClosedFloatingPointRange<Float>? = null
     private var inMargin = false
@@ -358,7 +372,9 @@ class StudyInput(
         when (action) {
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()
-                tapX = e.x; tapY = e.y; tapMoved = false
+                tapX = e.x; tapY = e.y; tapMoved = false; held = false
+                view.removeCallbacks(hold)
+                view.postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                 velocity?.recycle(); velocity = VelocityTracker.obtain()
                 mode = Mode.PAN
                 baseline(e, -1)
@@ -370,7 +386,9 @@ class StudyInput(
             }
             MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {
-                if (abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP || e.pointerCount > 1) tapMoved = true
+                if (abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP || e.pointerCount > 1) { tapMoved = true; view.removeCallbacks(hold) }
+                // A held marker's slip is showing: the page stays put under it.
+                if (held) return true
                 velocity?.addMovement(e)
                 val (cx, cy, span) = centroid(e, -1)
                 view.panBy(cx - lastCx, cy - lastCy)
@@ -378,6 +396,8 @@ class StudyInput(
                 lastCx = cx; lastCy = cy; lastSpan = span
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                view.removeCallbacks(hold)
+                if (held) { held = false; mode = Mode.NONE; velocity?.recycle(); velocity = null; return true }
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved) {
                     if (view.onLabel(e.x, e.y)) {
                         view.tapLabel(e.x, e.y)?.let { note -> onLabelTap?.invoke(note) }

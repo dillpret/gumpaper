@@ -513,11 +513,21 @@ class StudyScreenTest {
             Thread.sleep(500)
             shot("09i-binding-try-narrow-margin")
             assertTrue("Back closes the try-out first", on(s) { a -> a.binding!!.back() && a.binding != null })
-            on(s) { a -> a.binding!!.chooseLook(false); a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), footnoteMarkers = false, xrefLetters = false, chapterPages = true) } }
+            on(s) { a -> a.binding!!.chooseLook(false); a.binding!!.change { it.copy(paperArgb = 0xFFEFE6D2.toInt(), footnoteMarkers = true, xrefLetters = true, chapterPages = true) } }
             val newBible = on(s) { a -> a.binding!!.draft.id }
             on(s) { a -> a.binding!!.bind() }
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }
             tilesSettled(s)
+            // Owner (2026-12-19): holding a finger on a marker in the Bible shows what it stands for.
+            assertTrue("a held marker opens its slip", on(s) { a ->
+                val p = a.study!!.page; val l = p.layout!!
+                val m = l.runs.first { app.gumpaper.text.layout.Markers.isMarker(l, it) }
+                val li = l.lines.first { l.runs.indexOf(m) in it.firstRun until it.firstRun + it.runCount }
+                a.study!!.showMarker(((m.x + m.width / 2 - p.ox) * p.pxPerMm).toFloat(), ((li.top + 0.5 - p.oy) * p.pxPerMm).toFloat())
+            })
+            Thread.sleep(500)
+            shot("10-bible-marker-slip")
+            on(s) { a -> a.study!!.dismissMarker() }
             shot("10-second-bible")
             // BIBLE-03: bound by chapter, the reference names the chapter page.
             assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })
