@@ -348,8 +348,11 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
         fill.color = b.paperArgb
         c.drawRect((f.minX - pad).toFloat(), (f.top - pad).toFloat(), (f.maxX + pad).toFloat(), (f.bottom + pad).toFloat(), fill)
         marks(c, b, n.sheet, under = true)
+        // The print fades in a layer of its own, so marks never fade (owner 2026-12-19).
+        c.saveLayer(null, null)
         PrintedText(l, graph.fonts, colours(b)).draw(c, MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad))
-        ClipFade.applyMarked(c, l, f, n.marked, b.paperArgb)
+        ClipFade.applyMarked(c, l, f, n.marked)
+        c.restore()
         marks(c, b, n.sheet, under = false)
         c.restore()
         ClipFade.drawEdge(c, f, k, b.paperArgb)

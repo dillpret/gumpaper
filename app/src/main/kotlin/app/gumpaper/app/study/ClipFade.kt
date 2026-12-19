@@ -130,26 +130,35 @@ object ClipFade {
     }
 
     /**
-     * Fades [f]'s words on [c], which is set up in scroll millimetres and already holds the
-     * printed text and ink on Bible paper. [ink] is all ink in the fragment; only the portions of
-     * [marks] count as the note's own. [paper] is the Bible paper, which faded ink thins into.
+     * Fades [f]'s printed words on [c], which is set up in scroll millimetres and holds ONLY the
+     * printed text, in its own layer: faded parts are taken out of the layer (DST_OUT), so the
+     * paper, tints and ink drawn around that layer never fade (owner 2026-12-19: "ink is never
+     * faded"). [ink] is all ink in the fragment; only the portions of [marks] count as the note's
+     * own, and every ink point counts for the fade's distance.
      */
-    fun apply(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, ink: List<Pair<InkPortion, BrushStyle>>, marks: Set<Id>, paper: Int) {
-        val strokes = ink.filter { it.first.mark in marks }.map { (p, _) ->
+    fun apply(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, ink: List<Pair<InkPortion, BrushStyle>>, marks: Set<Id>) {
+        fun line(p: InkPortion): DoubleArray {
             val pts = StrokeCodec.decode(p.points)
-            DoubleArray(pts.size * 2) { i -> if (i % 2 == 0) p.origin.x + pts.xs[i / 2] else p.origin.y + pts.ys[i / 2] }
+            return DoubleArray(pts.size * 2) { i -> if (i % 2 == 0) p.origin.x + pts.xs[i / 2] else p.origin.y + pts.ys[i / 2] }
         }
-        applyMarked(c, layout, f, Clipping.emphasis(layout, f, strokes), paper)
+        val all = ink.map { line(it.first) }
+        val strokes = ink.indices.filter { ink[it].first.mark in marks }.map { all[it] }
+        fade(c, layout, f, Clipping.fadeLevels(layout, f, Clipping.emphasis(layout, f, strokes), all))
     }
 
     /**
      * Fades [f]'s words around the runs in [marked] (indices into the layout's runs), which print
-     * at full strength. The binding workshop's sample notes use this with marks it chose itself.
+     * at full strength, measuring distance from [ink] centre lines (scroll mm). Like [apply], [c]
+     * must hold only the printed text, in its own layer. The binding workshop's sample notes use
+     * this with marks it chose itself.
      */
-    fun applyMarked(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, marked: Set<Int>, paper: Int) {
-        val levels = Clipping.fadeLevels(layout, f, marked)
-        val opaque = paper or 0xFF000000.toInt()
-        gone.color = opaque
+    fun applyMarked(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, marked: Set<Int>, ink: List<DoubleArray> = emptyList()) =
+        fade(c, layout, f, Clipping.fadeLevels(layout, f, marked, ink))
+
+    private fun fade(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, levels: Map<Int, Double>) {
+        gone.color = 0xFF000000.toInt(); gone.xfermode = out
+        wash.xfermode = out
+        grain.xfermode = out
         grain.shader = BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
             setLocalMatrix(Matrix().apply { setScale(GRAIN_MM, GRAIN_MM) })
         }
@@ -162,14 +171,21 @@ object ClipFade {
                 val x0 = (r.x - 0.2).toFloat(); val x1 = (r.x + r.width + 0.2).toFloat()
                 val y0 = ln.top.toFloat(); val y1 = ln.bottom.toFloat()
                 if (t >= 1f) { c.drawRect(x0, y0, x1, y1, gone); continue }
-                // Pale the ink towards the paper...
-                wash.color = opaque; wash.alpha = (PALE * t * 255).toInt()
+                // Thin the print...
+                wash.color = 0xFF000000.toInt(); wash.alpha = (PALE * t * 255).toInt()
                 c.drawRect(x0, y0, x1, y1, wash)
-                // ...then let the paper show through in clumps of flecks where the ink gave out.
-                grain.colorFilter = grainFilter(t, opaque)
+                // ...then lose it in clumps of flecks where the ink gave out.
+                grain.colorFilter = grainFilter(t, 0xFF000000.toInt())
                 c.drawRect(x0, y0, x1, y1, grain)
             }
         }
+    }
+
+    private val out = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+
+    /** Draws only an art's paper, so the printed text can be drawn (and faded) in a layer of its own. */
+    class PaperOnly(private val art: app.gumpaper.ink.SurfaceArt) : app.gumpaper.ink.SurfaceArt {
+        override fun drawPaper(canvas: Canvas, local: app.gumpaper.core.MmRect, pxPerMm: Double) = art.drawPaper(canvas, local, pxPerMm)
     }
 
     /**

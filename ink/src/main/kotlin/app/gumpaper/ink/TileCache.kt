@@ -73,6 +73,16 @@ class TileCache(
 
     fun isFresh(key: TileKey): Boolean = tiles[key]?.let { it.epoch >= (wanted[key] ?: 0L) } ?: false
 
+    /** The current epoch: a tile rendered from a request made now or later shows every edit so far. */
+    val epochNow get() = epoch
+
+    /**
+     * True when no cached tile of [surface] that meets [local], at any level, was rendered before
+     * [since]: any of them that is drawn, even as a stand-in, already shows what changed then.
+     */
+    fun showsSince(surface: Id, local: MmRect, since: Long): Boolean =
+        knownKeys(surface).none { TileGrid.touched(it, local) && (tiles[it]?.epoch ?: Long.MAX_VALUE) < since }
+
     /** Marks tiles of [surface] that meet [local] stale at every level. */
     fun invalidate(surface: Id, local: MmRect) {
         epoch++
