@@ -112,6 +112,7 @@ class StudyView(
         this.layout = layout
         scroller.forceFinished(true)
         pxPerMm = zoom
+        autoZoom = false
         oy = yMm
         // A new page starts with its text column centred in the part of the panel clear of the
         // satchel and cluster (CTRL-01, CTRL-02), once the zoom is known.
@@ -124,10 +125,16 @@ class StudyView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         fitIfNeeded()
+        // The divider moved or the margin opened: the page pans (never rescales, MARGIN-03) so
+        // its text rests clear of the satchel and cluster again.
+        val l = layout
+        if (l != null && oldw > 0 && w != oldw && pxPerMm > 0f && !fits(l)) ox = restOx(l)
         clamp()
     }
 
     private var startPending = false
+    /** The zoom is still the starting fit (not restored or pinched), so it may follow the chrome. */
+    private var autoZoom = false
 
     /** The text column of the first screenful, in page millimetres. */
     private fun textSpan(l: FrozenLayout): Pair<Double, Double> {
@@ -154,18 +161,29 @@ class StudyView(
 
     private fun fitIfNeeded() {
         val l = layout ?: return
-        if (pxPerMm <= 0f) pxPerMm = fitZoom
+        if (pxPerMm <= 0f) { pxPerMm = fitZoom; autoZoom = true }
         if (startPending) {
             startPending = false
-            val (a, b) = textSpan(l)
-            ox = (a + b) / 2 - (chromeLeftPx + (width - chromeLeftPx - chromeRightPx) / 2f) / pxPerMm
+            ox = restOx(l)
         }
         if (fits(l)) ox = centredOx(l)
         clamp()
     }
 
+    /**
+     * Where the page rests sideways, so no text sits under the satchel or cluster: the text
+     * column centred in the part of the panel clear of them when it fits there; otherwise its
+     * line starts just clear of them (reading starts at the line start; the rest pans into view).
+     */
+    private fun restOx(l: FrozenLayout): Double {
+        val (a, b) = textSpan(l)
+        val k = pxPerMm
+        val clear = (width - chromeLeftPx - chromeRightPx) / k
+        return if (b - a + 2 * START_GAP_MM <= clear) (a + b) / 2 - (chromeLeftPx / k + clear / 2)
+        else a - START_GAP_MM - chromeLeftPx / k
+    }
+
     /** The whole page width shows clear of the satchel and cluster, so it is centred and never pans. */
-    /** Centred in the part of the panel clear of the satchel and cluster. */
     private fun centredOx(l: FrozenLayout): Double = -(chromeLeftPx / pxPerMm + ((width - chromeLeftPx - chromeRightPx) / pxPerMm - l.widthMm) / 2.0)
 
     private fun fits(l: FrozenLayout) = l.widthMm * pxPerMm <= width - chromeLeftPx - chromeRightPx + 0.5f
@@ -182,6 +200,7 @@ class StudyView(
         val minZoom = pageFitZoom * 0.6f
         val maxZoom = TileGrid.pxPerMm(TileGrid.MAX_LEVEL).toFloat()
         val next = (pxPerMm * factor).coerceIn(minZoom, max(minZoom, maxZoom))
+        autoZoom = false
         val mx = ox + fx / pxPerMm; val my = oy + fy / pxPerMm
         pxPerMm = next
         ox = mx - fx / pxPerMm; oy = my - fy / pxPerMm
@@ -216,9 +235,22 @@ class StudyView(
      * wider than the panel can always be panned clear of them (CTRL-01, CTRL-02).
      */
     var chromeLeftPx = 0f
-        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
+        set(v) { if (field != v) { val first = field == 0f && chromeRightPx == 0f; field = v; chromeChanged(first) } }
     var chromeRightPx = 0f
-        set(v) { if (field != v) { field = v; if (width > 0) { clamp(); invalidate() } } }
+        set(v) { if (field != v) { val first = field == 0f && chromeLeftPx == 0f; field = v; chromeChanged(first) } }
+
+    /** The satchel is measured after the page's first layout, so the page rests again once it is known. */
+    private fun chromeChanged(first: Boolean) {
+        if (width <= 0) return
+        val l = layout
+        if (l != null && pxPerMm > 0f) {
+            // Only the first measurement refits a starting zoom; later the zoom never changes by itself.
+            if (autoZoom && first) pxPerMm = fitZoom
+            autoZoom = false
+            ox = restOx(l)
+        }
+        clamp(); invalidate(); onCameraChanged?.invoke()
+    }
 
     private fun clamp() {
         val l = layout ?: return

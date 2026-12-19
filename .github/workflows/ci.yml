@@ -22,10 +22,20 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew --stacktrace -Pgumpaper.jvmOnly=true test || (sleep 30 && ./gradlew --stacktrace -Pgumpaper.jvmOnly=true test)
+      # Only compiling is retried (plugin downloads sometimes fail); a failing test fails once,
+      # instead of running the whole suite a second time.
+      - run: ./gradlew --stacktrace -Pgumpaper.jvmOnly=true testClasses || (sleep 30 && ./gradlew --stacktrace -Pgumpaper.jvmOnly=true testClasses)
+      - run: ./gradlew --stacktrace -Pgumpaper.jvmOnly=true test
+      # PERF-11 heavy dataset benchmark (store/src/test/.../bench/HeavyBench.kt): a full-size Bible
+      # with 3,000 notes, study data paths timed against loose budgets.
+      - name: Heavy dataset benchmark
+        run: ./gradlew -Pgumpaper.jvmOnly=true :store:bench
+      - name: Benchmark summary
+        if: always()
+        run: cat store/build/bench/heavy.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Spec coverage report
         if: always()
-        run: python3 tools/spec_coverage.py --summary > /dev/null
+        run: python3 tools/spec_coverage.py --summary --gate > /dev/null
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -157,7 +167,10 @@ jobs:
             ink/build/reports/androidTests/
             app/build/reports/androidTests/
 
+  # The preview APK is published only from main, and pull requests already compile the app in
+  # the emulator job, so this job runs only after a merge.
   android:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:

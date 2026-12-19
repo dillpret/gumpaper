@@ -50,6 +50,24 @@ class StudyScreenTest {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
+    /** Screens where printed text sat under the satchel or a chrome button, gathered over the run. */
+    private val covered = ArrayList<String>()
+
+    /**
+     * Owner (2026-12-19): flag text under the satchel or buttons. Takes the screenshot, then
+     * notes every word the chrome covers on a resting study screen (StudyScreen.textUnderChrome).
+     * The test fails at its end with every offending screen listed, so one bad screen never
+     * hides the screenshots after it.
+     */
+    private fun restingShot(s: ActivityScenario<MainActivity>, name: String, withTop: Boolean = false) {
+        shot(name)
+        val words = on(s) { a -> a.study?.takeIf { it.workshop == null && it.openBagView == null }?.textUnderChrome(withTop).orEmpty() }
+        if (words.isNotEmpty()) {
+            Log.i("GumPaperTest", "text under chrome in $name: ${words.size} words, e.g. ${words.take(5)}")
+            covered += "$name: ${words.size} words (${words.take(3).joinToString()})"
+        }
+    }
+
     private fun tilesSettled(s: ActivityScenario<MainActivity>) = try {
         waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
     } catch (e: AssertionError) {
@@ -94,7 +112,7 @@ class StudyScreenTest {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
             tilesSettled(s)
-            shot("01-genesis-opening")
+            restingShot(s, "01-genesis-opening", withTop = true)
             // ACC-01: every tappable control in the study chrome is at least 48 dp both ways.
             assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
             // CTRL-01: one control cluster on the non-writing-hand edge (left for the right-handed default).
@@ -121,7 +139,7 @@ class StudyScreenTest {
 
             on(s) { _ -> doc.undo() }
             tilesSettled(s)
-            shot("03-undone")
+            restingShot(s, "03-undone")
             assertTrue(on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).isEmpty() })
             on(s) { _ -> doc.redo() }
             tilesSettled(s)
@@ -185,7 +203,7 @@ class StudyScreenTest {
             // LABEL-05: the focused note's label is the raised one.
             assertEquals(note, on(s) { _ -> page.focusedNote })
             tilesSettled(s); Thread.sleep(600)
-            shot("03g-margin-open")
+            restingShot(s, "03g-margin-open")
             // MARGIN-04: the margin scrolls on its own; the Bible stays put.
             val bibleY = on(s) { _ -> page.oy }
             val marginY = on(s) { _ -> study.margin.scrollY }
@@ -321,6 +339,8 @@ class StudyScreenTest {
             assertEquals(android.view.View.GONE, on(s) { a -> a.saveWarning.visibility })
             on(s) { a -> a.saveWarning.show(app.gumpaper.store.SaveStatus.Failing(3, 0, "disk is full", diskFull = true)) }
             assertEquals(android.view.View.VISIBLE, on(s) { a -> a.saveWarning.visibility })
+            // The notice is large enough to notice at arm's length (critique 2026-12-19).
+            assertTrue(on(s) { a -> a.saveWarning.textSize >= 18f * a.resources.displayMetrics.scaledDensity })
             shot("03s-save-warning")
             on(s) { a -> a.saveWarning.show(app.gumpaper.store.SaveStatus.Saved) }
             assertEquals(android.view.View.GONE, on(s) { a -> a.saveWarning.visibility })
@@ -391,7 +411,7 @@ class StudyScreenTest {
 
             on(s) { a -> a.study!!.jumpTo(1, 2) }
             tilesSettled(s)
-            shot("04-psalm-2")
+            restingShot(s, "04-psalm-2")
 
             on(s) { _ -> page.zoomBy(2.5f, page.width / 2f, page.height / 3f) }
             tilesSettled(s)
@@ -400,7 +420,7 @@ class StudyScreenTest {
             Log.i("GumPaperTest", "stats " + on(s) { _ -> page.stats.summary(page.tiles.busy, 0.0, 0, page.pxPerMm).replace('\n', ';') })
             on(s) { a -> a.study!!.jumpTo(2, 1) }
             tilesSettled(s)
-            shot("06-matthew")
+            restingShot(s, "06-matthew")
         }
         // Reopening returns to the same place (WU-09 acceptance 3).
         Thread.sleep(2000)
@@ -408,7 +428,7 @@ class StudyScreenTest {
             waitFor("study screen again") { on(s) { it.study != null } }
             assertEquals("reopens in Matthew", 2, on(s) { a -> a.study!!.bookIndex })
             tilesSettled(s)
-            shot("07-reopened")
+            restingShot(s, "07-reopened")
 
             // AC-32: the navigation history survives relaunch (Genesis, then Psalms).
             assertEquals(listOf(0, 1), on(s) { a -> a.study!!.nav.all().map { l -> a.study!!.scrollIndex(l.book) } })
@@ -502,7 +522,7 @@ class StudyScreenTest {
             try {
                 waitFor("dark chrome") { on(s) { a -> app.gumpaper.app.Ui.palette.dark && a.study != null } }
                 tilesSettled(s)
-                shot("12-dark-chrome")
+                restingShot(s, "12-dark-chrome")
                 val after = paperPatch(s)
                 for (i in 0..2) assertTrue("paper colour kept: ${before.toList()} vs ${after.toList()}", kotlin.math.abs(before[i] - after[i]) <= 6)
 
@@ -538,7 +558,7 @@ class StudyScreenTest {
                 on(s) { a -> a.study!!.selectPen() }
                 waitFor("night strokes saved") { on(s) { _ -> graph.reader.inkIn(np.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 4 } }
                 tilesSettled(s)
-                shot("12c-dark-paper-light-ink")
+                restingShot(s, "12c-dark-paper-light-ink")
                 on(s) { a -> a.study!!.openBag() }
                 Thread.sleep(600)
                 shot("12d-dark-bag")
@@ -557,7 +577,7 @@ class StudyScreenTest {
             try {
                 waitFor("larger chrome text") { on(s) { a -> a.study != null && chromeTextPx(a.window.decorView, a.study!!.referenceText) > textBefore * 1.2f } }
                 tilesSettled(s)
-                shot("13-large-text")
+                restingShot(s, "13-large-text")
                 assertEquals(scaleBefore.toDouble(), on(s) { a -> a.study!!.page.pxPerMm }.toDouble(), 0.01)
                 assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
             } finally { shell("settings put system font_scale 1.0") }
@@ -569,7 +589,7 @@ class StudyScreenTest {
                 waitFor("left-handed study") { on(s) { a -> a.study?.leftHanded == true && a.study!!.width > 0 } }
                 on(s) { a -> a.study!!.openMargin() }
                 tilesSettled(s); Thread.sleep(600)
-                shot("14-left-handed")
+                restingShot(s, "14-left-handed")
                 // CTRL-02: the page pans far enough to bring its right side clear of the satchel.
                 val clear = on(s) { a -> val p = a.study!!.page; p.stopFling(); p.traceOx = true; p.panBy(-100000f, 0f); val l = p.layout!!
                     val ok = (l.widthMm - p.ox) * p.pxPerMm <= p.width - p.chromeRightPx + 1
@@ -588,6 +608,7 @@ class StudyScreenTest {
                 waitFor("right-handed again") { on(s) { a -> a.study?.leftHanded == false } }
             }
         }
+        assertEquals("no text under the satchel or buttons at rest", emptyList<String>(), covered)
     }
 
     /** Text size in pixels of the chrome label showing [text] (the reference pill), or 0. */
