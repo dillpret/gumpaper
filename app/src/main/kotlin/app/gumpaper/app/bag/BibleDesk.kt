@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.Book
 
 /**
@@ -60,6 +61,25 @@ object BookArt {
         r.set(x, y, x + W, y + H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
         p.color = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
         r.set(x, y, x + 5f, y + H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
+        if (!b.label.isEmpty) bookplate(canvas, b, x, y)
+    }
+
+    /** Paper for the name plate on a cover: a cream label pasted on, so any ink reads on any cover. */
+    const val PLATE = 0xFFF6EEDA.toInt()
+
+    /**
+     * The name written on the cover (BAG-17): a small paper plate pasted on the front, a third of
+     * the way down, with the handwriting fitted into it, so two Bibles never look the same.
+     */
+    private fun bookplate(canvas: Canvas, b: BookCover, x: Float, y: Float) {
+        val left = x + 8.5f; val right = x + W - 3.5f
+        val h = (right - left) * LabelInk.H / LabelInk.W + 3f
+        val top = y + 20f
+        p.color = 0x33000000; r.set(left + 0.4f, top + 0.6f, right + 0.4f, top + h + 0.6f); canvas.drawRoundRect(r, 1.6f, 1.6f, p)
+        p.color = PLATE; r.set(left, top, right, top + h); canvas.drawRoundRect(r, 1.6f, 1.6f, p)
+        p.color = 0x22000000; p.style = Paint.Style.STROKE; p.strokeWidth = 0.25f
+        r.inset(0.9f, 0.9f); canvas.drawRoundRect(r, 1f, 1f, p); p.style = Paint.Style.FILL
+        r.inset(0.6f, 0.6f); LabelArt.draw(canvas, b.label, r)
     }
 
     /** Where the [i]th Bible stands on the book divider, in face millimetres. */

@@ -70,6 +70,7 @@ class Store(val db: Db) {
         db.exec("DELETE FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
+        db.exec("DELETE FROM label WHERE owner_id = ?", b)
         db.exec("DELETE FROM history WHERE workspace_id = ?", b)
         db.exec("DELETE FROM book WHERE id = ?", b)
     }

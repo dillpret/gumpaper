@@ -488,6 +488,17 @@ class StudyScreenTest {
             // WU-18: Bibles on the workshop's book divider. Deleting the default asks for the next
             // default and warns about disposal (BIBLE-09, BIBLE-10); the open Bible moves on (NAV-10).
             on(s) { a -> val st = a.study!!; st.closeBag(); val w = st.openWorkshop(); w.showDivider(st.workshopContents().liveDividers.first().id) }
+            // BAG-17: a name written on one cover tells the two Bibles apart on the shelf.
+            val esv = listOf(floatArrayOf(6f, 5f, 6f, 15f), floatArrayOf(6f, 5f, 12f, 5f), floatArrayOf(6f, 10f, 11f, 10f), floatArrayOf(6f, 15f, 12f, 15f),
+                floatArrayOf(22f, 6f, 18f, 5f, 16f, 7f, 18f, 9.5f, 22f, 11f, 23f, 13.5f, 20f, 15.5f, 16f, 14.5f), floatArrayOf(26f, 5f, 30f, 15f, 34f, 5f))
+            on(s) { a -> val st = a.study!!; val w = st.workshop!!; val book = st.bibleCovers().first().book.id
+                val pad = w.openLabelPad(book, app.gumpaper.app.bag.BookArt.PLATE); esv.forEach { pad.write(*it) } }
+            Thread.sleep(400)
+            shot("11a-cover-name-pad")
+            on(s) { a -> a.study!!.workshop!!.labelPad!!.done() }
+            assertTrue(on(s) { a -> !a.study!!.bibleCovers().first().label.isEmpty })
+            assertTrue(on(s) { a -> a.study!!.bibleCovers().last().label.isEmpty })
+            Thread.sleep(300)
             shot("11-workshop-bibles")
             // CREATE-07: a bound Bible's cover can still change.
             val coverBefore = on(s) { a -> a.study!!.bibleCovers().first().coverArgb }
