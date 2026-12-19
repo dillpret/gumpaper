@@ -88,6 +88,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val newNoteButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.NOTE, "New note") { notes.newNotePressed() }
     /** ANNO-14: the focused note's colour, beside New note. */
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
+    /** The New note / Undo / Redo column, set once in init. */
+    private var clusterView: View? = null
     private val undoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { redo() }
     private val debug = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
@@ -577,7 +579,6 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private var lastInputs: List<app.gumpaper.core.notes.MarginLayout.Input> = emptyList()
     private var lastFrags: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>> = emptyMap()
-    private var clusterView: View? = null
     private val sectionInk = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
     /** Surfaces whose ink changed since the last margin refresh (document listeners may run on any thread). */
     private val staleSections: MutableSet<Id> = java.util.concurrent.ConcurrentHashMap.newKeySet()
