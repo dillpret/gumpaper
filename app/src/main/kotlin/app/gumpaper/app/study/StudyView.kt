@@ -165,6 +165,8 @@ class StudyView(
         if (startPending) {
             startPending = false
             ox = restOx(l)
+            atTop = oy <= 0.0
+            if (atTop) oy = restOy(l)
         }
         if (fits(l)) ox = centredOx(l)
         clamp()
@@ -183,6 +185,15 @@ class StudyView(
         else a - START_GAP_MM - chromeLeftPx / k
     }
 
+    /** At the top of a page, the first line rests below the reference pills. */
+    private fun restOy(l: FrozenLayout): Double {
+        val first = l.lines.firstOrNull()?.top ?: return 0.0
+        return minOf(0.0, first - chromeTopPx / pxPerMm - 1.0)
+    }
+
+    /** The page is still at its starting top position (not scrolled or jumped). */
+    private var atTop = false
+
     /** The whole page width shows clear of the satchel and cluster, so it is centred and never pans. */
     private fun centredOx(l: FrozenLayout): Double = -(chromeLeftPx / pxPerMm + ((width - chromeLeftPx - chromeRightPx) / pxPerMm - l.widthMm) / 2.0)
 
@@ -191,6 +202,7 @@ class StudyView(
     // ---- Camera ----
 
     fun panBy(dxPx: Float, dyPx: Float) {
+        if (dyPx != 0f) atTop = false
         ox -= dxPx / pxPerMm; oy -= dyPx / pxPerMm
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
@@ -213,11 +225,13 @@ class StudyView(
 
     fun jumpTo(yMm: Double) {
         scroller.forceFinished(true)
+        atTop = false
         oy = yMm
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
     fun fling(vx: Float, vy: Float) {
+        if (vy != 0f) atTop = false
         val l = layout ?: return
         val s = pxPerMm
         val maxX = ((l.widthMm * s) - width + chromeRightPx).toInt().coerceAtLeast(0)
@@ -238,6 +252,9 @@ class StudyView(
         set(v) { if (field != v) { val first = field == 0f && chromeRightPx == 0f; field = v; chromeChanged(first) } }
     var chromeRightPx = 0f
         set(v) { if (field != v) { val first = field == 0f && chromeLeftPx == 0f; field = v; chromeChanged(first) } }
+    /** Screen pixels from the top covered by the reference pills. */
+    var chromeTopPx = 0f
+        set(v) { if (field != v) { field = v; chromeChanged(false) } }
 
     /** The satchel is measured after the page's first layout, so the page rests again once it is known. */
     private fun chromeChanged(first: Boolean) {
@@ -248,6 +265,7 @@ class StudyView(
             if (autoZoom && first) pxPerMm = fitZoom
             autoZoom = false
             ox = restOx(l)
+            if (atTop) oy = restOy(l)
         }
         clamp(); invalidate(); onCameraChanged?.invoke()
     }

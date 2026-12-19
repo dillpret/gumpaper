@@ -17,7 +17,7 @@ class SaveWarning(context: Context) : TextView(context) {
         // Readable at arm's length on the tablet (critique 2026-12-19: 14 sp was too small to notice).
         textSize = TEXT_SP
         setLineSpacing(0f, 1.15f)
-        maxWidth = Ui.dp(context, 640f).toInt()
+        maxWidth = Ui.dp(context, 820f).toInt() // two lines, clear of the workshop's quick strip
         gravity = Gravity.CENTER
         setTextColor(0xFF4C4F69.toInt()) // always dark on the butter card, in light and dark chrome
         val pad = Ui.dp(context, 16f).toInt()
@@ -50,6 +50,6 @@ class SaveWarning(context: Context) : TextView(context) {
     override fun onTouchEvent(event: android.view.MotionEvent?) = false
 
     companion object {
-        const val TEXT_SP = 20f
+        const val TEXT_SP = 18f
     }
 }

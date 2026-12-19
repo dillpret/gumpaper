@@ -534,6 +534,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.chromeRightPx = if (leftHanded) chrome else 0f
         // The reference and its pills belong to the Bible, so they sit over the Bible panel
         // (centred in the part clear of the satchel), never over the magic margin.
+        page.chromeTopPx = if (navPills.height > 0) navPills.bottom.toFloat() else 0f
         val clearL = page.left + page.chromeLeftPx; val clearR = page.right - page.chromeRightPx
         navPills.translationX = ((clearL + clearR) / 2f - w / 2f).coerceIn(-w / 2f + navPills.width / 2f, w / 2f - navPills.width / 2f)
     }

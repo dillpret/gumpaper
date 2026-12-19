@@ -558,7 +558,7 @@ class StudyScreenTest {
                 on(s) { a -> a.study!!.selectPen() }
                 waitFor("night strokes saved") { on(s) { _ -> graph.reader.inkIn(np.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 4 } }
                 tilesSettled(s)
-                restingShot(s, "12c-dark-paper-light-ink")
+                restingShot(s, "12c-dark-paper-light-ink", withTop = true)
                 on(s) { a -> a.study!!.openBag() }
                 Thread.sleep(600)
                 shot("12d-dark-bag")
@@ -589,7 +589,7 @@ class StudyScreenTest {
                 waitFor("left-handed study") { on(s) { a -> a.study?.leftHanded == true && a.study!!.width > 0 } }
                 on(s) { a -> a.study!!.openMargin() }
                 tilesSettled(s); Thread.sleep(600)
-                restingShot(s, "14-left-handed")
+                restingShot(s, "14-left-handed", withTop = true)
                 // CTRL-02: the page pans far enough to bring its right side clear of the satchel.
                 val clear = on(s) { a -> val p = a.study!!.page; p.stopFling(); p.traceOx = true; p.panBy(-100000f, 0f); val l = p.layout!!
                     val ok = (l.widthMm - p.ox) * p.pxPerMm <= p.width - p.chromeRightPx + 1
