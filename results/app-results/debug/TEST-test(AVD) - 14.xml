@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="2" failures="2" errors="0" skipped="0" time="0.000" timestamp="2026-12-19T13:51:02" hostname="localhost">
+  <testsuite name="app.gumpaper.app.StudyScreenTest" tests="1" failures="1" errors="0" skipped="0" time="281.846" timestamp="2026-12-19T13:51:02" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="bindReadWriteUndoJumpZoom" classname="app.gumpaper.app.StudyScreenTest" time="281.846">
+      <failure>Test failed with status -1</failure>
+    </testcase>
+  </testsuite>
+  <testsuite name="android-test" tests="1" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-12-19T13:51:02" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="testRunFailed" classname="android-test" time="0.000">
+      <failure>Test run failed to complete. Expected 2 tests, received 0</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

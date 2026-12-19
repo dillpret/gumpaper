@@ -1,0 +1,29 @@
+12-19 13:46:01.836  4013  4140 I TestRunner: started: penInkSitsAboveText(app.gumpaper.ink.TileRendererTest)
+12-19 13:46:01.838  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.838  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.838  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.838  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.839  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.840  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.840  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.840  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.840  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.840  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.844  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.844  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.845  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.845  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.845  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.845  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.845  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.845  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:01.851  4013  4140 I TestRunner: finished: penInkSitsAboveText(app.gumpaper.ink.TileRendererTest)

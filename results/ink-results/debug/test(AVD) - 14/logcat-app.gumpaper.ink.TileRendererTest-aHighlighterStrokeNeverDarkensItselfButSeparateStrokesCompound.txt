@@ -1,0 +1,39 @@
+12-19 13:46:00.889  4013  4140 I TestRunner: started: aHighlighterStrokeNeverDarkensItselfButSeparateStrokesCompound(app.gumpaper.ink.TileRendererTest)
+12-19 13:46:00.905  1537  2707 I FastPair: FastPair: provider is called with method [getCardList]
+12-19 13:46:00.909  1537  3346 I LSR     : Empty geofences. [CONTEXT service_id=277 ]
+12-19 13:46:00.915  1537  2758 I NearbyFastPair: onInitRuntimeState isEnableWearableListener: false [CONTEXT service_id=265 ]
+12-19 13:46:00.917  1537  2758 I NearbyFastPair: FastPairInitIntentOperation: check the Footprints sync tasks. [CONTEXT service_id=265 ]
+12-19 13:46:00.918  1537  2758 I NearbyFastPair: TaskSchedulerUtils cancelTask TAG_FOOTPRINTS_PERIODIC_SCHEDULE success. [CONTEXT service_id=265 ]
+12-19 13:46:00.918  1537  2758 I NearbyFastPair: TSS cancel footprints recon sync [CONTEXT service_id=265 ]
+12-19 13:46:00.920  1537  2758 I NearbyFastPair: TaskSchedulerUtils cancelTask TAG_FOOTPRINTS_RECON_SYNC_SCHEDULE success. [CONTEXT service_id=265 ]
+12-19 13:46:00.920  1537  2758 I NearbyFastPair: TSS scheduleFootprintsOneOffSync: not enable [CONTEXT service_id=265 ]
+12-19 13:46:00.926  1537  4543 I NearbySharing: Runtime state initialization complete. Sharing is enabled. [CONTEXT service_id=194 ]
+12-19 13:46:00.927  1537  4543 W libc    : Access denied finding property "ro.hardware.chipname"
+12-19 13:46:00.927  1537  4543 W ChipsetHelper: Unknown chipset! [CONTEXT service_id=301 ]
+12-19 13:46:00.928  1537  4543 I NnApiDriverManager: Registering application with chipset 'unknown' [CONTEXT service_id=301 ]
+12-19 13:46:00.937  1537  3743 I NearbySharing: onBindSlice failed since shareTargets is empty [CONTEXT service_id=194 ]
+12-19 13:46:00.939  1537  3743 I NearbySharing: Granted slice and Uri permissions to android [CONTEXT service_id=194 ]
+12-19 13:46:00.948  1472  3554 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12-19 13:46:00.949  1472  3554 W Conscrypt: 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-19 13:46:00.949  1472  3554 W Conscrypt: 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@231818047@23.18.18 (190800-535401451):0)
+12-19 13:46:00.950  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.950  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.954  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.954  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.954  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.959  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.959  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.959  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.959  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.959  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.960  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.960  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.960  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.961  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.961  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.961  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.961  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.961  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.962  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.962  4419  4479 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-19 13:46:00.962  4013  4140 I TestRunner: finished: aHighlighterStrokeNeverDarkensItselfButSeparateStrokesCompound(app.gumpaper.ink.TileRendererTest)

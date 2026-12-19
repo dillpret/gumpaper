@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="7" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-19T13:46:02" hostname="localhost">
+  <testsuite name="app.gumpaper.ink.PrintedTextTest" tests="2" failures="0" errors="0" skipped="0" time="4.844" timestamp="2026-12-19T13:46:02" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="bundledFontsLoadAndDifferFromTheSystemFont" classname="app.gumpaper.ink.PrintedTextTest" time="0.068" />
+    <testcase name="frozenTextDrawsInsideItsColumnInItsColours" classname="app.gumpaper.ink.PrintedTextTest" time="4.776" />
+  </testsuite>
+  <testsuite name="app.gumpaper.ink.TileRendererTest" tests="5" failures="0" errors="0" skipped="0" time="1.246" timestamp="2026-12-19T13:46:02" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aHighlighterStrokeNeverDarkensItselfButSeparateStrokesCompound" classname="app.gumpaper.ink.TileRendererTest" time="0.075" />
+    <testcase name="pencilShowsGrain" classname="app.gumpaper.ink.TileRendererTest" time="0.842" />
+    <testcase name="highlighterSitsBeneathPrintedText" classname="app.gumpaper.ink.TileRendererTest" time="0.013" />
+    <testcase name="penInkSitsAboveText" classname="app.gumpaper.ink.TileRendererTest" time="0.016" />
+    <testcase name="waxNeverPassesItsCap" classname="app.gumpaper.ink.TileRendererTest" time="0.300" />
+  </testsuite>
+</testsuites>
