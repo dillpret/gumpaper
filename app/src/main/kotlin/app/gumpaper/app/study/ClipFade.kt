@@ -139,7 +139,15 @@ object ClipFade {
             val pts = StrokeCodec.decode(p.points)
             DoubleArray(pts.size * 2) { i -> if (i % 2 == 0) p.origin.x + pts.xs[i / 2] else p.origin.y + pts.ys[i / 2] }
         }
-        val levels = Clipping.fadeLevels(layout, f, Clipping.emphasis(layout, f, strokes))
+        applyMarked(c, layout, f, Clipping.emphasis(layout, f, strokes), paper)
+    }
+
+    /**
+     * Fades [f]'s words around the runs in [marked] (indices into the layout's runs), which print
+     * at full strength. The binding workshop's sample notes use this with marks it chose itself.
+     */
+    fun applyMarked(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, marked: Set<Int>, paper: Int) {
+        val levels = Clipping.fadeLevels(layout, f, marked)
         val opaque = paper or 0xFF000000.toInt()
         gone.color = opaque
         grain.shader = BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {

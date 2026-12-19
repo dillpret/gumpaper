@@ -65,6 +65,25 @@ class WorkshopTest {
         assertEquals(listOf(ToolType.PEN, ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.ERASER), slots)
     }
 
+    @Test fun nightStarterBagStartsWithLightInks() {
+        // Owner (2026-12-19): the dark preset gives starter pens that read on dark paper.
+        val path = File(dir, "n-${System.nanoTime()}.db").path
+        val db = JdbcDb(path)
+        Schema.migrator.migrate(db) { error("fresh") }
+        val writer = Store(db)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        assertTrue(StarterBag.seedIfEmpty(writer, bag.id, Id::new, t, night = true))
+        val styles = writer.stationery(bag.id).mapNotNull { st -> st.style?.let { writer.style(it) } }
+        val pens = styles.filter { it.tool == ToolType.PEN || it.tool == ToolType.PENCIL }
+        assertEquals(9, pens.size)
+        for (p in pens) {
+            val c = p.argb
+            val luma = 0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)
+            assertTrue(luma > 140, "pen ${Integer.toHexString(c)} reads on dark paper")
+        }
+        assertEquals(3, styles.count { it.tool == ToolType.HIGHLIGHTER }, "tints are unchanged")
+    }
+
     @Test fun pouchesHoldItemsOneLevelDeepAndTrashAsOne() {
         val s = setup()
         val w = s.workshop()
