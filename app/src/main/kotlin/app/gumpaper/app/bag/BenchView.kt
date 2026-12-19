@@ -175,7 +175,7 @@ class BenchView(
             }
             addView(TextView(context).apply {
                 typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.PAPER_INK); text = name
-                isFocusable = true; accessibilityHeading = true
+                isFocusable = true; isAccessibilityHeading = true
             })
         }
         controls.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(context, 10f).toInt() })
