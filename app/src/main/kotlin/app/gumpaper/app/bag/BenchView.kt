@@ -83,9 +83,9 @@ class BenchView(
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, gap, 0, 0)
-                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { if (workshop.undo()) reload() })
+                addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { if (workshop.undo()) reload() }))
                 addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onDone() })
+                addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onDone() }))
             })
         }
         val sheetSide = LinearLayout(context).apply {
@@ -93,9 +93,9 @@ class BenchView(
             addView(scratch, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)
-                addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo on sheet") { scratch.undo() })
+                addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo on sheet") { scratch.undo() }))
                 addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe the sheet") { scratch.sponge() })
+                addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe the sheet") { scratch.sponge() }))
             })
         }
         val row = LinearLayout(context).apply {
@@ -180,6 +180,19 @@ class BenchView(
         }
         controls.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(context, 10f).toInt() })
         target = card
+    }
+
+    /**
+     * The bench is paper and wood and never follows the chrome theme (UX-11), so its buttons keep
+     * the light cream look in dark mode too; dark pills clashed on the kraft bench.
+     */
+    private fun paper(v: TextView): TextView = v.apply {
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = Ui.dp(context, 16f); setColor(Ui.LATTE.pill); setStroke(Ui.dp(context, 1f).toInt(), Ui.LATTE.line)
+        }
+        setTextColor(Ui.PAPER_INK)
+        compoundDrawablesRelative.filterIsInstance<app.gumpaper.app.IconDrawable>().forEach { it.ink = Ui.PAPER_INK; it.invalidateSelf() }
+        outlineAmbientShadowColor = 0xFF6B4A2A.toInt(); outlineSpotShadowColor = 0xFF6B4A2A.toInt()
     }
 
     private fun toolName(t: ToolType) = when (t) {
@@ -335,12 +348,12 @@ class BenchView(
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(sample, LinearLayout.LayoutParams(Ui.dp(context, 36f).toInt(), Ui.dp(context, 36f).toInt()))
             addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 8f).toInt(), 1))
-            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
+            addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
                 val c = Color.HSVToColor(hsv)
                 workshop.addSwatch(c); commit(draft.copy(argb = c)); swatches.requestLayout()
-            }.apply { elevation = 0f })
+            }).apply { elevation = 0f })
         })
-        target.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }.apply { elevation = 0f; textSize = 14f },
+        target.addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }).apply { elevation = 0f; textSize = 14f },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
         target.addView(box)
     }
