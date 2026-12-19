@@ -64,7 +64,8 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context) }
+    // Linear text: it is drawn at a size of a few millimetres on a scaled canvas, where hinting spaces letters badly.
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = Ui.font(context) }
     private val r = RectF()
 
     // ---- Typesetting (worker thread) ----
@@ -138,19 +139,15 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
         val shepherd = first.runs.indices.firstOrNull { first.runs[it].charLength > 0 && first.runs[it].text.trim { c -> !c.isLetter() }.equals("shepherd", true) }
         val word = shepherd ?: firstLines.getOrNull(2)?.let { li -> words(first, li).maxByOrNull { first.runs[it].text.length } }
         if (word != null) note(0, Kind.WORD, listOf(word), 1)
+        // A block: four lines further down the first sheet, so all three notes show together.
+        val bstart = (firstLines.size * 0.3).toInt().coerceAtLeast(4).coerceAtMost(max(0, firstLines.size - 4))
+        val block = firstLines.drop(bstart).take(4)
+        if (block.isNotEmpty()) note(0, Kind.BLOCK, block.flatMap { words(first, it) }, 3)
         // One line: from Psalm 24 (its own page, or further down the scroll).
         val lineSheet = if (sheets.size >= 3 && sheets[1].book == sheets[0].book) 1 else 0
         val ll = textLines(sheets[lineSheet].layout)
-        val lineAt = if (lineSheet == 0) (ll.size * 0.62).toInt() else (ll.size * 0.35).toInt()
+        val lineAt = if (lineSheet == 0) (ll.size * 0.62).toInt().coerceAtLeast(bstart + 6) else (ll.size * 0.35).toInt()
         ll.getOrNull(lineAt)?.let { note(lineSheet, Kind.LINE, words(sheets[lineSheet].layout, it), 1) }
-        // A block: four lines of the Gospel passage from verse 3 on, else near the end.
-        val last = sheets.lastIndex
-        val bl = sheets[last].layout
-        val blines = textLines(bl)
-        val v3 = bl.verseTop(bl.chapters.firstOrNull()?.chapter ?: 0, 3)
-        val start = if (last > lineSheet && v3 != null) blines.indexOfFirst { bl.lines[it].bottom > v3 }.coerceAtLeast(0) else (blines.size * 0.8).toInt().coerceAtMost(max(0, blines.size - 4))
-        val block = blines.drop(start).take(4)
-        if (block.isNotEmpty()) note(last, Kind.BLOCK, block.flatMap { words(bl, it) }, 3)
         return out
     }
 
