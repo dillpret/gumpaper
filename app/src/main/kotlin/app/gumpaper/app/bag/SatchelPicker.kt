@@ -85,6 +85,15 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
     }
 
     companion object {
+        /** Shows the picker with its top-left at ([x], [y]) in screen pixels over [parent]'s window. */
+        fun showAt(parent: View, x: Int, y: Int, initial: SatchelLook, onChange: (SatchelLook) -> Unit, onWriteFlap: (() -> Unit)? = null): PopupWindow {
+            val picker = SatchelPicker(parent.context, initial, onChange, onWriteFlap)
+            return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+                elevation = Ui.dp(parent.context, 50f)
+                showAtLocation(parent, android.view.Gravity.TOP or android.view.Gravity.START, x, y)
+            }
+        }
+
         fun show(anchor: View, initial: SatchelLook, onChange: (SatchelLook) -> Unit, onWriteFlap: (() -> Unit)? = null): PopupWindow {
             val picker = SatchelPicker(anchor.context, initial, onChange, onWriteFlap)
             return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
