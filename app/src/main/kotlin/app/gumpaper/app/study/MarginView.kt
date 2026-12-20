@@ -104,7 +104,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         set(v) { field = v; invalidate() }
     var paperArgb: Int
         get() = paper.color
-        set(v) { if (paper.color != v) dropClips(); paper.color = v; invalidate() }
+        set(v) { if (paper.color != v) dropClips(); paper.color = v; live.paperDark = isDark(v); invalidate() }
     private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
 
@@ -156,9 +156,16 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
     private val dst = RectF()
 
-    /** Rendered clippings keyed by note and fragment, at [cacheZoom]. */
-    private val clips = HashMap<Pair<Id, Int>, Bitmap>()
-    private var cacheZoom = 0f
+    /**
+     * Rendered clippings keyed by note and fragment. A clipping whose zoom or content is out of
+     * date keeps showing (stretched) while a few are rendered again each frame, so zooming or a
+     * margin rebuild never stalls a frame rendering every clipping at once (owner 2026-12-20).
+     */
+    private class Clip(val bmp: Bitmap, val zoom: Float) { var stale = false }
+    private val clips = HashMap<Pair<Id, Int>, Clip>()
+    private var clipRenders = 0
+    private var clipsBehind = false
+    private var lastZoomAt = 0L
 
     // ---- Content ----
 
@@ -182,6 +189,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             }
         }
         sections = next
+        for (n in next) page.inkOnly += n.note.section
         dropClips()
         clamp(); invalidate()
     }
@@ -192,7 +200,9 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     private fun currentOffset(note: Id): Double = (offsets[note] ?: 0.0) * moveProgress
 
     /** Ink or text under a clipping changed: render it again. */
-    fun dropClips() { clips.values.forEach { it.recycle() }; clips.clear() }
+    fun dropClips() { clips.values.forEach { it.stale = true }; invalidate() }
+
+    private fun forgetClips() { clips.values.forEach { it.bmp.recycle() }; clips.clear() }
 
     /** The first time a book's margin opens it uses the Bible's zoom, then keeps its own (MARGIN-05). */
     fun ensureZoom(fallback: Float) { if (pxPerMm <= 0f) pxPerMm = fallback }
@@ -218,6 +228,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (!ready()) return
         val mx = ox + fx / pxPerMm; val my = scrollY + fy / pxPerMm
         pxPerMm = (pxPerMm * factor).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        lastZoomAt = android.os.SystemClock.uptimeMillis()
         ox = mx - fx / pxPerMm; scrollY = my - fy / pxPerMm
         clamp(); invalidate()
     }
@@ -254,9 +265,13 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
         if (sections.isEmpty()) drawEmptyHint(canvas)
         if (!ready()) return
-        if (cacheZoom != pxPerMm && glide?.isRunning != true) { dropClips(); cacheZoom = pxPerMm }
+        clipRenders = CLIP_RENDERS_PER_FRAME; clipsBehind = false
         val viewBottom = scrollY + height / pxPerMm
         val art = page.surface?.let { page.artFor(it) }
+        painter.beginFrame()
+        val level = app.gumpaper.core.tiles.TileGrid.levelFor(pxPerMm.toDouble())
+        if (scrollY != lastScrollY) { dirY = if (scrollY > lastScrollY) 1 else -1; lastScrollY = scrollY }
+        var waiting = false
         for (s in sections) {
             val off = currentOffset(s.note.id)
             if (s.placed.bottom + off < scrollY || s.placed.top + off > viewBottom) continue
@@ -296,85 +311,45 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val rx = screenX(s.originX); val ry = screenY(s.originY)
             drawRuling(canvas, s, if (s.stacked) 0f else rx, width.toFloat())
             if (!s.stacked) canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
-            // The section's writing, clipped to its writable area (MARGIN-06): its stored ink, ink
-            // just written that the section does not hold yet, and the stroke being written.
-            val ink = withFresh(s)
-            val wets = wetsIn(s.note.id)
-            if (ink.isNotEmpty() || wets.isNotEmpty()) {
+            // The section's writing, clipped to its writable area (MARGIN-06): the section's own
+            // tiles, drawn by the same painter and live-ink layer as the Bible page, so loading,
+            // stand-ins, fresh ink and the stroke under the pen behave the same in both.
+            val sid = s.note.section
+            val lox = ox - s.originX; val loy = scrollY - s.originY
+            val depth = s.placed.bottom - s.originY
+            val visible = MmRect(max(0.0, lox), max(0.0, loy), lox + width / pxPerMm, minOf(depth, loy + height / pxPerMm))
+            if (!visible.isEmpty) {
                 canvas.save()
                 canvas.clipRect(maxOf(rx, 0f), ry, width.toFloat(), bottom)
-                canvas.translate(rx, ry)
-                canvas.scale(pxPerMm, pxPerMm)
-                for (w in wets) if (w.under) { canvas.saveLayer(null, underInk); w.draw(canvas); canvas.restore() }
-                val local = MmRect(ox - s.originX, scrollY - s.originY, ox - s.originX + width / pxPerMm, scrollY - s.originY + height / pxPerMm)
-                if (ink.isNotEmpty()) renderer.draw(canvas, local, pxPerMm.toDouble(), TileContent(null, ink))
-                for (w in wets) if (!w.under) w.draw(canvas)
+                painter.draw(canvas, sid, MmRect(0.0, 0.0, visible.maxX, depth), visible, level, pxPerMm, lox, loy, dirY, frame)
+                live.draw(canvas, sid, pxPerMm, lox, loy, frame.covered)
                 canvas.restore()
+                if (frame.missing > 0) waiting = true
             }
             canvas.restore()
         }
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
+        if (waiting || painter.animating || clipsBehind) postInvalidateOnAnimation()
     }
 
-    // ---- Wet and fresh ink (owner 2026-12-19: ink blinked as it dried, tints went over the text) ----
+    // ---- Wet and fresh ink: the same LiveInk as the Bible page (owner 2026-12-20) ----
 
-    /** The stroke being written in a section when the margin draws it itself (WetInk), with its section. */
-    var wet: WetInk? = null
-        private set
-    private var wetSection: Section? = null
-    private val handing = ArrayList<Pair<Id, WetInk>>()
-    private val fresh = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>>()
-    /** Tints blend into the paper and its ruling, deeper on light paper and lighter on dark (W1). */
-    private val underInk = Paint()
+    private val painter = app.gumpaper.app.surface.TilePainter(page.tiles, page.budget)
+    /** Wet and fresh ink in the sections: the same layer type as the Bible page's. */
+    val live = app.gumpaper.app.surface.LiveInk(this, page.meshes, painter)
+    private val frame = app.gumpaper.app.surface.TilePainter.Frame()
+    private var dirY = 0
+    private var lastScrollY = 0.0
+    private val tilesReady: () -> Unit = { postInvalidateOnAnimation() }
+    init { page.tileListeners += tilesReady }
 
-    fun startWet(s: Section, style: app.gumpaper.core.model.BrushStyle) {
-        wet = WetInk(style); wetSection = s
-        val c = paper.color
-        val dark = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
-        underInk.blendMode = if (dark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
-    }
-
-    /** Adds a pen position in view pixels to the wet stroke, in its section's millimetres. */
-    fun addWet(vx: Float, vy: Float, pressure: Float, timeMs: Long) {
-        val w = wet ?: return; val s = wetSection ?: return
-        w.add((ox + vx / pxPerMm - s.originX).toFloat(), (scrollY + vy / pxPerMm - s.originY).toFloat(), pressure, timeMs)
-        invalidate()
-    }
-
-    fun endWet() { if (wet != null) { wet = null; wetSection = null; invalidate() } }
-
-    /** The pen lifted: the wet stroke keeps drawing until [dropWet], while a new one may start. */
-    fun releaseWet(): WetInk? {
-        val w = wet ?: return null; val s = wetSection ?: return null
-        handing += s.note.id to w; wet = null; wetSection = null
-        return w
-    }
-
-    fun dropWet(w: WetInk?) { if (w != null && handing.removeAll { it.second === w }) invalidate() }
-
-    private fun wetsIn(note: Id): List<WetInk> {
-        val out = handing.filter { it.first == note }.map { it.second }
-        val w = wet
-        return if (w != null && wetSection?.note?.id == note) out + w else out
-    }
-
-    /** Ink just committed to [note]'s section, drawn until the section is rebuilt holding it. */
-    fun addFresh(note: Id, ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>) {
-        fresh[note] = fresh[note].orEmpty() + ink
-        invalidate()
-    }
-
-    private fun withFresh(s: Section): List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> {
-        val f = fresh[s.note.id] ?: return s.ink
-        val have = s.ink.mapTo(HashSet()) { it.first.id }
-        val missing = f.filter { it.first.id !in have }
-        if (missing.isEmpty()) { fresh.remove(s.note.id); return s.ink }
-        if (missing.size < f.size) fresh[s.note.id] = missing
-        return s.ink + missing
-    }
+    /** The stroke being written in a section when the margin draws it itself (WetInk). */
+    val wet get() = live.wet
 
     /** After undo, redo or erasing, the document is the truth again. */
-    fun clearFresh() { if (fresh.isNotEmpty()) { fresh.clear(); invalidate() } }
+    fun clearFresh() = live.clearFresh()
+
+    private fun isDark(c: Int) = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
 
     /** View x, y and radius of the eraser while erasing in a section. */
     var eraser: Triple<Float, Float, Float>? = null
@@ -387,7 +362,12 @@ class MarginView(context: Context, private val page: StudyView, private val rend
      */
     private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Bitmap? {
         val key = s.note.id to i
-        clips[key]?.let { return it }
+        val have = clips[key]
+        if (have != null && !have.stale && have.zoom == pxPerMm) return have.bmp
+        // An out-of-date clipping shows until its turn; during a pinch or glide, only missing ones render.
+        val busy = glide?.isRunning == true || android.os.SystemClock.uptimeMillis() - lastZoomAt < 150
+        if (have != null && (clipRenders <= 0 || (busy && !have.stale))) { clipsBehind = true; return have.bmp }
+        clipRenders--
         val scroll = page.surface ?: return null
         val pad = ClipFade.PAD_MM
         val k = minOf(pxPerMm, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
@@ -413,7 +393,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), TileContent(null, inks))
         c.restore()
         ClipFade.drawEdge(c, f, k, bibleArgb)
-        clips[key] = bmp
+        have?.bmp?.recycle()
+        clips[key] = Clip(bmp, pxPerMm)
         return bmp
     }
 
@@ -479,7 +460,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         return hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
     }
 
-    fun release() { glide?.cancel(); moveGlide?.cancel(); dropClips() }
+    fun release() { glide?.cancel(); moveGlide?.cancel(); forgetClips(); page.tileListeners -= tilesReady; live.release() }
 
     companion object {
         const val MARGIN_PAPER = 0xFFFDFAF2.toInt()
@@ -496,5 +477,6 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val MAX_ZOOM = 64f
         const val TAP_SLOP = 18f
         const val RULE_GRAB_PX = 36f
+        const val CLIP_RENDERS_PER_FRAME = 2
     }
 }

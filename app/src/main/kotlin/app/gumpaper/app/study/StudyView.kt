@@ -37,8 +37,8 @@ import kotlin.math.min
  */
 class StudyView(
     context: Context,
-    private val budget: CacheBudget,
-    private val meshes: Strokes.MeshCache,
+    val budget: CacheBudget,
+    val meshes: Strokes.MeshCache,
     private val reader: Store,
     private val doc: Document,
 ) : View(context) {
@@ -78,22 +78,35 @@ class StudyView(
     private val arts = ConcurrentHashMap<Id, SurfaceArt>()
     private val styles = ConcurrentHashMap<Id, BrushStyle>()
     private val source = TileSource { key ->
-        val art = arts[key.surface] ?: return@TileSource null
+        // Bible pages carry their printed art; margin sections are ink on the margin's own paper.
+        val art = arts[key.surface]
+        if (art == null && key.surface !in inkOnly) return@TileSource null
         val ink = doc.inkIn(key.surface, key.rect).map { it.portion to style(it.style) }
         TileContent(art, ink)
     }
-    val tiles = TileCache(budget, source, meshes) { postInvalidateOnAnimation(); onTilesReady?.invoke() }
+    val tiles = TileCache(budget, source, meshes) { postInvalidateOnAnimation(); onTilesReady?.invoke(); tileListeners.forEach { it() } }
     var onTilesReady: (() -> Unit)? = null
+    /** Other views drawing from [tiles] (the margin), told when a tile is ready. */
+    val tileListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /** Surfaces tiled without printed art (margin sections), drawn by other views through [painter]. */
+    val inkOnly: MutableSet<Id> = ConcurrentHashMap.newKeySet()
+
+    /** Draws tiles the same way for the page and the margin (shared stand-ins, fade-in, last frame). */
+    val painter = app.gumpaper.app.surface.TilePainter(tiles, budget)
+    /** Wet and fresh ink on the page, drawn the same way as in the margin. */
+    val live = app.gumpaper.app.surface.LiveInk(this, meshes, painter)
+    private val frame = app.gumpaper.app.surface.TilePainter.Frame()
+    /** The sign of the last vertical camera move, so tiles are fetched ahead of a scroll. */
+    private var dirY = 0
+    private var lastOy = 0.0
 
     private val scroller = OverScroller(context)
-    private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val paperPaint = Paint().apply { color = Ui.PAPER }
     private val shadowPaint = Paint().apply { color = 0x22000000 }
-    private val src = Rect()
-    private val dst = RectF()
 
     init {
-        doc.addListener { s, r -> post { tiles.invalidate(s, r); if (snap?.surface == s) snap = null; invalidate() } }
+        doc.addListener { s, r -> post { tiles.invalidate(s, r); painter.dropSnap(s); invalidate() } }
     }
 
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
@@ -106,10 +119,10 @@ class StudyView(
     /** Shows [surface] with [art], at [yMm] from the top (or the saved camera when given). */
     fun show(surface: Id, layout: FrozenLayout, art: SurfaceArt, yMm: Double, zoom: Float = 0f) {
         val newSurface = this.surface != surface
-        if (newSurface) arts.clear()
+        if (newSurface) { arts.clear(); live.clearFresh() }
         arts[surface] = art
         this.surface = surface
-        snap = null
+        painter.dropSnaps()
         this.layout = layout
         scroller.forceFinished(true)
         pxPerMm = zoom
@@ -365,268 +378,55 @@ class StudyView(
 
         val visible = MmRect(max(0.0, ox), max(0.0, oy), min(l.widthMm, ox + width / k), min(l.heightMm, oy + height / k))
         if (visible.isEmpty) return
+        if (oy != lastOy) { dirY = if (oy > lastOy) 1 else -1; lastOy = oy }
         val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
-        val cx = (visible.minX + visible.maxX) / 2; val cy = (visible.minY + visible.maxY) / 2
-        fun near(keys: List<TileKey>) = keys.sortedBy { key -> val r = key.rect; kotlin.math.hypot((r.minX + r.maxX) / 2 - cx, (r.minY + r.maxY) / 2 - cy) }
 
-        // 1. A coarse level two steps down is kept ready under everything: cheap to render, so a
-        //    tile still rendering shows a soft version of itself instead of bare paper.
-        val coarse = max(TileGrid.MIN_LEVEL, level - 2)
-        if (coarse < level) for (key in TileGrid.covering(s, visible, coarse)) if (!tiles.isFresh(key)) tiles.request(key)
-
-        // 2. The visible tiles, centre first. While any is missing, the last whole frame is laid
-        //    under them, stretched to the new camera, so a quick run of zooms never flashes paper
-        //    or swaps between coarse and sharp stand-ins.
-        val keys = near(TileGrid.covering(s, visible, level))
-        val complete = keys.all { tiles.get(it) != null }
         // Tiles are whole squares: the last column and row run past the page, and their paper
         // must not cover the binding's edge and cover (owner 2026-12-19, a wide binding).
         canvas.save()
         canvas.clipRect(page)
-        if (!complete) drawSnap(canvas, s)
-        var missing = 0; var blank = 0
-        // What each visible tile's area shows, and how new that content is (the tile epoch it was
-        // rendered at): fresh ink is drawn wherever the content is older than the ink, so ink
-        // never blinks out when a zoom shows an older tile, stand-in or last frame (owner 2026-12-19).
-        covered.clear()
-        for (key in keys) {
-            val tile = tiles.get(key)
-            if (tile != null) { draw(canvas, tile.bitmap, key, null); covered += key.rect to tile.epoch }
-            else {
-                missing++
-                val e = drawFallback(canvas, key)
-                if (e == NOTHING) blank++
-                covered += key.rect to (if (e == NOTHING) snapEpoch(s) else e)
-            }
-            if (tile == null || !tiles.isFresh(key)) tiles.request(key)
-        }
-
-        // 3. A prefetch band half a screen above and below, so scrolling finds tiles ready, but
-        //    only while the cache has room: prefetching must never evict what is on screen.
-        if (tiles.busy < tiles.maxInFlight && budget.usedBytes < budget.maxBytes * 0.6) {
-            val h = height / k * 0.5
-            val ahead = MmRect(visible.minX, max(0.0, visible.minY - h), visible.maxX, min(l.heightMm, visible.maxY + h))
-            for (key in near(TileGrid.covering(s, ahead, level))) {
-                if (tiles.busy >= tiles.maxInFlight) break
-                if (tiles.get(key) == null) tiles.request(key)
-            }
-        }
-
-        // 4. Ink committed since its tiles were drawn, drawn directly until the tiles catch up.
-        drawFresh(canvas, covered)
-        drawWetUnder(canvas)
-        drawWetOver(canvas)
+        painter.beginFrame()
+        painter.draw(canvas, s, MmRect(0.0, 0.0, l.widthMm, l.heightMm), visible, level, k, ox, oy, dirY, frame)
+        // Ink committed since its tiles were drawn, and the stroke under the pen.
+        live.draw(canvas, s, k, ox, oy, frame.covered)
         canvas.restore()
 
-        // 5. Note labels, stuck to the paper.
+        // Note labels, stuck to the paper.
         drawLabels(canvas)
 
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
 
-        if (complete && keys.all { tiles.isFresh(it) }) keepSnap(s, keys)
-
-        stats.frame((System.nanoTime() - t0) / 1e6, missing, blank)
-        if (missing > 0 || tiles.busy > 0) postInvalidateOnAnimation()
+        stats.frame((System.nanoTime() - t0) / 1e6, frame.missing, frame.blank)
+        if (frame.missing > 0 || tiles.busy > 0 || painter.animating) postInvalidateOnAnimation()
         onFrame?.invoke()
     }
 
-    private fun draw(canvas: Canvas, bmp: android.graphics.Bitmap, key: TileKey, part: MmRect?) {
-        val r = part ?: key.rect
-        val k = pxPerMm
-        dst.set(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
-        if (part == null) {
-            canvas.drawBitmap(bmp, null, dst, bitmapPaint)
-        } else {
-            val tr = key.rect
-            val ppm = TileGrid.PX / tr.width
-            src.set(((r.minX - tr.minX) * ppm).toInt(), ((r.minY - tr.minY) * ppm).toInt(), ((r.maxX - tr.minX) * ppm).toInt(), ((r.maxY - tr.minY) * ppm).toInt())
-            canvas.drawBitmap(bmp, src, dst, bitmapPaint)
-        }
-    }
+    // ---- Fresh and wet ink (shared with the margin: app.gumpaper.app.surface.LiveInk) ----
 
-    // ---- Last whole frame (rapid-zoom stand-in) ----
-
-    // Tile bitmaps are hardware bitmaps and are never recycled (an evicted tile is only dropped),
-    // so holding the last whole frame's tiles keeps them drawable at little cost: one screenful.
-    private class Snap(val surface: Id, val tiles: List<Pair<TileKey, TileCache.Tile>>, val ox: Double, val oy: Double, val k: Float) {
-        val epoch = tiles.minOfOrNull { it.second.epoch } ?: -1L
-    }
-    private var snap: Snap? = null
-
-    /** The epoch of the last whole frame's content, or NOTHING when there is none (bare paper). */
-    private fun snapEpoch(s: Id): Long = snap?.takeIf { it.surface == s }?.epoch ?: NOTHING
-
-    private fun drawSnap(canvas: Canvas, s: Id) {
-        val sn = snap ?: return
-        if (sn.surface != s) return
-        for ((key, t) in sn.tiles) draw(canvas, t.bitmap, key, null)
-    }
-
-    /** Remembers the frame's tiles once every one is present and current. */
-    private fun keepSnap(s: Id, keys: List<TileKey>) {
-        val sn = snap
-        if (sn != null && sn.surface == s && sn.ox == ox && sn.oy == oy && sn.k == pxPerMm) return
-        snap = Snap(s, keys.map { key -> key to (tiles.get(key) ?: return) }, ox, oy, pxPerMm)
-    }
-
-    /**
-     * Stand-ins while a tile renders, layered so no part of it ever shows bare paper: the nearest
-     * coarser tile (upscaled) first, then any finer tiles one or two levels down on top. After a
-     * quick zoom out and back in, part-covered tiles stay whole. Returns the oldest epoch drawn,
-     * or [NOTHING] if nothing was drawn.
-     */
-    private fun drawFallback(canvas: Canvas, key: TileKey): Long {
-        var oldest = Long.MAX_VALUE
-        var p = key
-        for (i in 0 until 4) {
-            if (p.level <= TileGrid.MIN_LEVEL) break
-            p = p.parent()
-            val t = tiles.get(p) ?: continue
-            draw(canvas, t.bitmap, p, key.rect); oldest = min(oldest, t.epoch)
-            break
-        }
-        for (depth in 2 downTo 1) {
-            if (key.level + depth > TileGrid.MAX_LEVEL) continue
-            val n = 1 shl depth
-            for (dx in 0 until n) for (dy in 0 until n) {
-                val c = TileKey(key.surface, key.level + depth, key.tx * n + dx, key.ty * n + dy)
-                tiles.get(c)?.let { draw(canvas, it.bitmap, c, null); oldest = min(oldest, it.epoch) }
-            }
-        }
-        return if (oldest == Long.MAX_VALUE) NOTHING else oldest
-    }
-
-    // ---- Fresh ink (wet to dry hand-off) ----
-
-    /** Ink committed at tile epoch [epoch]: tiles rendered at that epoch or later already show it. */
-    private class Fresh(val ink: List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>, val region: MmRect, val epoch: Long)
-    private val fresh = ArrayList<Fresh>()
-    /** Each visible tile's area this frame and the epoch of what it shows there. */
-    private val covered = ArrayList<Pair<MmRect, Long>>()
-    private val freshRenderer = app.gumpaper.ink.TileRenderer(meshes)
-    private val meshWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-mesh") }
-    private val meshCache = meshes
-
-    /**
-     * Takes over drawing of just-committed ink: its meshes are built off the UI thread, then
-     * [ready] runs (the caller drops the wet stroke) and the ink is drawn here, directly, over any
-     * tile, stand-in or last frame that was rendered before it, until every tile of its surface
-     * at every level has caught up. Nothing blinks at the hand-off, on a pan or on a zoom.
-     */
-    fun addFresh(ink: List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>, ready: () -> Unit) {
-        if (ink.isEmpty()) { ready(); return }
-        meshWorker.execute {
-            for ((p, st) in ink) if (st.tool != app.gumpaper.core.model.ToolType.PENCIL && st.tool != app.gumpaper.core.model.ToolType.WAX) {
-                meshCache.get(p.id) { Strokes.build(st, app.gumpaper.core.StrokeCodec.decode(p.points)) }
-            }
-            post {
-                // The document invalidated the tiles when the ink was committed, before this ran.
-                fresh += Fresh(ink, ink.map { it.first.bounds }.reduce { a, b -> a.union(b) }, tiles.epochNow)
-                while (fresh.size > MAX_FRESH) fresh.removeAt(0)
-                ready()
-                invalidate()
-            }
-        }
-    }
+    /** Hands just-committed ink to the live layer; [ready] runs in the frame it first draws. */
+    fun addFresh(ink: List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>, ready: () -> Unit) = live.addFresh(ink, ready)
 
     /** Drops fresh ink (after undo, redo or erasing, the tiles are the truth again). */
-    fun clearFresh() { if (fresh.isNotEmpty()) { fresh.clear(); invalidate() } }
-
-    private val freshClip = android.graphics.Path()
-
-    private fun drawFresh(canvas: Canvas, covered: List<Pair<MmRect, Long>>) {
-        if (fresh.isEmpty()) return
-        val s = surface
-        val it = fresh.iterator()
-        while (it.hasNext()) {
-            val f = it.next()
-            val draw = f.ink.filter { p -> p.first.surface == s }
-            if (draw.isEmpty()) { it.remove(); continue }
-            // Only where what is on screen predates the ink.
-            freshClip.reset()
-            var any = false
-            for ((r, e) in covered) if (e < f.epoch && r.intersects(f.region)) {
-                freshClip.addRect(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat(), android.graphics.Path.Direction.CW); any = true
-            }
-            if (!any) {
-                // Retired once no tile of the surface, at any level, is older than it.
-                if (s != null && tiles.showsSince(s, f.region, f.epoch) && snapEpoch(s).let { it == NOTHING || it >= f.epoch }) it.remove()
-                continue
-            }
-            canvas.save()
-            canvas.scale(pxPerMm, pxPerMm)
-            canvas.translate(-ox.toFloat(), -oy.toFloat())
-            canvas.clipPath(freshClip)
-            val (tints, inks) = draw.partition { p -> p.second.isTint }
-            // Tints go on blended so the printed text in the tiles shows through as if on top (W1).
-            if (tints.isNotEmpty()) {
-                canvas.saveLayer(null, underText)
-                freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, tints))
-                canvas.restore()
-            }
-            if (inks.isNotEmpty()) freshRenderer.draw(canvas, f.region, pxPerMm.toDouble(), TileContent(null, inks))
-            canvas.restore()
-        }
-    }
-
-    // ---- Wet tints (W1: highlighter and wax sit under the text while drawing too) ----
+    fun clearFresh() = live.clearFresh()
 
     /** Whether the Bible paper is dark (light ink): tints then blend lighter instead of darker. */
-    var paperDark = false
-        set(v) { field = v; underText.blendMode = if (v) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY }
-    // BlendMode, not PorterDuff.Mode.MULTIPLY: the latter multiplies alpha too, so the empty parts
-    // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
-    private val underText = Paint().apply { blendMode = android.graphics.BlendMode.MULTIPLY }
+    var paperDark: Boolean
+        get() = live.paperDark
+        set(v) { live.paperDark = v }
 
-    /** The stroke being written when the page draws it itself (WetInk: tints, pencil), else null. */
-    var wet: WetInk? = null
-        private set
+    /** The stroke being written when the page draws it itself (tints, pencil), else null. */
+    val wet get() = live.wet
 
-    fun startWet(style: BrushStyle) { wet = WetInk(style) }
+    fun startWet(style: BrushStyle) { surface?.let { live.startWet(it, style) } }
 
     /** Adds a pen position in view pixels, with the pen's pressure and event time. */
-    fun addWet(xPx: Float, yPx: Float, pressure: Float, timeMs: Long) {
-        val w = wet ?: return
-        w.add((ox + xPx / pxPerMm).toFloat(), (oy + yPx / pxPerMm).toFloat(), pressure, timeMs)
-        invalidate()
-    }
+    fun addWet(xPx: Float, yPx: Float, pressure: Float, timeMs: Long) =
+        live.addWet((ox + xPx / pxPerMm).toFloat(), (oy + yPx / pxPerMm).toFloat(), pressure, timeMs)
 
-    /** Stops drawing the wet stroke (cancelled). */
-    fun endWet() { if (wet != null) { wet = null; invalidate() } }
+    fun endWet() = live.endWet()
+    fun releaseWet() = live.releaseWet()
+    fun dropWet(w: app.gumpaper.app.surface.WetInk?) = live.dropWet(w)
 
-    /** Finished wet strokes still drawn until their dry ink takes their place. */
-    private val handing = ArrayList<WetInk>()
-
-    /** The pen lifted: the wet stroke keeps drawing until [dropWet], while a new one may start. */
-    fun releaseWet(): WetInk? { val w = wet ?: return null; wet = null; handing += w; return w }
-
-    fun dropWet(w: WetInk?) { if (w != null && handing.remove(w)) invalidate() }
-
-    /** Wet tints go under the printed text, like the dry tiles (W1). */
-    private fun drawWetUnder(canvas: Canvas) {
-        for (w in handing + listOfNotNull(wet)) {
-            if (!w.under || w.isEmpty) continue
-            canvas.save()
-            canvas.scale(pxPerMm, pxPerMm)
-            canvas.translate(-ox.toFloat(), -oy.toFloat())
-            canvas.saveLayer(null, underText)
-            w.draw(canvas)
-            canvas.restore()
-            canvas.restore()
-        }
-    }
-
-    /** Wet pencil sits on top of the text, with its grain (owner 2026-12-19). */
-    private fun drawWetOver(canvas: Canvas) {
-        for (w in handing + listOfNotNull(wet)) {
-            if (w.under || w.isEmpty) continue
-            canvas.save()
-            canvas.scale(pxPerMm, pxPerMm)
-            canvas.translate(-ox.toFloat(), -oy.toFloat())
-            w.draw(canvas)
-            canvas.restore()
-        }
-    }
 
     // ---- Note labels (LABEL-01, LABEL-05) ----
 
@@ -753,13 +553,9 @@ class StudyView(
     val stats = FrameStats()
     var onFrame: (() -> Unit)? = null
 
-    fun release() { glide?.cancel(); snap = null; tiles.shutdown(); meshWorker.shutdownNow() }
+    fun release() { glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release() }
 
     private companion object {
-        /** No content drawn (bare paper). */
-        const val NOTHING = -1L
-        /** Fresh ink entries kept at most (each is retired once every tile has caught up). */
-        const val MAX_FRESH = 64
         const val FLAG_W_MM = 7.0
         const val FLAG_H_MM = 3.2
         /** Paper left showing between the divider and the text when a left-handed page opens. */

@@ -1,0 +1,70 @@
+package app.gumpaper.core.tiles
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The tiles one frame of a surface asks for, most urgent first (owner 2026-12-20: scrolling the
+ * heavy Bible showed bare paper, then tiles and writing popped in; the prototype showed a blurry
+ * page that sharpened). Four tiers, each ordered from the screen's centre outwards:
+ *
+ * 0. Coarse tiles [COARSE_STEPS] levels down under the screen. A coarse tile covers sixteen
+ *    sharp ones and renders about as fast as one, so the screen is never bare for long.
+ * 1. The sharp tiles on screen.
+ * 2. Coarse tiles a screen above and below, and [AHEAD_SCREENS] screens in the direction the
+ *    page is moving, so a scroll or fling always lands on at least a blurry page.
+ * 3. Sharp tiles half a screen above and below and a screen ahead (only while the cache has room;
+ *    prefetching must never evict what is on screen).
+ *
+ * Plain Kotlin so it is unit-tested on the JVM; every tiled surface (Bible pages, margin
+ * sections, later notebooks) uses the same plan.
+ */
+object TilePlan {
+    const val COARSE_STEPS = 2
+    const val AHEAD_SCREENS = 2.0
+
+    class Want(val key: TileKey, val rank: Double)
+
+    /** The level of the coarse stand-ins for [level], or null when there is none coarser. */
+    fun coarseLevel(level: Int): Int? = max(TileGrid.MIN_LEVEL, level - COARSE_STEPS).takeIf { it < level }
+
+    /**
+     * Wants for [surface] with [visible] on screen (surface mm, already clipped to [bounds], the
+     * surface's extent), drawn at [level]. [dirY] is the sign of the last vertical move (+1: the
+     * view moves down the page). [prefetchSharp] allows tier 3.
+     */
+    fun plan(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, prefetchSharp: Boolean): List<Want> {
+        if (visible.isEmpty) return emptyList()
+        val cx = (visible.minX + visible.maxX) / 2; val cy = (visible.minY + visible.maxY) / 2
+        val reach = max(1.0, hypot(visible.width, visible.height) * (AHEAD_SCREENS + 2))
+        val out = ArrayList<Want>()
+        val seen = HashSet<TileKey>()
+        fun add(tier: Int, keys: List<TileKey>) {
+            for (k in keys) if (seen.add(k)) {
+                val r = k.rect
+                val d = hypot((r.minX + r.maxX) / 2 - cx, (r.minY + r.maxY) / 2 - cy) / reach
+                out += Want(k, tier + min(0.999, d))
+            }
+        }
+        val h = visible.height
+        fun band(above: Double, below: Double) =
+            clip(MmRect(visible.minX, visible.minY - above * h, visible.maxX, visible.maxY + below * h), bounds)
+        val coarse = coarseLevel(level)
+        if (coarse != null) add(0, TileGrid.covering(surface, visible, coarse))
+        add(1, TileGrid.covering(surface, visible, level))
+        if (coarse != null) {
+            val up = if (dirY < 0) AHEAD_SCREENS else 1.0; val down = if (dirY > 0) AHEAD_SCREENS else 1.0
+            add(2, TileGrid.covering(surface, band(up, down), coarse))
+        }
+        if (prefetchSharp) {
+            val up = if (dirY < 0) 1.0 else 0.5; val down = if (dirY > 0) 1.0 else 0.5
+            add(3, TileGrid.covering(surface, band(up, down), level))
+        }
+        return out.sortedBy { it.rank }
+    }
+
+    private fun clip(r: MmRect, b: MmRect) = MmRect(max(r.minX, b.minX), max(r.minY, b.minY), min(r.maxX, b.maxX), min(r.maxY, b.maxY))
+}
