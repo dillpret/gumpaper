@@ -16,3 +16,10 @@ dependencies {
 tasks.test {
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
+
+// Rebuilds the bundled OpenBible cross-reference snapshot (XrefSnapshotTool, ADR 0027).
+tasks.register<JavaExec>("xrefSnapshot") {
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("app.gumpaper.dataset.XrefSnapshotTool")
+    args(providers.gradleProperty("zip").orNull ?: "missing -Pzip", rootProject.file("app/src/main/assets/xref/openbible.gpxr").path)
+}
