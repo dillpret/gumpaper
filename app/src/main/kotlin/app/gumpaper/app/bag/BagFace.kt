@@ -125,7 +125,10 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
                 drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false, contents.label(it.stationery.id), it.stationery.id)
             }
         }
-        holders.firstOrNull { it.container.id == open && it.container.id != skip && it.container.id != animating }?.let { drawContainer(canvas, contents, it, true, skip) }
+        holders.firstOrNull { it.container.id == open && it.container.id != skip && it.container.id != animating }?.let {
+            drawContainer(canvas, contents, it, true, skip)
+            if (editPills && !it.container.kind.alwaysOpen) drawEditPill(canvas, contents, it)
+        }
         holders.firstOrNull { it.container.id == animating && it.container.id != skip }?.let { drawOpening(canvas, contents, it, openness, skip) }
     }
 
@@ -152,7 +155,8 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         ContainerKind.POUCH -> 74f to 36f
         // Pockets and loops look the same open or closed; a pocket widens with what it holds.
         ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
-        ContainerKind.LOOP -> LOOP_W to 100f
+        // A loop is as wide as the tool it holds, plus a little to wrap round it (owner, 2026-12-20).
+        ContainerKind.LOOP -> (contents.itemsIn(h.container.id).firstOrNull()?.let { ToolArt.size(it.stationery.tool).widthMm + 6f } ?: LOOP_W).coerceAtLeast(14f) to 100f
     }
 
     private fun openSize(contents: BagContents, h: BagContents.Holder): Pair<Float, Float> {
@@ -302,6 +306,48 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         }
     }
 
+    /**
+     * Shows a small edit pill on an open pouch or roll (owner, 2026-12-20): in the workshop its
+     * menu lives there, so a tap on the holder itself only opens or closes it.
+     */
+    var editPills = false
+
+    /** The edit pill on open holder [h], in face millimetres: a tag stitched over its top right corner. */
+    fun editPillRect(contents: BagContents, h: BagContents.Holder, out: RectF = RectF()): RectF {
+        val b = bounds(contents, h, true, out)
+        return out.apply { set(b.right - 19f, b.top - 4f, b.right - 3f, b.top + 6f) }
+    }
+
+    /** Whether ([mx], [my]) is on the open holder's edit pill (with a little slack for a finger). */
+    fun onEditPill(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): Boolean {
+        if (!editPills) return false
+        val h = contents.containersOn(divider ?: return false).firstOrNull { it.container.id == open && !it.container.kind.alwaysOpen } ?: return false
+        val p = editPillRect(contents, h, RectF())
+        return mx in p.left - 2f..p.right + 2f && my in p.top - 2f..p.bottom + 2f
+    }
+
+    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pillPen = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.7f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xFF4A3A2C.toInt() }
+
+    private fun drawEditPill(canvas: Canvas, contents: BagContents, h: BagContents.Holder) {
+        val p = editPillRect(contents, h, RectF())
+        val rad = p.height() / 2
+        r.set(p.left + 0.4f, p.top + 0.7f, p.right + 0.4f, p.bottom + 0.7f); canvas.drawRoundRect(r, rad, rad, shadow)
+        pillPaint.color = 0xFFF6EBD6.toInt(); canvas.drawRoundRect(p, rad, rad, pillPaint)
+        r.set(p.left + 1f, p.top + 1f, p.right - 1f, p.bottom - 1f); stitchDark.color = 0x664A3A2C; canvas.drawRoundRect(r, rad - 1f, rad - 1f, stitchDark)
+        // A little pencil, and three dots for "more".
+        val cx = p.left + 5.5f; val cy = p.centerY()
+        canvas.save(); canvas.rotate(-45f, cx, cy)
+        canvas.drawRoundRect(RectF(cx - 3f, cy - 0.9f, cx + 2f, cy + 0.9f), 0.4f, 0.4f, pillPen)
+        val tip = android.graphics.Path().apply { moveTo(cx + 2f, cy - 0.9f); lineTo(cx + 3.6f, cy); lineTo(cx + 2f, cy + 0.9f) }
+        canvas.drawPath(tip, pillPen)
+        canvas.restore()
+        pillPaint.color = 0xFF4A3A2C.toInt()
+        for (i in 0 until 3) canvas.drawCircle(p.left + 10.5f + i * 2.2f, cy, 0.55f, pillPaint)
+    }
+
+    private val stitchDark = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.4f; pathEffect = DashPathEffect(floatArrayOf(1.4f, 1.0f), 0f) }
+
     private val zip = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xCCD8C9A8.toInt(); strokeWidth = 1.4f; pathEffect = DashPathEffect(floatArrayOf(0.9f, 0.7f), 0f) }
     private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -378,7 +424,9 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         val s = ToolArt.size(tool)
         val lift = if (lifted) 2.5f else 0f
         val st = style?.let(styleOf)
-        ToolArt.drawShadow(canvas, tool, st, 0.8f + lift * 0.4f, 0.8f + lift)
+        // The light comes from the same corner however the tool is turned.
+        val a = Math.toRadians(-rot.toDouble()); val sx = 0.8f + lift * 0.4f; val sy = 0.8f + lift
+        ToolArt.drawShadow(canvas, tool, st, (sx * Math.cos(a) - sy * Math.sin(a)).toFloat(), (sx * Math.sin(a) + sy * Math.cos(a)).toFloat())
         ToolArt.draw(canvas, tool, st)
         // TOOL-05: the tool's handwritten name tape, if it has one.
         nameTape(canvas, tool, owner, label)
@@ -443,7 +491,9 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
     fun itemAt(contents: BagContents, divider: Id?, mx: Float, my: Float): BagContents.Item? =
         contents.itemsOn(divider ?: return null).lastOrNull {
             val s = ToolArt.size(it.stationery.tool)
-            mx >= it.place.xMm - s.widthMm / 2 - 3 && mx <= it.place.xMm + s.widthMm / 2 + 3 && my >= it.place.yMm - 2 && my <= it.place.yMm + s.lengthMm + 2
+            // In the tool's own millimetres, so a turned tool is hit where it is drawn.
+            val (lx, ly) = app.gumpaper.core.bag.Arrange.toLocal(it.place.xMm, it.place.yMm, it.place.rotDeg, mx.toDouble(), my.toDouble())
+            lx >= -s.widthMm / 2 - 3 && lx <= s.widthMm / 2 + 3 && ly >= -2 && ly <= s.lengthMm + 2
         }
 
     /** A divider whose tab is under the point, "+" for the add tab, or null. */

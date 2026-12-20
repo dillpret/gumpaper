@@ -12,7 +12,7 @@ import app.gumpaper.core.model.BrushStyle
 /**
  * The satchel's cover flap with the quick slots on it (BAG-06; owner, 2026-12-20): a strip of the
  * satchel's own leather with eight stitched loops, each holding one tool upright at life size,
- * and a star tab at the start that is the bag's cover. The quick slots are real places like any
+ * and a buckled strap at the start that fastens the bag. The quick slots are real places like any
  * other in the bag, so the same flap is drawn closed at the top of the study screen, flipped up
  * above the open bag, and in the workshop, where tools are dragged in and out of the loops.
  *
@@ -24,13 +24,13 @@ object CoverFlap {
     val W = BagFace.FACE_W.toFloat()
     /** The flap's height above its lower edge. */
     const val H = 40f
-    /** The star tab at the start: the bag's cover (tap to open or close the bag). */
+    /** The buckle strap at the start: the bag's fastening (tap to open or close the bag). */
     const val STAR_W = 26f
     /** How far a held tool's tip pokes below the flap's lower edge. */
     const val POKE = 5f
     /** How much further the tool in hand is drawn raised out of its loop. */
     const val RAISE = 6f
-    /** Where the slots start, after the star tab. */
+    /** Where the slots start, after the buckle strap. */
     private const val SLOTS_X = STAR_W + 4f
     val PITCH = (W - SLOTS_X - 3f) / SLOTS
     const val SLOTS = 8
@@ -44,7 +44,7 @@ object CoverFlap {
     /** Slot [i]'s cell: the whole flap height plus the poking tips, for taps and drops. */
     fun slotRect(i: Int, out: RectF = RectF()) = out.apply { set(SLOTS_X + PITCH * i, -H, SLOTS_X + PITCH * (i + 1), POKE + RAISE + 2f) }
 
-    /** The star tab: the bag's cover. */
+    /** The buckle strap: the bag's fastening. */
     fun starRect(out: RectF = RectF()) = out.apply { set(0f, -H, STAR_W, 9f) }
 
     /** The slot under a point, or the nearest gap to drop into: 0..[SLOTS]-1, or -1 off the flap. */
@@ -53,7 +53,7 @@ object CoverFlap {
         return ((x - SLOTS_X) / PITCH).toInt().coerceIn(0, SLOTS - 1)
     }
 
-    fun onStar(x: Float, y: Float) = x in -2f..STAR_W + 2f && y in -H - 2f..11f
+    fun onBuckle(x: Float, y: Float) = x in -2f..STAR_W + 2f && y in -H - 2f..11f
 
     /** A tool's top-left offset in the slot so its tip pokes [POKE] (plus [raise]) below the flap. */
     fun toolTop(item: BagContents.Item, raise: Float = 0f) = POKE + raise - ToolArt.size(item.stationery.tool).lengthMm
@@ -85,11 +85,9 @@ object CoverFlap {
         r.set(0f, top - 6f, right, 0f); canvas.drawRoundRect(r, 6f, 6f, leather)
         texture(canvas, r, look.material)
         r.set(2.5f, top - 6f, right - 2.5f, -2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
-        // The star tab: a strap of the same leather hanging a little lower, with a stitched star.
-        r.set(3f, -14f, STAR_W - 2f, 8.5f); canvas.drawRoundRect(r.apply { offset(0.5f, 0.8f) }, 4f, 4f, shadow)
-        r.set(3f, -14f, STAR_W - 2f, 8.5f); canvas.drawRoundRect(r, 4f, 4f, darker)
-        r.inset(1.6f, 1.6f); canvas.drawRoundRect(r, 3f, 3f, stitch)
-        TabIcons.draw(canvas, "star", STAR_W / 2f + 0.5f, -2.5f, 10f, 0xE6F6E3B4.toInt())
+        // The buckle: a strap of the same leather hanging from the flap through a brass buckle,
+        // the satchel's real fastening (owner, 2026-12-20: a stitched star didn't look right).
+        buckle(canvas)
         // The bag's handwritten name sits on the flap above the star, where there is room.
         if (label != null && !label.isEmpty && top < -26f) LabelArt.draw(canvas, label, RectF(3f, -H + 2f, STAR_W - 2f, -16f))
         val out = ArrayList<Pair<RectF, BagContents.Item>>()
@@ -116,10 +114,15 @@ object CoverFlap {
                 canvas.restore()
                 if (faded) canvas.restore()
             }
-            // The loop over the tool's barrel holds it to the flap.
-            r.set(x - PITCH / 2 + 3f, LOOP_TOP + 0.6f, x + PITCH / 2 - 3f, LOOP_BOTTOM + 0.9f); canvas.drawRoundRect(r, 2f, 2f, shadow)
-            r.set(x - PITCH / 2 + 3f, LOOP_TOP, x + PITCH / 2 - 3f, LOOP_BOTTOM); canvas.drawRoundRect(r, 2f, 2f, darker)
-            r.inset(1f, 1f); canvas.drawRoundRect(r, 1.5f, 1.5f, stitch)
+            // The loop over the tool's barrel holds it to the flap, as wide as what it holds
+            // (owner, 2026-12-20: a fixed strap sat on top of the wider eraser).
+            val half = loopHalf(it)
+            r.set(x - half, LOOP_TOP + 0.6f, x + half, LOOP_BOTTOM + 0.9f); canvas.drawRoundRect(r, 2f, 2f, shadow)
+            r.set(x - half, LOOP_TOP, x + half, LOOP_BOTTOM); canvas.drawRoundRect(r, 2f, 2f, darker)
+            // The band's ends tuck round the tool: a little shade where it bends.
+            r.set(x - half, LOOP_TOP, x - half + 1.6f, LOOP_BOTTOM); canvas.drawRoundRect(r, 1f, 1f, shadow)
+            r.set(x + half - 1.6f, LOOP_TOP, x + half, LOOP_BOTTOM); canvas.drawRoundRect(r, 1f, 1f, shadow)
+            r.set(x - half + 1f, LOOP_TOP + 1f, x + half - 1f, LOOP_BOTTOM - 1f); canvas.drawRoundRect(r, 1.5f, 1.5f, stitch)
             if (i == dropAt) highlight(canvas, i)
             out += slotRect(i) to it
         }
@@ -151,6 +154,46 @@ object CoverFlap {
     }
 
     private val drop = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f; color = 0xFFFFF3D6.toInt() }
+
+    /** Half the loop band's width round [item]: its drawn width plus a little to wrap it. */
+    fun loopHalf(item: BagContents.Item): Float {
+        val s = ToolArt.size(item.stationery.tool)
+        val drawn = s.widthMm * ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
+        return (drawn / 2f + 2.2f).coerceIn(6f, PITCH / 2f - 0.5f)
+    }
+
+    /**
+     * The buckle strap: hangs from the flap over its lower edge, through a brass frame with its
+     * prong through a punched hole, and its tongue end below.
+     */
+    private fun buckle(canvas: Canvas) {
+        val cx = STAR_W / 2f + 0.5f
+        val sw = 11f
+        // The strap, shadowed on the flap.
+        r.set(cx - sw / 2, -16f, cx + sw / 2, 8.5f); canvas.drawRoundRect(RectF(r).apply { offset(0.5f, 0.9f) }, 2.5f, 2.5f, shadow)
+        canvas.drawRoundRect(r, 2.5f, 2.5f, darker)
+        r.inset(1.3f, 1.3f); canvas.drawRoundRect(r, 2f, 2f, stitch)
+        // The keeper loop above the buckle.
+        r.set(cx - sw / 2 - 0.8f, -15f, cx + sw / 2 + 0.8f, -12.4f); canvas.drawRoundRect(r, 1f, 1f, darker); canvas.drawRoundRect(r, 1f, 1f, shadow)
+        // The brass frame: a rounded rectangle wider than the strap, lit from the upper left.
+        val l = cx - sw / 2 - 2.2f; val rt = cx + sw / 2 + 2.2f; val t = -8.5f; val b = 0.5f
+        r.set(l + 0.4f, t + 0.7f, rt + 0.4f, b + 0.7f); brass.shader = null; brass.color = 0x55000000; brass.style = Paint.Style.STROKE; brass.strokeWidth = 1.9f
+        canvas.drawRoundRect(r, 2.4f, 2.4f, brass)
+        brass.shader = android.graphics.LinearGradient(l, t, rt, b, intArrayOf(0xFFF3D98B.toInt(), 0xFFC9A24E.toInt(), 0xFF8E6B2A.toInt()), floatArrayOf(0f, 0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        r.set(l, t, rt, b); canvas.drawRoundRect(r, 2.4f, 2.4f, brass)
+        // The centre bar and the prong through the strap's hole.
+        brass.style = Paint.Style.FILL
+        r.set(l, (t + b) / 2 - 0.55f, rt, (t + b) / 2 + 0.55f); canvas.drawRoundRect(r, 0.5f, 0.5f, brass)
+        brass.shader = null; brass.color = 0xFF2A1A10.toInt(); canvas.drawCircle(cx, 3.6f, 0.9f, brass)
+        brass.shader = android.graphics.LinearGradient(cx - 0.6f, 0f, cx + 0.6f, 0f, intArrayOf(0xFFF3D98B.toInt(), 0xFF8E6B2A.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        r.set(cx - 0.6f, (t + b) / 2 - 0.4f, cx + 0.6f, 3.8f); canvas.drawRoundRect(r, 0.6f, 0.6f, brass)
+        brass.shader = null; brass.style = Paint.Style.FILL
+    }
+
+    private val brass = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Lights slot [i] as the drop target, drawn over a still picture of the flap. */
+    fun dropHighlight(canvas: Canvas, i: Int) = highlight(canvas, i)
 
     private fun highlight(canvas: Canvas, i: Int) {
         val x = slotX(i)

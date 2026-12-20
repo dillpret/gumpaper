@@ -504,7 +504,33 @@ class StudyScreenTest {
             assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             on(s) { _ -> w.workshop.undo() }
             assertEquals(2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            // BAG-20: two fingers zoom the worktable for small writing; the pen still writes, and Back zooms out first.
+            on(s) { _ -> w.zoomTo(2.5f, 125f, 75f) }
+            assertTrue("the worktable zoomed in", on(s) { _ -> w.zoom > 2f })
+            on(s) { _ -> w.penOnTable((0..14).map { i -> floatArrayOf(110f + i * 0.8f, 60f + (i % 4) * 0.5f) }) }
+            assertEquals("the pen writes while zoomed", 3, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
+            Thread.sleep(300)
+            shot("03w2-decorate-zoomed")
+            on(s) { _ -> w.back() }
+            assertEquals("Back zooms out first", 1f, on(s) { _ -> w.zoom }, 0.001f)
+            assertTrue("and still decorating", on(s) { _ -> w.decorating })
             on(s) { _ -> w.setDecorating(false) }
+            // BAG-20: tools turn (a quarter turn from the menu, or two fingers), and a dragged tool lines
+            // up gently with its neighbours. Tried on a spare divider so the starter layout is kept.
+            val spare = on(s) { _ -> w.workshop.addDivider(0xFF6E8FA8.toInt(), "star").also { w.showDivider(it) } }
+            val (penA, penB) = on(s) { _ -> w.workshop.contents.inkTools().filter { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN && !w.workshop.contents.inQuickSlot(it.stationery.id) }.take(2).let { it[0] to it[1] } }
+            on(s) { _ -> w.workshop.move(penA.stationery.id, app.gumpaper.core.model.Place(spare, 40.0, 30.0)); w.workshop.move(penB.stationery.id, app.gumpaper.core.model.Place(spare, 90.0, 38.0)) }
+            on(s) { _ -> w.dragOnTable(floatArrayOf(90f, 88f), floatArrayOf(90f, 80.8f)) }
+            assertEquals("the dragged pen lined up with its neighbour's top", 30.0, on(s) { _ -> w.workshop.contents.item(penB.stationery.id)!!.place.yMm }, 0.01)
+            on(s) { _ -> w.turnTool(penB.stationery.id, 90f) }
+            assertEquals(90f, on(s) { _ -> w.workshop.contents.item(penB.stationery.id)!!.place.rotDeg }, 0.01f)
+            Thread.sleep(300)
+            shot("03w3-turned-and-aligned")
+            on(s) { _ -> w.workshop.move(penA.stationery.id, penA.place); w.workshop.move(penB.stationery.id, penB.place); w.workshop.trashDivider(spare); w.showDivider(w.workshop.contents.liveDividers[2].id) }
+            // The buckle on the flap opens the satchel's look (it replaced the separate satchel button).
+            on(s) { _ -> w.dragOnTable(floatArrayOf(13.5f, app.gumpaper.app.bag.WorkshopView.HINGE + 2f), floatArrayOf(13.5f, app.gumpaper.app.bag.WorkshopView.HINGE + 2f)) }
+            assertTrue("the buckle opens the satchel picker", on(s) { _ -> w.satchelPicker?.isShowing == true })
+            on(s) { _ -> w.satchelPicker!!.dismiss() }
             on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
             // Done goes back to the open bag, not the page (owner, 2026-12-20).
             on(s) { a -> a.study!!.backToBag() }
