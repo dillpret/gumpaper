@@ -141,7 +141,6 @@ class GrainRenderer {
         canvas.restore()
     }
 }
-}
 
 /**
  * Tileable paper-tooth masks (alpha only, tinted by the paint colour) in surface millimetres.
