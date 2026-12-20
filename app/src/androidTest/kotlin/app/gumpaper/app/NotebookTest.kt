@@ -137,6 +137,10 @@ class NotebookTest {
             stylus(s, wave(s, 0.4f))
             waitFor("canvas strokes") { on(s) { a -> a.study!!.notebook!!.history.canUndo } }
             shot("26-endless-canvas")
+            // Leave the Bible showing: an open notebook reopens on the next launch (NAV-02), and the
+            // other checks expect the Bible.
+            on(s) { a -> a.study!!.closeNotebook() }
         }
+        graph.onSaveThread { s -> s.setMeta("study.notebook.${BibleSetup.firstBible(graph)!!.id}", "") }
     }
 }
