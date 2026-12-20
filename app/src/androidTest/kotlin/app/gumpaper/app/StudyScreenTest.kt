@@ -122,8 +122,10 @@ class StudyScreenTest {
             restingShot(s, "01-genesis-opening", withTop = true)
             // ACC-01: every tappable control in the study chrome is at least 48 dp both ways.
             assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
-            // CTRL-01: one control cluster on the non-writing-hand edge (left for the right-handed default).
-            assertTrue(on(s) { a -> undoCentreX(a.window.decorView) in 1 until a.window.decorView.width / 4 })
+            // CTRL-01 (owner, 2026-12-20): the controls are along the top edge, New note, Undo and Redo
+            // at the Bible panel's writing-hand corner (right for the right-handed default).
+            assertTrue(on(s) { a -> undoCentreX(a.window.decorView) > a.window.decorView.width * 3 / 4 })
+            assertTrue(on(s) { a -> a.study!!.satchel.top < a.window.decorView.height / 10 && a.study!!.satchel.left < a.window.decorView.width / 4 })
             // SAFE-06: Undo and Redo are always on screen.
             assertTrue(on(s) { a -> listOf("Undo", "Redo").all { d -> visibleWith(a.window.decorView, d) } })
             // ENG-08: Android Auto Backup never copies the documents.
@@ -405,10 +407,31 @@ class StudyScreenTest {
             on(s) { _ -> w.workshop.restore(gone) }
             assertEquals(1, on(s) { _ -> w.wastebasket!!.entries.size })
             assertTrue("Back closes the wastebasket first", on(s) { a -> a.study!!.back() == app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY && w.wastebasket == null })
-            // BAG-06: tapping the workshop's quick-slot strip moves the slots to the bag's top edge.
-            on(s) { _ -> w.moveQuickStrip() }
-            assertTrue(on(s) { a -> a.study!!.quickTop })
-            shot("03r-workshop-quick-top")
+            // BAG-06 (owner, 2026-12-20): quick slots are loops on the cover flap. Drag a pen off the
+            // face into the flap, and a slotted one out onto the face; pockets and loops hold tools.
+            val hinge = app.gumpaper.app.bag.WorkshopView.HINGE
+            val loosePen = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).first { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } }
+            val slotsBefore = on(s) { _ -> w.workshop.contents.quickSlots.size }
+            on(s) { _ -> w.dragOnTable(floatArrayOf(loosePen.place.xMm.toFloat(), loosePen.place.yMm.toFloat() + 40f), floatArrayOf(app.gumpaper.app.bag.CoverFlap.slotX(1), hinge - 4f)) }
+            assertEquals("the pen went into the flap's second slot", loosePen.stationery.id, on(s) { _ -> w.workshop.contents.quickSlots[1].stationery.id })
+            assertEquals(slotsBefore + 1, on(s) { _ -> w.workshop.contents.quickSlots.size })
+            on(s) { _ -> w.dragOnTable(floatArrayOf(app.gumpaper.app.bag.CoverFlap.slotX(1), hinge - 4f), floatArrayOf(200f, 60f)) }
+            assertTrue("and back out onto the face", on(s) { _ -> !w.workshop.contents.inQuickSlot(loosePen.stationery.id) && w.workshop.contents.item(loosePen.stationery.id)!!.place.divider == w.divider })
+            val eraserSlot = on(s) { _ -> w.workshop.contents.quickSlots.indexOfFirst { it.stationery.tool == app.gumpaper.core.model.ToolType.ERASER } }
+            on(s) { _ -> w.dragOnTable(floatArrayOf(app.gumpaper.app.bag.CoverFlap.slotX(eraserSlot), hinge - 4f), floatArrayOf(120f, 80f)) }
+            assertTrue("the eraser always keeps a slot", on(s) { _ -> w.workshop.contents.inQuickSlot(w.workshop.contents.eraser!!.stationery.id) })
+            on(s) { _ -> w.showDivider(w.workshop.contents.liveDividers[1].id) }
+            val pocket = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POCKET)!! }
+            val loop = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.LOOP)!! }
+            on(s) { _ -> w.workshop.move(pocket, w.workshop.contents.container(pocket)!!.place.copy(xMm = 20.0, yMm = 20.0)); w.workshop.move(loop, w.workshop.contents.container(loop)!!.place.copy(xMm = 120.0, yMm = 20.0))
+                val tints = w.workshop.contents.liveDividers[3].id
+                val loose = w.workshop.contents.itemsOn(tints)
+                w.workshop.putIn(loose[0].stationery.id, pocket); w.workshop.putIn(loose[1].stationery.id, pocket); w.workshop.putIn(loose[2].stationery.id, loop) }
+            assertEquals(2, on(s) { _ -> w.workshop.contents.itemsIn(pocket).size })
+            assertEquals(1, on(s) { _ -> w.workshop.contents.itemsIn(loop).size })
+            Thread.sleep(300)
+            shot("03r-workshop-flap-pocket-loop")
+            on(s) { _ -> w.showDivider(w.workshop.contents.liveDividers[2].id) }
             // SAVE-06: a failing save shows a persistent, non-blocking notice; normal saving shows none (SAVE-05).
             assertEquals(android.view.View.GONE, on(s) { a -> a.saveWarning.visibility })
             on(s) { a -> a.saveWarning.show(app.gumpaper.store.SaveStatus.Failing(3, 0, "disk is full", diskFull = true)) }
@@ -462,7 +485,9 @@ class StudyScreenTest {
             on(s) { _ -> w.penOnTable(swirl) }
             assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             assertTrue("bag ink keeps the tool's look", on(s) { _ -> w.workshop.contents.label(face).strokes[0].style != null })
-            val tapeTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL } }
+            // A pencil laid loose on this face (the drags above may have clipped it onto the flap).
+            val tapeTool = on(s) { _ -> val c = w.workshop.contents; val p = c.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL }.stationery.id
+                w.workshop.move(p, app.gumpaper.core.model.Place(w.divider!!, 134.0, 30.0)); c.item(p)!! }
             on(s) { _ -> w.workshop.setLabel(tapeTool.stationery.id, app.gumpaper.core.bag.LabelInk.BLANK) }
             val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + app.gumpaper.app.bag.ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
             on(s) { _ -> w.penOnTable((0..10).map { i -> floatArrayOf(tx - 2.5f + i * 0.5f, ty + (i % 3) * 0.6f) }) }
@@ -481,15 +506,19 @@ class StudyScreenTest {
             assertEquals(2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             on(s) { _ -> w.setDecorating(false) }
             on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
-            on(s) { a -> a.study!!.closeWorkshop() }
+            // Done goes back to the open bag, not the page (owner, 2026-12-20).
+            on(s) { a -> a.study!!.backToBag() }
+            assertTrue("Done returns to the bag", on(s) { a -> a.study!!.workshop == null && a.study!!.openBagView != null })
+            on(s) { a -> a.study!!.closeBag() }
+            Thread.sleep(400)
+            shot("03l00-satchel-at-top")
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
             on(s) { a -> a.study!!.openBag() }
-            // BAG-06: the bag turns out of the satchel; caught mid-turn.
-            Thread.sleep(90)
-            quickShot("03l0-bag-turning-out")
-            shot("03l-bag-open-quick-top")
-            on(s) { a -> a.study!!.closeBag(); a.study!!.setQuickEdge(false); a.study!!.openBag() }
+            // The cover flap swings up as the bag drops out of the satchel; caught part way.
+            Thread.sleep(110)
+            quickShot("03l0-bag-flap-opening")
+            Thread.sleep(400)
             shot("03l-bag-open")
             // Settings and "Edit bag" are on the open bag itself (owner, 2026-12-19).
             assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Edit bag") && visibleWith(a.window.decorView, "Settings") })
@@ -510,6 +539,17 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.openBag() }
             on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == app.gumpaper.core.model.ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
             assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })
+            // A tool in hand that is not in a quick slot hangs beside them, raised (owner, 2026-12-20),
+            // and stands beside the open bag with its home spot faded.
+            on(s) { a -> val st = a.study!!; st.pickFromBag(st.workshopContents().inkTools().first { !st.workshopContents().inQuickSlot(it.stationery.id) && it.place.container == null }) }
+            assertTrue("the satchel shows the tool in hand", on(s) { a -> a.study!!.satchel.active() != null })
+            Thread.sleep(400)
+            shot("03l3-active-beside-satchel")
+            on(s) { a -> a.study!!.openBag(animate = false) }
+            Thread.sleep(300)
+            shot("03l4-active-beside-bag")
+            on(s) { a -> a.study!!.closeBag() }
+            Thread.sleep(400)
             // BAG-05: a pen roll left open in the study bag stays open; its pens can be picked.
             on(s) { a -> a.study!!.openBag().let { v -> v.openContainer = roll; v.invalidate() } }
             shot("03o-bag-pen-roll-open")
@@ -550,10 +590,13 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.openBag() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
             assertTrue(on(s) { a -> a.study!!.openBagView == null && a.study!!.bookIndex == 2 })
-            // NAV-11 step 4: Back leaves the bag workshop (the bench first).
+            // NAV-11 step 4: Back leaves the bag workshop (the bench first), landing on the open bag
+            // like Done (owner, 2026-12-20); Back again closes the bag.
             on(s) { a -> a.study!!.openWorkshop() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.workshop == null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.workshop == null && a.study!!.openBagView != null && a.study!!.bookIndex == 2 })
+            on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
+            assertTrue(on(s) { a -> a.study!!.openBagView == null && a.study!!.bookIndex == 2 })
             // AC-30: Back retraces the history, then does nothing and never exits (NAV-03).
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
             assertEquals(1, on(s) { a -> a.study!!.bookIndex })

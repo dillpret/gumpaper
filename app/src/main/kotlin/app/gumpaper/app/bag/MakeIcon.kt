@@ -18,6 +18,8 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
     class Tool(val tool: ToolType) : What
     object Pouch : What
     object PenRoll : What
+    object Pocket : What
+    object Loop : What
     object Bible : What
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -46,6 +48,18 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
             PenRoll -> {
                 p.color = 0xFF8B5A2B.toInt(); r.set(w * 0.06f, h * 0.28f, w * 0.88f, h * 0.76f); canvas.drawRoundRect(r, h * 0.24f, h * 0.24f, p)
                 p.color = 0xFF5A3A22.toInt(); r.set(w * 0.62f, h * 0.24f, w * 0.68f, h * 0.8f); canvas.drawRect(r, p)
+            }
+            Pocket -> {
+                // Two pens standing in an open patch pocket.
+                p.color = 0xFF2B3A67.toInt(); r.set(w * 0.3f, h * 0.08f, w * 0.4f, h * 0.6f); canvas.drawRoundRect(r, w * 0.04f, w * 0.04f, p)
+                p.color = 0xFFE58FA8.toInt(); r.set(w * 0.5f, h * 0.16f, w * 0.6f, h * 0.6f); canvas.drawRoundRect(r, w * 0.04f, w * 0.04f, p)
+                p.color = 0xFF8C6E52.toInt(); r.set(w * 0.16f, h * 0.42f, w * 0.78f, h * 0.9f); canvas.drawRoundRect(r, h * 0.1f, h * 0.1f, p)
+                p.color = 0xFF6B513A.toInt(); r.set(w * 0.16f, h * 0.42f, w * 0.78f, h * 0.5f); canvas.drawRect(r, p)
+            }
+            Loop -> {
+                // One pen held upright by a stitched band across it.
+                p.color = 0xFF2B3A67.toInt(); r.set(w * 0.4f, h * 0.06f, w * 0.52f, h * 0.92f); canvas.drawRoundRect(r, w * 0.05f, w * 0.05f, p)
+                p.color = 0xFF5A3A22.toInt(); r.set(w * 0.26f, h * 0.42f, w * 0.66f, h * 0.58f); canvas.drawRoundRect(r, h * 0.05f, h * 0.05f, p)
             }
             Bible -> {
                 p.color = 0xFFEDE6D6.toInt(); r.set(w * 0.2f, h * 0.18f, w * 0.78f, h * 0.9f); canvas.drawRect(r, p)
