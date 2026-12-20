@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: TOOL-08
+// Spec: TOOL-09
 
 import android.graphics.Bitmap
 import android.graphics.Canvas

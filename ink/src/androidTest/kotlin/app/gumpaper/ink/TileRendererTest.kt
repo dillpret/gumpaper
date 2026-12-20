@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 /**
  * Golden-rule checks of the tile renderer on a real Android canvas (ENG-11, ADR 0017):
  * tints sit beneath printed text and ink, wax never passes its cap however often it is layered,
- * the pencil is drawn with grain, and edge textures stay on the edges (TOOL-08).
+ * the pencil is drawn with grain, and edge textures stay on the edges (TOOL-09).
  */
 @RunWith(AndroidJUnit4::class)
 class TileRendererTest {
@@ -107,7 +107,7 @@ class TileRendererTest {
     /** Paper-coloured pixels along a row [dy] mm off a horizontal line at y [y] (x 10..30 mm). */
     private fun paperAlong(b: Bitmap, y: Double): Int = (0 until 160).count { px(b, 10.0 + it * 0.125, y) == cream }
 
-    // Spec: TOOL-08 (owner 2026-12-20: pencil edges break up like crayon, as much as the grain says)
+    // Spec: TOOL-09 (owner 2026-12-20: pencil edges break up like crayon, as much as the grain says)
     @Test fun pencilEdgesBreakUpWithGrain() {
         val pencil = BrushStyle(ToolType.PENCIL, 0xFF404040.toInt(), 2f, grain = 0f)
         val smooth = render(listOf(portion(line(30f)) to pencil))
@@ -118,7 +118,7 @@ class TileRendererTest {
         assertTrue("grain leaves gaps along the edge ($r paper pixels rough vs $s smooth)", r > s + 20)
     }
 
-    // Spec: TOOL-08
+    // Spec: TOOL-09
     @Test fun penEdgeTextureBitesTheEdgesButNotTheMiddle() {
         val blue = 0xFF1040C0.toInt()
         for (t in app.gumpaper.core.model.InkTexture.entries) {
@@ -137,7 +137,7 @@ class TileRendererTest {
         }
     }
 
-    // Spec: TOOL-08 (textured specks never darken the ink they overlap)
+    // Spec: TOOL-09 (textured specks never darken the ink they overlap)
     @Test fun texturedHighlighterIsNeverDarkerThanItsInk() {
         val yellow = 0x80FFE000.toInt()
         val hl = BrushStyle(ToolType.HIGHLIGHTER, yellow, 6f, nib = Nib.RECTANGLE)

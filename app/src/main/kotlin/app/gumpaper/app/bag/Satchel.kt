@@ -19,7 +19,7 @@ import kotlin.math.min
  * shows, with the quick-slot tools held in their loops and their tips poking out below; the tool
  * in hand pokes out further. A tool in hand that is not in a quick slot hangs just past the last
  * one, raised the same way, so there is always a sign of what is in use. Tapping a tool picks it;
- * tapping the star tab (the bag's cover) or the flap opens the bag.
+ * tapping the buckle or the flap opens the bag.
  */
 class SatchelView(
     context: Context,
@@ -93,7 +93,7 @@ class SatchelView(
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
         val mx = (e.x - pad) / k; val my = (e.y - flapBottom) / k
         val items = slots()
-        if (!CoverFlap.onStar(mx, my)) {
+        if (!CoverFlap.onBuckle(mx, my)) {
             val i = CoverFlap.slotAt(mx, my)
             if (i in items.indices && mx < CoverFlap.slotX(items.size - 1) + CoverFlap.PITCH / 2) { onPick(items[i]); return true }
             // The tool in hand beside the flap: already in hand, so nothing to do.
@@ -287,8 +287,8 @@ class OpenBagView(
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
         layoutFace()
         val mx = (e.x - fx) / k; val my = (e.y - fy) / k
-        // The star tab is the bag's cover: tapping it closes the bag.
-        if (CoverFlap.onStar(mx, my - hinge)) { onDismiss(); return true }
+        // The buckle fastens the bag: tapping it closes the bag.
+        if (CoverFlap.onBuckle(mx, my - hinge)) { onDismiss(); return true }
         slotRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onPick(it.second); return true }
         bookRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onBible(it.second); return true }
         val c = contents()

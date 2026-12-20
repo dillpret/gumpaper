@@ -1,0 +1,108 @@
+package app.gumpaper.text.layout
+
+import app.gumpaper.core.MmSize
+
+/** Notebook page sizes (NOTE-04), portrait millimetres. */
+enum class PageSize(val code: String, val widthMm: Double, val heightMm: Double, val label: String) {
+    A6("a6", 105.0, 148.0, "A6"),
+    A5("a5", 148.0, 210.0, "A5"),
+    A4("a4", 210.0, 297.0, "A4"),
+    A3("a3", 297.0, 420.0, "A3"),
+    /** The tablet's landscape screen, converted to millimetres when chosen. */
+    SCREEN("screen", 0.0, 0.0, "Screen"),
+    CUSTOM("custom", 0.0, 0.0, "Custom"),
+}
+
+/**
+ * A notebook's binding options (CREATE-08 "Extra notebook options", NOTE-03, NOTE-04). Size,
+ * structure and ruling freeze at binding; cover and edges stay decoratable (CREATE-07).
+ *
+ * Paged: every page is [widthMm] x [heightMm]. Continuous: one canvas that is [widthMm] wide
+ * and [heightMm] tall, where a null is infinite in that direction.
+ */
+data class NotebookBinding(
+    val paged: Boolean = true,
+    val sizeCode: String = PageSize.A5.code,
+    val landscape: Boolean = false,
+    val widthMm: Double? = PageSize.A5.widthMm,
+    val heightMm: Double? = PageSize.A5.heightMm,
+    val paperArgb: Int = 0xFFFBF7EC.toInt(),
+    val paperTexture: String = "vellum",
+    /** "blank", "lines", "grid" or "dots". */
+    val ruling: String = "lines",
+    val rulingSpacingMm: Double = 7.0,
+    val rulingArgb: Int = 0x553A6EA5,
+    /** An optional ruled margin line down the left of each page. */
+    val marginLine: Boolean = false,
+    val marginLineArgb: Int = 0x66C0504D,
+    val pageNumbers: Boolean = true,
+    val coverArgb: Int = 0xFF3A4E6B.toInt(),
+    val coverMaterial: String = "cloth",
+    val pageEdges: String = "plain",
+    val edgeArgb: Int = 0xFF9E2B22.toInt(),
+) {
+    /** The stored page size: null where a continuous canvas is infinite (Surface.size is all or nothing). */
+    val surfaceSize: MmSize? get() = if (widthMm != null && heightMm != null) MmSize(widthMm, heightMm) else null
+
+    /** Paper dark enough to need light ink. */
+    val night: Boolean get() = BibleBinding.dark(paperArgb)
+
+    /** The same binding with page size [s] (portrait or landscape kept); [screen] is the tablet's landscape screen in mm. */
+    fun withSize(s: PageSize, screen: MmSize? = null): NotebookBinding = when (s) {
+        PageSize.CUSTOM -> copy(sizeCode = s.code)
+        PageSize.SCREEN -> {
+            val w = screen?.width ?: 250.0; val h = screen?.height ?: 156.0
+            copy(sizeCode = s.code, landscape = true, widthMm = maxOf(w, h), heightMm = minOf(w, h))
+        }
+        else -> copy(sizeCode = s.code, widthMm = if (landscape) s.heightMm else s.widthMm, heightMm = if (landscape) s.widthMm else s.heightMm)
+    }
+
+    /** Turns pages between portrait and landscape. */
+    fun withLandscape(on: Boolean): NotebookBinding {
+        if (on == landscape) return this
+        return copy(landscape = on, widthMm = heightMm, heightMm = widthMm)
+    }
+
+    companion object {
+        /** The dark look: grey paper with soft light ruling (CREATE-09). */
+        fun dark() = NotebookBinding(paperArgb = 0xFF2A2D35.toInt(), rulingArgb = 0x55A9C2E0, marginLineArgb = 0x66E08C86)
+    }
+}
+
+/** Notebook binding options as JSON in `binding.options`; a missing key takes its default. */
+object NotebookBindingJson {
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    fun encode(b: NotebookBinding): String = kotlinx.serialization.json.buildJsonObject {
+        fun p(k: String, v: Number?) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
+        fun p(k: String, v: Boolean) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
+        fun p(k: String, v: String) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
+        p("kind", "notebook")
+        p("paged", b.paged); p("sizeCode", b.sizeCode); p("landscape", b.landscape); p("widthMm", b.widthMm); p("heightMm", b.heightMm)
+        p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("ruling", b.ruling); p("rulingSpacingMm", b.rulingSpacingMm)
+        p("rulingArgb", b.rulingArgb); p("marginLine", b.marginLine); p("marginLineArgb", b.marginLineArgb); p("pageNumbers", b.pageNumbers)
+        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("pageEdges", b.pageEdges); p("edgeArgb", b.edgeArgb)
+    }.toString()
+
+    fun decode(s: String): NotebookBinding {
+        val o = json.parseToJsonElement(s) as kotlinx.serialization.json.JsonObject
+        val d = NotebookBinding()
+        fun prim(k: String) = o[k] as? kotlinx.serialization.json.JsonPrimitive
+        fun str(k: String) = prim(k)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content
+        fun dbl(k: String, def: Double) = str(k)?.toDoubleOrNull() ?: def
+        // A key present as null means infinite; an absent key takes the default.
+        fun dblOrNull(k: String, def: Double?) = if (k !in o) def else str(k)?.toDoubleOrNull()
+        fun bool(k: String, def: Boolean) = str(k)?.toBooleanStrictOrNull() ?: def
+        fun int(k: String, def: Int) = str(k)?.toLongOrNull()?.toInt() ?: def
+        return NotebookBinding(
+            paged = bool("paged", d.paged), sizeCode = str("sizeCode") ?: d.sizeCode, landscape = bool("landscape", d.landscape),
+            widthMm = dblOrNull("widthMm", d.widthMm), heightMm = dblOrNull("heightMm", d.heightMm),
+            paperArgb = int("paperArgb", d.paperArgb), paperTexture = str("paperTexture") ?: d.paperTexture,
+            ruling = str("ruling") ?: d.ruling, rulingSpacingMm = dbl("rulingSpacingMm", d.rulingSpacingMm),
+            rulingArgb = int("rulingArgb", d.rulingArgb), marginLine = bool("marginLine", d.marginLine),
+            marginLineArgb = int("marginLineArgb", d.marginLineArgb), pageNumbers = bool("pageNumbers", d.pageNumbers),
+            coverArgb = int("coverArgb", d.coverArgb), coverMaterial = str("coverMaterial") ?: d.coverMaterial,
+            pageEdges = str("pageEdges") ?: d.pageEdges, edgeArgb = int("edgeArgb", d.edgeArgb),
+        )
+    }
+}

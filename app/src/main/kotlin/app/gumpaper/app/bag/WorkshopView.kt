@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BrushStyle
@@ -65,7 +66,6 @@ class WorkshopView(
         }
 
     private val table = TableView()
-    private lateinit var satchelPill: android.view.View
     private lateinit var settingsPill: android.view.View
     private lateinit var makePill: View
     private lateinit var decoratePill: android.widget.TextView
@@ -111,7 +111,7 @@ class WorkshopView(
     }
     private val listener: () -> Unit = { post { if (divider?.let(contents::divider)?.trashedAt != null || divider == null) divider = contents.liveDividers.firstOrNull()?.id
         if (openContainer?.let { c -> contents.containersOn(divider ?: return@let null).none { it.container.id == c } } != false) openContainer = null
-        table.invalidate() } }
+        table.refresh() } }
 
     init {
         isClickable = true
@@ -139,9 +139,8 @@ class WorkshopView(
             val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
         }
         addView(decorateHint, LayoutParams(Ui.dp(context, 560f).toInt(), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 3 })
-        // BAG-17: the satchel itself: material and colour.
-        satchelPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SATCHEL, "Satchel look") { openSatchelPicker() }
-        addView(satchelPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
+        // BAG-17: the satchel's material, colour and name come from tapping its buckle on the flap
+        // (owner, 2026-12-20: a separate satchel button did the same thing twice).
         addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
         settingsPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
@@ -197,7 +196,11 @@ class WorkshopView(
 
     fun openSatchelPicker() {
         // BAG-17: the flap's drawn label identifies the bag; it is written from the same picker.
-        satchelPicker = SatchelPicker.show(satchelPill, satchelLook(), onSatchelLook) { openLabelPad(workshop.bag, satchelLook().argb) }
+        satchelPicker?.dismiss()
+        // Hung from the buckle it belongs to.
+        val at = table.toView(CoverFlap.STAR_W / 2f, HINGE + 9f)
+        val origin = IntArray(2).also(table::getLocationOnScreen)
+        satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook) { openLabelPad(workshop.bag, satchelLook().argb) }
     }
 
     fun release() { workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
@@ -224,6 +227,7 @@ class WorkshopView(
     /** Back: the label pad, the bench or the wastebasket first, then the workshop (Back priority list). */
     fun back(): Boolean {
         makeCard?.let { it.dismiss(); return true }
+        if (table.zoom > 1f) { table.resetZoom(); return true }
         if (decorating) { setDecorating(false); return true }
         if (labelPad != null) { closeLabelPad(); return true }
         if (bench != null) { closeBench(); return true }
@@ -232,7 +236,7 @@ class WorkshopView(
     }
 
     /** Something drawn over the worktable that Back closes first. */
-    val overlayOpen get() = makeCard != null || decorating || labelPad != null || bench != null || wastebasket != null
+    val overlayOpen get() = makeCard != null || table.zoom > 1f || decorating || labelPad != null || bench != null || wastebasket != null
 
     var wastebasket: WastebasketView? = null
         private set
@@ -307,6 +311,13 @@ class WorkshopView(
         addView(catcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    /** Turns a loose tool to [deg] (its menu's quarter turn), for checks. */
+    internal fun turnTool(id: Id, deg: Float) = table.turn(id, deg)
+
+    /** The worktable's zoom, 1 for the whole bag. */
+    val zoom get() = table.zoom
+    internal fun zoomTo(z: Float, mx: Float, my: Float) = table.zoomForTest(z, mx, my)
+
     /** Redraws the Bibles on the book divider after one is deleted or restored. */
     fun invalidateBooks() = table.invalidate()
 
@@ -354,13 +365,17 @@ class WorkshopView(
         val HINGE = -TAB_H.toFloat() - GAP
         /** Room beside the bag for the tool in hand while decorating, in face millimetres. */
         const val SIDE_MM = OpenBagView.SIDE_MM
+        /** How far the worktable zooms in. */
+        const val MAX_ZOOM = 4f
+        /** How near, in dp on screen, a dragged thing must come to line up with another. */
+        const val SNAP_PX = 6f
     }
 
     /** The worktable, the open bag's current divider face, its tabs, the tools, the wastebasket. */
     private inner class TableView : View(context) {
         private val wood = Paint().apply { color = Ui.palette.table }
         private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val face = BagFace(styleOf, BagInkArt(meshes, styleOf))
+        val face = BagFace(styleOf, BagInkArt(meshes, styleOf)).apply { editPills = true }
         private var k = 1f; private var fx = 0f; private var fy = 0f
         private var bin = RectF()
         private var dragging: Id? = null
@@ -377,30 +392,91 @@ class WorkshopView(
         /** The quick slot a tool is being dragged over, lit as the drop target. */
         private var dropSlot = -1
 
+        /** The worktable's own zoom (1 = the whole bag) and pan in pixels (owner, 2026-12-20: zoom in to write small). */
+        var zoom = 1f
+            private set
+        private var panX = 0f; private var panY = 0f
+        private var k0 = 1f; private var fx0 = 0f; private var fy0 = 0f
+        /** Two fingers: pinching the worktable, or turning the lifted tool. [swallow] eats the rest of a gesture. */
+        private var pinching = false; private var twisting = false; private var swallow = false
+        private var span0 = 1f; private var zoom0 = 1f; private var focusMx = 0f; private var focusMy = 0f
+        private var angle0 = 0f; private var rot0 = 0f; private var v0x = 0f; private var v0y = 0f
+        /** The lifted tool's turn while it is dragged, in degrees. */
+        private var dragRot = 0f
+        /** The gentle pull lining the lifted thing up with its neighbours, in face millimetres, and its guides. */
+        private var snapDx = 0.0; private var snapDy = 0.0
+        private var guides: List<Arrange.Guide> = emptyList()
+        /** Everything but the lifted thing, kept as one picture while dragging. */
+        private val still = app.gumpaper.app.surface.StillScene("worktable")
+        /** An open holder's edit pill pressed, waiting for the finger to lift. */
+        private var pillTap: Id? = null
+        private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.35f; color = 0xCCFFF3D6.toInt(); pathEffect = DashPathEffect(floatArrayOf(1.6f, 1.2f), 0f) }
+
+        /** The contents changed: the still picture must be drawn again. */
+        fun refresh() { still.invalidate(); invalidate() }
+
         private fun layoutFace() {
             val top = -HINGE + CoverFlap.H
             val totalH = top + FACE_H.toFloat()
-            k = min(width * 0.86f / (FACE_W.toFloat() + 2 * SIDE_MM), height * 0.74f / totalH)
-            fx = (width - FACE_W.toFloat() * k) / 2
-            fy = (height - totalH * k) / 2 + top * k
+            k0 = min(width * 0.86f / (FACE_W.toFloat() + 2 * SIDE_MM), height * 0.74f / totalH)
+            fx0 = (width - FACE_W.toFloat() * k0) / 2
+            fy0 = (height - totalH * k0) / 2 + top * k0
+            k = k0 * zoom; fx = fx0 * zoom + panX; fy = fy0 * zoom + panY
             strip.set(fx, fy + (HINGE - CoverFlap.H) * k, fx + FACE_W.toFloat() * k, fy + (HINGE + CoverFlap.POKE + CoverFlap.RAISE) * k)
-            val b = 30f * k
+            val b = 30f * k0
             bin.set(width - b * 1.6f, height - b * 1.9f, width - b * 0.6f, height - b * 0.6f)
         }
+
+        /** Zooms to [z] keeping the face point ([mx], [my]) under the screen point ([sx], [sy]). */
+        private fun zoomAbout(z: Float, mx: Float, my: Float, sx: Float, sy: Float) {
+            zoom = z.coerceIn(1f, MAX_ZOOM)
+            if (zoom <= 1.001f) { zoom = 1f; panX = 0f; panY = 0f; return }
+            panX = sx - zoom * (fx0 + mx * k0); panY = sy - zoom * (fy0 + my * k0)
+            // Keep some of the bag on screen.
+            val cx = (fx0 + FACE_W.toFloat() / 2 * k0) * zoom; val cy = (fy0 + FACE_H.toFloat() / 2 * k0) * zoom
+            panX = panX.coerceIn(-cx + width * 0.1f, width * 0.9f - cx)
+            panY = panY.coerceIn(-cy + height * 0.1f, height * 0.9f - cy)
+        }
+
+        /** Back to the whole bag. */
+        fun resetZoom() { zoom = 1f; panX = 0f; panY = 0f; refresh() }
+
+        /** For checks: zoom by [z] about the face point ([mx], [my]), which stays where it is on screen. */
+        internal fun zoomForTest(z: Float, mx: Float, my: Float) { layoutFace(); val s = toView(mx, my); zoomAbout(z, mx, my, s[0], s[1]); refresh() }
 
         /** The quick slot under a face point, or -1 off the flap. */
         private fun flapSlotAt(mx: Float, my: Float) = CoverFlap.slotAt(mx, my - HINGE)
 
         override fun onDraw(canvas: Canvas) {
             layoutFace()
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
             face.pxPerMm = k
+            // A tap never lifts the picture: only a real drag does (owner, 2026-12-20: tapping a
+            // slotted pen to edit it flashed the whole pen).
+            val lifted = dragging?.takeIf { moved }
+            if (lifted == null) { still.release(); drawScene(canvas, null); drawBin(canvas); return }
+            still.draw(canvas, width, height) { drawScene(it, lifted) }
+            canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
+            if (dropSlot >= 0) { canvas.save(); canvas.translate(0f, HINGE); CoverFlap.dropHighlight(canvas, dropSlot); canvas.restore() }
+            for (g in guides) if (g.vertical) canvas.drawLine(g.atMm.toFloat(), -4f, g.atMm.toFloat(), FACE_H.toFloat() + 4f, guidePaint)
+                else canvas.drawLine(-4f, g.atMm.toFloat(), FACE_W.toFloat() + 4f, g.atMm.toFloat(), guidePaint)
+            canvas.restore()
+            drawBin(canvas)
+            canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
+            val mx = ((dragX - fx) / k - dragDx + snapDx).toFloat(); val my = ((dragY - fy) / k - dragDy + snapDy).toFloat()
+            contents.item(lifted)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, dragRot, true, contents.label(lifted), lifted) }
+            contents.container(lifted)?.let { face.drawLifted(canvas, contents, it, lifted == openContainer, mx, my) }
+            canvas.restore()
+        }
+
+        /** The worktable, the bag face, its flap and books: everything except the lifted [skip]. */
+        private fun drawScene(canvas: Canvas, skip: Id?) {
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             // While decorating, the tool in hand is out beside the bag and faded in its home spot.
             val inHand = if (decorating) heldTool() else null
             face.ghost = inHand?.stationery?.id
-            face.draw(canvas, contents, divider, skip = dragging, addTab = true, open = openContainer)
-            drawStrip(canvas)
+            face.draw(canvas, contents, divider, skip = skip, addTab = true, open = openContainer)
+            drawStrip(canvas, skip)
             if (inHand != null) {
                 val s = ToolArt.size(inHand.stationery.tool)
                 CoverFlap.drawActive(canvas, inHand, styleOf, FACE_W.toFloat() + 6f + s.widthMm / 2, HINGE - CoverFlap.H + s.lengthMm)
@@ -412,25 +488,18 @@ class WorkshopView(
                 books += at to b
             }
             canvas.restore()
-            drawBin(canvas)
-            val id = dragging ?: return
-            canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
-            val mx = (dragX - fx) / k - dragDx; val my = (dragY - fy) / k - dragDy
-            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null || contents.inQuickSlot(id)) 0f else it.place.rotDeg, true, contents.label(id), id) }
-            contents.container(id)?.let { face.drawLifted(canvas, contents, it, id == openContainer, mx, my) }
-            canvas.restore()
         }
 
         /**
          * The satchel's cover flap with the quick slots, above the tab row as on the open bag in
          * study (BAG-06; owner, 2026-12-20): drag tools in and out of its loops, or along it. Its
-         * star tab is the bag's cover and opens the satchel picker.
+         * buckle fastens the bag and opens the satchel picker.
          */
-        private fun drawStrip(canvas: Canvas) {
+        private fun drawStrip(canvas: Canvas, skip: Id?) {
             canvas.save(); canvas.translate(0f, HINGE)
             slotRects.clear()
             slotRects += CoverFlap.draw(canvas, contents.quickSlots, satchelLook(), styleOf, ghost = if (decorating) heldTool()?.stationery?.id else null,
-                skip = dragging, dropAt = dropSlot, label = contents.label(contents.bag))
+                skip = skip, dropAt = -1, label = contents.label(contents.bag))
             canvas.restore()
         }
 
@@ -480,6 +549,7 @@ class WorkshopView(
         private fun tabAt(x: Float, y: Float): Any? = face.tabAt(contents, mxOf(x), myOf(y), addTab = true)
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (!replaying && twoFingers(e)) return true
             val mx = mxOf(e.x); val my = myOf(e.y)
             if (!replaying && (writing != null || e.actionMasked == MotionEvent.ACTION_DOWN && penWrites(e, mx, my))) { write(e); return true }
             if (decorating && !replaying) {
@@ -489,10 +559,16 @@ class WorkshopView(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y; moved = false; dragX = e.x; dragY = e.y
+                    snapDx = 0.0; snapDy = 0.0; guides = emptyList(); dragRot = 0f; pillTap = null
+                    // Every move is delivered as it happens rather than batched per frame, so the
+                    // lifted thing keeps up with the finger.
+                    requestUnbufferedDispatch(e)
                     val open = face.containerAt(contents, divider, openContainer, mx, my)?.takeIf { it.container.id == openContainer }
                     val inOpen = face.itemInOpen(contents, divider, openContainer, mx, my)
                     val slot = flapSlotAt(mx, my).takeIf { it >= 0 && my < HINGE + CoverFlap.POKE + CoverFlap.RAISE + 2f }
                     when {
+                        // The open pouch or roll's edit pill: its menu, on lifting.
+                        openContainer != null && face.onEditPill(contents, divider, openContainer, mx, my) -> pillTap = openContainer
                         // A tool lifted out of its loop on the cover flap.
                         slot != null && slot < contents.quickSlots.size -> {
                             val it = contents.quickSlots[slot]
@@ -504,17 +580,20 @@ class WorkshopView(
                             dragging = inOpen.stationery.id; dragDx = mx - sx; dragDy = my - sy
                         }
                         open != null -> { val b = face.bounds(contents, open, true); dragging = open.container.id; dragDx = mx - b.left; dragDy = my - b.top }
-                        else -> face.itemAt(contents, divider, mx, my)?.let { dragging = it.stationery.id; dragDx = mx - it.place.xMm.toFloat(); dragDy = my - it.place.yMm.toFloat() }
+                        else -> face.itemAt(contents, divider, mx, my)?.let { dragging = it.stationery.id; dragDx = mx - it.place.xMm.toFloat(); dragDy = my - it.place.yMm.toFloat(); dragRot = it.place.rotDeg }
                             ?: face.containerAt(contents, divider, openContainer, mx, my)?.let { val b = face.bounds(contents, it, false); dragging = it.container.id; dragDx = mx - b.left; dragDy = my - b.top }
                     }
-                    tabDrag = if (dragging == null) tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider else null
+                    tabDrag = if (dragging == null && pillTap == null) tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider else null
                 }
                 MotionEvent.ACTION_MOVE -> if (dragging != null) {
                     if (abs(e.x - downX) + abs(e.y - downY) > 12) moved = true
                     dragX = e.x; dragY = e.y; overBin = moved && bin.contains(e.x, e.y)
-                    dropSlot = if (moved && contents.item(dragging!!) != null) flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1 else -1
+                    val slotNow = if (moved && contents.item(dragging!!) != null) flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1 else -1
                     // Dragging a tool or pouch up onto another divider's tab moves it to that divider.
-                    face.hoverTab = if (moved) (tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider)?.id?.takeIf { it != divider } else null
+                    val tabNow = if (moved) (tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider)?.id?.takeIf { it != divider } else null
+                    if (tabNow != face.hoverTab) { face.hoverTab = tabNow; still.invalidate() }
+                    dropSlot = slotNow
+                    alignLifted(mx, my)
                     invalidate()
                 } else tabDrag?.let { t ->
                     if (abs(e.x - downX) > 12) moved = true
@@ -528,15 +607,22 @@ class WorkshopView(
                         face.tabOverride = null; invalidate(); return true
                     }
                     face.tabOverride = null
+                    val pill = pillTap; pillTap = null
                     val id = dragging; dragging = null; dropSlot = -1
-                    if (id != null && moved) drop(id, e.x, e.y, mx, my)
+                    if (pill != null) { if (face.onEditPill(contents, divider, openContainer, mx, my)) containerMenu(pill, e.x, e.y) }
+                    else if (id != null && moved) drop(id, e.x, e.y, mx + snapDx.toFloat(), my + snapDy.toFloat())
                     else if (id != null && contents.container(id) != null) {
-                        // Pockets and loops never close, so a tap gives their menu straight away.
-                        if (id == openContainer || contents.container(id)!!.container.kind.alwaysOpen) containerMenu(id, e.x, e.y) else openContainer = id
+                        // A tap opens or closes a pouch or roll in place (its menu is on the edit pill,
+                        // owner 2026-12-20); pockets and loops never close, so a tap gives their menu.
+                        when {
+                            contents.container(id)!!.container.kind.alwaysOpen -> containerMenu(id, e.x, e.y)
+                            id == openContainer -> openContainer = null
+                            else -> openContainer = id
+                        }
                     } else if (id != null) itemMenu(id, e.x, e.y)
                     else if (bin.contains(e.x, e.y)) openWastebasket()
-                    // The star tab is the bag's cover: its look and name.
-                    else if (!moved && CoverFlap.onStar(mx, my - HINGE)) openSatchelPicker()
+                    // The buckle fastens the bag: its look and name.
+                    else if (!moved && CoverFlap.onBuckle(mx, my - HINGE)) openSatchelPicker()
                     else if (!moved && strip.contains(e.x, e.y)) {}
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
@@ -544,12 +630,125 @@ class WorkshopView(
                         is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
                         else -> openContainer = null
                     }
-                    overBin = false; face.hoverTab = null; invalidate()
+                    endLift()
                 }
-                MotionEvent.ACTION_CANCEL -> { dragging = null; dropSlot = -1; tabDrag = null; face.tabOverride = null; face.hoverTab = null; overBin = false; invalidate() }
+                MotionEvent.ACTION_CANCEL -> { dragging = null; pillTap = null; dropSlot = -1; tabDrag = null; face.tabOverride = null; endLift() }
             }
             return true
         }
+
+        private fun endLift() {
+            overBin = false; face.hoverTab = null; guides = emptyList(); snapDx = 0.0; snapDy = 0.0; twisting = false
+            still.release(); invalidate()
+        }
+
+        /**
+         * A gentle pull lining the lifted tool or holder up with what else is on the face: tops,
+         * centres and ends, and even gaps in a row (owner, 2026-12-20: slight, never eager). Not
+         * while it is over a drop target (a loop, a holder, a tab, the bin).
+         */
+        private fun alignLifted(mx: Float, my: Float) {
+            val id = dragging ?: return
+            val d = divider ?: return
+            val was = guides.isNotEmpty()
+            snapDx = 0.0; snapDy = 0.0; guides = emptyList()
+            if (!moved || overBin || dropSlot >= 0 || face.hoverTab != null) return
+            val left = (mx - dragDx).toDouble(); val top = (my - dragDy).toDouble()
+            val item = contents.item(id)
+            val holder = contents.container(id)
+            val box = when {
+                item != null -> {
+                    if (face.containerAt(contents, d, openContainer, mx, my)?.takeIf { it.container.id != item.place.container || contents.inQuickSlot(id) } != null) return
+                    val s = ToolArt.size(item.stationery.tool)
+                    Arrange.turnedBox(left, top, s.widthMm.toDouble(), s.lengthMm.toDouble(), dragRot)
+                }
+                holder != null -> face.bounds(contents, holder, id == openContainer).let { b -> app.gumpaper.core.MmRect(left, top, left + b.width(), top + b.height()) }
+                else -> return
+            }
+            val others = ArrayList<app.gumpaper.core.MmRect>()
+            for (o in contents.itemsOn(d)) if (o.stationery.id != id) {
+                val s = ToolArt.size(o.stationery.tool)
+                others += Arrange.turnedBox(o.place.xMm, o.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), o.place.rotDeg)
+            }
+            for (h in contents.containersOn(d)) if (h.container.id != id) face.bounds(contents, h, h.container.id == openContainer).let { b ->
+                others += app.gumpaper.core.MmRect(b.left.toDouble(), b.top.toDouble(), b.right.toDouble(), b.bottom.toDouble())
+            }
+            // About a fingertip's wobble on screen, and never more than 2.5 mm.
+            val pull = (SNAP_PX * resources.displayMetrics.density / k).toDouble().coerceAtMost(2.5)
+            val snap = Arrange.snap(box, others, pull)
+            snapDx = snap.dx; snapDy = snap.dy; guides = snap.guides
+            if (!was && guides.isNotEmpty()) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        }
+
+        /**
+         * A second finger: while a loose tool is lifted, the two fingers turn it about the first
+         * (with a gentle pull to upright and sideways); otherwise they pinch and pan the
+         * worktable (owner, 2026-12-20). A finger stroke being drawn is dropped for the pinch;
+         * a pen stroke carries on (the second touch is the hand). Returns whether it took [e].
+         */
+        private fun twoFingers(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { swallow = false; pinching = false; twisting = false; return false }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (e.pointerCount != 2 || pinching || twisting) return true
+                    if (writing != null && e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) return false
+                    val id = dragging
+                    val item = id?.let(contents::item)
+                    if (item != null && !decorating && item.stationery.tool != ToolType.ERASER) {
+                        twisting = true; moved = true
+                        angle0 = angleOf(e); rot0 = dragRot; v0x = -dragDx; v0y = -dragDy
+                        return true
+                    }
+                    if (writing != null) { writer.cancel(); endWriting() }
+                    dragging = null; tabDrag = null; face.tabOverride = null; pillTap = null; dropSlot = -1; endLift()
+                    pinching = true
+                    layoutFace()
+                    val fxs = (e.getX(0) + e.getX(1)) / 2; val fys = (e.getY(0) + e.getY(1)) / 2
+                    span0 = spanOf(e).coerceAtLeast(1f); zoom0 = zoom; focusMx = mxOf(fxs); focusMy = myOf(fys)
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (pinching && e.pointerCount >= 2) {
+                        val fxs = (e.getX(0) + e.getX(1)) / 2; val fys = (e.getY(0) + e.getY(1)) / 2
+                        zoomAbout(zoom0 * spanOf(e) / span0, focusMx, focusMy, fxs, fys)
+                        refresh(); return true
+                    }
+                    if (twisting && e.pointerCount >= 2) {
+                        val rot = Arrange.snapAngle(rot0 + (angleOf(e) - angle0))
+                        if (rot != dragRot && rot % 90f == 0f) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        // Turn the tool about the first finger: its place swings round with it.
+                        val a = Math.toRadians((rot - rot0).toDouble()); val c = Math.cos(a).toFloat(); val s = Math.sin(a).toFloat()
+                        dragDx = -(v0x * c - v0y * s); dragDy = -(v0x * s + v0y * c); dragRot = rot
+                        dragX = e.getX(0); dragY = e.getY(0)
+                        alignLifted(mxOf(dragX), myOf(dragY)); invalidate()
+                        return true
+                    }
+                    return swallow || pinching
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    if (twisting) {
+                        twisting = false
+                        // The dragging finger lifted first: drop the tool where it is.
+                        if (e.actionIndex == 0) {
+                            val id = dragging; dragging = null; dropSlot = -1
+                            if (id != null) drop(id, e.getX(0), e.getY(0), mxOf(e.getX(0)) + snapDx.toFloat(), myOf(e.getY(0)) + snapDy.toFloat())
+                            endLift(); swallow = true
+                        }
+                        return true
+                    }
+                    if (pinching) { pinching = false; swallow = true }
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (swallow || pinching) { swallow = false; pinching = false; if (zoom < 1.05f) resetZoom(); return true }
+                    return false
+                }
+            }
+            return swallow
+        }
+
+        private fun spanOf(e: MotionEvent) = kotlin.math.hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
+        private fun angleOf(e: MotionEvent) = Math.toDegrees(kotlin.math.atan2((e.getY(1) - e.getY(0)).toDouble(), (e.getX(1) - e.getX(0)).toDouble())).toFloat()
 
         /** The tool under a face point: in a quick slot, in a holder that shows its tools, or loose. */
         fun toolUnder(mx: Float, my: Float): BagContents.Item? {
@@ -758,13 +957,16 @@ class WorkshopView(
             }
             if (target != null) return
             val s = ToolArt.size(item.stationery.tool)
-            val px = (mx - dragDx).toDouble().coerceIn(s.widthMm / 2.0, FACE_W - s.widthMm / 2)
-            val py = (my - dragDy).toDouble().coerceIn(0.0, FACE_H - 20.0)
+            // Kept on the face, turned or not: its turned outline is pushed back inside the edges.
+            var px = (mx - dragDx).toDouble(); var py = (my - dragDy).toDouble()
+            val box = Arrange.turnedBox(px, py, s.widthMm.toDouble(), s.lengthMm.toDouble(), dragRot)
+            px += maxOf(0.0, -box.minX) - maxOf(0.0, box.maxX - FACE_W)
+            py += maxOf(0.0, -box.minY) - maxOf(0.0, box.minY - (FACE_H - 20.0))
             val d = divider ?: item.place.divider
-            // Out of its loop on the flap, it lies on the face shown, upright.
-            if (slotted) workshop.takeOutOfQuickSlot(id, Place(d, px, py))
-            else if (item.place.container != null) workshop.takeOut(id, Place(item.place.divider, px, py))
-            else workshop.move(id, item.place.copy(xMm = px, yMm = py))
+            // Out of its loop on the flap, it lies on the face shown, turned as it was carried.
+            if (slotted) workshop.takeOutOfQuickSlot(id, Place(d, px, py, dragRot))
+            else if (item.place.container != null) workshop.takeOut(id, Place(item.place.divider, px, py, dragRot))
+            else workshop.move(id, item.place.copy(xMm = px, yMm = py, rotDeg = dragRot))
         }
 
         fun pickStyle(x: Float, y: Float, colours: List<Int>, current: Int, icons: List<String>? = null, icon: String? = null,
@@ -818,11 +1020,31 @@ class WorkshopView(
                 // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
                 val taped = !contents.label(id).isEmpty
                 if (!eraser) menu.add(0, 5, 3, if (taped) "Peel off the name tape" else "Wrap a name tape")
-                if (!eraser) menu.add(0, 3, 4, "Delete")
-                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id); 5 -> workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK) }; true }
+                // Turning: two fingers while dragging, or a quarter turn at a time from here.
+                val loose = !eraser && !inSlots && item.place.container == null
+                if (loose) menu.add(0, 6, 4, "Turn a quarter")
+                if (loose && item.place.rotDeg != 0f) menu.add(0, 7, 5, "Stand upright")
+                if (!eraser) menu.add(0, 3, 6, "Delete")
+                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id); 5 -> workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK)
+                    6 -> turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)); 7 -> turn(id, 0f) }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
             }
+        }
+
+        /** Turns a loose tool to [deg] about its middle, kept on the face. */
+        fun turn(id: Id, deg: Float) {
+            val item = contents.item(id) ?: return
+            val s = ToolArt.size(item.stationery.tool)
+            // Turn about the tool's middle, not its top, so it stays where it was.
+            val before = Arrange.turnedBox(item.place.xMm, item.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), item.place.rotDeg)
+            val after0 = Arrange.turnedBox(item.place.xMm, item.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), deg)
+            var px = item.place.xMm + (before.minX + before.maxX) / 2 - (after0.minX + after0.maxX) / 2
+            var py = item.place.yMm + (before.minY + before.maxY) / 2 - (after0.minY + after0.maxY) / 2
+            val b = Arrange.turnedBox(px, py, s.widthMm.toDouble(), s.lengthMm.toDouble(), deg)
+            px += maxOf(0.0, -b.minX) - maxOf(0.0, b.maxX - FACE_W)
+            py += maxOf(0.0, -b.minY) - maxOf(0.0, b.maxY - FACE_H)
+            workshop.move(id, item.place.copy(xMm = px, yMm = py, rotDeg = deg))
         }
 
         private fun bibleMenu(b: BookCover, x: Float, y: Float) {

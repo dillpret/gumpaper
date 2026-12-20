@@ -32,6 +32,9 @@ object Edits {
             is Op.RemoveContainer -> store.deleteContainer(op.container.id)
             is Op.SetContainer -> store.updateContainer(op.to)
             is Op.SetLabel -> store.setLabel(op.bag, op.owner, op.to)
+            is Op.AddSurface -> store.insertSurface(op.surface)
+            is Op.RemoveSurface -> store.deleteSurface(op.surface.id)
+            is Op.SetSurfaceOrder -> store.setSurfaceOrder(op.surface, op.to)
         }
     }
 

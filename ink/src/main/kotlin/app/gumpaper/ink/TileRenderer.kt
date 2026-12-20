@@ -113,7 +113,7 @@ class TileRenderer(private val meshes: Strokes.MeshCache) {
                     strokes.draw(canvas, stroke, canvas.matrix)
                     canvas.restore()
                 }
-                // Pens and highlighters with grain break up at their sides and ends (TOOL-08).
+                // Pens and highlighters with grain break up at their sides and ends (TOOL-09).
                 if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy) { mesh() } else mesh()
             }
         }

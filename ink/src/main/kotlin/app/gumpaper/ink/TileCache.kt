@@ -79,7 +79,7 @@ class TileCache(
     /** The newest bitmap for [key], fresh or stale, or null. */
     fun get(key: TileKey): Tile? = tiles[key]
 
-    fun isFresh(key: TileKey): Boolean = tiles[key]?.let { it.epoch >= (wanted[key] ?: 0L) } ?: false
+    fun isFresh(key: TileKey): Boolean = tiles.peek(key)?.let { it.epoch >= (wanted[key] ?: 0L) } ?: false
 
     /** The current epoch: a tile rendered from a request made now or later shows every edit so far. */
     val epochNow get() = epoch
@@ -89,7 +89,7 @@ class TileCache(
      * [since]: any of them that is drawn, even as a stand-in, already shows what changed then.
      */
     fun showsSince(surface: Id, local: MmRect, since: Long): Boolean =
-        knownKeys(surface).none { TileGrid.touched(it, local) && (tiles[it]?.epoch ?: Long.MAX_VALUE) < since }
+        knownKeys(surface).none { TileGrid.touched(it, local) && (tiles.peek(it)?.epoch ?: Long.MAX_VALUE) < since }
 
     /** Marks tiles of [surface] that meet [local] stale at every level. */
     fun invalidate(surface: Id, local: MmRect) {
@@ -107,7 +107,7 @@ class TileCache(
 
     private fun knownKeys(surface: Id): List<TileKey> {
         // Forget keys whose bitmap was evicted and that are not rendering: they start fresh.
-        wanted.keys.removeAll { tiles[it] == null && it !in inFlight }
+        wanted.keys.removeAll { tiles.peek(it) == null && it !in inFlight }
         return wanted.keys.filter { it.surface == surface }
     }
 
@@ -117,7 +117,7 @@ class TileCache(
      */
     fun request(key: TileKey, rank: Double = 1.0): Boolean {
         val need = wanted.getOrPut(key) { epoch }
-        val have = tiles[key]
+        val have = tiles.peek(key)
         if (have != null && have.epoch >= need) { queue.remove(key); return false }
         if (key in inFlight) return true
         queue.want(key, rank, frame, System.nanoTime())

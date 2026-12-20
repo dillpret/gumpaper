@@ -20,7 +20,7 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /**
- * Textured sides and ends for pens and highlighters (TOOL-08, owner 2026-12-20): smooth by
+ * Textured sides and ends for pens and highlighters (TOOL-09, owner 2026-12-20): smooth by
  * default, a tiny bit of paper tooth on a workhorse pen, or scrungly, splotchy or dry-marker ink
  * for scrapbook pages. The middle of the stroke stays solid; only a band along its outline (which
  * runs round the ends too) is bitten into and speckled beyond. Splotchy ink also lies unevenly,

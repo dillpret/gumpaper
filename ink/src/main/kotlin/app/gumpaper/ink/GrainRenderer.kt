@@ -220,7 +220,7 @@ object Grain {
     private fun cached(key: Int, make: () -> BitmapShader): BitmapShader = synchronized(masks) { masks.getOrPut(key, make) }
 
     /**
-     * Specks of ink just beyond a pen or highlighter's edge (TOOL-08): sparse at a little grain,
+     * Specks of ink just beyond a pen or highlighter's edge (TOOL-09): sparse at a little grain,
      * denser at a lot. Paper tooth gives fine flecks, splotchy ink round blobs, dry ink few.
      */
     fun edgeSpeck(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(1000 + texture.ordinal * 10 + step) {
@@ -232,7 +232,7 @@ object Grain {
         }
     }
 
-    /** How much of a pen or highlighter's edge band is bitten away (TOOL-08), more with more grain. */
+    /** How much of a pen or highlighter's edge band is bitten away (TOOL-09), more with more grain. */
     fun edgeBite(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(2000 + texture.ordinal * 10 + step) {
         val g = step / 5f
         when (texture) {
@@ -242,7 +242,7 @@ object Grain {
         }
     }
 
-    /** Soft blotches of thinner ink inside a splotchy stroke (TOOL-08), at most about 40% thinner. */
+    /** Soft blotches of thinner ink inside a splotchy stroke (TOOL-09), at most about 40% thinner. */
     fun blotch(step: Int): BitmapShader = cached(3000 + step) {
         mask(0.5f, 0.35f, 0.42f * step / 5f, TEXEL_MM * 6f, 9.1f, 4.2f)
     }

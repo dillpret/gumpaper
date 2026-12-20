@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TOOL-06, ENG-12, TOOL-08
+// Spec: TOOL-06, ENG-12, TOOL-09
 
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle

@@ -158,7 +158,7 @@ class BenchView(
             else -> Unit
         }
         if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) {
-            // TOOL-08: the sides and ends can break up, from smooth to scrungly, splotchy or dry.
+            // TOOL-09: the sides and ends can break up, from smooth to scrungly, splotchy or dry.
             group("Texture")
             slider(I.GRAIN, "Edge texture", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
             choice(I.GRAIN, "Kind of texture", listOf("Paper tooth" to Sample.TOOTH, "Splotchy" to Sample.SPLOTCHY, "Dry marker" to Sample.DRY), s.texture.ordinal) { i ->
@@ -278,7 +278,7 @@ class BenchView(
     private val sampleEdges = app.gumpaper.ink.EdgeTexture()
     private val sampleInk = androidx.ink.rendering.android.canvas.CanvasStrokeRenderer.create()
 
-    /** A short real stroke in a texture, drawn by the same code as ink on paper (TOOL-08). */
+    /** A short real stroke in a texture, drawn by the same code as ink on paper (TOOL-09). */
     private fun textureSample(c: Canvas, w: Float, h: Float, t: InkTexture) {
         val k = h / 7f // the cell is 7 mm tall
         val n = 24; val wMm = w / k

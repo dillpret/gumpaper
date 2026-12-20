@@ -17,7 +17,7 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
  *
  * - Highlighters and wax go beneath printed text and ink while wet, exactly where they will dry.
  * - Pencil and wax show their paper grain while wet, drawn by the same [GrainRenderer] as dry ink.
- * - Pens and highlighters with textured edges (TOOL-08) show them while wet, drawn by the same
+ * - Pens and highlighters with textured edges (TOOL-09) show them while wet, drawn by the same
  *   [app.gumpaper.ink.EdgeTexture] as dry ink.
  * - A rectangular highlighter nib keeps its fixed angle to the paper while wet (Section 9.2): it
  *   is drawn with the very Ink brush its dry stroke uses, never as a path with square caps that
