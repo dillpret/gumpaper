@@ -57,7 +57,7 @@ class XrefIndexTest {
         val a = Verse.of("MAL", 4, 6)!!; val b = Verse.of("MAT", 1, 1)!!
         assertTrue(a < b)
         assertEquals("MAT", b.bookId); assertEquals(1, b.chapter); assertEquals(1, b.verse)
-        assertEquals(66, Books.ids.size); assertEquals(66, Books.osis.size)
+        assertEquals(66, Books.ids.size); assertEquals(66, Books.osis.size); assertEquals(66, Books.names.size)
     }
 
     @Test fun `a truncated or foreign file is refused`() {

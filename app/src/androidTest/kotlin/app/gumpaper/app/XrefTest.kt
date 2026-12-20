@@ -30,7 +30,7 @@ class XrefTest {
     private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T {
         var r: T? = null
         s.onActivity { r = f(it) }
-        return r!!
+        @Suppress("UNCHECKED_CAST") return r as T
     }
 
     private fun waitFor(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
@@ -71,11 +71,16 @@ class XrefTest {
             val study = on(s) { a -> a.study!! }
             val page = study.page
             // Genesis 1:5 in the sample: OpenBible lists Genesis 1:8 for it.
+            // A point on one of the verse's words that is on screen in the Bible panel (not under the margin).
             fun verseCentre(ch: Int, v: Int): FloatArray = on(s) { _ ->
                 val l = page.layout!!
-                val b = app.gumpaper.text.layout.VerseHit.boxes(l, ch, v).first()
-                floatArrayOf(((b.left + minOf(b.right, b.left + 15.0)) / 2 - page.ox).toFloat() * page.pxPerMm + page.left,
-                    (((b.top + b.bottom) / 2 - page.oy) * page.pxPerMm).toFloat())
+                val k = page.pxPerMm
+                val r = l.runs.indices.map { l.runs[it] }.first { r ->
+                    val sx = ((r.x + r.width / 2 - page.ox) * k).toFloat()
+                    r.chapter == ch && r.verse == v && r.charLength > 0 && sx > 40f && sx < page.width - 40f
+                }
+                val ln = l.lines.first { it.top <= r.baseline && it.bottom >= r.baseline }
+                floatArrayOf(((r.x + r.width / 2 - page.ox) * k).toFloat() + page.left, (((ln.top + ln.bottom) / 2 - page.oy) * k).toFloat())
             }
             val p = verseCentre(1, 5)
 
@@ -108,10 +113,19 @@ class XrefTest {
             // XREF-10: never covering the verse itself.
             assertTrue("slip $bounds clear of verse $lit", bounds.top >= lit.bottom - 1f || bounds.bottom <= lit.top + 1f)
             assertEquals("XREF-01: opening never changes focus", focusBefore, on(s) { _ -> study.notes.focused })
-            val target = rows.indexOfFirst { it.label == "Genesis 1:8" }
-            assertTrue("Genesis 1:8 is listed: ${rows.map { it.label }}", target >= 0)
             // XREF-09: references to books the sample Bible lacks are reported, never clippable.
             assertTrue(rows.filter { !it.label.startsWith("Genesis") && !it.label.startsWith("Psalm") && !it.label.startsWith("Matthew") }.all { it.omitted })
+            // XREF-02: access to more, a page at a time, until Genesis 1:8.
+            fun findGen18(): Int {
+                repeat(20) {
+                    val i = on(s) { _ -> study.slip!!.shownRows.indexOfFirst { it.label == "Genesis 1:8" } }
+                    if (i >= 0) return i
+                    if (!on(s) { _ -> study.slip!!.nextPage() }) return -1
+                }
+                return -1
+            }
+            val target = findGen18()
+            assertTrue("Genesis 1:8 is listed: ${rows.map { it.label }}", target >= 0)
 
             // XREF-05: picking a row closes the slip and holds a clipping; nothing is placed yet.
             val clipsBefore = on(s) { _ -> page.clips.size }
@@ -128,7 +142,7 @@ class XrefTest {
             // Again, and this time a tap on the page lays it down: one undo step.
             press(s, p[0], p[1], 750)
             waitFor("the slip again") { on(s) { _ -> study.slip?.shownRows?.isNotEmpty() == true } }
-            on(s) { _ -> study.slip!!.pick(study.slip!!.shownRows.indexOfFirst { it.label == "Genesis 1:8" }) }
+            on(s) { _ -> study.slip!!.pick(findGen18()) }
             waitFor("held again") { on(s) { _ -> study.pendingReference != null } }
             val tap = floatArrayOf(page.left + page.width * 0.3f, page.height * 0.62f)
             press(s, tap[0], tap[1], 60)

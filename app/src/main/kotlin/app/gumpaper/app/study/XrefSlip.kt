@@ -259,6 +259,8 @@ class XrefSlip(
     /** The slip's rectangle in this view (tests). */
     val slipBounds: RectF get() = RectF(slip)
     val opensBelow get() = below
+    /** The next page of rows, as the "more" row does (tests). False when there is no more. */
+    fun nextPage(): Boolean { if (first + perPage >= total) return false; first += perPage; load(); return true }
     /** Taps the row at [i] (tests). */
     fun pick(i: Int) { rows.getOrNull(i)?.takeIf { !it.omitted }?.let { onPick?.invoke(it) } }
 }

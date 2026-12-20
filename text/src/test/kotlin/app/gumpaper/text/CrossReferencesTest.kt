@@ -49,7 +49,7 @@ class CrossReferencesTest {
     @Test fun `XREF-09 a book the Bible lacks is reported missing, not guessed`() {
         val r = refs.row(XrefIndex.Target(Verse.of("REV", 22, 2)!!, null))
         assertTrue(r.omitted && r.missing)
-        assertEquals("REV 22:2", r.label, "with no name for the book, its code")
+        assertEquals("Revelation 22:2", r.label, "named even though this Bible lacks the book")
     }
 
     @Test fun `CLIP-06 a range running into the next book stops at the end of its own`() {
