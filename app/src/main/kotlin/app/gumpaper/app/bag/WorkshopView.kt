@@ -600,14 +600,52 @@ class WorkshopView(
         }
 
         private var writing: Wearer? = null
-        private var writePts = ArrayList<Float>()
-        private var writePressure = ArrayList<Float>()
-        private var writeTimes = ArrayList<Int>()
         private var writeT0 = 0L
-        private var rubbed: LabelInk? = null
-        private var rubbing = false
         private var penDownX = 0f; private var penDownY = 0f
         private var replaying = false
+
+        /**
+         * Decorate mode writes and erases through the same pen pipeline as Bible pages and margin
+         * sections (owner 2026-12-20): the same wet ink, the same eraser cutting strokes instead of
+         * rubbing them out whole. Bag ink is still kept as label ink on the wearer.
+         */
+        private val bagLive = app.gumpaper.app.surface.LiveInk(this, meshes, null)
+        private val writer = app.gumpaper.app.surface.PenWriter(null, null, null) { styleOf(it) ?: error("missing brush style $it") }
+
+        private inner class BagTarget(val w: Wearer) : app.gumpaper.app.surface.WriteTarget(), app.gumpaper.app.surface.OwnInk {
+            private val bag = app.gumpaper.core.bag.BagInkPortions(w.owner, w.base)
+            override val surface = w.owner
+            override val live get() = bagLive
+            override val pxPerMm get() = k
+            override val wetLayer get() = false
+            override val own get() = this
+            // The wearer's own millimetres may be turned (a tool's name tape): three points fix the map.
+            private val toLocal = android.graphics.Matrix().apply {
+                val src = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
+                val dst = FloatArray(6)
+                for (i in 0 until 3) { val q = w.local(mxOf(src[i * 2]), myOf(src[i * 2 + 1])); dst[i * 2] = q[0]; dst[i * 2 + 1] = q[1] }
+                setPolyToPoly(src, 0, dst, 0, 3)
+            }
+            override fun viewToSurface() = android.graphics.Matrix(toLocal)
+            override fun stack() = app.gumpaper.core.ink.SurfaceStack(listOf(app.gumpaper.core.ink.SurfaceStack.Layer(app.gumpaper.core.ink.SurfacePlacement(surface,
+                app.gumpaper.core.ink.Placement2D.at(0.0, 0.0), app.gumpaper.core.ink.Region.rect(app.gumpaper.core.MmRect(-10_000.0, -10_000.0, 10_000.0, 10_000.0))))))
+            override fun moved(vx: Float, vy: Float) { face.setWorking(w.owner, w.base, liveStroke()); invalidate() }
+            override fun eraserCursor(at: Triple<Float, Float, Float>?) { invalidate() }
+
+            override fun eraser(radiusMm: Double) = app.gumpaper.core.ink.EraseSession(stack(), radiusMm, bag.source, bag::halfWidth, Id::new)
+            override fun previewErase(removed: Collection<app.gumpaper.core.model.InkPortion>, added: Collection<app.gumpaper.core.model.InkPortion>) {
+                face.setWorking(w.owner, bag.replaced(removed, added), null); invalidate()
+            }
+            override fun commitErase(op: app.gumpaper.core.edit.Op.ReplacePortions?) {
+                if (op != null) workshop.setLabel(w.owner, bag.replaced(op.removed, op.added))
+                endWriting()
+            }
+            override fun commitStroke(input: app.gumpaper.core.ink.StrokeInput, style: BrushStyle, styleId: Id) {
+                if (input.size >= 2) workshop.setLabel(w.owner, w.base.plus(LabelInk.Stroke(style.argb, style.sizeMm,
+                    FloatArray(input.size * 2) { i -> (if (i % 2 == 0) input.xs[i / 2] else input.ys[i / 2]).toFloat() }, styleId, input.pressure, input.timeMs)))
+                endWriting()
+            }
+        }
 
         private fun replayTap(x0: Float, y0: Float, x1: Float, y1: Float) {
             if (decorating) {
@@ -642,52 +680,35 @@ class WorkshopView(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     val w = wearerAt(mx, my) ?: return
-                    penDownX = e.x; penDownY = e.y
-                    writing = w; writePts.clear(); writePressure.clear(); writeTimes.clear(); writeT0 = e.eventTime
-                    rubbing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || heldTool()?.stationery?.tool == ToolType.ERASER
-                    rubbed = w.base
-                    addPoint(w, e.x, e.y, e.pressure, e.eventTime)
+                    penDownX = e.x; penDownY = e.y; writeT0 = e.eventTime
+                    val rubbing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || heldTool()?.stationery?.tool == ToolType.ERASER
+                    val pen = heldTool()?.stationery?.style?.let { id -> styleOf(id)?.let { it to id } }
+                    if (!writer.down(this, e, BagTarget(w), pen, rubbing, 9f)) return
+                    writing = w
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
-                MotionEvent.ACTION_MOVE -> writing?.let { w ->
-                    for (h in 0 until e.historySize) addPoint(w, e.getHistoricalX(h), e.getHistoricalY(h), e.getHistoricalPressure(h), e.getHistoricalEventTime(h))
-                    addPoint(w, e.x, e.y, e.pressure, e.eventTime)
-                }
-                MotionEvent.ACTION_UP -> writing?.let { w ->
-                    // A quick pen tap acts like a finger tap (switch tab, open a menu), not a dot.
+                MotionEvent.ACTION_MOVE -> if (writing != null) writer.move(e)
+                MotionEvent.ACTION_UP -> if (writing != null) {
+                    // A quick pen tap acts like a finger tap (switch tab, take a tool), not a dot.
                     if (e.eventTime - writeT0 < 250 && kotlin.math.hypot(e.x - penDownX, e.y - penDownY) < 1.5f * k) {
-                        endWriting(); replayTap(penDownX, penDownY, e.x, e.y); return
+                        writer.cancel(); endWriting(); replayTap(penDownX, penDownY, e.x, e.y); return
                     }
-                    addPoint(w, e.x, e.y, e.pressure, e.eventTime)
-                    if (rubbing) rubbed?.let { r -> if (r.strokes.size != w.base.strokes.size) workshop.setLabel(w.owner, r) }
-                    else liveStroke()?.let { (st, _) -> workshop.setLabel(w.owner, w.base.plus(st)) }
-                    endWriting()
+                    writer.up(e); endWriting()
                 }
-                MotionEvent.ACTION_CANCEL -> endWriting()
+                MotionEvent.ACTION_CANCEL -> if (writing != null) { writer.up(e); endWriting() }
             }
         }
 
-        private fun endWriting() { writing = null; rubbed = null; face.setWorking(null, null, null); invalidate() }
+        private fun endWriting() { writing = null; face.setWorking(null, null, null); invalidate() }
 
-        private fun addPoint(w: Wearer, x: Float, y: Float, pressure: Float, t: Long) {
-            val p = w.local(mxOf(x), myOf(y))
-            if (rubbing) {
-                // The eraser rubs out whole strokes under it, about as wide as on a page.
-                rubbed = rubbed?.erase(p[0], p[1], 9f / k)
-                face.setWorking(w.owner, rubbed, null)
-            } else {
-                writePts += p[0]; writePts += p[1]; writePressure += pressure.coerceIn(0f, 1f); writeTimes += (t - writeT0).toInt()
-                face.setWorking(w.owner, w.base, liveStroke())
-            }
-            invalidate()
-        }
-
+        /** The stroke under the pen as bag ink with the tool's look, for the face to draw like dry ink. */
         private fun liveStroke(): Pair<LabelInk.Stroke, BrushStyle>? {
-            val tool = heldTool() ?: return null
-            val styleId = tool.stationery.style ?: return null
-            val st = styleOf(styleId) ?: return null
-            if (writePts.size < 2) return null
-            return LabelInk.Stroke(st.argb, st.sizeMm, writePts.toFloatArray(), styleId, writePressure.toFloatArray(), writeTimes.toIntArray()) to st
+            val wet = bagLive.wet ?: return null
+            val styleId = heldTool()?.stationery?.style ?: return null
+            val input = wet.input()
+            if (input.size < 2) return null
+            val xy = FloatArray(input.size * 2) { i -> (if (i % 2 == 0) input.xs[i / 2] else input.ys[i / 2]).toFloat() }
+            return LabelInk.Stroke(wet.style.argb, wet.style.sizeMm, xy, styleId, input.pressure, input.timeMs) to wet.style
         }
 
         /** A face point in this view's pixels. */

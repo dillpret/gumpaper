@@ -39,6 +39,9 @@ class WetInk(val surface: Id, val style: BrushStyle) {
         xs += xMm; ys += yMm; ps += pressure.coerceIn(0f, 1f); ts += (timeMs - t0).toInt().coerceAtLeast(ts.lastOrNull() ?: 0)
     }
 
+    /** The stroke so far as committed input, in the surface's millimetres. */
+    fun input() = app.gumpaper.core.ink.StrokeInput(DoubleArray(xs.size) { xs[it].toDouble() }, DoubleArray(ys.size) { ys[it].toDouble() }, ps.toFloatArray(), ts.toIntArray())
+
     private fun points() = StrokePoints(xs.toFloatArray(), ys.toFloatArray(), ps.toFloatArray(), ts.toIntArray())
 
     /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer. */

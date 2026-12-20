@@ -30,7 +30,7 @@ import java.util.concurrent.Executors
  * Tints go on blended (multiply on light paper, screen on dark) so the print and ink already in
  * the tiles show through as if on top (W1). Main thread only, except the mesh worker.
  */
-class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, private val painter: TilePainter) {
+class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, private val painter: TilePainter?) {
     private val renderer = TileRenderer(meshes)
     private val meshWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-mesh") }
 
@@ -78,7 +78,8 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
      * same frame. The document must already have invalidated the tiles.
      */
     fun addFresh(ink: List<Pair<InkPortion, BrushStyle>>, ready: () -> Unit) {
-        if (ink.isEmpty()) { ready(); return }
+        val painter = painter
+        if (ink.isEmpty() || painter == null) { ready(); return }
         meshWorker.execute {
             for ((p, st) in ink) if (st.tool != ToolType.PENCIL && st.tool != ToolType.WAX) {
                 meshes.get(p.id) { Strokes.build(st, StrokeCodec.decode(p.points)) }
@@ -135,6 +136,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
             }
             if (!any) {
                 // Retired once no tile of the surface, at any level, is older than it.
+                val painter = painter ?: run { it.remove(); continue }
                 val snap = painter.snapEpoch(surface)
                 if (painter.tiles.showsSince(surface, f.region, f.epoch) && (snap == TilePainter.NOTHING || snap >= f.epoch)) it.remove()
                 continue
