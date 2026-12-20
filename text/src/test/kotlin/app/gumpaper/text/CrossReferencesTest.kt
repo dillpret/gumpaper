@@ -39,10 +39,17 @@ class CrossReferencesTest {
     @Test fun `XREF-08 a verse the ESV leaves out is listed as omitted and has no text`() {
         val rows = refs.rows(from)
         assertTrue(rows[1].omitted)
+        assertFalse(rows[1].missing, "the chapter is there; only the verse is left out")
         assertFalse(refs.exists(Verse.of("MAT", 17, 21)!!))
         // A range around the gap is clippable: it holds the verses that exist.
         assertFalse(rows[3].omitted)
         assertEquals("20 Matt 20. 22 Matt 22.", rows[3].preview)
+    }
+
+    @Test fun `XREF-09 a book the Bible lacks is reported missing, not guessed`() {
+        val r = refs.row(XrefIndex.Target(Verse.of("REV", 22, 2)!!, null))
+        assertTrue(r.omitted && r.missing)
+        assertEquals("REV 22:2", r.label, "with no name for the book, its code")
     }
 
     @Test fun `CLIP-06 a range running into the next book stops at the end of its own`() {
@@ -59,7 +66,7 @@ class CrossReferencesTest {
     @Test fun `the bundled snapshot decodes and ranks Genesis 1-1 like OpenBible`() {
         val f = listOf(File("../app/src/main/assets/xref/openbible.gpxr"), File("app/src/main/assets/xref/openbible.gpxr")).first { it.exists() }
         val idx = XrefIndex.decode(f.readBytes())
-        assertEquals("2026-12-14", idx.snapshot)
+        assertEquals(CrossReferences.BUNDLED_SNAPSHOT, idx.snapshot, "About names the bundled snapshot")
         assertEquals(343_628, idx.referenceCount)
         val gen = idx.from(Verse.of("GEN", 1, 1)!!)
         assertEquals(listOf("JHN 1:1", "HEB 11:3", "ISA 45:18"), gen.take(3).map { it.start.toString() })

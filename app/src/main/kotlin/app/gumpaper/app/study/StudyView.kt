@@ -395,15 +395,26 @@ class StudyView(
         painter.draw(canvas, s, MmRect(0.0, 0.0, l.widthMm, l.heightMm), visible, level, k, ox, oy, dirY, frame)
         // Ink committed since its tiles were drawn, and the stroke under the pen.
         live.draw(canvas, s, k, ox, oy, frame.covered)
+        // XREF-10: the pressed verse softly lit while its slip is open.
+        drawLit(canvas)
+        // Scripture clippings lying on the page (XREF-05, CLIP-01), on top of the ink beneath them.
+        clipPainter?.let { cp ->
+            cp.beginFrame()
+            for (c in clips) {
+                if (c.yMm > oy + height / k || c.yMm + c.heightMm < oy || c.xMm > ox + width / k || c.xMm + c.widthMm < ox) continue
+                cp.draw(canvas, c, ((c.xMm - ox) * k).toFloat(), ((c.yMm - oy) * k).toFloat(), k, paperPaint.color)
+            }
+        }
         canvas.restore()
 
         // Note labels, stuck to the paper.
         drawLabels(canvas)
+        drawRipple(canvas)
 
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
 
         stats.frame((System.nanoTime() - t0) / 1e6, frame.missing, frame.blank)
-        if (frame.missing > 0 || tiles.busy > 0 || painter.animating) postInvalidateOnAnimation()
+        if (frame.missing > 0 || tiles.busy > 0 || painter.animating || clipPainter?.behind == true) postInvalidateOnAnimation()
         onFrame?.invoke()
     }
 
@@ -433,6 +444,57 @@ class StudyView(
     fun releaseWet() = live.releaseWet()
     fun dropWet(w: app.gumpaper.app.surface.WetInk?) = live.dropWet(w)
 
+
+    // ---- Cross references (XREF-01, XREF-10) and placed clippings ----
+
+    /** Draws the scripture clippings lying on this page; set by the study screen. */
+    var clipPainter: ClipPainter? = null
+    /** Clippings on the scroll on screen, oldest first (later ones lie on top). */
+    var clips: List<app.gumpaper.core.model.ScriptureClip> = emptyList()
+        set(v) { field = v; clipPainter?.keepOnly(v.mapTo(HashSet()) { it.id }); invalidate() }
+
+    /** The clipping lying under view point ([x], [y]), topmost first, or null. */
+    fun clipAt(x: Float, y: Float): app.gumpaper.core.model.ScriptureClip? {
+        val (mx, my) = toSurface(x, y)
+        return clips.lastOrNull { mx >= it.xMm && mx <= it.xMm + it.widthMm && my >= it.yMm && my <= it.yMm + it.heightMm }
+    }
+
+    private val ripple = PressRipple(this)
+
+    /** XREF-01: a small ripple under the finger while a long-press registers; lifting early cancels it. */
+    fun startRipple(x: Float, y: Float, ms: Long) = ripple.start(x, y, ms)
+    fun stopRipple() = ripple.stop()
+
+    private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperDark)) postInvalidateOnAnimation() }
+
+    /** The lit verse's boxes in scroll mm (XREF-10), and how lit it is (0..1, animated by the slip). */
+    var lit: List<app.gumpaper.text.layout.VerseHit.Box> = emptyList()
+        set(v) { field = v; invalidate() }
+    var litLevel = 0f
+        set(v) { field = v; invalidate() }
+    private val litPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val litRect = RectF()
+
+    private fun drawLit(canvas: Canvas) {
+        if (lit.isEmpty() || litLevel <= 0f) return
+        val k = pxPerMm
+        // Warm lamplight on the paper: multiplied on light paper, added on dark, so print stays crisp.
+        litPaint.color = if (paperDark) ((0x30 * litLevel).toInt() shl 24) or 0xFFE7B0 else ((0x55 * litLevel).toInt() shl 24) or 0xFFD36E
+        litPaint.blendMode = if (paperDark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
+        litPaint.maskFilter = android.graphics.BlurMaskFilter((0.8f * k).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        for (b in lit) {
+            litRect.set(((b.left - 0.8 - ox) * k).toFloat(), ((b.top - oy) * k).toFloat(), ((b.right + 0.8 - ox) * k).toFloat(), ((b.bottom - oy) * k).toFloat())
+            canvas.drawRoundRect(litRect, 0.8f * k, 0.8f * k, litPaint)
+        }
+    }
+
+    /** View rectangle around the lit verse (for placing the slip beside or below it), or null. */
+    fun litBounds(): RectF? {
+        if (lit.isEmpty()) return null
+        val k = pxPerMm
+        return RectF(((lit.minOf { it.left } - ox) * k).toFloat(), ((lit.first().top - oy) * k).toFloat(),
+            ((lit.maxOf { it.right } - ox) * k).toFloat(), ((lit.last().bottom - oy) * k).toFloat())
+    }
 
     // ---- Note labels (LABEL-01, LABEL-05) ----
 

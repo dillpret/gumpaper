@@ -277,19 +277,26 @@ class Store(val db: Db) {
         db.exec("DELETE FROM surface WHERE id = ?", id.toBytes())
     }
 
-    /** Clippings lying on [parent], oldest first (later ones lie on top). */
-    fun clipsOn(parent: Id): List<ScriptureClip> = db.query(
-        """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
+    private val clipColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
                   c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at
-           FROM scripture_clip c JOIN surface s ON s.id = c.surface_id WHERE c.parent_id = ? ORDER BY s.created_at, s.id""", parent.toBytes(),
-    ) {
+           FROM scripture_clip c JOIN surface s ON s.id = c.surface_id"""
+
+    /** Clippings lying on [parent], oldest first (later ones lie on top). */
+    fun clipsOn(parent: Id): List<ScriptureClip> =
+        db.query("$clipColumns WHERE c.parent_id = ? ORDER BY s.created_at, s.id", parent.toBytes(), read = ::clipRow)
+
+    /** Clippings in all of [scroll]'s margin sections, in one read (PERF-05: never a query per note). */
+    fun clipsInMargin(scroll: Id): List<ScriptureClip> = db.query(
+        "$clipColumns WHERE c.parent_id IN (SELECT section_id FROM annotation WHERE scroll_id = ?) ORDER BY s.created_at, s.id", scroll.toBytes(), read = ::clipRow)
+
+    private fun clipRow(it: Row): ScriptureClip {
         val w = it.doubleOrNull(6); val h = it.doubleOrNull(7)
         val surface = Surface(
             Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<SurfaceKind>(it.string(2)), codeOf<Face>(it.string(3)),
             it.bytesOrNull(4)?.let(Id::fromBytes), it.string(5), if (w != null && h != null) MmSize(w, h) else null, it.long(8), it.long(9),
             it.stringOrNull(10), it.bytesOrNull(11)?.let(Outline::decode),
         )
-        ScriptureClip(
+        return ScriptureClip(
             surface, Id.fromBytes(it.bytes(12)), it.string(13), it.long(14).toInt(), it.long(15).toInt(), it.long(16).toInt(), it.long(17).toInt(),
             it.double(18), it.double(19), it.double(20).toFloat(), it.double(21).toFloat(), it.longOrNull(22),
         )

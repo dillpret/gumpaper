@@ -55,13 +55,29 @@ class StudyInput(
      * no marker is there.
      */
     var onHold: ((Float, Float) -> Boolean)? = null
+    /**
+     * XREF-01: whether a finger held at a view point would open something (a verse, a marker or a
+     * clipping), so the ripple shows only where a long-press means something.
+     */
+    var canHold: ((Float, Float) -> Boolean)? = null
+    /**
+     * XREF-05: a pending clipping is waiting to be laid down. A finger tap on study paper calls
+     * this with the point (Bible-panel coordinates, or margin coordinates when [inMargin]) and
+     * places it when it returns true; the tap then does nothing else.
+     */
+    var placing: ((x: Float, y: Float, inMargin: Boolean) -> Boolean)? = null
     private var held = false
     private val hold = Runnable {
+        view.stopRipple()
         if (mode == Mode.PAN && !tapMoved && fingerIds.size <= 1 && onHold?.invoke(tapX, tapY) == true) {
             held = true
             view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
     }
+    private val rippleStart = Runnable {
+        if (mode == Mode.PAN && !tapMoved && fingerIds.size <= 1 && canHold?.invoke(tapX, tapY) == true) view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS)
+    }
+    private var marginDownX = 0f; private var marginDownY = 0f; private var marginMoved = false
     /** Screen x span of the divider: touches there pass through to it. */
     var dividerSpan: ClosedFloatingPointRange<Float>? = null
     private var inMargin = false
@@ -94,7 +110,19 @@ class StudyInput(
         if (e.actionMasked == MotionEvent.ACTION_DOWN) inMargin = margin != null && e.x >= marginLeft && e.x < marginRight
         if (inMargin) {
             e.offsetLocation(-marginLeft, 0f)
-            try { margin!!.touch(e) } finally { e.offsetLocation(marginLeft, 0f) }
+            try {
+                val place = placing
+                if (place != null) when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { marginDownX = e.x; marginDownY = e.y; marginMoved = false }
+                    MotionEvent.ACTION_POINTER_DOWN -> marginMoved = true
+                    MotionEvent.ACTION_MOVE -> if (abs(e.x - marginDownX) + abs(e.y - marginDownY) > TAP_SLOP) marginMoved = true
+                    MotionEvent.ACTION_UP -> if (!marginMoved && place(e.x, e.y, true)) {
+                        // Laid down: the margin sees a cancelled gesture, not a tap (no focus change).
+                        e.action = MotionEvent.ACTION_CANCEL; margin!!.touch(e); return true
+                    }
+                }
+                margin!!.touch(e)
+            } finally { e.offsetLocation(marginLeft, 0f) }
             return true
         }
         // The Bible panel sits right of the margin for left-handed use (CTRL-02): fingers work in its coordinates.
@@ -204,20 +232,23 @@ class StudyInput(
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()
                 tapX = e.x; tapY = e.y; tapMoved = false; held = false
-                view.removeCallbacks(hold)
-                view.postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                view.removeCallbacks(hold); view.removeCallbacks(rippleStart)
+                // XREF-01: about half a second, with a ripple from a moment in.
+                view.postDelayed(hold, HOLD_MS)
+                view.postDelayed(rippleStart, RIPPLE_DELAY_MS)
                 velocity?.recycle(); velocity = VelocityTracker.obtain()
                 mode = Mode.PAN
                 baseline(e, -1)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                view.removeCallbacks(hold); view.removeCallbacks(rippleStart); view.stopRipple()
                 if (isStylus(e, e.actionIndex)) return true
                 baseline(e, -1)
                 view.gestureLevel = app.gumpaper.core.tiles.TileGrid.levelFor(view.pxPerMm.toDouble())
             }
             MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {
-                if (abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP || e.pointerCount > 1) { tapMoved = true; view.removeCallbacks(hold) }
+                if (abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP || e.pointerCount > 1) { tapMoved = true; view.removeCallbacks(hold); view.removeCallbacks(rippleStart); view.stopRipple() }
                 // A held marker's slip is showing: the page stays put under it.
                 if (held) return true
                 velocity?.addMovement(e)
@@ -227,8 +258,11 @@ class StudyInput(
                 lastCx = cx; lastCy = cy; lastSpan = span
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                view.removeCallbacks(hold)
+                view.removeCallbacks(hold); view.removeCallbacks(rippleStart); view.stopRipple()
                 if (held) { held = false; mode = Mode.NONE; velocity?.recycle(); velocity = null; return true }
+                if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved && placing?.invoke(e.x, e.y, false) == true) {
+                    mode = Mode.NONE; velocity?.recycle(); velocity = null; return true
+                }
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved) {
                     if (view.onLabel(e.x, e.y)) {
                         view.tapLabel(e.x, e.y)?.let { note -> onLabelTap?.invoke(note) }
@@ -273,7 +307,11 @@ class StudyInput(
     fun onHover(e: MotionEvent): Boolean {
         if (!isStylus(e, 0)) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> { penHovering = true; lastStylusAt = SystemClock.uptimeMillis() }
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                penHovering = true; lastStylusAt = SystemClock.uptimeMillis()
+                // CTRL-04: the pen coming near turns a finger already resting there into a palm.
+                if (mode == Mode.PAN && !held) { view.removeCallbacks(hold); view.removeCallbacks(rippleStart); view.stopRipple() }
+            }
             MotionEvent.ACTION_HOVER_EXIT -> { penHovering = false; lastStylusAt = SystemClock.uptimeMillis() }
         }
         return false
@@ -286,5 +324,10 @@ class StudyInput(
         return major / (view.resources.displayMetrics.xdpi / 25.4)
     }
 
-    private companion object { const val TAP_SLOP = 18f }
+    private companion object {
+        const val TAP_SLOP = 18f
+        /** XREF-01: "about half a second", the same for markers, verses and clippings. */
+        const val HOLD_MS = 500L
+        const val RIPPLE_DELAY_MS = 110L
+    }
 }

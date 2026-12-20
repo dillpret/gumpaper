@@ -31,6 +31,11 @@ class CrossReferences(
         /** Verses in the range after the ones the preview shows ("+N verses"), 0 for none. */
         val moreVerses: Int,
         val omitted: Boolean,
+        /**
+         * The Bible has no such book or chapter at all (a partial text package): reported as
+         * missing (XREF-09), never fetched or substituted, and not clippable.
+         */
+        val missing: Boolean = false,
     )
 
     fun count(verse: Verse) = index.count(verse)
@@ -50,6 +55,7 @@ class CrossReferences(
             t, label(start, end),
             verses.firstOrNull()?.first ?: start, verses.lastOrNull()?.first ?: end,
             preview, (verses.size - shown.size).coerceAtLeast(0), omitted = verses.isEmpty(),
+            missing = verses.isEmpty() && chapter(start.bookId, start.chapter) == null,
         )
     }
 
@@ -106,5 +112,7 @@ class CrossReferences(
     companion object {
         /** A long range previews its first verses, then "+N verses" (XREF-03). */
         const val PREVIEW_VERSES = 2
+        /** The date of the OpenBible snapshot bundled with this release (About, XREF-09); a test pins it to the asset. */
+        const val BUNDLED_SNAPSHOT = "2026-12-14"
     }
 }

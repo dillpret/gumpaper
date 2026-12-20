@@ -43,7 +43,15 @@ class SettingsCard(
             section("Testing", "Makes a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.")
             addView(Ui.pill(context, "Make a test copy with heavy data") { make() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
         }
+        // XREF-09: the cross-reference provider and the snapshot bundled with this release.
+        section("About", "GumPaper ${appVersion(context)}.\n" +
+            "Cross references from OpenBible.info (CC BY), snapshot of ${app.gumpaper.app.study.Xrefs.SNAPSHOT_LABEL}, bundled with the app: " +
+            "looking one up never uses the internet. Verse text always comes from your own Bible.")
     }
+
+    private fun appVersion(context: Context): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+    } catch (e: Exception) { "" }
 
     private fun heading(text: String, size: Float) = TextView(context).apply {
         typeface = Ui.font(context); this.text = text; textSize = size; setTextColor(Ui.INK)

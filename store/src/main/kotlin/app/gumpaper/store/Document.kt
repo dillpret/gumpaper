@@ -103,6 +103,14 @@ class Document(
         return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() }))
     }
 
+    /** Clippings in [scroll]'s margin sections by section, saved and unsaved, in one read (PERF-05). */
+    fun clipsInMargin(scroll: Id, sections: Set<Id>): Map<Id, List<app.gumpaper.core.model.ScriptureClip>> {
+        val pending = synchronized(lock) { HashMap(clips) }
+        val saved = reader.clipsInMargin(scroll).filter { it.id !in pending }
+        val added = pending.values.mapNotNull { it.first }.filter { it.parent in sections }
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() })).groupBy { it.parent }
+    }
+
     fun addListener(l: Listener) { listeners += l }
     fun removeListener(l: Listener) { listeners -= l }
 
