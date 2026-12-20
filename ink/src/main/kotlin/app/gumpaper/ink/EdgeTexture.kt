@@ -34,6 +34,7 @@ import kotlin.random.Random
  */
 class EdgeTexture {
     private val layer = Paint()
+    private val fade = Paint()
     private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
     }
@@ -61,7 +62,10 @@ class EdgeTexture {
         val w = min(size * (0.12f + 0.30f * g), 0.3f + 0.9f * g).coerceAtLeast(0.08f)
         bounds.set(box.xMin + ox - w, box.yMin + oy - w, box.xMax + ox + w, box.yMax + oy + w)
 
-        layer.alpha = alpha
+        // Two layers: Skia applies a paint's alpha before its colour filter, so the clamp and the
+        // ink's own alpha cannot share one. The outer one is only needed for see-through ink.
+        val seeThrough = alpha < 255
+        if (seeThrough) { fade.alpha = alpha; canvas.saveLayer(bounds, fade) }
         layer.colorFilter = clampFilters.getOrPut(alpha) { clampTo(alpha) }
         canvas.saveLayer(bounds, layer)
         drawMesh()
@@ -94,6 +98,7 @@ class EdgeTexture {
         }
         band.xfermode = null; band.pathEffect = null
         canvas.restore()
+        if (seeThrough) canvas.restore()
     }
 
     /**
@@ -150,8 +155,8 @@ class EdgeTexture {
     }
 
     /**
-     * Layer filter that lifts every covered pixel's alpha to full, before the layer is drawn at the
-     * ink's own [alpha]: where specks overlap the stroke the result is just the ink, and where the
+     * Layer filter that lifts every covered pixel's alpha to full (clamped), before the outer layer
+     * draws it all at the ink's own [alpha]: where specks overlap the stroke the result is just the ink, and where the
      * edge was bitten the ink thins in proportion.
      */
     private fun clampTo(alpha: Int): ColorMatrixColorFilter {
