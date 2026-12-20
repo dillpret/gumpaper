@@ -168,7 +168,7 @@ object CoverFlap {
      */
     private fun buckle(canvas: Canvas) {
         val cx = STAR_W / 2f + 0.5f
-        val sw = 11f
+        val sw = 12f
         // The strap, shadowed on the flap.
         r.set(cx - sw / 2, -16f, cx + sw / 2, 8.5f); canvas.drawRoundRect(RectF(r).apply { offset(0.5f, 0.9f) }, 2.5f, 2.5f, shadow)
         canvas.drawRoundRect(r, 2.5f, 2.5f, darker)
@@ -176,15 +176,17 @@ object CoverFlap {
         // The keeper loop above the buckle.
         r.set(cx - sw / 2 - 0.8f, -15f, cx + sw / 2 + 0.8f, -12.4f); canvas.drawRoundRect(r, 1f, 1f, darker); canvas.drawRoundRect(r, 1f, 1f, shadow)
         // The brass frame: a rounded rectangle wider than the strap, lit from the upper left.
-        val l = cx - sw / 2 - 2.2f; val rt = cx + sw / 2 + 2.2f; val t = -8.5f; val b = 0.5f
-        r.set(l + 0.4f, t + 0.7f, rt + 0.4f, b + 0.7f); brass.shader = null; brass.color = 0x55000000; brass.style = Paint.Style.STROKE; brass.strokeWidth = 1.9f
+        val l = cx - sw / 2 - 2.4f; val rt = cx + sw / 2 + 2.4f; val t = -9.5f; val b = 1.5f
+        r.set(l + 0.4f, t + 0.7f, rt + 0.4f, b + 0.7f); brass.shader = null; brass.color = 0x55000000; brass.style = Paint.Style.STROKE; brass.strokeWidth = 2.2f
         canvas.drawRoundRect(r, 2.4f, 2.4f, brass)
+        brass.color = 0xFF000000.toInt() // the shader takes the paint's alpha: keep the brass solid
         brass.shader = android.graphics.LinearGradient(l, t, rt, b, intArrayOf(0xFFF3D98B.toInt(), 0xFFC9A24E.toInt(), 0xFF8E6B2A.toInt()), floatArrayOf(0f, 0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
         r.set(l, t, rt, b); canvas.drawRoundRect(r, 2.4f, 2.4f, brass)
         // The centre bar and the prong through the strap's hole.
         brass.style = Paint.Style.FILL
         r.set(l, (t + b) / 2 - 0.55f, rt, (t + b) / 2 + 0.55f); canvas.drawRoundRect(r, 0.5f, 0.5f, brass)
         brass.shader = null; brass.color = 0xFF2A1A10.toInt(); canvas.drawCircle(cx, 3.6f, 0.9f, brass)
+        brass.color = 0xFF000000.toInt()
         brass.shader = android.graphics.LinearGradient(cx - 0.6f, 0f, cx + 0.6f, 0f, intArrayOf(0xFFF3D98B.toInt(), 0xFF8E6B2A.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
         r.set(cx - 0.6f, (t + b) / 2 - 0.4f, cx + 0.6f, 3.8f); canvas.drawRoundRect(r, 0.6f, 0.6f, brass)
         brass.shader = null; brass.style = Paint.Style.FILL
