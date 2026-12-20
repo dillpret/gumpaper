@@ -6,6 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
 import android.graphics.Shader
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
@@ -25,7 +28,8 @@ import kotlin.random.Random
  *   it. The caller composites all wax of a tile through one layer at the style's saturation cap,
  *   so layering never darkens past the cap (non-additive, W2).
  * - Pencil: runs of similar pressure; pressure sets darkness (scaled by hardness) and a little
- *   width, with a visible graphite grain so it never reads as a faint pen (Q1-6).
+ *   width, with a visible graphite grain so it never reads as a faint pen (Q1-6), and edges
+ *   that break up like crayon as far as its grain says (owner 2026-12-20).
  *
  * Canvas units are surface millimetres. Not thread-safe: one instance per tile thread.
  */
@@ -49,10 +53,10 @@ class GrainRenderer {
             // A rough edge, not a smooth outline with texture inside (owner 2026-12-19): the outer
             // rim catches only scattered tooth tops, so the stroke's border is broken and bitten,
             // the next band in catches most of it, and the paper's grain decides the shape.
-            paint.shader = Grain.rim(0)
+            paint.shader = Grain.rim(0, s.grain)
             paint.strokeWidth = s.sizeMm * 1.06f
             canvas.drawPath(path, paint)
-            paint.shader = Grain.rim(1)
+            paint.shader = Grain.rim(1, s.grain)
             paint.strokeWidth = s.sizeMm * 0.92f
             canvas.drawPath(path, paint)
             // ...while the core fills as much of the tooth as the pressure reaches.
@@ -76,31 +80,67 @@ class GrainRenderer {
         paint.shader = null
     }
 
+    private class Run(val path: Path, val bucket: Int)
+    private val runs = ArrayList<Run>()
+    private val spare = ArrayList<Path>()
+    private val src = PorterDuffXfermode(PorterDuff.Mode.SRC)
+    private val bounds = RectF()
+
+    /**
+     * Pencil: runs of similar pressure, each with its darkness and width. Its edge breaks up like
+     * crayon on paper (owner 2026-12-20), as much as its grain says: two rim bands that catch only
+     * the paper's tooth tops, the inner one and then the graphite core each drawn in SRC mode, so
+     * every ring shows only its own grain and nothing doubles up where they overlap. All in one layer
+     * the size of the stroke.
+     */
     fun drawPencil(canvas: Canvas, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float) {
         val rgb = s.argb and 0x00FFFFFF
         val darkest = 0.55f + 0.45f * s.hardness // H stays light, B goes dark
         fun alpha(bucket: Int) = (255 * darkest * (0.3f + 0.7f * bucket / 5f)).toInt().coerceIn(0, 255)
-        fun flush(bucket: Int) {
-            paint.color = rgb or (alpha(bucket) shl 24)
-            paint.strokeWidth = s.sizeMm * (0.85f + 0.3f * bucket / 5f)
-            canvas.drawPath(path, paint)
-        }
-        paint.shader = Grain.shader(0.75f, 0.35f + 0.65f * s.grain)
+        fun width(bucket: Int) = s.sizeMm * (0.85f + 0.3f * bucket / 5f)
         val xs = pts.xs; val ys = pts.ys
         fun pr(i: Int) = (pts.pressure?.get(i) ?: 0.5f).coerceIn(0f, 1f)
-        path.reset(); path.moveTo(ox + xs[0], oy + ys[0])
+        spare.addAll(runs.map { it.path }); runs.clear()
+        fun newPath(x: Float, y: Float) = (spare.removeLastOrNull() ?: Path()).apply { reset(); moveTo(ox + x, oy + y) }
         var bucket = Math.round(pr(0) * 5f)
-        if (pts.size == 1) { path.lineTo(ox + xs[0] + 0.01f, oy + ys[0]); flush(bucket); paint.shader = null; return }
+        var cur = newPath(xs[0], ys[0])
+        var minX = xs[0]; var maxX = xs[0]; var minY = ys[0]; var maxY = ys[0]
+        if (pts.size == 1) cur.lineTo(ox + xs[0] + 0.01f, oy + ys[0])
         var px = xs[0]; var py = ys[0]
         for (i in 1 until pts.size) {
             val raw = pr(i) * 5f
             val nb = if (abs(raw - bucket) > 0.75f) Math.round(raw) else bucket
-            if (nb != bucket) { flush(bucket); path.reset(); path.moveTo(ox + px, oy + py); bucket = nb }
-            path.lineTo(ox + xs[i], oy + ys[i]); px = xs[i]; py = ys[i]
+            if (nb != bucket) { runs += Run(cur, bucket); cur = newPath(px, py); bucket = nb }
+            cur.lineTo(ox + xs[i], oy + ys[i]); px = xs[i]; py = ys[i]
+            if (px < minX) minX = px; if (px > maxX) maxX = px; if (py < minY) minY = py; if (py > maxY) maxY = py
         }
-        flush(bucket)
+        runs += Run(cur, bucket)
+        val reach = s.sizeMm * 0.8f + 0.1f
+        bounds.set(ox + minX - reach, oy + minY - reach, ox + maxX + reach, oy + maxY + reach)
+        val fine = s.sizeMm < 1f
+        canvas.saveLayer(bounds, null)
+        for (band in 0..1) {
+            // The inner band replaces the outer one where they overlap, so it is never doubled.
+            paint.xfermode = if (band == 1) src else null
+            paint.shader = Grain.rim(band, s.grain, fine)
+            for (r in runs) {
+                paint.color = rgb or (alpha(r.bucket) shl 24)
+                paint.strokeWidth = width(r.bucket) * (if (band == 0) 1.12f else 1.0f)
+                canvas.drawPath(r.path, paint)
+            }
+        }
+        paint.xfermode = src
+        paint.shader = Grain.shader(0.75f, 0.35f + 0.65f * s.grain)
+        for (r in runs) {
+            paint.color = rgb or (alpha(r.bucket) shl 24)
+            paint.strokeWidth = width(r.bucket) * 0.86f
+            canvas.drawPath(r.path, paint)
+        }
+        paint.xfermode = null
         paint.shader = null
+        canvas.restore()
     }
+}
 }
 
 /**
@@ -154,27 +194,72 @@ object Grain {
         }
     }
 
-    private val rims: Array<BitmapShader> by lazy { Array(2) { makeRim(it) } }
+    /**
+     * Hard-edged tooth masks for a crayon-like stroke border (wax and pencil, owner 2026-12-19 and
+     * 2026-12-20), with coarser features than the fill grain and no floor, so the border reads as
+     * broken wax or graphite on rough paper. [band] 0 is the outer rim, 1 the band inside it. More
+     * [grain] covers less of each: at no grain the edge is whole and smooth; at the wax default
+     * (0.5) the outer rim is about a third covered. [fine] is for thin pencil lines.
+     */
+    fun rim(band: Int, grain: Float, fine: Boolean = false): BitmapShader {
+        val b = band.coerceIn(0, 1); val st = step5(grain)
+        val key = (if (fine) 100 else 0) + b * 10 + st
+        return synchronized(masks) {
+            masks.getOrPut(key) {
+                val g = st / 5f
+                val threshold = if (b == 0) 0.30f + 0.50f * g else 0.20f + 0.30f * g
+                mask(threshold, 0.05f, 1f, TEXEL_MM * (if (fine) 1.1f else 1.6f), 3.7f, 1.9f)
+            }
+        }
+    }
+
+    /** Grain 0..1 in six steps (0 only at no grain at all). */
+    fun step5(grain: Float): Int = if (grain <= 0.004f) 0 else (grain.coerceIn(0f, 1f) * 5f + 0.5f).toInt().coerceIn(1, 5)
+
+    private val masks = HashMap<Int, BitmapShader>()
+
+    private fun cached(key: Int, make: () -> BitmapShader): BitmapShader = synchronized(masks) { masks.getOrPut(key, make) }
 
     /**
-     * Hard-edged tooth masks for a wax stroke's border, with coarser features than the fill grain
-     * (bites of 0.2 to 0.5 mm) and no floor, so the border reads as broken wax on rough paper.
-     * [band] 0 is the outer rim (about a third covered), 1 the band inside it (most of it).
+     * Specks of ink just beyond a pen or highlighter's edge (TOOL-08): sparse at a little grain,
+     * denser at a lot. Paper tooth gives fine flecks, splotchy ink round blobs, dry ink few.
      */
-    fun rim(band: Int): BitmapShader = rims[band.coerceIn(0, 1)]
+    fun edgeSpeck(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(1000 + texture.ordinal * 10 + step) {
+        val g = step / 5f
+        when (texture) {
+            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.74f - 0.12f * g, 0.03f, 1f, TEXEL_MM * 1.1f, 1.3f, 5.1f)
+            app.gumpaper.core.model.InkTexture.SPLOTCHY -> mask(0.72f - 0.10f * g, 0.06f, 1f, TEXEL_MM * 4f, 7.7f, 2.3f)
+            app.gumpaper.core.model.InkTexture.DRY -> mask(0.80f - 0.06f * g, 0.03f, 1f, TEXEL_MM * 0.8f, 4.4f, 6.6f)
+        }
+    }
 
-    private fun makeRim(band: Int): BitmapShader {
-        val threshold = if (band == 0) 0.58f else 0.38f
+    /** How much of a pen or highlighter's edge band is bitten away (TOOL-08), more with more grain. */
+    fun edgeBite(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(2000 + texture.ordinal * 10 + step) {
+        val g = step / 5f
+        when (texture) {
+            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.66f - 0.20f * g, 0.04f, 1f, TEXEL_MM * 1.3f, 2.9f, 0.7f)
+            app.gumpaper.core.model.InkTexture.SPLOTCHY -> mask(0.64f - 0.16f * g, 0.08f, 1f, TEXEL_MM * 3.5f, 0.3f, 8.1f)
+            app.gumpaper.core.model.InkTexture.DRY -> mask(0.62f - 0.22f * g, 0.03f, 1f, TEXEL_MM * 0.7f, 5.5f, 3.3f)
+        }
+    }
+
+    /** Soft blotches of thinner ink inside a splotchy stroke (TOOL-08), at most about 40% thinner. */
+    fun blotch(step: Int): BitmapShader = cached(3000 + step) {
+        mask(0.5f, 0.35f, 0.42f * step / 5f, TEXEL_MM * 6f, 9.1f, 4.2f)
+    }
+
+    /** An alpha mask: [gain] where the noise is above [threshold], fading over [softness]. */
+    private fun mask(threshold: Float, softness: Float, gain: Float, texel: Float, dx: Float, dy: Float): BitmapShader {
         val px = ByteArray(N * N)
         for (k in px.indices) {
-            val t = ((noise[k] - threshold) / 0.05f + 0.5f).coerceIn(0f, 1f)
-            px[k] = (t * 255).toInt().toByte()
+            val t = ((noise[k] - threshold) / softness + 0.5f).coerceIn(0f, 1f)
+            px[k] = (gain * t * 255).toInt().toByte()
         }
         val b = Bitmap.createBitmap(N, N, Bitmap.Config.ALPHA_8)
         b.copyPixelsFromBuffer(ByteBuffer.wrap(px))
         return BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
-            // Coarser than the fill grain, and offset so its bites do not line up with it.
-            setLocalMatrix(Matrix().apply { setScale(TEXEL_MM * 1.6f, TEXEL_MM * 1.6f); postTranslate(3.7f, 1.9f) })
+            // Each mask has its own scale and offset so their features never line up.
+            setLocalMatrix(Matrix().apply { setScale(texel, texel); postTranslate(dx, dy) })
         }
     }
 

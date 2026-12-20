@@ -415,10 +415,10 @@ class StudyView(
     /** Drops fresh ink (after undo, redo or erasing, the tiles are the truth again). */
     fun clearFresh() = live.clearFresh()
 
-    /** Whether the Bible paper is dark (light ink): tints then blend lighter instead of darker. */
-    var paperDark: Boolean
-        get() = live.paperDark
-        set(v) { live.paperDark = v }
+    /** The Bible paper's colour: wet and fresh tints are matched to it so they look as they will dry. */
+    var paperArgb: Int
+        get() = live.paperArgb
+        set(v) { live.paperArgb = v }
 
     /** The stroke being written when the page draws it itself (tints, pencil), else null. */
     val wet get() = live.wet

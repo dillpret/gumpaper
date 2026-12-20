@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 /**
  * Golden-rule checks of the tile renderer on a real Android canvas (ENG-11, ADR 0017):
  * tints sit beneath printed text and ink, wax never passes its cap however often it is layered,
- * and the pencil is drawn with grain.
+ * the pencil is drawn with grain, and edge textures stay on the edges (TOOL-08).
  */
 @RunWith(AndroidJUnit4::class)
 class TileRendererTest {
@@ -102,5 +102,67 @@ class TileRendererTest {
         val p1 = px(once, 20.0, 30.0); val pSelf = px(selfOverlap, 20.0, 30.0); val p2 = px(twoStrokes, 20.0, 30.0)
         assertTrue("one stroke going back over itself is one coat ($p1 vs $pSelf)", kotlin.math.abs(Color.blue(p1) - Color.blue(pSelf)) <= 2)
         assertTrue("a second stroke over the first compounds (${Color.blue(p2)} < ${Color.blue(p1)})", Color.blue(p2) < Color.blue(p1) - 4)
+    }
+
+    /** Paper-coloured pixels along a row [dy] mm off a horizontal line at y [y] (x 10..30 mm). */
+    private fun paperAlong(b: Bitmap, y: Double): Int = (0 until 160).count { px(b, 10.0 + it * 0.125, y) == cream }
+
+    // Spec: TOOL-08 (owner 2026-12-20: pencil edges break up like crayon, as much as the grain says)
+    @Test fun pencilEdgesBreakUpWithGrain() {
+        val pencil = BrushStyle(ToolType.PENCIL, 0xFF404040.toInt(), 2f, grain = 0f)
+        val smooth = render(listOf(portion(line(30f)) to pencil))
+        val rough = render(listOf(portion(line(30f)) to pencil.copy(grain = 1f)))
+        // Near the edge of a 2 mm line (full pressure is about 2.3 mm wide).
+        val edge = 30.0 + 1.05
+        val s = paperAlong(smooth, edge); val r = paperAlong(rough, edge)
+        assertTrue("grain leaves gaps along the edge ($r paper pixels rough vs $s smooth)", r > s + 20)
+    }
+
+    // Spec: TOOL-08
+    @Test fun penEdgeTextureBitesTheEdgesButNotTheMiddle() {
+        val blue = 0xFF1040C0.toInt()
+        for (t in app.gumpaper.core.model.InkTexture.entries) {
+            val pen = BrushStyle(ToolType.PEN, blue, 2f, texture = t)
+            val smooth = render(listOf(portion(line(30f)) to pen))
+            val rough = render(listOf(portion(line(30f)) to pen.copy(grain = 1f)))
+            fun ink(c: Int) = kotlin.math.abs(Color.red(c) - Color.red(blue)) <= 3 && kotlin.math.abs(Color.green(c) - Color.green(blue)) <= 3 && kotlin.math.abs(Color.blue(c) - Color.blue(blue)) <= 3
+            val edge = 30.0 + 0.75
+            val sEdge = (0 until 160).count { !ink(px(smooth, 10.0 + it * 0.125, edge)) }
+            val rEdge = (0 until 160).count { !ink(px(rough, 10.0 + it * 0.125, edge)) }
+            assertTrue("$t: the edge breaks up ($rEdge vs $sEdge not full ink)", rEdge > sEdge + 15)
+            if (t == app.gumpaper.core.model.InkTexture.TOOTH) {
+                val middle = (0 until 160).count { ink(px(rough, 10.0 + it * 0.125, 30.0)) }
+                assertTrue("$t: the middle stays solid ($middle of 160)", middle >= 156)
+            }
+        }
+    }
+
+    // Spec: TOOL-08 (textured specks never darken the ink they overlap)
+    @Test fun texturedHighlighterIsNeverDarkerThanItsInk() {
+        val yellow = 0x80FFE000.toInt()
+        val hl = BrushStyle(ToolType.HIGHLIGHTER, yellow, 6f, nib = Nib.RECTANGLE)
+        val plain = px(render(listOf(portion(line(30f)) to hl)), 20.0, 30.0)
+        val rough = render(listOf(portion(line(30f)) to hl.copy(grain = 1f)))
+        val darkest = (0 until 160).minOf { Color.blue(px(rough, 10.0 + it * 0.125, 30.0 + (it % 40) * 0.07)) }
+        assertTrue("no pixel is darker than one coat (${darkest} >= ${Color.blue(plain)})", darkest >= Color.blue(plain) - 2)
+    }
+
+    /**
+     * Wet tints are drawn on top of what is already on screen; [TintBlend] must make them exactly
+     * the colour the tile gives when it paints them onto the paper (owner 2026-12-20).
+     */
+    @Test fun wetTintMatchesDryOnAnyPaper() {
+        for (paper in listOf(cream, 0xFFFFFFFF.toInt(), 0xFF22252B.toInt(), 0xFFE8D9F0.toInt())) {
+            for (ink in listOf(0x80FFE000.toInt(), 0x6640C0FF, 0x99FF5080.toInt(), 0x80F0F0F0.toInt())) {
+                val p = Paint().apply { color = ink }
+                val dry = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { drawColor(paper); drawRect(0f, 0f, 4f, 4f, p) } }
+                val wet = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+                val c = Canvas(wet); c.drawColor(paper)
+                TintBlend(paper).draw(c) { c.drawRect(0f, 0f, 4f, 4f, p) }
+                val d = dry.getPixel(2, 2); val w = wet.getPixel(2, 2)
+                val diff = maxOf(kotlin.math.abs(Color.red(d) - Color.red(w)), kotlin.math.abs(Color.green(d) - Color.green(w)), kotlin.math.abs(Color.blue(d) - Color.blue(w)))
+                assertTrue("paper ${Integer.toHexString(paper)} ink ${Integer.toHexString(ink)}: wet ${Integer.toHexString(w)} vs dry ${Integer.toHexString(d)}", diff <= 4)
+            }
+        }
     }
 }

@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: TOOL-06, ENG-12
+// Spec: TOOL-06, ENG-12, TOOL-08
 
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
@@ -35,5 +35,18 @@ class BrushStyleCodecTest {
         }
         val old = BrushStyleCodec.encode(pen).replace("finish=matte;", "")
         assertEquals(app.gumpaper.core.model.Finish.MATTE, BrushStyleCodec.decode(old).finish, "a style saved without the field reads as matte")
+    }
+
+    /** Edge texture for pens and highlighters (owner 2026-12-20): the default keeps old styles' text and hash. */
+    @Test fun inkTextureRoundTripsAndDefaultKeepsOldText() {
+        val pen = BrushStyle(ToolType.PEN, 0xFF2B3A67.toInt(), 0.5f)
+        assertFalse("texture" in BrushStyleCodec.encode(pen))
+        assertFalse(pen.texturedEdges, "pens stay smooth unless given grain")
+        for (t in app.gumpaper.core.model.InkTexture.entries) {
+            val s = pen.copy(grain = 0.4f, texture = t)
+            assertTrue(s.texturedEdges)
+            assertEquals(s, BrushStyleCodec.decode(BrushStyleCodec.encode(s)))
+        }
+        assertTrue("texture=dry" in BrushStyleCodec.encode(pen.copy(texture = app.gumpaper.core.model.InkTexture.DRY)))
     }
 }
