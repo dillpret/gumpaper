@@ -41,9 +41,6 @@ class WorkshopView(
     private val onNewBible: () -> Unit = {},
     /** The bag's Bibles, shown on the book divider with a menu (BIBLE-08 to BIBLE-10). */
     val desk: BibleDesk? = null,
-    /** BAG-06: whether the quick slots run along the open bag's top edge; tapping the strip here moves it. */
-    private val quickTop: () -> Boolean = { false },
-    private val onQuickEdge: (Boolean) -> Unit = {},
     /** Saves the chrome's light/dark choice and recreates the screen with it (UX-10). */
     private val onThemeChoice: (Ui.ThemeChoice) -> Unit = {},
     /** CTRL-01, CTRL-02: handedness; tapping the hand swaps it and recreates the screen. */
@@ -86,17 +83,20 @@ class WorkshopView(
         table.invalidate()
     }
 
-    /** The tap on the quick-slot strip's brass stud: moves it to the open bag's other edge (BAG-06). */
-    fun moveQuickStrip() = table.moveQuickStrip()
-
-    /** The tool in hand for writing on the bag: tapped in the quick-slot strip; the first pen at first. */
+    /**
+     * The tool in hand for writing on the bag: any stationery in the bag, tapped on a face, in a
+     * holder or in a quick slot while decorating (owner, 2026-12-20); the first pen at first.
+     */
     var held: Id? = null
         private set
 
-    fun heldTool(): BagContents.Item? = held?.let { h -> contents.quickSlots.firstOrNull { it.stationery.id == h } }
+    fun heldTool(): BagContents.Item? = held?.let { h -> contents.items.firstOrNull { it.stationery.id == h } }
         ?: contents.quickSlots.firstOrNull { it.stationery.tool == ToolType.PEN } ?: contents.quickSlots.firstOrNull()
 
     fun hold(id: Id) { held = id; table.invalidate() }
+
+    /** A short note over the worktable, for a drop that can't happen (a full loop, the eraser's slot). */
+    private fun note(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
 
     /** A stylus line across the worktable through face points (millimetres), for checks. */
     internal fun penOnTable(pointsMm: List<FloatArray>, eraser: Boolean = false, finger: Boolean = false) {
@@ -134,7 +134,7 @@ class WorkshopView(
         // tool picked in the quick-slot strip and nothing moves; off, the workshop arranges as before.
         decorateHint = android.widget.TextView(context).apply {
             typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
-            text = "Decorating: tap a tool in the strip, then draw on the bag, its tabs, name tapes and covers. Nothing moves until you tap Decorate again."
+            text = "Decorating: tap any tool to take it in hand, then draw on the bag, its tabs, name tapes and covers. Nothing moves until you tap Decorate again."
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
             val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
         }
@@ -287,6 +287,9 @@ class WorkshopView(
             MakeCard.Group("Holders", listOf(
                 MakeCard.Entry(MakeIcon.Pouch, "Pouch") { makeContainer(ContainerKind.POUCH) },
                 MakeCard.Entry(MakeIcon.PenRoll, "Pen roll") { makeContainer(ContainerKind.PEN_ROLL) },
+                // Owner (2026-12-20): holders so pens and things look properly held.
+                MakeCard.Entry(MakeIcon.Pocket, "Pocket") { makeContainer(ContainerKind.POCKET) },
+                MakeCard.Entry(MakeIcon.Loop, "Loop") { makeContainer(ContainerKind.LOOP) },
             )),
             // Book creation is reached from the same worktable (BAG-15, WU-17).
             MakeCard.Group("Books", listOf(MakeCard.Entry(MakeIcon.Bible, "Bible") { onNewBible() })),
@@ -312,10 +315,16 @@ class WorkshopView(
     /** A new pouch or pen roll at a free spot on this divider, opened so it can be filled. */
     fun makeContainer(kind: ContainerKind): Id? {
         val d = divider ?: return null
-        val (material, argb) = if (kind == ContainerKind.PEN_ROLL) "leather" to 0xFF8B5A2B.toInt() else "canvas" to 0xFF6E8FA8.toInt()
+        val (material, argb) = when (kind) {
+            ContainerKind.PEN_ROLL -> "leather" to 0xFF8B5A2B.toInt()
+            ContainerKind.LOOP -> "leather" to 0xFF5A3A22.toInt()
+            ContainerKind.POCKET -> "canvas" to 0xFF8C6E52.toInt()
+            ContainerKind.POUCH -> "canvas" to 0xFF6E8FA8.toInt()
+        }
         val taken = contents.containersOn(d).size
         val id = workshop.addContainer(kind, material, argb, Place(d, 150.0 - taken * 12.0, 20.0 + taken * 10.0))
-        openContainer = id
+        // A pouch or roll opens so it can be filled; pockets and loops are always open.
+        if (!kind.alwaysOpen) openContainer = id
         return id
     }
 
@@ -335,12 +344,16 @@ class WorkshopView(
     private val face0 = BagFace(styleOf)
 
     companion object {
-        fun ContainerKind.label() = if (this == ContainerKind.PEN_ROLL) "pen roll" else "pouch"
+        fun ContainerKind.label() = when (this) { ContainerKind.PEN_ROLL -> "pen roll"; ContainerKind.POCKET -> "pocket"; ContainerKind.LOOP -> "loop"; ContainerKind.POUCH -> "pouch" }
         const val FACE_W = BagFace.FACE_W
         const val FACE_H = BagFace.FACE_H
         const val TAB_H = BagFace.TAB_H
-        /** The workshop's slim quick-slot strip, in face millimetres. */
-        const val STRIP_MM = 22f
+        /** The gap between the cover flap's lower edge and the tab row, room for the tips. */
+        const val GAP = OpenBagView.GAP
+        /** The cover flap's lower edge, in face millimetres. */
+        val HINGE = -TAB_H.toFloat() - GAP
+        /** Room beside the bag for the tool in hand while decorating, in face millimetres. */
+        const val SIDE_MM = OpenBagView.SIDE_MM
     }
 
     /** The worktable, the open bag's current divider face, its tabs, the tools, the wastebasket. */
@@ -357,33 +370,41 @@ class WorkshopView(
         /** A divider tab held to slide it along the top edge (owner, 2026-12-18: hold and drag). */
         private var tabDrag: app.gumpaper.core.model.Divider? = null
         private val books = ArrayList<Pair<RectF, BookCover>>()
-        private val stripBand = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5C3D25.toInt() }
-        private val stripEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x88F3E3C8.toInt(); strokeWidth = 1.2f; pathEffect = android.graphics.DashPathEffect(floatArrayOf(3f, 2.5f), 0f) }
-        private val badge = Paint(Paint.ANTI_ALIAS_FLAG)
-        /** The quick-slot strip in screen pixels, for the tap that moves it to the other edge. */
+        /** The cover flap in screen pixels, for drops and taps (BAG-06). */
         val strip = RectF()
-        /** Each quick slot's rectangle in face millimetres, from the last draw. */
+        /** Each filled quick slot's cell in face millimetres (flap's own y), from the last draw. */
         val slotRects = ArrayList<Pair<RectF, BagContents.Item>>()
-        private val heldRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f }
+        /** The quick slot a tool is being dragged over, lit as the drop target. */
+        private var dropSlot = -1
 
         private fun layoutFace() {
-            val top = quickTop()
-            k = min(width * 0.74f / FACE_W.toFloat(), height * 0.72f / ((FACE_H + TAB_H).toFloat() + STRIP_MM))
+            val top = -HINGE + CoverFlap.H
+            val totalH = top + FACE_H.toFloat()
+            k = min(width * 0.86f / (FACE_W.toFloat() + 2 * SIDE_MM), height * 0.74f / totalH)
             fx = (width - FACE_W.toFloat() * k) / 2
-            fy = (height - ((FACE_H + TAB_H).toFloat() + STRIP_MM) * k) / 2 + (TAB_H.toFloat() + if (top) STRIP_MM else 0f) * k
-            val sy = QuickStrip.top(top, STRIP_MM)
-            strip.set(fx, fy + sy * k, fx + FACE_W.toFloat() * k, fy + (sy + STRIP_MM - 4f) * k)
+            fy = (height - totalH * k) / 2 + top * k
+            strip.set(fx, fy + (HINGE - CoverFlap.H) * k, fx + FACE_W.toFloat() * k, fy + (HINGE + CoverFlap.POKE + CoverFlap.RAISE) * k)
             val b = 30f * k
             bin.set(width - b * 1.6f, height - b * 1.9f, width - b * 0.6f, height - b * 0.6f)
         }
+
+        /** The quick slot under a face point, or -1 off the flap. */
+        private fun flapSlotAt(mx: Float, my: Float) = CoverFlap.slotAt(mx, my - HINGE)
 
         override fun onDraw(canvas: Canvas) {
             layoutFace()
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wood)
             face.pxPerMm = k
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
+            // While decorating, the tool in hand is out beside the bag and faded in its home spot.
+            val inHand = if (decorating) heldTool() else null
+            face.ghost = inHand?.stationery?.id
             face.draw(canvas, contents, divider, skip = dragging, addTab = true, open = openContainer)
             drawStrip(canvas)
+            if (inHand != null) {
+                val s = ToolArt.size(inHand.stationery.tool)
+                CoverFlap.drawActive(canvas, inHand, styleOf, FACE_W.toFloat() + 6f + s.widthMm / 2, HINGE - CoverFlap.H + s.lengthMm)
+            }
             books.clear()
             if (divider?.let(contents::divider)?.icon == "book") desk?.covers()?.forEachIndexed { i, b ->
                 val at = BookArt.spot(i, false)
@@ -395,31 +416,22 @@ class WorkshopView(
             val id = dragging ?: return
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             val mx = (dragX - fx) / k - dragDx; val my = (dragY - fy) / k - dragDy
-            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null) 0f else it.place.rotDeg, true, contents.label(id), id) }
+            contents.item(id)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, if (it.place.container != null || contents.inQuickSlot(id)) 0f else it.place.rotDeg, true, contents.label(id), id) }
             contents.container(id)?.let { face.drawLifted(canvas, contents, it, id == openContainer, mx, my) }
             canvas.restore()
         }
 
         /**
-         * The quick slots in a slim band on their edge, with a round brass stud showing two arrows:
-         * tapping the band moves it to the other edge of the open bag (BAG-06).
+         * The satchel's cover flap with the quick slots, above the tab row as on the open bag in
+         * study (BAG-06; owner, 2026-12-20): drag tools in and out of its loops, or along it. Its
+         * star tab is the bag's cover and opens the satchel picker.
          */
         private fun drawStrip(canvas: Canvas) {
-            val top = quickTop()
-            slotRects.clear(); slotRects += QuickStrip.draw(canvas, contents.quickSlots, styleOf, top, STRIP_MM, stripBand, stripEdge)
-            // While decorating, the tool in hand is ringed (owner, 2026-12-19).
-            if (decorating) slotRects.firstOrNull { it.second.stationery.id == heldTool()?.stationery?.id }?.let { (r, _) ->
-                heldRing.color = Ui.ACCENT; canvas.drawRoundRect(RectF(r.left - 0.8f, r.top - 0.8f, r.right + 0.8f, r.bottom + 0.8f), 4.5f, 4.5f, heldRing)
-            }
-            val sy = QuickStrip.top(top, STRIP_MM)
-            val cx = FACE_W.toFloat() + 9f; val cy = sy + (STRIP_MM - 4f) / 2; val r = 7f
-            badge.style = Paint.Style.FILL; badge.color = 0xFFC9A27A.toInt(); canvas.drawCircle(cx, cy, r, badge)
-            badge.style = Paint.Style.STROKE; badge.strokeWidth = 1.3f; badge.color = 0xFF4A3220.toInt(); badge.strokeCap = Paint.Cap.ROUND
-            canvas.drawLine(cx, cy - 4.2f, cx, cy + 4.2f, badge)
-            for (d in listOf(-1f, 1f)) {
-                canvas.drawLine(cx, cy + 4.2f * d, cx - 2.4f, cy + 1.8f * d, badge)
-                canvas.drawLine(cx, cy + 4.2f * d, cx + 2.4f, cy + 1.8f * d, badge)
-            }
+            canvas.save(); canvas.translate(0f, HINGE)
+            slotRects.clear()
+            slotRects += CoverFlap.draw(canvas, contents.quickSlots, satchelLook(), styleOf, ghost = if (decorating) heldTool()?.stationery?.id else null,
+                skip = dragging, dropAt = dropSlot, label = contents.label(contents.bag))
+            canvas.restore()
         }
 
         /** SAFE-15: the lid lifts as something is dragged toward the bin, fully open over it. */
@@ -471,10 +483,7 @@ class WorkshopView(
             val mx = mxOf(e.x); val my = myOf(e.y)
             if (!replaying && (writing != null || e.actionMasked == MotionEvent.ACTION_DOWN && penWrites(e, mx, my))) { write(e); return true }
             if (decorating && !replaying) {
-                if (e.actionMasked == MotionEvent.ACTION_UP) {
-                    if (kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k) moveQuickStrip()
-                    else slotRects.firstOrNull { it.first.contains(mx, my) }?.let { hold(it.second.stationery.id) }
-                }
+                if (e.actionMasked == MotionEvent.ACTION_UP) toolUnder(mx, my)?.let { hold(it.stationery.id) }
                 return true
             }
             when (e.actionMasked) {
@@ -482,9 +491,16 @@ class WorkshopView(
                     downX = e.x; downY = e.y; moved = false; dragX = e.x; dragY = e.y
                     val open = face.containerAt(contents, divider, openContainer, mx, my)?.takeIf { it.container.id == openContainer }
                     val inOpen = face.itemInOpen(contents, divider, openContainer, mx, my)
+                    val slot = flapSlotAt(mx, my).takeIf { it >= 0 && my < HINGE + CoverFlap.POKE + CoverFlap.RAISE + 2f }
                     when {
+                        // A tool lifted out of its loop on the cover flap.
+                        slot != null && slot < contents.quickSlots.size -> {
+                            val it = contents.quickSlots[slot]
+                            dragging = it.stationery.id; dragDx = mx - CoverFlap.slotX(slot); dragDy = my - (HINGE + CoverFlap.toolTop(it))
+                        }
+                        slot != null -> {}
                         inOpen != null -> {
-                            val (sx, sy) = face.slotOf(contents, open!!, inOpen.stationery.id)!!
+                            val (sx, sy) = face.slotOf(contents, face.holderOf(contents, inOpen)!!, inOpen.stationery.id)!!
                             dragging = inOpen.stationery.id; dragDx = mx - sx; dragDy = my - sy
                         }
                         open != null -> { val b = face.bounds(contents, open, true); dragging = open.container.id; dragDx = mx - b.left; dragDy = my - b.top }
@@ -496,6 +512,7 @@ class WorkshopView(
                 MotionEvent.ACTION_MOVE -> if (dragging != null) {
                     if (abs(e.x - downX) + abs(e.y - downY) > 12) moved = true
                     dragX = e.x; dragY = e.y; overBin = moved && bin.contains(e.x, e.y)
+                    dropSlot = if (moved && contents.item(dragging!!) != null) flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1 else -1
                     // Dragging a tool or pouch up onto another divider's tab moves it to that divider.
                     face.hoverTab = if (moved) (tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider)?.id?.takeIf { it != divider } else null
                     invalidate()
@@ -511,14 +528,16 @@ class WorkshopView(
                         face.tabOverride = null; invalidate(); return true
                     }
                     face.tabOverride = null
-                    val id = dragging; dragging = null
+                    val id = dragging; dragging = null; dropSlot = -1
                     if (id != null && moved) drop(id, e.x, e.y, mx, my)
                     else if (id != null && contents.container(id) != null) {
-                        if (id == openContainer) containerMenu(id, e.x, e.y) else openContainer = id
+                        // Pockets and loops never close, so a tap gives their menu straight away.
+                        if (id == openContainer || contents.container(id)!!.container.kind.alwaysOpen) containerMenu(id, e.x, e.y) else openContainer = id
                     } else if (id != null) itemMenu(id, e.x, e.y)
                     else if (bin.contains(e.x, e.y)) openWastebasket()
-                    else if (!moved && kotlin.math.hypot(e.x - (strip.right + 9f * k), e.y - strip.centerY()) < 12f * k) moveQuickStrip()
-                    else if (!moved && strip.contains(e.x, e.y)) slotRects.firstOrNull { it.first.contains(mx, my) }?.let { hold(it.second.stationery.id) }
+                    // The star tab is the bag's cover: its look and name.
+                    else if (!moved && CoverFlap.onStar(mx, my - HINGE)) openSatchelPicker()
+                    else if (!moved && strip.contains(e.x, e.y)) {}
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
                         "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "star"); openContainer = null }
@@ -527,12 +546,16 @@ class WorkshopView(
                     }
                     overBin = false; face.hoverTab = null; invalidate()
                 }
-                MotionEvent.ACTION_CANCEL -> { dragging = null; tabDrag = null; face.tabOverride = null; face.hoverTab = null; overBin = false; invalidate() }
+                MotionEvent.ACTION_CANCEL -> { dragging = null; dropSlot = -1; tabDrag = null; face.tabOverride = null; face.hoverTab = null; overBin = false; invalidate() }
             }
             return true
         }
 
-        fun moveQuickStrip() { onQuickEdge(!quickTop()); invalidate() }
+        /** The tool under a face point: in a quick slot, in a holder that shows its tools, or loose. */
+        fun toolUnder(mx: Float, my: Float): BagContents.Item? {
+            flapSlotAt(mx, my).takeIf { it >= 0 && my < HINGE + CoverFlap.POKE + CoverFlap.RAISE + 2f }?.let { return contents.quickSlots.getOrNull(it) }
+            return face.itemInOpen(contents, divider, openContainer, mx, my) ?: face.itemAt(contents, divider, mx, my)
+        }
 
         /**
          * Something on the bag that takes ink: its wearer id, its ink as object ink, and how a
@@ -555,7 +578,7 @@ class WorkshopView(
             if (item != null) {
                 val label = contents.label(item.stationery.id)
                 if (label.space == LabelInk.Space.OBJECT || !label.isEmpty) {
-                    val (x0, y0, rot) = if (open != null) face.slotOf(contents, contents.containersOn(divider!!).first { it.container.id == openContainer }, item.stationery.id)!!.let { Triple(it.first, it.second, 0f) }
+                    val (x0, y0, rot) = if (open != null) face.slotOf(contents, face.holderOf(contents, open)!!, item.stationery.id)!!.let { Triple(it.first, it.second, 0f) }
                         else Triple(item.place.xMm.toFloat(), item.place.yMm.toFloat(), item.place.rotDeg)
                     val toLocal = { x: Float, y: Float ->
                         val a = Math.toRadians(-rot.toDouble()); val dx = x - x0; val dy = y - y0
@@ -593,7 +616,9 @@ class WorkshopView(
                 when (val t = face.tabAt(contents, mx, my, addTab = false)) {
                     is app.gumpaper.core.model.Divider -> { if (t.id != divider) { divider = t.id; openContainer = null }; invalidate(); return }
                 }
-                face.containerAt(contents, divider, openContainer, mx, my)?.let { h -> openContainer = if (h.container.id == openContainer) null else h.container.id }
+                // A tap on any tool takes it in hand (owner, 2026-12-20).
+                toolUnder(mx, my)?.let { hold(it.stationery.id); return }
+                face.containerAt(contents, divider, openContainer, mx, my)?.takeIf { !it.container.kind.alwaysOpen }?.let { h -> openContainer = if (h.container.id == openContainer) null else h.container.id }
                 return
             }
             replaying = true
@@ -670,6 +695,15 @@ class WorkshopView(
 
         private fun drop(id: Id, x: Float, y: Float, mx: Float, my: Float) {
             val holder = contents.container(id)
+            val dragged = contents.item(id)
+            // Onto the cover flap: clipped into the quick slot there, or moved along it (BAG-06).
+            val slot = flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1
+            if (dragged != null && slot >= 0) {
+                if (!workshop.putInQuickSlot(id, slot) && !contents.inQuickSlot(id)) note("The quick slots are full, and the eraser always keeps its own.")
+                return
+            }
+            // The eraser always keeps a quick slot (owner, 2026-12-20): anywhere else, it springs back.
+            if (dragged?.stationery?.tool == ToolType.ERASER) { note("The eraser always stays in a quick slot."); return }
             if (bin.contains(x, y)) {
                 if (holder == null) workshop.trash(id)
                 else {
@@ -696,12 +730,19 @@ class WorkshopView(
             }
             val item = contents.item(id) ?: return
             val target = face.containerAt(contents, divider, openContainer, mx, my)
-            if (target != null && target.container.id != item.place.container) { workshop.putIn(id, target.container.id); return }
+            val slotted = contents.inQuickSlot(id)
+            if (target != null && (target.container.id != item.place.container || slotted)) {
+                if (!workshop.putIn(id, target.container.id)) note("A loop holds one tool.")
+                return
+            }
             if (target != null) return
             val s = ToolArt.size(item.stationery.tool)
             val px = (mx - dragDx).toDouble().coerceIn(s.widthMm / 2.0, FACE_W - s.widthMm / 2)
             val py = (my - dragDy).toDouble().coerceIn(0.0, FACE_H - 20.0)
-            if (item.place.container != null) workshop.takeOut(id, Place(item.place.divider, px, py))
+            val d = divider ?: item.place.divider
+            // Out of its loop on the flap, it lies on the face shown, upright.
+            if (slotted) workshop.takeOutOfQuickSlot(id, Place(d, px, py))
+            else if (item.place.container != null) workshop.takeOut(id, Place(item.place.divider, px, py))
             else workshop.move(id, item.place.copy(xMm = px, yMm = py))
         }
 
@@ -716,9 +757,10 @@ class WorkshopView(
         private fun containerMenu(id: Id, x: Float, y: Float) {
             val h = contents.container(id) ?: return
             val a = anchor(x, y)
-            val colours = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_COLOURS else POUCH_COLOURS
+            val colours = if (h.container.kind == ContainerKind.PEN_ROLL || h.container.kind == ContainerKind.LOOP) ROLL_COLOURS else POUCH_COLOURS
             PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Close"); menu.add(0, 2, 1, "Colour")
+                if (!h.container.kind.alwaysOpen) menu.add(0, 1, 0, "Close")
+                menu.add(0, 2, 1, "Colour")
                 if (h.container.kind == ContainerKind.POUCH) menu.add(0, 3, 2, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh")
                 menu.add(0, 4, 3, "Delete")
                 setOnMenuItemClickListener { m ->

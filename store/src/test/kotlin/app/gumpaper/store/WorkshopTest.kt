@@ -184,6 +184,72 @@ class WorkshopTest {
         assertEquals(listOf(ToolType.ERASER), s.reload().contents.quickSlots.map { it.stationery.tool }, "only the eraser's own slot")
     }
 
+    /** Owner (2026-12-20): quick slots are physical places on the cover flap; drag in, out and along. */
+    @Test fun quickSlotsArePhysicalPlacesOnTheFlap() {
+        val s = setup()
+        val w = s.workshop()
+        val c = w.contents
+        val pens = c.liveDividers[2].id
+        val slotted = c.quickSlots.first { it.stationery.tool == ToolType.PEN }
+        assertTrue(c.itemsOn(slotted.place.divider).none { it.stationery.id == slotted.stationery.id }, "a slotted tool is not also on its divider")
+        assertTrue(c.inkTools().any { it.stationery.id == slotted.stationery.id }, "but it is still a tool to write with")
+        // Drag it out onto a face: it leaves the flap and lies there, as one undo step.
+        assertTrue(w.takeOutOfQuickSlot(slotted.stationery.id, Place(pens, 60.0, 30.0)))
+        assertTrue(!c.inQuickSlot(slotted.stationery.id))
+        assertEquals(Place(pens, 60.0, 30.0), c.item(slotted.stationery.id)!!.place)
+        assertTrue(c.itemsOn(pens).any { it.stationery.id == slotted.stationery.id })
+        w.undo()
+        assertTrue(c.inQuickSlot(slotted.stationery.id)); assertEquals(slotted.place, c.item(slotted.stationery.id)!!.place)
+        // The eraser can move along the flap but never leave it.
+        val eraser = c.eraser!!.stationery.id
+        assertTrue(!w.takeOutOfQuickSlot(eraser, Place(pens, 10.0, 10.0)))
+        assertTrue(w.putInQuickSlot(eraser, 0))
+        assertEquals(eraser, c.quickSlots.first().stationery.id)
+        assertEquals(eraser, s.reload().contents.quickSlots.first().stationery.id, "its place on the flap is saved")
+        // Drop a loose tool between two slots: it goes in there.
+        val loose = c.inkTools().first { !c.inQuickSlot(it.stationery.id) }.stationery.id
+        assertTrue(w.putInQuickSlot(loose, 2))
+        assertEquals(loose, c.quickSlots[2].stationery.id)
+        assertEquals(7, c.quickSlots.size)
+        // Full flap: a newcomer swaps with the one it lands on, which goes to the newcomer's old spot.
+        val another = c.inkTools().first { !c.inQuickSlot(it.stationery.id) }
+        assertTrue(w.putInQuickSlot(another.stationery.id, 6))
+        assertEquals(8, c.quickSlots.size)
+        val third = c.inkTools().first { !c.inQuickSlot(it.stationery.id) }
+        val bumped = c.quickSlots[3].stationery.id
+        assertTrue(w.putInQuickSlot(third.stationery.id, 3))
+        assertEquals(third.stationery.id, c.quickSlots[3].stationery.id)
+        assertEquals(third.place, c.item(bumped)!!.place, "the bumped tool takes the newcomer's old place")
+        assertTrue(!w.putInQuickSlot(c.inkTools().first { !c.inQuickSlot(it.stationery.id) }.stationery.id, 0), "the eraser is never bumped")
+        assertEquals(8, s.reload().contents.quickSlots.size)
+    }
+
+    /** Owner (2026-12-20): pockets and loops so pens look properly held; a loop holds one. */
+    @Test fun pocketsAndLoopsHoldTools() {
+        val s = setup()
+        val w = s.workshop()
+        val c = w.contents
+        val pens = c.liveDividers[2].id
+        val pocket = w.addContainer(ContainerKind.POCKET, "canvas", 0xFF6E8FA8.toInt(), Place(pens, 20.0, 20.0))
+        val loop = w.addContainer(ContainerKind.LOOP, "leather", 0xFF5A3A22.toInt(), Place(pens, 200.0, 20.0))
+        val loose = c.inkTools().filter { !c.inQuickSlot(it.stationery.id) && it.place.container == null }.map { it.stationery.id }
+        assertTrue(w.putIn(loose[0], pocket)); assertTrue(w.putIn(loose[1], pocket))
+        assertEquals(2, c.itemsIn(pocket).size)
+        assertTrue(w.putIn(loose[2], loop))
+        assertTrue(!w.putIn(loose[3], loop), "a loop holds one tool")
+        assertEquals(listOf(loose[2]), c.itemsIn(loop).map { it.stationery.id })
+        // From a quick slot straight into the pocket, as one step.
+        val slotted = c.quickSlots.first { it.stationery.tool == ToolType.PEN }.stationery.id
+        assertTrue(w.putIn(slotted, pocket))
+        assertTrue(!c.inQuickSlot(slotted)); assertEquals(3, c.itemsIn(pocket).size)
+        w.undo()
+        assertTrue(c.inQuickSlot(slotted)); assertEquals(2, c.itemsIn(pocket).size)
+        val r = s.reload().contents
+        assertEquals(ContainerKind.POCKET, r.container(pocket)!!.container.kind)
+        assertEquals(ContainerKind.LOOP, r.container(loop)!!.container.kind)
+        assertEquals(1, r.itemsIn(loop).size)
+    }
+
     @Test fun createEditDuplicateMoveAndTrashAreSavedAndUndoable() {
         val s = setup()
         val w = s.workshop()
@@ -226,7 +292,8 @@ class WorkshopTest {
         val s = setup()
         val w = s.workshop()
         val tints = w.contents.liveDividers[3]
-        assertEquals(6, w.contents.itemsOn(tints.id).size)
+        // Six tints live there; the starter highlighter and wax in quick slots are on the flap instead.
+        assertEquals(4, w.contents.itemsOn(tints.id).size)
         w.trashDivider(tints.id)
         assertEquals(4, w.contents.liveDividers.size)
         assertEquals(9, w.contents.inkTools().size)

@@ -195,11 +195,18 @@ data class Divider(
     val trashedAt: Long? = null,
 )
 
-enum class ContainerKind(override val code: String) : Coded {
+enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_VALUE, val alwaysOpen: Boolean = false) : Coded {
     /** A zip pencil case or pouch (canvas, leather or clear mesh). */
     POUCH("pouch"),
     /** A strip that unrolls along the panel into one row of loops (BAG-16). */
     PEN_ROLL("penroll"),
+    /**
+     * A patch pocket sewn onto the face, open at the top: tools stand in it with their upper ends
+     * showing (owner, 2026-12-20: holders so pens look properly held). Never opens or closes.
+     */
+    POCKET("pocket", alwaysOpen = true),
+    /** One elastic loop stitched to the face, holding a single tool upright (owner, 2026-12-20). */
+    LOOP("loop", capacity = 1, alwaysOpen = true),
 }
 
 /**

@@ -163,7 +163,7 @@ class WastebasketView(
 
     private fun describe(t: BagContents.Trashed): String = when (t) {
         is BagContents.Trashed.Tool -> t.item.stationery.tool.code.replaceFirstChar { it.uppercase() }
-        is BagContents.Trashed.Box -> (if (t.holder.container.kind == ContainerKind.PEN_ROLL) "Pen roll" else "Pouch") + count(t.contents.size)
+        is BagContents.Trashed.Box -> (when (t.holder.container.kind) { ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"; ContainerKind.POUCH -> "Pouch" }) + count(t.contents.size)
         is BagContents.Trashed.Panel -> "Divider \u201c${t.divider.icon}\u201d" + count(t.items.size + t.boxes.size)
     }
 
