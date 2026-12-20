@@ -93,7 +93,8 @@ class HeavyScrollTest {
             // Leave the app as other tests expect it: the sample Bible open, the heavy copy gone.
             on(s) { a -> a.study!!.onOpenBible?.invoke(like) }
             waitFor("sample Bible open") { on(s) { a -> a.study?.bible?.id == like.id } }
-            graph.onSaveThread { BibleShelf.trash(it, heavy, null, System.currentTimeMillis()) }
+            // Disposed, not just trashed: other tests count the Bibles in the wastebasket.
+            graph.onSaveThread { BibleShelf.trash(it, heavy, null, System.currentTimeMillis()); BibleShelf.dispose(it, heavy) }
             assertTrue("fling showed bare paper in ${b2 - b1} of ${f2 - f1} frames", (b2 - b1) * 4 <= (f2 - f1).coerceAtLeast(1))
         }
     }
