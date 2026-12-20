@@ -1,7 +1,8 @@
-package app.gumpaper.app.study
+package app.gumpaper.app.surface
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import app.gumpaper.core.Id
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ToolType
@@ -22,7 +23,7 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
  *
  * Points are in the target surface's millimetres. Wet and dry look identical (WU-10).
  */
-class WetInk(val style: BrushStyle) {
+class WetInk(val surface: Id, val style: BrushStyle) {
     private val xs = ArrayList<Float>(); private val ys = ArrayList<Float>()
     private val ps = ArrayList<Float>(); private val ts = ArrayList<Int>()
     private var t0 = -1L

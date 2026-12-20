@@ -60,13 +60,19 @@ class TileCache(
     private val tiles = ByteCache<TileKey, Tile>(budget, { it.bitmap.allocationByteCount.toLong() })
     private val wanted = HashMap<TileKey, Long>() // epoch each key must reach to be fresh
     private val inFlight = HashSet<TileKey>()
-    // When each key was last asked for. A queued render nobody has asked for lately (the view
-    // zoomed on past its level) is skipped, so rapid zooming never queues behind stale levels.
-    private val lastAsked = java.util.concurrent.ConcurrentHashMap<TileKey, Long>()
+    // What the views want rendered, most urgent first (TilePlan ranks); stale wants drop out, so
+    // rapid zooming or a fling never queues behind tiles nobody looks at any more.
+    private val queue = app.gumpaper.core.tiles.TileQueue<TileKey>()
+    private var frame = 0L
     private var epoch = 0L
 
-    val maxInFlight get() = threads * 2
-    val busy get() = inFlight.size
+    /** Tiles rendering at once: one per worker, so the most urgent want is chosen as late as possible. */
+    val maxInFlight get() = threads
+    /** Tiles rendering or waiting to render. */
+    val busy get() = inFlight.size + queue.prune(System.nanoTime())
+
+    /** Starts a new frame: wants made from now on replace the ranks of earlier frames. */
+    fun beginFrame() { frame++ }
 
     /** The newest bitmap for [key], fresh or stale, or null. */
     fun get(key: TileKey): Tile? = tiles[key]
@@ -95,7 +101,7 @@ class TileCache(
         for (key in knownKeys(surface)) wanted[key] = epoch
     }
 
-    fun clear() { tiles.removeIf { true }; wanted.clear(); epoch++ }
+    fun clear() { tiles.removeIf { true }; wanted.clear(); queue.clear(); epoch++ }
 
     private fun knownKeys(surface: Id): List<TileKey> {
         // Forget keys whose bitmap was evicted and that are not rendering: they start fresh.
@@ -103,33 +109,47 @@ class TileCache(
         return wanted.keys.filter { it.surface == surface }
     }
 
-    /** Schedules a render of [key] if it is missing or stale. Returns true if scheduled. */
-    fun request(key: TileKey): Boolean {
-        lastAsked[key] = System.nanoTime()
+    /**
+     * Asks for [key] to be rendered if it is missing or stale, at [rank] (lower is sooner, see
+     * TilePlan). Returns true if it is queued or rendering.
+     */
+    fun request(key: TileKey, rank: Double = 1.0): Boolean {
         val need = wanted.getOrPut(key) { epoch }
         val have = tiles[key]
-        if (have != null && have.epoch >= need) return false
-        if (key in inFlight || inFlight.size >= maxInFlight) return false
+        if (have != null && have.epoch >= need) { queue.remove(key); return false }
+        if (key in inFlight) return true
+        queue.want(key, rank, frame, System.nanoTime())
+        pump()
+        return true
+    }
+
+    /** Starts the most urgent wants while a worker is free. */
+    private fun pump() {
+        while (inFlight.size < threads) {
+            val key = queue.next(System.nanoTime()) ?: return
+            if (key in inFlight || isFresh(key)) continue
+            start(key)
+        }
+    }
+
+    private fun start(key: TileKey) {
         inFlight += key
         val jobEpoch = epoch
         workers.execute {
-            val asked = lastAsked[key] ?: 0L
-            val stale = System.nanoTime() - asked > STALE_REQUEST_NS
-            val result = if (stale) null else try { render(key, jobEpoch) } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
+            val result = try { render(key, jobEpoch) } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
             main.post {
                 inFlight -= key
-                if (stale) lastAsked.remove(key)
-                // A dropped stale job still asks for a frame: if its tile is on screen again by
-                // now, that frame asks afresh (without it, the page could wait on blank tiles).
                 if (result != null) tiles.put(key, result)
+                pump()
                 onReady()
             }
         }
-        return true
     }
 
     private fun render(key: TileKey, jobEpoch: Long): Tile? {
         val content = source.content(key) ?: return null
+        // A tile with nothing on it (most of a margin section) costs no memory: one shared pixel.
+        if (content.art == null && content.ink.isEmpty()) return Tile(EMPTY, null, jobEpoch)
         val bmp = scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
@@ -158,6 +178,7 @@ class TileCache(
     fun shutdown() = workers.shutdownNow()
 
     private companion object {
-        const val STALE_REQUEST_NS = 250_000_000L
+        val EMPTY: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     }
+
 }

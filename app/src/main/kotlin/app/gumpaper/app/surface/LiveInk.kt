@@ -1,0 +1,161 @@
+package app.gumpaper.app.surface
+
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.View
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.StrokeCodec
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.Strokes
+import app.gumpaper.ink.TileContent
+import app.gumpaper.ink.TileRenderer
+import java.util.concurrent.Executors
+
+/**
+ * Ink that is not in the tiles yet, drawn the same way on every tiled surface (owner 2026-12-20:
+ * writing on the Bible, the margin and the bag should behave the same, so a pen fix fixes all):
+ *
+ * - Wet ink: the stroke under the pen when the surface draws it itself instead of Jetpack Ink's
+ *   wet layer ([WetInk]: tints beneath the print, pencil and wax with grain), and finished strokes
+ *   still showing until their dry ink draws in the same frame.
+ * - Fresh ink: just-committed dry ink, drawn directly wherever what is on screen (a tile, a
+ *   stand-in or the last whole frame) was rendered before it, until every tile of its surface at
+ *   every level has caught up. Nothing blinks at the hand-off, on a pan or on a zoom.
+ *
+ * Tints go on blended (multiply on light paper, screen on dark) so the print and ink already in
+ * the tiles show through as if on top (W1). Main thread only, except the mesh worker.
+ */
+class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, private val painter: TilePainter) {
+    private val renderer = TileRenderer(meshes)
+    private val meshWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-mesh") }
+
+    /** Whether the paper is dark (light ink): tints then blend lighter instead of darker. */
+    var paperDark = false
+        set(v) { field = v; under.blendMode = if (v) BlendMode.SCREEN else BlendMode.MULTIPLY }
+    // BlendMode, not PorterDuff.Mode.MULTIPLY: the latter multiplies alpha too, so the empty parts
+    // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
+    private val under = Paint().apply { blendMode = BlendMode.MULTIPLY }
+
+    // ---- Wet ink ----
+
+    /** The stroke being written when the surface draws it itself, else null. */
+    var wet: WetInk? = null
+        private set
+    private val handing = ArrayList<WetInk>()
+
+    fun startWet(surface: Id, style: BrushStyle) { wet = WetInk(surface, style) }
+
+    /** Adds a pen position in [wet]'s surface millimetres. */
+    fun addWet(xMm: Float, yMm: Float, pressure: Float, timeMs: Long) {
+        val w = wet ?: return
+        w.add(xMm, yMm, pressure, timeMs)
+        host.invalidate()
+    }
+
+    /** Stops drawing the wet stroke (cancelled). */
+    fun endWet() { if (wet != null) { wet = null; host.invalidate() } }
+
+    /** The pen lifted: the wet stroke keeps drawing until [dropWet], while a new one may start. */
+    fun releaseWet(): WetInk? { val w = wet ?: return null; wet = null; handing += w; return w }
+
+    fun dropWet(w: WetInk?) { if (w != null && handing.remove(w)) host.invalidate() }
+
+    // ---- Fresh ink ----
+
+    /** Ink committed at tile epoch [epoch]: tiles rendered at that epoch or later already show it. */
+    private class Fresh(val surface: Id, val ink: List<Pair<InkPortion, BrushStyle>>, val region: MmRect, val epoch: Long)
+    private val fresh = ArrayList<Fresh>()
+    private val clip = Path()
+
+    /**
+     * Takes over drawing of just-committed [ink] (all on one surface): its meshes are built off the
+     * UI thread, then [ready] runs (the caller drops the wet stroke) and the ink draws here in the
+     * same frame. The document must already have invalidated the tiles.
+     */
+    fun addFresh(ink: List<Pair<InkPortion, BrushStyle>>, ready: () -> Unit) {
+        if (ink.isEmpty()) { ready(); return }
+        meshWorker.execute {
+            for ((p, st) in ink) if (st.tool != ToolType.PENCIL && st.tool != ToolType.WAX) {
+                meshes.get(p.id) { Strokes.build(st, StrokeCodec.decode(p.points)) }
+            }
+            host.post {
+                fresh += Fresh(ink[0].first.surface, ink, ink.map { it.first.bounds }.reduce { a, b -> a.union(b) }, painter.tiles.epochNow)
+                while (fresh.size > MAX_FRESH) fresh.removeAt(0)
+                ready()
+                host.invalidate()
+            }
+        }
+    }
+
+    /** Drops fresh ink (after undo, redo or erasing, the tiles are the truth again). */
+    fun clearFresh() { if (fresh.isNotEmpty()) { fresh.clear(); host.invalidate() } }
+
+    /** True while anything here still draws on [surface]. */
+    fun drawsOn(surface: Id) = fresh.any { it.surface == surface } || handing.any { it.surface == surface } || wet?.surface == surface
+
+    // ---- Drawing ----
+
+    /**
+     * Draws [surface]'s fresh and wet ink. The canvas is in screen pixels; surface millimetres map
+     * by screen = (mm - [ox], [oy]) * [k]. [covered] is the painter's frame for this surface.
+     */
+    fun draw(canvas: Canvas, surface: Id, k: Float, ox: Double, oy: Double, covered: List<Pair<MmRect, Long>>) {
+        if (fresh.isEmpty() && handing.isEmpty() && wet == null) return
+        canvas.save()
+        canvas.scale(k, k)
+        canvas.translate(-ox.toFloat(), -oy.toFloat())
+        drawFresh(canvas, surface, k, covered)
+        // Wet tints under the print and ink (W1), then wet pencil on top with its grain.
+        for (w in wets(surface)) if (w.under && !w.isEmpty) { canvas.saveLayer(null, under); w.draw(canvas); canvas.restore() }
+        for (w in wets(surface)) if (!w.under && !w.isEmpty) w.draw(canvas)
+        canvas.restore()
+    }
+
+    private fun wets(surface: Id): List<WetInk> {
+        val w = wet
+        val out = handing.filter { it.surface == surface }
+        return if (w != null && w.surface == surface) out + w else out
+    }
+
+    private fun drawFresh(canvas: Canvas, surface: Id, k: Float, covered: List<Pair<MmRect, Long>>) {
+        val it = fresh.iterator()
+        while (it.hasNext()) {
+            val f = it.next()
+            if (f.surface != surface) continue
+            // Only where what is on screen predates the ink.
+            clip.reset()
+            var any = false
+            for ((r, e) in covered) if (e < f.epoch && r.intersects(f.region)) {
+                clip.addRect(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat(), Path.Direction.CW); any = true
+            }
+            if (!any) {
+                // Retired once no tile of the surface, at any level, is older than it.
+                val snap = painter.snapEpoch(surface)
+                if (painter.tiles.showsSince(surface, f.region, f.epoch) && (snap == TilePainter.NOTHING || snap >= f.epoch)) it.remove()
+                continue
+            }
+            canvas.save()
+            canvas.clipPath(clip)
+            val (tints, inks) = f.ink.partition { p -> p.second.isTint }
+            if (tints.isNotEmpty()) {
+                canvas.saveLayer(null, under)
+                renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, tints))
+                canvas.restore()
+            }
+            if (inks.isNotEmpty()) renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, inks))
+            canvas.restore()
+        }
+    }
+
+    fun release() { meshWorker.shutdownNow() }
+
+    private companion object {
+        /** Fresh ink entries kept at most (each is retired once every tile has caught up). */
+        const val MAX_FRESH = 64
+    }
+}

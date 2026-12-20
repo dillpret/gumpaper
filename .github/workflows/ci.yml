@@ -87,6 +87,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       # A booted emulator snapshot, reused across runs so the emulator doesn't cold-boot every time.
+      # The plain "default" image has no Google Play services: on google_apis, gms services kept
+      # crashing and restarting during the run, and the emulator went offline mid-run on most
+      # runs (2026-12-19/20). The app uses no Google services.
       - name: AVD cache
         uses: actions/cache@v4
         id: avd-cache
@@ -94,13 +97,13 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-google_apis-pixel_tablet-v1
+          key: avd-34-default-pixel_tablet-v2
       - name: Create AVD snapshot
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_tablet
           cores: 3
@@ -115,7 +118,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_tablet
           # Two cores left the emulator dropping offline mid-run (twice on 2026-12-18); the runner has four.
@@ -132,8 +135,11 @@ jobs:
             (adb logcat -v time GumPaperTest:I GumPaper:* AndroidRuntime:E TestRunner:* ActivityManager:W lowmemorykiller:* libc:F DEBUG:F *:S > emu-out/live-logcat.txt 2>&1 &) || true
             # System app crashes on the busy emulator raise dialogs that swallow injected touches.
             adb shell settings put global hide_error_dialogs 1 || true
+            # Copy screenshots off the device as they are taken, so they survive it dying mid-run.
+            (while [ ! -f stop-pull ]; do sleep 20; timeout 30 adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ >/dev/null 2>&1 || true; done &) || true
             ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || echo app >> test-failed
+            touch stop-pull
             mkdir -p emu-out
             timeout 60 adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ || true
             timeout 60 adb logcat -d -s GumPaperTest:I GumPaper:* AndroidRuntime:E TestRunner:* > emu-out/logcat.txt || true
