@@ -56,12 +56,31 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         const val POUCH_PITCH = 17f
         /** Containers keep this far inside the face's edge, in millimetres. */
         const val EDGE = 4f
+        /** How opaque the tool in hand is in its home spot. */
+        const val GHOST_ALPHA = 80
+        /** Pockets: where the front panel starts below the tools' tops, and how tall it is. */
+        const val POCKET_LIP = 34f
+        const val POCKET_H = 102f
+        /** A loop: its band's top and bottom below the held tool's top, and its width. */
+        const val LOOP_BAND_TOP = 40f
+        const val LOOP_BAND_BOTTOM = 50f
+        const val LOOP_W = 20f
     }
 
     private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F5E9D4.toInt(); pathEffect = DashPathEffect(floatArrayOf(2.2f, 1.6f), 0f); strokeWidth = 0.45f }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
     private val r = RectF()
+
+    /**
+     * The tool in hand, drawn faded in its home spot (owner, 2026-12-20): the spot is still its
+     * place in the bag, but the tool itself is out beside the bag being used.
+     */
+    var ghost: Id? = null
+
+    private inline fun faded(canvas: Canvas, id: Id?, draw: () -> Unit) {
+        if (id != null && id == ghost) { canvas.saveLayerAlpha(null, GHOST_ALPHA); draw(); canvas.restore() } else draw()
+    }
 
     /** A tab being dragged sideways: its divider and where it is now, drawn there until it lands. */
     var tabOverride: Pair<Id, Float>? = null
@@ -98,10 +117,13 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         if (divider == null) return
         // Closed containers sit on the backing under loose tools; the open one lies over everything.
         val holders = contents.containersOn(divider)
-        for (h in holders) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, false, skip)
+        // Pockets and loops never close: they are drawn with the tools they hold.
+        for (h in holders) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, h.container.kind.alwaysOpen, skip)
         for (it in contents.itemsOn(divider)) {
             if (it.stationery.id == skip) continue
-            drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false, contents.label(it.stationery.id), it.stationery.id)
+            faded(canvas, it.stationery.id) {
+                drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false, contents.label(it.stationery.id), it.stationery.id)
+            }
         }
         holders.firstOrNull { it.container.id == open && it.container.id != skip && it.container.id != animating }?.let { drawContainer(canvas, contents, it, true, skip) }
         holders.firstOrNull { it.container.id == animating && it.container.id != skip }?.let { drawOpening(canvas, contents, it, openness, skip) }
@@ -125,16 +147,20 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
     }
 
     /** Closed and open sizes, in millimetres. An open pouch is never narrower than the closed one. */
-    private fun closedSize(h: BagContents.Holder) = when (h.container.kind) {
+    private fun closedSize(contents: BagContents, h: BagContents.Holder) = when (h.container.kind) {
         ContainerKind.PEN_ROLL -> 26f to 96f
         ContainerKind.POUCH -> 74f to 36f
+        // Pockets and loops look the same open or closed; a pocket widens with what it holds.
+        ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
+        ContainerKind.LOOP -> LOOP_W to 100f
     }
 
     private fun openSize(contents: BagContents, h: BagContents.Holder): Pair<Float, Float> {
         val n = contents.itemsIn(h.container.id).size
         return when (h.container.kind) {
             ContainerKind.PEN_ROLL -> (16f + maxOf(n, 3) * ROLL_PITCH) to 112f
-            ContainerKind.POUCH -> maxOf(closedSize(h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
+            ContainerKind.POUCH -> maxOf(closedSize(contents, h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
+            ContainerKind.POCKET, ContainerKind.LOOP -> closedSize(contents, h)
         }
     }
 
@@ -145,10 +171,10 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
      * far right jumped when it closed).
      */
     fun bounds(contents: BagContents, h: BagContents.Holder, open: Boolean, out: RectF = RectF()): RectF {
-        val (cw, ch) = closedSize(h)
+        val (cw, ch) = closedSize(contents, h)
         val cx = h.place.xMm.toFloat().coerceIn(EDGE, FACE_W.toFloat() - EDGE - cw)
         val cy = h.place.yMm.toFloat().coerceIn(EDGE, FACE_H.toFloat() - EDGE - ch)
-        if (!open) return out.apply { set(cx, cy, cx + cw, cy + ch) }
+        if (!open || h.container.kind.alwaysOpen) return out.apply { set(cx, cy, cx + cw, cy + ch) }
         val (ow, oh) = openSize(contents, h)
         var x = if (cx + ow <= FACE_W - EDGE) cx else cx + cw - ow
         var y = if (cy + oh <= FACE_H - EDGE) cy else cy + ch - oh
@@ -162,7 +188,8 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
      * ([left], [top]): it keeps the edge it grew from, so it opens again exactly there.
      */
     fun placeForOpenAt(contents: BagContents, h: BagContents.Holder, left: Float, top: Float): Pair<Double, Double> {
-        val (cw, ch) = closedSize(h); val (ow, oh) = openSize(contents, h)
+        if (h.container.kind.alwaysOpen) return left.toDouble() to top.toDouble()
+        val (cw, ch) = closedSize(contents, h); val (ow, oh) = openSize(contents, h)
         val l = left.coerceIn(EDGE, (FACE_W.toFloat() - EDGE - ow).coerceAtLeast(EDGE))
         val t = top.coerceIn(EDGE, (FACE_H.toFloat() - EDGE - oh).coerceAtLeast(EDGE))
         val now = bounds(contents, h, true, RectF()); val closed = bounds(contents, h, false, RectF())
@@ -196,6 +223,8 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
 
     /** Where the [i]th item of an open container stands: its centre x and top y. */
     private fun slot(h: BagContents.Holder, b: RectF, i: Int): Pair<Float, Float> {
+        if (h.container.kind == ContainerKind.LOOP) return b.centerX() to b.top
+        if (h.container.kind == ContainerKind.POCKET) return (b.left + 8f + POUCH_PITCH * i + POUCH_PITCH / 2) to (b.top + 1f)
         val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
         return (b.left + 8f + pitch * i + pitch / 2) to (b.top + 5f)
     }
@@ -209,7 +238,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         val inside = contents.itemsIn(c.id)
         bagPaint.color = c.argb
         darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.22f)
-        r.set(b.left + 0.8f, b.top + 1.2f, b.right + 0.8f, b.bottom + 1.2f); canvas.drawRoundRect(r, 3f, 3f, shadow)
+        if (!c.kind.alwaysOpen) { r.set(b.left + 0.8f, b.top + 1.2f, b.right + 0.8f, b.bottom + 1.2f); canvas.drawRoundRect(r, 3f, 3f, shadow) }
         when (c.kind) {
             ContainerKind.PEN_ROLL -> if (!open) {
                 // Rolled up and tied: a fat leather bundle with the pens' ends peeking out of the top.
@@ -228,6 +257,28 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
                 r.set(b.left + 4f, b.top + 58f, b.right - 4f, b.top + 76f); canvas.drawRoundRect(r, 2f, 2f, darker)
                 var x = b.left + 8f
                 while (x <= b.right - 8f) { canvas.drawLine(x, b.top + 58f, x, b.top + 76f, stitch); x += ROLL_PITCH }
+            }
+            ContainerKind.POCKET -> {
+                // A patch pocket: the tools stand in it, the front panel over their lower parts.
+                r.set(b.left, b.top + POCKET_LIP, b.right, b.bottom); canvas.drawRoundRect(r.apply { offset(0.8f, 1.2f) }, 6f, 6f, shadow)
+                drawInside(canvas, h, b, inside, skip)
+                r.set(b.left, b.top + POCKET_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
+                // A folded hem along the open top, and stitching round the sewn sides.
+                r.set(b.left, b.top + POCKET_LIP, b.right, b.top + POCKET_LIP + 6f); canvas.drawRoundRect(r, 3f, 3f, darker)
+                r.set(b.left + 2.5f, b.top + POCKET_LIP + 8f, b.right - 2.5f, b.bottom - 2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
+                canvas.drawLine(b.left + 3f, b.top + POCKET_LIP + 3f, b.right - 3f, b.top + POCKET_LIP + 3f, stitch)
+            }
+            ContainerKind.LOOP -> {
+                // One elastic loop: the tool passes through it, the band across its barrel.
+                drawInside(canvas, h, b, inside, skip)
+                r.set(b.left, b.top + LOOP_BAND_TOP, b.right, b.top + LOOP_BAND_BOTTOM)
+                canvas.drawRoundRect(RectF(r).apply { offset(0.5f, 0.9f) }, 2.5f, 2.5f, shadow)
+                canvas.drawRoundRect(r, 2.5f, 2.5f, bagPaint)
+                // Stitched ends where the band is sewn to the face.
+                r.set(b.left + 1f, b.top + LOOP_BAND_TOP + 1.2f, b.left + 4f, b.top + LOOP_BAND_BOTTOM - 1.2f); canvas.drawRect(r, darker)
+                r.set(b.right - 4f, b.top + LOOP_BAND_TOP + 1.2f, b.right - 1f, b.top + LOOP_BAND_BOTTOM - 1.2f); canvas.drawRect(r, darker)
+                canvas.drawLine(b.left + 4.5f, b.top + LOOP_BAND_TOP + 2f, b.right - 4.5f, b.top + LOOP_BAND_TOP + 2f, stitch)
+                canvas.drawLine(b.left + 4.5f, b.top + LOOP_BAND_BOTTOM - 2f, b.right - 4.5f, b.top + LOOP_BAND_BOTTOM - 2f, stitch)
             }
             ContainerKind.POUCH -> if (!open) {
                 canvas.drawRoundRect(b, 7f, 7f, bagPaint)
@@ -260,10 +311,12 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         inside.forEachIndexed { i, it ->
             if (it.stationery.id == skip) return@forEachIndexed
             val (x, y) = slot(h, b, i)
-            canvas.save(); canvas.translate(x, y)
-            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
-            labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
-            canvas.restore()
+            faded(canvas, it.stationery.id) {
+                canvas.save(); canvas.translate(x, y)
+                ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+                labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
+                canvas.restore()
+            }
         }
     }
 
@@ -279,19 +332,39 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
     fun containerAt(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): BagContents.Holder? {
         val hs = contents.containersOn(divider ?: return null)
         hs.firstOrNull { it.container.id == open }?.let { if (bounds(contents, it, true, cb).contains(mx, my)) return it }
-        return hs.lastOrNull { it.container.id != open && bounds(contents, it, false, cb).contains(mx, my) }
+        return hs.lastOrNull { it.container.id != open && bounds(contents, it, false, cb).contains(mx, my) && !(it.container.kind == ContainerKind.LOOP && !onLoop(contents, it, mx, my)) }
     }
 
-    /** The item standing in the open container under the point. */
-    fun itemInOpen(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): BagContents.Item? {
-        val h = contents.containersOn(divider ?: return null).firstOrNull { it.container.id == open } ?: return null
-        val b = bounds(contents, h, true, cb)
-        if (!b.contains(mx, my)) return null
-        val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
-        val i = ((mx - b.left - 8f) / pitch).toInt()
-        if (mx < b.left + 8f) return null
-        return contents.itemsIn(h.container.id).getOrNull(i)
+    /** A loop is only its band, or the tool it holds; the space round an empty loop is the face. */
+    private fun onLoop(contents: BagContents, h: BagContents.Holder, mx: Float, my: Float): Boolean {
+        val b = bounds(contents, h, false, cb)
+        if (contents.itemsIn(h.container.id).isNotEmpty()) return b.contains(mx, my)
+        return mx in b.left - 2f..b.right + 2f && my in b.top + LOOP_BAND_TOP - 8f..b.top + LOOP_BAND_BOTTOM + 8f
     }
+
+    /** The holder whose tools show right now: the open one, and every pocket and loop. */
+    fun showsContents(h: BagContents.Holder, open: Id?) = h.container.id == open || h.container.kind.alwaysOpen
+
+    /** The item standing in an open container, a pocket or a loop under the point. */
+    fun itemInOpen(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): BagContents.Item? {
+        val hs = contents.containersOn(divider ?: return null).filter { showsContents(it, open) }
+        // The open one lies over everything; otherwise the last drawn is on top.
+        for (h in hs.sortedBy { if (it.container.id == open) 1 else 0 }.asReversed()) {
+            val b = bounds(contents, h, true, cb)
+            if (!b.contains(mx, my)) continue
+            val inside = contents.itemsIn(h.container.id)
+            if (h.container.kind == ContainerKind.LOOP) return inside.firstOrNull()
+            val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
+            if (mx < b.left + 8f) continue
+            // In a pocket only the tops above the lip are the tools; the panel is the pocket.
+            if (h.container.kind == ContainerKind.POCKET && my > b.top + POCKET_LIP + 4f) continue
+            inside.getOrNull(((mx - b.left - 8f) / pitch).toInt())?.let { return it }
+        }
+        return null
+    }
+
+    /** The holder [item] is in, if it is in one. */
+    fun holderOf(contents: BagContents, item: BagContents.Item): BagContents.Holder? = item.place.container?.let(contents::container)
 
     /** Where the item stands when its container is open, for dragging it out. */
     fun slotOf(contents: BagContents, h: BagContents.Holder, item: Id): Pair<Float, Float>? {

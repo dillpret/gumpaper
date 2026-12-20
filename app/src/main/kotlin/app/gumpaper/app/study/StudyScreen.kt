@@ -53,7 +53,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** CTRL-01, CTRL-02: handedness, read once (changing it recreates the screen). */
     internal val leftHanded = Ui.leftHanded(context)
-    /** The non-writing-hand edge, where the satchel and the control cluster sit. */
+    /** The non-writing-hand side, where the satchel hangs from the top edge. */
     private val side = if (leftHanded) Gravity.END else Gravity.START
     private val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
     init {
@@ -88,7 +88,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val newNoteButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.NOTE, "New note") { notes.newNotePressed() }
     /** ANNO-14: the focused note's colour, beside New note. */
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
-    /** The New note / Undo / Redo column, set once in init. */
+    /** The New note / Undo / Redo row along the top edge, set once in init. */
     private var clusterView: View? = null
     private val undoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { redo() }
@@ -102,11 +102,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Opens the bag workshop over study; study keeps its place, focus and tool. */
     fun openWorkshop(): app.gumpaper.app.bag.WorkshopView = workshop ?: app.gumpaper.app.bag.WorkshopView(
-        context, bagTools, graph.meshes, { graph.reader.style(it) }, { closeWorkshop() },
+        context, bagTools, graph.meshes, { graph.reader.style(it) }, { backToBag() },
         onNewBible = { closeWorkshop(); onNewBible?.invoke() },
         desk = desk,
-        quickTop = { quickTop },
-        onQuickEdge = ::setQuickEdge,
         onThemeChoice = { c -> Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
         leftHanded = leftHanded,
         onHandChoice = { left -> Ui.setLeftHanded(context, left); (context as? android.app.Activity)?.recreate() },
@@ -128,11 +126,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         loadTools(); if (input.tool == StudyInput.Tool.PEN) chooseInk(current.coerceAtMost((tools.size - 1).coerceAtLeast(0)))
     }
 
-    /** Back inside the workshop: the bench first, then the workshop itself. */
+    /** Back inside the workshop: the bench first, then back to the open bag. */
     fun backInWorkshop(): Boolean {
         val w = workshop ?: return false
-        if (!w.back()) closeWorkshop()
+        if (!w.back()) backToBag()
         return true
+    }
+
+    /**
+     * Done in the workshop: back to the open bag it was reached from, on the divider the
+     * workshop was showing (owner, 2026-12-20: not jarringly back to the page).
+     */
+    fun backToBag() {
+        val d = workshop?.divider
+        closeWorkshop()
+        if (d != null) { bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) }
+        openBag(animate = false)
     }
 
     init {
@@ -151,43 +160,45 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             listOf(prevBook, reference, nextBook).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
         addView(top, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 2 })
-        // BAG-01, BAG-06: the satchel off the non-writing-hand edge, quick slots poking out.
-        val tray = satchel
+        // BAG-01, BAG-06: the satchel hangs from the top edge on the non-writing-hand side, its
+        // quick-slot tools poking down (owner, 2026-12-20: the side edge took horizontal space a
+        // writing app can't spare).
         satchel.elevation = Ui.dp(context, 3f)
-        // CTRL-02: for left-handed use the satchel hangs off the right edge, drawn mirrored.
+        // CTRL-02: for left-handed use the satchel hangs at the top right, drawn mirrored.
         if (leftHanded) satchel.scaleX = -1f
         satchel.look = app.gumpaper.core.bag.SatchelLook.decode(graph.reader.meta(app.gumpaper.core.bag.SatchelLook.key(bible.bag.toString())))
-        addView(satchel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or side).apply { bottomMargin = gap * 4 })
+        addView(satchel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or side).apply { leftMargin = gap; rightMargin = gap })
 
-        // CTRL-01: one control cluster on the non-writing-hand edge (left for right-handed use).
-        val noteRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(newNoteButton)
-            val sw = Ui.dp(context, 22f).toInt()
-            addView(focusSwatch, LinearLayout.LayoutParams(sw, sw).apply { leftMargin = gap })
-        }
+        // CTRL-01: New note, Undo and Redo in one row along the top, on the writing-hand side of
+        // the Bible panel (owner, 2026-12-20). The focused note's swatch sits on the inner end, so
+        // the buttons never move when it comes and goes.
+        val sw = Ui.dp(context, 22f).toInt()
         val cluster = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; gravity = side
-            listOf(noteRow, undoButton, redoButton).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(0, gap / 2, 0, gap / 2) }) }
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            val swatchFirst = !leftHanded
+            fun lp(l: Int = gap / 2, r: Int = gap / 2) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(l, 0, r, 0) }
+            if (swatchFirst) addView(focusSwatch, LinearLayout.LayoutParams(sw, sw).apply { rightMargin = gap / 2 })
+            addView(newNoteButton, lp()); addView(undoButton, lp()); addView(redoButton, lp())
+            if (!swatchFirst) addView(focusSwatch, LinearLayout.LayoutParams(sw, sw).apply { leftMargin = gap / 2 })
         }
         clusterView = cluster
-        addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, side or Gravity.TOP).apply { leftMargin = gap * 2; rightMargin = gap * 2; topMargin = gap * 10 })
+        addView(cluster, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, (if (leftHanded) Gravity.START else Gravity.END) or Gravity.TOP).apply { leftMargin = gap * 2; rightMargin = gap * 2; topMargin = gap * 2 })
         input.notes = notes
         page.leftHanded = leftHanded
 
-        // The page runs under the system bars; the chrome keeps clear of them.
-        val base = Triple(top.layoutParams as LayoutParams, tray.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
-        val baseMargins = intArrayOf(base.first.topMargin, base.second.bottomMargin, if (leftHanded) base.third.rightMargin else base.third.leftMargin)
+        // The page runs under the system bars; the chrome keeps clear of them. The satchel hangs
+        // from just under the status bar (run up under it, the clock sat on the leather).
+        val base = Pair(top.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
+        val baseMargins = intArrayOf(base.first.topMargin, base.second.topMargin)
         setOnApplyWindowInsetsListener { _, insets ->
             @Suppress("DEPRECATION")
-            val (l, t, b) = if (android.os.Build.VERSION.SDK_INT >= 30) {
-                val i = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-                Triple(if (leftHanded) i.right else i.left, i.top, i.bottom)
-            } else Triple(if (leftHanded) insets.systemWindowInsetRight else insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetBottom)
+            val t = if (android.os.Build.VERSION.SDK_INT >= 30)
+                insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()).top
+            else insets.systemWindowInsetTop
             base.first.topMargin = baseMargins[0] + t
-            base.second.bottomMargin = baseMargins[1] + b
-            if (leftHanded) base.third.rightMargin = baseMargins[2] + l else base.third.leftMargin = baseMargins[2] + l
-            top.layoutParams = base.first; tray.layoutParams = base.second; cluster.layoutParams = base.third
+            base.second.topMargin = baseMargins[1] + t
+            (satchel.layoutParams as LayoutParams).let { it.topMargin = t; satchel.layoutParams = it }
+            top.layoutParams = base.first; cluster.layoutParams = base.second
             insets
         }
         // Diagnostics for the Ink front-buffer crash: log every change of the ink view's size.
@@ -307,23 +318,21 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         eraserPopup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
             setOnDismissListener { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
-            // Beside the eraser in the satchel (critique 2026-12-19: a shadowed name sent it to the
-            // middle of the screen, far from the eraser it belongs to).
-            showAtLocation(this@StudyScreen, Gravity.BOTTOM or (if (leftHanded) Gravity.END else Gravity.START), satchel.width + Ui.dp(context, 8f).toInt(), Ui.dp(context, 96f).toInt())
+            // Just under the eraser on the satchel (critique 2026-12-19: a shadowed name sent it to
+            // the middle of the screen, far from the eraser it belongs to).
+            val ex = bagTools.contents.eraser?.stationery?.id?.let { satchel.toolCentreX(it) } ?: 0f
+            val x = if (leftHanded) satchel.right - ex else satchel.left + ex
+            row.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (x - row.measuredWidth / 2f).toInt().coerceIn(0, (this@StudyScreen.width - row.measuredWidth).coerceAtLeast(0)), satchel.bottom + Ui.dp(context, 6f).toInt())
         }
     }
 
-    /** Opens the bag over the page where it was last left (BAG-01, BAG-05). Focus is kept. */
-    /** BAG-06: the edge of the open bag the quick slots run along, the owner's choice in the workshop. */
-    private val quickEdgeKey get() = "bag.quick.edge.${bible.bag}"
-    var quickTop: Boolean = false
-        get() { if (quickEdgeRead != bible.bag) { quickEdgeRead = bible.bag; field = graph.reader.meta(quickEdgeKey) == "top" }; return field }
-        private set(v) { quickEdgeRead = bible.bag; field = v }
-    private var quickEdgeRead: Id? = null
-
-    fun setQuickEdge(top: Boolean) { quickTop = top; graph.saveMeta(quickEdgeKey, if (top) "top" else "bottom") }
-
-    fun openBag(): app.gumpaper.app.bag.OpenBagView = openBagView ?: run {
+    /**
+     * Opens the bag over the page where it was last left (BAG-01, BAG-05). Focus is kept. It
+     * opens out of the satchel at the top edge, the cover flap swinging up, unless [animate] is
+     * off (coming back from the workshop, where the bag was already open).
+     */
+    fun openBag(animate: Boolean = true): app.gumpaper.app.bag.OpenBagView = openBagView ?: run {
         val c = bagTools.contents
         if (bagDivider == null) bagDivider = graph.reader.meta("bag.open.divider.${bible.bag}")?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
         if (bagDivider?.let { c.divider(it)?.trashedAt == null } != true) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
@@ -337,11 +346,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
-            quickTop = quickTop,
             inkArt = app.gumpaper.app.bag.BagInkArt(graph.meshes) { graph.reader.style(it) },
-            // BAG-06: the bag turns out of the satchel, whose poking-out tools become the quick slots.
-            satchelRect = android.graphics.RectF(satchel.left.toFloat(), satchel.top.toFloat(), satchel.right.toFloat(), satchel.bottom.toFloat()).takeIf { satchel.width > 0 },
-            satchelRight = leftHanded,
+            // The bag opens out of the satchel: its flap is the same flap, quick slots and all.
+            from = if (!animate || satchel.width == 0) null else app.gumpaper.app.bag.OpenBagView.SatchelOrigin(
+                if (leftHanded) satchel.right - satchel.flapLeft - app.gumpaper.app.bag.CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,
+                satchel.top + satchel.flapBottom, satchel.k),
+            look = satchel.look,
+            chosen = satchel.chosen,
+            activeLeft = leftHanded,
         ).also { v ->
             v.elevation = Ui.dp(context, 30f)
             openBagView = v
@@ -368,8 +380,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         cog = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openBagSettings(cog) }
         row.addView(cog, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         bagChrome = row
-        val top = rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetTop } ?: 0
-        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = top + gap * 2; rightMargin = gap * 2; marginEnd = gap * 2 })
+        // In the bottom corner: the top corner is where the tool in hand stands beside the bag.
+        val bottom = rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetBottom } ?: 0
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { bottomMargin = bottom + gap * 2; rightMargin = gap * 2; marginEnd = gap * 2 })
     }
 
     fun openBagSettings(anchor: View = bagChrome ?: this) {
@@ -572,21 +585,35 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         margin.visibility = if (marginCollapsed) INVISIBLE else VISIBLE
         divider.collapsed = marginCollapsed
-        // The satchel and cluster cover the Bible panel's outer edge; the page can pan clear of them.
-        // The cluster can reach further in than the satchel; text rests clear of both. Its Undo
-        // pill sets the reach (the focus swatch beside New note comes and goes; the page must
-        // not jump when it does).
-        val cl = clusterView
-        val clusterReach = if (cl == null || undoButton.width == 0) 0
-            else if (leftHanded) w - (cl.left + undoButton.left) else cl.left + undoButton.right
-        val chrome = max(satchel.width, clusterReach).toFloat()
-        page.chromeLeftPx = if (leftHanded) 0f else chrome
-        page.chromeRightPx = if (leftHanded) chrome else 0f
-        // The reference and its pills belong to the Bible, so they sit over the Bible panel
-        // (centred in the part clear of the satchel), never over the magic margin.
-        page.chromeTopPx = if (navPills.height > 0) navPills.bottom.toFloat() else 0f
-        val clearL = page.left + page.chromeLeftPx; val clearR = page.right - page.chromeRightPx
-        navPills.translationX = ((clearL + clearR) / 2f - w / 2f).coerceIn(-w / 2f + navPills.width / 2f, w / 2f - navPills.width / 2f)
+        placeTopChrome()
+    }
+
+    /**
+     * All the chrome is along the top edge now (owner, 2026-12-20), so the Bible panel keeps its
+     * whole width: the satchel on the non-writing-hand side, New note, Undo and Redo at the
+     * panel's writing-hand edge (never over the magic margin), and the reference pills centred
+     * between them over the Bible. When the panel is too narrow for all three in one row, the
+     * reference pills drop just below. The book's first line rests clear of all of it.
+     */
+    private fun placeTopChrome() {
+        val w = width
+        if (w == 0) return
+        page.chromeLeftPx = 0f; page.chromeRightPx = 0f
+        val cl = clusterView ?: return
+        // The cluster's outer edge sits at the Bible panel's writing-hand edge.
+        cl.translationX = if (leftHanded) page.left.toFloat() else (page.right - w).toFloat()
+        val gap = Ui.dp(context, 12f)
+        val satchelInner = if (satchel.width == 0) page.left.toFloat() else if (leftHanded) satchel.left.toFloat() else satchel.right.toFloat()
+        val clusterInner = if (cl.width == 0) page.right.toFloat() else if (leftHanded) cl.right + cl.translationX else cl.left + cl.translationX
+        val l = if (leftHanded) clusterInner + gap else max(satchelInner, page.left.toFloat()) + gap
+        val r = if (leftHanded) kotlin.math.min(satchelInner, page.right.toFloat()) - gap else clusterInner - gap
+        val nw = navPills.width.toFloat()
+        val fits = r - l >= nw
+        val centre = if (fits) (l + r) / 2f else (page.left + page.right) / 2f
+        navPills.translationX = (centre - w / 2f).coerceIn(-w / 2f + nw / 2f, w / 2f - nw / 2f)
+        navPills.translationY = if (fits || navPills.height == 0) 0f else (satchel.bottom + Ui.dp(context, 4f) - navPills.top).coerceAtLeast(0f)
+        val bottoms = listOf(satchel.bottom.toFloat(), cl.bottom.toFloat(), if (navPills.height > 0) navPills.bottom + navPills.translationY else 0f)
+        page.chromeTopPx = bottoms.max()
     }
 
     private var markerSlip: android.widget.PopupWindow? = null
@@ -879,7 +906,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                 eraserPopup?.dismiss(); deletePopup?.dismiss()
                 closePicker() || closeBag() || workshop?.back() == true
             }
-            app.gumpaper.core.nav.BackPriority.Action.EXIT_WORKSHOP -> closeWorkshop()
+            // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
+            app.gumpaper.core.nav.BackPriority.Action.EXIT_WORKSHOP -> backToBag()
             app.gumpaper.core.nav.BackPriority.Action.CLEAR_FOCUS -> notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK)
             app.gumpaper.core.nav.BackPriority.Action.GO_BACK -> goBack()
             else -> Unit
@@ -1009,8 +1037,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             return android.graphics.RectF((at[0] - me[0]).toFloat(), (at[1] - me[1]).toFloat(), (at[0] - me[0] + v.width).toFloat(), (at[1] - me[1] + v.height).toFloat())
         }
         val chrome = buildList<Pair<String, View>> {
-            add("satchel" to satchel); add("new note" to newNoteButton); add("undo" to undoButton); add("redo" to redoButton)
-            if (withTop) { add("previous book" to prevBook); add("reference" to reference); add("next book" to nextBook) }
+            // Everything is along the top edge, which text passes under while scrolling (owner,
+            // 2026-12-20); at the top of a book it rests clear of all of it.
+            if (withTop) {
+                add("satchel" to satchel); add("new note" to newNoteButton); add("undo" to undoButton); add("redo" to redoButton)
+                add("previous book" to prevBook); add("reference" to reference); add("next book" to nextBook)
+            }
         }.mapNotNull { (name, v) -> rectOf(v)?.let { name to it } }
         // The text column's width against the clear part of the panel decides which side counts.
         val runs = l.runs.asSequence().take(400)
