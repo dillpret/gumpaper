@@ -84,10 +84,15 @@ class StudyView(
         val ink = doc.inkIn(key.surface, key.rect).map { it.portion to style(it.style) }
         TileContent(art, ink)
     }
-    val tiles = TileCache(budget, source, meshes) { postInvalidateOnAnimation(); onTilesReady?.invoke(); tileListeners.forEach { it() } }
+    val tiles = TileCache(budget, source, meshes) { key ->
+        // Only the view showing the tile's surface redraws: a margin tile arriving must not redraw
+        // the page mid-scroll, nor a page tile the margin.
+        if (!app.gumpaper.ink.PerfFlags.tuned || key.surface == surface) postInvalidateOnAnimation()
+        onTilesReady?.invoke(); tileListeners.forEach { it(key) }
+    }
     var onTilesReady: (() -> Unit)? = null
     /** Other views drawing from [tiles] (the margin), told when a tile is ready. */
-    val tileListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    val tileListeners = java.util.concurrent.CopyOnWriteArrayList<(TileKey) -> Unit>()
 
     /** Surfaces tiled without printed art (margin sections), drawn by other views through [painter]. */
     val inkOnly: MutableSet<Id> = ConcurrentHashMap.newKeySet()
@@ -359,12 +364,13 @@ class StudyView(
 
     override fun onDraw(canvas: Canvas) {
         val t0 = System.nanoTime()
-        canvas.drawColor(Ui.DESK)
-        val s = surface ?: return
-        val l = layout ?: return
-        if (pxPerMm <= 0f) return
+        val s = surface
+        val l = layout
+        if (s == null || l == null || pxPerMm <= 0f) { canvas.drawColor(Ui.DESK); return }
         val k = pxPerMm
         val page = RectF(((0 - ox) * k).toFloat(), ((0 - oy) * k).toFloat(), ((l.widthMm - ox) * k).toFloat(), ((l.heightMm - oy) * k).toFloat())
+        // The desk only around the page: under it, the paper and tiles cover every pixel.
+        canvas.save(); canvas.clipOutRect(page); canvas.drawColor(Ui.DESK); canvas.restore()
         canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
         // CREATE-08: the cover peeks out a little behind the page, with the page edges showing.
         coverArgb?.let { c ->
@@ -461,6 +467,9 @@ class StudyView(
         return MmRect(x0 - 0.0, l.yMm, x0 + FLAG_W_MM, l.yMm + FLAG_H_MM)
     }
 
+    private var softRadius = -1f
+    private var softEffect: android.graphics.CornerPathEffect? = null
+
     private fun drawLabels(canvas: Canvas) {
         val k = pxPerMm
         labels.forEachIndexed { i, l ->
@@ -470,7 +479,9 @@ class StudyView(
             if (y1 < 0 || y0 > height) return@forEachIndexed
             val point = (y1 - y0) * 0.45f
             // Soft corners: a sticky tab is cut paper, never a sharp point (owner, 2026-12-18).
-            val soft = android.graphics.CornerPathEffect((y1 - y0) * 0.22f)
+            val radius = (y1 - y0) * 0.22f
+            if (radius != softRadius) { softRadius = radius; softEffect = android.graphics.CornerPathEffect(radius) }
+            val soft = softEffect!!
             flagPaint.pathEffect = soft; flagShadow.pathEffect = soft
             flagPath.reset()
             if (leftHanded) {

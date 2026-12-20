@@ -17,6 +17,9 @@ interface SurfaceArt {
     fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double)
     /** Printed text and other content that sits above tints and below ink (ADR 0017). */
     fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
+    /** True when [drawPaper] covers every pixel opaquely: tiles are then marked opaque, so the GPU
+     *  skips blending them and whatever lies under them. */
+    val opaque: Boolean get() = false
 }
 
 /** Everything a tile needs, gathered off the UI thread. */

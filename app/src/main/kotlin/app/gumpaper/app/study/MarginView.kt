@@ -340,7 +340,9 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     private val frame = app.gumpaper.app.surface.TilePainter.Frame()
     private var dirY = 0
     private var lastScrollY = 0.0
-    private val tilesReady: () -> Unit = { postInvalidateOnAnimation() }
+    private val tilesReady: (app.gumpaper.core.tiles.TileKey) -> Unit = { key ->
+        if (!app.gumpaper.ink.PerfFlags.tuned || sections.any { it.note.section == key.surface }) postInvalidateOnAnimation()
+    }
     init { page.tileListeners += tilesReady }
 
     /** The stroke being written in a section when the margin draws it itself (WetInk). */

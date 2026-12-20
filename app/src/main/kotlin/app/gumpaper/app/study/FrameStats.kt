@@ -28,6 +28,35 @@ class FrameStats {
 
     private fun p95(a: DoubleArray): Double = a.copyOf(n).sorted().let { if (it.isEmpty()) 0.0 else it[(it.size * 0.95).toInt().coerceAtMost(it.size - 1)] }
 
+    // Whole-frame timings from the window (debug overlay only): where a frame's time goes on the
+    // device, the UI thread's part (input, animation, layout, draw) against the render thread's
+    // (uploads, issuing draw commands, swapping) and the GPU.
+    private val rtN = 120
+    private val rt = Array(6) { DoubleArray(rtN) }
+    private var rtCount = 0
+
+    fun window(m: android.view.FrameMetrics) {
+        fun ms(id: Int) = m.getMetric(id) / 1e6
+        val ui = ms(android.view.FrameMetrics.INPUT_HANDLING_DURATION) + ms(android.view.FrameMetrics.ANIMATION_DURATION) +
+            ms(android.view.FrameMetrics.LAYOUT_MEASURE_DURATION) + ms(android.view.FrameMetrics.DRAW_DURATION)
+        val gpu = if (android.os.Build.VERSION.SDK_INT >= 31) ms(android.view.FrameMetrics.GPU_DURATION) else 0.0
+        val i = rtCount % rtN
+        rt[0][i] = ms(android.view.FrameMetrics.TOTAL_DURATION); rt[1][i] = ui
+        rt[2][i] = ms(android.view.FrameMetrics.SYNC_DURATION); rt[3][i] = ms(android.view.FrameMetrics.COMMAND_ISSUE_DURATION)
+        rt[4][i] = ms(android.view.FrameMetrics.SWAP_BUFFERS_DURATION); rt[5][i] = gpu
+        rtCount++
+    }
+
+    private fun rtP(a: DoubleArray, q: Double): Double {
+        val m = minOf(rtCount, rtN); if (m == 0) return 0.0
+        val s = a.copyOf(m).sorted(); return s[((m - 1) * q).toInt()]
+    }
+
+    /** One line of whole-frame timings, or "" before any. */
+    fun windowSummary(): String = if (rtCount == 0) "" else
+        "frame %.0f/%.0f ms; p95 UI %.1f upload %.1f issue %.1f swap %.1f GPU %.1f".format(
+            rtP(rt[0], 0.5), rtP(rt[0], 0.95), rtP(rt[1], 0.95), rtP(rt[2], 0.95), rtP(rt[3], 0.95), rtP(rt[4], 0.95), rtP(rt[5], 0.95))
+
     fun summary(tilesBusy: Int, cacheMb: Double, level: Int, pxPerMm: Float) = buildString {
         append("draw p95 %.1f ms  frame gap p95 %.0f ms\n".format(p95(times), p95(gaps)))
         append("frames %d  blurry %d  blank %d\n".format(frames, blurryFrames, blankFrames))
