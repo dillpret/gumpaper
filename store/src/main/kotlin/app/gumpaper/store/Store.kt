@@ -242,6 +242,21 @@ class Store(val db: Db) {
         s.size?.width, s.size?.height, s.createdAt, s.modifiedAt, s.division, s.outline?.encode(),
     )
 
+    /**
+     * Removes a surface that no longer holds ink (a deleted notebook page, NOTE-05): its ink is
+     * taken away first by the same edit, so a portion left here is a bug and is refused.
+     */
+    fun deleteSurface(id: Id) = db.transaction {
+        val b = id.toBytes()
+        val left = db.queryOne("SELECT COUNT(*) FROM ink_portion WHERE surface_seq = (SELECT seq FROM surface WHERE id = ?)", b) { it.long(0) } ?: 0L
+        require(left == 0L) { "surface $id still holds $left ink portions" }
+        db.exec("DELETE FROM layout WHERE surface_id = ?", b)
+        db.exec("DELETE FROM surface WHERE id = ?", b)
+    }
+
+    /** Moves a surface among its siblings (page reorder, NOTE-05). */
+    fun setSurfaceOrder(id: Id, orderKey: String) = db.exec("UPDATE surface SET order_key = ? WHERE id = ?", orderKey, id.toBytes())
+
     /** Changes only a surface's shape (OBJECT-17 to OBJECT-21); its ink is never touched (ENG-15). */
     fun setOutline(surface: Id, outline: Outline?) =
         db.exec("UPDATE surface SET outline = ? WHERE id = ?", outline?.encode(), surface.toBytes())
@@ -249,14 +264,21 @@ class Store(val db: Db) {
     fun surfaces(book: Id): List<Surface> = db.query(
         """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline
            FROM surface WHERE book_id = ? ORDER BY order_key, id""", book.toBytes(),
-    ) {
+    ) { surfaceRow(it) }
+
+    private fun surfaceRow(it: Row): Surface {
         val w = it.doubleOrNull(6); val h = it.doubleOrNull(7)
-        Surface(
+        return Surface(
             Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), codeOf<SurfaceKind>(it.string(2)), codeOf<Face>(it.string(3)),
             it.bytesOrNull(4)?.let(Id::fromBytes), it.string(5), if (w != null && h != null) MmSize(w, h) else null, it.long(8), it.long(9),
             it.stringOrNull(10), it.bytesOrNull(11)?.let(Outline::decode),
         )
     }
+
+    fun surfaceById(id: Id): Surface? = db.queryOne(
+        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline
+           FROM surface WHERE id = ?""", id.toBytes(),
+    ) { surfaceRow(it) }
 
     // Pictures (ENG-14): files live outside the database; these rows list them and their users.
 

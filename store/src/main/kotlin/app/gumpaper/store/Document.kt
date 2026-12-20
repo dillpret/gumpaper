@@ -55,6 +55,24 @@ class Document(
         return out.toList()
     }
 
+    /** Surface id -> its unsaved state: added or reordered (set) or removed (null). Notebook pages. */
+    private val surfaces = HashMap<Id, Pair<app.gumpaper.core.model.Surface?, Long>>()
+
+    /**
+     * The surfaces of [book] in order, saved and unsaved (notebook pages appear, go and move by
+     * edits, NOTE-05). [kind] narrows to one surface kind.
+     */
+    fun surfaces(book: Id, kind: app.gumpaper.core.model.SurfaceKind? = null): List<app.gumpaper.core.model.Surface> {
+        val pending = synchronized(lock) { HashMap(surfaces) }
+        val saved = reader.surfaces(book).associateBy { it.id }
+        val out = LinkedHashMap<Id, app.gumpaper.core.model.Surface>(saved)
+        for ((id, p) in pending) {
+            val s = p.first
+            if (s == null) out.remove(id) else if (s.book == book) out[id] = s
+        }
+        return out.values.filter { kind == null || it.kind == kind }.sortedWith(compareBy({ it.orderKey }, { it.id.toString() }))
+    }
+
     /** Note id -> its unsaved state: added (set) or removed (null). */
     private val notes = HashMap<Id, Pair<app.gumpaper.core.model.Annotation?, Long>>()
 
@@ -91,6 +109,12 @@ class Document(
         return (saved + added).map { a -> trash[a.id]?.let { a.copy(trashedAt = it.first) } ?: a }
             .sortedWith(compareBy({ it.createdAt }, { it.id.toString() }))
     }
+
+    private val surfaceListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /** Told (on the performing thread) whenever a page is added, removed or moved. */
+    fun addSurfaceListener(l: () -> Unit) { surfaceListeners += l }
+    fun removeSurfaceListener(l: () -> Unit) { surfaceListeners -= l }
 
     fun addListener(l: Listener) { listeners += l }
     fun removeListener(l: Listener) { listeners -= l }
@@ -190,11 +214,21 @@ class Document(
                 is Op.TrashAnnotation -> trashed[op.note] = op.to to v
                 is Op.AddAnnotation -> notes[op.note.id] = op.note to v
                 is Op.RemoveAnnotation -> notes[op.note.id] = null to v
+                is Op.AddSurface -> surfaces[op.surface.id] = op.surface to v
+                is Op.RemoveSurface -> surfaces[op.surface.id] = null to v
+                is Op.SetSurfaceOrder -> {
+                    val cur = surfaces[op.surface]?.first ?: reader.surfaceById(op.surface)
+                    if (cur != null) surfaces[op.surface] = cur.copy(orderKey = op.to) to v
+                }
                 else -> Unit
             }
             v
         }
         for (p in touched) listeners.forEach { it.changed(p.surface, p.bounds) }
+        for (op in edit.ops) when (op) {
+            is Op.AddSurface, is Op.RemoveSurface, is Op.SetSurfaceOrder -> surfaceListeners.forEach { it() }
+            else -> Unit
+        }
         onApplied?.invoke(edit)
         return stamp
     }
@@ -208,6 +242,7 @@ class Document(
         notes.values.removeIf { it.second <= stamp }
         markLinks.values.removeIf { it.second <= stamp }
         trashed.values.removeIf { it.second <= stamp }
+        surfaces.values.removeIf { it.second <= stamp }
     }
 
     /** Unsaved overlay entries (for tests and the save indicator). */
