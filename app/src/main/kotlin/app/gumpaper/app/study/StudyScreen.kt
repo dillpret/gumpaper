@@ -186,8 +186,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         input.notes = notes
         page.leftHanded = leftHanded
 
-        // The page runs under the system bars; the chrome keeps clear of them, and the satchel's
-        // flap runs up under the status bar to the screen edge.
+        // The page runs under the system bars; the chrome keeps clear of them. The satchel hangs
+        // from just under the status bar (run up under it, the clock sat on the leather).
         val base = Pair(top.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
         val baseMargins = intArrayOf(base.first.topMargin, base.second.topMargin)
         setOnApplyWindowInsetsListener { _, insets ->
@@ -197,7 +197,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             else insets.systemWindowInsetTop
             base.first.topMargin = baseMargins[0] + t
             base.second.topMargin = baseMargins[1] + t
-            satchel.topInset = t
+            (satchel.layoutParams as LayoutParams).let { it.topMargin = t; satchel.layoutParams = it }
             top.layoutParams = base.first; cluster.layoutParams = base.second
             insets
         }

@@ -122,8 +122,10 @@ class StudyScreenTest {
             restingShot(s, "01-genesis-opening", withTop = true)
             // ACC-01: every tappable control in the study chrome is at least 48 dp both ways.
             assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
-            // CTRL-01: one control cluster on the non-writing-hand edge (left for the right-handed default).
-            assertTrue(on(s) { a -> undoCentreX(a.window.decorView) in 1 until a.window.decorView.width / 4 })
+            // CTRL-01 (owner, 2026-12-20): the controls are along the top edge, New note, Undo and Redo
+            // at the Bible panel's writing-hand corner (right for the right-handed default).
+            assertTrue(on(s) { a -> undoCentreX(a.window.decorView) > a.window.decorView.width * 3 / 4 })
+            assertTrue(on(s) { a -> a.study!!.satchel.top < a.window.decorView.height / 10 && a.study!!.satchel.left < a.window.decorView.width / 4 })
             // SAFE-06: Undo and Redo are always on screen.
             assertTrue(on(s) { a -> listOf("Undo", "Redo").all { d -> visibleWith(a.window.decorView, d) } })
             // ENG-08: Android Auto Backup never copies the documents.
