@@ -57,14 +57,22 @@ class ByteCache<K : Any, V : Any>(
 ) {
     private class Entry<V>(val value: V, val bytes: Long, var tick: Long)
 
-    /** Access order: the first entry is the least recently used. */
-    private val map = LinkedHashMap<K, Entry<V>>(16, 0.75f, true)
+    /**
+     * Recency is the entry's tick alone (owner 2026-12-20: tiles flickered blurry and sharp while
+     * writing, never settling): bookkeeping that only looks at entries ([peek]) must not make them
+     * recent, or every look over all tiles shuffled which tile counted as least recently used and
+     * tiles on screen were evicted in turn, again and again.
+     */
+    private val map = HashMap<K, Entry<V>>()
 
     init { budget.register(this) }
 
     operator fun get(key: K): V? = synchronized(budget.lock) {
         map[key]?.also { it.tick = budget.nextTick() }?.value
     }
+
+    /** The value for [key] without counting as a use (bookkeeping, not drawing). */
+    fun peek(key: K): V? = synchronized(budget.lock) { map[key]?.value }
 
     fun put(key: K, value: V) = synchronized(budget.lock) {
         val bytes = sizeOf(value)
@@ -92,12 +100,11 @@ class ByteCache<K : Any, V : Any>(
     val bytes: Long get() = synchronized(budget.lock) { map.values.sumOf { it.bytes } }
 
     internal fun isNotEmptyLocked() = map.isNotEmpty()
-    internal fun oldestTickLocked() = map.values.first().tick
+    internal fun oldestTickLocked() = map.values.minOf { it.tick }
 
     internal fun evictOldestLocked() {
-        val it = map.entries.iterator()
-        val e = it.next()
-        it.remove()
+        val e = map.entries.minByOrNull { it.value.tick } ?: return
+        map.remove(e.key)
         budget.adjust(-e.value.bytes)
         onEvict(e.key, e.value.value)
     }

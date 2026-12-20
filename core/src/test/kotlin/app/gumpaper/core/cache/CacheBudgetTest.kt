@@ -28,6 +28,20 @@ class CacheBudgetTest {
         assertEquals(listOf("m1"), evicted, "the idle entry goes first, whichever cache holds it")
     }
 
+    @Test fun peekingIsNotAUse() {
+        // Owner 2026-12-20: tiles on screen flickered while writing because bookkeeping looks at
+        // every tile made them all recent, so tiles on screen were evicted in turn.
+        val budget = CacheBudget(1000)
+        val evicted = ArrayList<String>()
+        val c = ByteCache<String, ByteArray>(budget, { it.size.toLong() }, { k, _ -> evicted += k })
+        c.put("old", ByteArray(400))
+        c.put("shown", ByteArray(400))
+        c["shown"]
+        assertNotNull(c.peek("old"))
+        c.put("new", ByteArray(400))
+        assertEquals(listOf("old"), evicted)
+    }
+
     @Test fun trimUnderMemoryPressure() {
         val budget = CacheBudget(1000)
         val c = ByteCache<Int, ByteArray>(budget, { it.size.toLong() })
