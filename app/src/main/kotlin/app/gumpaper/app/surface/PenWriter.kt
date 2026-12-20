@@ -42,6 +42,16 @@ abstract class WriteTarget {
         val p = floatArrayOf(vx, vy); viewToSurface().mapPoints(p); return p[0].toDouble() to p[1].toDouble()
     }
 
+    /**
+     * False when the surface draws every wet stroke itself instead of Jetpack Ink's wet layer
+     * (the bag, which has no ink view over it): the stroke is committed from the surface's own
+     * wet points.
+     */
+    open val wetLayer: Boolean get() = true
+
+    /** Set when the target keeps its ink itself instead of in the document (the bag's [LabelInk]). */
+    open val own: OwnInk? get() = null
+
     /** The mark a new stroke makes, and any ops that go before it in the same step (a new note). */
     open fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> = Mark(Id.new(), action, styleId) to emptyList()
 
@@ -54,6 +64,21 @@ abstract class WriteTarget {
 }
 
 /**
+ * Ink a target stores itself (bag ink), written and erased through the same [PenWriter] steps as
+ * document ink: the same wet drawing, the same [EraseSession] cutting strokes, the same commit
+ * on lift. Only where the result is kept differs.
+ */
+interface OwnInk {
+    fun eraser(radiusMm: Double): EraseSession
+    /** Shows the erase so far while the pen is down. */
+    fun previewErase(removed: Collection<app.gumpaper.core.model.InkPortion>, added: Collection<app.gumpaper.core.model.InkPortion>)
+    /** The eraser lifted: [op] is what it changed, or null when nothing (or cancelled). */
+    fun commitErase(op: Op.ReplacePortions?)
+    /** A finished stroke, in the surface's millimetres. */
+    fun commitStroke(input: app.gumpaper.core.ink.StrokeInput, style: BrushStyle, styleId: Id)
+}
+
+/**
  * The one stylus pipeline for every writing surface (CTRL-03, WU-09, WU-10): Jetpack Ink's wet
  * layer with motion prediction for live strokes, surface-drawn wet ink for tints and pencil
  * ([WetInk]), splitting at surface edges, commit as one undoable step, and the hand-off that
@@ -61,9 +86,11 @@ abstract class WriteTarget {
  * commits on lift. Main thread only.
  */
 class PenWriter(
-    private val ipv: InProgressStrokesView,
-    private val doc: Document,
-    private val workspace: Id,
+    /** Ink's wet layer over the surfaces, or null where there is none (the bag: targets draw every stroke). */
+    private val ipv: InProgressStrokesView?,
+    /** Where document ink is kept, or null when every target keeps its own ([OwnInk]). */
+    private val doc: Document?,
+    private val workspace: Id?,
     /** A stored brush style by id (for the eraser's reach and dry ink). */
     private val styleOf: (Id) -> BrushStyle,
 ) : InProgressStrokesFinishedListener {
@@ -71,7 +98,7 @@ class PenWriter(
     private class Live(val target: WriteTarget, val style: BrushStyle, val styleId: Id) { var wet: WetInk? = null }
 
     private val strokes = HashMap<InProgressStrokeId, Live>()
-    private val predictor = MotionEventPredictor.newInstance(ipv)
+    private val predictor = ipv?.let { MotionEventPredictor.newInstance(it) }
     private var pointer = -1
     private var stroke: InProgressStrokeId? = null
     private var target: WriteTarget? = null
@@ -88,9 +115,12 @@ class PenWriter(
     var lastCommitMs = 0.0; private set
     var lastHandOffMs = 0.0; private set
 
-    init { ipv.addFinishedStrokesListener(this) }
+    init { ipv?.addFinishedStrokesListener(this) }
 
-    val writing get() = stroke != null
+    /** A stroke the surface draws and commits itself ([WriteTarget.wetLayer] false). */
+    private var selfDrawn: Live? = null
+
+    val writing get() = stroke != null || selfDrawn != null
     val erasing get() = erase != null
 
     /** A stylus touched [t]: writes with [pen] (style and its stored id) or erases with a circle of [eraserRadiusPx]. */
@@ -102,15 +132,22 @@ class PenWriter(
             eraserPx = eraserRadiusPx
             t.live.clearFresh()
             // The eraser is a fixed size on screen, like a real one held over the page.
-            erase = EraseSession(t.stack(), (eraserRadiusPx / t.pxPerMm).toDouble(),
-                { s, r -> doc.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
+            val radiusMm = (eraserRadiusPx / t.pxPerMm).toDouble()
+            erase = t.own?.eraser(radiusMm) ?: EraseSession(t.stack(), radiusMm,
+                { s, r -> doc!!.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
                 { Brushes.reachMm(styleOf(markStyles.getValue(it.mark))) }, Id::new)
             val (x, y) = t.toSurface(e.x, e.y); lastEx = x; lastEy = y
             sweep(e.x, e.y)
             return true
         }
         val p = pen ?: return false
-        predictor.record(e)
+        if (!t.wetLayer || ipv == null) {
+            // The surface draws the whole stroke itself and it is committed from those points.
+            selfDrawn = Live(t, p.first, p.second)
+            t.live.startWet(t.surface, p.first); wetTo(t, e)
+            return true
+        }
+        predictor?.record(e)
         // Tints sit under the print even while wet, and pencil shows its grain: the surface draws
         // them itself (W1, WetInk); Ink's wet layer only records the stroke.
         val byPage = WetInk.drawnByPage(p.first)
@@ -130,10 +167,11 @@ class PenWriter(
             sweep(e.getX(idx), e.getY(idx))
             return
         }
+        if (selfDrawn != null) { wetTo(t, e); t.moved(e.getX(idx), e.getY(idx)); return }
         val id = stroke ?: return
-        predictor.record(e)
-        val pred = predictor.predict()
-        try { ipv.addToStroke(e, pointer, id, pred) } finally { pred?.recycle() }
+        predictor?.record(e)
+        val pred = predictor?.predict()
+        try { ipv!!.addToStroke(e, pointer, id, pred) } finally { pred?.recycle() }
         if (t.live.wet != null) wetTo(t, e)
         t.moved(e.getX(idx), e.getY(idx))
     }
@@ -143,21 +181,35 @@ class PenWriter(
         val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL || (e.flags and MotionEvent.FLAG_CANCELED) != 0
         val session = erase
         if (session != null && t != null) {
+            // The lift's own position is the end of the sweep (the last stretch was left unerased).
+            if (!canceled) e.findPointerIndex(pointer).coerceAtLeast(0).let { sweep(e.getX(it), e.getY(it)) }
             val op = session.finish()
             erase = null
             t.eraserCursor(null)
-            if (op != null && !canceled) {
-                doc.perform(Edit(Id.new(), workspace, listOf(op)))
-                doc.clearPreview(redraw = false)
+            val keeper = t.own
+            if (keeper != null) { keeper.commitErase(op?.takeIf { !canceled }); if (op != null && !canceled) t.edited() }
+            else if (op != null && !canceled) {
+                doc!!.perform(Edit(Id.new(), workspace!!, listOf(op)))
+                doc!!.clearPreview(redraw = false)
                 t.edited()
-            } else doc.clearPreview(redraw = true)
+            } else doc!!.clearPreview(redraw = true)
+        }
+        selfDrawn?.let { o ->
+            selfDrawn = null
+            if (canceled) o.target.live.endWet()
+            else {
+                wetTo(o.target, e)
+                val w = o.target.live.releaseWet()
+                if (w != null && !w.isEmpty) commit(o, w.input(), w, null)
+                else o.target.live.dropWet(w)
+            }
         }
         val id = stroke
         if (id != null && t != null) {
-            if (canceled) { ipv.cancelStroke(id, e); strokes.remove(id); t.live.endWet() }
+            if (canceled) { ipv!!.cancelStroke(id, e); strokes.remove(id); t.live.endWet() }
             else {
                 if (t.live.wet != null) { wetTo(t, e); strokes[id]?.wet = t.live.releaseWet() }
-                ipv.finishStroke(e, pointer, id)
+                ipv!!.finishStroke(e, pointer, id)
             }
         }
         pointer = -1; stroke = null; target = null
@@ -171,7 +223,11 @@ class PenWriter(
         val t0 = System.nanoTime()
         val changed = session.sweep(lastEx, lastEy, x, y)
         lastEx = x; lastEy = y
-        if (changed) doc.showPreview(session.removedSoFar, session.addedSoFar) { markStyles.getValue(it.mark) }
+        if (changed) {
+            val keeper = t.own
+            if (keeper != null) keeper.previewErase(session.removedSoFar, session.addedSoFar)
+            else doc!!.showPreview(session.removedSoFar, session.addedSoFar) { markStyles.getValue(it.mark) }
+        }
         lastSweepMs = (System.nanoTime() - t0) / 1e6; maxSweepMs = maxOf(maxSweepMs, lastSweepMs)
         t.eraserCursor(Triple(vx, vy, eraserPx))
     }
@@ -186,27 +242,48 @@ class PenWriter(
         add(e.getX(idx), e.getY(idx), e.getPressure(idx), e.eventTime)
     }
 
+    /** Drops the stroke or erase under the pen without keeping it (a pen tap meant as a tap). */
+    fun cancel() {
+        val t = target
+        erase?.let { erase = null; t?.eraserCursor(null); val k = t?.own; if (k != null) k.commitErase(null) else doc!!.clearPreview(redraw = true) }
+        selfDrawn?.let { selfDrawn = null; it.target.live.endWet() }
+        pointer = -1; target = null
+    }
+
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
         for ((id, s) in strokes) {
             val live = this.strokes.remove(id)
-            if (live == null) { ipv.removeFinishedStrokes(setOf(id)); continue }
-            val t = live.target
-            val t0 = System.nanoTime()
-            val input = Strokes.committedInput(s.inputs) { x, y -> x.toDouble() to y.toDouble() }
-            val action = Id.new()
-            val (mark, before) = t.newMark(action, live.styleId, live.style)
-            val portions = StrokeSplitter.split(t.stack(), input, mark.id, Brushes.reachMm(live.style), Id::new)
-            if (portions.isEmpty()) { ipv.removeFinishedStrokes(setOf(id)); t.live.dropWet(live.wet); continue }
-            doc.perform(Edit(action, workspace, before + Op.AddMark(mark, portions)))
+            if (live == null) { ipv?.removeFinishedStrokes(setOf(id)); continue }
+            commit(live, Strokes.committedInput(s.inputs) { x, y -> x.toDouble() to y.toDouble() }, live.wet, id)
+        }
+    }
+
+    /**
+     * Keeps a finished stroke: split at the target's edges and stored as one undoable step, or
+     * handed to the target's own store. The wet stroke (and Ink's, [inkId]) stays until the dry
+     * ink is ready to draw in its place, in the same frame (a gap of even one frame made
+     * highlighters and wax blink as they dried).
+     */
+    private fun commit(live: Live, input: app.gumpaper.core.ink.StrokeInput, wet: WetInk?, inkId: InProgressStrokeId?) {
+        val t = live.target
+        val t0 = System.nanoTime()
+        fun done() { inkId?.let { ipv?.removeFinishedStrokes(setOf(it)) }; t.live.dropWet(wet) }
+        val keeper = t.own
+        if (keeper != null) {
+            keeper.commitStroke(input, live.style, live.styleId)
             lastCommitMs = (System.nanoTime() - t0) / 1e6
-            t.edited()
-            // The wet stroke stays until the dry ink is ready to draw in its place, in the same
-            // frame (a gap of even one frame made highlighters and wax blink as they dried).
-            t.live.addFresh(portions.map { it to live.style }) {
-                ipv.removeFinishedStrokes(setOf(id))
-                t.live.dropWet(live.wet)
-                lastHandOffMs = (System.nanoTime() - t0) / 1e6
-            }
+            t.edited(); done(); return
+        }
+        val action = Id.new()
+        val (mark, before) = t.newMark(action, live.styleId, live.style)
+        val portions = StrokeSplitter.split(t.stack(), input, mark.id, Brushes.reachMm(live.style), Id::new)
+        if (portions.isEmpty()) { done(); return }
+        doc!!.perform(Edit(action, workspace!!, before + Op.AddMark(mark, portions)))
+        lastCommitMs = (System.nanoTime() - t0) / 1e6
+        t.edited()
+        t.live.addFresh(portions.map { it to live.style }) {
+            done()
+            lastHandOffMs = (System.nanoTime() - t0) / 1e6
         }
     }
 }
