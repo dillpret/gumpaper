@@ -364,12 +364,13 @@ class StudyView(
 
     override fun onDraw(canvas: Canvas) {
         val t0 = System.nanoTime()
-        canvas.drawColor(Ui.DESK)
-        val s = surface ?: return
-        val l = layout ?: return
-        if (pxPerMm <= 0f) return
+        val s = surface
+        val l = layout
+        if (s == null || l == null || pxPerMm <= 0f) { canvas.drawColor(Ui.DESK); return }
         val k = pxPerMm
         val page = RectF(((0 - ox) * k).toFloat(), ((0 - oy) * k).toFloat(), ((l.widthMm - ox) * k).toFloat(), ((l.heightMm - oy) * k).toFloat())
+        // The desk only around the page: under it, the paper and tiles cover every pixel.
+        canvas.save(); canvas.clipOutRect(page); canvas.drawColor(Ui.DESK); canvas.restore()
         canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
         // CREATE-08: the cover peeks out a little behind the page, with the page edges showing.
         coverArgb?.let { c ->
