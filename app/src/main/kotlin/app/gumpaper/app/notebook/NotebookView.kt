@@ -128,8 +128,10 @@ class NotebookView(
         return if (lx in 0.0..pageW && ly in 0.0..pageH) Triple(i, lx, ly) else null
     }
 
-    private fun inCanvas(x: Double, y: Double): Boolean =
-        (binding.widthMm == null || x in 0.0..binding.widthMm) && (binding.heightMm == null || y in 0.0..binding.heightMm)
+    private fun inCanvas(x: Double, y: Double): Boolean {
+        val w = binding.widthMm; val h = binding.heightMm
+        return (w == null || x in 0.0..w) && (h == null || y in 0.0..h)
+    }
 
     /** The page a reader is mostly looking at: the one under the middle of the screen. */
     val currentPage: Int get() = if (pxPerMm <= 0f) 0 else pageIndexAt(oy + (chromeTopPx + (height - chromeTopPx) / 2) / pxPerMm)

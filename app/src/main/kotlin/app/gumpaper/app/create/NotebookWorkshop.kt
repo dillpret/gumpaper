@@ -246,11 +246,12 @@ class NotebookWorkshop(
 
     private fun confirmBind() {
         val b = binding
-        val what = if (b.paged) "${b.widthMm?.roundToInt()} by ${b.heightMm?.roundToInt()} mm pages" else when {
-            b.widthMm == null && b.heightMm == null -> "one endless canvas"
-            b.widthMm == null -> "one canvas ${b.heightMm?.roundToInt()} mm tall and endless sideways"
-            b.heightMm == null -> "one canvas ${b.widthMm.roundToInt()} mm wide and endless downwards"
-            else -> "one ${b.widthMm.roundToInt()} by ${b.heightMm.roundToInt()} mm canvas"
+        val w = b.widthMm?.roundToInt(); val h = b.heightMm?.roundToInt()
+        val what = if (b.paged) "$w by $h mm pages" else when {
+            w == null && h == null -> "one endless canvas"
+            w == null -> "one canvas $h mm tall and endless sideways"
+            h == null -> "one canvas $w mm wide and endless downwards"
+            else -> "one $w by $h mm canvas"
         }
         AlertDialog.Builder(context).setTitle("Bind this notebook?")
             .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${b.ruling} ruling"}. These can't be changed once it is bound. The cover can.")
