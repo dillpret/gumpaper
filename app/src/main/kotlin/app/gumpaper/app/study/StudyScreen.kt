@@ -533,11 +533,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** [share] is the margin's share of the width. Collapsing clears focus (ANNO-13, AC-40). */
     internal fun setSplit(share: Double, collapsed: Boolean, drag: Boolean = false) {
         val wasCollapsed = marginCollapsed
-        split = share.coerceIn(0.05, 0.85)
+        split = share.coerceIn(0.05, MAX_SPLIT)
         marginCollapsed = collapsed
         if (collapsed && !wasCollapsed) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.MARGIN_COLLAPSED)
         if (!collapsed) margin.ensureZoom(page.pxPerMm)
-        layoutPanels()
+        layoutPanels(sliding = drag)
         if (!drag) graph.saves.submit(PendingWrite("split") { it.setMeta(splitKey(), "$split,$marginCollapsed") })
     }
 
@@ -560,6 +560,31 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         margin.measure(exact(marginW), exact(h))
     }
 
+    /**
+     * While the divider is dragged the margin slides instead of being resized on every move (the
+     * prototype's way; owner 2026-12-20: margin resizing was especially clunky). It is laid out
+     * once at its widest, then only moved (right-handed) or clipped (left-handed): both are
+     * properties of its drawn picture, so it is not drawn again while the divider moves. The
+     * release lays it out at its real width.
+     */
+    private fun slideMargin(sliding: Boolean, w: Int, h: Int, marginW: Int, marginLeft: Int) {
+        if (!sliding) {
+            margin.translationX = 0f
+            margin.clipBounds = null
+            return
+        }
+        val widest = (w * MAX_SPLIT).toInt()
+        if (leftHanded) {
+            if (margin.left != 0 || margin.width != widest) margin.layout(0, 0, widest, h)
+            margin.translationX = 0f
+            margin.clipBounds = android.graphics.Rect(0, 0, marginW, h)
+        } else {
+            if (margin.right != w || margin.width != widest) margin.layout(w - widest, 0, w, h)
+            margin.translationX = (marginLeft - (w - widest)).toFloat()
+            margin.clipBounds = null
+        }
+    }
+
     /** Layout passes of the study screen (HeavyScrollTest: scrolling must not lay out the screen). */
     var layoutPasses = 0L
         private set
@@ -572,14 +597,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Places the Bible panel, divider and margin; the Bible never rescales (MARGIN-03). The margin
      * is on the writing-hand side: right for right-handed use, left for left-handed (CTRL-02). */
-    private fun layoutPanels() {
+    private fun layoutPanels(sliding: Boolean = false) {
         val w = width; val h = height
         if (w == 0) return
         val dw = divider.layoutParams.width
         val marginW = if (marginCollapsed) 0 else (w * split).toInt()
         val bibleW = w - marginW - dw
+        slideMargin(sliding, w, h, marginW, bibleW + dw)
         if (leftHanded) {
-            margin.layout(0, 0, marginW, h)
+            if (!sliding) margin.layout(0, 0, marginW, h)
             divider.layout(marginW, 0, marginW + dw, h)
             page.layout(marginW + dw, 0, w, h)
             input.marginLeft = if (marginCollapsed) Float.MAX_VALUE else 0f
@@ -588,7 +614,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         } else {
             page.layout(0, 0, bibleW, h)
             divider.layout(bibleW, 0, bibleW + dw, h)
-            margin.layout(bibleW + dw, 0, w, h)
+            if (!sliding) margin.layout(bibleW + dw, 0, w, h)
             input.marginLeft = if (marginCollapsed) Float.MAX_VALUE else (bibleW + dw).toFloat()
             input.marginRight = Float.MAX_VALUE
             input.dividerSpan = bibleW.toFloat()..(bibleW + dw).toFloat()
@@ -1111,6 +1137,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     private companion object {
+        /** The widest share of the screen the margin may take. */
+        const val MAX_SPLIT = 0.85
         /** BAG-11: eraser radius range in screen pixels (fixed on screen at any zoom). */
         const val ERASER_MIN_PX = 6f
         const val ERASER_MAX_PX = 60f
