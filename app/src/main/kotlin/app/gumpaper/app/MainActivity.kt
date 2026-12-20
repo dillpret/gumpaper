@@ -62,6 +62,7 @@ class MainActivity : Activity() {
         graph.saveMeta(BibleSetup.LAST_KEY, bible.id.toString())
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
+            s.onNewNotebook = { showNotebookBinding(s.bible) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
             show(s)
         }
@@ -74,6 +75,25 @@ class MainActivity : Activity() {
         binding = app.gumpaper.app.create.BindingWorkshop(this, graph, draft, firstLaunch,
             onBound = { openStudy(it) },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
+        ).also { show(it); it.requestApplyInsets() }
+    }
+
+    internal var notebookBinding: app.gumpaper.app.create.NotebookWorkshop? = null
+        private set
+
+    /**
+     * The book-creation workshop for a new notebook (WU-21): an unbound draft is picked up again,
+     * else a new one starts with the defaults. Binding opens it full screen over [over].
+     */
+    internal fun showNotebookBinding(over: Book) {
+        val draft = graph.onSaveThread { store ->
+            app.gumpaper.store.NotebookShelf.drafts(store, over.bag).firstOrNull()
+                ?: app.gumpaper.store.NotebookShelf.newDraft(store, over.bag, app.gumpaper.text.layout.NotebookBinding(), System.currentTimeMillis(), app.gumpaper.core.Id::new)
+        }
+        study?.remember(); study?.release(); study = null
+        notebookBinding = app.gumpaper.app.create.NotebookWorkshop(this, graph, draft,
+            onBound = { nb -> notebookBinding = null; openStudy(over); study?.openNotebook(nb) },
+            onLater = { notebookBinding = null; openStudy(over) },
         ).also { show(it); it.requestApplyInsets() }
     }
 
@@ -132,6 +152,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         // NAV-11 lives in the study screen; Back never exits, closes or backgrounds GumPaper (NAV-03).
         binding?.let { it.back(); return }
+        notebookBinding?.let { it.back(); return }
         study?.back()
     }
 
