@@ -63,6 +63,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.coverArgb = look.coverArgb
     }
     private val layouts = HashMap<Id, FrozenLayout>()
+    /** How placed scripture clippings look (XREF-05); before init, which hands it to the painters. */
+    private val clipArt = ClipArt(graph)
     private var index = 0
     val bookIndex get() = index
 
@@ -663,7 +665,6 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     // ---- Cross references (XREF-01 to XREF-10) and laying down clippings (XREF-05) ----
 
-    private val clipArt = ClipArt(graph)
     private var xrefSlip: XrefSlip? = null
     /** A picked reference waiting to be laid down (XREF-05). */
     private class Pending(val book: Id, val code: String, var fc: Int, var fv: Int, var tc: Int, var tv: Int, val refs: app.gumpaper.text.CrossReferences?)
