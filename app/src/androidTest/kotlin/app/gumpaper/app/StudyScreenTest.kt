@@ -588,10 +588,13 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.openBag() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
             assertTrue(on(s) { a -> a.study!!.openBagView == null && a.study!!.bookIndex == 2 })
-            // NAV-11 step 4: Back leaves the bag workshop (the bench first).
+            // NAV-11 step 4: Back leaves the bag workshop (the bench first), landing on the open bag
+            // like Done (owner, 2026-12-20); Back again closes the bag.
             on(s) { a -> a.study!!.openWorkshop() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.workshop == null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.workshop == null && a.study!!.openBagView != null && a.study!!.bookIndex == 2 })
+            on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
+            assertTrue(on(s) { a -> a.study!!.openBagView == null && a.study!!.bookIndex == 2 })
             // AC-30: Back retraces the history, then does nothing and never exits (NAV-03).
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
             assertEquals(1, on(s) { a -> a.study!!.bookIndex })
