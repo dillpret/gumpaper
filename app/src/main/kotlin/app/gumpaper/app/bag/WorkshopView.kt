@@ -637,7 +637,6 @@ class WorkshopView(
                 face.setWorking(w.owner, bag.replaced(removed, added), null); invalidate()
             }
             override fun commitErase(op: app.gumpaper.core.edit.Op.ReplacePortions?) {
-                android.util.Log.i("GumPaper", "bag erase on ${w.owner}: ${bag.portions.size} strokes, removed ${op?.removed?.size} added ${op?.added?.size}")
                 if (op != null) workshop.setLabel(w.owner, bag.replaced(op.removed, op.added))
                 endWriting()
             }
@@ -682,7 +681,6 @@ class WorkshopView(
                 MotionEvent.ACTION_DOWN -> {
                     val w = wearerAt(mx, my) ?: return
                     penDownX = e.x; penDownY = e.y; writeT0 = e.eventTime
-                    android.util.Log.i("GumPaper", "bag pen down on ${w.owner} at $mx,$my tool ${e.getToolType(0)} strokes ${w.base.strokes.size}")
                     val rubbing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || heldTool()?.stationery?.tool == ToolType.ERASER
                     val pen = heldTool()?.stationery?.style?.let { id -> styleOf(id)?.let { it to id } }
                     if (!writer.down(this, e, BagTarget(w), pen, rubbing, 9f)) return

@@ -181,6 +181,8 @@ class PenWriter(
         val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL || (e.flags and MotionEvent.FLAG_CANCELED) != 0
         val session = erase
         if (session != null && t != null) {
+            // The lift's own position is the end of the sweep (the last stretch was left unerased).
+            if (!canceled) e.findPointerIndex(pointer).coerceAtLeast(0).let { sweep(e.getX(it), e.getY(it)) }
             val op = session.finish()
             erase = null
             t.eraserCursor(null)
