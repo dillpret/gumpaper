@@ -384,7 +384,7 @@ class StudyView(
         val visible = MmRect(max(0.0, ox), max(0.0, oy), min(l.widthMm, ox + width / k), min(l.heightMm, oy + height / k))
         if (visible.isEmpty) return
         if (oy != lastOy) { dirY = if (oy > lastOy) 1 else -1; lastOy = oy }
-        val level = gestureLevel ?: (TileGrid.levelFor(k.toDouble()) + app.gumpaper.ink.PerfFlags.levelBias).coerceAtLeast(TileGrid.MIN_LEVEL)
+        val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
 
         // Tiles are whole squares: the last column and row run past the page, and their paper
         // must not cover the binding's edge and cover (owner 2026-12-19, a wide binding).

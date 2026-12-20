@@ -171,17 +171,15 @@ class TileCache(
         renderers.get()!!.draw(c, r, key.pxPerMm, content)
         val extra = overlay?.build(key, content)
         val t2 = System.nanoTime()
-        val hw = if (PerfFlags.hardwareTiles) bmp.copy(Bitmap.Config.HARDWARE, false) else null
+        val hw = bmp.copy(Bitmap.Config.HARDWARE, false)
         timing.add(key.level, content.ink.size, t1 - t0, t2 - t1, System.nanoTime() - t2)
         return if (hw != null) {
             if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
             Tile(hw, extra, jobEpoch)
         } else {
-            Tile(if (PerfFlags.hardwareTiles) bmp else bmp.copy(Bitmap.Config.ARGB_8888, false).also { scratchBack(bmp) }, extra, jobEpoch)
+            Tile(bmp, extra, jobEpoch)
         }
     }
-
-    private fun scratchBack(bmp: Bitmap) { if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle() }
 
     fun drawOverlay(canvas: Canvas, key: TileKey, tile: Tile) {
         val o = overlay ?: return
