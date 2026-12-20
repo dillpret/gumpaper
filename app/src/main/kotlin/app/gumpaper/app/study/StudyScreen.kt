@@ -245,7 +245,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         reference.setOnLongClickListener { debug.visibility = if (debug.visibility == VISIBLE) GONE else VISIBLE; page.invalidate(); true }
         page.onFrame = {
             if (debug.visibility == VISIBLE) debug.text = page.stats.summary(page.tiles.busy, graph.budget.usedBytes / 1048576.0,
-                page.gestureLevel ?: app.gumpaper.core.tiles.TileGrid.levelFor(page.pxPerMm.toDouble()), page.pxPerMm)
+                page.gestureLevel ?: app.gumpaper.core.tiles.TileGrid.levelFor(page.pxPerMm.toDouble()), page.pxPerMm) +
+                "\n" + page.tiles.timing.summary()
         }
 
         loadTools()
@@ -555,7 +556,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         margin.measure(exact(marginW), exact(h))
     }
 
+    /** Layout passes of the study screen (HeavyScrollTest: scrolling must not lay out the screen). */
+    var layoutPasses = 0L
+        private set
+
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        layoutPasses++
         super.onLayout(changed, l, t, r, b)
         layoutPanels()
     }
@@ -949,6 +955,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         go()
     }
 
+    /** The index of the book [bookId] (such as "PSA"), or -1 (tests). */
+    internal fun bookIndex(bookId: String) = scrolls.indexOfFirst { it.bookId == bookId }
+
     fun jumpTo(book: Int, chapter: Int) {
         if (book !in scrolls.indices) return
         recordHop()
@@ -968,11 +977,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (scrolls.isEmpty()) return
         val s = scrolls[index]
         val chapters = page.layout?.chapters?.size ?: 0
-        reference.text = when {
+        val text = when {
             s.chapter != null -> "${s.name} ${s.chapter}"
             chapters > 1 -> "${s.name} ${currentChapter()}"
             else -> s.name
         }
+        // Setting a TextView's text, even the same text, lays out the whole screen again: on every
+        // scroll frame that was a full measure and layout of the study screen.
+        if (!app.gumpaper.ink.PerfFlags.tuned || reference.text.toString() != text) reference.text = text
     }
 
     // ---- Remembering the place (WU-09 acceptance 3) ----

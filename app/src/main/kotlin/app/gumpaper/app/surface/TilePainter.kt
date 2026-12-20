@@ -14,6 +14,8 @@ import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
 import app.gumpaper.ink.TileCache
+import app.gumpaper.ink.PerfFlags
+import kotlin.math.floor
 import kotlin.math.min
 
 /**
@@ -66,6 +68,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         val now = SystemClock.uptimeMillis()
         appeared.values.removeAll { now - it > FADE_MS }
         snaps.values.removeAll { it.usedAt < frameNo - 2 }
+        if (asked.size > 64) asked.clear()
     }
 
     /**
@@ -76,11 +79,23 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         out.reset()
         if (visible.isEmpty || k <= 0f) { out.settled = true; return }
         this.k = k; this.ox = ox; this.oy = oy
-        val plan = TilePlan.plan(surface, visible, bounds, level, dirY, prefetchSharp = budget.usedBytes < budget.maxBytes * 0.6)
-        for (w in plan) tiles.request(w.key, w.rank)
+        request(surface, visible, bounds, level, dirY)
         val keys = TileGrid.covering(surface, visible, level)
         val complete = keys.all { tiles.get(it) != null }
-        if (!complete) snaps[surface]?.let { sn -> sn.usedAt = frameNo; for ((key, t) in sn.tiles) draw(canvas, t.bitmap, key, null, paint) }
+        if (!complete) snaps[surface]?.let { sn ->
+            sn.usedAt = frameNo
+            if (PerfFlags.tuned) {
+                // Only under the missing tiles: drawing the whole last frame under a screen of
+                // present tiles was a full screen of extra texture reads on every blurry frame.
+                for (key in keys) if (tiles.get(key) == null) {
+                    val r = key.rect
+                    canvas.save()
+                    canvas.clipRect(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
+                    for ((sk, t) in sn.tiles) if (t.bitmap.width > 1 && sk.rect.intersects(r)) draw(canvas, t.bitmap, sk, null, paint)
+                    canvas.restore()
+                }
+            } else for ((key, t) in sn.tiles) draw(canvas, t.bitmap, key, null, paint)
+        }
         val now = SystemClock.uptimeMillis()
         val fading = ValueAnimator.areAnimatorsEnabled()
         var fresh = true
@@ -114,6 +129,36 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         out.settled = complete && fresh
         if (out.settled) keepSnap(surface, keys)
     }
+
+    // ---- Asking for tiles ----
+
+    /** The last plan of a surface, re-sent while the tiles it covers stay the same. */
+    private class Asked(val sig: List<Any>, val at: Long, val wants: List<TilePlan.Want>)
+    private val asked = HashMap<Id, Asked>()
+
+    /**
+     * Asks for the tiles of [TilePlan]. Planning sorts a hundred or so wants; during a scroll the
+     * set only changes when a tile row crosses the screen edge, so the last plan is re-sent until
+     * then (and at least every [REPLAN_MS], well inside the queue's stale time, so ranks follow
+     * the screen centre).
+     */
+    private fun request(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int) {
+        val prefetch = budget.usedBytes < budget.maxBytes * 0.6
+        if (!PerfFlags.tuned) {
+            for (w in TilePlan.plan(surface, visible, bounds, level, dirY, prefetch)) tiles.request(w.key, w.rank)
+            return
+        }
+        val s = TileGrid.mmSize(level)
+        val sig = listOf(level, dirY, prefetch, bounds.maxX, bounds.maxY,
+            floor(visible.minX / s).toInt(), floor(visible.maxX / s).toInt(), floor(visible.minY / s).toInt(), floor(visible.maxY / s).toInt())
+        val now = SystemClock.uptimeMillis()
+        val last = asked[surface]
+        val plan = if (last != null && last.sig == sig && now - last.at < REPLAN_MS) last.wants
+            else TilePlan.plan(surface, visible, bounds, level, dirY, prefetch).also { asked[surface] = Asked(sig, now, it) }
+        for (w in plan) tiles.request(w.key, w.rank)
+    }
+
+    // ---- Drawing tiles ----
 
     private fun draw(canvas: Canvas, bmp: Bitmap, key: TileKey, part: MmRect?, p: Paint) {
         if (bmp.width <= 1) return // an empty tile (TileCache shares one transparent pixel)
@@ -180,5 +225,6 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         /** No content drawn (bare paper). */
         const val NOTHING = -1L
         const val FADE_MS = 140L
+        const val REPLAN_MS = 100L
     }
 }

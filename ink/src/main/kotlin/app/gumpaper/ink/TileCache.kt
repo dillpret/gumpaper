@@ -45,12 +45,14 @@ class TileCache(
     private val source: TileSource,
     private val meshes: Strokes.MeshCache,
     private val overlay: TileOverlay? = null,
-    private val onReady: () -> Unit,
+    /** A tile of [TileKey]'s surface is ready (or failed): only views showing that surface redraw. */
+    private val onReady: (TileKey) -> Unit,
 ) {
     class Tile(val bitmap: Bitmap, val overlayData: Any?, val epoch: Long)
 
     private val main = Handler(Looper.getMainLooper())
     private val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
+    // Java priority 4 is Android's background nice level: frames always win over tiles.
     private val workers: ExecutorService = Executors.newFixedThreadPool(threads) { r ->
         Thread(r, "gumpaper-tile").apply { priority = Thread.NORM_PRIORITY - 1 }
     }
@@ -141,15 +143,20 @@ class TileCache(
                 inFlight -= key
                 if (result != null) tiles.put(key, result)
                 pump()
-                onReady()
+                onReady(key)
             }
         }
     }
 
+    /** Where tile render time goes (debug overlay, HeavyScrollTest): reading, drawing, uploading. */
+    val timing = RenderTiming()
+
     private fun render(key: TileKey, jobEpoch: Long): Tile? {
+        val t0 = System.nanoTime()
         val content = source.content(key) ?: return null
+        val t1 = System.nanoTime()
         // A tile with nothing on it (most of a margin section) costs no memory: one shared pixel.
-        if (content.art == null && content.ink.isEmpty()) return Tile(EMPTY, null, jobEpoch)
+        if (content.art == null && content.ink.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
         val bmp = scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
@@ -160,7 +167,9 @@ class TileCache(
         c.clipRect(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat())
         renderers.get()!!.draw(c, r, key.pxPerMm, content)
         val extra = overlay?.build(key, content)
+        val t2 = System.nanoTime()
         val hw = bmp.copy(Bitmap.Config.HARDWARE, false)
+        timing.add(key.level, content.ink.size, t1 - t0, t2 - t1, System.nanoTime() - t2)
         return if (hw != null) {
             if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
             Tile(hw, extra, jobEpoch)
@@ -181,4 +190,27 @@ class TileCache(
         val EMPTY: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     }
 
+}
+
+/** Rolling tile render timings, written by tile threads and read for the debug overlay. */
+class RenderTiming {
+    private val n = 64
+    private val read = LongArray(n); private val draw = LongArray(n); private val upload = LongArray(n)
+    private val inks = IntArray(n); private val levels = IntArray(n)
+    private var count = 0L
+
+    @Synchronized fun add(level: Int, ink: Int, readNs: Long, drawNs: Long, uploadNs: Long) {
+        val i = (count % n).toInt()
+        read[i] = readNs; draw[i] = drawNs; upload[i] = uploadNs; inks[i] = ink; levels[i] = level
+        count++
+    }
+
+    @Synchronized fun summary(): String {
+        val m = minOf(count, n.toLong()).toInt()
+        if (m == 0) return "tiles: none rendered"
+        fun med(a: LongArray) = a.copyOf(m).sorted()[m / 2] / 1e6
+        fun p95(a: LongArray) = a.copyOf(m).sorted()[((m - 1) * 0.95).toInt()] / 1e6
+        return "tiles %d: read %.1f/%.1f draw %.1f/%.1f upload %.1f/%.1f ms (median/p95), ink %d/tile".format(
+            count, med(read), p95(read), med(draw), p95(draw), med(upload), p95(upload), inks.copyOf(m).sorted()[m / 2])
+    }
 }
