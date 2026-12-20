@@ -380,8 +380,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         cog = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openBagSettings(cog) }
         row.addView(cog, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         bagChrome = row
-        val top = rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetTop } ?: 0
-        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END).apply { topMargin = top + gap * 2; rightMargin = gap * 2; marginEnd = gap * 2 })
+        // In the bottom corner: the top corner is where the tool in hand stands beside the bag.
+        val bottom = rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetBottom } ?: 0
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { bottomMargin = bottom + gap * 2; rightMargin = gap * 2; marginEnd = gap * 2 })
     }
 
     fun openBagSettings(anchor: View = bagChrome ?: this) {
