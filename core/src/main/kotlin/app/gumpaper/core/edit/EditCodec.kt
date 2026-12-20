@@ -9,6 +9,7 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
@@ -52,6 +53,9 @@ object EditCodec {
     private const val REMOVE_CONTAINER = 20
     private const val SET_CONTAINER = 21
     private const val SET_LABEL = 22
+    // 23 to 25 are notebook pages (WU-21).
+    private const val ADD_CLIPPING = 26
+    private const val REMOVE_CLIPPING = 27
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -82,6 +86,8 @@ object EditCodec {
                 is Op.RemoveContainer -> { o.writeByte(REMOVE_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.SetContainer -> { o.writeByte(SET_CONTAINER); o.container(op.from); o.container(op.to) }
                 is Op.SetLabel -> { o.writeByte(SET_LABEL); o.id(op.bag); o.id(op.owner); o.blob(op.from); o.blob(op.to) }
+                is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
+                is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
             }
         }
         return bytes.toByteArray()
@@ -117,6 +123,8 @@ object EditCodec {
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
                 SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
+                ADD_CLIPPING -> Op.AddClipping(i.clip())
+                REMOVE_CLIPPING -> Op.RemoveClipping(i.clip())
                 else -> error("unknown op tag $tag")
             }
         }
@@ -135,6 +143,16 @@ object EditCodec {
         id(c.id); id(c.bag); writeUTF(c.kind.code); writeUTF(c.material); writeInt(c.argb); writeLong(c.createdAt); longOrNull(c.trashedAt)
     }
     private fun DataInputStream.container() = Container(id(), id(), codeOf<ContainerKind>(readUTF()), readUTF(), readInt(), readLong(), longOrNull())
+
+    private fun DataOutputStream.clip(c: ScriptureClip) {
+        surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
+        writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
+        writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
+    }
+    private fun DataInputStream.clip() = ScriptureClip(
+        surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
+        readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(),
+    )
 
     private fun DataOutputStream.ids(l: List<Id>) { writeInt(l.size); l.forEach { id(it) } }
     private fun DataInputStream.ids(): List<Id> = List(readInt()) { id() }

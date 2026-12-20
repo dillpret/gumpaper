@@ -19,6 +19,7 @@ object Schema {
         Migration(6, "Pouches and pen rolls") { db -> V6.forEach { db.exec(it) } },
         Migration(7, "Surface outlines and picture files") { db -> V7.forEach { db.exec(it) } },
         Migration(8, "Drawn labels") { db -> V8.forEach { db.exec(it) } },
+        Migration(9, "Scripture clippings") { db -> V9.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -158,5 +159,19 @@ object Schema {
         // (LabelInk format 1). One label per owner; no row means no label.
         """CREATE TABLE label(owner_id BLOB PRIMARY KEY, bag_id BLOB NOT NULL REFERENCES bag(id), ink BLOB NOT NULL)""",
         """CREATE INDEX label_bag ON label(bag_id)""",
+    )
+
+    private val V9 = listOf(
+        // CLIP-01, XREF-05: a scripture clipping is a surface (kind "clipping", parent = the
+        // surface it lies on, size = its width and typeset height) plus this row: which verses of
+        // which Bible copy it shows, and where it lies on its parent. Its text is typeset from
+        // the source Bible, never copied.
+        """CREATE TABLE scripture_clip(
+            surface_id BLOB PRIMARY KEY REFERENCES surface(id), parent_id BLOB NOT NULL, source_book_id BLOB NOT NULL,
+            book_code TEXT NOT NULL, from_chapter INTEGER NOT NULL, from_verse INTEGER NOT NULL,
+            to_chapter INTEGER NOT NULL, to_verse INTEGER NOT NULL,
+            x_mm REAL NOT NULL, y_mm REAL NOT NULL, rot_deg REAL NOT NULL, scale REAL NOT NULL, trashed_at INTEGER)""",
+        """CREATE INDEX scripture_clip_parent ON scripture_clip(parent_id)""",
+        """CREATE INDEX scripture_clip_source ON scripture_clip(source_book_id)""",
     )
 }

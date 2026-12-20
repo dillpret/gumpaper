@@ -92,6 +92,17 @@ class Document(
             .sortedWith(compareBy({ it.createdAt }, { it.id.toString() }))
     }
 
+    /** Clipping id -> its unsaved state: placed (set) or removed (null). */
+    private val clips = HashMap<Id, Pair<app.gumpaper.core.model.ScriptureClip?, Long>>()
+
+    /** Scripture clippings lying on [parent], saved and unsaved, oldest first (XREF-05, CLIP-01). */
+    fun clipsOn(parent: Id): List<app.gumpaper.core.model.ScriptureClip> {
+        val pending = synchronized(lock) { HashMap(clips) }
+        val saved = reader.clipsOn(parent).filter { it.id !in pending }
+        val added = pending.values.mapNotNull { it.first }.filter { it.parent == parent }
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() }))
+    }
+
     fun addListener(l: Listener) { listeners += l }
     fun removeListener(l: Listener) { listeners -= l }
 
@@ -190,6 +201,8 @@ class Document(
                 is Op.TrashAnnotation -> trashed[op.note] = op.to to v
                 is Op.AddAnnotation -> notes[op.note.id] = op.note to v
                 is Op.RemoveAnnotation -> notes[op.note.id] = null to v
+                is Op.AddClipping -> clips[op.clip.id] = op.clip to v
+                is Op.RemoveClipping -> clips[op.clip.id] = null to v
                 else -> Unit
             }
             v
@@ -208,6 +221,7 @@ class Document(
         notes.values.removeIf { it.second <= stamp }
         markLinks.values.removeIf { it.second <= stamp }
         trashed.values.removeIf { it.second <= stamp }
+        clips.values.removeIf { it.second <= stamp }
     }
 
     /** Unsaved overlay entries (for tests and the save indicator). */
