@@ -6,4 +6,10 @@ package app.gumpaper.ink
  */
 object PerfFlags {
     @Volatile var tuned = true
+    /** Experiment: tiles copied to hardware bitmaps on the tile thread (false: drawn from software bitmaps). */
+    @Volatile var hardwareTiles = true
+    /** Experiment: tile levels added to the page's level (-1: half the tile pixels each way). */
+    @Volatile var levelBias = 0
+    /** Experiment: tiles fade in over their stand-ins. */
+    @Volatile var fade = true
 }

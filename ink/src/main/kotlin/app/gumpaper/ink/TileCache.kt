@@ -127,6 +127,8 @@ class TileCache(
 
     /** Starts the most urgent wants while a worker is free. */
     private fun pump() {
+        // The view was released while tiles were rendering: their results still post back here.
+        if (workers.isShutdown) return
         while (inFlight.size < threads) {
             val key = queue.next(System.nanoTime()) ?: return
             if (key in inFlight || isFresh(key)) continue
@@ -141,6 +143,7 @@ class TileCache(
             val result = try { render(key, jobEpoch) } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
             main.post {
                 inFlight -= key
+                if (workers.isShutdown) return@post
                 if (result != null) tiles.put(key, result)
                 pump()
                 onReady(key)
@@ -168,15 +171,17 @@ class TileCache(
         renderers.get()!!.draw(c, r, key.pxPerMm, content)
         val extra = overlay?.build(key, content)
         val t2 = System.nanoTime()
-        val hw = bmp.copy(Bitmap.Config.HARDWARE, false)
+        val hw = if (PerfFlags.hardwareTiles) bmp.copy(Bitmap.Config.HARDWARE, false) else null
         timing.add(key.level, content.ink.size, t1 - t0, t2 - t1, System.nanoTime() - t2)
         return if (hw != null) {
             if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
             Tile(hw, extra, jobEpoch)
         } else {
-            Tile(bmp, extra, jobEpoch)
+            Tile(if (PerfFlags.hardwareTiles) bmp else bmp.copy(Bitmap.Config.ARGB_8888, false).also { scratchBack(bmp) }, extra, jobEpoch)
         }
     }
+
+    private fun scratchBack(bmp: Bitmap) { if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle() }
 
     fun drawOverlay(canvas: Canvas, key: TileKey, tile: Tile) {
         val o = overlay ?: return

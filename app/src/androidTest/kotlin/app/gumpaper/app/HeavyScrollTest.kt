@@ -75,8 +75,12 @@ class HeavyScrollTest {
             // steady scroll there without and with the scroll-speed work (PerfFlags), each from
             // an empty tile cache, and log where frame and tile time goes.
             val psalms = on(s) { a -> a.study!!.bookIndex("PSA") }
-            for (tuned in listOf(false, true)) {
-                app.gumpaper.ink.PerfFlags.tuned = tuned
+            val variants = listOf("legacy", "tuned", "software-tiles", "no-fade", "level-1")
+            for (tuned in variants) {
+                app.gumpaper.ink.PerfFlags.tuned = tuned != "legacy"
+                app.gumpaper.ink.PerfFlags.hardwareTiles = tuned != "software-tiles"
+                app.gumpaper.ink.PerfFlags.fade = tuned != "no-fade"
+                app.gumpaper.ink.PerfFlags.levelBias = if (tuned == "level-1") -1 else 0
                 on(s) { a -> a.study!!.let { st -> if (psalms >= 0) st.jumpTo(psalms, 119) else st.page.jumpTo(0.0); st.page.tiles.clear(); st.page.painter.dropSnaps(); st.page.invalidate() } }
                 waitFor("tiles ($tuned)") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
                 shell("dumpsys gfxinfo ${inst.targetContext.packageName} reset")
@@ -89,10 +93,11 @@ class HeavyScrollTest {
                 val gfx = shell("dumpsys gfxinfo ${inst.targetContext.packageName}").lines().map { it.trim() }
                     .filter { l -> listOf("Total frames", "Janky frames", "50th", "90th", "95th", "99th", "Number Slow", "Number Frame deadline", "Number High input").any { l.startsWith(it) } }
                     .take(12).joinToString("; ")
-                Log.i("GumPaperTest", "PERF tuned=$tuned psalms=${psalms >= 0}: frames=${g1 - g0} blurry=${gu1 - gu0} blank=${gb1 - gb0} layouts=${on(s) { a -> a.study!!.layoutPasses } - layouts0}; " +
+                Log.i("GumPaperTest", "PERF tuned=$tuned level=${on(s) { a -> app.gumpaper.core.tiles.TileGrid.levelFor(a.study!!.page.pxPerMm.toDouble()) }} psalms=${psalms >= 0}: frames=${g1 - g0} blurry=${gu1 - gu0} blank=${gb1 - gb0} layouts=${on(s) { a -> a.study!!.layoutPasses } - layouts0}; " +
                     on(s) { a -> a.study!!.page.let { p -> p.stats.summary(p.tiles.busy, graph.budget.usedBytes / 1048576.0, 0, p.pxPerMm).replace('\n', ';') + "; " + p.tiles.timing.summary() } } + "; gfx: " + gfx)
             }
-            app.gumpaper.ink.PerfFlags.tuned = true
+            app.gumpaper.ink.PerfFlags.tuned = true; app.gumpaper.ink.PerfFlags.hardwareTiles = true
+            app.gumpaper.ink.PerfFlags.fade = true; app.gumpaper.ink.PerfFlags.levelBias = 0
             on(s) { a -> a.study!!.page.jumpTo(0.0) }
             waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
 

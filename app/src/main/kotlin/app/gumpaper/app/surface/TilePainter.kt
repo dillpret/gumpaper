@@ -97,7 +97,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             } else for ((key, t) in sn.tiles) draw(canvas, t.bitmap, key, null, paint)
         }
         val now = SystemClock.uptimeMillis()
-        val fading = ValueAnimator.areAnimatorsEnabled()
+        val fading = ValueAnimator.areAnimatorsEnabled() && PerfFlags.fade
         var fresh = true
         for (key in keys) {
             val tile = tiles.get(key)
