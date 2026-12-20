@@ -29,6 +29,8 @@ data class TextColours(
  * (ENG-01). Safe to use from several tile threads at once.
  */
 class PrintedText(private val layout: FrozenLayout, private val fonts: AndroidFonts, private val colours: TextColours) {
+    /** Each plain run's horizontal fit, NaN until first drawn (tile threads may race; they write the same value). */
+    private val fits = FloatArray(layout.runs.size) { Float.NaN }
     private val paints = ThreadLocal.withInitial { HashMap<Int, Paint>() }
 
     /**
@@ -47,15 +49,28 @@ class PrintedText(private val layout: FrozenLayout, private val fonts: AndroidFo
             for (ri in ln.firstRun until ln.firstRun + ln.runCount) {
                 val r = layout.runs[ri]
                 if (r.x > local.maxX || r.x + r.width < local.minX) continue
-                drawRun(canvas, r)
+                drawRun(canvas, ri, r)
             }
         }
     }
 
-    private fun drawRun(canvas: Canvas, r: FrozenLayout.PlacedRun) {
+    private fun drawRun(canvas: Canvas, ri: Int, r: FrozenLayout.PlacedRun) {
         val st = layout.styles[r.style]
         val p = paint(r.style)
-        val segs = if (st.smallCaps) SmallCaps.segments(r.text) else listOf(SmallCaps.Segment(r.text, 1f))
+        if (!st.smallCaps) {
+            // Most runs are one plain word: its fit is measured once and remembered, because
+            // measuring every word of every tile again was much of a heavy tile's draw time.
+            val k = st.sizeMm / PaintMeasurer.REF_SIZE
+            var fx = fits[ri]
+            if (fx.isNaN()) { fx = fit(p.measureText(r.text) * k, r.width); fits[ri] = fx }
+            canvas.save()
+            canvas.translate(r.x.toFloat(), r.baseline.toFloat())
+            canvas.scale(k * fx, k)
+            canvas.drawText(r.text, 0f, 0f, p)
+            canvas.restore()
+            return
+        }
+        val segs = SmallCaps.segments(r.text)
         // Width of the run at its frozen size, as this device measures it.
         var measured = 0f
         for (sg in segs) measured += p.measureText(sg.text) * st.sizeMm * sg.scale / PaintMeasurer.REF_SIZE

@@ -90,7 +90,7 @@ class HeavyScrollTest {
                 val gfx = shell("dumpsys gfxinfo ${inst.targetContext.packageName}").lines().map { it.trim() }
                     .filter { l -> listOf("Total frames", "Janky frames", "50th", "90th", "95th", "99th", "Number Slow", "Number Frame deadline", "Number High input").any { l.startsWith(it) } }
                     .take(12).joinToString("; ")
-                Log.i("GumPaperTest", "PERF tuned=$tuned level=${on(s) { a -> app.gumpaper.core.tiles.TileGrid.levelFor(a.study!!.page.pxPerMm.toDouble()) }} psalms=${psalms >= 0}: frames=${g1 - g0} blurry=${gu1 - gu0} blank=${gb1 - gb0} layouts=${on(s) { a -> a.study!!.layoutPasses } - layouts0}; " +
+                Log.i("GumPaperTest", "PERF tuned=$tuned level=${on(s) { a -> app.gumpaper.core.tiles.TileGrid.levelFor(a.study!!.page.pxPerMm.toDouble()) }} psalms=${psalms >= 0} labels=${on(s) { a -> a.study!!.page.labels.size }}: frames=${g1 - g0} blurry=${gu1 - gu0} blank=${gb1 - gb0} layouts=${on(s) { a -> a.study!!.layoutPasses } - layouts0}; " +
                     on(s) { a -> a.study!!.page.let { p -> p.stats.summary(p.tiles.busy, graph.budget.usedBytes / 1048576.0, 0, p.pxPerMm).replace('\n', ';') + "; " + p.tiles.timing.summary() } } + "; gfx: " + gfx)
             }
             app.gumpaper.ink.PerfFlags.tuned = true

@@ -455,11 +455,25 @@ class StudyView(
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
+    // The fan offsets of every label, worked out once per change of labels or spread (owner
+    // 2026-12-20, heavy Psalms lagged): worked out per label per frame it cost the cube of the
+    // book's note count on every frame, several hundred notes in a single-scroll Psalms.
+    private var fanFor: Pair<List<Label>, Double?>? = null
+    private var fan: List<Double> = emptyList()
+    private fun fanSteps(): List<Double> {
+        val key = labels to spreadY
+        if (fanFor?.first !== labels || fanFor?.second != spreadY) {
+            fan = app.gumpaper.core.notes.LabelFan.offsets(labels.map { it.yMm }, FLAG_H_MM, FLAG_W_MM, spreadY)
+            fanFor = key
+        }
+        return fan
+    }
+
     /** The flag's box in surface mm: in the outer margin on the margin side, pointing at the text. */
     private fun flagBox(l: Label, index: Int): MmRect {
         val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
         // Overlapping labels fan apart, and a tapped stack spreads further (LABEL-03).
-        val step = app.gumpaper.core.notes.LabelFan.offsets(labels.map { it.yMm }, FLAG_H_MM, FLAG_W_MM, spreadY)[index]
+        val step = fanSteps()[index]
         // In the outer margin on the margin side (CTRL-02 mirrors it for left-handed use), but
         // never hidden behind the divider when the Bible panel is narrow.
         val x0 = if (leftHanded) kotlin.math.max(3.0, ox + 1.5) + step
@@ -472,7 +486,9 @@ class StudyView(
 
     private fun drawLabels(canvas: Canvas) {
         val k = pxPerMm
+        val top = oy - FLAG_H_MM; val bottom = oy + height / k
         labels.forEachIndexed { i, l ->
+            if (l.yMm < top || l.yMm > bottom) return@forEachIndexed
             val b = flagBox(l, i)
             val x0 = ((b.minX - ox) * k).toFloat(); val x1 = ((b.maxX - ox) * k).toFloat()
             val y0 = ((b.minY - oy) * k).toFloat(); val y1 = ((b.maxY - oy) * k).toFloat()
