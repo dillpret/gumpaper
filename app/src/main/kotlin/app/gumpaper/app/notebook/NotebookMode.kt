@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.ink.authoring.InProgressStrokesView
 import app.gumpaper.app.AppGraph
 import app.gumpaper.core.Id
+import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Surface
 import app.gumpaper.store.Document
@@ -17,7 +18,7 @@ import app.gumpaper.text.layout.NotebookBinding
  * full-screen view (NOTE-02) and input, the waiting blank page (NOTE-05), and its remembered
  * place (NAV-02). The study screen keeps the satchel, bag and controls and hands them to it.
  */
-class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView) {
+class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView, clipArt: app.gumpaper.app.study.ClipArt) {
     val binding: NotebookBinding = NotebookShelf.binding(graph.reader, book.id) ?: NotebookBinding()
     val history = Edits.loadHistory(graph.reader, book.id, HISTORY_DEPTH)
     val doc = Document(graph.reader, graph.saves, history)
@@ -31,7 +32,19 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
 
     private val surfacesChanged: () -> Unit = { view.post { refreshPages() } }
 
+    /** Something about the clippings changed (placed, moved, taped, taken off, undone). */
+    var onClipsChanged: (() -> Unit)? = null
+
     init {
+        view.clipPainter = app.gumpaper.app.study.ClipPainter(view, clipArt, graph.meshes).apply {
+            inkOf = { id, r -> doc.inkIn(id, r).map { it.portion to view.style(it.style) } }
+            epochNow = { view.tiles.epochNow }
+        }
+        input.clipsOn = { page -> view.clips[page].orEmpty() }
+        doc.onApplied = { e ->
+            if (e.ops.any { it is Op.AddClipping || it is Op.RemoveClipping || it is Op.SetClipping }) view.post { refreshClips() }
+        }
+        refreshClips()
         doc.addSurfaceListener(surfacesChanged)
         input.materialize = { id -> NotebookShelf.materialize(pages, id) }
         refreshPages()
@@ -39,6 +52,11 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
             val x = p.getOrNull(0)?.toDoubleOrNull(); val y = p.getOrNull(1)?.toDoubleOrNull(); val z = p.getOrNull(2)?.toFloatOrNull()
             if (x != null && y != null && z != null) Triple(x, y, z) else null
         })
+    }
+
+    fun refreshClips() {
+        view.clips = doc.clipsInBook(book.id)
+        onClipsChanged?.invoke()
     }
 
     fun refreshPages() {

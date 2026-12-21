@@ -136,6 +136,14 @@ class Document(
         return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() }))
     }
 
+    /** Live clippings lying in [book] by parent surface, saved and unsaved, oldest first (one read for a notebook). */
+    fun clipsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.ScriptureClip>> {
+        val pending = synchronized(lock) { HashMap(clips) }
+        val saved = reader.clipsInBook(book).filter { it.id !in pending }
+        val added = pending.values.mapNotNull { it.first }.filter { it.book == book }
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() })).groupBy { it.parent }
+    }
+
     /** A clipping as it is now, saved or unsaved (null once removed). */
     fun clip(id: Id): app.gumpaper.core.model.ScriptureClip? {
         synchronized(lock) { clips[id] }?.let { return it.first }

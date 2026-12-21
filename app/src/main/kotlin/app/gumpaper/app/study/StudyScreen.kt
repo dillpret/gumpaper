@@ -1111,7 +1111,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (notebook?.book?.id == book.id) return
         notebook?.let { it.release(); removeView(it.view) }
         notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
-        val n = app.gumpaper.app.notebook.NotebookMode(context, graph, book, ipv)
+        val n = app.gumpaper.app.notebook.NotebookMode(context, graph, book, ipv, clipArt)
         notebook = n
         addView(n.view, indexOfChild(ipv), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         listOf(page, margin, divider).forEach { it.visibility = INVISIBLE }

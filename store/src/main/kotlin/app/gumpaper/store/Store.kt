@@ -324,6 +324,10 @@ class Store(val db: Db) {
     fun clipsFrom(source: Id): List<ScriptureClip> =
         db.query("$clipColumns WHERE c.source_book_id = ? ORDER BY s.created_at, s.id", source.toBytes(), read = ::clipRow)
 
+    /** Every clipping lying in book [book] (a notebook's pages), oldest first, in one read. */
+    fun clipsInBook(book: Id): List<ScriptureClip> =
+        db.query("$clipColumns WHERE s.book_id = ? ORDER BY s.created_at, s.id", book.toBytes(), read = ::clipRow)
+
     fun clipById(id: Id): ScriptureClip? = db.query("$clipColumns WHERE c.surface_id = ?", id.toBytes(), read = ::clipRow).firstOrNull()
 
     private fun clipRow(it: Row): ScriptureClip {
