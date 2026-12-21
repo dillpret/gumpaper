@@ -76,7 +76,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     private val clip = Path()
 
     /**
-     * Takes over drawing of just-committed [ink] (all on one surface): its meshes are built off the
+     * Takes over drawing of just-committed [ink] (on one or more surfaces): its meshes are built off the
      * UI thread, then [ready] runs (the caller drops the wet stroke) and the ink draws here in the
      * same frame. The document must already have invalidated the tiles.
      */
@@ -88,7 +88,9 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
                 meshes.get(p.id) { Strokes.build(st, StrokeCodec.decode(p.points)) }
             }
             host.post {
-                fresh += Fresh(ink[0].first.surface, ink, ink.map { it.first.bounds }.reduce { a, b -> a.union(b) }, painter.tiles.epochNow)
+                // A stroke across pages draws on each page it reached.
+                for ((surface, part) in ink.groupBy { it.first.surface })
+                    fresh += Fresh(surface, part, part.map { it.first.bounds }.reduce { a, b -> a.union(b) }, painter.tiles.epochNow)
                 while (fresh.size > MAX_FRESH) fresh.removeAt(0)
                 ready()
                 host.invalidate()

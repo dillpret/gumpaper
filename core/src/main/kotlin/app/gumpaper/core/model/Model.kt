@@ -107,6 +107,8 @@ enum class ToolType(override val code: String) : Coded {
     RULER("ruler"),
     /** A type case of lettering styles (Section 9.4, Phase 3). Code reserved now (ENG-16). */
     LETTERING("lettering"),
+    /** A heading stencil: draws heading areas on notebook pages (NOTE-07). Takes no ink. */
+    HEADING("heading"),
 }
 
 enum class Finish(override val code: String) : Coded {
