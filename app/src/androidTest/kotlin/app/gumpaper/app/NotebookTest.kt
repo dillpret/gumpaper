@@ -180,6 +180,33 @@ class NotebookTest {
             stylus(s, wave(s, 0.4f))
             waitFor("canvas strokes") { on(s) { a -> a.study!!.notebook!!.history.canUndo } }
             shot("26-endless-canvas")
+
+            // NAV-04: one history across notebooks. From the canvas, open the first notebook through
+            // the bag; Back returns to the canvas, then to the Bible.
+            on(s) { a -> a.study!!.openNotebook(book) }
+            Thread.sleep(300)
+            on(s) { a -> a.study!!.back() }
+            assertEquals("Back returns to the other notebook", canvas.id, on(s) { a -> a.study!!.notebook?.book?.id })
+            on(s) { a -> a.study!!.back() }
+            assertTrue("then to the Bible", on(s) { a -> a.study!!.notebook == null })
+
+            // SAFE-09, NAV-08: deleting the open notebook closes it into the wastebasket and takes its
+            // history places with it; restoring brings the notebook back, not the places.
+            on(s) { a -> a.study!!.openNotebook(book) }
+            Thread.sleep(300)
+            on(s) { a -> a.study!!.desk.trashNotebook(book) }
+            assertTrue("the open notebook closes", on(s) { a -> a.study!!.notebook == null })
+            assertTrue(on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("${book.id}:") } })
+            assertTrue(NotebookShelf.notebooks(graph.reader, bible.bag).none { it.id == book.id })
+            on(s) { a -> a.study!!.openWorkshop() }
+            on(s) { a -> a.study!!.workshop!!.openWastebasket() }
+            Thread.sleep(600)
+            assertTrue("the wastebasket holds the notebook", on(s) { a -> a.study!!.desk.trashed().any { it.book.id == book.id } })
+            shot("30-notebook-in-wastebasket")
+            on(s) { a -> a.study!!.desk.restore(book.id) }
+            on(s) { a -> a.study!!.back(); a.study!!.closeWorkshop() }
+            assertTrue("restored", NotebookShelf.notebooks(graph.reader, bible.bag).any { it.id == book.id })
+            assertTrue(on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("${book.id}:") } })
             // Leave the Bible showing: an open notebook reopens on the next launch (NAV-02), and the
             // other checks expect the Bible.
             on(s) { a -> a.study!!.closeNotebook() }

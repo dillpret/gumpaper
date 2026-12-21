@@ -618,6 +618,8 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.eraserPopup?.dismiss() }
             on(s) { a -> a.study!!.selectPen() }
 
+            // The bag's one history (NAV-04) may hold places from other tests' books: start clean.
+            on(s) { a -> a.study!!.nav.removeIf { true } }
             on(s) { a -> a.study!!.jumpTo(1, 2) }
             tilesSettled(s)
             restingShot(s, "04-psalm-2")

@@ -64,6 +64,8 @@ class MainActivity : Activity() {
             s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
             s.onNewNotebook = { showNotebookBinding(s.bible) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
+            // Back into another Bible lands on the history place, after any notebook it reopens.
+            s.onOpenBibleAt = { b, at -> openStudy(b); study?.let { n -> n.post { n.arrive(at) } } }
             show(s)
         }
     }
