@@ -430,6 +430,8 @@ class StudyView(
     var paperArgb: Int
         get() = live.paperArgb
         set(v) { live.paperArgb = v }
+    /** True on dark paper (night bindings): the hold ripple and the lit verse adapt. */
+    private val paperDark: Boolean get() = app.gumpaper.text.layout.BibleBinding.dark(paperArgb)
 
     /** The stroke being written when the page draws it itself (tints, pencil), else null. */
     val wet get() = live.wet
