@@ -44,7 +44,7 @@ class TileRenderer(
      * its mesh drawing, which a PDF cannot hold. The outlines are the ones Ink fills itself on a
      * software canvas, so the result looks the same.
      */
-    private val vectorInk: Boolean = false,
+    val vectorInk: Boolean = false,
 ) {
     private val strokes = CanvasStrokeRenderer.create()
     private val grain = GrainRenderer()

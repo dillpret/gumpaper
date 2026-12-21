@@ -123,10 +123,26 @@ object ClipFade {
         val region = app.gumpaper.core.MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
         val (tints, inks) = ink.partition { it.second.isTint }
         renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(PaperOnly(art), tints))
-        c.saveLayer(null, null)
-        art.drawPrinted(c, region, k.toDouble())
-        apply(c, layout, f, ink, marks)
-        c.restore()
+        if (renderer.vectorInk) {
+            // PDF: each faded word is a DST_OUT draw, which a PDF can only express by wrapping
+            // everything before it in another nested form; dozens of words nest so deep that
+            // readers run out of memory. The faded print is drawn as one picture at the export's
+            // density instead; paper, tints and ink around it stay vector.
+            val bw = kotlin.math.ceil(region.width * k).toInt().coerceIn(1, 8192); val bh = kotlin.math.ceil(region.height * k).toInt().coerceIn(1, 8192)
+            val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+            val bc = Canvas(bmp)
+            bc.scale(bw / region.width.toFloat(), bh / region.height.toFloat())
+            bc.translate(-region.minX.toFloat(), -region.minY.toFloat())
+            art.drawPrinted(bc, region, k.toDouble())
+            apply(bc, layout, f, ink, marks)
+            c.drawBitmap(bmp, null, android.graphics.RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+            // Not recycled: the PDF page may still read its pixels until the page is finished.
+        } else {
+            c.saveLayer(null, null)
+            art.drawPrinted(c, region, k.toDouble())
+            apply(c, layout, f, ink, marks)
+            c.restore()
+        }
         if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
         c.restore()
         drawEdge(c, f, k, biblePaper)
