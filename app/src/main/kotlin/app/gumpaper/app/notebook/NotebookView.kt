@@ -354,10 +354,16 @@ class NotebookView(
     private var glide: android.animation.ValueAnimator? = null
 
     /** Glides (UX-05) so page [i]'s top sits just under the chrome; instant with reduced motion. */
-    fun showPage(i: Int, animate: Boolean = true) {
-        if (!paged || i !in pages.indices) return
+    fun showPage(i: Int, animate: Boolean = true, atMm: Pair<Double, Double>? = null) {
+        if (i !in pages.indices || (!paged && atMm == null)) return
         stopFling()
-        val target = pageY(i) - chromeTopPx / pxPerMm - 4.0
+        // [atMm]: a point on the page (a clipping reached by its backlink) shown a third of the way down.
+        if (atMm != null && pxPerMm > 0f) {
+            val w = width / pxPerMm.toDouble()
+            if (!paged || (binding.widthMm ?: 0.0) + 2 * SIDE_MM > w) ox = pageX + atMm.first - w / 2
+        }
+        val target = if (atMm != null) pageY(i) + atMm.second - (chromeTopPx + (height - chromeTopPx) / 3f) / pxPerMm
+            else pageY(i) - chromeTopPx / pxPerMm - 4.0
         if (!animate || !android.animation.ValueAnimator.areAnimatorsEnabled()) { oy = target; clamp(); invalidate(); onCameraChanged?.invoke(); return }
         val from = oy
         glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {

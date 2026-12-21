@@ -63,6 +63,9 @@ class NotebookInput(
     /** Whether clipping [c] has handwriting (then resizing scales instead of rewrapping, CLIP-07). */
     var hasInk: (ScriptureClip) -> Boolean = { false }
 
+    /** No clipping is held or resized. */
+    val idle: Boolean get() = mode != Mode.LIFT && mode != Mode.RESIZE
+
     private var tapX = 0f; private var tapY = 0f; private var tapMoved = false
     private var liftFrom: ScriptureClip? = null
     private var lifted: ScriptureClip? = null
