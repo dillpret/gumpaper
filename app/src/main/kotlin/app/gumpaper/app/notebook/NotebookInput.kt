@@ -63,8 +63,6 @@ class NotebookInput(
     var onTap: ((Float, Float) -> Unit)? = null
     /** A pending clipping waits to be laid down: a finger tap places it (true when placed). */
     var placing: ((Float, Float) -> Boolean)? = null
-    /** The pen touched a loose (untaped) clipping: it takes no ink until taped (CLIP-05). */
-    var onLooseClip: ((ScriptureClip) -> Unit)? = null
     /** No clipping is held or resized. */
     val idle: Boolean get() = !clipGestures.carrying
 
@@ -110,7 +108,6 @@ class NotebookInput(
                 penDown = true
                 val rubbing = erasing || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
                 cancelHold()
-                view.clipAt(e.x, e.y)?.second?.takeIf { !it.taped && !rubbing }?.let { onLooseClip?.invoke(it) }
                 val at = view.pageAt(e.x, e.y)
                 val t = at?.let { PageTarget(it.first) }
                 if (t == null || !writer.down(v, e, t, pen, rubbing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
@@ -258,13 +255,14 @@ class NotebookInput(
         override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> = Mark(Id.new(), action, styleId) to materialize(surface)
 
         /**
-         * The clippings on [page], placed [dy] below this page's top, topmost first. A taped
-         * clipping takes ink (CLIP-05) and the ink is its own (OBJECT-01), so it moves and scales
-         * with it; a loose one covers the paper and takes none.
+         * The clippings on [page], placed [dy] below this page's top, topmost first. Every
+         * clipping takes ink like any slip of paper, taped or not (owner 2026-12-21: having to
+         * tape it first did not work in practice); the ink is its own (OBJECT-01), so it moves
+         * and scales with it.
          */
         private fun clipLayers(page: Id, dy: Double): List<SurfaceStack.Layer> = clipsOn(page).asReversed().map { c ->
             val rect = Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
-            val placed = SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), if (c.taped) rect else Region { _, _ -> false })
+            val placed = SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), rect)
             SurfaceStack.Layer(placed, covers = rect)
         }
         /** Writing inside a heading belongs to it (NOTE-06, OBJECT-01); newest on top. */

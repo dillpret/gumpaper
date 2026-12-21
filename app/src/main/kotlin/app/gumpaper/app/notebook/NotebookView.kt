@@ -111,41 +111,61 @@ class NotebookView(
         pages.getOrNull(i)?.let { p -> headingsOn(p.id).lastOrNull { it.rect.contains(x, y) } }
 
     /**
-     * Everything page [page] shows in [region]: paper, heading areas, the page's ink and each
-     * heading's title moved onto the page. Shared by tiles, thumbnails and the contents (ENG-15).
+     * Everything page [page] shows in [region]: paper and the page's ink, then each heading area
+     * on top of it like a slip of the same paper, its title on it (owner 2026-12-21: a heading
+     * drawn over writing must not look as if it took that writing for its title, so the area
+     * covers what is under it). Shared by tiles, thumbnails, export and the contents (ENG-15).
      */
-    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id): TileContent {
-        val heads = headingsOn(page).filter { it.id != skip }
-        val ink = ArrayList<Pair<InkPortion, BrushStyle>>()
-        doc.inkIn(page, region, withPreview = preview).mapTo(ink) { it.portion to style(it.style) }
-        for (h in heads) {
-            if (!h.rect.intersects(region)) continue
-            doc.inkIn(h.id, region.offset(-h.xMm, -h.yMm), withPreview = preview).mapTo(ink) { onPage(it.portion, h) to style(it.style) }
-        }
-        return TileContent(if (heads.isEmpty()) art else HeadingArt(art, binding, heads), ink)
+    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: app.gumpaper.core.model.Outline? = null): TileContent {
+        val heads = headingsOn(page).filter { it.id != skip && it.rect.intersects(region) }
+        val ink = doc.inkIn(page, region, withPreview = preview).map { it.portion to style(it.style) }
+        if (heads.isEmpty()) return TileContent(art, ink, outline)
+        val titles = ArrayList<Pair<InkPortion, BrushStyle>>()
+        for (h in heads) doc.inkIn(h.id, region.offset(-h.xMm, -h.yMm), withPreview = preview).mapTo(titles) { onPage(it.portion, h) to style(it.style) }
+        return TileContent(art, ink, outline, above = TileContent(HeadingArt(art, binding, heads, cover = true), titles))
     }
 
-    /** Just [h]'s frame and title, in its own millimetres (floating, and contents miniatures). */
+    /** [h]'s title ink, in its own millimetres (floating, and contents miniatures). */
+    fun headingInk(h: Heading, preview: Boolean = true): List<Pair<InkPortion, BrushStyle>> =
+        doc.inkIn(h.id, NotebookShelf.EVERYWHERE, withPreview = preview).map { it.portion to style(it.style) }
+
+    /** Just [h]'s frame and title, in its own millimetres (contents miniatures). */
     fun headingContent(h: Heading, preview: Boolean = true): TileContent {
         val local = h.copy(xMm = 0.0, yMm = 0.0)
-        val ink = doc.inkIn(h.id, NotebookShelf.EVERYWHERE, withPreview = preview).map { it.portion to style(it.style) }
-        return TileContent(HeadingArt(NoPaper, binding, listOf(local)), ink)
+        return TileContent(HeadingArt(NoPaper, binding, listOf(local)), headingInk(h, preview))
     }
 
     /** Starts moving [h] with a finger (NOTE-07, OBJECT-16: it follows continuously). */
     fun hold(h: Heading) {
         held = h; heldRect = h.rect
+        // Read once: a database read every frame of the move made it stutter.
+        floatingInk = headingInk(h)
         tiles.invalidate(h.page, h.rect)
         invalidate()
     }
+
+    /** The held or settling heading's title ink, in its own millimetres. */
+    private var floatingInk: List<Pair<InkPortion, BrushStyle>> = emptyList()
 
     fun moveHeld(r: MmRect) { heldRect = r; invalidate() }
 
     /** Lets go; [placed] is where it now lies (null when nothing changed). */
     fun drop(placed: Heading?) {
         val h = held ?: return
-        held = null; heldRect = null
         val now = placed ?: h
+        // The tiles draw it at its new place straight away: the stored change reaches
+        // [setHeadings] a moment later, and a tile drawn in between showed it back at its old
+        // place for a frame (owner 2026-12-21: headings flickered when moved).
+        if (placed != null) {
+            headingById = headingById + (placed.id to placed)
+            val byPage = headingsByPage.mapValues { (_, l) -> l.filter { it.id != placed.id } }.toMutableMap()
+            val same = headingsByPage[placed.page].orEmpty()
+            val at = same.indexOfFirst { it.id == placed.id }
+            byPage[placed.page] = if (at >= 0) same.toMutableList().also { it[at] = placed } else byPage[placed.page].orEmpty() + placed
+            headingsByPage = byPage
+        }
+        held = null; heldRect = null
+        tiles.invalidate(h.page, h.rect)
         tiles.invalidate(now.page, now.rect)
         settling = Triple(now, pages.indexOfFirst { it.id == now.page }, tiles.epochNow)
         invalidate()
@@ -561,6 +581,8 @@ class NotebookView(
             val covered = ArrayList(frame.covered)
             drawClips(canvas, i, s, k)
             live.draw(canvas, s.id, k, ox - px, oy - py, covered)
+            // Wet ink begun on the page above or below that has run onto this one.
+            if (paged) for (j in intArrayOf(i - 1, i + 1)) if (j in pages.indices) live.drawWet(canvas, pages[j].id, k, ox - pageX, oy - pageY(j))
             drawFloating(canvas, i, k, px, py)
             canvas.restore()
             if (paged && binding.pageNumbers) {
@@ -602,11 +624,18 @@ class NotebookView(
         }
     }
 
+    /**
+     * A heading floating over the page at [at]: a slip of the page's own paper (ruled where the
+     * page is, so it lines up when dropped) covering what is under it, its frame, and its title.
+     */
     private fun drawHeading(canvas: Canvas, h: Heading, at: MmRect, k: Float, px: Double, py: Double) {
         canvas.save()
-        canvas.translate(((at.minX + px - ox) * k).toFloat(), ((at.minY + py - oy) * k).toFloat())
+        canvas.translate(((px - ox) * k).toFloat(), ((py - oy) * k).toFloat())
         canvas.scale(k, k)
-        floatRenderer.draw(canvas, MmRect(0.0, 0.0, h.widthMm, h.heightMm), k.toDouble(), headingContent(h))
+        val moved = h.placed(at.minX, at.minY, at.width, at.height)
+        floatRenderer.draw(canvas, at, k.toDouble(), TileContent(HeadingArt(art, binding, listOf(moved), cover = true), emptyList()))
+        canvas.translate(at.minX.toFloat(), at.minY.toFloat())
+        floatRenderer.draw(canvas, MmRect(0.0, 0.0, h.widthMm, h.heightMm), k.toDouble(), TileContent(null, floatingInk))
         canvas.restore()
     }
 

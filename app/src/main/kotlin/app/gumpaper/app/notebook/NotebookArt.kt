@@ -29,7 +29,8 @@ class NotebookArt(private val b: NotebookBinding) : SurfaceArt {
         drawRuling(canvas, local, pxPerMm)
     }
 
-    private fun drawRuling(canvas: Canvas, local: MmRect, pxPerMm: Double) {
+    /** The ruling and margin line alone, in [local]. */
+    fun drawRuling(canvas: Canvas, local: MmRect, pxPerMm: Double) {
         val s = b.rulingSpacingMm.coerceAtLeast(2.0)
         // A hairline that stays visible when zoomed out and fine when zoomed in.
         val w = (0.6 / pxPerMm).coerceIn(0.08, 0.25).toFloat()

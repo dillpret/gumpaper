@@ -11,21 +11,39 @@ import app.gumpaper.text.layout.NotebookBinding
 /**
  * A page's paper with its heading areas (NOTE-06): each area is a faint ruled box, drawn as if
  * with the stencil, marked with its level (1 to 3) in the top corner. Heavier for H1, lighter for
- * H3. Drawn into the page tiles above tints and below ink, so the title always reads on top, and
- * by thumbnails, the contents and export through the same code (ENG-15).
+ * H3. Drawn above tints and below ink, so the title always reads on top, and by tiles,
+ * thumbnails, the contents and export through the same code (ENG-15).
+ *
+ * With [cover] the areas lie over the page like slips of its paper: each hides most of what was
+ * written under it (a faint ghost stays), keeps the page's ruling, and draws nothing outside
+ * itself (owner 2026-12-21: a frame dropped on writing looked as if that writing became its
+ * title). No layers, so a PDF keeps it sharp.
  */
-class HeadingArt(private val paper: SurfaceArt, binding: NotebookBinding, private val headings: List<Heading>) : SurfaceArt {
+class HeadingArt(private val paper: SurfaceArt, private val binding: NotebookBinding, private val headings: List<Heading>, private val cover: Boolean = false) : SurfaceArt {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = frameColour(binding) }
     private val wash = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (frameColour(binding) and 0x00FFFFFF) or 0x0D000000 }
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = frameColour(binding); textSize = 2.6f; isFakeBoldText = true }
     private val r = RectF()
 
-    override val opaque: Boolean get() = paper.opaque
+    private val slip = Paint().apply { color = (binding.paperArgb and 0x00FFFFFF) or (COVER_ALPHA shl 24) }
 
-    override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) = paper.drawPaper(canvas, local, pxPerMm)
+    override val opaque: Boolean get() = !cover && paper.opaque
+
+    override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
+        if (!cover) { paper.drawPaper(canvas, local, pxPerMm); return }
+        for (h in headings) {
+            val a = h.rect
+            if (!a.intersects(local)) continue
+            canvas.save()
+            canvas.clipRect(a.minX.toFloat(), a.minY.toFloat(), a.maxX.toFloat(), a.maxY.toFloat())
+            canvas.drawRoundRect(a.minX.toFloat(), a.minY.toFloat(), a.maxX.toFloat(), a.maxY.toFloat(), 1.2f, 1.2f, slip)
+            (paper as? NotebookArt)?.drawRuling(canvas, a, pxPerMm)
+            canvas.restore()
+        }
+    }
 
     override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {
-        paper.drawPrinted(canvas, local, pxPerMm)
+        if (!cover) paper.drawPrinted(canvas, local, pxPerMm)
         for (h in headings) {
             val a = h.rect
             if (!a.intersects(local)) continue
@@ -40,6 +58,8 @@ class HeadingArt(private val paper: SurfaceArt, binding: NotebookBinding, privat
 
     companion object {
         private val WIDTHS = floatArrayOf(0.35f, 0.25f, 0.18f)
+        /** How much of what lies under a heading area its paper hides (of 255). */
+        const val COVER_ALPHA = 0xE6
 
         /** The ruling colour, a little stronger: the stencil's pencil line. */
         fun frameColour(b: NotebookBinding): Int {

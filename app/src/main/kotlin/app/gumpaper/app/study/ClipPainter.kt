@@ -27,6 +27,8 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
     private val bitmaps = HashMap<Id, Cached>()
     private val layouts = ConcurrentHashMap<Pair<Id, Double>, FrozenLayout>()
     private val asked = ConcurrentHashMap.newKeySet<Pair<Id, Double>>()
+    /** Each clipping's most recently typeset layout, shown while a new width is typeset (resizing). */
+    private val latest = ConcurrentHashMap<Id, FrozenLayout>()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
     private var renders = 0
@@ -48,14 +50,14 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val key = c.id to c.widthMm
         layouts[key]?.let { return it }
         if (asked.add(key)) worker.execute {
-            art.layout(c)?.let { layouts[key] = it }
+            art.layout(c)?.let { layouts[key] = it; latest[c.id] = it }
             view.postInvalidateOnAnimation()
         }
         return null
     }
 
     /** Hands over a layout already typeset (the pending or resized clipping's), so it never flashes. */
-    fun seed(c: ScriptureClip, l: FrozenLayout) { val key = c.id to c.widthMm; layouts[key] = l; asked += key }
+    fun seed(c: ScriptureClip, l: FrozenLayout) { val key = c.id to c.widthMm; layouts[key] = l; asked += key; latest[c.id] = l }
 
     /** [clip]'s ink changed: redraw its bitmap soon (the stale one shows until then). */
     fun inkChanged(clip: Id) { bitmaps[clip]?.stale = true }
@@ -68,15 +70,16 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
      * on paper [behindArgb] (for the shadow). [lifted] draws it raised off the paper (held).
      */
     fun draw(canvas: Canvas, c: ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int, lifted: Boolean = false) {
-        val l = layout(c) ?: run { behind = true; return }
+        // While a new width is typeset (the grip being dragged), the last layout shows: it never vanishes.
+        val l = layout(c) ?: latest[c.id]?.also { behind = true } ?: run { behind = true; return }
         val zoom = k * c.scale
         val have = bitmaps[c.id]
-        val usable = have != null && have.widthMm == c.widthMm
+        val usable = have != null && have.widthMm == l.widthMm
         val bmp = if (usable && ((have!!.zoom == zoom && !have.stale) || renders <= 0)) { if (have.zoom != zoom || have.stale) behind = true; have.bmp } else {
             renders--
             val epoch = epochNow()
             val ink = inkOf?.invoke(c.id, MmRect(0.0, 0.0, l.widthMm, l.heightMm)).orEmpty()
-            art.render(l, c.sourceBook, zoom, behindArgb, ink, renderer).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, zoom, c.widthMm, epoch) }
+            art.render(l, c.sourceBook, zoom, behindArgb, ink, renderer).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, zoom, l.widthMm, epoch) }
         }
         canvas.save()
         canvas.translate(x, y)
@@ -105,6 +108,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
     fun keepOnly(ids: Set<Id>) {
         val it = bitmaps.entries.iterator()
         while (it.hasNext()) { val e = it.next(); if (e.key !in ids) { e.value.bmp.recycle(); it.remove() } }
+        latest.keys.retainAll(ids)
     }
 
     fun release() { bitmaps.values.forEach { it.bmp.recycle() }; bitmaps.clear() }

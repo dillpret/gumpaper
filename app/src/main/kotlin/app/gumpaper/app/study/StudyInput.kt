@@ -72,8 +72,6 @@ class StudyInput(
 
     /** Holding, carrying, twisting and resizing clippings on the page: the same gestures as in the margin and notebooks. */
     val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
-    /** The pen touched a loose (untaped) clipping: it takes no ink until taped (CLIP-05). */
-    var onLooseClip: ((app.gumpaper.core.model.ScriptureClip) -> Unit)? = null
     /** A finger tap that did nothing else on the page (closes a clipping's menu). */
     var onTap: (() -> Unit)? = null
 
@@ -169,9 +167,6 @@ class StudyInput(
                     // Ruled lines and the clipping take no ink; only a section's writing area does.
                     m!!.writableAt(e.x - marginLeft, e.y)?.let { SectionTarget(m, it) }
                 } else if (view.surface != null && view.layout != null) PageTarget(e.x, e.y) else null
-                // CLIP-05: a loose clipping takes no ink; say how to write on it.
-                if (!erasing) (if (inMarginPen) m!!.clipHost.clipAt(e.x - marginLeft, e.y) else view.clipAt(e.x - view.left, e.y))
-                    ?.takeIf { !it.taped }?.let { onLooseClip?.invoke(it) }
                 if (t == null || !writer.down(v, e, t, pen, erasing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
                 mode = Mode.PEN
                 if (!erasing) (t as? SectionTarget)?.let { onSectionWriting?.invoke(it.sec, null) }
@@ -188,8 +183,8 @@ class StudyInput(
     /** The bound scroll in the Bible panel: the whole page, but never under the margin. */
     private inner class PageTarget(downX: Float, downY: Float) : WriteTarget() {
         override val surface = view.surface!!
-        /** The stroke starts on a taped clipping: it is the clipping's own ink, not a note's (OBJECT-01). */
-        private val onClip = view.clipAt(downX - view.left, downY)?.taped == true
+        /** The stroke starts on a clipping: it is the clipping's own ink, not a note's (OBJECT-01). */
+        private val onClip = view.clipAt(downX - view.left, downY) != null
         override val live get() = view.live
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }
@@ -241,13 +236,13 @@ class StudyInput(
     }
 
     /**
-     * The clippings lying on a surface, placed ([dx], [dy]) from it, topmost first. A taped
-     * clipping takes ink (CLIP-05) and the ink is its own (OBJECT-01), so it moves and scales with
-     * it; a loose one covers what is beneath and takes none. The same rule as in notebooks.
+     * The clippings lying on a surface, placed ([dx], [dy]) from it, topmost first. Every clipping
+     * takes ink like any slip of paper, taped or not (owner 2026-12-21), and the ink is its own
+     * (OBJECT-01), so it moves and scales with it. The same rule as in notebooks.
      */
     private fun clipLayers(clips: List<app.gumpaper.core.model.ScriptureClip>, dx: Double, dy: Double): List<SurfaceStack.Layer> = clips.asReversed().map { c ->
         val rect = Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
-        val placed = SurfacePlacement(c.id, Placement2D(c.xMm + dx, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), if (c.taped) rect else Region { _, _ -> false })
+        val placed = SurfacePlacement(c.id, Placement2D(c.xMm + dx, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), rect)
         SurfaceStack.Layer(placed, covers = rect)
     }
 

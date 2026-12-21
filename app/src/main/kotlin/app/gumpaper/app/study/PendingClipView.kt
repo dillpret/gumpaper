@@ -12,20 +12,20 @@ import app.gumpaper.app.Ui
 
 /**
  * A picked cross reference waiting to be laid down (XREF-05): the clipping itself, already cut
- * from its Bible, held over the page at a slight tilt like a scrap in the hand, with its range
- * steppers (XREF-03) and a cancel cross. Tapping visible study paper places it; cancelling (the
+ * from its Bible, held over the page at a slight tilt like a scrap in the hand, with a button
+ * that opens its verses in the range picker (XREF-03) and a cancel cross. Tapping visible study paper places it; cancelling (the
  * cross, or Back) creates nothing. It never covers the page's centre: it hangs under the top
  * controls of the Bible panel.
  */
 class PendingClipView(context: Context) : LinearLayout(context) {
     var onCancel: (() -> Unit)? = null
-    /** Range change: which end (true = start) and direction (-1 earlier, +1 later). */
-    var onAdjust: ((Boolean, Int) -> Unit)? = null
+    /** Change which verses it holds (the range picker opens on them). */
+    var onChange: (() -> Unit)? = null
 
     private val scrap = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; rotation = -1.6f; adjustViewBounds = true }
     private val label = TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.INK); gravity = Gravity.CENTER }
     private val hint = TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.75f; gravity = Gravity.CENTER
-        text = "The arrows move the first and last verse. Tap the page, or a note in the margin, to lay it down" }
+        text = "Tap the page, or a note in the margin, to lay it down" }
 
     init {
         orientation = VERTICAL
@@ -36,29 +36,13 @@ class PendingClipView(context: Context) : LinearLayout(context) {
         elevation = Ui.dp(context, 14f)
         addView(scrap, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        fun step(text: String, desc: String, start: Boolean, dir: Int) = Ui.pill(context, text) { onAdjust?.invoke(start, dir) }.apply { contentDescription = desc }
         val g = Ui.dp(context, 4f).toInt()
         fun lp() = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) }
-        row.addView(step("‹", "Start one verse earlier", true, -1), lp())
-        row.addView(step("›", "Start one verse later", true, +1), lp())
         row.addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g * 3, 0, g * 3, 0) })
-        row.addView(step("‹", "End one verse earlier", false, -1), lp())
-        row.addView(step("›", "End one verse later", false, +1), lp())
+        row.addView(Ui.pill(context, "Change verses") { onChange?.invoke() }.apply { contentDescription = "Change verses" }, lp())
         row.addView(Ui.iconPill(context, IconDrawable.Icon.CLOSE, "Put the clipping away") { onCancel?.invoke() }, lp().apply { leftMargin = g * 4 })
         addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         addView(hint, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2 })
-    }
-
-    private var sendPill: android.view.View? = null
-
-    /**
-     * Offers to carry the held clipping into the notebook last open beside this Bible (reading,
-     * then sending a passage to the notes in progress); [act] opens it with the clipping still held.
-     */
-    fun offerSend(act: () -> Unit) {
-        sendPill?.let { removeView(it) }
-        sendPill = Ui.pill(context, "Lay it in the notebook ›") { act() }.apply { contentDescription = "Lay it in the notebook" }
-        addView(sendPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
     }
 
     /** What tapping does with it (the Bible and margin, or a notebook page). */

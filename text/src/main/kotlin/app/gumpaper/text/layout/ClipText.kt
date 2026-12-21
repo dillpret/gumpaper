@@ -14,13 +14,28 @@ object ClipText {
     /**
      * The source binding narrowed to a clipping [widthMm] wide: same type and verse formatting,
      * no page margins, no drop numerals (a chapter starting inside a clipping gets its inline
-     * number), no footnote or cross-reference letters (clean scripture, CLIP-03).
+     * number), no footnote or cross-reference letters (clean scripture, CLIP-03). A Bible that
+     * hangs its verse numbers in the margin keeps room for them inside the scrap (owner
+     * 2026-12-21: the scissors cut them off).
      */
-    fun binding(source: BibleBinding, widthMm: Double) = source.copy(
-        columnWidthMm = (widthMm - 2 * PAD_MM).coerceAtLeast(20.0), marginLeftMm = PAD_MM, marginRightMm = PAD_MM,
-        topMm = PAD_MM, bottomMm = PAD_MM, dropChapterNumeral = false, chapterPages = false,
-        footnoteMarkers = false, xrefLetters = false, chapterGapMm = source.bodySizeMm * 0.8,
-    )
+    fun binding(source: BibleBinding, widthMm: Double): BibleBinding {
+        val left = PAD_MM + numberRoomMm(source)
+        return source.copy(
+            columnWidthMm = (widthMm - left - PAD_MM).coerceAtLeast(20.0), marginLeftMm = left, marginRightMm = PAD_MM,
+            topMm = PAD_MM, bottomMm = PAD_MM, dropChapterNumeral = false, chapterPages = false,
+            footnoteMarkers = false, xrefLetters = false, chapterGapMm = source.bodySizeMm * 0.8,
+        )
+    }
+
+    /**
+     * Room for verse numbers hung in the margin: the typesetter sets them 1.6 mm left of the text
+     * at 0.7 of the body size; three digits of an old-style face fit in about 0.6 em each.
+     */
+    fun numberRoomMm(source: BibleBinding): Double =
+        if (source.verseNumbers != BibleBinding.VerseNumbers.MARGIN) 0.0 else MARGIN_NUMBER_GAP_MM + 3 * 0.6 * source.bodySizeMm * 0.7
+
+    /** How far left of the text the typesetter hangs margin verse numbers. */
+    const val MARGIN_NUMBER_GAP_MM = 1.6
 
     /**
      * The chapters of [fromChapter]:[fromVerse] to [toChapter]:[toVerse], cut to those verses.

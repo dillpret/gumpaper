@@ -5,7 +5,6 @@ import app.gumpaper.app.export.Sheet
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.export.ExportPlan
 import app.gumpaper.ink.PageDrawing
-import app.gumpaper.ink.TileContent
 
 /**
  * A notebook's pages as export sheets (EXPORT-01): each drawn by [PageDrawing] with the
@@ -20,13 +19,12 @@ object NotebookSheets {
         val b = mode.binding
         val w = b.widthMm ?: return emptyList(); val h = b.heightMm ?: return emptyList()
         val stored = mode.stored
-        val art = NotebookArt(b)
         return range.filter { it in 1..stored.size }.map { n ->
             val s = stored[n - 1]
             Sheet(w, h, "page $n") { canvas, renderer, k ->
                 val region = MmRect(0.0, 0.0, w, h)
-                val ink = mode.doc.inkIn(s.id, region, withPreview = false).map { it.portion to mode.view.style(it.style) }
-                PageDrawing.draw(canvas, renderer, region, k, TileContent(art, ink, s.outline))
+                // The page as its tiles show it, heading areas and titles included.
+                PageDrawing.draw(canvas, renderer, region, k, mode.view.pageContent(s.id, region, preview = false, skip = null, outline = s.outline))
                 drawClips(mode, s.id, canvas, renderer, k, region)
                 if (b.pageNumbers) {
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -46,12 +44,10 @@ object NotebookSheets {
         val s = mode.pages.all.firstOrNull() ?: return emptyList()
         val b = mode.binding
         val inkBounds = mode.doc.inkIn(s.id, EVERYWHERE, withPreview = false).fold(MmRect.EMPTY) { acc, i -> acc.union(i.portion.bounds) }
-        val art = NotebookArt(b)
         val rects = ExportPlan.canvasSheets(inkBounds, b.widthMm, b.heightMm)
         return rects.mapIndexed { i, r ->
             Sheet(r.width, r.height, if (rects.size == 1) "canvas" else "part ${i + 1}") { canvas, renderer, k ->
-                val ink = mode.doc.inkIn(s.id, r, withPreview = false).map { it.portion to mode.view.style(it.style) }
-                PageDrawing.draw(canvas, renderer, r, k, TileContent(art, ink, s.outline))
+                PageDrawing.draw(canvas, renderer, r, k, mode.view.pageContent(s.id, r, preview = false, skip = null, outline = s.outline))
                 drawClips(mode, s.id, canvas, renderer, k, r)
             }
         }

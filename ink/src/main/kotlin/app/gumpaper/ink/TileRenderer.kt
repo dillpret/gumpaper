@@ -29,6 +29,11 @@ class TileContent(
     val ink: List<Pair<InkPortion, BrushStyle>>,
     /** The surface's shape when it is not a plain rectangle: everything is clipped to it (ENG-15). */
     val outline: app.gumpaper.core.model.Outline? = null,
+    /**
+     * Drawn whole on top of this content (its own paper, tints, print and ink): things lying on
+     * the surface that cover what is under them, such as a notebook's heading areas.
+     */
+    val above: TileContent? = null,
 )
 
 /**
@@ -58,6 +63,8 @@ class TileRenderer(
         const val POLYLINE_BELOW_PX_PER_MM = 1.5
         /** Below this each stroke is a short bar. */
         const val BAR_BELOW_PX_PER_MM = 0.3
+        /** Largest ink picture drawn for a PDF page (an A4 page at 300 dpi is about 8.7 million). */
+        const val MAX_PICTURE_PX = 24_000_000.0
     }
 
     /**
@@ -69,35 +76,79 @@ class TileRenderer(
         val shaped = content.outline?.takeIf { !it.isRectangle }
         if (shaped != null) { canvas.save(); canvas.clipPath(shaped.toPath()) }
         drawLayers(canvas, local, pxPerMm, content)
+        content.above?.let { drawLayers(canvas, local, pxPerMm, it) }
         if (shaped != null) canvas.restore()
     }
 
     private fun drawLayers(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
         content.art?.drawPaper(canvas, local, pxPerMm)
 
-        val highlighters = content.ink.filter { it.second.tool == ToolType.HIGHLIGHTER }
+        val tints = content.ink.filter { it.second.isTint }
+        if (tints.isNotEmpty()) {
+            // Tints build up in layers, which a PDF canvas would flatten at 72 dpi: there they are
+            // drawn into a sharp picture first (owner 2026-12-21: PDF ink was pixelated).
+            if (vectorInk) rasterized(canvas, local, pxPerMm, tints) { c -> drawTints(c, tints, pxPerMm, vector = false) }
+            else drawTints(canvas, tints, pxPerMm, vector = false)
+        }
+
+        content.art?.drawPrinted(canvas, local, pxPerMm)
+
+        val inks = content.ink.filter { !it.second.isTint }
+        if (inks.isEmpty()) return
+        // In a PDF, plain pens stay vector outlines; pencil grain and textured edges need layers
+        // and masks, so that ink is drawn into a 300 dpi picture instead.
+        if (vectorInk && inks.any { (_, s) -> s.tool == ToolType.PENCIL || s.texturedEdges })
+            rasterized(canvas, local, pxPerMm, inks) { c -> for ((p, s) in inks) drawInk(c, p, s, pxPerMm, vector = false) }
+        else for ((p, s) in inks) drawInk(canvas, p, s, pxPerMm, vector = vectorInk)
+    }
+
+    private fun drawTints(canvas: Canvas, tints: List<Pair<InkPortion, BrushStyle>>, pxPerMm: Double, vector: Boolean) {
+        val highlighters = tints.filter { it.second.tool == ToolType.HIGHLIGHTER }
         if (highlighters.isNotEmpty()) {
             // One layer: a stroke never darkens itself (DISCARD), separate strokes combine (TOOL-04).
             canvas.saveLayer(null, layer.apply { alpha = 255 })
-            highlighters.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm) }
+            highlighters.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm, vector) }
             canvas.restore()
         }
 
         // Wax: every pass builds up inside the layer, and the layer is composited at the cap,
         // so however often it is layered it never goes past the cap (W2).
-        content.ink.filter { it.second.tool == ToolType.WAX }.groupBy { it.second.saturationCap }.forEach { (cap, wax) ->
+        tints.filter { it.second.tool == ToolType.WAX }.groupBy { it.second.saturationCap }.forEach { (cap, wax) ->
             canvas.saveLayer(null, layer.apply { alpha = (255 * cap).toInt() })
-            wax.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm) }
+            wax.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm, vector) }
             canvas.restore()
         }
         layer.alpha = 255
-
-        content.art?.drawPrinted(canvas, local, pxPerMm)
-
-        for ((p, s) in content.ink) if (!s.isTint) drawInk(canvas, p, s, pxPerMm)
     }
 
-    private fun drawInk(canvas: Canvas, p: InkPortion, s: BrushStyle, pxPerMm: Double) {
+    private val picturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    /**
+     * Draws [items] with [draw] into a bitmap at [pxPerMm] (capped at [MAX_PICTURE_PX] pixels)
+     * covering only where they lie within [local], then that bitmap onto [canvas] in millimetres.
+     * For PDF pages: a layer or blend mode on a PDF canvas is flattened at 72 dpi, a picture
+     * keeps every pixel it is given.
+     */
+    private fun rasterized(canvas: Canvas, local: MmRect, pxPerMm: Double, items: List<Pair<InkPortion, BrushStyle>>, draw: (Canvas) -> Unit) {
+        var area = MmRect.EMPTY
+        for ((p, s) in items) area = area.union(p.bounds.let { b -> val r = Brushes.reachMm(s) + 0.5; MmRect(b.minX - r, b.minY - r, b.maxX + r, b.maxY + r) })
+        val r = MmRect(max(area.minX, local.minX), max(area.minY, local.minY), kotlin.math.min(area.maxX, local.maxX), kotlin.math.min(area.maxY, local.maxY))
+        if (r.isEmpty || r.width <= 0.0 || r.height <= 0.0) return
+        var k = pxPerMm
+        val px = r.width * k * r.height * k
+        if (px > MAX_PICTURE_PX) k *= kotlin.math.sqrt(MAX_PICTURE_PX / px)
+        val w = kotlin.math.ceil(r.width * k).toInt().coerceAtLeast(1); val h = kotlin.math.ceil(r.height * k).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.scale((w / r.width).toFloat(), (h / r.height).toFloat())
+        c.translate(-r.minX.toFloat(), -r.minY.toFloat())
+        draw(c)
+        canvas.drawBitmap(bmp, null, android.graphics.RectF(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat()), picturePaint)
+        // Not recycled: a PDF page may read its pixels until the page is finished (as ClipFade's picture).
+    }
+
+
+    private fun drawInk(canvas: Canvas, p: InkPortion, s: BrushStyle, pxPerMm: Double, vector: Boolean) {
         val b = p.bounds
         if (pxPerMm < BAR_BELOW_PX_PER_MM) {
             if (b.width * pxPerMm < 0.6 && b.height * pxPerMm < 0.6) return
@@ -118,7 +169,7 @@ class TileRenderer(
             else -> {
                 val stroke = meshes.get(p.id) { Strokes.build(s, pts) }
                 val mesh = { st: androidx.ink.strokes.Stroke ->
-                    if (vectorInk) drawOutlines(canvas, st, ox, oy, s)
+                    if (vector) drawOutlines(canvas, st, ox, oy, s)
                     else {
                         matrix.reset(); matrix.setTranslate(ox, oy)
                         canvas.save(); canvas.concat(matrix)

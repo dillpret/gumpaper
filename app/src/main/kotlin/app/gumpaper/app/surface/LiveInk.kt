@@ -122,6 +122,22 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.restore()
     }
 
+    /**
+     * Draws only the wet ink of [surface] (no fresh ink), mapped by screen = (mm - [ox], [oy]) * [k]:
+     * a stroke that runs off its page onto the next shows there while still wet, as it will
+     * when dry (owner 2026-12-21: wet ink stopped at the page edge, then appeared on drying).
+     */
+    fun drawWet(canvas: Canvas, surface: Id, k: Float, ox: Double, oy: Double) {
+        val list = wets(surface)
+        if (list.isEmpty()) return
+        canvas.save()
+        canvas.scale(k, k)
+        canvas.translate(-ox.toFloat(), -oy.toFloat())
+        for (w in list) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas) }
+        for (w in list) if (!w.under && !w.isEmpty) w.draw(canvas)
+        canvas.restore()
+    }
+
     private fun wets(surface: Id): List<WetInk> {
         val w = wet
         val out = handing.filter { it.surface == surface }

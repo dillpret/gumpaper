@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-07, CLIP-08, CLIP-10, OBJECT-09, AC-08, AC-09
+// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-07, CLIP-08, CLIP-10, OBJECT-09, XREF-03, AC-08, AC-09
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -113,18 +113,25 @@ class ClippingTest {
             on(s) { a -> a.study!!.openNotebook(book) }
             waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
 
-            // CLIP-02: the picker opens over the page; books, then chapters, then verses.
+            // CLIP-02: the picker opens over the page; books, then chapters, then a range of
+            // verses chosen like days in a date range picker (owner 2026-12-21).
             on(s) { a -> a.study!!.openClipPicker() }
             waitFor("picker") { on(s) { a -> a.study!!.pickerView != null } }
             shot("30-clip-picker-books")
             clickText(s, "Psalms"); clickText(s, "2")
+            clickText(s, "1"); clickText(s, "2")
             shot("31-clip-picker-verses")
-            clickText(s, "1")
+            clickDesc(s, { it.study!!.pickerView }, "Place it")
             waitFor("held clipping") { on(s) { a -> a.study!!.pendingReference != null } }
-            // XREF-03: the range grows a verse at a time.
-            clickDesc(s, { it.study }, "End one verse later"); clickDesc(s, { it.study }, "End one verse later")
+            assertTrue(on(s) { a -> a.study!!.pendingReference!!.endsWith(" 2:1-2") })
+            // XREF-03: its verses change in the same picker, opened on its range.
+            clickDesc(s, { it.study }, "Change verses")
+            waitFor("range picker") { on(s) { a -> a.study!!.pickerView != null } }
+            clickText(s, "1"); clickText(s, "3")
+            shot("31b-clip-change-verses")
+            clickDesc(s, { it.study!!.pickerView }, "Done")
+            waitFor("range changed") { on(s) { a -> a.study!!.pendingReference?.endsWith(" 2:1-3") == true } }
             shot("32-clip-held")
-            assertTrue(on(s) { a -> a.study!!.pendingReference!!.contains("1") })
 
             // CLIP-01: a tap on the page lays it down, one undo step.
             val (w, h) = on(s) { a -> a.window.decorView.width.toFloat() to a.window.decorView.height.toFloat() }
@@ -149,26 +156,41 @@ class ClippingTest {
                 val p = c.placement.toView(c.widthMm / 2, c.heightMm / 2)
                 val (x, y) = v.pageScreen(v.indexOf(c.parent), p.x, p.y); floatArrayOf(x, y)
             }
+            fun current() = on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }
             val c0 = centre()
             press(s, c0[0], c0[1], 750, dx = 0f, dy = 120f)
             waitFor("moved") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single().yMm > clip.yMm + 5 } }
             shot("34-clip-moved")
 
-            // CLIP-05: held and let go without moving, its menu tapes it down.
+            // CLIP-04: held and let go without moving, its menu opens and its grip shows; the grip
+            // still works once the menu has gone (a touch outside the menu closes it first).
             val c1 = centre()
             press(s, c1[0], c1[1], 750)
             waitFor("clip menu") { on(s) { a -> a.study!!.clipMenuView != null } }
             shot("35-clip-menu")
-            clickDesc(s, { it.study!!.clipMenuView }, "Tape the clipping down, to write on it")
-            waitFor("taped") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single().taped } }
-            shot("36-clip-taped")
+            val grip = on(s) { a -> a.study!!.notebook!!.input.clipGestures.gripAt() }
+            assertNotNull("the grip shows", grip)
+            val wide = current().widthMm
+            press(s, grip!!.first, grip.second, 40, dx = -160f, dy = 0f)
+            waitFor("narrower") { current().widthMm < wide - 4 }
+            waitFor("rewrapped clipping drawn") { on(s) { a -> a.study!!.notebook!!.view.clipPainter!!.behind.not() } }
+            shot("35b-clip-narrowed")
 
-            // CLIP-07, OBJECT-01: the pen writes on a taped clipping; the ink is its own.
+            // CLIP-05, CLIP-07, OBJECT-01: the pen writes on a clipping like any slip of paper,
+            // without taping it first (owner 2026-12-21); the ink is its own.
             val c2 = centre()
             stroke(s, (0..30).map { i -> floatArrayOf(c2[0] - 120f + i * 8f, c2[1] + 10f * kotlin.math.sin(i / 3f)) })
             val id = clip.id
             waitFor("ink on the clipping") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
-            shot("37-clip-written")
+            shot("36-clip-written")
+
+            // Tape pins it in place.
+            val c3 = centre()
+            press(s, c3[0], c3[1], 750)
+            waitFor("clip menu again") { on(s) { a -> a.study!!.clipMenuView != null } }
+            clickDesc(s, { it.study!!.clipMenuView }, "Tape it down, so it stays put")
+            waitFor("taped") { current().taped }
+            shot("37-clip-taped")
 
             // CLIP-08: its backlink in the Bible leads to it, and Back returns to the Bible.
             on(s) { a -> a.study!!.back() }

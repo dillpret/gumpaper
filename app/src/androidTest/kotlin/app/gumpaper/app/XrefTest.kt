@@ -195,7 +195,7 @@ class XrefTest {
             press(s, c1[0], c1[1], 750)
             waitFor("clip menu") { on(s) { _ -> study.clipMenuView != null } }
             shot("xref-04-bible-clip-menu")
-            on(s) { _ -> find(study.clipMenuView) { it.contentDescription?.toString() == "Tape the clipping down, to write on it" }!!.performClick() }
+            on(s) { _ -> find(study.clipMenuView) { it.contentDescription?.toString() == "Tape it down, so it stays put" }!!.performClick() }
             waitFor("taped") { on(s) { _ -> page.clips.last().taped } }
             val c2 = centre()
             stroke(s, (0..30).map { i -> floatArrayOf(c2[0] - 40f + i * 5f, c2[1] + 8f * kotlin.math.sin(i / 3f)) })
