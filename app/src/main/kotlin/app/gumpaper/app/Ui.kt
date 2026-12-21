@@ -128,6 +128,8 @@ object Ui {
     fun iconTextPill(ctx: Context, icon: IconDrawable.Icon, label: String, onClick: () -> Unit): TextView = pill(ctx, label, onClick).apply {
         setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(icon, dp(ctx, 24f).toInt()), null, null, null)
         compoundDrawablePadding = dp(ctx, 8f).toInt()
+        // A short name never breaks over two lines inside its button.
+        maxLines = 1; isSingleLine = true
     }
 
     fun selected(v: TextView, on: Boolean) {

@@ -79,7 +79,12 @@ class WastebasketView(
         empty.visibility = if (tools.isEmpty() && books.isEmpty() && notes.isEmpty()) View.VISIBLE else View.GONE
         val bytes = desk?.wastebasketBytes() ?: 0L
         size.text = if (empty.visibility == View.VISIBLE) "" else "holds " + android.text.format.Formatter.formatShortFileSize(context, bytes.coerceAtLeast(1024))
-        val w = (resources.displayMetrics.widthPixels - gap * 10) / 4
+        // Each card fits "Put back" and "Throw away" side by side on one line (2026-12-21: the button
+        // wrapped on a notebook card), so the column count follows the screen width.
+        val avail = resources.displayMetrics.widthPixels - gap * 10
+        val cols = (avail / Ui.dp(context, 340f)).toInt().coerceIn(2, 4)
+        grid.columnCount = cols
+        val w = avail / cols
         val cards = books.map { (it.book.trashedAt ?: 0L) to bibleCard(it) } + tools.map { it.at to card(it) } + notes.map { it.at to noteCard(it) }
         for ((_, v) in cards.sortedByDescending { it.first }) grid.addView(v, GridLayout.LayoutParams().apply { width = w; setMargins(gap / 2, gap / 2, gap / 2, gap / 2) })
     }
