@@ -27,6 +27,7 @@ object NotebookSheets {
                 val region = MmRect(0.0, 0.0, w, h)
                 val ink = mode.doc.inkIn(s.id, region, withPreview = false).map { it.portion to mode.view.style(it.style) }
                 PageDrawing.draw(canvas, renderer, region, k, TileContent(art, ink, s.outline))
+                drawClips(mode, s.id, canvas, renderer, k, region)
                 if (b.pageNumbers) {
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         textAlign = Paint.Align.CENTER; color = NotebookArt.numberArgb(b); textSize = (NotebookArt.NUMBER_SIZE_MM * k).toFloat()
@@ -51,7 +52,31 @@ object NotebookSheets {
             Sheet(r.width, r.height, if (rects.size == 1) "canvas" else "part ${i + 1}") { canvas, renderer, k ->
                 val ink = mode.doc.inkIn(s.id, r, withPreview = false).map { it.portion to mode.view.style(it.style) }
                 PageDrawing.draw(canvas, renderer, r, k, TileContent(art, ink, s.outline))
+                drawClips(mode, s.id, canvas, renderer, k, r)
             }
+        }
+    }
+
+    /**
+     * The scripture clippings lying on [page] (CLIP-01), with their own ink and tape, turned and
+     * scaled as on screen; [region] is the page area at the canvas origin.
+     */
+    private fun drawClips(mode: NotebookMode, page: app.gumpaper.core.Id, canvas: android.graphics.Canvas, renderer: app.gumpaper.ink.TileRenderer, k: Double, region: MmRect) {
+        val clips = mode.doc.clipsInBook(mode.book.id)[page] ?: return
+        val art = mode.clipArt
+        for (c in clips) {
+            val l = art.layout(c) ?: continue
+            val ink = mode.doc.inkIn(c.id, EVERYWHERE, withPreview = false).map { it.portion to mode.view.style(it.style) }
+            val pad = (app.gumpaper.app.study.ClipFade.PAD_MM * k).toFloat()
+            canvas.save()
+            canvas.translate(((c.xMm - region.minX) * k).toFloat(), ((c.yMm - region.minY) * k).toFloat())
+            if (c.rotDeg != 0f) canvas.rotate(c.rotDeg)
+            if (c.scale != 1f) canvas.scale(c.scale, c.scale)
+            canvas.save(); canvas.translate(-pad, -pad)
+            art.drawScrap(canvas, l, c.sourceBook, k.toFloat(), mode.binding.paperArgb, ink, renderer)
+            canvas.restore()
+            if (c.taped) app.gumpaper.app.study.ClipPainter.drawTape(canvas, (l.widthMm * k).toFloat(), k.toFloat())
+            canvas.restore()
         }
     }
 }

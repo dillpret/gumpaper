@@ -21,6 +21,7 @@ object Schema {
         Migration(8, "Drawn labels") { db -> V8.forEach { db.exec(it) } },
         Migration(9, "Scripture clippings") { db -> V9.forEach { db.exec(it) } },
         Migration(10, "Notebook headings") { db -> V10.forEach { db.exec(it) } },
+        Migration(11, "Taped clippings") { db -> V11.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -185,5 +186,10 @@ object Schema {
             level INTEGER NOT NULL, x_mm REAL NOT NULL, y_mm REAL NOT NULL, trashed_at INTEGER)""",
         """CREATE INDEX heading_book ON heading(book_id)""",
         """CREATE INDEX heading_page ON heading(page_id)""",
+    )
+
+    private val V11 = listOf(
+        // CLIP-05: a taped clipping is fixed to its paper as a writing surface (WU-23).
+        """ALTER TABLE scripture_clip ADD COLUMN taped INTEGER NOT NULL DEFAULT 0""",
     )
 }

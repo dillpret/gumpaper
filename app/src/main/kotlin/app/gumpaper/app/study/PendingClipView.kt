@@ -49,6 +49,11 @@ class PendingClipView(context: Context) : LinearLayout(context) {
         addView(hint, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2 })
     }
 
+    /** What tapping does with it (the Bible and margin, or a notebook page). */
+    var hintText: CharSequence
+        get() = hint.text
+        set(v) { hint.text = v }
+
     private var bmp: Bitmap? = null
 
     fun show(reference: String, picture: Bitmap?) {

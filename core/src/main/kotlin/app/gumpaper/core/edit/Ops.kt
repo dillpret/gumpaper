@@ -72,6 +72,16 @@ sealed interface Op {
         override fun inverse() = AddClipping(clip)
     }
 
+    /**
+     * A placed clipping changes as a whole (WU-23): moved, turned or scaled (OBJECT-09), resized
+     * and so rewrapped (CLIP-04), taped or untaped (CLIP-05), moved to another page (CLIP-10), or
+     * taken off ([ScriptureClip.trashedAt] set: its ink is kept for undo). Same id, any field.
+     */
+    class SetClipping(val from: ScriptureClip, val to: ScriptureClip) : Op {
+        init { require(from.id == to.id) { "SetClipping changes one clipping" } }
+        override fun inverse() = SetClipping(to, from)
+    }
+
     // ---- The bag workshop (WU-11). Its history is the bag's own workspace. ----
 
     /** A tool is created or duplicated, at [place] (TOOL-01, BAG-15). */
@@ -209,6 +219,7 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.ReplacePortions -> { op.removed.forEach { add(it.surface) }; op.added.forEach { add(it.surface) } }
             is Op.AddClipping -> add(op.clip.parent)
             is Op.RemoveClipping -> add(op.clip.parent)
+            is Op.SetClipping -> { add(op.from.parent); add(op.to.parent); add(op.to.id) }
             is Op.AddSurface -> add(op.surface.id)
             is Op.RemoveSurface -> add(op.surface.id)
             is Op.SetSurfaceOrder -> add(op.surface)

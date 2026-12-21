@@ -57,14 +57,22 @@ class ClipArt(private val graph: AppGraph) {
         return BibleTypesetter(b, measurer, fontHashes = BundledFonts.identities(b.bodyFamily, b.headingFamily)).typeset(chs)
     }
 
-    /** The clipping as a scrap bitmap at [k] px/mm: [ClipFade.PAD_MM] of shadow room on every side. */
-    fun render(layout: FrozenLayout, book: Id, k0: Float, behindArgb: Int): Bitmap {
+    /**
+     * The clipping as a scrap bitmap at [k] px/mm: [ClipFade.PAD_MM] of shadow room on every side.
+     * [ink] is the clipping's own handwriting (CLIP-05, CLIP-07), drawn with [renderer] in the
+     * fixed tile order: tints beneath the print, pen and pencil on top (ADR 0017).
+     */
+    fun render(
+        layout: FrozenLayout, book: Id, k0: Float, behindArgb: Int,
+        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
+        renderer: app.gumpaper.ink.TileRenderer? = null,
+    ): Bitmap {
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = ClipFade.PAD_MM
         val k = minOf(k0, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
         val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        drawScrap(Canvas(bmp), layout, book, k, behindArgb)
+        drawScrap(Canvas(bmp), layout, book, k, behindArgb, ink, renderer)
         return bmp
     }
 
@@ -73,7 +81,11 @@ class ClipArt(private val graph: AppGraph) {
      * ([ClipFade.PAD_MM] of shadow room) at the origin: the screen's bitmaps and export
      * (EXPORT-01) draw it the same way.
      */
-    fun drawScrap(c: Canvas, layout: FrozenLayout, book: Id, k: Float, behindArgb: Int) {
+    fun drawScrap(
+        c: Canvas, layout: FrozenLayout, book: Id, k: Float, behindArgb: Int,
+        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
+        renderer: app.gumpaper.ink.TileRenderer? = null,
+    ) {
         val look = look(book).binding
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = ClipFade.PAD_MM
@@ -89,7 +101,13 @@ class ClipArt(private val graph: AppGraph) {
         // A scrap lifted off paper like its own catches a little more light, so it reads as a
         // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
         c.drawColor(if (app.gumpaper.text.layout.BibleBinding.dark(look.paperArgb)) 0x14FFFFFF else 0x0AFFFFFF)
-        art.drawPrinted(c, region, k.toDouble())
+        if (ink.isEmpty() || renderer == null) art.drawPrinted(c, region, k.toDouble())
+        else {
+            val (tints, inks) = ink.partition { it.second.isTint }
+            if (tints.isNotEmpty()) renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints))
+            art.drawPrinted(c, region, k.toDouble())
+            if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
+        }
         c.restore()
         ClipFade.drawEdge(c, f, k, look.paperArgb)
     }

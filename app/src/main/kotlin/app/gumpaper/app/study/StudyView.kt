@@ -407,8 +407,9 @@ class StudyView(
         }
         canvas.restore()
 
-        // Note labels, stuck to the paper.
+        // Note labels, stuck to the paper, and backlinks to clippings cut from it (CLIP-08).
         drawLabels(canvas)
+        drawBacklinks(canvas)
         drawRipple(canvas)
 
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
@@ -467,6 +468,8 @@ class StudyView(
     fun startRipple(x: Float, y: Float, ms: Long) = ripple.start(x, y, ms)
     fun stopRipple() = ripple.stop()
 
+    /** The paper is dark (LiveInk keeps the paper colour since #58). */
+
     private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperDark)) postInvalidateOnAnimation() }
 
     /** The lit verse's boxes in scroll mm (XREF-10), and how lit it is (0..1, animated by the slip). */
@@ -496,6 +499,77 @@ class StudyView(
         val k = pxPerMm
         return RectF(((lit.minOf { it.left } - ox) * k).toFloat(), ((lit.first().top - oy) * k).toFloat(),
             ((lit.maxOf { it.right } - ox) * k).toFloat(), ((lit.last().bottom - oy) * k).toFloat())
+    }
+
+    // ---- Scripture clipping backlinks (CLIP-08, LABEL-04) ----
+
+    /** A live clipping cut from this Bible: a small scrap beside its first verse that leads to it. */
+    class Backlink(val clip: Id, val yMm: Double, val argb: Int)
+
+    var backlinks: List<Backlink> = emptyList()
+        set(v) { field = v; linkFanFor = null; invalidate() }
+
+    private var linkFanFor: List<Backlink>? = null
+    private var linkFan: List<Double> = emptyList()
+    private fun linkSteps(): List<Double> {
+        if (linkFanFor !== backlinks) {
+            // Crowding fans out like note labels (CLIP-08).
+            linkFan = app.gumpaper.core.notes.LabelFan.offsets(backlinks.map { it.yMm }, LINK_H_MM, LINK_W_MM, null)
+            linkFanFor = backlinks
+        }
+        return linkFan
+    }
+
+    /**
+     * On the text's other side from the note labels (never a margin section, LABEL-04): the
+     * line-start edge of the column, so the two kinds never mix.
+     */
+    private fun linkBox(l: Backlink, index: Int): MmRect {
+        val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
+        val step = linkSteps().getOrElse(index) { 0.0 }
+        val x0 = if (leftHanded) min(layout.widthMm - 1.0, ox + width / pxPerMm - 1.0) - LINK_W_MM - step
+            else kotlin.math.max(1.0, ox + 1.0) + step
+        return MmRect(x0, l.yMm, x0 + LINK_W_MM, l.yMm + LINK_H_MM)
+    }
+
+    private val linkPaper = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val linkPrint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val linkPath = android.graphics.Path()
+
+    /** Each backlink is a tiny scissor-cut scrap of print (a pinked foot), tinted with where it went. */
+    private fun drawBacklinks(canvas: Canvas) {
+        val k = pxPerMm
+        val top = oy - LINK_H_MM; val bottom = oy + height / k
+        backlinks.forEachIndexed { i, l ->
+            if (l.yMm < top || l.yMm > bottom) return@forEachIndexed
+            val b = linkBox(l, i)
+            val x0 = ((b.minX - ox) * k).toFloat(); val x1 = ((b.maxX - ox) * k).toFloat()
+            val y0 = ((b.minY - oy) * k).toFloat(); val y1 = ((b.maxY - oy) * k).toFloat()
+            linkPath.reset()
+            linkPath.moveTo(x0, y0); linkPath.lineTo(x1, y0); linkPath.lineTo(x1, y1)
+            val teeth = 5; val tw = (x1 - x0) / teeth; val td = (y1 - y0) * 0.16f
+            for (t in 1..teeth) { linkPath.lineTo(x1 - tw * (t - 0.5f), y1 - td); linkPath.lineTo(x1 - tw * t, y1) }
+            linkPath.close()
+            canvas.save(); canvas.translate(0.6f, 1.2f)
+            linkPaper.color = 0x30000000; canvas.drawPath(linkPath, linkPaper)
+            canvas.restore()
+            linkPaper.color = l.argb or 0xFF000000.toInt(); canvas.drawPath(linkPath, linkPaper)
+            // Two lines of "print" on the scrap, in a contrasting ink.
+            val dark = app.gumpaper.text.layout.BibleBinding.dark(l.argb)
+            linkPrint.color = if (dark) 0xCCFFFFFF.toInt() else 0x99000000.toInt()
+            linkPrint.strokeWidth = ((y1 - y0) * 0.11f).coerceAtLeast(1f)
+            val px0 = x0 + (x1 - x0) * 0.2f; val px1 = x1 - (x1 - x0) * 0.2f
+            canvas.drawLine(px0, y0 + (y1 - y0) * 0.32f, px1, y0 + (y1 - y0) * 0.32f, linkPrint)
+            canvas.drawLine(px0, y0 + (y1 - y0) * 0.56f, px1 - (px1 - px0) * 0.3f, y0 + (y1 - y0) * 0.56f, linkPrint)
+        }
+    }
+
+    /** The clipping whose backlink is under screen point ([sx], [sy]), or null. */
+    fun backlinkAt(sx: Float, sy: Float): Id? {
+        if (backlinks.isEmpty()) return null
+        val (x, y) = toSurface(sx, sy)
+        val slop = 2.0
+        return backlinks.indices.reversed().firstOrNull { i -> val b = linkBox(backlinks[i], i); x >= b.minX - slop && x <= b.maxX + slop && y >= b.minY - slop && y <= b.maxY + slop }?.let { backlinks[it].clip }
     }
 
     // ---- Note labels (LABEL-01, LABEL-05) ----
@@ -649,6 +723,8 @@ class StudyView(
     private companion object {
         const val FLAG_W_MM = 7.0
         const val FLAG_H_MM = 3.2
+        const val LINK_W_MM = 5.0
+        const val LINK_H_MM = 4.2
         /** Paper left showing between the divider and the text when a left-handed page opens. */
         const val START_GAP_MM = 4.0
     }

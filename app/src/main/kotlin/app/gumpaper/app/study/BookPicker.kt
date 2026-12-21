@@ -25,9 +25,19 @@ class BookPicker(
     private val current: Int,
     private val onPick: (book: Int, chapter: Int) -> Unit,
     private val onClose: () -> Unit,
+    /**
+     * CLIP-02: when set, a chapter opens its verses, and a verse is picked instead of the chapter.
+     * Returns the chapter's verse numbers.
+     */
+    private val verses: ((book: Int, chapter: Int) -> List<Int>)? = null,
+    private val onPickVerse: ((book: Int, chapter: Int, verse: Int) -> Unit)? = null,
+    /** Shown above the grid (the clipping picker's Bible chooser), or null. */
+    header: android.view.View? = null,
+    titleText: String = "Books",
     /** Shares chapters of the book on screen as PDF or PNG (EXPORT-04). */
     private val onShare: (() -> Unit)? = null,
 ) : FrameLayout(context) {
+    private val booksTitle = titleText
     private val card = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val pad = Ui.dp(context, 18f).toInt()
@@ -59,6 +69,7 @@ class BookPicker(
         if (share != null) head.addView(share, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         else head.addView(android.view.View(context), LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), 1))
         card.addView(head)
+        header?.let { card.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(context, 6f).toInt() }) }
         card.addView(Scroll().apply { addView(grid) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val m = Ui.dp(context, 32f).toInt()
         // Hangs from just under the reference pill, as wide as it needs, never a full-screen sheet.
@@ -94,7 +105,7 @@ class BookPicker(
     }
 
     private fun showBooks() {
-        title.text = "Books"
+        title.text = booksTitle
         back.visibility = INVISIBLE
         val cols = if (resources.configuration.screenWidthDp > 900) 6 else 4
         val (old, new) = BookGroups.testaments(books.indices.toList()) { codes.getOrElse(it) { "" } }
@@ -134,11 +145,23 @@ class BookPicker(
 
     private fun showChapters(book: Int) {
         val list = chapters(book)
-        if (list.size <= 1) { onPick(book, list.firstOrNull() ?: 1); return }
+        if (list.size <= 1 && verses == null) { onPick(book, list.firstOrNull() ?: 1); return }
+        if (list.size <= 1) { showVerses(book, list.firstOrNull() ?: 1); return }
         title.text = books[book]
+        back.text = "All books"; back.setOnClickListener { showBooks() }
         back.visibility = VISIBLE
         val cols = if (resources.configuration.screenWidthDp > 900) 10 else 6
-        fill(cols, list.map { n -> cell(n.toString(), false) { onPick(book, n) } })
+        fill(cols, list.map { n -> cell(n.toString(), false) { if (verses != null) showVerses(book, n) else onPick(book, n) } })
+    }
+
+    /** CLIP-02: the chapter's verses; a tap picks where the clipping starts. */
+    private fun showVerses(book: Int, chapter: Int) {
+        val list = verses?.invoke(book, chapter).orEmpty()
+        title.text = "${books[book]} $chapter"
+        back.text = "Chapters"; back.setOnClickListener { if (chapters(book).size > 1) showChapters(book) else showBooks() }
+        back.visibility = VISIBLE
+        val cols = if (resources.configuration.screenWidthDp > 900) 12 else 8
+        fill(cols, list.map { n -> cell(n.toString(), false) { onPickVerse?.invoke(book, chapter, n) } })
     }
 }
 

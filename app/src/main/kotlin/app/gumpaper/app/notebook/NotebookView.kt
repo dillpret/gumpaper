@@ -165,8 +165,130 @@ class NotebookView(
             val h = headingById[s]
             if (h != null) { tiles.invalidate(h.page, r.offset(h.xMm, h.yMm)); painter.dropSnap(h.page) }
             else { tiles.invalidate(s, r); painter.dropSnap(s) }
+            if (s in clipIds) clipPainter?.inkChanged(s)
             invalidate()
         }
+    }
+
+    // ---- Scripture clippings lying on the pages (WU-23) ----
+
+    /** Draws the clippings; set by the notebook mode. */
+    var clipPainter: app.gumpaper.app.study.ClipPainter? = null
+    /** Live clippings by the page they lie on, oldest first (later ones on top). */
+    var clips: Map<Id, List<app.gumpaper.core.model.ScriptureClip>> = emptyMap()
+        set(v) {
+            field = v
+            clipIds = v.values.flatMapTo(HashSet()) { l -> l.map { it.id } }
+            clipPainter?.keepOnly(clipIds); invalidate()
+        }
+    @Volatile private var clipIds: Set<Id> = emptySet()
+    /** A clipping being held (drawn lifted at its moving place instead of its stored one), or null. */
+    var heldClip: app.gumpaper.core.model.ScriptureClip? = null
+        set(v) { field = v; invalidate() }
+    /** The clipping whose grip shows (its menu is open), or null. */
+    var selected: Id? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+    /** A clipping to glow briefly (arriving from its backlink, CLIP-08), and since when. */
+    private var glowing: Id? = null
+    private var glowSince = 0L
+    fun glow(id: Id) { glowing = id; glowSince = android.os.SystemClock.uptimeMillis(); invalidate() }
+
+    /** The page index a page id is at, or -1. */
+    fun indexOf(page: Id): Int = pages.indexOfFirst { it.id == page }
+
+    /** Page [i]'s millimetres to screen pixels. */
+    fun pageScreen(i: Int, xMm: Double, yMm: Double): Pair<Float, Float> =
+        ((pageX + xMm - ox) * pxPerMm).toFloat() to ((pageY(i) + yMm - oy) * pxPerMm).toFloat()
+
+    /** The topmost clipping under screen point ([sx], [sy]) and its page index, or null. */
+    fun clipAt(sx: Float, sy: Float, slopPx: Float = 0f): Pair<Int, app.gumpaper.core.model.ScriptureClip>? {
+        val at = pageAt(sx, sy) ?: nearestPage(sx, sy) ?: return null
+        val i = at.first
+        val list = pages.getOrNull(i)?.let { clips[it.id] }.orEmpty()
+        val slop = slopPx / pxPerMm
+        for (c in list.asReversed()) {
+            val p = c.placement.toLocal(at.second, at.third)
+            if (p.x >= -slop && p.x <= c.widthMm + slop && p.y >= -slop && p.y <= c.heightMm + slop) return i to c
+        }
+        return null
+    }
+
+    /** The page under or nearest to screen point ([sx], [sy]) in page millimetres (in the gap between sheets: the closer one). */
+    fun nearestPage(sx: Float, sy: Float): Triple<Int, Double, Double>? {
+        if (pages.isEmpty() || pxPerMm <= 0f) return null
+        val x = ox + sx / pxPerMm; val y = oy + sy / pxPerMm
+        val i = pageIndexAt(y)
+        return Triple(i, x - pageX, y - pageY(i))
+    }
+
+    /** Where the grip of the selected clipping is on screen (its right edge, half way down), or null. */
+    fun gripAt(): Pair<Float, Float>? {
+        val id = selected ?: return null
+        for ((page, list) in clips) {
+            val c = list.firstOrNull { it.id == id } ?: continue
+            val i = indexOf(page).takeIf { it >= 0 } ?: return null
+            val p = c.placement.toView(c.widthMm, c.heightMm / 2)
+            return pageScreen(i, p.x, p.y)
+        }
+        return null
+    }
+
+    private val ripple = app.gumpaper.app.study.PressRipple(this)
+    fun startRipple(x: Float, y: Float, ms: Long) = ripple.start(x, y, ms)
+    fun stopRipple() = ripple.stop()
+
+    private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    private fun drawClips(canvas: Canvas, i: Int, page: Surface, k: Float) {
+        val cp = clipPainter ?: return
+        val list = clips[page.id] ?: return
+        val h = heldClip
+        for (c in list) {
+            if (h != null && c.id == h.id) continue
+            val (x, y) = pageScreen(i, c.xMm, c.yMm)
+            cp.draw(canvas, c, x, y, k, binding.paperArgb)
+            // The clipping's own fresh ink, until its bitmap shows it (CLIP-07).
+            canvas.save(); canvas.translate(x, y); canvas.rotate(c.rotDeg); canvas.scale(c.scale, c.scale)
+            live.draw(canvas, c.id, k, 0.0, 0.0, listOf(app.gumpaper.core.MmRect(0.0, 0.0, c.widthMm, c.heightMm) to cp.epochOf(c.id)))
+            if (c.id == glowing) {
+                val t = (android.os.SystemClock.uptimeMillis() - glowSince) / GLOW_MS.toFloat()
+                if (t < 1f) {
+                    // A soft warm lamplight around the scrap that fades, like the lit verse (XREF-10).
+                    glowPaint.strokeWidth = 2.4f * k
+                    glowPaint.maskFilter = android.graphics.BlurMaskFilter(2f * k, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                    val e = 1f - t * t
+                    glowPaint.color = ((e * (if (binding.night) 0x70 else 0x90)).toInt() shl 24) or 0xFFC861
+                    canvas.drawRect(-1.2f * k, -1.2f * k, (c.widthMm + 1.2).toFloat() * k, (c.heightMm + 1.2).toFloat() * k, glowPaint)
+                    postInvalidateOnAnimation()
+                } else glowing = null
+            }
+            canvas.restore()
+            if (c.id == selected) drawGrip(canvas, i, c, k)
+        }
+    }
+
+    /** A small folded tab at the clipping's right edge: drag it to resize (CLIP-04). */
+    private fun drawGrip(canvas: Canvas, i: Int, c: app.gumpaper.core.model.ScriptureClip, k: Float) {
+        val p = c.placement.toView(c.widthMm, c.heightMm / 2)
+        val (x, y) = pageScreen(i, p.x, p.y)
+        val r = Ui.dp(context, 14f)
+        gripPaint.color = 0x33000000; canvas.drawCircle(x + 1f, y + 2f, r, gripPaint)
+        gripPaint.color = Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, gripPaint)
+        gripPaint.color = Ui.INK
+        val a = r * 0.45f
+        canvas.drawRect(x - a, y - 1.2f, x + a, y + 1.2f, gripPaint)
+        canvas.drawRect(x - a, y - a * 0.6f, x - a + 2.4f, y + a * 0.6f, gripPaint)
+        canvas.drawRect(x + a - 2.4f, y - a * 0.6f, x + a, y + a * 0.6f, gripPaint)
+    }
+
+    /** The held clipping, raised above everything at its moving place. */
+    private fun drawHeld(canvas: Canvas, k: Float) {
+        val h = heldClip ?: return
+        val cp = clipPainter ?: return
+        val i = indexOf(h.parent).takeIf { it >= 0 } ?: return
+        val (x, y) = pageScreen(i, h.xMm, h.yMm)
+        cp.draw(canvas, h, x, y, k, binding.paperArgb, lifted = true)
     }
 
     init {
@@ -322,10 +444,16 @@ class NotebookView(
     private var glide: android.animation.ValueAnimator? = null
 
     /** Glides (UX-05) so page [i]'s top sits just under the chrome; instant with reduced motion. */
-    fun showPage(i: Int, animate: Boolean = true) {
-        if (!paged || i !in pages.indices) return
+    fun showPage(i: Int, animate: Boolean = true, atMm: Pair<Double, Double>? = null) {
+        if (i !in pages.indices || (!paged && atMm == null)) return
         stopFling()
-        val target = pageY(i) - chromeTopPx / pxPerMm - 4.0
+        // [atMm]: a point on the page (a clipping reached by its backlink) shown a third of the way down.
+        if (atMm != null && pxPerMm > 0f) {
+            val w = width / pxPerMm.toDouble()
+            if (!paged || (binding.widthMm ?: 0.0) + 2 * SIDE_MM > w) ox = pageX + atMm.first - w / 2
+        }
+        val target = if (atMm != null) pageY(i) + atMm.second - (chromeTopPx + (height - chromeTopPx) / 3f) / pxPerMm
+            else pageY(i) - chromeTopPx / pxPerMm - 4.0
         if (!animate || !android.animation.ValueAnimator.areAnimatorsEnabled()) { oy = target; clamp(); invalidate(); onCameraChanged?.invoke(); return }
         val from = oy
         glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -398,6 +526,7 @@ class NotebookView(
         val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
         val view = MmRect(ox, oy, ox + width / k, oy + height / k)
         painter.beginFrame()
+        clipPainter?.beginFrame()
         var missing = 0; var blank = 0
         paperPaint.color = binding.paperArgb or 0xFF000000.toInt()
         numberPaint.color = NotebookArt.numberArgb(binding)
@@ -429,7 +558,9 @@ class NotebookView(
             val px = if (paged) r.minX else 0.0; val py = if (paged) r.minY else 0.0
             painter.draw(canvas, s.id, bounds, local, level, k, ox - px, oy - py, dirY, frame)
             missing += frame.missing; blank += frame.blank
-            live.draw(canvas, s.id, k, ox - px, oy - py, frame.covered)
+            val covered = ArrayList(frame.covered)
+            drawClips(canvas, i, s, k)
+            live.draw(canvas, s.id, k, ox - px, oy - py, covered)
             drawFloating(canvas, i, k, px, py)
             canvas.restore()
             if (paged && binding.pageNumbers) {
@@ -437,9 +568,11 @@ class NotebookView(
                 canvas.drawText((i + 1).toString(), ((r.minX + pageW / 2 - ox) * k).toFloat(), ((r.maxY - NotebookArt.NUMBER_FOOT_MM - oy) * k).toFloat(), numberPaint)
             }
         }
+        drawHeld(canvas, k)
+        if (ripple.draw(canvas, binding.night)) postInvalidateOnAnimation()
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
         stats.frame((System.nanoTime() - t0) / 1e6, missing, blank)
-        if (missing > 0 || tiles.busy > 0 || painter.animating) postInvalidateOnAnimation()
+        if (missing > 0 || tiles.busy > 0 || painter.animating || clipPainter?.behind == true) postInvalidateOnAnimation()
         onFrame?.invoke()
     }
 
@@ -479,7 +612,7 @@ class NotebookView(
 
     fun release() {
         doc.removeListener(docListener)
-        glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release()
+        glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release(); clipPainter?.release()
     }
 
     /** Draws nothing: a heading floating over the page shows the page's own paper. */
@@ -496,5 +629,6 @@ class NotebookView(
         const val GAP_MM = 8.0
         const val SIDE_MM = 6.0
         private const val INF = 1e7
+        const val GLOW_MS = 1600L
     }
 }

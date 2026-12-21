@@ -71,6 +71,8 @@ class Store(val db: Db) {
         db.exec("DELETE FROM annotation WHERE book_id = ?", b)
         db.exec("DELETE FROM heading WHERE book_id = ?", b)
         db.exec("DELETE FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
+        // Clippings lying in the book go with it (their backlinks with them, CLIP-09).
+        db.exec("DELETE FROM scripture_clip WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
         db.exec("DELETE FROM label WHERE owner_id = ?", b)
@@ -283,10 +285,24 @@ class Store(val db: Db) {
     fun insertClip(c: ScriptureClip) = db.transaction {
         insertSurface(c.surface)
         db.exec(
-            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at, taped)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             c.id.toBytes(), c.parent.toBytes(), c.sourceBook.toBytes(), c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse,
-            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt,
+            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0,
+        )
+    }
+
+    /** A clipping moved, resized, taped, moved to another page or taken off (WU-23): its row and its surface's place and size. */
+    fun updateClip(c: ScriptureClip) = db.transaction {
+        db.exec(
+            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ? WHERE id = ?",
+            c.parent.toBytes(), c.surface.size?.width, c.surface.size?.height, c.surface.modifiedAt, c.id.toBytes(),
+        )
+        db.exec(
+            """UPDATE scripture_clip SET parent_id = ?, x_mm = ?, y_mm = ?, rot_deg = ?, scale = ?, trashed_at = ?, taped = ?,
+               from_chapter = ?, from_verse = ?, to_chapter = ?, to_verse = ? WHERE surface_id = ?""",
+            c.parent.toBytes(), c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0,
+            c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, c.id.toBytes(),
         )
     }
 
@@ -297,7 +313,7 @@ class Store(val db: Db) {
     }
 
     private val clipColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
-                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at
+                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at, c.taped
            FROM scripture_clip c JOIN surface s ON s.id = c.surface_id"""
 
     /** Clippings lying on [parent], oldest first (later ones lie on top). */
@@ -308,11 +324,21 @@ class Store(val db: Db) {
     fun clipsInMargin(scroll: Id): List<ScriptureClip> = db.query(
         "$clipColumns WHERE c.parent_id IN (SELECT section_id FROM annotation WHERE scroll_id = ?) ORDER BY s.created_at, s.id", scroll.toBytes(), read = ::clipRow)
 
+    /** Every clipping cut from Bible [source], in any book, for its backlink labels (CLIP-08), oldest first. */
+    fun clipsFrom(source: Id): List<ScriptureClip> =
+        db.query("$clipColumns WHERE c.source_book_id = ? ORDER BY s.created_at, s.id", source.toBytes(), read = ::clipRow)
+
+    /** Every clipping lying in book [book] (a notebook's pages), oldest first, in one read. */
+    fun clipsInBook(book: Id): List<ScriptureClip> =
+        db.query("$clipColumns WHERE s.book_id = ? ORDER BY s.created_at, s.id", book.toBytes(), read = ::clipRow)
+
+    fun clipById(id: Id): ScriptureClip? = db.query("$clipColumns WHERE c.surface_id = ?", id.toBytes(), read = ::clipRow).firstOrNull()
+
     private fun clipRow(it: Row): ScriptureClip {
         val surface = surfaceRow(it)
         return ScriptureClip(
             surface, Id.fromBytes(it.bytes(12)), it.string(13), it.long(14).toInt(), it.long(15).toInt(), it.long(16).toInt(), it.long(17).toInt(),
-            it.double(18), it.double(19), it.double(20).toFloat(), it.double(21).toFloat(), it.longOrNull(22),
+            it.double(18), it.double(19), it.double(20).toFloat(), it.double(21).toFloat(), it.longOrNull(22), it.long(23) != 0L,
         )
     }
     // Notebook headings (NOTE-06 to NOTE-09): a surface plus its level and place on its page.

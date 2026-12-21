@@ -48,6 +48,8 @@ class StudyInput(
     var marginLeft = Float.MAX_VALUE
     /** A finger tap on a note label in the Bible (MARGIN-12). */
     var onLabelTap: ((Id) -> Unit)? = null
+    /** CLIP-08: a backlink tapped: go to its clipping. */
+    var onBacklinkTap: ((Id) -> Unit)? = null
 
     /**
      * A finger held still on the Bible (owner, 2026-12-19): given the view point, shows what a
@@ -278,6 +280,10 @@ class StudyInput(
                     mode = Mode.NONE; velocity?.recycle(); velocity = null; return true
                 }
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved) {
+                    view.backlinkAt(e.x, e.y)?.let { clip ->
+                        onBacklinkTap?.invoke(clip)
+                        mode = Mode.NONE; velocity?.recycle(); velocity = null; return true
+                    }
                     if (view.onLabel(e.x, e.y)) {
                         view.tapLabel(e.x, e.y)?.let { note -> onLabelTap?.invoke(note) }
                         mode = Mode.NONE; velocity?.recycle(); velocity = null; return true
