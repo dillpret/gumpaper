@@ -1227,6 +1227,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             maxVerses = MAX_CLIP_VERSES, initial = start,
             header = header, titleText = if (initial != null) "Change the verses" else "Choose a passage to place",
             takeText = if (onRange != null) "Done" else "Place it")
+        // Above a held passage (its own card hangs at 30 dp), so changing its verses is never hidden.
+        p.elevation = Ui.dp(context, 34f)
         picker = p
         addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
