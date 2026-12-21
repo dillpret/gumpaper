@@ -65,6 +65,11 @@ class NotebookArt(private val b: NotebookBinding) : SurfaceArt {
         /** Where the optional margin line runs, from the page's left edge. */
         const val MARGIN_LINE_MM = 22.0
 
+        /** Page numbers at the foot of each paged sheet (CREATE-08): this tall, this far above the bottom edge. */
+        const val NUMBER_SIZE_MM = 3.0
+        const val NUMBER_FOOT_MM = 5.0
+        fun numberArgb(b: NotebookBinding): Int = (if (b.night) 0x99FFFFFF else 0x88000000).toInt()
+
         /** How many ruling steps fit [mm] (for previews). */
         fun steps(mm: Double, spacing: Double) = ceil(mm / spacing).toInt()
     }

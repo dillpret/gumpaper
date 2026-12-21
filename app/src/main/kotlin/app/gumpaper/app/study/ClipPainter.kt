@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  * the view's zoom and kept, a few re-rendered per frame after a zoom, the stale one shown
  * stretched meanwhile, so a zoom or a scroll never stalls a frame (as margin clippings do).
  */
-class ClipPainter(private val view: View, private val art: ClipArt) {
+class ClipPainter(private val view: View, val art: ClipArt) {
     private class Cached(val bmp: Bitmap, val zoom: Float)
     private val bitmaps = HashMap<Id, Cached>()
     private val layouts = ConcurrentHashMap<Id, FrozenLayout>()

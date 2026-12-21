@@ -36,6 +36,8 @@ class ContentsPage(
     private val onPick: (Heading) -> Unit,
     private val onPages: (() -> Unit)?,
     private val onClose: () -> Unit,
+    /** Shares pages or the canvas as PDF or PNG (EXPORT-01). */
+    private val onShare: (() -> Unit)? = null,
 ) : FrameLayout(context) {
     private val gap = Ui.dp(context, 12f).toInt()
     private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -62,6 +64,7 @@ class ContentsPage(
         head.addView(TextView(context).apply {
             typeface = Ui.font(context); textSize = 22f; setTextColor(ink); text = "Contents"
         }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (onShare != null) head.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { onShare.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         if (onPages != null) head.addView(Ui.pill(context, "All pages") { onPages.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         head.addView(Ui.pill(context, "Close") { onClose() })
         sheet.addView(head)

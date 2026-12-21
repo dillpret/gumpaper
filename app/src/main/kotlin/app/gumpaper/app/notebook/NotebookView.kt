@@ -400,8 +400,8 @@ class NotebookView(
         painter.beginFrame()
         var missing = 0; var blank = 0
         paperPaint.color = binding.paperArgb or 0xFF000000.toInt()
-        numberPaint.color = (if (binding.night) 0x99FFFFFF else 0x88000000).toInt()
-        numberPaint.textSize = (3.0f * k).coerceIn(9f, 40f)
+        numberPaint.color = NotebookArt.numberArgb(binding)
+        numberPaint.textSize = (NotebookArt.NUMBER_SIZE_MM.toFloat() * k).coerceIn(9f, 40f)
         val first = if (paged) pageIndexAt(view.minY - pageH) else 0
         val last = if (paged) pageIndexAt(view.maxY + pageH) else 0
         for (i in first..last) {
@@ -434,7 +434,7 @@ class NotebookView(
             canvas.restore()
             if (paged && binding.pageNumbers) {
                 // Small page numbers at the outer foot of each sheet (paged look, CREATE-08).
-                canvas.drawText((i + 1).toString(), ((r.minX + pageW / 2 - ox) * k).toFloat(), ((r.maxY - 5.0 - oy) * k).toFloat(), numberPaint)
+                canvas.drawText((i + 1).toString(), ((r.minX + pageW / 2 - ox) * k).toFloat(), ((r.maxY - NotebookArt.NUMBER_FOOT_MM - oy) * k).toFloat(), numberPaint)
             }
         }
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }

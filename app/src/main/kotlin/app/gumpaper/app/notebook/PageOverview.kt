@@ -34,6 +34,8 @@ class PageOverview(
     private val mode: NotebookMode,
     private val onPick: (Int) -> Unit,
     private val onClose: () -> Unit,
+    /** Opens the share card starting from a page index (EXPORT-01). */
+    private val onShare: (Int) -> Unit = {},
 ) : FrameLayout(context) {
     private val gap = Ui.dp(context, 12f).toInt()
     private val grid = GridLayout(context)
@@ -56,8 +58,10 @@ class PageOverview(
         head.addView(Ui.title(context, "Pages", 22f), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         head.addView(TextView(context).apply {
             typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.7f
-            text = "Tap a page to go there. Press and hold to move, copy or delete it."
+            text = "Tap a page to go there. Press and hold to move, copy, delete or share it."
         })
+        head.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { onShare(mode.view.currentPage) },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         head.addView(Ui.pill(context, "Done") { onClose() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         card.addView(head)
         card.addView(ScrollView(context).apply { addView(grid) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
@@ -101,12 +105,14 @@ class PageOverview(
             menu.add(0, 2, 1, "Move later").isEnabled = i < stored.lastIndex
             menu.add(0, 3, 2, "Duplicate page")
             menu.add(0, 4, 3, "Delete page")
+            menu.add(0, 5, 4, "Share page…")
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> NotebookShelf.move(mode.doc, mode.book.id, stored, s.id, stored[i - 1].id)
                     2 -> NotebookShelf.move(mode.doc, mode.book.id, stored, s.id, stored.getOrNull(i + 2)?.id)
                     3 -> NotebookShelf.duplicate(mode.doc, mode.book.id, stored, s.id, System.currentTimeMillis(), Id::new)
                     4 -> delete(s, i)
+                    5 -> onShare(i)
                 }
                 true
             }
