@@ -122,6 +122,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
         private val tint = Paint()
         private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = app.gumpaper.app.Ui.font(context) }
         private val dst = RectF()
 
         fun draw(
