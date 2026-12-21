@@ -85,7 +85,7 @@ class NotebookView(
 
     init {
         doc.addListener(docListener)
-        live.paperDark = binding.night
+        live.paperArgb = binding.paperArgb
     }
 
     fun style(id: Id): BrushStyle = styles.getOrPut(id) { reader.style(id) ?: error("missing brush style $id") }
