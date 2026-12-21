@@ -411,6 +411,12 @@ class StudyScreenTest {
             Thread.sleep(400)
             shot("03k3-make-card")
             on(s) { _ -> w.makeCard!!.dismiss() }
+            // UX-14: a tool's menu is the shared hold menu, with words.
+            on(s) { _ -> w.openItemMenu(w.workshop.contents.items.last { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.stationery.id) }
+            Thread.sleep(400)
+            assertTrue("tool menu open", on(s) { _ -> w.menuShown?.isShowing == true })
+            shot("03k4-tool-menu")
+            on(s) { _ -> w.menuShown!!.dismiss() }
             // BAG-16: the starter pen roll opens in place; a new pouch takes a pencil.
             val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.PEN_ROLL }.container.id }
             val pouch = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POUCH)!! }
@@ -729,6 +735,21 @@ class StudyScreenTest {
             shot("10b-bag-books")
             on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bibleCovers().first { !it.open }.book) }
             assertTrue(on(s) { a -> a.study!!.bible.id != newBible })
+            // XREF-06: with two Bibles a held passage names its source, and another can be chosen.
+            on(s) { a -> a.study!!.holdPassage("GEN", 1, 1, 1, 3) }
+            waitFor("held passage") { on(s) { a -> a.study!!.pendingReference != null } }
+            assertTrue(on(s) { a -> a.study!!.pendingSourceLabel }!!.startsWith("From "))
+            assertTrue(on(s) { a -> a.study!!.pendingSource != newBible })
+            on(s) { a -> a.study!!.pendingView!!.pressSource() }
+            waitFor("source menu") { on(s) { a -> a.study!!.pendingSourceMenu?.isShowing == true } }
+            Thread.sleep(400)
+            shot("10c-clip-source-menu")
+            on(s) { a -> a.study!!.pendingSourceMenu!!.dismiss(); a.study!!.choosePendingSource(newBible) }
+            assertEquals(newBible, on(s) { a -> a.study!!.pendingSource })
+            Thread.sleep(400)
+            shot("10d-clip-from-second-bible")
+            on(s) { a -> a.study!!.back() }
+            assertTrue("Back lets go of the held passage", on(s) { a -> a.study!!.pendingReference == null })
 
             // WU-18: Bibles on the workshop's book divider. Deleting the default asks for the next
             // default and warns about disposal (BIBLE-09, BIBLE-10); the open Bible moves on (NAV-10).

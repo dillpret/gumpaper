@@ -19,12 +19,19 @@ import kotlin.math.min
  * 3. Sharp tiles half a screen above and below and a screen ahead (only while the cache has room;
  *    prefetching must never evict what is on screen).
  *
+ * During a fling, [plan] is also given the fling's whole path (screen to landing screen): a
+ * very coarse stand-in ([FAR_STEPS] levels down, a handful of tiles) along all of it comes right
+ * after tier 0, and the coarse tiles of the path join tier 2, so a long fling over dense ink
+ * (PERF-06: a 3 m canvas showed bare paper in a third of fling frames) lands on a blurry page.
+ * Sharp tiles wait until the screen is within two screens of where the fling stops.
+ *
  * Plain Kotlin so it is unit-tested on the JVM; every tiled surface (Bible pages, margin
  * sections, later notebooks) uses the same plan.
  */
 object TilePlan {
     const val COARSE_STEPS = 2
     const val AHEAD_SCREENS = 2.0
+    const val FAR_STEPS = 4
 
     class Want(val key: TileKey, val rank: Double)
 
@@ -34,9 +41,10 @@ object TilePlan {
     /**
      * Wants for [surface] with [visible] on screen (surface mm, already clipped to [bounds], the
      * surface's extent), drawn at [level]. [dirY] is the sign of the last vertical move (+1: the
-     * view moves down the page). [prefetchSharp] allows tier 3.
+     * view moves down the page). [prefetchSharp] allows tier 3. [path], while flinging, is the
+     * area the screen sweeps until it stops (surface mm).
      */
-    fun plan(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, prefetchSharp: Boolean): List<Want> {
+    fun plan(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, prefetchSharp: Boolean, path: MmRect? = null): List<Want> {
         if (visible.isEmpty) return emptyList()
         val cx = (visible.minX + visible.maxX) / 2; val cy = (visible.minY + visible.maxY) / 2
         val reach = max(1.0, hypot(visible.width, visible.height) * (AHEAD_SCREENS + 2))
@@ -53,13 +61,22 @@ object TilePlan {
         fun band(above: Double, below: Double) =
             clip(MmRect(visible.minX, visible.minY - above * h, visible.maxX, visible.maxY + below * h), bounds)
         val coarse = coarseLevel(level)
+        val swept = path?.let { clip(it, bounds) }?.takeIf { !it.isEmpty }
+        val far = max(TileGrid.MIN_LEVEL, level - FAR_STEPS).takeIf { swept != null && it < (coarse ?: level) }
+        // While flinging every tier moves one step later, after the far stand-ins of the path.
+        val f = if (far != null) 1 else 0
         if (coarse != null) add(0, TileGrid.covering(surface, visible, coarse))
-        add(1, TileGrid.covering(surface, visible, level))
+        if (far != null) add(1, TileGrid.covering(surface, swept!!, far))
+        // Far from landing, a sharp tile is passed long before it renders (and on the emulator its
+        // upload alone took ~140 ms): ask for sharp tiles only once the fling is nearly done.
+        val racing = swept != null && (swept.height > 2 * visible.height || swept.width > 2 * visible.width)
+        if (!racing) add(1 + f, TileGrid.covering(surface, visible, level))
         if (coarse != null) {
             val up = if (dirY < 0) AHEAD_SCREENS else 1.0; val down = if (dirY > 0) AHEAD_SCREENS else 1.0
-            add(2, TileGrid.covering(surface, band(up, down), coarse))
+            add(2 + f, TileGrid.covering(surface, band(up, down), coarse))
+            if (swept != null) add(2 + f, TileGrid.covering(surface, swept, coarse))
         }
-        if (prefetchSharp) {
+        if (prefetchSharp && swept == null) {
             val up = if (dirY < 0) 1.0 else 0.5; val down = if (dirY > 0) 1.0 else 0.5
             add(3, TileGrid.covering(surface, band(up, down), level))
         }

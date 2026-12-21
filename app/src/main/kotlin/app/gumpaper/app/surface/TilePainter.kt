@@ -75,11 +75,11 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
      * Draws [visible] (surface mm, inside [bounds], the surface's extent) of [surface] at tile
      * [level], with [dirY] the sign of the last vertical move. Fills [out].
      */
-    fun draw(canvas: Canvas, surface: Id, bounds: MmRect, visible: MmRect, level: Int, k: Float, ox: Double, oy: Double, dirY: Int, out: Frame) {
+    fun draw(canvas: Canvas, surface: Id, bounds: MmRect, visible: MmRect, level: Int, k: Float, ox: Double, oy: Double, dirY: Int, out: Frame, path: MmRect? = null) {
         out.reset()
         if (visible.isEmpty || k <= 0f) { out.settled = true; return }
         this.k = k; this.ox = ox; this.oy = oy
-        request(surface, visible, bounds, level, dirY)
+        request(surface, visible, bounds, level, dirY, path)
         val keys = TileGrid.covering(surface, visible, level)
         val complete = keys.all { tiles.get(it) != null }
         if (!complete) snaps[surface]?.let { sn ->
@@ -142,8 +142,14 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
      * then (and at least every [REPLAN_MS], well inside the queue's stale time, so ranks follow
      * the screen centre).
      */
-    private fun request(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int) {
+    private fun request(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, path: MmRect?) {
         val prefetch = budget.usedBytes < budget.maxBytes * 0.6
+        if (path != null) {
+            // Flinging: the path shrinks every frame, so plan afresh (only for the fling's length).
+            asked.remove(surface)
+            for (w in TilePlan.plan(surface, visible, bounds, level, dirY, prefetch, path)) tiles.request(w.key, w.rank)
+            return
+        }
         if (!PerfFlags.tuned) {
             for (w in TilePlan.plan(surface, visible, bounds, level, dirY, prefetch)) tiles.request(w.key, w.rank)
             return

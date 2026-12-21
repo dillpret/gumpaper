@@ -796,9 +796,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private var xrefSlip: XrefSlip? = null
     /** A picked reference waiting to be laid down (XREF-05). */
-    private class Pending(val book: Id, val code: String, var fc: Int, var fv: Int, var tc: Int, var tv: Int, val refs: app.gumpaper.text.CrossReferences?)
+    private class Pending(var book: Id, val code: String, var fc: Int, var fv: Int, var tc: Int, var tv: Int, val refs: app.gumpaper.text.CrossReferences?)
     private var pending: Pending? = null
-    private var pendingView: PendingClipView? = null
+    internal var pendingView: PendingClipView? = null
     private var clipMenu: android.widget.PopupWindow? = null
 
     /** The open slip, for tests. */
@@ -884,6 +884,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         pending = Pending(book, code, fc, fv, tc, tv, refs)
         val v = PendingClipView(context)
         if (notebook != null) v.hintText = "Tap a page to lay it down"
+        offerPendingSource(v)
         v.onCancel = { cancelPending() }
         v.onChange = { changePendingVerses() }
         pendingView = v
@@ -897,6 +898,50 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         // Reading, it lies on the Bible page or in a note (owner 2026-12-21: no sending to a
         // notebook from here; a notebook takes passages from its own clip button and clippings).
         else input.placing = { x, y, inMargin -> placePending(x, y, inMargin) }
+    }
+
+    /**
+     * XREF-06: the held passage comes from the Bible that was pressed, with an explicit override:
+     * with two or more Bibles, a "From" button names the source and offers the others.
+     */
+    private fun offerPendingSource(v: PendingClipView) {
+        val p = pending ?: return
+        val bibles = clipBibles().filter { it.trashedAt == null }
+        if (bibles.size < 2) { v.offerSource(null) {}; return }
+        val labels = bibleLabels(bibles)
+        v.offerSource("From ${labels[p.book] ?: "another Bible"}") { pill ->
+            val loc = IntArray(2); pill.getLocationInWindow(loc); val me = IntArray(2); getLocationInWindow(me)
+            val r = android.graphics.RectF((loc[0] - me[0]).toFloat(), (loc[1] - me[1]).toFloat(), (loc[0] - me[0] + pill.width).toFloat(), (loc[1] - me[1] + pill.height).toFloat())
+            pendingSourceMenu = app.gumpaper.app.surface.HoldMenu.show(this, r, "Take the words from", bibles.map { b ->
+                app.gumpaper.app.surface.HoldMenu.Item(if (b.id == p.book) app.gumpaper.app.IconDrawable.Icon.DONE else null, labels[b.id] ?: "Bible", enabled = b.id != p.book) {
+                    choosePendingSource(b.id)
+                }
+            }, sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.RIGHT, app.gumpaper.app.surface.HoldMenu.Side.LEFT))
+        }
+    }
+
+    internal var pendingSourceMenu: android.widget.PopupWindow? = null
+    internal val pendingSource: Id? get() = pending?.book
+    internal val pendingSourceLabel: String? get() = pendingView?.sourceLabel
+
+    /** XREF-06: the held passage now comes from Bible [book]. */
+    internal fun choosePendingSource(book: Id) {
+        val p = pending ?: return
+        val v = pendingView ?: return
+        p.book = book; offerPendingSource(v); refreshPending()
+    }
+
+    /** Test hook: holds a passage of the open Bible, as the clip button's picker would. */
+    internal fun holdPassage(code: String, fc: Int, fv: Int, tc: Int, tv: Int) = startPendingRange(bible.id, code, fc, fv, tc, tv, null)
+
+    /** Short names for Bibles: their translation, numbered when two share one (AC-22). */
+    private fun bibleLabels(bibles: List<Book>): Map<Id, String> {
+        val names = HashMap<String, Int>()
+        val base = bibles.associate { it.id to (BibleImport.abbrevOf(graph.reader, it.textSource) ?: "Bible") }
+        return bibles.associate { b ->
+            val k = base.getValue(b.id); val n = (names[k] ?: 0) + 1; names[k] = n
+            b.id to if (base.values.count { it == k } > 1) "$k $n" else k
+        }
     }
 
     /** Hangs the held clipping under the top controls, centred over the Bible panel. */

@@ -465,6 +465,14 @@ class NotebookView(
         postInvalidateOnAnimation()
     }
 
+    /** While flinging, the area the screen sweeps until it stops (mm), so tiles are asked for ahead (PERF-06). */
+    private fun flingPath(): MmRect? {
+        if (scroller.isFinished) return null
+        val k = pxPerMm.toDouble()
+        val fx = scroller.finalX / k; val fy = scroller.finalY / k
+        return MmRect(min(ox, fx), min(oy, fy), max(ox, fx) + width / k, max(oy, fy) + height / k)
+    }
+
     fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
 
     private var glide: android.animation.ValueAnimator? = null
@@ -551,6 +559,7 @@ class NotebookView(
         if (oy != lastOy) { dirY = if (oy > lastOy) 1 else -1; lastOy = oy }
         val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
         val view = MmRect(ox, oy, ox + width / k, oy + height / k)
+        val path = flingPath()
         painter.beginFrame()
         clipPainter?.beginFrame()
         var missing = 0; var blank = 0
@@ -582,7 +591,8 @@ class NotebookView(
                 vis.maxX - r.minX + (if (paged) 0.0 else r.minX), vis.maxY - r.minY + (if (paged) 0.0 else r.minY))
             val bounds = if (paged) MmRect(0.0, 0.0, pageW, pageH) else r
             val px = if (paged) r.minX else 0.0; val py = if (paged) r.minY else 0.0
-            painter.draw(canvas, s.id, bounds, local, level, k, ox - px, oy - py, dirY, frame)
+            painter.draw(canvas, s.id, bounds, local, level, k, ox - px, oy - py, dirY, frame,
+                path?.let { MmRect(it.minX - px, it.minY - py, it.maxX - px, it.maxY - py) })
             missing += frame.missing; blank += frame.blank
             val covered = ArrayList(frame.covered)
             drawClips(canvas, i, s, k)

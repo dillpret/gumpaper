@@ -24,6 +24,9 @@ class PendingClipView(context: Context) : LinearLayout(context) {
 
     private val scrap = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; rotation = -1.6f; adjustViewBounds = true }
     private val label = TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.INK); gravity = Gravity.CENTER }
+    private var onSource: ((android.view.View) -> Unit)? = null
+    /** XREF-06: which Bible the words come from, shown only with two or more Bibles. */
+    private val source: TextView = Ui.pill(context, "") { onSource?.invoke(source) }
     private val hint = TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.75f; gravity = Gravity.CENTER
         text = "Tap the page, or a note in the margin, to lay it down" }
 
@@ -39,10 +42,22 @@ class PendingClipView(context: Context) : LinearLayout(context) {
         val g = Ui.dp(context, 4f).toInt()
         fun lp() = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) }
         row.addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g * 3, 0, g * 3, 0) })
+        row.addView(source, lp().apply { width = LayoutParams.WRAP_CONTENT })
+        source.visibility = GONE
         row.addView(Ui.pill(context, "Change verses") { onChange?.invoke() }.apply { contentDescription = "Change verses" }, lp())
         row.addView(Ui.iconPill(context, IconDrawable.Icon.CLOSE, "Put the clipping away") { onCancel?.invoke() }, lp().apply { leftMargin = g * 4 })
         addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         addView(hint, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2 })
+    }
+
+    internal val sourceLabel: String? get() = if (source.visibility == VISIBLE) source.text.toString() else null
+    internal fun pressSource() = source.performClick()
+
+    /** Shows [label] on the source button (null hides it); [act] opens the choice of Bibles. */
+    fun offerSource(label: String?, act: (android.view.View) -> Unit) {
+        source.text = label ?: ""; source.contentDescription = label
+        source.visibility = if (label == null) GONE else VISIBLE
+        onSource = act
     }
 
     /** What tapping does with it (the Bible and margin, or a notebook page). */

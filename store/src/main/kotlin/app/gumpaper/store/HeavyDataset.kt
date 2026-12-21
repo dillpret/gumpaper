@@ -120,6 +120,47 @@ object HeavyDataset {
         return Report(chosen.size, portions, noteIds.size, sectionStrokes, chosen.size, verses.size)
     }
 
+    /**
+     * The long-canvas part (PERF-06): handwriting filling [canvas] (a notebook's continuous
+     * surface) [lengthMm] down and [widthMm] across, in rows like a long sermon or study entry,
+     * with an underline and a highlight now and then. Returns the number of strokes written.
+     */
+    fun populateCanvas(store: Store, canvas: Surface, lengthMm: Double = 3000.0, widthMm: Double = 190.0, seed: Long = 23, newId: () -> Id = Id::new): Int {
+        val rnd = Random(seed)
+        val pen = BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true)
+        val red = BrushStyle(ToolType.PEN, 0xFFC0392B.toInt(), 0.5f)
+        val hi = BrushStyle(ToolType.HIGHLIGHTER, 0xFFF9E27A.toInt(), 3.6f)
+        val ids = listOf(pen, red, hi).associateWith { store.internStyle(it, newId()) }
+        var strokes = 0
+        store.db.transaction {
+            var y = 12.0
+            while (y < lengthMm) {
+                var x = 10.0
+                val action = newId()
+                while (x < widthMm - 10.0) {
+                    val w = 4.0 + rnd.nextDouble() * 10.0
+                    val m = Mark(newId(), action, ids.getValue(pen))
+                    store.insertMark(m)
+                    store.insertPortion(portion(newId(), m.id, canvas.id, word(rnd, x, y, w), pen))
+                    strokes++
+                    x += w + 2.5
+                }
+                val r = rnd.nextDouble()
+                if (r < 0.15) {
+                    val style = if (r < 0.07) hi else red
+                    val ly = if (style == hi) y - 1.6 else y + 0.8
+                    val x0 = 10.0 + rnd.nextDouble() * 60.0
+                    val m = Mark(newId(), newId(), ids.getValue(style))
+                    store.insertMark(m)
+                    store.insertPortion(portion(newId(), m.id, canvas.id, line(rnd, x0, x0 + 40.0 + rnd.nextDouble() * 60.0, ly), style))
+                    strokes++
+                }
+                y += 8.0
+            }
+        }
+        return strokes
+    }
+
     /** A slightly wavering line from [x0] to [x1] at [y], sampled every half millimetre. */
     private fun line(rnd: Random, x0: Double, x1: Double, y: Double): List<Pair<Double, Double>> {
         val n = max(2, ((x1 - x0) / 0.5).toInt())

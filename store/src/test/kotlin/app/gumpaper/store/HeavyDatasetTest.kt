@@ -52,4 +52,20 @@ class HeavyDatasetTest {
         // Same seed, same data.
         assertEquals(r, build().second)
     }
+
+    /** PERF-06: a long canvas full of handwriting, found by the spatial index far down. */
+    @Test fun fillsALongCanvas() {
+        val db = JdbcDb(File(Files.createTempDirectory("gp-canvas").toFile(), "c.db").path)
+        Schema.migrator.migrate(db) { error("fresh") }
+        val s = Store(db)
+        val bag = BibleShelf.firstBag(s, Id::new, 1)
+        val b = app.gumpaper.text.layout.NotebookBinding(paged = false, widthMm = null, heightMm = null)
+        val draft = NotebookShelf.newDraft(s, bag.id, b, 1, Id::new)
+        val canvas = NotebookShelf.bind(s, draft.id, 2, Id::new)
+        val n = HeavyDataset.populateCanvas(s, canvas, lengthMm = 1000.0)
+        assertTrue(n > 1000, "strokes $n")
+        assertEquals(n.toLong(), s.db.queryOne("SELECT COUNT(*) FROM ink_portion") { it.long(0) })
+        assertTrue(s.inkIn(canvas.id, MmRect(0.0, 900.0, 200.0, 1000.0)).isNotEmpty())
+        assertTrue(s.inkIn(canvas.id, MmRect(0.0, 1100.0, 200.0, 1300.0)).isEmpty())
+    }
 }
