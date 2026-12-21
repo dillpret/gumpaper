@@ -122,9 +122,10 @@ class GrainRenderer {
         for (band in 0..1) {
             // The inner band replaces the outer one where they overlap, so it is never doubled.
             paint.xfermode = if (band == 1) src else null
-            // Graphite keeps a cleaner edge than wax (owner's macro photos, 2026-12-21): the
-            // same rims at a gentler setting, with the grain showing mostly inside.
-            paint.shader = Grain.rim(band, s.grain * 0.8f, fine)
+            // The rims follow the grain slider in full, as the owner asked (2026-12-20); his macro
+            // photos (2026-12-21) show graphite fairly clean at the edge, which the starter
+            // pencil's middling grain gives.
+            paint.shader = Grain.rim(band, s.grain, fine)
             for (r in runs) {
                 paint.color = rgb or (alpha(r.bucket) shl 24)
                 paint.strokeWidth = width(r.bucket) * (if (band == 0) 1.12f else 1.0f)
