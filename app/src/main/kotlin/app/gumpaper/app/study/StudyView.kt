@@ -466,7 +466,10 @@ class StudyView(
     fun startRipple(x: Float, y: Float, ms: Long) = ripple.start(x, y, ms)
     fun stopRipple() = ripple.stop()
 
-    private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperDark)) postInvalidateOnAnimation() }
+    /** The paper is dark (LiveInk keeps the paper colour since #58). */
+    private val paperIsDark: Boolean get() = app.gumpaper.text.layout.BibleBinding.dark(live.paperArgb)
+
+    private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperIsDark)) postInvalidateOnAnimation() }
 
     /** The lit verse's boxes in scroll mm (XREF-10), and how lit it is (0..1, animated by the slip). */
     var lit: List<app.gumpaper.text.layout.VerseHit.Box> = emptyList()
@@ -480,8 +483,8 @@ class StudyView(
         if (lit.isEmpty() || litLevel <= 0f) return
         val k = pxPerMm
         // Warm lamplight on the paper: multiplied on light paper, added on dark, so print stays crisp.
-        litPaint.color = if (paperDark) ((0x30 * litLevel).toInt() shl 24) or 0xFFE7B0 else ((0x55 * litLevel).toInt() shl 24) or 0xFFD36E
-        litPaint.blendMode = if (paperDark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
+        litPaint.color = if (paperIsDark) ((0x30 * litLevel).toInt() shl 24) or 0xFFE7B0 else ((0x55 * litLevel).toInt() shl 24) or 0xFFD36E
+        litPaint.blendMode = if (paperIsDark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
         litPaint.maskFilter = android.graphics.BlurMaskFilter((0.8f * k).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL)
         for (b in lit) {
             litRect.set(((b.left - 0.8 - ox) * k).toFloat(), ((b.top - oy) * k).toFloat(), ((b.right + 0.8 - ox) * k).toFloat(), ((b.bottom - oy) * k).toFloat())
