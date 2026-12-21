@@ -35,6 +35,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     var onNewBible: (() -> Unit)? = null
     /** Opens another Bible picked in the bag. */
     var onOpenBible: ((Book) -> Unit)? = null
+    /** Starts a new notebook draft in the book-creation workshop (WU-21); set by the activity. */
+    var onNewNotebook: (() -> Unit)? = null
+
+    /** The extra notebook open full screen over the Bible (NOTE-02), or null while reading the Bible. */
+    var notebook: app.gumpaper.app.notebook.NotebookMode? = null
+        private set
     private val scrolls = BibleShelf.scrolls(graph.reader, bible)
     private val history: History = Edits.loadHistory(graph.reader, bible.id, HISTORY_DEPTH)
     val doc = Document(graph.reader, graph.saves, history)
@@ -65,14 +71,20 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var index = 0
     val bookIndex get() = index
 
-    private val reference = Ui.pill(context, "") { openPicker() }
+    private val reference = Ui.pill(context, "") { if (notebook != null) openPageOverview() else openPicker() }
     /** The reference pill with its previous and next pills, kept centred over the Bible panel. */
     private val navPills = LinearLayout(context)
 
     /** What the reference pill shows, e.g. "Psalms 23". */
     val referenceText: String get() = reference.text.toString()
-    private val prevBook = Ui.pill(context, "‹") { if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) } }
-    private val nextBook = Ui.pill(context, "›") { if (index < scrolls.lastIndex) changeBook(index + 1) { recordHop(); openBook(index + 1, 0.0) } }
+    private val prevBook = Ui.pill(context, "‹") {
+        notebook?.let { n -> n.view.showPage(n.view.currentPage - 1); return@pill }
+        if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) }
+    }
+    private val nextBook = Ui.pill(context, "›") {
+        notebook?.let { n -> n.view.showPage(n.view.currentPage + 1); return@pill }
+        if (index < scrolls.lastIndex) changeBook(index + 1) { recordHop(); openBook(index + 1, 0.0) }
+    }
     // The bag's ink tools in bag order (WU-11); study only reads them (BAG-10).
     private val bagTools = graph.workshop(bible.bag)
     private var tools = emptyList<Pair<BrushStyle, Id>>()
@@ -104,6 +116,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun openWorkshop(): app.gumpaper.app.bag.WorkshopView = workshop ?: app.gumpaper.app.bag.WorkshopView(
         context, bagTools, graph.meshes, { graph.reader.style(it) }, { backToBag() },
         onNewBible = { closeWorkshop(); onNewBible?.invoke() },
+        onNewNotebook = { closeWorkshop(); onNewNotebook?.invoke() },
         desk = desk,
         onThemeChoice = { c -> Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
         leftHanded = leftHanded,
@@ -152,7 +165,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         addView(ipv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         ipv.eagerInit()
         ipv.setOnTouchListener(input)
-        ipv.setOnHoverListener { _, e -> input.onHover(e) }
+        ipv.setOnHoverListener { _, e -> notebook?.input?.onHover(e) ?: input.onHover(e) }
 
         val gap = Ui.dp(context, 8f).toInt()
         val top = navPills.apply {
@@ -261,6 +274,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
         page.onCameraChanged = { refreshReference(); scheduleRemember() }
         restore()
+        // NAV-02: a notebook left open reopens where it was.
+        graph.reader.meta(openNotebookKey)?.takeIf { it.isNotEmpty() }?.let { id ->
+            app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }?.let { post { if (notebook == null) openNotebook(it) } }
+        }
         refreshUndo()
     }
 
@@ -344,8 +361,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val openKey = "bag.open.container.${bible.bag}"
         val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
         app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.style(it) }, bagDivider, open,
-            bibles = { bibleCovers() },
-            onBible = { b -> closeBag(); onOpenBible?.invoke(b) },
+            bibles = { bookCovers() },
+            onBible = { b ->
+                closeBag()
+                if (b.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) openNotebook(b)
+                else if (notebook != null && b.id == bible.id) closeNotebook()
+                else onOpenBible?.invoke(b)
+            },
             onPick = { pickFromBag(it) },
             onDivider = { d -> bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) },
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
@@ -471,7 +493,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
         val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
-        app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id, graph.workshop(b.bag).contents.label(b.id))
+        app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id && notebook == null, graph.workshop(b.bag).contents.label(b.id))
+    }
+
+    /** Every book on the bag's book divider: the Bibles, then the extra notebooks. */
+    fun bookCovers(): List<app.gumpaper.app.bag.BookCover> = bibleCovers() + app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).map { b ->
+        // Extra notebooks stand on the same book divider after the Bibles (BAG-02).
+        val l = app.gumpaper.store.NotebookShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.NotebookBinding()
+        app.gumpaper.app.bag.BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents.label(b.id))
     }
 
     /** The Bible bag's contents as the study screen sees them. */
@@ -498,6 +527,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (tools.isEmpty()) return
         current = i
         input.pen = tools[i]
+        notebook?.input?.pen = tools[i]
         choose(StudyInput.Tool.PEN)
         refreshNotes()
     }
@@ -808,13 +838,86 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private fun choose(t: StudyInput.Tool) {
         input.tool = t
+        notebook?.input?.erasing = t == StudyInput.Tool.ERASER
         satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
+    }
+
+    // ---- Extra notebooks (WU-21) ----
+
+    private val openNotebookKey get() = "study.notebook.${bible.id}"
+
+    /**
+     * Opens [book] full screen over the Bible (NOTE-02). The satchel, bag, quick slots, Undo and
+     * Redo stay where they are and act on the notebook; the reference pill names the page and
+     * opens the page overview, the side pills turn pages (NOTE-03).
+     */
+    fun openNotebook(book: Book) {
+        if (notebook?.book?.id == book.id) return
+        notebook?.let { it.release(); removeView(it.view) }
+        notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+        val n = app.gumpaper.app.notebook.NotebookMode(context, graph, book, ipv)
+        notebook = n
+        addView(n.view, indexOfChild(ipv), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        listOf(page, margin, divider).forEach { it.visibility = INVISIBLE }
+        newNoteButton.visibility = GONE; focusSwatch.visibility = GONE
+        n.input.pen = tools.getOrNull(current); n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
+        n.input.onEdited = { refreshUndo() }
+        n.view.chromeTopPx = (satchel.bottom).toFloat().coerceAtLeast(Ui.dp(context, 72f))
+        n.view.onCameraChanged = { refreshReference(); refreshPagePills(); scheduleRemember() }
+        n.onPagesChanged = { refreshReference(); refreshPagePills() }
+        ipv.setOnTouchListener(n.input)
+        graph.saveMeta(openNotebookKey, book.id.toString())
+        refreshUndo(); refreshReference(); refreshPagePills()
+        prevBook.visibility = if (n.binding.paged) VISIBLE else GONE; nextBook.visibility = prevBook.visibility
+    }
+
+    /** Back to the Bible from a notebook. */
+    fun closeNotebook() {
+        val n = notebook ?: return
+        closePageOverview()
+        n.release(); removeView(n.view); notebook = null
+        listOf(page, margin, divider).forEach { it.visibility = VISIBLE }
+        newNoteButton.visibility = VISIBLE
+        prevBook.visibility = VISIBLE; nextBook.visibility = VISIBLE
+        ipv.setOnTouchListener(input)
+        graph.saveMeta(openNotebookKey, "")
+        prevBook.alpha = if (index > 0) 1f else 0.3f
+        nextBook.alpha = if (index < scrolls.lastIndex) 1f else 0.3f
+        refreshUndo(); refreshNotes(); refreshReference(); page.invalidate()
+    }
+
+    private fun refreshPagePills() {
+        val n = notebook ?: return
+        val i = n.view.currentPage
+        prevBook.alpha = if (i > 0) 1f else 0.3f
+        nextBook.alpha = if (i < n.pages.all.lastIndex) 1f else 0.3f
+    }
+
+    /** The page overview card (NOTE-05), when open. */
+    internal var pageOverview: app.gumpaper.app.notebook.PageOverview? = null
+        private set
+
+    internal fun openPageOverview() {
+        val n = notebook ?: return
+        if (!n.binding.paged) return
+        closePageOverview()
+        val o = app.gumpaper.app.notebook.PageOverview(context, n, onPick = { i -> closePageOverview(); n.view.showPage(i, animate = false) }, onClose = { closePageOverview() })
+        o.elevation = Ui.dp(context, 36f)
+        pageOverview = o
+        addView(o, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    internal fun closePageOverview(): Boolean {
+        val o = pageOverview ?: return false
+        o.release(); removeView(o); pageOverview = null
+        refreshUndo()
+        return true
     }
 
     // ---- Undo with reveal (WU-14, SAFE-07) ----
 
-    fun undo(): Boolean = doc.undo().also { if (it) afterStep() }
-    fun redo(): Boolean = doc.redo().also { if (it) afterStep() }
+    fun undo(): Boolean = notebook?.let { n -> n.undo().also { refreshUndo() } } ?: doc.undo().also { if (it) afterStep() }
+    fun redo(): Boolean = notebook?.let { n -> n.redo().also { refreshUndo() } } ?: doc.redo().also { if (it) afterStep() }
 
     private fun afterStep() { page.clearFresh(); margin.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
 
@@ -928,7 +1031,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = picker != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
+        overlay = picker != null || pageOverview != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
         workshop = workshop != null,
         focused = notes.state != app.gumpaper.core.notes.NoteFocus.State.Idle,
         history = !nav.isEmpty,
@@ -936,11 +1039,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Android Back (NAV-11). Always consumed: GumPaper never exits on Back (NAV-03). */
     fun back(): app.gumpaper.core.nav.BackPriority.Action {
-        val a = app.gumpaper.core.nav.BackPriority.decide(backState())
+        val state = backState()
+        // From a notebook, Back returns to the Bible it was opened over (NAV-04: one hop).
+        if (notebook != null && !state.overlay && !state.workshop) {
+            if (pageOverview != null) closePageOverview() else closeNotebook()
+            return app.gumpaper.core.nav.BackPriority.Action.GO_BACK
+        }
+        val a = app.gumpaper.core.nav.BackPriority.decide(state)
         when (a) {
             app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
                 eraserPopup?.dismiss(); deletePopup?.dismiss()
-                closePicker() || closeBag() || workshop?.back() == true
+                closePicker() || closePageOverview() || closeBag() || workshop?.back() == true
             }
             // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
             app.gumpaper.core.nav.BackPriority.Action.EXIT_WORKSHOP -> backToBag()
@@ -952,8 +1061,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     private fun refreshUndo() {
-        undoButton.alpha = if (history.canUndo) 1f else 0.4f
-        redoButton.alpha = if (history.canRedo) 1f else 0.4f
+        val h = notebook?.history ?: history
+        undoButton.alpha = if (h.canUndo) 1f else 0.4f
+        redoButton.alpha = if (h.canRedo) 1f else 0.4f
     }
 
     private fun layoutOf(i: Int): FrozenLayout = layouts.getOrPut(scrolls[i].surface.id) {
@@ -1015,6 +1125,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     private fun refreshReference() {
+        notebook?.let { n ->
+            val text = n.pageText() ?: "Notebook"
+            if (reference.text.toString() != text) reference.text = text
+            return
+        }
         if (scrolls.isEmpty()) return
         val s = scrolls[index]
         val chapters = page.layout?.chapters?.size ?: 0
@@ -1034,6 +1149,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun scheduleRemember() { removeCallbacks(rememberTask); postDelayed(rememberTask, 1500) }
 
     fun remember() {
+        notebook?.remember()
         val s = scrolls.getOrNull(index) ?: return
         val value = "${s.key},${page.oy},${page.pxPerMm},${page.ox}"
         graph.saves.submit(PendingWrite("position") { it.setMeta(positionKey(), value) })
@@ -1131,6 +1247,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         workshop?.release()
         bagTools.removeListener(toolsChanged)
         remember()
+        notebook?.release(); notebook = null
         margin.release()
         deletePopup?.dismiss()
         page.release()

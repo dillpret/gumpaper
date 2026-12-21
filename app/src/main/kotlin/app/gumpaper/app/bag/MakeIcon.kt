@@ -21,6 +21,7 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
     object Pocket : What
     object Loop : What
     object Bible : What
+    object Notebook : What
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
@@ -65,6 +66,13 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 p.color = 0xFFEDE6D6.toInt(); r.set(w * 0.2f, h * 0.18f, w * 0.78f, h * 0.9f); canvas.drawRect(r, p)
                 p.color = 0xFF5A3A2A.toInt(); r.set(w * 0.16f, h * 0.12f, w * 0.74f, h * 0.88f); canvas.drawRoundRect(r, 3f, 3f, p)
                 p.color = 0xFFC9A54A.toInt(); r.set(w * 0.4f, h * 0.3f, w * 0.48f, h * 0.62f); canvas.drawRect(r, p); r.set(w * 0.32f, h * 0.38f, w * 0.56f, h * 0.45f); canvas.drawRect(r, p)
+            }
+            Notebook -> {
+                // A cloth notebook with an elastic band, pages showing at the edge.
+                p.color = 0xFFF4EEDF.toInt(); r.set(w * 0.22f, h * 0.16f, w * 0.8f, h * 0.9f); canvas.drawRect(r, p)
+                p.color = 0xFF3A4E6B.toInt(); r.set(w * 0.16f, h * 0.12f, w * 0.74f, h * 0.88f); canvas.drawRoundRect(r, 3f, 3f, p)
+                p.color = 0xFF22303F.toInt(); r.set(w * 0.62f, h * 0.12f, w * 0.66f, h * 0.88f); canvas.drawRect(r, p)
+                p.color = 0xFFF6EEDA.toInt(); r.set(w * 0.26f, h * 0.3f, w * 0.54f, h * 0.44f); canvas.drawRoundRect(r, 2f, 2f, p)
             }
         }
         // The plus badge in the corner: "a new one".

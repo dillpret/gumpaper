@@ -40,6 +40,8 @@ class WorkshopView(
     private val styleOf: (Id) -> BrushStyle?,
     private val onClose: () -> Unit,
     private val onNewBible: () -> Unit = {},
+    /** Starts a new notebook in the book-creation workshop (WU-21, CREATE-02). */
+    private val onNewNotebook: () -> Unit = {},
     /** The bag's Bibles, shown on the book divider with a menu (BIBLE-08 to BIBLE-10). */
     val desk: BibleDesk? = null,
     /** Saves the chrome's light/dark choice and recreates the screen with it (UX-10). */
@@ -296,7 +298,10 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Loop, "Loop") { makeContainer(ContainerKind.LOOP) },
             )),
             // Book creation is reached from the same worktable (BAG-15, WU-17).
-            MakeCard.Group("Books", listOf(MakeCard.Entry(MakeIcon.Bible, "Bible") { onNewBible() })),
+            MakeCard.Group("Books", listOf(
+                MakeCard.Entry(MakeIcon.Bible, "Bible") { onNewBible() },
+                MakeCard.Entry(MakeIcon.Notebook, "Notebook") { onNewNotebook() },
+            )),
         )
         val card = MakeCard(context, groups) { makeCard?.dismiss() }.apply { isClickable = true }
         val catcher = FrameLayout(context).apply {
