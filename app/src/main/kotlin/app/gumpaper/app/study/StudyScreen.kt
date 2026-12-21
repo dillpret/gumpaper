@@ -252,7 +252,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.clipPainter = ClipPainter(page, clipArt, graph.meshes)
         margin.clipPainter = ClipPainter(margin, clipArt, graph.meshes)
         margin.onClippingHold = { sec, _, sx, sy, vx, vy -> holdOnMarginClipping(sec, sx, sy, vx, vy) }
-        wireClips(pagePlace); wireClips(marginPlace)
+        wireClips(pagePlace()); wireClips(marginPlace())
         input.onTap = { clipMenu?.dismiss(); page.selectedClip = null; margin.selectedClip = null }
         input.onLooseClip = { c -> looseClipHint(c) }
         Xrefs.warm(context)
@@ -1222,21 +1222,19 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** The scroll on screen: a clipping stays on the page, its centre within it. */
-    private val pagePlace by lazy {
+    private fun pagePlace() =
         ClipPlace(input.clipGestures, doc, bible.id, { listOf(page.clipPainter, margin.clipPainter) }, { page.chromeTopPx }) settle@{ _, to ->
             val l = page.layout ?: return@settle null
             val c = to.placement.toView(to.widthMm / 2, to.heightMm / 2)
             if (c.x < 0 || c.x > l.widthMm || c.y < 0 || c.y > l.heightMm) null else to to emptyList()
         }
-    }
 
     /** A note's margin section: a clipping stays in its section's writing area. */
-    private val marginPlace by lazy {
+    private fun marginPlace() =
         ClipPlace(margin.clipGestures, doc, bible.id, { listOf(page.clipPainter, margin.clipPainter) }, { page.chromeTopPx }) settle@{ _, to ->
             val c = to.placement.toView(to.widthMm / 2, to.heightMm / 2)
             if (c.x < 0 || c.y < 0) null else to to emptyList()
         }
-    }
 
     /** An open notebook: a clipping lies on the page under its centre (another page keeps its one backlink). */
     private fun notebookPlace(n: app.gumpaper.app.notebook.NotebookMode) =
