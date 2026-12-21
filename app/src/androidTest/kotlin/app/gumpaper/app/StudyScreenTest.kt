@@ -13,7 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.MmRect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -750,7 +749,7 @@ class StudyScreenTest {
             Thread.sleep(400)
             shot("10d-clip-from-second-bible")
             on(s) { a -> a.study!!.back() }
-            assertNull(on(s) { a -> a.study!!.pendingReference })
+            assertTrue("Back lets go of the held passage", on(s) { a -> a.study!!.pendingReference == null })
 
             // WU-18: Bibles on the workshop's book divider. Deleting the default asks for the next
             // default and warns about disposal (BIBLE-09, BIBLE-10); the open Bible moves on (NAV-10).
