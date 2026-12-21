@@ -499,7 +499,8 @@ class WorkshopView(
                 CoverFlap.drawActive(canvas, inHand, styleOf, FACE_W.toFloat() + 6f + s.widthMm / 2, HINGE - CoverFlap.H + s.lengthMm)
             }
             books.clear()
-            if (divider?.let(contents::divider)?.icon == "book") desk?.covers()?.forEachIndexed { i, b ->
+            // Bibles first, then the extra notebooks (BAG-02).
+            if (divider?.let(contents::divider)?.icon == "book") desk?.let { d -> d.covers() + d.notebooks() }?.forEachIndexed { i, b ->
                 val at = BookArt.spot(i, false)
                 BookArt.draw(canvas, b, at.left, at.top, face)
                 books += at to b
@@ -1067,6 +1068,7 @@ class WorkshopView(
 
         private fun bibleMenu(b: BookCover, x: Float, y: Float) {
             val desk = desk ?: return
+            if (b.book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) { notebookMenu(b, x, y); return }
             val isDefault = desk.defaultId() == b.book.id
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
@@ -1081,6 +1083,22 @@ class WorkshopView(
                     1 -> { desk.setDefault(b.book.id); invalidate() }
                     2 -> confirmTrashBible(b.book)
                     3 -> pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) }
+                }; true }
+                setOnDismissListener { this@WorkshopView.removeView(a) }
+                show()
+            }
+        }
+
+        /** A notebook on the book divider: its cover colour (CREATE-07) and deleting it (SAFE-09). */
+        private fun notebookMenu(b: BookCover, x: Float, y: Float) {
+            val desk = desk ?: return
+            val a = anchor(x, y)
+            PopupMenu(context, a).apply {
+                menu.add(0, 1, 0, "Cover colour")
+                menu.add(0, 2, 1, "Delete notebook")
+                setOnMenuItemClickListener { m -> when (m.itemId) {
+                    1 -> pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleNotebookCover(b.book.id, c); postDelayed({ invalidate() }, 120) }
+                    2 -> confirmTrashNotebook(b.book)
                 }; true }
                 setOnDismissListener { this@WorkshopView.removeView(a) }
                 show()
@@ -1127,6 +1145,14 @@ class WorkshopView(
             }.setNegativeButton("Cancel", null).show()
     }
 
+    /** SAFE-09: a notebook goes to the wastebasket with its pages; it can be put back from there. */
+    fun confirmTrashNotebook(book: app.gumpaper.core.model.Book): AlertDialog? {
+        val desk = desk ?: return null
+        return AlertDialog.Builder(context).setTitle("Delete this notebook?")
+            .setMessage("It goes to the wastebasket with all its pages, headings, clippings and ink, and you can put it back from there. Its clippings stop showing beside their verses until then.")
+            .setPositiveButton("Move to wastebasket") { _, _ -> desk.trashNotebook(book); table.invalidate() }.setNegativeButton("Keep", null).show()
+    }
+
     /**
      * BIBLE-08 to BIBLE-10: the last Bible can't go (and says why); deleting warns that its notes
      * and ink are lost once it is thrown away, and deleting the default picks the next default.
@@ -1136,8 +1162,12 @@ class WorkshopView(
         if (!desk.canTrash(book)) return AlertDialog.Builder(context).setTitle("This is your only Bible")
             .setMessage("A bag with Bibles always keeps at least one. Make another Bible first if you want to replace this one.")
             .setPositiveButton("OK", null).show()
+        // CLIP-11: say how many clippings elsewhere come from it.
+        val clips = desk.clippingsFrom(book.id)
+        val clipNote = when (clips) { 0 -> ""; 1 -> " One clipping elsewhere was cut from it: it keeps its words, but its link back waits until the Bible returns."
+            else -> " $clips clippings elsewhere were cut from it: they keep their words, but their links back wait until the Bible returns." }
         val warning = "It goes to the wastebasket with its magic margin, highlights and ink, and you can restore it from there. " +
-            "Once you throw it away, all of its notes and ink are gone for good."
+            "Once you throw it away, all of its notes and ink are gone for good.$clipNote"
         val others = desk.covers().filter { it.book.id != book.id }
         if (desk.defaultId() != book.id) return AlertDialog.Builder(context).setTitle("Delete this Bible?").setMessage(warning)
             .setPositiveButton("Move to wastebasket") { _, _ -> desk.trash(book, null) }.setNegativeButton("Keep", null).show()

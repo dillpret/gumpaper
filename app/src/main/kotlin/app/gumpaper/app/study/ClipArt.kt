@@ -37,7 +37,12 @@ class ClipArt(private val graph: AppGraph) {
     private val layouts = ConcurrentHashMap<Pair<Id, Double>, FrozenLayout>()
     private val measurer by lazy { PaintMeasurer(graph.fonts) }
 
-    fun look(book: Id): Look = looks.getOrPut(book) { Look(BibleShelf.binding(graph.reader, book) ?: BibleBinding(), bookSource(book)) }
+    fun look(book: Id): Look = looks.getOrPut(book) {
+        val source = bookSource(book)
+        // CLIP-11: a thrown-away Bible's clippings keep its text and look as standalone text.
+        if (source == null) BibleShelf.ghost(graph.reader, book)?.let { (src, b) -> return@getOrPut Look(b, src) }
+        Look(BibleShelf.binding(graph.reader, book) ?: BibleBinding(), source)
+    }
 
     private fun bookSource(book: Id): Id? = graph.reader.bags().asSequence().flatMap { graph.reader.books(it.id) }.firstOrNull { it.id == book }?.textSource
 
