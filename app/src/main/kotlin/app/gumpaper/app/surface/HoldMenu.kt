@@ -159,7 +159,7 @@ object HoldMenu {
         if (item.icon != null) {
             setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(item.icon, dp(ctx, 24f).toInt(), ink), null, null, null)
             compoundDrawablePadding = dp(ctx, 14f).toInt()
-        }
+        } else setPaddingRelative(h + dp(ctx, 38f).toInt(), 0, dp(ctx, 18f).toInt(), 0) // words line up with the rows that have icons
         background = pressable(ctx)
         isEnabled = item.enabled; alpha = if (item.enabled) 1f else 0.4f
         isClickable = item.enabled

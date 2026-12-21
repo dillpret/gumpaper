@@ -11,7 +11,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.Arrange
@@ -159,6 +158,8 @@ class WorkshopView(
 
     /** The open settings card, if any. */
     internal var settings: android.widget.PopupWindow? = null
+    /** The open menu of a tool, holder, book or divider (UX-14; tests). */
+    internal var menuShown: android.widget.PopupWindow? = null
         private set
 
     fun openSettings() {
@@ -178,6 +179,13 @@ class WorkshopView(
         send(MotionEvent.ACTION_DOWN, a[0], a[1], 0)
         for (i in 1..12) send(MotionEvent.ACTION_MOVE, a[0] + (b[0] - a[0]) * i / 12f, a[1] + (b[1] - a[1]) * i / 12f, i * 16L)
         send(MotionEvent.ACTION_UP, b[0], b[1], 220)
+    }
+
+    /** Opens a tool's menu as a tap on it does (tests). */
+    internal fun openItemMenu(id: Id) {
+        val item = contents.item(id) ?: return
+        val p = table.toView(item.place.xMm.toFloat() + 4f, item.place.yMm.toFloat() + 20f)
+        table.itemMenu(id, p[0], p[1])
     }
 
     /** Opens the current divider's colour and tab-picture card (as its menu does). */
@@ -995,60 +1003,49 @@ class WorkshopView(
                 StylePicker(context, colours, current, icons, icon, onColour = { c -> onColour(c); invalidate() }, onIcon = onIcon?.let { f -> { i: String -> f(i); invalidate() } }))
         }
 
+        /** The shared menu (UX-14) beside the finger at ([x], [y]) on the worktable. */
+        private fun menu(x: Float, y: Float, title: String, items: List<app.gumpaper.app.surface.HoldMenu.Item>) {
+            val r = Ui.dp(context, 26f)
+            menuShown = app.gumpaper.app.surface.HoldMenu.show(this@WorkshopView, android.graphics.RectF(x - r, y - r, x + r, y + r), title, items)
+        }
+        private fun item(icon: app.gumpaper.app.IconDrawable.Icon?, label: String, danger: Boolean = false, enabled: Boolean = true, act: () -> Unit) = app.gumpaper.app.surface.HoldMenu.Item(icon, label, danger, enabled, act)
+
         private fun containerMenu(id: Id, x: Float, y: Float) {
             val h = contents.container(id) ?: return
-            val a = anchor(x, y)
             val colours = if (h.container.kind == ContainerKind.PEN_ROLL || h.container.kind == ContainerKind.LOOP) ROLL_COLOURS else POUCH_COLOURS
-            PopupMenu(context, a).apply {
-                if (!h.container.kind.alwaysOpen) menu.add(0, 1, 0, "Close")
-                menu.add(0, 2, 1, "Colour")
-                if (h.container.kind == ContainerKind.POUCH) menu.add(0, 3, 2, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh")
-                menu.add(0, 4, 3, "Delete")
-                setOnMenuItemClickListener { m ->
-                    when (m.itemId) {
-                        1 -> openContainer = null
-                        2 -> pickStyle(x, y, colours, h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } }
-                        3 -> workshop.restyleContainer(id, if (h.container.material == "mesh") "canvas" else "mesh", h.container.argb)
-                        4 -> {
-                            val n = contents.itemsIn(id).size
-                            if (n == 0) workshop.trashContainer(id)
-                            else AlertDialog.Builder(context).setMessage("Move this ${h.container.kind.label()} and the $n things in it to the wastebasket?")
-                                .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
-                        }
-                    }
-                    true
-                }
-                setOnDismissListener { this@WorkshopView.removeView(a) }
-                show()
+            val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
+            if (!h.container.kind.alwaysOpen) items += item(app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close it") { openContainer = null }
+            items += item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Colour") { pickStyle(x, y, colours, h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } } }
+            if (h.container.kind == ContainerKind.POUCH) items += item(app.gumpaper.app.IconDrawable.Icon.FINISH, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh") {
+                workshop.restyleContainer(id, if (h.container.material == "mesh") "canvas" else "mesh", h.container.argb)
             }
+            items += item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) {
+                val n = contents.itemsIn(id).size
+                if (n == 0) workshop.trashContainer(id)
+                else AlertDialog.Builder(context).setMessage("Move this ${h.container.kind.label()} and the $n things in it to the wastebasket?")
+                    .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
+            }
+            menu(x, y, h.container.kind.label().replaceFirstChar { it.uppercase() }, items)
         }
 
-        private fun anchor(x: Float, y: Float): View = View(context).also { a ->
-            this@WorkshopView.addView(a, LayoutParams(1, 1).apply { leftMargin = x.toInt(); topMargin = y.toInt() })
-        }
-
-        private fun itemMenu(id: Id, x: Float, y: Float) {
+        internal fun itemMenu(id: Id, x: Float, y: Float) {
             val item = contents.item(id) ?: return
             val eraser = item.stationery.tool == ToolType.ERASER
             val inSlots = id in contents.quickSlotIds
-            val a = anchor(x, y)
-            PopupMenu(context, a).apply {
-                if (!eraser && item.stationery.style != null) menu.add(0, 1, 0, "Edit")
-                if (!eraser) menu.add(0, 2, 1, "Duplicate")
-                menu.add(0, 4, 2, if (inSlots) "Take out of quick slots" else "Put in quick slots").isEnabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS
-                // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
-                val taped = !contents.label(id).isEmpty
-                if (!eraser) menu.add(0, 5, 3, if (taped) "Peel off the name tape" else "Wrap a name tape")
-                // Turning: two fingers while dragging, or a quarter turn at a time from here.
-                val loose = !eraser && !inSlots && item.place.container == null
-                if (loose) menu.add(0, 6, 4, "Turn a quarter")
-                if (loose && item.place.rotDeg != 0f) menu.add(0, 7, 5, "Stand upright")
-                if (!eraser) menu.add(0, 3, 6, "Delete")
-                setOnMenuItemClickListener { m -> when (m.itemId) { 1 -> openBench(id); 2 -> workshop.duplicate(id); 3 -> workshop.trash(id); 4 -> workshop.toggleQuickSlot(id); 5 -> workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK)
-                    6 -> turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)); 7 -> turn(id, 0f) }; true }
-                setOnDismissListener { this@WorkshopView.removeView(a) }
-                show()
-            }
+            val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
+            if (!eraser && item.stationery.style != null) items += item(app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit") { openBench(id) }
+            if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.COPY, "Duplicate") { workshop.duplicate(id) }
+            items += item(app.gumpaper.app.IconDrawable.Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots",
+                enabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS) { workshop.toggleQuickSlot(id) }
+            // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
+            val taped = !contents.label(id).isEmpty
+            if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.LABEL, if (taped) "Peel off the name tape" else "Wrap a name tape") { workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK) }
+            // Turning: two fingers while dragging, or a quarter turn at a time from here.
+            val loose = !eraser && !inSlots && item.place.container == null
+            if (loose) items += item(app.gumpaper.app.IconDrawable.Icon.REDO, "Turn a quarter") { turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)) }
+            if (loose && item.place.rotDeg != 0f) items += item(app.gumpaper.app.IconDrawable.Icon.UNDO, "Stand upright") { turn(id, 0f) }
+            if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) { workshop.trash(id) }
+            menu(x, y, if (eraser) "Eraser" else item.stationery.tool.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, items)
         }
 
         /** Turns a loose tool to [deg] about its middle, kept on the face. */
@@ -1070,63 +1067,40 @@ class WorkshopView(
             val desk = desk ?: return
             if (b.book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) { notebookMenu(b, x, y); return }
             val isDefault = desk.defaultId() == b.book.id
-            val a = anchor(x, y)
-            PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, if (isDefault) "Default Bible" else "Make default Bible").isEnabled = !isDefault
+            menu(x, y, "Bible", listOf(
+                item(app.gumpaper.app.IconDrawable.Icon.DONE, if (isDefault) "Your default Bible" else "Make default Bible", enabled = !isDefault) { desk.setDefault(b.book.id); invalidate() },
                 // CREATE-07: covers stay decoratable after binding.
-                menu.add(0, 3, 1, "Cover colour")
-                menu.add(0, 2, 3, "Delete Bible")
+                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) } },
                 // WU-20: a separate Bible full of test notes for the field trial (PERF-11).
-                menu.add(0, 4, 4, "Make a test copy with heavy data")
-                setOnMenuItemClickListener { m -> when (m.itemId) {
-                    4 -> confirmTestBible(b.book)
-                    1 -> { desk.setDefault(b.book.id); invalidate() }
-                    2 -> confirmTrashBible(b.book)
-                    3 -> pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) }
-                }; true }
-                setOnDismissListener { this@WorkshopView.removeView(a) }
-                show()
-            }
+                item(app.gumpaper.app.IconDrawable.Icon.COPY, "Make a test copy with heavy data") { confirmTestBible(b.book) },
+                item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete Bible", danger = true) { confirmTrashBible(b.book) },
+            ))
         }
 
         /** A notebook on the book divider: its cover colour (CREATE-07) and deleting it (SAFE-09). */
         private fun notebookMenu(b: BookCover, x: Float, y: Float) {
             val desk = desk ?: return
-            val a = anchor(x, y)
-            PopupMenu(context, a).apply {
-                menu.add(0, 1, 0, "Cover colour")
-                menu.add(0, 2, 1, "Delete notebook")
-                setOnMenuItemClickListener { m -> when (m.itemId) {
-                    1 -> pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleNotebookCover(b.book.id, c); postDelayed({ invalidate() }, 120) }
-                    2 -> confirmTrashNotebook(b.book)
-                }; true }
-                setOnDismissListener { this@WorkshopView.removeView(a) }
-                show()
-            }
+            menu(x, y, "Notebook", listOf(
+                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleNotebookCover(b.book.id, c); postDelayed({ invalidate() }, 120) } },
+                item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete notebook", danger = true) { confirmTrashNotebook(b.book) },
+            ))
         }
 
         private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
-            val a = anchor(x, y)
-            PopupMenu(context, a).apply {
-                // Tabs slide by holding and dragging them; colour and picture come from a picker card.
-                menu.add(0, 1, 0, if (d.icon == "book") "Colour" else "Colour and tab picture"); menu.add(0, 4, 2, "Delete divider")
-                setOnMenuItemClickListener { m ->
-                    when (m.itemId) {
-                        1 -> pickStyle(x, y, DIVIDER_COLOURS, d.argb, if (d.icon == "book") null else TabIcons.CHOICES, d.icon,
-                            onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
-                        4 -> {
-                            val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
-                            // BAG-03: deleting a divider with contents asks first.
-                            if (n == 0) workshop.trashDivider(d.id)
-                            else AlertDialog.Builder(context).setMessage("Move this divider and the $n things on it to the wastebasket?")
-                                .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashDivider(d.id) }.setNegativeButton("Keep", null).show()
-                        }
-                    }
-                    true
-                }
-                setOnDismissListener { this@WorkshopView.removeView(a) }
-                show()
-            }
+            // Tabs slide by holding and dragging them; colour and picture come from a picker card.
+            menu(x, y, "Divider", listOf(
+                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, if (d.icon == "book") "Colour" else "Colour and tab picture") {
+                    pickStyle(x, y, DIVIDER_COLOURS, d.argb, if (d.icon == "book") null else TabIcons.CHOICES, d.icon,
+                        onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
+                },
+                item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete divider", danger = true) {
+                    val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
+                    // BAG-03: deleting a divider with contents asks first.
+                    if (n == 0) workshop.trashDivider(d.id)
+                    else AlertDialog.Builder(context).setMessage("Move this divider and the $n things on it to the wastebasket?")
+                        .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashDivider(d.id) }.setNegativeButton("Keep", null).show()
+                },
+            ))
         }
     }
 
