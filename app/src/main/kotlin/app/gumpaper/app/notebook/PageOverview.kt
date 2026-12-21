@@ -19,7 +19,6 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Surface
 import app.gumpaper.ink.PageDrawing
-import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.NotebookShelf
 import java.util.concurrent.Executors
@@ -42,10 +41,9 @@ class PageOverview(
     private val grid = GridLayout(context)
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-thumbs").apply { priority = 4 } }
     private val renderer = TileRenderer(mode.view.meshes)
-    private val art = NotebookArt(mode.binding)
     private val thumbs = HashMap<Id, Bitmap>()
     private val pagesChanged: () -> Unit = { post { rebuild() } }
-    private val inkChanged = app.gumpaper.store.Document.Listener { s, _ -> post { thumbs.remove(s); rebuild() } }
+    private val inkChanged = app.gumpaper.store.Document.Listener { s, _ -> post { thumbs.remove(mode.view.heading(s)?.page ?: s); rebuild() } }
 
     init {
         setBackgroundColor(0x66000000)
@@ -124,7 +122,7 @@ class PageOverview(
     /** NOTE-05: a page with writing on it asks first; a blank one goes straight away. Both undo. */
     private fun delete(s: Surface, i: Int) {
         val go = { NotebookShelf.delete(mode.doc, mode.book.id, mode.stored, s.id) }
-        if (!NotebookShelf.hasInk(mode.doc, s.id)) { go(); return }
+        if (!NotebookShelf.hasInk(mode.doc, mode.book.id, s.id)) { go(); return }
         AlertDialog.Builder(context).setTitle("Delete page ${i + 1}?")
             .setMessage("Its writing goes with it. Undo brings the page back.")
             .setPositiveButton("Delete") { _, _ -> go() }.setNegativeButton("Keep", null).show()
@@ -151,8 +149,7 @@ class PageOverview(
             worker.execute {
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 val region = MmRect(0.0, 0.0, size.width, size.height)
-                val ink = mode.doc.inkIn(id, region, withPreview = false).map { it.portion to mode.view.style(it.style) }
-                PageDrawing.draw(Canvas(bmp), renderer, region, w / size.width, TileContent(art, ink))
+                PageDrawing.draw(Canvas(bmp), renderer, region, w / size.width, mode.view.pageContent(id, region, preview = false, skip = null))
                 post { thumbs[id] = bmp; invalidate() }
             }
         }

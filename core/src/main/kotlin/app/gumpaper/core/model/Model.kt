@@ -61,6 +61,8 @@ enum class SurfaceKind(override val code: String) : Coded {
     LETTERING("lettering"),
     /** Pasted text fixed at placing, writable like a scripture clipping (PASTE-01, ADR 0026). */
     TEXT_CLIPPING("text-clipping"),
+    /** A heading area placed on a notebook page (NOTE-06, NOTE-07): its title is the ink inside. */
+    HEADING("heading"),
 }
 
 enum class Face(override val code: String) : Coded { FRONT("front"), BACK("back") }
@@ -105,6 +107,8 @@ enum class ToolType(override val code: String) : Coded {
     RULER("ruler"),
     /** A type case of lettering styles (Section 9.4, Phase 3). Code reserved now (ENG-16). */
     LETTERING("lettering"),
+    /** A heading stencil: draws heading areas on notebook pages (NOTE-07). Takes no ink. */
+    HEADING("heading"),
 }
 
 enum class Finish(override val code: String) : Coded {
@@ -327,4 +331,33 @@ data class ScriptureClip(
     val parent get() = surface.parent!!
     val widthMm get() = surface.size?.width ?: 0.0
     val heightMm get() = surface.size?.height ?: 0.0
+}
+
+/**
+ * A heading area on a notebook page (NOTE-06, NOTE-07): a placed rectangle whose title is
+ * whatever is handwritten inside it (NOTE-09: no typed titles, no OCR). [surface] is its own
+ * surface of kind HEADING, so the title ink belongs to it and moves with it (OBJECT-01); its
+ * parent is the page and its size is the area. [level] is 1, 2 or 3 (H1 to H3). [xMm], [yMm]
+ * are its top-left on the page.
+ */
+data class Heading(
+    val surface: Surface,
+    val level: Int,
+    val xMm: Double,
+    val yMm: Double,
+    val trashedAt: Long? = null,
+) {
+    init {
+        require(surface.kind == SurfaceKind.HEADING && surface.parent != null && surface.size != null) { "a heading is a sized HEADING surface on a page" }
+        require(level in 1..3) { "heading levels are 1 to 3" }
+    }
+    val id get() = surface.id
+    val page get() = surface.parent!!
+    val widthMm get() = surface.size!!.width
+    val heightMm get() = surface.size!!.height
+    /** The area on its page. */
+    val rect get() = app.gumpaper.core.MmRect(xMm, yMm, xMm + widthMm, yMm + heightMm)
+
+    /** The same heading moved to ([x], [y]) on its page and sized [w] by [h]. */
+    fun placed(x: Double, y: Double, w: Double, h: Double) = copy(surface = surface.copy(size = MmSize(w, h)), xMm = x, yMm = y)
 }

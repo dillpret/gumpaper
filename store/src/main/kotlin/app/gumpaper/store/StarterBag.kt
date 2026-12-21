@@ -92,7 +92,7 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
@@ -122,6 +122,19 @@ object StarterBag {
         val labelled = store.labels(bag).keys
         for (d in store.dividers(bag)) if (d.id !in labelled)
             store.setLabel(bag, d.id, app.gumpaper.core.bag.TabInk.starter(d.icon, app.gumpaper.core.bag.TabInk.TAB_W, app.gumpaper.core.bag.TabInk.TAB_H).encode())
+    }
+
+    /**
+     * A heading stencil on the notebook divider (NOTE-07): the tool that draws heading areas in
+     * notebooks. Once per bag, so bags made before headings get it too.
+     */
+    fun seedHeadingStencilOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
+        val key = "bag.heading.seeded.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        if (store.stationery(bag).any { it.tool == ToolType.HEADING }) return@transaction
+        val d = store.dividers(bag).firstOrNull { it.icon == "notebook" && it.trashedAt == null } ?: store.dividers(bag).firstOrNull { it.trashedAt == null } ?: return@transaction
+        store.insertStationery(Stationery(newId(), bag, ToolType.HEADING, null, createdAt = now), Place(d.id, 24.0, 30.0))
     }
 
     private val ROLL_PENS = listOf(

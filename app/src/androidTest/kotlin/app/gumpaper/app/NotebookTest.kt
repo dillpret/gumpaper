@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: NOTE-01, NOTE-02, NOTE-03, NOTE-04, NOTE-05, CREATE-02, CREATE-05, SAFE-02, NAV-02
+// Spec: NOTE-06, NOTE-07, NOTE-08, NOTE-09, AC-19, NOTE-01, NOTE-02, NOTE-03, NOTE-04, NOTE-05, CREATE-02, CREATE-05, SAFE-02, NAV-02
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -122,6 +122,49 @@ class NotebookTest {
             shot("24-page-overview")
             on(s) { a -> a.study!!.back() }
             assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.notebook != null })
+
+            // AC-19 (NOTE-06 to NOTE-09): headings drawn with the stencil in distant areas, titled in ink.
+            val stencil = on(s) { a -> a.study!!.workshopContents().items.firstOrNull { it.stationery.tool == app.gumpaper.core.model.ToolType.HEADING } }
+            assertTrue("the bag has a heading stencil", stencil != null)
+            fun box(fy: Float) = on(s) { a ->
+                val w = a.window.decorView.width.toFloat(); val h = a.window.decorView.height.toFloat()
+                (0..20).map { i -> floatArrayOf(w * (0.3f + i * 0.02f), h * (fy + i * 0.004f)) }
+            }
+            on(s) { a -> a.study!!.notebook!!.view.showPage(0, animate = false); a.study!!.pickFromBag(stencil!!) }
+            assertTrue(on(s) { a -> a.study!!.stencil != null })
+            Thread.sleep(300)
+            stylus(s, box(0.36f))
+            waitFor("first heading") { on(s) { a -> a.study!!.notebook!!.headings.size == 1 } }
+            assertTrue("the pen comes back for the title", on(s) { a -> a.study!!.stencil == null })
+            stylus(s, wave(s, 0.4f))
+            val h1 = on(s) { a -> a.study!!.notebook!!.headings.single() }
+            waitFor("title on the heading") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(h1.id, NotebookShelf.EVERYWHERE).isNotEmpty() } }
+            shot("27-heading-drawn")
+            on(s) { a -> a.study!!.notebook!!.view.showPage(1, animate = false); a.study!!.setHeadingLevel(2); a.study!!.pickFromBag(stencil!!) }
+            Thread.sleep(300)
+            stylus(s, box(0.46f))
+            waitFor("second heading") { on(s) { a -> a.study!!.notebook!!.headings.size == 2 } }
+            stylus(s, wave(s, 0.5f))
+            Thread.sleep(400)
+
+            // The contents (NOTE-08): page order, indented by level; a jump and Back returns in one press.
+            on(s) { a -> a.study!!.openContents() }
+            Thread.sleep(900)
+            shot("28-contents")
+            assertEquals(listOf(1, 2), on(s) { a -> a.study!!.contents!!.entries.map { it.level } })
+            assertEquals(listOf(0, 1), on(s) { a -> a.study!!.contents!!.entries.map { it.pageIndex } })
+            on(s) { a -> a.study!!.contents!!.pick(1) }
+            Thread.sleep(600)
+            assertTrue(on(s) { a -> a.study!!.contents == null && a.study!!.notebook!!.view.currentPage == 1 })
+            on(s) { a -> a.study!!.back() }
+            assertTrue("Back returns to the contents", on(s) { a -> a.study!!.contents != null })
+            // Editing a heading updates its entry (NOTE-09) while the contents is open.
+            on(s) { a -> val n = a.study!!.notebook!!; NotebookShelf.setHeading(n.doc, n.book.id, h1, h1.copy(level = 3), System.currentTimeMillis()) }
+            waitFor("entry follows the edit") { on(s) { a -> a.study!!.contents!!.entries.map { it.level } == listOf(3, 2) } }
+            Thread.sleep(600)
+            shot("29-contents-after-edit")
+            on(s) { a -> a.study!!.back() }
+            assertTrue(on(s) { a -> a.study!!.contents == null && a.study!!.notebook != null })
 
             // Back returns to the Bible.
             on(s) { a -> a.study!!.back() }
