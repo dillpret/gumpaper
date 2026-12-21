@@ -162,7 +162,26 @@ object BibleShelf {
     /** Throws a Bible away for good: only from the wastebasket, after the stronger warning (BIBLE-09). */
     fun dispose(store: Store, book: Book) {
         require(book.trashedAt != null) { "only a Bible in the wastebasket can be thrown away" }
-        store.disposeBook(book.id)
+        store.db.transaction {
+            // CLIP-11: clippings cut from it elsewhere become standalone text: they keep its text
+            // source and look, and their reference, but lead nowhere.
+            val binding = store.binding(book.id)?.first
+            if (book.textSource != null && binding != null && clippingsElsewhere(store, book.id) > 0)
+                store.setMeta(ghostKey(book.id), "${book.textSource}\n$binding")
+            store.disposeBook(book.id)
+        }
+    }
+
+    /** Live clippings cut from Bible [book] that lie in other books (its delete warning says how many, CLIP-11). */
+    fun clippingsElsewhere(store: Store, book: Id): Int = store.clipsFrom(book).count { it.trashedAt == null && it.book != book }
+
+    private fun ghostKey(book: Id) = "bible.ghost.$book"
+
+    /** A disposed Bible's text source and look, kept for its clippings (CLIP-11), or null. */
+    fun ghost(store: Store, book: Id): Pair<Id, BibleBinding>? {
+        val v = store.meta(ghostKey(book))?.takeIf { it.isNotEmpty() } ?: return null
+        val nl = v.indexOf('\n').takeIf { it > 0 } ?: return null
+        return runCatching { Id.parse(v.substring(0, nl)) to BibleBindingJson.decode(v.substring(nl + 1)) }.getOrNull()
     }
 
     /** A note waiting in the wastebasket, with the Bible book it was written beside. */

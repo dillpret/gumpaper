@@ -77,7 +77,7 @@ class NotebookInput(
         mode = if (clipGestures.carrying) Mode.LIFT else Mode.IGNORE
     }
     private val rippleStart = Runnable {
-        if (mode == Mode.PAN && !tapMoved && fingers <= 1 && view.clipAt(tapX, tapY) != null) view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS)
+        if (mode == Mode.PAN && !tapMoved && fingers <= 1 && (view.clipAt(tapX, tapY) != null || holdCandidate != null)) view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS)
     }
     private fun cancelHold() { view.removeCallbacks(clipHold); view.removeCallbacks(rippleStart); view.stopRipple() }
 
@@ -193,7 +193,9 @@ class NotebookInput(
             MotionEvent.ACTION_POINTER_UP -> { holdSpan = 0f; holdW = view.heldRect?.width ?: holdW; holdH = view.heldRect?.height ?: holdH }
             MotionEvent.ACTION_MOVE -> {
                 val idx = 0
-                if (abs(e.getX(idx) - downX) > slop || abs(e.getY(idx) - downY) > slop) holdMoved = true
+                // Fingers wobble while held: only a real drag moves it, so letting go opens the menu.
+                if (!holdMoved && Math.hypot((e.getX(idx) - downX).toDouble(), (e.getY(idx) - downY).toDouble()) > HOLD_DRIFT_DP * view.resources.displayMetrics.density) holdMoved = true
+                if (!holdMoved && e.pointerCount < 2) return true
                 val m = view.screenToPage(i); val p = floatArrayOf(e.getX(idx), e.getY(idx)); m.mapPoints(p)
                 // Two fingers resize it (the first keeps moving it).
                 var w = holdW; var hh = holdH
@@ -299,7 +301,7 @@ class NotebookInput(
                 downX = e.x; downY = e.y
                 // A clipping lies over headings: holding it is the clipping's (WU-23).
                 holdCandidate = if (view.clipAt(e.x, e.y) != null) null else view.pageAt(e.x, e.y)?.let { (i, x, y) -> view.headingAt(i, x, y)?.let { i to it } }
-                if (holdCandidate != null) view.postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                if (holdCandidate != null) view.postDelayed(longPress, HOLD_MS)
             }
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.removeCallbacks(longPress)
             MotionEvent.ACTION_MOVE -> if (abs(e.x - downX) > slop || abs(e.y - downY) > slop) view.removeCallbacks(longPress)
@@ -377,6 +379,8 @@ class NotebookInput(
         /** Usual sizes of H1 to H3 areas placed by a tap, in millimetres. */
         private val DEFAULT_SIZES = listOf(90.0 to 16.0, 70.0 to 12.0, 50.0 to 9.0)
         const val HOLD_MS = 500L
+        /** After a hold, how far a finger may wander before it counts as a drag (shared with the page overview). */
+        const val HOLD_DRIFT_DP = app.gumpaper.app.notebook.PageOverview.HOLD_DRIFT_DP
         const val RIPPLE_DELAY_MS = 110L
         const val TAP_SLOP_DP = 10f
     }

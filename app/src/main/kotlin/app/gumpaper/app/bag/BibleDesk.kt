@@ -39,6 +39,17 @@ interface BibleDesk {
      * Runs in the background and calls [done] on the main thread with the new Bible, or null.
      */
     fun makeTestBible(like: Book, done: (Book?) -> Unit) { done(null) }
+
+    // ---- Extra notebooks share the book divider and the wastebasket (BAG-02, SAFE-09) ----
+
+    /** Bound notebooks in the bag, shown after the Bibles. */
+    fun notebooks(): List<BookCover> = emptyList()
+    /** Moves a notebook to the wastebasket (its clippings' backlinks hide, CLIP-09). */
+    fun trashNotebook(book: Book) {}
+    /** CREATE-07: a notebook's cover stays decoratable. */
+    fun restyleNotebookCover(book: Id, coverArgb: Int) {}
+    /** Live clippings cut from Bible [book] that lie elsewhere (the delete warning says how many, CLIP-11). */
+    fun clippingsFrom(book: Id): Int = 0
 }
 
 /** A deleted note as the wastebasket shows it. */

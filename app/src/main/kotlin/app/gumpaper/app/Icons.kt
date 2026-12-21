@@ -40,6 +40,9 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         // Scripture clippings (WU-23): a printed scrap with a scissor cut; tape a strip of tape;
         // untape a strip peeling up; source a small open book with a return arrow.
         CLIP, TAPE, UNTAPE, SOURCE,
+        // Hold menus (2026-12-21): duplicate = two sheets, one lying over the other; send to back
+        // = a sheet sliding under another.
+        COPY, TO_BACK,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -197,6 +200,19 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     canvas.drawPath(path, stroke)
                 }
                 canvas.restore()
+            }
+            Icon.COPY -> {
+                stroke.strokeWidth = 1.8f
+                r.set(3.5f, 3.5f, 15f, 15f); canvas.drawRoundRect(r, 2.5f, 2.5f, stroke)
+                solid.color = if (fill != 0) fill else Ui.CARD
+                r.set(9f, 9f, 20.5f, 20.5f); canvas.drawRoundRect(r, 2.5f, 2.5f, solid); canvas.drawRoundRect(r, 2.5f, 2.5f, stroke)
+            }
+            Icon.TO_BACK -> {
+                stroke.strokeWidth = 1.8f
+                // The sheet behind, partly hidden by the front one, with a small downward arrow.
+                path.moveTo(9f, 15f); path.lineTo(3.5f, 15f); path.lineTo(3.5f, 3.5f); path.lineTo(15f, 3.5f); path.lineTo(15f, 9f)
+                canvas.drawPath(path, stroke)
+                r.set(9f, 9f, 20.5f, 20.5f); canvas.drawRoundRect(r, 2.5f, 2.5f, stroke)
             }
             Icon.SOURCE -> {
                 // An open book, with an arrow curving back into it: "where this came from".

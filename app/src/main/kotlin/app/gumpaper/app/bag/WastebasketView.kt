@@ -96,7 +96,7 @@ class WastebasketView(
                 canvas.restore()
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
-        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
+        addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = if (b.isNotebook) "Notebook, with its pages and ink" else "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
             text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         })
@@ -138,7 +138,15 @@ class WastebasketView(
     }
 
     /** BIBLE-09: the second, stronger warning before a Bible and everything in it is gone. */
+    private val BookCover.isNotebook get() = book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK
+
     private fun confirmDisposeBible(b: BookCover) {
+        if (b.isNotebook) {
+            AlertDialog.Builder(context).setTitle("Throw this notebook away for good?")
+                .setMessage("Every page, heading, clipping and all the ink in it will be permanently lost. This can't be undone.")
+                .setPositiveButton("Throw it all away") { _, _ -> desk?.dispose(b.book); refresh() }.setNegativeButton("Keep", null).show()
+            return
+        }
         AlertDialog.Builder(context).setTitle("Throw this Bible away for good?")
             .setMessage("Every note in its magic margin, every highlight and all the ink in it will be permanently lost. This can't be undone.")
             .setPositiveButton("Throw it all away") { _, _ -> desk?.dispose(b.book); refresh() }.setNegativeButton("Keep", null).show()
@@ -179,7 +187,9 @@ class WastebasketView(
         val notes = notes
         val n = entries.size + notes.size
         if (n + books.size == 0) return
-        val lost = if (books.isEmpty()) "" else " ${if (books.size == 1) "The Bible" else "The ${books.size} Bibles"} in it will lose every note, highlight and all their ink."
+        val bibles = books.count { !it.isNotebook }; val notebooks = books.size - bibles
+        val lost = (if (bibles == 0) "" else " ${if (bibles == 1) "The Bible" else "The $bibles Bibles"} in it will lose every note, highlight and all their ink.") +
+            (if (notebooks == 0) "" else " ${if (notebooks == 1) "The notebook" else "The $notebooks notebooks"} in it will lose every page and all their ink.")
         AlertDialog.Builder(context).setMessage("Throw away all ${n + books.size} things in the wastebasket for good?$lost This can't be undone.")
             .setPositiveButton("Empty it") { _, _ -> workshop.emptyWastebasket(); notes.forEach { desk?.disposeNote(it) }; books.forEach { desk?.dispose(it.book) }; refresh() }.setNegativeButton("Keep", null).show()
     }

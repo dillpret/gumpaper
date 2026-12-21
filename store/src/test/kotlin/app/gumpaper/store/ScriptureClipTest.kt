@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-10, OBJECT-09
+// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
@@ -113,6 +113,68 @@ class ScriptureClipTest {
         assertEquals(off, reader.clipById(clip.id))
         assertTrue(doc.undo()); sched.runAll()
         assertEquals(listOf(clip), doc.clipsFrom(bible.id))
+    }
+
+    @Test fun `WU-25 page copies and deletes, notebook trash and Bible disposal keep clippings honest`() {
+        val path = File(dir, "life.db").path
+        val wdb = JdbcDb(path)
+        Schema.migrator.migrate(wdb) { error("fresh") }
+        val writer = Store(wdb)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        val source = Id.new()
+        val bible = Book(Id.new(), bag.id, BookKind.BIBLE, source, t).also(writer::insertBook)
+        writer.putBinding(bible.id, app.gumpaper.text.layout.BibleBindingJson.encode(app.gumpaper.text.layout.BibleBinding()), t)
+        val draft = NotebookShelf.newDraft(writer, bag.id, app.gumpaper.text.layout.NotebookBinding(), t, Id::new)
+        val p1 = NotebookShelf.bind(writer, draft.id, t, Id::new)
+        val reader = Store(JdbcDb(path))
+        val sched = Sched()
+        val doc = Document(reader, SaveQueue(writer, sched), History(draft.id, 100), clock = { t })
+        val clip = ScriptureClip(
+            Surface(Id.new(), draft.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = p1.id, orderKey = "", size = MmSize(60.0, 18.5), createdAt = t, modifiedAt = t),
+            sourceBook = bible.id, bookCode = "PSA", fromChapter = 23, fromVerse = 1, toChapter = 23, toVerse = 6, xMm = 4.0, yMm = 12.5, taped = true,
+        )
+        doc.perform(Edit(Id.new(), draft.id, listOf(Op.AddClipping(clip))))
+        // Handwriting on the clipping.
+        val style = writer.internStyle(app.gumpaper.core.model.BrushStyle(app.gumpaper.core.model.ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
+        val pts = app.gumpaper.core.StrokePoints(floatArrayOf(0f, 3f), floatArrayOf(0f, 1f), null, null)
+        val mark = app.gumpaper.core.model.Mark(Id.new(), Id.new(), style)
+        doc.perform(Edit(mark.action, draft.id, listOf(Op.AddMark(mark, listOf(app.gumpaper.core.model.InkPortion(Id.new(), mark.id, clip.id, app.gumpaper.core.MmPoint(2.0, 2.0), pts.bounds().offset(2.0, 2.0).outset(0.5), app.gumpaper.core.StrokeCodec.encode(pts)))))))
+        fun stored() = doc.surfaces(draft.id, SurfaceKind.PAGE)
+        assertTrue(NotebookShelf.hasInk(doc, draft.id, p1.id), "a page with a clipping asks before deleting")
+
+        // CLIP-10: a duplicated page's clipping is its own copy, with its own label and handwriting.
+        NotebookShelf.duplicate(doc, draft.id, stored(), p1.id, t, Id::new)
+        val p2 = stored()[1]
+        val copy = doc.clipsOn(p2.id).single()
+        assertTrue(copy.id != clip.id)
+        assertEquals(1, doc.inkIn(copy.id, NotebookShelf.EVERYWHERE).size)
+        assertEquals(2, doc.clipsFrom(bible.id).size, "two backlinks")
+
+        // CLIP-09: deleting the page takes its clipping off; undo brings the label back.
+        NotebookShelf.delete(doc, draft.id, stored(), p2.id)
+        assertEquals(listOf(clip.id), doc.clipsFrom(bible.id).map { it.id })
+        doc.undo()
+        assertEquals(2, doc.clipsFrom(bible.id).size)
+        sched.runAll()
+
+        // Trashing the notebook hides its backlinks (StudyScreen filters by the book); restore and dispose.
+        NotebookShelf.trash(writer, draft.id, t + 1)
+        assertEquals(listOf(draft.id), NotebookShelf.trashed(writer, bag.id).map { it.id })
+        assertTrue(NotebookShelf.notebooks(writer, bag.id).isEmpty())
+        NotebookShelf.restore(writer, draft.id)
+        assertTrue(NotebookShelf.trashed(writer, bag.id).isEmpty())
+        assertEquals(2, BibleShelf.clippingsElsewhere(writer, bible.id), "the Bible's delete warning counts them")
+
+        // CLIP-11: the source Bible thrown away leaves standalone text with its look and reference.
+        writer.setBookTrashed(bible.id, t + 2)
+        BibleShelf.dispose(writer, writer.books(bag.id).first { it.id == bible.id })
+        val ghost = BibleShelf.ghost(writer, bible.id)!!
+        assertEquals(source, ghost.first)
+        assertEquals(2, writer.clipsFrom(bible.id).size, "the clippings stay")
+
+        NotebookShelf.trash(writer, draft.id, t + 3)
+        NotebookShelf.dispose(writer, writer.books(bag.id).first { it.id == draft.id })
+        assertTrue(writer.clipsFrom(bible.id).isEmpty(), "disposal removes them")
     }
 
     @Test fun `SetClipping round-trips through the undo log with the taped flag`() {

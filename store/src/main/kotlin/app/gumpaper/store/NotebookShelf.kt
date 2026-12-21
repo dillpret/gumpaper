@@ -132,6 +132,12 @@ object NotebookShelf {
             surfaceOf[h.id] = id
             ops += Op.AddHeading(h.copy(surface = h.surface.copy(id = id, parent = copy.id, createdAt = now, modifiedAt = now)))
         }
+        // Its clippings come too, each a copy with its own backlink and its handwriting (CLIP-10).
+        for (c in doc.clipsOn(src.id)) {
+            val id = newId()
+            surfaceOf[c.id] = id
+            ops += Op.AddClipping(c.copy(surface = c.surface.copy(id = id, parent = copy.id, createdAt = now, modifiedAt = now)))
+        }
         // One new mark per old one, so a stroke that ran onto a heading is still one stroke.
         val byMark = surfaceOf.keys.flatMap { doc.inkIn(it, EVERYWHERE, withPreview = false) }.groupBy { it.portion.mark }
         for ((_, ink) in byMark) {
@@ -146,7 +152,7 @@ object NotebookShelf {
 
     /** Whether [page] holds any ink: deleting it then asks first (NOTE-05). */
     fun hasInk(doc: Document, book: Id, page: Id): Boolean =
-        doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty() || doc.headings(book).any { it.page == page }
+        doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty() || doc.headings(book).any { it.page == page } || doc.clipsOn(page).isNotEmpty()
 
     /**
      * NOTE-05 delete: the page's ink goes first, then the page, as one undoable step. Marks that
@@ -160,8 +166,35 @@ object NotebookShelf {
         val ops = ArrayList<Op>()
         if (ink.isNotEmpty()) ops += Op.ReplacePortions(ink, emptyList())
         heads.forEach { ops += Op.RemoveHeading(it) }
+        // Its clippings are taken off with it (their backlinks hide, CLIP-09); undo puts them back.
+        val now = System.currentTimeMillis()
+        doc.clipsOn(page).forEach { c -> ops += Op.SetClipping(c, c.copy(trashedAt = now)) }
         ops += Op.RemoveSurface(s)
         return Edit(Id.new(), workspace, ops).also(doc::perform)
+    }
+
+    // ---- The wastebasket (SAFE-09 to SAFE-12) ----
+
+    /**
+     * Moves a notebook to the wastebasket with everything in it. Its clippings' backlinks hide
+     * while it is there (CLIP-09); a Bible that had it open forgets it.
+     */
+    fun trash(store: Store, book: Id, now: Long) = store.db.transaction {
+        store.setBookTrashed(book, now)
+        store.db.exec("UPDATE meta SET value = '' WHERE key LIKE 'study.notebook.%' AND value = ?", book.toString())
+    }
+
+    /** Notebooks of [bag] in the wastebasket, most recently deleted first. */
+    fun trashed(store: Store, bag: Id): List<Book> = store.books(bag)
+        .filter { it.kind == BookKind.NOTEBOOK && it.trashedAt != null && store.binding(it.id)?.second != null }.sortedByDescending { it.trashedAt }
+
+    /** Takes a notebook back out; its clippings' backlinks show again. */
+    fun restore(store: Store, book: Id) = store.setBookTrashed(book, null)
+
+    /** Throws a notebook away for good: only from the wastebasket, after confirmation (SAFE-12). */
+    fun dispose(store: Store, book: Book) {
+        require(book.trashedAt != null) { "only a notebook in the wastebasket can be thrown away" }
+        store.disposeBook(book.id)
     }
 
     // ---- Headings (NOTE-06 to NOTE-09) ----

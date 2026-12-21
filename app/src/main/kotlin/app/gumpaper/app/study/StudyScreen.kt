@@ -36,6 +36,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     var onNewBible: (() -> Unit)? = null
     /** Opens another Bible picked in the bag. */
     var onOpenBible: ((Book) -> Unit)? = null
+    /** Back into another Bible of the bag (NAV-04): it opens at [NavLocation] instead of where it was left. */
+    var onOpenBibleAt: ((Book, app.gumpaper.core.nav.NavLocation) -> Unit)? = null
     /** Starts a new notebook draft in the book-creation workshop (WU-21); set by the activity. */
     var onNewNotebook: (() -> Unit)? = null
 
@@ -298,7 +300,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         restore()
         // NAV-02: a notebook left open reopens where it was.
         graph.reader.meta(openNotebookKey)?.takeIf { it.isNotEmpty() }?.let { id ->
-            app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }?.let { post { if (notebook == null) openNotebook(it) } }
+            app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }?.let { post { if (notebook == null) openNotebook(it, record = false) } }
         }
         refreshUndo()
     }
@@ -442,9 +444,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             bibles = { bookCovers() },
             onBible = { b ->
                 closeBag()
+                // Switching books through the bag is a history hop (NAV-04).
                 if (b.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) openNotebook(b)
-                else if (notebook != null && b.id == bible.id) closeNotebook()
-                else onOpenBible?.invoke(b)
+                else if (notebook != null && b.id == bible.id) { recordHop(); closeNotebook() }
+                else if (b.id != bible.id) { recordHop(); onOpenBible?.invoke(b) }
             },
             onPick = { pickFromBag(it) },
             onDivider = { d -> bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) },
@@ -509,6 +512,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         return app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id, graph.workshop(b.bag).contents.label(b.id))
     }
 
+    private fun notebookCover(b: Book): app.gumpaper.app.bag.BookCover {
+        val l = app.gumpaper.store.NotebookShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.NotebookBinding()
+        return app.gumpaper.app.bag.BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents.label(b.id))
+    }
+
     /** The bag's Bibles for the bag views (BIBLE-08 to BIBLE-10), saved on the save thread. */
     val desk = object : app.gumpaper.app.bag.BibleDesk {
         override fun covers() = BibleShelf.bibles(graph.reader, bible.bag).map(::cover)
@@ -518,12 +526,36 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         override fun trash(book: Book, newDefault: Id?) {
             if (!graph.onSaveThread { BibleShelf.trash(it, book, newDefault, System.currentTimeMillis()) }) return
             workshop?.invalidateBooks()
-            // NAV-10: deleting the open Bible lands on the default one, read-first, never on nothing.
-            if (book.id == bible.id) BibleShelf.defaultBible(graph.reader, bible.bag)?.let { next -> post { closeWorkshop(); onOpenBible?.invoke(next) } }
+            forget(book.id) // NAV-08
+            // NAV-10: deleting the open Bible lands on the most recent remaining history place in
+            // another Bible, else on the default one, read-first, never on nothing.
+            if (book.id == bible.id) post {
+                closeWorkshop()
+                if (!goBack(biblesOnly = true)) BibleShelf.defaultBible(graph.reader, bible.bag)?.let { next -> onOpenBible?.invoke(next) }
+            }
         }
-        override fun trashed() = BibleShelf.trashed(graph.reader, bible.bag).map(::cover)
-        override fun restore(book: Id) { graph.onSaveThread { BibleShelf.restore(it, book) }; workshop?.invalidateBooks() }
-        override fun dispose(book: Book) { graph.onSaveThread { BibleShelf.dispose(it, book) } }
+        // The wastebasket holds deleted notebooks beside deleted Bibles (SAFE-09).
+        override fun trashed() = (BibleShelf.trashed(graph.reader, bible.bag).map(::cover) +
+            app.gumpaper.store.NotebookShelf.trashed(graph.reader, bible.bag).map(::notebookCover)).sortedByDescending { it.book.trashedAt }
+        override fun restore(book: Id) {
+            val nb = graph.reader.books(bible.bag).firstOrNull { it.id == book }?.kind == app.gumpaper.core.model.BookKind.NOTEBOOK
+            graph.onSaveThread { if (nb) app.gumpaper.store.NotebookShelf.restore(it, book) else BibleShelf.restore(it, book) }
+            workshop?.invalidateBooks(); refreshBacklinks(); page.invalidate()
+        }
+        override fun dispose(book: Book) {
+            graph.onSaveThread { graph.saves.flush(); if (book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) app.gumpaper.store.NotebookShelf.dispose(it, book) else BibleShelf.dispose(it, book) }
+            refreshBacklinks(); page.invalidate()
+        }
+
+        override fun notebooks() = app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).map(::notebookCover)
+        override fun trashNotebook(book: Book) {
+            if (notebook?.book?.id == book.id) closeNotebook()
+            graph.onSaveThread { graph.saves.flush(); app.gumpaper.store.NotebookShelf.trash(it, book.id, System.currentTimeMillis()) }
+            forget(book.id) // NAV-08: restoring it does not bring these back
+            workshop?.invalidateBooks(); refreshBacklinks(); page.invalidate()
+        }
+        override fun restyleNotebookCover(book: Id, coverArgb: Int) { graph.onSaveThread { app.gumpaper.store.NotebookShelf.restyleCover(it, book, coverArgb = coverArgb) } }
+        override fun clippingsFrom(book: Id): Int { graph.onSaveThread { graph.saves.flush() }; return BibleShelf.clippingsElsewhere(graph.reader, book) }
 
         override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
 
@@ -800,7 +832,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * Opens the slip for [code] [ch]:[v] with text from Bible [book] (XREF-06), pointing at [anchor]
      * (screen-view pixels). Never changes note focus (XREF-01).
      */
-    private fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: android.graphics.RectF, x: Float, lightsPage: Boolean) {
+    private fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: android.graphics.RectF, x: Float, lightsPage: Boolean, notice: String? = null) {
         closeXref(animated = false)
         val verse = app.gumpaper.core.xref.Verse.of(code, ch, v) ?: return
         val look = clipArt.look(book)
@@ -810,7 +842,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val note = when {
             source == null -> "This Bible's text is not available."
             refs == null -> Xrefs.failure ?: "Cross references are not available in this copy of GumPaper."
-            else -> null
+            else -> notice
         }
         val lb = look.binding
         val slip = XrefSlip(context, lb.paperArgb, lb.bodyArgb, lb.chapterNumberArgb,
@@ -1088,20 +1120,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private var deletePopup: android.widget.PopupWindow? = null
 
+    /** A held note line's menu (MARGIN-14, EXPORT-01) on the shared hold menu: share, or delete. */
     private fun offerDelete(sec: MarginView.Section, x: Float, y: Float) {
         deletePopup?.dismiss()
-        val pill = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note") { deletePopup?.dismiss(); deleteNote(sec.note.id) })
-            addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { deletePopup?.dismiss(); openNoteExport(sec) },
-                LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = Ui.dp(context, 8f).toInt() })
-        }
-        val popup = android.widget.PopupWindow(pill, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
-            isOutsideTouchable = true; elevation = Ui.dp(context, 6f)
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-        }
-        deletePopup = popup
-        popup.showAtLocation(this, Gravity.TOP or Gravity.START, (margin.left + x).toInt(), (y - Ui.dp(context, 56f)).toInt().coerceAtLeast(0))
+        val d = Ui.dp(context, 22f)
+        val at = android.graphics.RectF(margin.left + x - d, y - d, margin.left + x + d, y + d)
+        deletePopup = app.gumpaper.app.surface.HoldMenu.show(this, at, "Note", listOf(
+            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.SHARE, "Share…") { openNoteExport(sec) },
+            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note", danger = true) { deleteNote(sec.note.id) },
+        ))
     }
 
     /** Moves the note, its section and its mark links to the wastebasket as one undoable edit; the marks stay as plain marks. */
@@ -1345,7 +1372,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (c.taped) add(app.gumpaper.app.IconDrawable.Icon.UNTAPE, "Untape it, so it can move") { commitClip(place, c, c.copy(taped = false)) }
         else add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape it down, so it stays put") { commitClip(place, c, c.copy(taped = true)) }
         // Its verses change in the range picker until it has writing on it (the ink lies on its words).
-        if (!place.gestures.hasInk(c)) row.addView(Ui.pill(context, "Verses") { clipMenu?.dismiss(); changeClipVerses(place, c) }.apply { contentDescription = "Change the verses" },
+        if (!place.gestures.hasInk(c) && clipBibles().any { it.id == c.sourceBook && it.trashedAt == null }) row.addView(Ui.pill(context, "Verses") { clipMenu?.dismiss(); changeClipVerses(place, c) }.apply { contentDescription = "Change the verses" },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) })
         // The verse under the finger, in the clipping's own millimetres.
         val (px, py) = place.host.toParent(c, vx, vy)
@@ -1353,7 +1380,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val verse = clipArt.layout(c)?.let { l -> app.gumpaper.text.layout.VerseHit.at(l, local.x, local.y, 2.5) }
         if (verse != null) add(app.gumpaper.app.IconDrawable.Icon.XREF, "Cross references") {
             val d = Ui.dp(context, 14f)
-            openXref(c.sourceBook, c.bookCode, verse.first, verse.second, android.graphics.RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false)
+            val (from, notice) = xrefBible(c)
+            openXref(from, c.bookCode, verse.first, verse.second, android.graphics.RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false, notice = notice)
         }
         add(app.gumpaper.app.IconDrawable.Icon.SOURCE, "Read it in its Bible") { showPassage(c) }
         add(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take the clipping off") { commitClip(place, c, c.copy(trashedAt = System.currentTimeMillis())) }
@@ -1391,17 +1419,37 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
     }
 
+    /**
+     * XREF-07: where a clipping's cross references come from: its own Bible, or the default one
+     * (named in the slip) while its own is in the wastebasket or thrown away.
+     */
+    private fun xrefBible(c: app.gumpaper.core.model.ScriptureClip): Pair<Id, String?> {
+        val own = graph.reader.books(bible.bag).firstOrNull { it.id == c.sourceBook }
+        if (own != null && own.trashedAt == null) return c.sourceBook to null
+        val d = BibleShelf.defaultBible(graph.reader, bible.bag) ?: return c.sourceBook to null
+        val n = BibleShelf.bibles(graph.reader, bible.bag).indexOfFirst { it.id == d.id } + 1
+        return d.id to "From your default Bible (Bible $n)"
+    }
+
     /** Opens a clipping's passage in its Bible (from the notebook: Back returns to the notebook's Bible view). */
     private fun showPassage(c: app.gumpaper.core.model.ScriptureClip) {
+        // CLIP-11: the link pauses while its Bible is in the wastebasket and ends when it is thrown away.
+        val own = graph.reader.books(bible.bag).firstOrNull { it.id == c.sourceBook }
+        if (own == null || own.trashedAt != null) {
+            val why = if (own == null) "The Bible this clipping was cut from was thrown away. The clipping keeps its words and reference."
+                else "The Bible this clipping was cut from is in the wastebasket. Put it back to follow the link again."
+            android.widget.Toast.makeText(context, why, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         if (c.sourceBook != bible.id) {
             android.widget.Toast.makeText(context, "This clipping comes from another Bible. Open that Bible from the bag to read it there.", android.widget.Toast.LENGTH_LONG).show()
             return
         }
-        closeNotebook()
         val i = scrolls.indexOfFirst { it.bookId == c.bookCode && (it.chapter == null || it.chapter == c.fromChapter) }
         if (i < 0) return
         val l = layoutOf(i)
-        recordHop()
+        recordHop() // from the notebook, when one is open: Back returns to the clipping
+        closeNotebook()
         val y = (l.verses.firstOrNull { it.chapter == c.fromChapter && it.verse == c.fromVerse }?.top ?: l.chapterTop(c.fromChapter) ?: 0.0) - 8.0
         if (i != index) openBook(i, y) else page.jumpTo(y)
     }
@@ -1468,8 +1516,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * Redo stay where they are and act on the notebook; the reference pill names the page and
      * opens the page overview, the side pills turn pages (NOTE-03).
      */
-    fun openNotebook(book: Book) {
+    fun openNotebook(book: Book, record: Boolean = true) {
         if (notebook?.book?.id == book.id) return
+        if (record) recordHop() // NAV-04: opening a notebook is a book switch
         notebook?.let { it.release(); removeView(it.view) }
         notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
         val n = app.gumpaper.app.notebook.NotebookMode(context, graph, book, ipv, clipArt)
@@ -1701,15 +1750,31 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     // ---- Navigation history and Back (WU-16, NAV-03 to NAV-11) ----
 
-    private val navKey get() = "study.nav.${bible.id}"
-    val nav: app.gumpaper.core.nav.NavHistory by lazy { app.gumpaper.core.nav.NavHistory.decode(graph.reader.meta(navKey)) }
-
-    /** The index of the scroll for [bookId], or -1. */
-    fun scrollIndex(bookId: String) = scrolls.indexOfFirst { it.bookId == bookId }
-
-    private fun here(): app.gumpaper.core.nav.NavLocation? = scrolls.getOrNull(index)?.let {
-        app.gumpaper.core.nav.NavLocation(it.key, page.oy, page.pxPerMm, page.ox)
+    /**
+     * One history for the whole bag (NAV-04): its Bibles and notebooks share it. A place names its
+     * book and page as "<book id>:<scroll key>" (a notebook's page key is empty; its camera says
+     * where). A Bible's history from before notebooks joined is read in once.
+     */
+    private val navKey get() = "study.nav.bag.${bible.bag}"
+    val nav: app.gumpaper.core.nav.NavHistory by lazy {
+        graph.nav(bible.bag, navKey) {
+            graph.reader.meta("study.nav.${bible.id}")?.split(';')?.filter { it.isNotEmpty() }?.joinToString(";") { "${bible.id}:$it" }
+        }
     }
+
+    /** The index of the scroll for [key] ("PSA", "PSA/23" or a history place), or -1. */
+    fun scrollIndex(key: String): Int {
+        val k = key.substringAfter(':')
+        return scrolls.indexOfFirst { it.key == k }.takeIf { it >= 0 } ?: scrolls.indexOfFirst { it.bookId == k }
+    }
+
+    private fun here(): app.gumpaper.core.nav.NavLocation? {
+        notebook?.let { n -> return app.gumpaper.core.nav.NavLocation("${n.book.id}:", n.view.oy, n.view.pxPerMm, n.view.ox) }
+        return scrolls.getOrNull(index)?.let { app.gumpaper.core.nav.NavLocation("${bible.id}:${it.key}", page.oy, page.pxPerMm, page.ox) }
+    }
+
+    /** NAV-08: a deleted book's places leave the history for good. */
+    private fun forget(book: Id) { nav.removeIf { it.book.startsWith("$book:") }; saveNav() }
 
     /** A chapter or book jump: the place being left joins the history (NAV-04). */
     private fun recordHop() {
@@ -1726,24 +1791,49 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * destinations are skipped (NAV-08); one that fails to load is reported by name and kept in
      * the history so the next Back retries it (NAV-09).
      */
-    fun goBack(): Boolean {
-        val step = nav.back({ to -> scrolls.any { it.key == to.book } }) { to ->
-            val i = scrolls.indexOfFirst { it.key == to.book }
-            layoutOf(i) // loads (and checks) the frozen layout before anything moves
-            if (i != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
-            openBook(i, to.yMm, to.zoom)
-            page.panBy(((page.ox - to.xMm) * page.pxPerMm).toFloat(), 0f)
-        }
+    fun goBack(biblesOnly: Boolean = false): Boolean {
+        // Only bound, live books: drafts and the wastebasket are never history places (NAV-08).
+        val books = (BibleShelf.bibles(graph.reader, bible.bag) + app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag)).associateBy { it.id.toString() }
+        val step = nav.back({ to ->
+            val id = to.book.substringBefore(':')
+            when {
+                biblesOnly && books[id]?.kind != app.gumpaper.core.model.BookKind.BIBLE -> false
+                id == bible.id.toString() -> !biblesOnly && scrollIndex(to.book) >= 0
+                else -> id in books
+            }
+        }) { to -> arrive(to, books[to.book.substringBefore(':')]) }
         saveNav()
         return when (step) {
             is app.gumpaper.core.nav.BackStep.Went -> { scheduleRemember(); true }
             app.gumpaper.core.nav.BackStep.Empty -> false
             is app.gumpaper.core.nav.BackStep.Failed -> {
-                val name = scrolls.firstOrNull { it.key == step.to.book }?.let { s -> s.name + (s.chapter?.let { " $it" } ?: "") } ?: step.to.book
+                val book = books[step.to.book.substringBefore(':')]
+                val name = if (book?.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) "The notebook"
+                    else scrolls.getOrNull(scrollIndex(step.to.book))?.let { s -> s.name + (s.chapter?.let { " $it" } ?: "") } ?: step.to.book
                 showLoadFailure(name, step.error)
                 false
             }
         }
+    }
+
+    /**
+     * Goes to a history place: in this Bible, in one of the bag's notebooks (opened over this
+     * Bible), or in another Bible, whose own study screen then opens there.
+     */
+    internal fun arrive(to: app.gumpaper.core.nav.NavLocation, book: Book? = null) {
+        if (book != null && book.id != bible.id) {
+            if (book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) {
+                openNotebook(book, record = false)
+                notebook?.view?.restore(Triple(to.xMm, to.yMm, to.zoom))
+            } else (onOpenBibleAt ?: error("no way to open another Bible")).invoke(book, to)
+            return
+        }
+        val i = scrollIndex(to.book)
+        layoutOf(i) // loads (and checks) the frozen layout before anything moves
+        if (notebook != null) closeNotebook()
+        if (i != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+        openBook(i, to.yMm, to.zoom)
+        page.panBy(((page.ox - to.xMm) * page.pxPerMm).toFloat(), 0f)
     }
 
     /** NAV-09: an unexpected load failure is said out loud, never skipped silently. */
@@ -1772,7 +1862,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val state = backState()
         // From a notebook, Back returns to the Bible it was opened over (NAV-04: one hop).
         if (notebook != null && !state.overlay && !state.workshop && !state.placement) {
-            if (contentsReturn) openContents() else closeNotebook()
+            // A contents jump returns to the contents first (AC-28), then the shared history.
+            if (contentsReturn) openContents() else if (!goBack()) closeNotebook()
             return app.gumpaper.core.nav.BackPriority.Action.GO_BACK
         }
         val a = app.gumpaper.core.nav.BackPriority.decide(state)
