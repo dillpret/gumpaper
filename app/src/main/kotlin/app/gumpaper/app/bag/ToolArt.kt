@@ -31,6 +31,7 @@ object ToolArt {
         ToolType.HIGHLIGHTER -> Size(15f, 92f)
         ToolType.WAX -> Size(9f, 88f)
         ToolType.ERASER -> Size(22f, 46f)
+        ToolType.HEADING -> Size(24f, 66f)
         else -> Size(12f, 60f)
     }
 
@@ -110,6 +111,7 @@ object ToolArt {
             ToolType.HIGHLIGHTER -> highlighter(canvas, ink, body, style)
             ToolType.WAX -> wax(canvas, ink, body, style)
             ToolType.ERASER -> eraser(canvas)
+            ToolType.HEADING -> stencil(canvas)
             else -> { val s = size(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
         }
     }
@@ -452,6 +454,31 @@ object ToolArt {
         rrect(cv, -hw - 0.3f, l * 0.3f, hw + 0.3f, l * 0.78f, 1.2f, 0xFFB9D3EA.toInt())
         fill(0x40FFFFFF); cv.drawRect(-hw - 0.3f, l * 0.3f, -hw + 3f, l * 0.78f, paint)
         rrect(cv, -hw * 0.6f, l * 0.44f, hw * 0.6f, l * 0.64f, 2f, 0xCCFFFFFF.toInt())
+    }
+
+    /**
+     * The heading stencil (NOTE-07): a smoky see-through plastic card with three window cut-outs,
+     * big to small, marked 1 to 3 (heading levels), and a hang hole at the top.
+     */
+    private fun stencil(cv: Canvas) {
+        val s = size(ToolType.HEADING); val hw = s.widthMm / 2; val l = s.lengthMm
+        val layer = cv.saveLayer(-hw - 1f, -1f, hw + 1f, l + 1f, null)
+        rrect(cv, -hw, 0f, hw, l, 3f, 0xB8A9C7DA.toInt())
+        // A sheen down the left edge, like moulded plastic.
+        fill(0x50FFFFFF); cv.drawRect(-hw + 1.2f, 2f, -hw + 3.2f, l - 2f, paint)
+        val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+        cv.drawCircle(0f, 5f, 2.2f, cut)
+        val windows = listOf(Triple(15f, 9.5f, 1), Triple(33f, 7.5f, 2), Triple(48f, 5.5f, 3))
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC2E4A5E.toInt(); textSize = 3.2f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
+        for ((top, h, n) in windows) {
+            val w = hw * 2 - 9f - (n - 1) * 3f
+            r.set(-hw + 7f, top, -hw + 7f + w, top + h)
+            cv.drawRoundRect(r, 0.8f, 0.8f, cut)
+            edgePaint.color = 0x40000000; cv.drawRoundRect(r, 0.8f, 0.8f, edgePaint)
+            cv.drawText(n.toString(), -hw + 3.6f, top + h / 2 + 1.1f, text)
+        }
+        r.set(-hw, 0f, hw, l); edge(cv, 0x30, 3f)
+        cv.restoreToCount(layer)
     }
 
     // ---- drawing helpers ----

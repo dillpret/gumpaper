@@ -55,6 +55,12 @@ abstract class WriteTarget {
     /** The mark a new stroke makes, and any ops that go before it in the same step (a new note). */
     open fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> = Mark(Id.new(), action, styleId) to emptyList()
 
+    /**
+     * Where just-committed [portions] draw as fresh ink: by default where they are stored. A
+     * surface drawn by another's tiles (a notebook heading, drawn by its page) maps them there.
+     */
+    open fun freshOn(portions: List<app.gumpaper.core.model.InkPortion>): List<app.gumpaper.core.model.InkPortion> = portions
+
     /** The pen moved while writing, at ink-view point ([vx], [vy]) (the margin grows a section). */
     open fun moved(vx: Float, vy: Float) {}
     /** A stroke or erase was committed. */
@@ -295,7 +301,7 @@ class PenWriter(
         doc!!.perform(Edit(action, workspace!!, before + Op.AddMark(mark, portions)))
         lastCommitMs = (System.nanoTime() - t0) / 1e6
         t.edited()
-        t.live.addFresh(portions.map { it to live.style }) {
+        t.live.addFresh(t.freshOn(portions).map { it to live.style }) {
             done()
             lastHandOffMs = (System.nanoTime() - t0) / 1e6
         }

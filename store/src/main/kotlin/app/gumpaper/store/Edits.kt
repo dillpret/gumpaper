@@ -37,6 +37,9 @@ object Edits {
             is Op.AddSurface -> store.insertSurface(op.surface)
             is Op.RemoveSurface -> store.deleteSurface(op.surface.id)
             is Op.SetSurfaceOrder -> store.setSurfaceOrder(op.surface, op.to)
+            is Op.AddHeading -> store.insertHeading(op.heading)
+            is Op.RemoveHeading -> store.deleteHeading(op.heading.id)
+            is Op.SetHeading -> store.updateHeading(op.to)
         }
     }
 

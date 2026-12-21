@@ -13,6 +13,9 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.store.NotebookShelf
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.ink.Strokes
@@ -70,7 +73,82 @@ class NotebookView(
     @Volatile private var known: Set<Id> = emptySet()
     private val source = TileSource { key ->
         if (key.surface !in known) return@TileSource null
-        TileContent(art, doc.inkIn(key.surface, key.rect).map { it.portion to style(it.style) })
+        pageContent(key.surface, key.rect)
+    }
+
+    // ---- Headings (NOTE-06, NOTE-07) ----
+
+    /** Each page's heading areas. Read by tile threads. */
+    @Volatile private var headingsByPage: Map<Id, List<Heading>> = emptyMap()
+    @Volatile private var headingById: Map<Id, Heading> = emptyMap()
+
+    /** The heading a finger is moving: left out of the tiles and drawn floating at [heldRect]. */
+    @Volatile var held: Heading? = null
+        private set
+    var heldRect: MmRect? = null
+        private set
+    /** A dropped heading drawn floating until the tiles show it in its new place (no blink). */
+    private var settling: Triple<Heading, Int, Long>? = null
+    /** The area being drawn with the heading stencil: page index and rect on it. */
+    var draft: Pair<Int, MmRect>? = null
+        set(v) { field = v; invalidate() }
+
+    fun headingsOn(page: Id): List<Heading> = headingsByPage[page].orEmpty()
+    fun heading(id: Id): Heading? = headingById[id]
+
+    /** Sets every heading shown; redraws the page areas that changed. */
+    fun setHeadings(all: List<Heading>) {
+        val before = headingById
+        headingById = all.associateBy { it.id }
+        headingsByPage = all.groupBy { it.page }
+        for (h in all) { val o = before[h.id]; if (o == null || o != h) { tiles.invalidate(h.page, h.rect); if (o != null) tiles.invalidate(o.page, o.rect) } }
+        for ((id, o) in before) if (id !in headingById) tiles.invalidate(o.page, o.rect)
+        invalidate()
+    }
+
+    /** The heading on page [i] at page point ([x], [y]), topmost (newest) first. */
+    fun headingAt(i: Int, x: Double, y: Double): Heading? =
+        pages.getOrNull(i)?.let { p -> headingsOn(p.id).lastOrNull { it.rect.contains(x, y) } }
+
+    /**
+     * Everything page [page] shows in [region]: paper, heading areas, the page's ink and each
+     * heading's title moved onto the page. Shared by tiles, thumbnails and the contents (ENG-15).
+     */
+    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id): TileContent {
+        val heads = headingsOn(page).filter { it.id != skip }
+        val ink = ArrayList<Pair<InkPortion, BrushStyle>>()
+        doc.inkIn(page, region, withPreview = preview).mapTo(ink) { it.portion to style(it.style) }
+        for (h in heads) {
+            if (!h.rect.intersects(region)) continue
+            doc.inkIn(h.id, region.offset(-h.xMm, -h.yMm), withPreview = preview).mapTo(ink) { onPage(it.portion, h) to style(it.style) }
+        }
+        return TileContent(if (heads.isEmpty()) art else HeadingArt(art, binding, heads), ink)
+    }
+
+    /** Just [h]'s frame and title, in its own millimetres (floating, and contents miniatures). */
+    fun headingContent(h: Heading, preview: Boolean = true): TileContent {
+        val local = h.copy(xMm = 0.0, yMm = 0.0)
+        val ink = doc.inkIn(h.id, NotebookShelf.EVERYWHERE, withPreview = preview).map { it.portion to style(it.style) }
+        return TileContent(HeadingArt(NoPaper, binding, listOf(local)), ink)
+    }
+
+    /** Starts moving [h] with a finger (NOTE-07, OBJECT-16: it follows continuously). */
+    fun hold(h: Heading) {
+        held = h; heldRect = h.rect
+        tiles.invalidate(h.page, h.rect)
+        invalidate()
+    }
+
+    fun moveHeld(r: MmRect) { heldRect = r; invalidate() }
+
+    /** Lets go; [placed] is where it now lies (null when nothing changed). */
+    fun drop(placed: Heading?) {
+        val h = held ?: return
+        held = null; heldRect = null
+        val now = placed ?: h
+        tiles.invalidate(now.page, now.rect)
+        settling = Triple(now, pages.indexOfFirst { it.id == now.page }, tiles.epochNow)
+        invalidate()
     }
     val tiles = TileCache(budget, source, meshes) { postInvalidateOnAnimation() }
     val painter = app.gumpaper.app.surface.TilePainter(tiles, budget)
@@ -81,7 +159,15 @@ class NotebookView(
     private var lastOy = 0.0
     val stats = FrameStats()
 
-    private val docListener = Document.Listener { s, r -> post { tiles.invalidate(s, r); painter.dropSnap(s); invalidate() } }
+    private val docListener = Document.Listener { s, r ->
+        post {
+            // A heading's title is drawn by its page's tiles.
+            val h = headingById[s]
+            if (h != null) { tiles.invalidate(h.page, r.offset(h.xMm, h.yMm)); painter.dropSnap(h.page) }
+            else { tiles.invalidate(s, r); painter.dropSnap(s) }
+            invalidate()
+        }
+    }
 
     init {
         doc.addListener(docListener)
@@ -249,6 +335,27 @@ class NotebookView(
         }
     }
 
+    /**
+     * Glides so [area] on page [i] sits a little below the chrome, horizontally in view (NOTE-09
+     * contents jump; works on a continuous canvas too). Instant with reduced motion.
+     */
+    fun showArea(i: Int, area: MmRect) {
+        if (i !in pages.indices || pxPerMm <= 0f) return
+        stopFling()
+        val viewW = width / pxPerMm.toDouble()
+        val ty = pageY(i) + area.minY - chromeTopPx / pxPerMm - 12.0
+        val wantX = pageX + area.minX - 12.0
+        val tx = if (wantX < ox || pageX + area.maxX > ox + viewW) wantX else ox
+        val fx = ox; val fy = oy
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { ox = tx; oy = ty; clamp(); invalidate(); onCameraChanged?.invoke(); return }
+        glide?.cancel()
+        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 360; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { val t = it.animatedValue as Float; ox = fx + (tx - fx) * t; oy = fy + (ty - fy) * t; clamp(); invalidate(); onCameraChanged?.invoke() }
+            start()
+        }
+    }
+
     /** Page [i]'s millimetres to view pixels (Ink's wet-stroke transform is the inverse). */
     fun pageToScreen(i: Int): Matrix = Matrix().apply {
         setTranslate((pageX - ox).toFloat(), (pageY(i) - oy).toFloat())
@@ -323,6 +430,7 @@ class NotebookView(
             painter.draw(canvas, s.id, bounds, local, level, k, ox - px, oy - py, dirY, frame)
             missing += frame.missing; blank += frame.blank
             live.draw(canvas, s.id, k, ox - px, oy - py, frame.covered)
+            drawFloating(canvas, i, k, px, py)
             canvas.restore()
             if (paged && binding.pageNumbers) {
                 // Small page numbers at the outer foot of each sheet (paged look, CREATE-08).
@@ -335,12 +443,55 @@ class NotebookView(
         onFrame?.invoke()
     }
 
+    private val floatRenderer by lazy { app.gumpaper.ink.TileRenderer(meshes) }
+    private val draftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; color = HeadingArt.frameColour(binding) or 0xFF000000.toInt()
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 8f), 0f)
+    }
+    private val liftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000 }
+
+    /** The held or settling heading and the stencil's draft area, over page [i]. */
+    private fun drawFloating(canvas: Canvas, i: Int, k: Float, px: Double, py: Double) {
+        fun place(r: MmRect) = RectF(((r.minX + px - ox) * k).toFloat(), ((r.minY + py - oy) * k).toFloat(), ((r.maxX + px - ox) * k).toFloat(), ((r.maxY + py - oy) * k).toFloat())
+        draft?.takeIf { it.first == i }?.let { (_, r) -> draftPaint.strokeWidth = Ui.dp(context, 1.5f); canvas.drawRect(place(r), draftPaint) }
+        val h = held; val hr = heldRect
+        if (h != null && hr != null && pages.getOrNull(i)?.id == h.page) {
+            val at = place(hr)
+            // Lifted a little: a soft shadow under it (UX-05).
+            canvas.drawRoundRect(at.left + 4f, at.top + 6f, at.right + 4f, at.bottom + 6f, 6f, 6f, liftPaint)
+            drawHeading(canvas, h, hr, k, px, py)
+        }
+        val st = settling
+        if (st != null && st.second == i) {
+            if (tiles.showsSince(st.first.page, st.first.rect, st.third)) { settling = null; return }
+            drawHeading(canvas, st.first, st.first.rect, k, px, py)
+            postInvalidateOnAnimation()
+        }
+    }
+
+    private fun drawHeading(canvas: Canvas, h: Heading, at: MmRect, k: Float, px: Double, py: Double) {
+        canvas.save()
+        canvas.translate(((at.minX + px - ox) * k).toFloat(), ((at.minY + py - oy) * k).toFloat())
+        canvas.scale(k, k)
+        floatRenderer.draw(canvas, MmRect(0.0, 0.0, h.widthMm, h.heightMm), k.toDouble(), headingContent(h))
+        canvas.restore()
+    }
+
     fun release() {
         doc.removeListener(docListener)
         glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release()
     }
 
+    /** Draws nothing: a heading floating over the page shows the page's own paper. */
+    private object NoPaper : app.gumpaper.ink.SurfaceArt {
+        override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
+    }
+
     companion object {
+        /** Onto [h]'s page: the same stroke data, placed where the heading lies. */
+        fun onPage(p: InkPortion, h: Heading) =
+            InkPortion(p.id, p.mark, h.page, app.gumpaper.core.MmPoint(p.origin.x + h.xMm, p.origin.y + h.yMm), p.bounds.offset(h.xMm, h.yMm), p.points)
+
         /** Gap between paged sheets, and desk left either side of a page at the starting zoom. */
         const val GAP_MM = 8.0
         const val SIDE_MM = 6.0

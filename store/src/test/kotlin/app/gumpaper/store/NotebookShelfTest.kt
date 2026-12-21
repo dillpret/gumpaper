@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: NOTE-03, NOTE-04, NOTE-05, CREATE-03, CREATE-05, CREATE-06, SAFE-02
+// Spec: NOTE-03, NOTE-04, NOTE-05, NOTE-06, NOTE-07, NOTE-08, NOTE-09, CREATE-03, CREATE-05, CREATE-06, SAFE-02
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
@@ -145,22 +145,22 @@ class NotebookShelfTest {
         NotebookShelf.duplicate(doc, book.id, stored(), p2, t, Id::new)
         val dup = stored()[2].id
         assertEquals(listOf(p1.id, p2, dup, p3), stored().map { it.id })
-        assertTrue(NotebookShelf.hasInk(doc, dup))
+        assertTrue(NotebookShelf.hasInk(doc, book.id, dup))
         assertFalse(doc.inkIn(dup, NotebookShelf.EVERYWHERE).single().portion.mark == doc.inkIn(p2, NotebookShelf.EVERYWHERE).single().portion.mark, "copies are new marks")
 
         // Delete takes the ink and the page as one step; undo brings both back.
-        assertTrue(NotebookShelf.hasInk(doc, p2))
+        assertTrue(NotebookShelf.hasInk(doc, book.id, p2))
         NotebookShelf.delete(doc, book.id, stored(), p2)
         assertEquals(listOf(p1.id, dup, p3), stored().map { it.id })
-        assertFalse(NotebookShelf.hasInk(doc, p2))
+        assertFalse(NotebookShelf.hasInk(doc, book.id, p2))
         s.sched.runAll()
         assertNull(s.reader.surfaceById(p2), "deleted on disk")
         doc.undo()
         assertEquals(listOf(p1.id, p2, dup, p3), stored().map { it.id })
-        assertTrue(NotebookShelf.hasInk(doc, p2))
+        assertTrue(NotebookShelf.hasInk(doc, book.id, p2))
         s.sched.runAll()
         assertEquals(1, s.reader.inkIn(p2, NotebookShelf.EVERYWHERE).size, "restored on disk with its ink")
-        assertFalse(NotebookShelf.hasInk(doc, p3), "a blank page is deleted without asking")
+        assertFalse(NotebookShelf.hasInk(doc, book.id, p3), "a blank page is deleted without asking")
     }
 
     @Test fun pageEditsSurviveTheUndoLog() {
@@ -182,6 +182,82 @@ class NotebookShelfTest {
         assertEquals("dots", NotebookShelf.binding(s.writer, copy.id)!!.ruling)
         assertTrue(s.writer.surfaces(copy.id).isEmpty())
         assertEquals(listOf(copy.id), NotebookShelf.drafts(s.writer, s.bag.id).map { it.id })
+    }
+
+    @Test fun headingsAreUndoablePlacedSurfacesWithTheirOwnInk() {
+        val s = setup()
+        val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(), t, Id::new)
+        val p1 = NotebookShelf.bind(s.writer, book.id, t, Id::new)
+        val doc = s.doc(book.id)
+        // NOTE-07: drawn with the heading tool; a tap still makes a usable area.
+        val h = NotebookShelf.addHeading(doc, book.id, p1, 1, app.gumpaper.core.MmRect(20.0, 30.0, 22.0, 31.0), t)
+        assertEquals(NotebookShelf.MIN_HEADING_W_MM, h.widthMm)
+        assertEquals(listOf(h.id), doc.headings(book.id).map { it.id })
+        assertTrue(NotebookShelf.hasInk(doc, book.id, p1.id), "a page with a heading asks before deleting")
+        // NOTE-06: the title is ink on the heading's own surface.
+        stroke(doc, s.style, h.id)
+        val moved = NotebookShelf.setHeading(doc, book.id, h, h.placed(50.0, 80.0, 40.0, 12.0).copy(level = 2), t)!!
+        assertEquals(2, doc.headings(book.id).single().level)
+        assertEquals(1, doc.inkIn(h.id, NotebookShelf.EVERYWHERE).size, "the title moves with it, untouched")
+        // Never smaller than its title (the stroke reaches x = 16.5 mm in its own millimetres).
+        val shrunk = NotebookShelf.setHeading(doc, book.id, moved, moved.placed(50.0, 80.0, 1.0, 1.0), t)!!
+        assertTrue(shrunk.widthMm >= 16.0)
+        s.sched.runAll()
+        assertEquals(80.0, s.reader.headings(book.id).single().yMm, "saved")
+        doc.undo(); doc.undo()
+        assertEquals(30.0, doc.headings(book.id).single().yMm)
+        doc.redo(); doc.redo()
+        NotebookShelf.removeHeading(doc, book.id, shrunk)
+        assertTrue(doc.headings(book.id).isEmpty())
+        assertTrue(doc.inkIn(h.id, NotebookShelf.EVERYWHERE).isEmpty())
+        s.sched.runAll()
+        assertTrue(s.reader.headings(book.id).isEmpty())
+        doc.undo()
+        assertEquals(1, doc.inkIn(h.id, NotebookShelf.EVERYWHERE).size, "undo brings the title back")
+        s.sched.runAll()
+        assertEquals(1, s.reader.headings(book.id).size)
+        // The undo log keeps heading edits.
+        val e = Edit(Id.new(), book.id, listOf(Op.AddHeading(h), Op.SetHeading(h, moved), Op.RemoveHeading(moved)))
+        val back = EditCodec.decode(EditCodec.encode(e))
+        assertEquals(2, (back.ops[1] as Op.SetHeading).to.level)
+        assertEquals(moved.rect, (back.ops[2] as Op.RemoveHeading).heading.rect)
+    }
+
+    @Test fun duplicatingAndDeletingPagesTakeTheirHeadings() {
+        val s = setup()
+        val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(), t, Id::new)
+        val p1 = NotebookShelf.bind(s.writer, book.id, t, Id::new)
+        val doc = s.doc(book.id)
+        fun stored() = doc.surfaces(book.id, SurfaceKind.PAGE)
+        val h = NotebookShelf.addHeading(doc, book.id, p1, 3, app.gumpaper.core.MmRect(10.0, 10.0, 60.0, 20.0), t)
+        stroke(doc, s.style, h.id)
+        NotebookShelf.duplicate(doc, book.id, stored(), p1.id, t, Id::new)
+        val copy = stored()[1]
+        val copied = doc.headings(book.id).single { it.page == copy.id }
+        assertEquals(3, copied.level)
+        assertEquals(1, doc.inkIn(copied.id, NotebookShelf.EVERYWHERE).size, "the title is copied too")
+        NotebookShelf.delete(doc, book.id, stored(), copy.id)
+        assertEquals(listOf(h.id), doc.headings(book.id).map { it.id })
+        s.sched.runAll()
+        assertNull(s.reader.surfaceById(copied.id))
+        doc.undo()
+        assertEquals(2, doc.headings(book.id).size)
+        // Disposing the notebook leaves no heading behind.
+        s.sched.runAll()
+        s.writer.disposeBook(book.id)
+        assertTrue(s.writer.headings(book.id).isEmpty())
+    }
+
+    @Test fun contentsReadPageThenTopThenLeftThenAge() {
+        val page = listOf(Id.new(), Id.new())
+        fun h(p: Int, x: Double, y: Double, at: Long, level: Int = 1) = app.gumpaper.core.model.Heading(
+            app.gumpaper.core.model.Surface(Id.new(), Id.new(), SurfaceKind.HEADING, parent = page[p], orderKey = "", size = MmSize(20.0, 8.0), createdAt = at, modifiedAt = at),
+            level, x, y)
+        val a = h(1, 10.0, 10.0, 1); val b = h(0, 90.0, 50.0, 2, 2); val c = h(0, 20.0, 50.5, 3, 3); val d = h(0, 20.0, 20.0, 9); val e = h(0, 20.0, 20.0, 4)
+        val gone = h(0, 0.0, 0.0, 0).copy(trashedAt = 5)
+        val order = app.gumpaper.core.notes.Contents.of(listOf(a, b, c, d, e, gone)) { page.indexOf(it).takeIf { i -> i >= 0 } }
+        assertEquals(listOf(e, d, c, b, a).map { it.id }, order.map { it.heading.id }, "page, then top, then left (a row reads left to right), then age")
+        assertEquals(listOf(1, 1, 3, 2, 1), order.map { it.level })
     }
 
     @Test fun orderKeysBetween() {
