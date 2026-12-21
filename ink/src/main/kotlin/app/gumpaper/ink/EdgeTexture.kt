@@ -49,14 +49,18 @@ class EdgeTexture {
 
     /**
      * Draws [stroke] (portion-local, built from [pts]) at origin ([ox], [oy]) of a canvas in surface
-     * millimetres. [drawMesh] draws the plain mesh, translated to its origin.
+     * millimetres. [drawStroke] draws a stroke mesh (this one, or its narrower core) translated
+     * to its origin.
      */
-    fun draw(canvas: Canvas, stroke: Stroke, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float, drawMesh: () -> Unit) {
+    fun draw(canvas: Canvas, stroke: Stroke, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float, drawStroke: (Stroke) -> Unit) {
         val argb = Brushes.argb(s)
         val alpha = argb ushr 24
         if (alpha == 0) return
         val box = stroke.shape.computeBoundingBox() ?: return
-        val g = s.grain.coerceIn(0f, 1f)
+        val level = Grain.edgeLevel(s.grain)
+        if (level == 0) { drawStroke(stroke); return }
+        // The slider's top gives what half of it used to (owner 2026-12-21).
+        val g = level / 20f
         val size = s.sizeMm
         // The band eats into the edge by half its width and speckles beyond it by the other half.
         val w = min(size * (0.12f + 0.30f * g), 0.3f + 0.9f * g).coerceAtLeast(0.08f)
@@ -68,10 +72,9 @@ class EdgeTexture {
         if (seeThrough) { fade.alpha = alpha; canvas.saveLayer(bounds, fade) }
         layer.colorFilter = clampFilters.getOrPut(alpha) { clampTo(alpha) }
         canvas.saveLayer(bounds, layer)
-        drawMesh()
+        drawStroke(stroke)
 
         placed.set(outline(stroke)); placed.offset(ox, oy)
-        val step = Grain.step5(g)
         val tooth = s.texture == InkTexture.TOOTH
         band.xfermode = null; band.pathEffect = null
         band.color = argb or (0xFF shl 24)
@@ -86,20 +89,30 @@ class EdgeTexture {
         }
         // Specks just beyond the edge: ink wicked along paper fibres (fine and feathery for paper
         // tooth, as in the macro photos) or caught on raised tooth.
-        band.shader = Grain.edgeSpeck(s.texture, step)
+        band.shader = Grain.edgeSpeck(s.texture, level)
         band.strokeWidth = if (tooth) w * 1.4f else w
         canvas.drawPath(placed, band)
-        // Bites out of the edge where the paper's hollows took no ink: few for paper tooth, whose
-        // edge feathers outwards more than it breaks.
+        // Bites out of the edge where the paper's hollows took no ink, tapering inwards: dense
+        // in a narrow outer band, sparse in a wider one, so there is no textured outline round a
+        // solid core (owner 2026-12-21).
         band.xfermode = out
         band.color = 0xFF000000.toInt()
-        band.shader = Grain.edgeBite(s.texture, step)
-        band.strokeWidth = if (tooth) w * 0.7f else w * 1.1f
+        band.shader = Grain.edgeBite(s.texture, level)
+        band.strokeWidth = if (tooth) w * 0.6f else w * 0.9f
+        canvas.drawPath(placed, band)
+        band.shader = Grain.edgeBite(s.texture, (level / 2).coerceAtLeast(1))
+        band.strokeWidth = if (tooth) w * 1.2f else w * 1.6f
         canvas.drawPath(placed, band)
         band.shader = null
+        band.xfermode = null
+        // Where the stroke crosses itself, the later pass's edge band runs across the earlier
+        // pass's middle; a narrower copy of the stroke puts that middle back (owner 2026-12-21:
+        // overlaps went spotty), leaving only bites within the band's reach of a real edge.
+        val inset = if (tooth) w * 0.55f else w * 0.75f
+        if (size - 2 * inset > size * 0.2f) drawStroke(core(stroke, (size - 2 * inset) / size))
         if (tooth) {
             // Tiny pale flecks inside where paper fibres stand proud of the ink.
-            fill.xfermode = out; fill.shader = Grain.flecks(step)
+            fill.xfermode = out; fill.shader = Grain.flecks(level)
             canvas.drawRect(bounds, fill)
             fill.shader = null; fill.xfermode = null
         }
@@ -107,7 +120,7 @@ class EdgeTexture {
         when (s.texture) {
             InkTexture.SPLOTCHY -> {
                 // Ink soaked in unevenly: soft blotches of thinner ink across the whole stroke.
-                fill.xfermode = out; fill.shader = Grain.blotch(step)
+                fill.xfermode = out; fill.shader = Grain.blotch(level)
                 canvas.drawRect(bounds, fill)
                 fill.shader = null; fill.xfermode = null
             }
@@ -117,6 +130,14 @@ class EdgeTexture {
         band.xfermode = null; band.pathEffect = null
         canvas.restore()
         if (seeThrough) canvas.restore()
+    }
+
+    private val cores = WeakHashMap<Stroke, Stroke>()
+
+    /** The same stroke with its brush [scale] times as wide (opaque: the layer clamps alpha anyway). */
+    private fun core(stroke: Stroke, scale: Float): Stroke = cores.getOrPut(stroke) {
+        val b = stroke.brush
+        Stroke(androidx.ink.brush.Brush.createWithColorIntArgb(b.family, b.colorIntArgb or (0xFF shl 24), b.size * scale, b.epsilon), stroke.inputs)
     }
 
     /**

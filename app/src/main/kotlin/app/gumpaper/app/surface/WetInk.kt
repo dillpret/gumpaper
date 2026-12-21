@@ -65,7 +65,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
                 if (pts.size < 1) return
                 // Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
                 val stroke = built?.takeIf { builtN == xs.size } ?: Strokes.build(style, pts).also { built = it; builtN = xs.size }
-                if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { strokes.draw(canvas, stroke, canvas.matrix) }
+                if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { st -> strokes.draw(canvas, st, canvas.matrix) }
                 else strokes.draw(canvas, stroke, canvas.matrix)
             }
         }
