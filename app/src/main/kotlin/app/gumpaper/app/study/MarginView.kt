@@ -101,7 +101,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val (sec, hit) = holdTarget(sx, sy) ?: return false
         return when (hit) {
             is HoldHit.Fragment -> onClippingHold?.invoke(sec, hit.index, hit.scrollX, hit.scrollY, sx, sy) == true
-            is HoldHit.Placed -> onPlacedClipHold?.invoke(sec, hit.clip, sx, sy) == true
+            // The shared clipping gestures: its menu, and a loose one is picked up (OBJECT-09).
+            is HoldHit.Placed -> clipGestures.hold(sx, sy) != null
         }
     }
 
@@ -114,7 +115,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (!ready()) return null
         val x = ox + sx / pxPerMm; val y = scrollY + sy / pxPerMm
         val s = sections.firstOrNull { y >= it.placed.top && y < it.placed.bottom } ?: return null
-        s.clips.lastOrNull { c -> val lx = x - s.originX; val ly = y - s.originY; lx >= c.xMm && lx <= c.xMm + c.widthMm && ly >= c.yMm && ly <= c.yMm + c.heightMm }
+        s.clips.lastOrNull { c -> app.gumpaper.app.surface.ClipGestures.contains(c, x - s.originX, y - s.originY) }
             ?.let { return s to HoldHit.Placed(it) }
         val tops = s.fragmentTops()
         for (i in s.fragments.indices) {
@@ -131,8 +132,40 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     /** A finger held on a margin clipping: section, fragment, the Bible point under it (scroll mm), view point. */
     var onClippingHold: ((Section, Int, Double, Double, Float, Float) -> Boolean)? = null
-    /** A finger held on a scripture clipping laid in a section (its object menu, XREF-01). */
-    var onPlacedClipHold: ((Section, app.gumpaper.core.model.ScriptureClip, Float, Float) -> Boolean)? = null
+    /** The section a clipping lies in, or null. */
+    fun sectionOf(c: app.gumpaper.core.model.ScriptureClip): Section? = sections.firstOrNull { it.note.section == c.parent }
+
+    /** A clipping being carried (drawn raised at its moving place), or null. */
+    var heldClip: app.gumpaper.core.model.ScriptureClip? = null
+        set(v) { field = v; invalidate() }
+    /** The clipping whose grip shows (its menu is open), or null. */
+    var selectedClip: Id? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+    private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Clippings laid in sections, for the shared finger gestures (move, twist, resize, menu). */
+    val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
+        override val view get() = this@MarginView
+        override val pxPerMm get() = this@MarginView.pxPerMm
+        override fun clipAt(x: Float, y: Float) = (holdTarget(x, y)?.second as? HoldHit.Placed)?.clip
+        override fun clipById(id: Id) = sections.firstNotNullOfOrNull { s -> s.clips.firstOrNull { it.id == id } }
+        override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float): Pair<Double, Double> {
+            val s = sectionOf(c) ?: return (ox + x / pxPerMm) to (scrollY + y / pxPerMm)
+            return toSection(s, x, y)
+        }
+        override fun toView(c: app.gumpaper.core.model.ScriptureClip, xMm: Double, yMm: Double): Pair<Float, Float> {
+            val s = sectionOf(c) ?: return screenX(xMm) to screenY(yMm)
+            return screenX(s.originX + xMm) to screenY(s.originY + yMm)
+        }
+        override var held: app.gumpaper.core.model.ScriptureClip?
+            get() = heldClip
+            set(v) { heldClip = v }
+        override var selected: Id?
+            get() = selectedClip
+            set(v) { selectedClip = v }
+    }
+    /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and in notebooks. */
+    val clipGestures = app.gumpaper.app.surface.ClipGestures(clipHost)
     private val ripple = PressRipple(this)
     private val rippleStart = Runnable { if (!moved && !multi && canHold(downX, downY)) ripple.start(downX, downY, HOLD_MS - 110L) }
     /** Draws the scripture clippings in sections; set by the study screen. */
@@ -403,12 +436,29 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 painter.draw(canvas, sid, MmRect(0.0, 0.0, visible.maxX, depth), visible, level, pxPerMm, lox, loy, dirY, frame)
                 live.draw(canvas, sid, pxPerMm, lox, loy, frame.covered)
                 // Scripture clippings laid in the section (XREF-05), above its ink.
-                clipPainter?.let { cp -> for (c in s.clips) cp.draw(canvas, c, screenX(s.originX + c.xMm), screenY(s.originY + c.yMm), pxPerMm, paper.color) }
+                clipPainter?.let { cp ->
+                    for (c in s.clips) {
+                        if (c.id == heldClip?.id) continue
+                        val cx = screenX(s.originX + c.xMm); val cy = screenY(s.originY + c.yMm)
+                        cp.draw(canvas, c, cx, cy, pxPerMm, paper.color)
+                        // The clipping's own fresh ink, until its bitmap shows it (CLIP-07).
+                        canvas.save(); canvas.translate(cx, cy); canvas.rotate(c.rotDeg); canvas.scale(c.scale, c.scale)
+                        live.draw(canvas, c.id, pxPerMm, 0.0, 0.0, listOf(MmRect(0.0, 0.0, c.widthMm, c.heightMm) to cp.epochOf(c.id)))
+                        canvas.restore()
+                    }
+                }
                 canvas.restore()
                 if (frame.missing > 0) waiting = true
             }
             canvas.restore()
         }
+        // The selected clipping's grip and the carried one, over everything in the margin.
+        selectedClip?.takeIf { heldClip == null }?.let(clipHost::clipById)?.let { c ->
+            val p = c.placement.toView(c.widthMm, c.heightMm / 2)
+            val (gx, gy) = clipHost.toView(c, p.x, p.y)
+            app.gumpaper.app.surface.ClipGestures.drawGrip(canvas, gx, gy, context, gripPaint)
+        }
+        heldClip?.let { h -> val (hx, hy) = clipHost.toView(h, h.xMm, h.yMm); clipPainter?.draw(canvas, h, hx, hy, pxPerMm, paper.color, lifted = true) }
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
         val growing = ripple.draw(canvas, app.gumpaper.text.layout.BibleBinding.dark(paper.color))
         if (waiting || painter.animating || clipsBehind || growing || clipPainter?.behind == true) postInvalidateOnAnimation()
@@ -521,7 +571,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             // Scripture clippings laid in the section (XREF-05), above its ink, like the screen.
             if (clipArt != null && laid.isNotEmpty()) {
                 c.clipRect(0f, 0f, ((widthMm - wx) * k).toFloat(), (depth * k).toFloat())
-                for (cl in laid) clipArt.drawPlaced(c, cl, (cl.xMm * k).toFloat(), (cl.yMm * k).toFloat(), kf, paperArgb)
+                for (cl in laid) clipArt.drawPlaced(c, cl, (cl.xMm * k).toFloat(), (cl.yMm * k).toFloat(), kf, paperArgb, page.inkFor(cl.id, everywhere), renderer)
             }
             c.restore()
         }
@@ -556,6 +606,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     private var lastSpan = 0f; private var moved = false; private var multi = false
 
     fun touch(e: MotionEvent): Boolean {
+        if (clipGestures.carrying) {
+            removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop()
+            return clipGestures.touch(e)
+        }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && clipGestures.gripDown(e.x, e.y)) { glide?.cancel(); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 glide?.cancel(); downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false; multi = false; lastSpan = 0f

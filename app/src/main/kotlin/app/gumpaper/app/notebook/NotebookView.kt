@@ -221,16 +221,23 @@ class NotebookView(
         return Triple(i, x - pageX, y - pageY(i))
     }
 
-    /** Where the grip of the selected clipping is on screen (its right edge, half way down), or null. */
-    fun gripAt(): Pair<Float, Float>? {
-        val id = selected ?: return null
-        for ((page, list) in clips) {
-            val c = list.firstOrNull { it.id == id } ?: continue
-            val i = indexOf(page).takeIf { it >= 0 } ?: return null
-            val p = c.placement.toView(c.widthMm, c.heightMm / 2)
-            return pageScreen(i, p.x, p.y)
+    /** This view's clippings for the shared finger gestures (move, twist, resize, menu). */
+    val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
+        override val view get() = this@NotebookView
+        override val pxPerMm get() = this@NotebookView.pxPerMm
+        override fun clipAt(x: Float, y: Float) = this@NotebookView.clipAt(x, y)?.second
+        override fun clipById(id: Id) = clips.values.firstNotNullOfOrNull { l -> l.firstOrNull { it.id == id } }
+        override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float): Pair<Double, Double> {
+            val i = indexOf(c.parent).coerceAtLeast(0)
+            return (ox + x / pxPerMm - pageX) to (oy + y / pxPerMm - pageY(i))
         }
-        return null
+        override fun toView(c: app.gumpaper.core.model.ScriptureClip, xMm: Double, yMm: Double) = pageScreen(indexOf(c.parent).coerceAtLeast(0), xMm, yMm)
+        override var held: app.gumpaper.core.model.ScriptureClip?
+            get() = heldClip
+            set(v) { heldClip = v }
+        override var selected: Id?
+            get() = this@NotebookView.selected
+            set(v) { this@NotebookView.selected = v }
     }
 
     private val ripple = app.gumpaper.app.study.PressRipple(this)
@@ -272,14 +279,7 @@ class NotebookView(
     private fun drawGrip(canvas: Canvas, i: Int, c: app.gumpaper.core.model.ScriptureClip, k: Float) {
         val p = c.placement.toView(c.widthMm, c.heightMm / 2)
         val (x, y) = pageScreen(i, p.x, p.y)
-        val r = Ui.dp(context, 14f)
-        gripPaint.color = 0x33000000; canvas.drawCircle(x + 1f, y + 2f, r, gripPaint)
-        gripPaint.color = Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, gripPaint)
-        gripPaint.color = Ui.INK
-        val a = r * 0.45f
-        canvas.drawRect(x - a, y - 1.2f, x + a, y + 1.2f, gripPaint)
-        canvas.drawRect(x - a, y - a * 0.6f, x - a + 2.4f, y + a * 0.6f, gripPaint)
-        canvas.drawRect(x + a - 2.4f, y - a * 0.6f, x + a, y + a * 0.6f, gripPaint)
+        app.gumpaper.app.surface.ClipGestures.drawGrip(canvas, x, y, context, gripPaint)
     }
 
     /** The held clipping, raised above everything at its moving place. */

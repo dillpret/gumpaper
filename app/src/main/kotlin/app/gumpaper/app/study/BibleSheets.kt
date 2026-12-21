@@ -62,7 +62,8 @@ object BibleSheets {
                     if (clipArt != null) {
                         c.save(); c.clipRect(0f, 0f, (w * k).toFloat(), ((bb - bt) * k).toFloat())
                         for (cl in laid) if (cl.yMm < bb && cl.yMm + cl.heightMm > bt)
-                            clipArt.drawPlaced(c, cl, (cl.xMm * k).toFloat(), ((cl.yMm - bt) * k).toFloat(), k.toFloat(), bibleArgb)
+                            clipArt.drawPlaced(c, cl, (cl.xMm * k).toFloat(), ((cl.yMm - bt) * k).toFloat(), k.toFloat(), bibleArgb,
+                                page.inkFor(cl.id, MmRect(-1e5, -1e5, 1e5, 1e5)), renderer)
                         c.restore()
                     }
                     if (withNotes) {

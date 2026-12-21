@@ -54,11 +54,33 @@ class XrefTest {
     }
 
     /** A finger pressed at ([x], [y]) on the ink view for [holdMs], then lifted. */
-    private fun press(s: ActivityScenario<MainActivity>, x: Float, y: Float, holdMs: Long) {
+    private fun press(s: ActivityScenario<MainActivity>, x: Float, y: Float, holdMs: Long, dx: Float = 0f, dy: Float = 0f) {
         t0 = SystemClock.uptimeMillis()
         on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, x, y, t0)) }
         Thread.sleep(holdMs)
-        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x, y, SystemClock.uptimeMillis())) }
+        if (dx != 0f || dy != 0f) for (i in 1..12) {
+            on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, x + dx * i / 12, y + dy * i / 12, SystemClock.uptimeMillis())) }
+            Thread.sleep(16)
+        }
+        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x + dx, y + dy, SystemClock.uptimeMillis())) }
+    }
+
+    private fun stroke(s: ActivityScenario<MainActivity>, pts: List<FloatArray>) {
+        t0 = SystemClock.uptimeMillis()
+        on(s) { a ->
+            val v = a.study!!.ipv
+            pts.forEachIndexed { i, p ->
+                val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; pts.lastIndex -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                v.dispatchTouchEvent(ev(action, p[0], p[1], t0 + i * 8L, stylus = true))
+            }
+        }
+    }
+
+    private fun find(root: android.view.View?, test: (android.view.View) -> Boolean): android.view.View? {
+        if (root == null) return null
+        if (test(root)) return root
+        if (root is android.view.ViewGroup) for (i in 0 until root.childCount) find(root.getChildAt(i), test)?.let { return it }
+        return null
     }
 
     @Test fun holdAVerseSeeReferencesLayAClipping() {
@@ -156,7 +178,32 @@ class XrefTest {
             waitFor("undo takes it away") { on(s) { _ -> page.clips.size == clipsBefore } }
             on(s) { _ -> study.redo() }
             waitFor("redo lays it back") { on(s) { _ -> page.clips.size == clipsBefore + 1 } }
-            on(s) { _ -> study.undo() }
+
+            // One clipping system (owner 2026-12-21): on the Bible page a clipping is held and
+            // moved, taped from its menu and written on, exactly as in a notebook.
+            fun centre(): FloatArray = on(s) { _ ->
+                // Near its left edge: a clipping laid in a narrow Bible panel can run on under the margin.
+                val c = page.clips.last(); val q = c.placement.toView(12.0, c.heightMm / 2)
+                floatArrayOf(page.left + ((q.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((q.y - page.oy) * page.pxPerMm).toFloat())
+            }
+            val c0 = centre()
+            val heldOn = on(s) { _ -> page.clipAt(c0[0] - page.left, c0[1] - page.top)?.id }
+            android.util.Log.i("GumPaperTest", "bible clip press at ${c0[0]},${c0[1]} k=${page.pxPerMm} left=${page.left} top=${page.top} on=${heldOn == placed.id}")
+            press(s, c0[0], c0[1], 750, dx = 0f, dy = 160f)
+            waitFor("moved on the page") { on(s) { _ -> page.clips.last().yMm > placed.yMm + 2 } }
+            val c1 = centre()
+            press(s, c1[0], c1[1], 750)
+            waitFor("clip menu") { on(s) { _ -> study.clipMenuView != null } }
+            shot("xref-04-bible-clip-menu")
+            on(s) { _ -> find(study.clipMenuView) { it.contentDescription?.toString() == "Tape the clipping down, to write on it" }!!.performClick() }
+            waitFor("taped") { on(s) { _ -> page.clips.last().taped } }
+            val c2 = centre()
+            stroke(s, (0..30).map { i -> floatArrayOf(c2[0] - 40f + i * 5f, c2[1] + 8f * kotlin.math.sin(i / 3f)) })
+            waitFor("ink on the Bible clipping") { on(s) { _ -> study.doc.inkIn(placed.id, app.gumpaper.core.MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
+            Thread.sleep(600)
+            shot("xref-05-bible-clip-written")
+            for (i in 0 until 4) { on(s) { _ -> study.undo() }; Thread.sleep(200) }
+            waitFor("all undone") { on(s) { _ -> page.clips.size == clipsBefore } }
         }
     }
 }

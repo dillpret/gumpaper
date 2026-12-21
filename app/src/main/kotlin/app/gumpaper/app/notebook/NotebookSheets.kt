@@ -65,18 +65,8 @@ object NotebookSheets {
         val clips = mode.doc.clipsInBook(mode.book.id)[page] ?: return
         val art = mode.clipArt
         for (c in clips) {
-            val l = art.layout(c) ?: continue
             val ink = mode.doc.inkIn(c.id, EVERYWHERE, withPreview = false).map { it.portion to mode.view.style(it.style) }
-            val pad = (app.gumpaper.app.study.ClipFade.PAD_MM * k).toFloat()
-            canvas.save()
-            canvas.translate(((c.xMm - region.minX) * k).toFloat(), ((c.yMm - region.minY) * k).toFloat())
-            if (c.rotDeg != 0f) canvas.rotate(c.rotDeg)
-            if (c.scale != 1f) canvas.scale(c.scale, c.scale)
-            canvas.save(); canvas.translate(-pad, -pad)
-            art.drawScrap(canvas, l, c.sourceBook, k.toFloat(), mode.binding.paperArgb, ink, renderer)
-            canvas.restore()
-            if (c.taped) app.gumpaper.app.study.ClipPainter.drawTape(canvas, (l.widthMm * k).toFloat(), k.toFloat())
-            canvas.restore()
+            art.drawPlaced(canvas, c, ((c.xMm - region.minX) * k).toFloat(), ((c.yMm - region.minY) * k).toFloat(), k.toFloat(), mode.binding.paperArgb, ink, renderer)
         }
     }
 }
