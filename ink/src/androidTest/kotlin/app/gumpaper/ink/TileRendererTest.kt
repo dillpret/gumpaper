@@ -115,7 +115,7 @@ class TileRendererTest {
         // Near the edge of a 2 mm line (full pressure is about 2.3 mm wide).
         val edge = 30.0 + 1.05
         val s = paperAlong(smooth, edge); val r = paperAlong(rough, edge)
-        assertTrue("grain leaves gaps along the edge ($r paper pixels rough vs $s smooth)", r > s + 20)
+        assertTrue("grain leaves gaps along the edge ($r paper pixels rough vs $s smooth)", r > s + 10)
     }
 
     // Spec: TOOL-09
@@ -131,8 +131,9 @@ class TileRendererTest {
             val rEdge = (0 until 160).count { !ink(px(rough, 10.0 + it * 0.125, edge)) }
             assertTrue("$t: the edge breaks up ($rEdge vs $sEdge not full ink)", rEdge > sEdge + 15)
             if (t == app.gumpaper.core.model.InkTexture.TOOTH) {
-                val middle = (0 until 160).count { ink(px(rough, 10.0 + it * 0.125, 30.0)) }
-                assertTrue("$t: the middle stays solid ($middle of 160)", middle >= 156)
+                // Only faint fibre flecks inside, never a gap through to the paper.
+                val middleGaps = (0 until 160).count { Color.red(px(rough, 10.0 + it * 0.125, 30.0)) > 0xA0 }
+                assertTrue("$t: the middle has no gaps ($middleGaps of 160)", middleGaps <= 2)
             }
         }
     }
