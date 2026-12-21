@@ -417,7 +417,20 @@ class MarginView(context: Context, private val page: StudyView, private val rend
      * the writing reaches. Gathered on the UI thread; [Sheet.draw] runs on the export thread
      * with its own paints and the export's renderer.
      */
-    fun exportSheet(s: Section): app.gumpaper.app.export.Sheet? {
+    fun exportSheet(s: Section): app.gumpaper.app.export.Sheet? =
+        exportSection(s)?.let { e -> app.gumpaper.app.export.Sheet(e.widthMm, e.heightMm, "note") { c, r, k -> e.draw(c, r, k) } }
+
+    /** A section ready to draw off the UI thread at its top-left: [widthMm] by [heightMm]. */
+    class SectionExport(val widthMm: Double, val heightMm: Double, val draw: (Canvas, TileRenderer, Double) -> Unit)
+
+    /** The margin's width on screen in millimetres (a note or the notes beside a Bible page are this wide). */
+    val shownWidthMm: Double get() = if (pxPerMm > 0f && width > 0) width / pxPerMm.toDouble() else 90.0
+
+    /**
+     * Gathers section [s] for drawing on another thread: at least [minWidthMm] wide (default: the
+     * margin as shown) or as far right as its writing reaches.
+     */
+    fun exportSection(s: Section, minWidthMm: Double = shownWidthMm): SectionExport? {
         val scroll = page.surface ?: return null
         val art = page.artFor(scroll) ?: return null
         val layout = page.layout ?: return null
@@ -426,12 +439,13 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val everywhere = MmRect(0.0, 0.0, 1e7, 1e7)
         val writing = page.inkFor(sid, everywhere)
         val inkRight = writing.fold(MmRect.EMPTY) { a, i -> a.union(i.first.bounds) }.let { if (it.isEmpty) 0.0 else it.maxX }
-        val shownMm = if (pxPerMm > 0f && width > 0) width / pxPerMm.toDouble() else 90.0
-        val widthMm = maxOf(shownMm, s.originX + inkRight + 4.0, s.clipLeft + s.clipWidth + 4.0)
+        val widthMm = maxOf(minWidthMm, s.originX + inkRight + 4.0, s.clipLeft + s.clipWidth + 4.0)
         val heightMm = s.placed.bottom - s.placed.top
         val chrome = SectionChrome(context)
-        return app.gumpaper.app.export.Sheet(widthMm, heightMm, "note") { c, renderer, k ->
+        return SectionExport(widthMm, heightMm) { c, renderer, k ->
             val kf = k.toFloat()
+            c.save()
+            c.clipRect(0f, 0f, (widthMm * k).toFloat(), (heightMm * k).toFloat())
             c.drawColor(paperArgb)
             chrome.draw(c, s, kf, 0.0, s.placed.top, (widthMm * k).toFloat(), focused = false, ruling = rule,
                 reference = { f -> Clipping.reference(layout, f, book) },
@@ -446,7 +460,6 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             // The writing, clipped to the writable area like the screen's section tiles.
             val depth = s.placed.bottom - s.originY
             val wx = s.originX; val wy = s.originY - s.placed.top
-            c.save()
             c.translate((wx * k).toFloat(), (wy * k).toFloat())
             app.gumpaper.ink.PageDrawing.draw(c, renderer, MmRect(0.0, 0.0, widthMm - wx, depth), k, app.gumpaper.ink.TileContent(null, writing))
             c.restore()

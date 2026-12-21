@@ -25,6 +25,8 @@ class BookPicker(
     private val current: Int,
     private val onPick: (book: Int, chapter: Int) -> Unit,
     private val onClose: () -> Unit,
+    /** Shares chapters of the book on screen as PDF or PNG (EXPORT-04). */
+    private val onShare: (() -> Unit)? = null,
 ) : FrameLayout(context) {
     private val card = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -53,7 +55,9 @@ class BookPicker(
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(back, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         head.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(android.view.View(context), LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), 1))
+        val share = onShare?.let { go -> Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { go() } }
+        if (share != null) head.addView(share, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        else head.addView(android.view.View(context), LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), 1))
         card.addView(head)
         card.addView(Scroll().apply { addView(grid) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val m = Ui.dp(context, 32f).toInt()

@@ -62,4 +62,25 @@ class ExportPlanTest {
         assertEquals(-10.0, sheets.first().minY, 0.0)
         assertEquals(12_010.0, sheets.last().maxY, 0.0)
     }
+
+    @Test fun chaptersCutIntoPagesBetweenLines() {
+        // Lines 5 mm tall from y = 10; a chapter from 10 to 110 on pages at most 32 mm tall.
+        val tops = DoubleArray(20) { 10.0 + it * 5 }; val bottoms = DoubleArray(20) { 15.0 + it * 5 }
+        val b = ExportPlan.bands(tops, bottoms, 10.0, 110.0, 32.0)
+        assertEquals(10.0 to 40.0, b.first())
+        assertTrue(b.all { it.second - it.first <= 32.0 })
+        assertEquals(110.0, b.last().second, 0.0)
+        // Every cut is at a line's top.
+        assertTrue(b.drop(1).all { (t, _) -> t in tops.toList() })
+        // A line taller than a page is never split.
+        val big = ExportPlan.bands(doubleArrayOf(0.0, 10.0), doubleArrayOf(10.0, 60.0), 0.0, 60.0, 20.0)
+        assertEquals(listOf(0.0 to 10.0, 10.0 to 60.0), big)
+    }
+
+    @Test fun notesStackBesideTheirPassages() {
+        val (tops, h) = ExportPlan.stackBeside(listOf(5.0, 8.0, 50.0), listOf(10.0, 10.0, 4.0), 2.0)
+        assertEquals(listOf(5.0, 17.0, 50.0), tops)
+        assertEquals(54.0, h, 1e-9)
+        assertEquals(0.0, ExportPlan.stackBeside(emptyList(), emptyList(), 2.0).second, 0.0)
+    }
 }

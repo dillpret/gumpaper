@@ -272,6 +272,23 @@ class StudyScreenTest {
             val nr = ExportChecks.comparePdf(noteFiles!!.single(), listOf(noteSheet), graph.meshes, File(inst.targetContext.getExternalFilesDir(null), "screenshots/export"), "note")
             assertTrue("note PDF has the clipping and writing: ${nr.darkPdf} vs ${nr.darkPng}", nr.darkPng[0] > 50 && nr.darkPdf[0] > nr.darkPng[0] / 2)
             assertTrue("note PDF differs by ${nr.meanDiff}", nr.meanDiff[0] < 10.0)
+            // EXPORT-04: the chapter as bound with its marks, and its margin notes beside it.
+            on(s) { _ -> study.openPicker() }
+            shot("03h4-book-picker-share")
+            on(s) { _ -> study.openBibleExport() }
+            shot("03h5-share-chapters-card")
+            val chapter = on(s) { _ -> page.layout!!.chapters.indexOfFirst { it.chapter == study.currentChapter() } + 1 }
+            on(s) { _ -> study.exportCard!!.choose(chapter, chapter, app.gumpaper.core.export.ExportPlan.Format.PDF, withOption = true) }
+            shot("03h6-share-chapters-with-notes")
+            val bibleSheets = on(s) { _ -> app.gumpaper.app.study.BibleSheets.chapters(page, m, chapter..chapter, true) }
+            var bibleFiles: List<File>? = null
+            on(s) { _ -> study.exportCard!!.onWritten = { bibleFiles = it }; study.exportCard!!.go() }
+            waitFor("bible pdf", 60_000) { bibleFiles != null }
+            assertTrue(bibleFiles!!.single().name, Regex("gumpaper-genesis-1-with-notes-.*\\.pdf").matches(bibleFiles!!.single().name))
+            val br = ExportChecks.comparePdf(bibleFiles!!.single(), bibleSheets, graph.meshes, File(inst.targetContext.getExternalFilesDir(null), "screenshots/export"), "bible")
+            assertEquals(bibleSheets.size, br.pages)
+            assertTrue("bible PDF has its print: ${br.darkPdf} vs ${br.darkPng}", br.darkPdf.zip(br.darkPng).all { (p, q) -> q > 100 && p > q / 2 })
+            assertTrue("bible PDF differs by ${br.meanDiff}", br.meanDiff.all { it < 10.0 })
             // MARGIN-07: a reference line names the verses under the clipping.
             assertTrue(on(s) { _ -> app.gumpaper.text.layout.Clipping.reference(page.layout!!, m.sections[0].fragments[0], m.bookName) }!!.startsWith("Genesis 1:"))
             // AC-38, AC-41: tapping the clipping glides the Bible so the passage lines up with it; neither zoom changes.

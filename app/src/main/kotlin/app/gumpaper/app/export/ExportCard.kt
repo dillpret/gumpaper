@@ -26,8 +26,12 @@ class ExportCard(
     title: String,
     private val pages: Int,
     private val current: Int,
-    private val export: (IntRange, Format) -> List<File>,
+    private val export: (IntRange, Format, Boolean) -> List<File>,
     private val onClose: () -> Unit,
+    /** What is counted: "page", or "chapter" for a Bible (EXPORT-04). */
+    private val unit: String = "page",
+    /** An extra choice shown as an on/off pill (a Bible's "With margin notes"), or null. */
+    private val option: String? = null,
 ) : FrameLayout(context) {
     private enum class Which { THIS, RANGE, ALL }
 
@@ -39,9 +43,11 @@ class ExportCard(
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-export").apply { priority = 4 } }
     @Volatile private var closed = false
 
-    private val thisPill = Ui.pill(context, "This page ($current)") { which = Which.THIS; refresh() }
-    private val rangePill = Ui.pill(context, "Choose pages") { which = Which.RANGE; refresh() }
-    private val allPill = Ui.pill(context, "All $pages pages") { which = Which.ALL; refresh() }
+    private var optionOn = false
+    private val thisPill = Ui.pill(context, "This $unit ($current)") { which = Which.THIS; refresh() }
+    private val rangePill = Ui.pill(context, "Choose ${unit}s") { which = Which.RANGE; refresh() }
+    private val allPill = Ui.pill(context, "All $pages ${unit}s") { which = Which.ALL; refresh() }
+    private val optionPill = option?.let { Ui.pill(context, it) { optionOn = !optionOn; refresh() } }
     private val rangeRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val fromText = number(); private val toText = number()
     private val pdfPill = Ui.pill(context, "PDF") { format = Format.PDF; refresh() }
@@ -62,7 +68,7 @@ class ExportCard(
         }
         card.addView(Ui.title(context, title, 22f).apply { gravity = Gravity.START })
         if (pages > 1) {
-            card.addView(heading("Pages"))
+            card.addView(heading(unit.replaceFirstChar { it.uppercase() } + "s"))
             card.addView(row(thisPill, rangePill, allPill))
             rangeRow.addView(text(15f, 0.9f).apply { text = "From" })
             rangeRow.addView(Ui.pill(context, "−") { from = (from - 1).coerceAtLeast(1); refresh() }, lp(left = gap / 2))
@@ -74,6 +80,7 @@ class ExportCard(
             rangeRow.addView(Ui.pill(context, "+") { to = (to + 1).coerceAtMost(pages); refresh() })
             card.addView(rangeRow, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         }
+        optionPill?.let { card.addView(it, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 }) }
         card.addView(heading("As"))
         card.addView(row(pdfPill, pngPill))
         card.addView(about, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
@@ -105,18 +112,20 @@ class ExportCard(
 
     private fun refresh() {
         Ui.selected(thisPill, which == Which.THIS); Ui.selected(rangePill, which == Which.RANGE); Ui.selected(allPill, which == Which.ALL)
+        optionPill?.let { Ui.selected(it, optionOn); it.text = (if (optionOn) "✓ " else "") + option }
         Ui.selected(pdfPill, format == Format.PDF); Ui.selected(pngPill, format == Format.PNG)
         rangeRow.visibility = if (which == Which.RANGE) VISIBLE else GONE
         fromText.text = from.toString(); toText.text = to.toString()
         val n = range.count()
         about.text = when (format) {
-            Format.PDF -> if (n > 1) "One PDF with $n pages. Writing stays sharp at any size and prints well." else "A PDF. Writing stays sharp at any size and prints well."
-            Format.PNG -> if (n > 1) "$n pictures, one for each page, at print quality." else "A picture at print quality, ready for messages and photos."
+            Format.PDF -> if (n > 1) "One PDF with $n ${unit}s. Writing stays sharp at any size and prints well." else "A PDF. Writing stays sharp at any size and prints well."
+            Format.PNG -> if (unit != "page") "Pictures at print quality, one for each page of the PDF." else if (n > 1) "$n pictures, one for each page, at print quality." else "A picture at print quality, ready for messages and photos."
         }
     }
 
     /** For tests: choose pages [first]..[last] and a format without tapping. */
-    fun choose(first: Int, last: Int, f: Format) {
+    fun choose(first: Int, last: Int, f: Format, withOption: Boolean = false) {
+        optionOn = withOption
         which = if (first == 1 && last == pages) Which.ALL else if (first == last && first == current) Which.THIS else Which.RANGE
         from = first; to = last; format = f; refresh()
     }
@@ -125,11 +134,11 @@ class ExportCard(
     var onWritten: ((List<File>) -> Unit)? = null
 
     internal fun go() {
-        val r = range; val f = format
+        val r = range; val f = format; val o = optionOn
         share.isEnabled = false; share.alpha = 0.5f
         status.text = if (r.count() > 1) "Preparing ${r.count()} pages…" else "Preparing…"
         worker.execute {
-            val result = runCatching { export(r, f) }
+            val result = runCatching { export(r, f, o) }
             post {
                 if (closed) return@post
                 result.onSuccess { files ->

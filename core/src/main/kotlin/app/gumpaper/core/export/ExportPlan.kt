@@ -80,6 +80,38 @@ object ExportPlan {
     private const val A5_H = 210.0
 
     /**
+     * EXPORT-04: cuts the bound scroll from [top] to [bottom] into pages at most [maxHeight] tall,
+     * always between lines, never through one. [lineTops] and [lineBottoms] are the scroll's lines
+     * in order (millimetres). A single line taller than a page gets a page of its own.
+     */
+    fun bands(lineTops: DoubleArray, lineBottoms: DoubleArray, top: Double, bottom: Double, maxHeight: Double): List<Pair<Double, Double>> {
+        require(maxHeight > 0)
+        val out = ArrayList<Pair<Double, Double>>()
+        var start = top
+        for (i in lineTops.indices) {
+            if (lineBottoms[i] <= top || lineTops[i] >= bottom) continue
+            if (lineBottoms[i] - start > maxHeight && lineTops[i] > start) {
+                out += start to lineTops[i]
+                start = lineTops[i]
+            }
+        }
+        if (bottom > start) out += start to bottom
+        return out
+    }
+
+    /**
+     * EXPORT-04 with margin notes: where each note goes beside its page, given the y of its
+     * passage on the page ([wantTops], in page order) and its height. Each note sits level with
+     * its passage unless the note above pushes it down; returns the tops and the height the
+     * notes need (the page grows to hold them).
+     */
+    fun stackBeside(wantTops: List<Double>, heights: List<Double>, gap: Double): Pair<List<Double>, Double> {
+        var cursor = 0.0
+        val tops = wantTops.mapIndexed { i, w -> maxOf(w, cursor).also { cursor = it + heights[i] + gap } }
+        return tops to (if (tops.isEmpty()) 0.0 else cursor - gap)
+    }
+
+    /**
      * EXPORT-02: a file name with no spaces and a sortable local time, for example
      * `gumpaper-prayer-journal-pages-3-5-2026-12-21-0230.pdf`. [parts] are free text (a
      * notebook's label, "page 3"): lower-cased, letters and digits kept, everything else a hyphen.

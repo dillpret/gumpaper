@@ -954,7 +954,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val current = ((pageIndex ?: n.view.currentPage) + 1).coerceIn(1, stored.coerceAtLeast(1))
         val paged = n.binding.paged
         showExport(app.gumpaper.app.export.ExportCard(context, if (paged) "Share pages" else "Share this notebook", if (paged) stored else 0, current,
-            export = { range, format ->
+            export = { range, format, _ ->
                 val sheets = if (paged) app.gumpaper.app.notebook.NotebookSheets.pages(n, range) else app.gumpaper.app.notebook.NotebookSheets.canvas(n)
                 val words = if (paged) app.gumpaper.core.export.ExportPlan.rangeWords(range, stored) else "canvas"
                 app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf("notebook"), words)
@@ -962,12 +962,40 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onClose = { closeExport() }))
     }
 
+    /**
+     * The share card for the Bible book on screen (EXPORT-04): its chapters as bound, with their
+     * marks, and optionally their margin notes beside them. A chapter-per-page binding shares the
+     * chapter on screen.
+     */
+    internal fun openBibleExport() {
+        closePicker()
+        val layout = page.layout ?: return
+        val s = scrolls.getOrNull(index) ?: return
+        val anchors = layout.chapters
+        val count = anchors.size.coerceAtLeast(1)
+        val currentChapter = currentChapter()
+        val current = (anchors.indexOfFirst { it.chapter == currentChapter } + 1).coerceIn(1, count)
+        showExport(app.gumpaper.app.export.ExportCard(context, "Share ${s.name}", if (count > 1) count else 0, current,
+            export = { range, format, notes ->
+                val sheets = java.util.concurrent.FutureTask { BibleSheets.chapters(page, margin, range, notes) }.also { post(it) }.get()
+                val first = anchors.getOrNull(range.first - 1)?.chapter ?: s.chapter
+                val last = anchors.getOrNull(range.last - 1)?.chapter ?: s.chapter
+                val words = when {
+                    first == null -> s.name
+                    first == last -> "${s.name} $first"
+                    else -> "${s.name} $first-$last"
+                }
+                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf(words), if (notes) "with notes" else "")
+            },
+            onClose = { closeExport() }, unit = "chapter", option = "With margin notes"))
+    }
+
     /** The share card for one note (EXPORT-01): its margin section as it looks. */
     internal fun openNoteExport(sec: MarginView.Section) {
         val sheet = margin.exportSheet(sec) ?: return
         val where = sec.fragments.firstOrNull()?.let { f -> page.layout?.let { l -> app.gumpaper.text.layout.Clipping.reference(l, f, margin.bookName) } } ?: margin.bookName
         showExport(app.gumpaper.app.export.ExportCard(context, "Share note", 0, 1,
-            export = { _, format -> app.gumpaper.app.export.Exporter.write(context, graph.meshes, listOf(sheet), format, listOf("note"), where) },
+            export = { _, format, _ -> app.gumpaper.app.export.Exporter.write(context, graph.meshes, listOf(sheet), format, listOf("note"), where) },
             onClose = { closeExport() }))
     }
 
@@ -1175,7 +1203,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (book != index) openBook(book, y) else page.jumpTo(y)
     }
 
-    private fun currentChapter(): Int {
+    internal fun currentChapter(): Int {
         val l = page.layout ?: return 1
         val probe = page.oy + (page.height / page.pxPerMm) * 0.2
         return l.chapters.lastOrNull { it.top <= probe }?.chapter ?: l.chapters.firstOrNull()?.chapter ?: 1
@@ -1234,7 +1262,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val p = BookPicker(context, books.map { b -> scrolls.first { it.bookId == b }.name }, books,
             { b -> pagesOf(b).flatMap { i -> scrolls[i].chapter?.let(::listOf) ?: layoutOf(i).chapters.map { it.chapter } } },
             books.indexOf(scrolls.getOrNull(index)?.bookId).coerceAtLeast(0),
-            onPick = { b, c -> closePicker(); jumpTo(pagesOf(b).firstOrNull { scrolls[it].chapter == c } ?: pagesOf(b).first(), c) }, onClose = ::closePicker)
+            onPick = { b, c -> closePicker(); jumpTo(pagesOf(b).firstOrNull { scrolls[it].chapter == c } ?: pagesOf(b).first(), c) }, onClose = ::closePicker,
+            onShare = { openBibleExport() })
         picker = p
         addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
