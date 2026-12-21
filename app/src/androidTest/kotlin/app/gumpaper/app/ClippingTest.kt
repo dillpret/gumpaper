@@ -184,8 +184,12 @@ class ClippingTest {
             on(s) { a -> a.study!!.back() }
             assertTrue(on(s) { a -> a.study!!.notebook == null })
         }
+        // A delayed remember (1.5 s after the last move) may still be posted from the closed screen.
+        Thread.sleep(1800)
         graph.onSaveThread { s ->
-            // Later checks expect the Bible to open where a fresh start does (Genesis 1).
+            // Later checks expect the Bible to open where a fresh start does (Genesis 1). The
+            // position the closing screen remembered may still be queued, so write it out first.
+            graph.saves.flush()
             s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'")
             s.setMeta("study.notebook.${bible.id}", "")
             s.disposeBook(book.id)
