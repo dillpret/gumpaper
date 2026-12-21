@@ -380,7 +380,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             canvas.restore()
         }
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
-        val growing = ripple.draw(canvas, isDark(paper.color))
+        val growing = ripple.draw(canvas, app.gumpaper.text.layout.BibleBinding.dark(paper.color))
         if (waiting || painter.animating || clipsBehind || growing || clipPainter?.behind == true) postInvalidateOnAnimation()
     }
 
