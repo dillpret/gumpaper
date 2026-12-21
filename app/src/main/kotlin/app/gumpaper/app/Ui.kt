@@ -128,6 +128,9 @@ object Ui {
     fun iconTextPill(ctx: Context, icon: IconDrawable.Icon, label: String, onClick: () -> Unit): TextView = pill(ctx, label, onClick).apply {
         setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(icon, dp(ctx, 24f).toInt()), null, null, null)
         compoundDrawablePadding = dp(ctx, 8f).toInt()
+        // A short name never breaks over two lines inside its button: ask for its whole width.
+        // (Not isSingleLine: that resets minHeight below the 48 dp touch size, ACC-01.)
+        minWidth = maxOf(minWidth, kotlin.math.ceil(paint.measureText(label) + paddingLeft + paddingRight + dp(ctx, 24f) + compoundDrawablePadding).toInt() + 2)
     }
 
     fun selected(v: TextView, on: Boolean) {
