@@ -112,12 +112,26 @@ class ClipArt(private val graph: AppGraph) {
         ClipFade.drawEdge(c, f, k, look.paperArgb)
     }
 
-    /** Draws placed clipping [clip] with its top-left at canvas pixel ([x], [y]) at [k] px/mm, typesetting it if needed. */
-    fun drawPlaced(c: Canvas, clip: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int) {
+    /**
+     * Draws placed clipping [clip] with its top-left at canvas pixel ([x], [y]) at [k] px/mm,
+     * turned and scaled as it lies, with its own [ink] and its tape (export draws every clipping,
+     * Bible, margin or notebook, this one way). Typesets it if needed.
+     */
+    fun drawPlaced(
+        c: Canvas, clip: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int,
+        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
+        renderer: app.gumpaper.ink.TileRenderer? = null,
+    ) {
         val l = layout(clip) ?: return
         val pad = (ClipFade.PAD_MM * k).toFloat()
-        c.save(); c.translate(x - pad, y - pad)
-        drawScrap(c, l, clip.sourceBook, k, behindArgb)
+        c.save()
+        c.translate(x, y)
+        if (clip.rotDeg != 0f) c.rotate(clip.rotDeg)
+        if (clip.scale != 1f) c.scale(clip.scale, clip.scale)
+        c.save(); c.translate(-pad, -pad)
+        drawScrap(c, l, clip.sourceBook, k, behindArgb, ink, renderer)
+        c.restore()
+        if (clip.taped) ClipPainter.drawTape(c, (l.widthMm * k).toFloat(), k)
         c.restore()
     }
 

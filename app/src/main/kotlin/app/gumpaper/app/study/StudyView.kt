@@ -111,7 +111,7 @@ class StudyView(
     private val shadowPaint = Paint().apply { color = 0x22000000 }
 
     init {
-        doc.addListener { s, r -> post { tiles.invalidate(s, r); painter.dropSnap(s); invalidate() } }
+        doc.addListener { s, r -> post { tiles.invalidate(s, r); painter.dropSnap(s); if (clips.any { it.id == s }) clipPainter?.inkChanged(s); invalidate() } }
     }
 
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
@@ -401,11 +401,25 @@ class StudyView(
         clipPainter?.let { cp ->
             cp.beginFrame()
             for (c in clips) {
-                if (c.yMm > oy + height / k || c.yMm + c.heightMm < oy || c.xMm > ox + width / k || c.xMm + c.widthMm < ox) continue
-                cp.draw(canvas, c, ((c.xMm - ox) * k).toFloat(), ((c.yMm - oy) * k).toFloat(), k, paperPaint.color)
+                if (c.id == heldClip?.id) continue
+                // Turned or scaled, a clipping can reach past its own box: a generous margin.
+                val r = maxOf(c.widthMm, c.heightMm) * maxOf(1f, c.scale)
+                if (c.yMm - r > oy + height / k || c.yMm + r < oy || c.xMm - r > ox + width / k || c.xMm + r < ox) continue
+                val x = ((c.xMm - ox) * k).toFloat(); val y = ((c.yMm - oy) * k).toFloat()
+                cp.draw(canvas, c, x, y, k, paperPaint.color)
+                // The clipping's own fresh ink, until its bitmap shows it (CLIP-07).
+                canvas.save(); canvas.translate(x, y); canvas.rotate(c.rotDeg); canvas.scale(c.scale, c.scale)
+                live.draw(canvas, c.id, k, 0.0, 0.0, listOf(MmRect(0.0, 0.0, c.widthMm, c.heightMm) to cp.epochOf(c.id)))
+                canvas.restore()
             }
         }
         canvas.restore()
+        // The selected clipping's grip and the carried one, over everything on the page.
+        clips.firstOrNull { it.id == selectedClip }?.takeIf { heldClip == null }?.let { c ->
+            val p = c.placement.toView(c.widthMm, c.heightMm / 2)
+            app.gumpaper.app.surface.ClipGestures.drawGrip(canvas, ((p.x - ox) * k).toFloat(), ((p.y - oy) * k).toFloat(), context, gripPaint)
+        }
+        heldClip?.let { h -> clipPainter?.draw(canvas, h, ((h.xMm - ox) * k).toFloat(), ((h.yMm - oy) * k).toFloat(), k, paperPaint.color, lifted = true) }
 
         // Note labels, stuck to the paper, and backlinks to clippings cut from it (CLIP-08).
         drawLabels(canvas)
@@ -456,10 +470,34 @@ class StudyView(
     var clips: List<app.gumpaper.core.model.ScriptureClip> = emptyList()
         set(v) { field = v; clipPainter?.keepOnly(v.mapTo(HashSet()) { it.id }); invalidate() }
 
-    /** The clipping lying under view point ([x], [y]), topmost first, or null. */
+    /** The clipping lying under view point ([x], [y]), topmost first, or null (turned and scaled as it lies). */
     fun clipAt(x: Float, y: Float): app.gumpaper.core.model.ScriptureClip? {
         val (mx, my) = toSurface(x, y)
-        return clips.lastOrNull { mx >= it.xMm && mx <= it.xMm + it.widthMm && my >= it.yMm && my <= it.yMm + it.heightMm }
+        return clips.lastOrNull { app.gumpaper.app.surface.ClipGestures.contains(it, mx, my) }
+    }
+
+    /** A clipping being carried (drawn raised at its moving place instead of where it lies), or null. */
+    var heldClip: app.gumpaper.core.model.ScriptureClip? = null
+        set(v) { field = v; invalidate() }
+    /** The clipping whose grip shows (its menu is open), or null. */
+    var selectedClip: Id? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+    private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** The page's clippings for the shared finger gestures (move, twist, resize, menu). */
+    val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
+        override val view get() = this@StudyView
+        override val pxPerMm get() = this@StudyView.pxPerMm
+        override fun clipAt(x: Float, y: Float) = this@StudyView.clipAt(x, y)
+        override fun clipById(id: Id) = clips.firstOrNull { it.id == id }
+        override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float) = toSurface(x, y)
+        override fun toView(c: app.gumpaper.core.model.ScriptureClip, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
+        override var held: app.gumpaper.core.model.ScriptureClip?
+            get() = heldClip
+            set(v) { heldClip = v }
+        override var selected: Id?
+            get() = selectedClip
+            set(v) { selectedClip = v }
     }
 
     private val ripple = PressRipple(this)

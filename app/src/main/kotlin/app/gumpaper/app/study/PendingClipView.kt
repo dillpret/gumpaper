@@ -49,6 +49,18 @@ class PendingClipView(context: Context) : LinearLayout(context) {
         addView(hint, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2 })
     }
 
+    private var sendPill: android.view.View? = null
+
+    /**
+     * Offers to carry the held clipping into the notebook last open beside this Bible (reading,
+     * then sending a passage to the notes in progress); [act] opens it with the clipping still held.
+     */
+    fun offerSend(act: () -> Unit) {
+        sendPill?.let { removeView(it) }
+        sendPill = Ui.pill(context, "Lay it in the notebook ›") { act() }.apply { contentDescription = "Lay it in the notebook" }
+        addView(sendPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
+    }
+
     /** What tapping does with it (the Bible and margin, or a notebook page). */
     var hintText: CharSequence
         get() = hint.text
