@@ -18,6 +18,7 @@ import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.text.BibleArt
 import app.gumpaper.ink.text.PrintedText
 import app.gumpaper.ink.text.TextColours
+import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
@@ -68,6 +69,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.coverArgb = look.coverArgb
     }
     private val layouts = HashMap<Id, FrozenLayout>()
+    /** How placed scripture clippings look (XREF-05); before init, which hands it to the painters. */
+    private val clipArt = ClipArt(graph)
     private var index = 0
     val bookIndex get() = index
 
@@ -229,6 +232,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             e.ops.filterIsInstance<app.gumpaper.core.edit.Op.AddAnnotation>().firstOrNull()?.let { op ->
                 if (created) post { refreshMargin(); openMargin(); alignMarginTo(op.note.id) }
             }
+            if (e.ops.any { it is app.gumpaper.core.edit.Op.AddClipping || it is app.gumpaper.core.edit.Op.RemoveClipping }) post { refreshClips(); refreshMargin() }
             scheduleMarginRefresh()
         }
         doc.addListener { surface, _ -> staleSections += surface; scheduleMarginRefresh() }
@@ -239,7 +243,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             else if (depth > (liveDepth[sec.note.id] ?: 0.0) + 1.0) { liveDepth[sec.note.id] = depth; placeSections() }
         }
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
-        input.onHold = { x, y -> showMarker(x, y) }
+        input.onHold = { x, y -> holdAt(x, y) }
+        input.canHold = { x, y -> canHoldAt(x, y) }
+        page.clipPainter = ClipPainter(page, clipArt)
+        margin.clipPainter = ClipPainter(margin, clipArt)
+        margin.onClippingHold = { sec, _, sx, sy, vx, vy -> holdOnMarginClipping(sec, sx, sy, vx, vy) }
+        margin.onPlacedClipHold = { sec, c, vx, vy -> showClipMenu(c, vx + margin.left, vy + margin.top) { lx, ly ->
+            val (sx2, sy2) = margin.toSection(sec, vx, vy); clipVerseAt(c, sx2 - c.xMm, sy2 - c.yMm) } }
+        Xrefs.warm(context)
         margin.noteMarks = { note -> doc.marksOf(note).toSet() }
         margin.bibleArgb = look.paperArgb
         page.paperArgb = look.paperArgb or 0xFF000000.toInt()
@@ -686,6 +697,247 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.chromeTopPx = bottoms.max()
     }
 
+    // ---- Cross references (XREF-01 to XREF-10) and laying down clippings (XREF-05) ----
+
+    private var xrefSlip: XrefSlip? = null
+    /** A picked reference waiting to be laid down (XREF-05). */
+    private class Pending(val book: Id, val code: String, var fc: Int, var fv: Int, var tc: Int, var tv: Int, val refs: app.gumpaper.text.CrossReferences?)
+    private var pending: Pending? = null
+    private var pendingView: PendingClipView? = null
+    private var clipMenu: android.widget.PopupWindow? = null
+
+    /** The open slip, for tests. */
+    internal val slip: XrefSlip? get() = xrefSlip
+    internal val pendingReference: String? get() = pendingView?.referenceText
+
+    /** The verse (chapter, verse) under Bible panel point ([x], [y]), or null. */
+    private fun verseAt(x: Float, y: Float): Pair<Int, Int>? {
+        val l = page.layout ?: return null
+        val (mx, my) = page.toSurface(x, y)
+        return app.gumpaper.text.layout.VerseHit.at(l, mx, my, reachMm = (10f / page.pxPerMm.coerceAtLeast(1f)).toDouble().coerceAtMost(2.5))
+    }
+
+    private fun canHoldAt(x: Float, y: Float): Boolean = pending == null && (page.clipAt(x, y) != null || verseAt(x, y) != null)
+
+    /** A finger held on the Bible: a clipping's menu, a marker's slip, or the verse's cross references. */
+    private fun holdAt(x: Float, y: Float): Boolean {
+        if (pending != null) return false
+        page.clipAt(x, y)?.let { c -> return showClipMenu(c, x + page.left, y + page.top) { lx, ly -> clipVerseAt(c, lx - c.xMm, ly - c.yMm) } }
+        if (showMarker(x, y)) return true
+        val (ch, v) = verseAt(x, y) ?: return false
+        val l = page.layout ?: return false
+        val code = scrolls.getOrNull(index)?.bookId ?: return false
+        page.lit = app.gumpaper.text.layout.VerseHit.boxes(l, ch, v)
+        val r = page.litBounds() ?: return false
+        r.offset(page.left.toFloat(), page.top.toFloat())
+        openXref(bible.id, code, ch, v, r, x + page.left, lightsPage = true)
+        return true
+    }
+
+    /** The verse in clipping [c] at its local point ([lx], [ly]) in mm, as (code, chapter, verse). */
+    private fun clipVerseAt(c: app.gumpaper.core.model.ScriptureClip, lx: Double, ly: Double): Triple<String, Int, Int>? {
+        val l = clipArt.layout(c) ?: return null
+        val (ch, v) = app.gumpaper.text.layout.VerseHit.at(l, lx, ly, 2.5) ?: return null
+        return Triple(c.bookCode, ch, v)
+    }
+
+    /**
+     * Opens the slip for [code] [ch]:[v] with text from Bible [book] (XREF-06), pointing at [anchor]
+     * (screen-view pixels). Never changes note focus (XREF-01).
+     */
+    private fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: android.graphics.RectF, x: Float, lightsPage: Boolean) {
+        closeXref(animated = false)
+        val verse = app.gumpaper.core.xref.Verse.of(code, ch, v) ?: return
+        val look = clipArt.look(book)
+        val source = look.source
+        val refs = source?.let { Xrefs.forSource(context, graph, it) }
+        val name = scrolls.firstOrNull { it.bookId == code }?.name ?: code
+        val note = when {
+            source == null -> "This Bible's text is not available."
+            refs == null -> Xrefs.failure ?: "Cross references are not available in this copy of GumPaper."
+            else -> null
+        }
+        val lb = look.binding
+        val slip = XrefSlip(context, lb.paperArgb, lb.bodyArgb, lb.chapterNumberArgb,
+            graph.fonts.typeface(app.gumpaper.text.layout.FontRef(lb.bodyFamily)), graph.fonts.typeface(app.gumpaper.text.layout.FontRef(lb.headingFamily, 600)))
+        slip.abbrev = BibleImport.abbrevOf(graph.reader, source) ?: "ESV"
+        slip.elevation = Ui.dp(context, 30f)
+        slip.topClear = page.top + page.chromeTopPx + Ui.dp(context, 6f)
+        slip.onPick = { row -> closeXref(animated = true); startPending(book, row, refs) }
+        slip.onGone = { removeView(slip); if (xrefSlip === slip) xrefSlip = null; if (lightsPage) { page.lit = emptyList(); page.litLevel = 0f } }
+        addView(slip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        xrefSlip = slip
+        slip.show("$name $ch:$v", refs, verse, anchor, x, note)
+        if (lightsPage) animateLit(1f)
+    }
+
+    private var litAnim: android.animation.ValueAnimator? = null
+    private fun animateLit(to: Float) {
+        litAnim?.cancel()
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { page.litLevel = to; return }
+        litAnim = android.animation.ValueAnimator.ofFloat(page.litLevel, to).apply { duration = 200; addUpdateListener { page.litLevel = it.animatedValue as Float }; start() }
+    }
+
+    private fun closeXref(animated: Boolean): Boolean {
+        val s = xrefSlip ?: return false
+        if (animated) { animateLit(0f); s.dismiss() } else { removeView(s); xrefSlip = null; page.lit = emptyList(); page.litLevel = 0f }
+        return true
+    }
+
+    // ---- The held clipping (XREF-05) ----
+
+    private fun startPending(book: Id, row: app.gumpaper.text.CrossReferences.Row, refs: app.gumpaper.text.CrossReferences?) {
+        if (row.omitted) return
+        cancelPending()
+        pending = Pending(book, row.first.bookId, row.first.chapter, row.first.verse, row.last.chapter, row.last.verse, refs)
+        val v = PendingClipView(context)
+        v.onCancel = { cancelPending() }
+        v.onAdjust = { start, dir -> adjustPending(start, dir) }
+        pendingView = v
+        val lp = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
+        addView(v, lp)
+        v.elevation = Ui.dp(context, 30f)
+        positionPending()
+        refreshPending()
+        input.placing = { x, y, inMargin -> placePending(x, y, inMargin) }
+    }
+
+    /** Hangs the held clipping under the top controls, centred over the Bible panel. */
+    private fun positionPending() {
+        val v = pendingView ?: return
+        v.post {
+            val panelLeft = page.left; val panelW = page.width.takeIf { it > 0 } ?: width
+            v.x = (panelLeft + (panelW - v.width) / 2f).coerceIn(0f, (width - v.width).toFloat().coerceAtLeast(0f))
+            v.y = page.chromeTopPx + Ui.dp(context, 8f)
+        }
+    }
+
+    private fun refreshPending() {
+        val p = pending ?: return
+        val v = pendingView ?: return
+        val label = p.refs?.label(app.gumpaper.core.xref.Verse.of(p.code, p.fc, p.fv)!!, app.gumpaper.core.xref.Verse.of(p.code, p.tc, p.tv)!!) ?: "${p.code} ${p.fc}:${p.fv}"
+        val k = Ui.dp(context, 1f) * 3.2f // a little smaller than real size, held up off the page
+        val l = clipArt.typeset(p.book, p.code, p.fc, p.fv, p.tc, p.tv, PENDING_WIDTH_MM)
+        v.show(label, l?.let { clipArt.render(it, p.book, k, Ui.palette.card) })
+        positionPending()
+    }
+
+    /** XREF-03: moves one end of the held range a verse at a time, within its book's verses. */
+    private fun adjustPending(start: Boolean, dir: Int) {
+        val p = pending ?: return
+        val refs = p.refs ?: return
+        fun verses(ch: Int) = (1..200).filter { refs.exists(app.gumpaper.core.xref.Verse.of(p.code, ch, it)!!) }
+        fun step(ch: Int, v: Int): Pair<Int, Int>? {
+            val here = verses(ch)
+            val i = here.indexOf(v)
+            return when {
+                dir < 0 && i > 0 -> ch to here[i - 1]
+                dir > 0 && i >= 0 && i < here.lastIndex -> ch to here[i + 1]
+                dir < 0 && ch > 1 -> verses(ch - 1).lastOrNull()?.let { (ch - 1) to it }
+                dir > 0 -> verses(ch + 1).firstOrNull()?.let { (ch + 1) to it }
+                else -> null
+            }
+        }
+        val next = (if (start) step(p.fc, p.fv) else step(p.tc, p.tv)) ?: return
+        val from = if (start) next else p.fc to p.fv
+        val to = if (start) p.tc to p.tv else next
+        if (to.first < from.first || (to.first == from.first && to.second < from.second)) return
+        // CLIP-06: a practical maximum keeps layout quick.
+        if (refs.versesBetween(app.gumpaper.core.xref.Verse.of(p.code, from.first, from.second)!!, app.gumpaper.core.xref.Verse.of(p.code, to.first, to.second)!!).size > MAX_CLIP_VERSES) return
+        p.fc = from.first; p.fv = from.second; p.tc = to.first; p.tv = to.second
+        refreshPending()
+    }
+
+    private fun cancelPending(): Boolean {
+        if (pending == null) return false
+        pending = null
+        input.placing = null
+        pendingView?.let { it.release(); removeView(it) }
+        pendingView = null
+        return true
+    }
+
+    /**
+     * Lays the held clipping where the finger tapped (XREF-05): on the Bible page, or in a note's
+     * margin section. No navigation, no new note; one undo step; not taped (XREF-09).
+     */
+    private fun placePending(x: Float, y: Float, inMargin: Boolean): Boolean {
+        val p = pending ?: return false
+        val now = System.currentTimeMillis()
+        val parent: Id; val px: Double; val py: Double; val w: Double
+        if (inMargin) {
+            val s = margin.writableAt(x, y) ?: return false
+            val (lx, ly) = margin.toSection(s, x, y)
+            parent = s.note.section
+            w = margin.widthFrom(s, lx).minus(3.0).coerceIn(MIN_CLIP_WIDTH_MM, MARGIN_CLIP_WIDTH_MM)
+            px = lx.coerceAtLeast(1.0); py = ly.coerceAtLeast(1.0)
+        } else {
+            val l = page.layout ?: return false
+            val scroll = page.surface ?: return false
+            val (mx, my) = page.toSurface(x, y)
+            if (mx < 0 || mx > l.widthMm || my < 0 || my > l.heightMm) return false
+            parent = scroll
+            w = minOf(PAGE_CLIP_WIDTH_MM, l.widthMm - 4.0).coerceAtLeast(MIN_CLIP_WIDTH_MM)
+            px = mx.coerceIn(2.0, l.widthMm - w - 2.0); py = my
+        }
+        val layout = clipArt.typeset(p.book, p.code, p.fc, p.fv, p.tc, p.tv, w) ?: return false
+        val surface = app.gumpaper.core.model.Surface(Id.new(now), bible.id, app.gumpaper.core.model.SurfaceKind.SCRIPTURE_CLIPPING, parent = parent,
+            orderKey = "", size = app.gumpaper.core.MmSize(w, layout.heightMm), createdAt = now, modifiedAt = now, division = "bible:${p.code}")
+        val clip = app.gumpaper.core.model.ScriptureClip(surface, p.book, p.code, p.fc, p.fv, p.tc, p.tv, px, py)
+        page.clipPainter?.seed(clip, layout); margin.clipPainter?.seed(clip, layout)
+        cancelPending()
+        doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), bible.id, listOf(app.gumpaper.core.edit.Op.AddClipping(clip))))
+        refreshUndo()
+        return true
+    }
+
+    /** The clippings on the scroll on screen. */
+    private fun refreshClips() { page.surface?.let { page.clips = doc.clipsOn(it) } }
+
+    /**
+     * A scripture clipping's object menu (XREF-01): cross references for the verse under the
+     * finger (an icon), and taking it off the page (undoable). Moving it comes with WU-23.
+     */
+    private fun showClipMenu(c: app.gumpaper.core.model.ScriptureClip, sx: Float, sy: Float, verseAt: (Double, Double) -> Triple<String, Int, Int>?): Boolean {
+        clipMenu?.dismiss()
+        val (lx, ly) = if (c.parent == page.surface) page.toSurface(sx - page.left, sy - page.top) else (0.0 to 0.0)
+        val verse = if (c.parent == page.surface) verseAt(lx, ly) else verseAt(Double.NaN, Double.NaN)
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val g = Ui.dp(context, 4f).toInt()
+        if (verse != null) row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.XREF, "Cross references") {
+            clipMenu?.dismiss()
+            val d = Ui.dp(context, 14f)
+            openXref(c.sourceBook, verse.first, verse.second, verse.third, android.graphics.RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false)
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) })
+        row.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take the clipping off") {
+            clipMenu?.dismiss()
+            doc.perform(app.gumpaper.core.edit.Edit(Id.new(), bible.id, listOf(app.gumpaper.core.edit.Op.RemoveClipping(c))))
+            refreshUndo()
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) })
+        clipMenu = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true; elevation = Ui.dp(context, 6f)
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, sx.toInt(), (sy - Ui.dp(context, 60f)).toInt().coerceAtLeast(0))
+        }
+        return true
+    }
+
+    /** XREF-01: a finger held on a margin clipping opens references for the verse under it. */
+    private fun holdOnMarginClipping(sec: MarginView.Section, scrollX: Double, scrollY: Double, vx: Float, vy: Float): Boolean {
+        if (pending != null) return false
+        val l = page.layout ?: return false
+        val code = scrolls.getOrNull(index)?.bookId ?: return false
+        val (ch, v) = app.gumpaper.text.layout.VerseHit.at(l, scrollX, scrollY, 2.0) ?: return false
+        val sx = vx + margin.left; val sy = vy + margin.top
+        // The pressed line of the clipping, in screen terms.
+        val line = l.lines.getOrNull(l.linesIn(scrollY, scrollY + 0.01).firstOrNull() ?: -1)
+        val k = margin.pxPerMm
+        val top = if (line != null) sy - ((scrollY - line.top) * k).toFloat() else sy - 10f
+        val bottom = if (line != null) sy + ((line.bottom - scrollY) * k).toFloat() else sy + 10f
+        openXref(bible.id, code, ch, v, android.graphics.RectF(sx - 40f, top, sx + 40f, bottom), sx, lightsPage = false)
+        return true
+    }
+
     private var markerSlip: android.widget.PopupWindow? = null
 
     internal fun dismissMarker() { markerSlip?.dismiss(); markerSlip = null }
@@ -749,6 +1001,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         margin.bookName = scrolls.getOrNull(index)?.name ?: ""
         val inputs = ArrayList<app.gumpaper.core.notes.MarginLayout.Input>()
         val frags = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
+        val laidInMargin = doc.clipsInMargin(scroll, all.mapTo(HashSet()) { it.section })
         for (n in all) {
             val boxes = bounds[n.id].orEmpty().map { app.gumpaper.text.layout.Clipping.Box(it.minX, it.minY, it.maxX, it.maxY) }
             // ANNO-08: a note whose marks are all erased keeps its last clipping and label.
@@ -763,7 +1016,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // stroke in a book with hundreds of notes read every section; HeavyBench measures it).
             val written = sectionInk[n.id]?.takeIf { n.section !in stale }
                 ?: doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }.also { sectionInk[n.id] = it }
-            val bottom = written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0
+            // XREF-05, MARGIN-09: a clipping laid in the section counts as its content too.
+            val laid = laidInMargin[n.section].orEmpty().also { sectionClips[n.id] = it }
+            val bottom = max(written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0, laid.maxOfOrNull { it.yMm + it.heightMm } ?: 0.0)
             inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, max(bottom, liveDepth[n.id] ?: 0.0), stacked)
         }
         lastInputs = inputs
@@ -776,6 +1031,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var stacked = true
     private var lastFrags: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>> = emptyMap()
     private val sectionInk = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
+    private val sectionClips = HashMap<Id, List<app.gumpaper.core.model.ScriptureClip>>()
     /** Surfaces whose ink changed since the last margin refresh (document listeners may run on any thread). */
     private val staleSections: MutableSet<Id> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** The scroll [sectionInk] belongs to. */
@@ -792,7 +1048,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val frags = lastFrags
         val placed = app.gumpaper.core.notes.MarginLayout.place(inputs)
         val byId = all.associateBy { it.id }
-        margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty(), stacked) })
+        margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty(), stacked, sectionClips[p.note].orEmpty()) })
         page.labels = placed.mapNotNull { p ->
             val f = frags[p.note]?.minByOrNull { it.firstLine } ?: return@mapNotNull null
             StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb)
@@ -1116,7 +1372,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = picker != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
+        overlay = picker != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true ||
+            xrefSlip != null || clipMenu?.isShowing == true,
+        placement = pending != null,
         workshop = workshop != null,
         focused = notes.state != app.gumpaper.core.notes.NoteFocus.State.Idle,
         history = !nav.isEmpty,
@@ -1133,10 +1391,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val a = app.gumpaper.core.nav.BackPriority.decide(state)
         when (a) {
             app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
-                eraserPopup?.dismiss(); deletePopup?.dismiss()
-                closeExport() || closePicker() || closePageOverview() || closeBag() || workshop?.back() == true
+                eraserPopup?.dismiss(); deletePopup?.dismiss(); clipMenu?.dismiss()
+                closeExport() || closeXref(animated = true) || closePicker() || closePageOverview() || closeBag() || workshop?.back() == true
             }
             // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
+            app.gumpaper.core.nav.BackPriority.Action.CANCEL_PLACEMENT -> cancelPending()
             app.gumpaper.core.nav.BackPriority.Action.EXIT_WORKSHOP -> backToBag()
             app.gumpaper.core.nav.BackPriority.Action.CLEAR_FOCUS -> notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK)
             app.gumpaper.core.nav.BackPriority.Action.GO_BACK -> goBack()
@@ -1162,6 +1421,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         index = i
         val l = layoutOf(i)
         page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), look.paperArgb, look.paperTexture), yMm, zoom)
+        refreshClips()
         post {
             refreshMargin()
             // MARGIN-13: the margin returns to where it was for this book, or to the note nearest the landing point.
@@ -1336,6 +1596,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         notebook?.release(); notebook = null
         margin.release()
         deletePopup?.dismiss()
+        clipMenu?.dismiss(); closeXref(animated = false); cancelPending()
+        page.clipPainter?.release(); margin.clipPainter?.release()
         page.release()
     }
 
@@ -1350,5 +1612,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         const val DIVIDER_DP = 18f
         /** Dragging the margin narrower than this share of the screen collapses it. */
         const val COLLAPSE_SHARE = 0.12
+        /** XREF-05: a new clipping's width on the Bible page, in a margin section, at least, and while held. */
+        const val PAGE_CLIP_WIDTH_MM = 80.0
+        const val MARGIN_CLIP_WIDTH_MM = 70.0
+        const val MIN_CLIP_WIDTH_MM = 36.0
+        const val PENDING_WIDTH_MM = 70.0
+        /** CLIP-06: the practical maximum range of a clipping (layout stays well under a frame's budget). */
+        const val MAX_CLIP_VERSES = 60
     }
 }
