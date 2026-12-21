@@ -849,7 +849,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         cancelPending()
         pending = Pending(book, code, fc, fv, tc, tv, refs)
         val v = PendingClipView(context)
-        if (notebook != null) v.hintText = "Tap a page to lay it down"
+        if (notebook != null) v.hintText = "The arrows move the first and last verse. Tap a page to lay it down"
         v.onCancel = { cancelPending() }
         v.onAdjust = { start, dir -> adjustPending(start, dir) }
         pendingView = v
@@ -1368,13 +1368,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             isFocusable = false
             setOnDismissListener { if (place.host.selected == c.id && !place.gestures.carrying) place.host.selected = null }
             // Above the clipping, clear of its words (screenshot 2026-12-21: over the text it hid a line).
+            // The screen's size, not the popup's (inside apply, width and height were WRAP_CONTENT, so it went to the corner).
             val corners = app.gumpaper.app.surface.ClipGestures.corners(c).map { (x, y) -> place.host.toView(c, x, y).let { (a, b) -> a + ox to b + oy } }
             val top = corners.minOf { it.second }; val bottom = corners.maxOf { it.second }
             val mid = (corners.minOf { it.first } + corners.maxOf { it.first }) / 2
             row.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
             val above = top - row.measuredHeight - Ui.dp(context, 10f)
             val y = if (above > place.chromeTop()) above else bottom + Ui.dp(context, 10f)
-            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (mid - row.measuredWidth / 2f).toInt().coerceIn(0, (width - row.measuredWidth).coerceAtLeast(0)), y.toInt().coerceIn(0, (height - row.measuredHeight).coerceAtLeast(0)))
+            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (mid - row.measuredWidth / 2f).toInt().coerceIn(0, (this@StudyScreen.width - row.measuredWidth).coerceAtLeast(0)), y.toInt().coerceIn(0, (this@StudyScreen.height - row.measuredHeight).coerceAtLeast(0)))
         }
     }
 

@@ -25,7 +25,7 @@ class PendingClipView(context: Context) : LinearLayout(context) {
     private val scrap = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; rotation = -1.6f; adjustViewBounds = true }
     private val label = TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.INK); gravity = Gravity.CENTER }
     private val hint = TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.75f; gravity = Gravity.CENTER
-        text = "Tap the page, or a note in the margin, to lay it down" }
+        text = "The arrows move the first and last verse. Tap the page, or a note in the margin, to lay it down" }
 
     init {
         orientation = VERTICAL
