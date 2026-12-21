@@ -69,9 +69,23 @@ class StudyInput(
      */
     var placing: ((x: Float, y: Float, inMargin: Boolean) -> Boolean)? = null
     private var held = false
+
+    /** Holding, carrying, twisting and resizing clippings on the page: the same gestures as in the margin and notebooks. */
+    val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
+    /** The pen touched a loose (untaped) clipping: it takes no ink until taped (CLIP-05). */
+    var onLooseClip: ((app.gumpaper.core.model.ScriptureClip) -> Unit)? = null
+    /** A finger tap that did nothing else on the page (closes a clipping's menu). */
+    var onTap: (() -> Unit)? = null
+
     private val hold = Runnable {
         view.stopRipple()
-        if (mode == Mode.PAN && !tapMoved && fingerIds.size <= 1 && onHold?.invoke(tapX, tapY) == true) {
+        if (mode != Mode.PAN || tapMoved || fingerIds.size > 1) return@Runnable
+        // A clipping lies over the verses: holding it is the clipping's (its menu; a loose one lifts).
+        if (placing == null && clipGestures.hold(tapX, tapY) != null) {
+            if (clipGestures.carrying) { mode = Mode.CARRY; velocity?.recycle(); velocity = null } else held = true
+            return@Runnable
+        }
+        if (onHold?.invoke(tapX, tapY) == true) {
             held = true
             view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
@@ -91,7 +105,7 @@ class StudyInput(
     /** Which note new marks join (Section 6). */
     var notes: app.gumpaper.core.notes.NoteFocus? = null
 
-    private enum class Mode { NONE, PEN, PAN, IGNORE }
+    private enum class Mode { NONE, PEN, PAN, IGNORE, CARRY }
     private var mode = Mode.NONE
     private var lastStylusAt = 0L
 
@@ -150,10 +164,14 @@ class StudyInput(
                 val erasing = tool == Tool.ERASER || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER ||
                     (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
                 val m = margin
-                val t: WriteTarget? = if (m != null && e.x >= marginLeft && e.x < marginRight) {
+                val inMarginPen = m != null && e.x >= marginLeft && e.x < marginRight
+                val t: WriteTarget? = if (inMarginPen) {
                     // Ruled lines and the clipping take no ink; only a section's writing area does.
-                    m.writableAt(e.x - marginLeft, e.y)?.let { SectionTarget(m, it) }
-                } else if (view.surface != null && view.layout != null) PageTarget() else null
+                    m!!.writableAt(e.x - marginLeft, e.y)?.let { SectionTarget(m, it) }
+                } else if (view.surface != null && view.layout != null) PageTarget(e.x, e.y) else null
+                // CLIP-05: a loose clipping takes no ink; say how to write on it.
+                if (!erasing) (if (inMarginPen) m!!.clipHost.clipAt(e.x - marginLeft, e.y) else view.clipAt(e.x - view.left, e.y))
+                    ?.takeIf { !it.taped }?.let { onLooseClip?.invoke(it) }
                 if (t == null || !writer.down(v, e, t, pen, erasing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
                 mode = Mode.PEN
                 if (!erasing) (t as? SectionTarget)?.let { onSectionWriting?.invoke(it.sec, null) }
@@ -168,8 +186,10 @@ class StudyInput(
     }
 
     /** The bound scroll in the Bible panel: the whole page, but never under the margin. */
-    private inner class PageTarget : WriteTarget() {
+    private inner class PageTarget(downX: Float, downY: Float) : WriteTarget() {
         override val surface = view.surface!!
+        /** The stroke starts on a taped clipping: it is the clipping's own ink, not a note's (OBJECT-01). */
+        private val onClip = view.clipAt(downX - view.left, downY)?.taped == true
         override val live get() = view.live
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }
@@ -178,9 +198,10 @@ class StudyInput(
             // Only the part of the page in the Bible panel: a stroke never runs on under the margin.
             val page = MmRect(0.0, 0.0, minOf(l.widthMm, view.ox + view.width / view.pxPerMm), l.heightMm)
             // ENG-15: a shaped surface takes ink only inside its outline (bound scrolls are rectangles).
-            return SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline)))))
+            return SurfaceStack(clipLayers(view.clips, 0.0, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))))
         }
         override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> {
+            if (onClip) return Mark(Id.new(), action, styleId) to emptyList()
             // ANNO-05, ANNO-11: the mark joins the focused note, or creates the armed one.
             val target = notes?.targetForNewMark() ?: app.gumpaper.core.notes.NoteFocus.Target.Standalone
             val newNote = if (target == app.gumpaper.core.notes.NoteFocus.Target.CreateNote) newNote(Brushes.argb(style)) else null
@@ -206,7 +227,7 @@ class StudyInput(
         override val pxPerMm get() = m.pxPerMm
         override fun viewToSurface() = m.viewToSection(sec, marginLeft)
         // Nothing crosses the ruled line or the vertical rule: the writable area starts at the origin.
-        override fun stack() = SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(MmRect(0.0, 0.0, 100_000.0, 100_000.0))))))
+        override fun stack() = SurfaceStack(clipLayers(sec.clips, 0.0, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(MmRect(0.0, 0.0, 100_000.0, 100_000.0)))))
         // Writing deeper grows the section live (MARGIN-09).
         override fun moved(vx: Float, vy: Float) { onSectionWriting?.invoke(sec, m.scrollY + vy / m.pxPerMm - sec.originY) }
         override fun edited() { statsFromWriter(); onEdited?.invoke() }
@@ -217,6 +238,17 @@ class StudyInput(
             marginLeft + maxOf(0f, m.screenX(sec.originX)), maxOf(0f, m.screenY(sec.originY)),
             minOf(marginRight, marginLeft + m.width), 1e6f,
         )
+    }
+
+    /**
+     * The clippings lying on a surface, placed ([dx], [dy]) from it, topmost first. A taped
+     * clipping takes ink (CLIP-05) and the ink is its own (OBJECT-01), so it moves and scales with
+     * it; a loose one covers what is beneath and takes none. The same rule as in notebooks.
+     */
+    private fun clipLayers(clips: List<app.gumpaper.core.model.ScriptureClip>, dx: Double, dy: Double): List<SurfaceStack.Layer> = clips.asReversed().map { c ->
+        val rect = Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
+        val placed = SurfacePlacement(c.id, Placement2D(c.xMm + dx, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), if (c.taped) rect else Region { _, _ -> false })
+        SurfaceStack.Layer(placed, covers = rect)
     }
 
     private fun statsFromWriter() {
@@ -244,6 +276,13 @@ class StudyInput(
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mode = Mode.NONE
             return true
         }
+        if (mode == Mode.CARRY) {
+            clipGestures.touch(e)
+            if (!clipGestures.carrying) mode = Mode.NONE
+            return true
+        }
+        // The selected clipping's grip resizes it (CLIP-04).
+        if (action == MotionEvent.ACTION_DOWN && placing == null && clipGestures.gripDown(e.x, e.y)) { view.stopFling(); mode = Mode.CARRY; return true }
         when (action) {
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()
@@ -289,6 +328,7 @@ class StudyInput(
                         mode = Mode.NONE; velocity?.recycle(); velocity = null; return true
                     }
                     view.spreadY = null
+                    onTap?.invoke()
                 }
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && fingerIds.size <= 1) {
                     velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); view.fling(it.xVelocity, it.yVelocity) }

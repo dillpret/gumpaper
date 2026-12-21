@@ -25,7 +25,7 @@ class PendingClipView(context: Context) : LinearLayout(context) {
     private val scrap = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; rotation = -1.6f; adjustViewBounds = true }
     private val label = TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.INK); gravity = Gravity.CENTER }
     private val hint = TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.75f; gravity = Gravity.CENTER
-        text = "Tap the page, or a note in the margin, to lay it down" }
+        text = "The arrows move the first and last verse. Tap the page, or a note in the margin, to lay it down" }
 
     init {
         orientation = VERTICAL
@@ -47,6 +47,18 @@ class PendingClipView(context: Context) : LinearLayout(context) {
         row.addView(Ui.iconPill(context, IconDrawable.Icon.CLOSE, "Put the clipping away") { onCancel?.invoke() }, lp().apply { leftMargin = g * 4 })
         addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         addView(hint, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2 })
+    }
+
+    private var sendPill: android.view.View? = null
+
+    /**
+     * Offers to carry the held clipping into the notebook last open beside this Bible (reading,
+     * then sending a passage to the notes in progress); [act] opens it with the clipping still held.
+     */
+    fun offerSend(act: () -> Unit) {
+        sendPill?.let { removeView(it) }
+        sendPill = Ui.pill(context, "Lay it in the notebook ›") { act() }.apply { contentDescription = "Lay it in the notebook" }
+        addView(sendPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
     }
 
     /** What tapping does with it (the Bible and margin, or a notebook page). */

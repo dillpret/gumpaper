@@ -1,0 +1,224 @@
+package app.gumpaper.app.surface
+
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.ScriptureClip
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/**
+ * One way to handle scripture clippings by finger wherever they lie (owner 2026-12-21: Bible
+ * page, margin and notebook clippings behave the same, so a fix to one fixes all). A finger held
+ * on a clipping opens its menu; a loose (untaped) one is also picked up and follows the finger
+ * (OBJECT-09): one finger drags it, two also pinch to scale and twist to turn it about their
+ * centre, with a gentle snap to square. The selected clipping's grip resizes it: its text
+ * rewraps (CLIP-04), or it scales once it has ink (CLIP-07). Let go, and [onDropped] says where.
+ *
+ * Each view that shows clippings is a [Host]: it finds the clipping under a finger, maps between
+ * its view pixels and the clipping's parent millimetres, and draws the carried clipping raised
+ * ([Host.held]) and the selected one's grip. The view's own input calls [gripDown] when a finger
+ * lands, [hold] when a finger has stayed still for the long-press time, and routes every event to
+ * [touch] while [carrying].
+ */
+class ClipGestures(val host: Host) {
+    interface Host {
+        val view: View
+        /** Screen pixels per millimetre of the clippings' parent (the view's zoom). */
+        val pxPerMm: Float
+        /** The topmost clipping under view point ([x], [y]), or null. */
+        fun clipAt(x: Float, y: Float): ScriptureClip?
+        /** A live clipping shown in this view, by id. */
+        fun clipById(id: Id): ScriptureClip?
+        /** View point to [c]'s parent's millimetres (where c.xMm, c.yMm are). */
+        fun toParent(c: ScriptureClip, x: Float, y: Float): Pair<Double, Double>
+        /** [c]'s parent's millimetres to view pixels. */
+        fun toView(c: ScriptureClip, xMm: Double, yMm: Double): Pair<Float, Float>
+        /** The clipping being carried (drawn raised at its moving place) or null. */
+        var held: ScriptureClip?
+        /** The clipping whose grip shows (its menu is open), or null. */
+        var selected: Id?
+    }
+
+    /** A finger held on clipping [c] at view ([x], [y]): its menu. */
+    var onHeld: ((ScriptureClip, Float, Float) -> Unit)? = null
+    /** A carried clipping started to move: its menu goes. */
+    var onDragStart: (() -> Unit)? = null
+    /** A carried or resized clipping was let go at [to] (same id, in its old parent's millimetres). */
+    var onDropped: ((from: ScriptureClip, to: ScriptureClip) -> Unit)? = null
+    /** Whether [c] has handwriting (then the grip scales instead of rewrapping, CLIP-07). */
+    var hasInk: (ScriptureClip) -> Boolean = { false }
+
+    private enum class Mode { NONE, LIFT, RESIZE }
+    private var mode = Mode.NONE
+    /** A clipping is being carried or resized: send every finger event to [touch]. */
+    val carrying: Boolean get() = mode != Mode.NONE
+
+    private var from: ScriptureClip? = null
+    private var now: ScriptureClip? = null
+    private var dragStarted = false
+    private var downX = 0f; private var downY = 0f
+    private var lastCx = 0f; private var lastCy = 0f; private var lastSpan = 0f
+    private var lastAngle = 0.0
+    private var fingers = 0
+    private val density get() = host.view.resources.displayMetrics.density
+
+    /** Whether a finger held at ([x], [y]) would take hold of a clipping (the press ripple shows). */
+    fun canHold(x: Float, y: Float): Boolean = host.clipAt(x, y) != null
+
+    /** Where the selected clipping's grip is in view pixels (its right edge, half way down), or null. */
+    fun gripAt(): Pair<Float, Float>? {
+        val c = host.selected?.let(host::clipById) ?: return null
+        val p = c.placement.toView(c.widthMm, c.heightMm / 2)
+        return host.toView(c, p.x, p.y)
+    }
+
+    /** A finger landed at ([x], [y]): on the selected clipping's grip it starts resizing (true). */
+    fun gripDown(x: Float, y: Float): Boolean {
+        val c = host.selected?.let(host::clipById) ?: return false
+        val (gx, gy) = gripAt() ?: return false
+        if (hypot(x - gx, y - gy) >= density * GRIP_REACH_DP) return false
+        from = c; now = c; dragStarted = false; mode = Mode.RESIZE
+        downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+        onDragStart?.invoke()
+        return true
+    }
+
+    /**
+     * A finger stayed still at ([x], [y]) for the long-press time: the clipping there opens its
+     * menu, and a loose one is picked up. Returns the clipping, or null when there is none.
+     */
+    fun hold(x: Float, y: Float): ScriptureClip? {
+        val c = host.clipAt(x, y) ?: return null
+        host.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        onHeld?.invoke(c, x, y)
+        if (!c.taped) {
+            from = c; now = c; dragStarted = false; mode = Mode.LIFT
+            downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+            host.held = c
+        }
+        return c
+    }
+
+    /** Finger events while [carrying], in the host view's pixels. */
+    fun touch(e: MotionEvent): Boolean {
+        val c = now ?: run { mode = Mode.NONE; return true }
+        val k = host.pxPerMm.toDouble()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> baseline(e, -1)
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
+                val leaving = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP) e.actionIndex else -1
+                baseline(e, leaving); lastAngle = angle(e, leaving)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val (cx, cy, span) = centroid(e, -1)
+                if (!dragStarted && abs(cx - downX) + abs(cy - downY) > TAP_SLOP_DP * density) { dragStarted = true; onDragStart?.invoke() }
+                if (!dragStarted && fingers < 2) return true
+                if (!dragStarted) { dragStarted = true; onDragStart?.invoke() }
+                var next = c
+                if (mode == Mode.RESIZE) {
+                    // The finger's place in the clipping's own millimetres sets its new width.
+                    val f = from!!
+                    val (px, py) = host.toParent(f, cx, cy)
+                    val local = f.placement.toLocal(px, py)
+                    next = if (hasInk(f)) f.copy(scale = (f.scale * local.x / f.widthMm).toFloat().coerceIn(MIN_SCALE, MAX_SCALE))
+                    else f.copy(surface = f.surface.copy(size = MmSize((Math.round(local.x / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm)))
+                } else {
+                    next = next.copy(xMm = next.xMm + (cx - lastCx) / k, yMm = next.yMm + (cy - lastCy) / k)
+                    if (fingers >= 2 && lastSpan > 0f && span > 0f) {
+                        val a = angle(e, -1)
+                        var dA = Math.toDegrees(a - lastAngle)
+                        if (dA > 180) dA -= 360; if (dA < -180) dA += 360
+                        val s0 = next.scale
+                        val s = (s0 * span / lastSpan).coerceIn(MIN_SCALE, MAX_SCALE)
+                        val ratio = s / s0
+                        // About the fingers' centre, in the clipping's parent millimetres.
+                        val (pcx, pcy) = host.toParent(next, cx, cy)
+                        val r = Math.toRadians(dA)
+                        val vx = (next.xMm - pcx) * ratio; val vy = (next.yMm - pcy) * ratio
+                        next = next.copy(
+                            xMm = pcx + vx * Math.cos(r) - vy * Math.sin(r), yMm = pcy + vx * Math.sin(r) + vy * Math.cos(r),
+                            rotDeg = (next.rotDeg + dA.toFloat()) % 360f, scale = s,
+                        )
+                        lastAngle = a
+                    }
+                    lastCx = cx; lastCy = cy; lastSpan = span
+                }
+                now = next; host.held = next
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val f = from!!
+                now = null; from = null; host.held = null
+                mode = Mode.NONE
+                if (dragStarted && e.actionMasked == MotionEvent.ACTION_UP) onDropped?.invoke(f, gentleSnap(c))
+                else host.view.invalidate()
+            }
+        }
+        return true
+    }
+
+    /** Drops a carry without laying anything down (the view is closing). */
+    fun cancel() { now = null; from = null; host.held = null; mode = Mode.NONE }
+
+    private fun angle(e: MotionEvent, leaving: Int): Double {
+        val idx = (0 until e.pointerCount).filter { it != leaving && !isStylus(e, it) }
+        if (idx.size < 2) return lastAngle
+        return Math.atan2((e.getY(idx[1]) - e.getY(idx[0])).toDouble(), (e.getX(idx[1]) - e.getX(idx[0])).toDouble())
+    }
+
+    private fun baseline(e: MotionEvent, leaving: Int) { val (cx, cy, span) = centroid(e, leaving); lastCx = cx; lastCy = cy; lastSpan = span }
+
+    private fun centroid(e: MotionEvent, leaving: Int): Triple<Float, Float, Float> {
+        var sx = 0f; var sy = 0f; var n = 0
+        for (i in 0 until e.pointerCount) if (i != leaving && !isStylus(e, i)) { sx += e.getX(i); sy += e.getY(i); n++ }
+        fingers = n
+        if (n == 0) return Triple(lastCx, lastCy, 0f)
+        val cx = sx / n; val cy = sy / n
+        var span = 0f
+        if (n >= 2) for (i in 0 until e.pointerCount) if (i != leaving && !isStylus(e, i)) span += hypot(e.getX(i) - cx, e.getY(i) - cy)
+        return Triple(cx, cy, if (n >= 2) span / n else 0f)
+    }
+
+    private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
+
+    companion object {
+        const val TAP_SLOP_DP = 10f
+        const val GRIP_REACH_DP = 26f
+        const val MIN_SCALE = 0.4f
+        const val MAX_SCALE = 3f
+        const val MIN_WIDTH_MM = 30.0
+        const val MAX_WIDTH_MM = 400.0
+        const val SNAP_DEG = 3f
+
+        /** OBJECT-09 (owner 2026-12-20, bag items): a turn within a few degrees of square snaps square. */
+        fun gentleSnap(c: ScriptureClip): ScriptureClip {
+            val r = ((c.rotDeg % 360f) + 360f) % 360f
+            val nearest = Math.round(r / 90f) * 90f
+            return if (abs(r - nearest) < SNAP_DEG) c.copy(rotDeg = (nearest % 360f).let { if (it > 180f) it - 360f else it }) else c
+        }
+
+        /** The clipping's four corners in its parent's millimetres (it may be turned and scaled). */
+        fun corners(c: ScriptureClip): List<Pair<Double, Double>> =
+            listOf(0.0 to 0.0, c.widthMm to 0.0, 0.0 to c.heightMm, c.widthMm to c.heightMm).map { (x, y) -> c.placement.toView(x, y).let { it.x to it.y } }
+
+        /** Whether parent point ([x], [y]) lies on [c] (within [slopMm]), turned and scaled as it lies. */
+        fun contains(c: ScriptureClip, x: Double, y: Double, slopMm: Double = 0.0): Boolean {
+            val p = c.placement.toLocal(x, y)
+            return p.x >= -slopMm && p.x <= c.widthMm + slopMm && p.y >= -slopMm && p.y <= c.heightMm + slopMm
+        }
+
+        /** The selected clipping's grip: a small folded tab at its right edge, centred at view ([x], [y]). */
+        fun drawGrip(canvas: android.graphics.Canvas, x: Float, y: Float, context: android.content.Context, paint: android.graphics.Paint) {
+            val r = app.gumpaper.app.Ui.dp(context, 14f)
+            paint.color = 0x33000000; canvas.drawCircle(x + 1f, y + 2f, r, paint)
+            paint.color = app.gumpaper.app.Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, paint)
+            paint.color = app.gumpaper.app.Ui.INK
+            val a = r * 0.45f
+            canvas.drawRect(x - a, y - 1.2f, x + a, y + 1.2f, paint)
+            canvas.drawRect(x - a, y - a * 0.6f, x - a + 2.4f, y + a * 0.6f, paint)
+            canvas.drawRect(x + a - 2.4f, y - a * 0.6f, x + a, y + a * 0.6f, paint)
+        }
+    }
+}
