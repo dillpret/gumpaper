@@ -102,8 +102,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val toolsChanged: () -> Unit = { post { loadTools() } }
     // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
     private val newNoteButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.NOTE, "New note") { notes.newNotePressed() }
-    /** CLIP-02: in a notebook, cut a passage from a Bible to lay on the page (where New note is in the Bible). */
-    private val clipButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLIP, "Cut a scripture clipping") { openClipPicker() }
+    /** CLIP-02: choose a passage from a Bible to place on the page as a clipping. */
+    private val clipButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLIP, "Place a passage") { openClipPicker() }
     /** ANNO-14: the focused note's colour, beside New note. */
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
     /** The New note / Undo / Redo row along the top edge, set once in init. */
@@ -235,7 +235,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             e.ops.filterIsInstance<app.gumpaper.core.edit.Op.AddAnnotation>().firstOrNull()?.let { op ->
                 if (created) post { refreshMargin(); openMargin(); alignMarginTo(op.note.id) }
             }
-            if (e.ops.any { it is app.gumpaper.core.edit.Op.AddClipping || it is app.gumpaper.core.edit.Op.RemoveClipping || it is app.gumpaper.core.edit.Op.SetClipping }) post { refreshClips(); refreshMargin(); refreshBacklinks() }
+            if (e.ops.any { it is app.gumpaper.core.edit.Op.AddClipping || it is app.gumpaper.core.edit.Op.RemoveClipping || it is app.gumpaper.core.edit.Op.SetClipping }) {
+                // The page's clippings at once (a moved one is let go in the same frame), the rest after.
+                refreshClips(); post { refreshMargin(); refreshBacklinks() }
+            }
             scheduleMarginRefresh()
         }
         doc.addListener { surface, _ -> staleSections += surface; scheduleMarginRefresh(); post { margin.clipPainter?.inkChanged(surface) } }
@@ -254,7 +257,6 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         margin.onClippingHold = { sec, _, sx, sy, vx, vy -> holdOnMarginClipping(sec, sx, sy, vx, vy) }
         wireClips(pagePlace()); wireClips(marginPlace())
         input.onTap = { clipMenu?.dismiss(); page.selectedClip = null; margin.selectedClip = null }
-        input.onLooseClip = { c -> looseClipHint(c) }
         Xrefs.warm(context)
         margin.noteMarks = { note -> doc.marksOf(note).toSet() }
         margin.bibleArgb = look.paperArgb
@@ -849,9 +851,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         cancelPending()
         pending = Pending(book, code, fc, fv, tc, tv, refs)
         val v = PendingClipView(context)
-        if (notebook != null) v.hintText = "The arrows move the first and last verse. Tap a page to lay it down"
+        if (notebook != null) v.hintText = "Tap a page to lay it down"
         v.onCancel = { cancelPending() }
-        v.onAdjust = { start, dir -> adjustPending(start, dir) }
+        v.onChange = { changePendingVerses() }
         pendingView = v
         val lp = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
         addView(v, lp)
@@ -860,15 +862,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         refreshPending()
         val n = notebook
         if (n != null) n.input.placing = { x, y -> placeInNotebook(n, x, y) }
-        else {
-            input.placing = { x, y, inMargin -> placePending(x, y, inMargin) }
-            // Reading, a passage can go straight to the notebook in progress, still held.
-            lastNotebook()?.let { nb -> v.offerSend {
-                val p = pending ?: return@offerSend
-                openNotebook(nb)
-                startPendingRange(p.book, p.code, p.fc, p.fv, p.tc, p.tv, p.refs)
-            } }
-        }
+        // Reading, it lies on the Bible page or in a note (owner 2026-12-21: no sending to a
+        // notebook from here; a notebook takes passages from its own clip button and clippings).
+        else input.placing = { x, y, inMargin -> placePending(x, y, inMargin) }
     }
 
     /** Hangs the held clipping under the top controls, centred over the Bible panel. */
@@ -892,30 +888,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         positionPending()
     }
 
-    /** XREF-03: moves one end of the held range a verse at a time, within its book's verses. */
-    private fun adjustPending(start: Boolean, dir: Int) {
+    /**
+     * XREF-03: the held passage's verses change in the range picker, opened on its range
+     * (owner 2026-12-21: steppers for each end felt odd; pick the range as in a date picker).
+     */
+    private fun changePendingVerses() {
         val p = pending ?: return
-        val refs = p.refs ?: return
-        fun verses(ch: Int) = (1..200).filter { refs.exists(app.gumpaper.core.xref.Verse.of(p.code, ch, it)!!) }
-        fun step(ch: Int, v: Int): Pair<Int, Int>? {
-            val here = verses(ch)
-            val i = here.indexOf(v)
-            return when {
-                dir < 0 && i > 0 -> ch to here[i - 1]
-                dir > 0 && i >= 0 && i < here.lastIndex -> ch to here[i + 1]
-                dir < 0 && ch > 1 -> verses(ch - 1).lastOrNull()?.let { (ch - 1) to it }
-                dir > 0 -> verses(ch + 1).firstOrNull()?.let { (ch + 1) to it }
-                else -> null
-            }
+        openClipPicker(initial = ClipRange(p.code, p.fc, p.fv, p.tc, p.tv), fixedSource = p.book) { _, code, fc, fv, tc, tv ->
+            val q = pending ?: return@openClipPicker
+            if (code != q.code) { startPendingRange(q.book, code, fc, fv, tc, tv, q.refs); return@openClipPicker }
+            q.fc = fc; q.fv = fv; q.tc = tc; q.tv = tv
+            refreshPending()
         }
-        val next = (if (start) step(p.fc, p.fv) else step(p.tc, p.tv)) ?: return
-        val from = if (start) next else p.fc to p.fv
-        val to = if (start) p.tc to p.tv else next
-        if (to.first < from.first || (to.first == from.first && to.second < from.second)) return
-        // CLIP-06: a practical maximum keeps layout quick.
-        if (refs.versesBetween(app.gumpaper.core.xref.Verse.of(p.code, from.first, from.second)!!, app.gumpaper.core.xref.Verse.of(p.code, to.first, to.second)!!).size > MAX_CLIP_VERSES) return
-        p.fc = from.first; p.fv = from.second; p.tc = to.first; p.tv = to.second
-        refreshPending()
     }
 
     private fun cancelPending(): Boolean {
@@ -1160,13 +1144,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /**
      * CLIP-02: a compact book, chapter and verse picker over the page (the page and the writing
-     * position stay as they are); a verse holds that verse as a clipping, whose range then grows
-     * with the steppers (XREF-03), and tapping a page lays it down.
+     * position stay as they are). Verses are chosen as a range, like days in a date range picker
+     * (book = year, chapter = month, verse = day; owner 2026-12-21), and the passage is then held,
+     * ready to lay on a page with a tap. [initial] opens on a range already chosen (changing the
+     * verses of a held or placed clipping) from Bible [fixedSource]; [onRange] gets the new range
+     * instead of holding it.
      */
-    internal fun openClipPicker() {
+    /** A passage of one Bible book: first and last chapter and verse. */
+    internal data class ClipRange(val code: String, val fc: Int, val fv: Int, val tc: Int, val tv: Int)
+
+    internal fun openClipPicker(
+        initial: ClipRange? = null,
+        fixedSource: Id? = null,
+        onRange: ((book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int) -> Unit)? = null,
+    ) {
         closePicker()
         val bibles = clipBibles()
-        val src = bibles.firstOrNull { it.id == clipSource } ?: bibles.firstOrNull { it.id == bible.id } ?: bibles.firstOrNull() ?: return
+        val src = (fixedSource?.let { f -> bibles.firstOrNull { it.id == f } }) ?: bibles.firstOrNull { it.id == clipSource } ?: bibles.firstOrNull { it.id == bible.id } ?: bibles.firstOrNull() ?: return
         val source = src.textSource ?: return
         val books = BibleImport.books(graph.reader, source)
         val refs = Xrefs.forSource(context, graph, source)
@@ -1174,30 +1168,38 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         fun chapters(b: Int): List<Int> = chapterCache.getOrPut(b) {
             generateSequence(1) { it + 1 }.takeWhile { ch -> BibleImport.chapterItems(graph.reader, source, books[b].first, ch) != null }.toList()
         }
-        fun verses(b: Int, ch: Int): List<Int> {
-            val json = BibleImport.chapterItems(graph.reader, source, books[b].first, ch) ?: return emptyList()
-            return app.gumpaper.text.ScriptureItem.parseChapter(json).mapNotNull { (it as? app.gumpaper.text.ScriptureItem.Verse)?.verse }.distinct().sorted()
+        val verseCache = HashMap<Pair<Int, Int>, List<Int>>()
+        fun verses(b: Int, ch: Int): List<Int> = verseCache.getOrPut(b to ch) {
+            val json = BibleImport.chapterItems(graph.reader, source, books[b].first, ch) ?: return@getOrPut emptyList()
+            app.gumpaper.text.ScriptureItem.parseChapter(json).mapNotNull { (it as? app.gumpaper.text.ScriptureItem.Verse)?.verse }.distinct().sorted()
         }
         // AC-22, AC-24: with several Bibles, a row of their names chooses the source copy.
-        val header = if (bibles.size < 2) null else LinearLayout(context).apply {
+        val header = if (bibles.size < 2 || fixedSource != null) null else LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); text = "Cut from" },
+            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); text = "From" },
                 LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 8f).toInt() })
             val names = HashMap<String, Int>()
             for (b in bibles) {
                 val base = BibleImport.abbrevOf(graph.reader, b.textSource) ?: "Bible"
                 val n = (names[base] ?: 0) + 1; names[base] = n
                 val label = if (bibles.count { (BibleImport.abbrevOf(graph.reader, it.textSource) ?: "Bible") == base } > 1) "$base $n" else base
-                val pill = Ui.pill(context, label) { clipSource = b.id; openClipPicker() }.apply { contentDescription = "Cut from $label" }
+                val pill = Ui.pill(context, label) { clipSource = b.id; openClipPicker() }.apply { contentDescription = "From $label" }
                 Ui.selected(pill, b.id == src.id)
                 addView(pill, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 6f).toInt() })
             }
         }
+        val start = initial?.let { c -> books.indexOfFirst { it.first == c.code }.takeIf { it >= 0 }?.let { BookPicker.Range(it, c.fc, c.fv, c.tc, c.tv) } }
         val p = BookPicker(context, books.map { it.second }, books.map { it.first }, ::chapters, -1,
             onPick = { _, _ -> }, onClose = ::closePicker,
             verses = ::verses,
-            onPickVerse = { b, ch, v -> closePicker(); startPendingRange(src.id, books[b].first, ch, v, ch, v, refs) },
-            header = header, titleText = "Cut a passage")
+            onPickRange = { b, fc, fv, tc, tv ->
+                closePicker()
+                if (onRange != null) onRange(src.id, books[b].first, fc, fv, tc, tv)
+                else startPendingRange(src.id, books[b].first, fc, fv, tc, tv, refs)
+            },
+            maxVerses = MAX_CLIP_VERSES, initial = start,
+            header = header, titleText = if (initial != null) "Change the verses" else "Choose a passage to place",
+            takeText = if (onRange != null) "Done" else "Place it")
         picker = p
         addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -1274,14 +1276,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun wireNotebookClips(n: app.gumpaper.app.notebook.NotebookMode) {
         wireClips(notebookPlace(n))
         n.input.onTap = { _, _ -> clipMenu?.dismiss(); n.view.selected = null }
-        n.input.onLooseClip = { c -> looseClipHint(c) }
         n.onClipsChanged = { clipMenu?.dismiss(); refreshUndo() }
-    }
-
-    private val warnedLoose = HashSet<Id>()
-    /** CLIP-05: the pen on a loose clipping writes nothing there; say once how to write on it. */
-    private fun looseClipHint(c: app.gumpaper.core.model.ScriptureClip) {
-        if (warnedLoose.add(c.id)) android.widget.Toast.makeText(context, "Tape the clipping down to write on it: hold it, then tape", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** Lays the held clipping on the notebook page under ([x], [y]) (CLIP-01): one undo step, not taped. */
@@ -1346,8 +1341,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val g = Ui.dp(context, 4f).toInt()
         fun add(icon: app.gumpaper.app.IconDrawable.Icon, desc: String, act: () -> Unit) =
             row.addView(Ui.iconPill(context, icon, desc) { clipMenu?.dismiss(); act() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) })
-        if (c.taped) add(app.gumpaper.app.IconDrawable.Icon.UNTAPE, "Untape the clipping") { commitClip(place, c, c.copy(taped = false)) }
-        else add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape the clipping down, to write on it") { commitClip(place, c, c.copy(taped = true)) }
+        // Tape pins it in place (it takes ink either way, owner 2026-12-21).
+        if (c.taped) add(app.gumpaper.app.IconDrawable.Icon.UNTAPE, "Untape it, so it can move") { commitClip(place, c, c.copy(taped = false)) }
+        else add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape it down, so it stays put") { commitClip(place, c, c.copy(taped = true)) }
+        // Its verses change in the range picker until it has writing on it (the ink lies on its words).
+        if (!place.gestures.hasInk(c)) row.addView(Ui.pill(context, "Verses") { clipMenu?.dismiss(); changeClipVerses(place, c) }.apply { contentDescription = "Change the verses" },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) })
         // The verse under the finger, in the clipping's own millimetres.
         val (px, py) = place.host.toParent(c, vx, vy)
         val local = c.placement.toLocal(px, py)
@@ -1364,7 +1363,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
             // Kept open while the clipping is held: touches pass to the page below, so it can be dragged.
             isFocusable = false
-            setOnDismissListener { if (place.host.selected == c.id && !place.gestures.carrying) place.host.selected = null }
+            // The selection (and its width grip) stays when the menu goes: a touch outside the menu
+            // closes it before that touch reaches the grip, so clearing here made the grip do
+            // nothing (owner 2026-12-21). A tap on the page clears it.
             // Above the clipping, clear of its words (screenshot 2026-12-21: over the text it hid a line).
             // The screen's size, not the popup's (inside apply, width and height were WRAP_CONTENT, so it went to the corner).
             val corners = app.gumpaper.app.surface.ClipGestures.corners(c).map { (x, y) -> place.host.toView(c, x, y).let { (a, b) -> a + ox to b + oy } }
@@ -1374,6 +1375,19 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val above = top - row.measuredHeight - Ui.dp(context, 10f)
             val y = if (above > place.chromeTop()) above else bottom + Ui.dp(context, 10f)
             showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (mid - row.measuredWidth / 2f).toInt().coerceIn(0, (this@StudyScreen.width - row.measuredWidth).coerceAtLeast(0)), y.toInt().coerceIn(0, (this@StudyScreen.height - row.measuredHeight).coerceAtLeast(0)))
+        }
+    }
+
+    /** Changes a placed clipping's verses in the range picker: one undo step, rewrapped at its width. */
+    private fun changeClipVerses(place: ClipPlace, c: app.gumpaper.core.model.ScriptureClip) {
+        place.host.selected = null
+        openClipPicker(initial = ClipRange(c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse), fixedSource = c.sourceBook) { _, code, fc, fv, tc, tv ->
+            val cur = place.host.clipById(c.id) ?: return@openClipPicker
+            val l = clipArt.typeset(cur.sourceBook, code, fc, fv, tc, tv, cur.widthMm) ?: return@openClipPicker
+            val next = cur.copy(surface = cur.surface.copy(size = app.gumpaper.core.MmSize(cur.widthMm, l.heightMm), division = "bible:$code"),
+                bookCode = code, fromChapter = fc, fromVerse = fv, toChapter = tc, toVerse = tv)
+            place.painters().forEach { it?.seed(next, l) }
+            commitClip(place, cur, next)
         }
     }
 

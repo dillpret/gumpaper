@@ -220,7 +220,7 @@ class BibleTypesetter(
                     if (!p.text.isEmpty()) {
                         if (p.mark.margin) {
                             val w = m.width(p.text, st!!)
-                            runs += run(left - 1.6 - w, baseline, w, st, p.text, p.mark.chapter, p.mark.verse, 0, 0)
+                            runs += run(left - ClipText.MARGIN_NUMBER_GAP_MM - w, baseline, w, st, p.text, p.mark.chapter, p.mark.verse, 0, 0)
                         } else runs += run(x, baseline, p.width, st!!, p.text, p.mark.chapter, p.mark.verse, 0, 0)
                     }
                 } else if (p.frag != null) {

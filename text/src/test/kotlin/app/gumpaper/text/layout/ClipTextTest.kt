@@ -32,4 +32,14 @@ class ClipTextTest {
         assertEquals(source.bodySizeMm, b.bodySizeMm)
         assertEquals(setOf(1, 2, 3), l.runs.filter { it.verse > 0 }.map { it.verse }.toSet())
     }
+
+    @Test fun `verse numbers hung in the margin stay inside the scrap`() {
+        val source = BibleBinding(columnWidthMm = 120.0, verseNumbers = BibleBinding.VerseNumbers.MARGIN)
+        val b = ClipText.binding(source, 60.0)
+        val l = BibleTypesetter(b, FixedMeasurer).typeset(ClipText.chapters(23, 1, 23, 6, ::items))
+        assertEquals(60.0, l.widthMm, 1e-9)
+        val numbers = l.runs.filter { it.x < b.marginLeftMm - 1e-6 }
+        assertTrue(numbers.isNotEmpty(), "the numbers hang left of the text")
+        assertTrue(l.runs.all { it.x >= 0.5 && it.x + it.width <= 60.0 - ClipText.PAD_MM + 1e-6 }, "nothing is cut off at either edge")
+    }
 }

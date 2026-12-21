@@ -150,10 +150,13 @@ class ClipGestures(val host: Host) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val f = from!!
-                now = null; from = null; host.held = null
+                now = null; from = null
                 mode = Mode.NONE
+                // Laid down first, then no longer drawn held: both land in the same frame, so it
+                // never shows back at its old place for a frame (owner 2026-12-21: it flickered).
                 if (dragStarted && e.actionMasked == MotionEvent.ACTION_UP) onDropped?.invoke(f, gentleSnap(c))
-                else host.view.invalidate()
+                host.held = null
+                host.view.invalidate()
             }
         }
         return true

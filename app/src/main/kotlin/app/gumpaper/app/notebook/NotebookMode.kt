@@ -53,7 +53,8 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         }
         input.clipsOn = { page -> view.clips[page].orEmpty() }
         doc.onApplied = { e ->
-            if (e.ops.any { it is Op.AddClipping || it is Op.RemoveClipping || it is Op.SetClipping }) view.post { refreshClips() }
+            // At once, not posted: a moved clipping is let go in the same frame (no flicker back).
+            if (e.ops.any { it is Op.AddClipping || it is Op.RemoveClipping || it is Op.SetClipping }) refreshClips()
         }
         refreshClips()
         doc.addSurfaceListener(surfacesChanged)
