@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.MmRect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -511,6 +512,7 @@ class StudyScreenTest {
             on(s) { _ -> w.penOnTable(swirl) }
             assertEquals("no drawing outside Decorate mode", 0, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             on(s) { _ -> w.setDecorating(true) }
+            assertFalse("no holder edit pill while decorating", on(s) { _ -> w.editPillsShown })
             on(s) { _ -> w.penOnTable(swirl) }
             assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             assertTrue("bag ink keeps the tool's look", on(s) { _ -> w.workshop.contents.label(face).strokes[0].style != null })
@@ -544,6 +546,7 @@ class StudyScreenTest {
             assertEquals("Back zooms out first", 1f, on(s) { _ -> w.zoom }, 0.001f)
             assertTrue("and still decorating", on(s) { _ -> w.decorating })
             on(s) { _ -> w.setDecorating(false) }
+            assertTrue("holder edit pill back after decorating", on(s) { _ -> w.editPillsShown })
             // BAG-20: tools turn (a quarter turn from the menu, or two fingers), and a dragged tool lines
             // up gently with its neighbours. Tried on a spare divider so the starter layout is kept.
             val spare = on(s) { _ -> w.workshop.addDivider(0xFF6E8FA8.toInt(), "star").also { w.showDivider(it) } }
@@ -580,6 +583,9 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.openBagSettings() }
             Thread.sleep(400)
             shot("03l2-bag-settings")
+            // Owner, 2026-12-21: the cog sits in the bottom corner and its card opened off the page.
+            assertTrue("settings card stays on screen", on(s) { a -> val v = a.study!!.bagSettings!!.contentView; val at = IntArray(2).also { v.getLocationOnScreen(it) }
+                at[1] >= 0 && at[1] + v.height <= a.window.decorView.height && at[0] >= 0 && at[0] + v.width <= a.window.decorView.width })
             on(s) { a -> a.study!!.bagSettings!!.dismiss() }
             // BAG-13: the study bag is for picking only; nothing in it makes Bibles or stationery.
             assertTrue(on(s) { a -> listOf("New Bible", "New pen", "New pouch").none { d -> visibleWith(a.window.decorView, d) } })
