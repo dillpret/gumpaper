@@ -101,6 +101,37 @@ object ClipFade {
         return p
     }
 
+    /**
+     * The whole scrap for fragment [f] on [c], in canvas pixels at [k] per millimetre with the
+     * scrap's padded top-left ([PAD_MM] outside the fragment) at the canvas origin: shadow, Bible
+     * paper and tints, the print in a layer of its own where it fades, ink on top (ink is never
+     * faded, owner 2026-12-19), and the cut edge. [ink] is the Bible's ink around the fragment;
+     * [marks] the note's own marks. The margin draws it into its clipping bitmaps, and export
+     * straight onto a PDF or PNG page (EXPORT-01), so both look the same.
+     */
+    fun drawScrap(
+        c: Canvas, k: Float, f: Clipping.Fragment, renderer: app.gumpaper.ink.TileRenderer, art: app.gumpaper.ink.SurfaceArt,
+        layout: FrozenLayout, ink: List<Pair<InkPortion, BrushStyle>>, marks: Set<Id>, marginPaper: Int, biblePaper: Int,
+    ) {
+        val pad = PAD_MM
+        drawShadow(c, f, k, marginPaper)
+        c.save()
+        c.clipPath(scrapPath(f, k))
+        c.translate((pad * k).toFloat(), (pad * k).toFloat())
+        c.scale(k, k)
+        c.translate(-f.minX.toFloat(), -f.top.toFloat())
+        val region = app.gumpaper.core.MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
+        val (tints, inks) = ink.partition { it.second.isTint }
+        renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(PaperOnly(art), tints))
+        c.saveLayer(null, null)
+        art.drawPrinted(c, region, k.toDouble())
+        apply(c, layout, f, ink, marks)
+        c.restore()
+        if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
+        c.restore()
+        drawEdge(c, f, k, biblePaper)
+    }
+
     /** True when [argb] is a dark paper, which needs a deeper shadow to lift the scrap. */
     private fun dark(argb: Int) = (0.299 * ((argb shr 16) and 255) + 0.587 * ((argb shr 8) and 255) + 0.114 * (argb and 255)) < 110
 

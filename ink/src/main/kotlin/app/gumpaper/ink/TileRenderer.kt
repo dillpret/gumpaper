@@ -2,6 +2,7 @@ package app.gumpaper.ink
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.ink.geometry.outlinesToPath
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
@@ -35,7 +36,16 @@ class TileContent(
  * (ADR 0017), so tints never reduce the contrast of scripture or ink. Canvas units are surface
  * millimetres. One instance per tile thread.
  */
-class TileRenderer(private val meshes: Strokes.MeshCache) {
+class TileRenderer(
+    private val meshes: Strokes.MeshCache,
+    /**
+     * Draw pens and highlighters as filled outline paths instead of through Ink's renderer, for
+     * PDF export (EXPORT-01, EXPORT-03): a PDF canvas must get vector paths, and Ink could pick
+     * its mesh drawing, which a PDF cannot hold. The outlines are the ones Ink fills itself on a
+     * software canvas, so the result looks the same.
+     */
+    private val vectorInk: Boolean = false,
+) {
     private val strokes = CanvasStrokeRenderer.create()
     private val grain = GrainRenderer()
     private val edges = EdgeTexture()
@@ -108,15 +118,27 @@ class TileRenderer(private val meshes: Strokes.MeshCache) {
             else -> {
                 val stroke = meshes.get(p.id) { Strokes.build(s, pts) }
                 val mesh = {
-                    matrix.reset(); matrix.setTranslate(ox, oy)
-                    canvas.save(); canvas.concat(matrix)
-                    strokes.draw(canvas, stroke, canvas.matrix)
-                    canvas.restore()
+                    if (vectorInk) drawOutlines(canvas, stroke, ox, oy, s)
+                    else {
+                        matrix.reset(); matrix.setTranslate(ox, oy)
+                        canvas.save(); canvas.concat(matrix)
+                        strokes.draw(canvas, stroke, canvas.matrix)
+                        canvas.restore()
+                    }
                 }
                 // Pens and highlighters with grain break up at their sides and ends (TOOL-09).
                 if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy) { mesh() } else mesh()
             }
         }
+    }
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    private fun drawOutlines(canvas: Canvas, stroke: androidx.ink.strokes.Stroke, ox: Float, oy: Float, s: BrushStyle) {
+        fill.color = Brushes.argb(s)
+        canvas.save(); canvas.translate(ox, oy)
+        for (g in 0 until stroke.shape.getRenderGroupCount()) canvas.drawPath(stroke.shape.outlinesToPath(g), fill)
+        canvas.restore()
     }
 
     private fun drawPolyline(canvas: Canvas, pts: StrokePoints, ox: Float, oy: Float, s: BrushStyle, pxPerMm: Double) {

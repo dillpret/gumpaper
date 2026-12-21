@@ -24,5 +24,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- EXPORT-01: finished PDF and PNG exports, read only, for the share sheet. -->
+        <provider
+            android:name="app.gumpaper.app.export.ExportProvider"
+            android:authorities="${applicationId}.exports"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

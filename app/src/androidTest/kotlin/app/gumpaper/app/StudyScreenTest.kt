@@ -260,6 +260,18 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.selectPen() }
             tilesSettled(s); Thread.sleep(600)
             shot("03h-margin-writing")
+
+            // EXPORT-01: a note shares as it looks in the margin, clipping and writing included.
+            on(s) { _ -> study.openNoteExport(m.sections[0]) }
+            shot("03h3-share-note-card")
+            val noteSheet = on(s) { _ -> m.exportSheet(m.sections[0])!! }
+            var noteFiles: List<File>? = null
+            on(s) { _ -> study.exportCard!!.onWritten = { noteFiles = it }; study.exportCard!!.go() }
+            waitFor("note pdf", 60_000) { noteFiles != null }
+            assertTrue(noteFiles!!.single().name, noteFiles!!.single().name.startsWith("gumpaper-note-genesis-1-"))
+            val nr = ExportChecks.comparePdf(noteFiles!!.single(), listOf(noteSheet), graph.meshes, File(inst.targetContext.getExternalFilesDir(null), "screenshots/export"), "note")
+            assertTrue("note PDF has the clipping and writing: ${nr.darkPdf} vs ${nr.darkPng}", nr.darkPng[0] > 50 && nr.darkPdf[0] > nr.darkPng[0] / 2)
+            assertTrue("note PDF differs by ${nr.meanDiff}", nr.meanDiff[0] < 10.0)
             // MARGIN-07: a reference line names the verses under the clipping.
             assertTrue(on(s) { _ -> app.gumpaper.text.layout.Clipping.reference(page.layout!!, m.sections[0].fragments[0], m.bookName) }!!.startsWith("Genesis 1:"))
             // AC-38, AC-41: tapping the clipping glides the Bible so the passage lines up with it; neither zoom changes.

@@ -71,7 +71,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var index = 0
     val bookIndex get() = index
 
-    private val reference = Ui.pill(context, "") { if (notebook != null) openPageOverview() else openPicker() }
+    private val reference = Ui.pill(context, "") {
+        // A paged notebook's pill opens its page overview; a continuous one has no pages, so it offers sharing.
+        notebook?.let { n -> if (n.binding.paged) openPageOverview() else openNotebookExport(); return@pill }
+        openPicker()
+    }
     /** The reference pill with its previous and next pills, kept centred over the Bible panel. */
     private val navPills = LinearLayout(context)
 
@@ -804,7 +808,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private fun offerDelete(sec: MarginView.Section, x: Float, y: Float) {
         deletePopup?.dismiss()
-        val pill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note") { deletePopup?.dismiss(); deleteNote(sec.note.id) }
+        val pill = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note") { deletePopup?.dismiss(); deleteNote(sec.note.id) })
+            addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { deletePopup?.dismiss(); openNoteExport(sec) },
+                LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = Ui.dp(context, 8f).toInt() })
+        }
         val popup = android.widget.PopupWindow(pill, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             isOutsideTouchable = true; elevation = Ui.dp(context, 6f)
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
@@ -901,7 +910,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val n = notebook ?: return
         if (!n.binding.paged) return
         closePageOverview()
-        val o = app.gumpaper.app.notebook.PageOverview(context, n, onPick = { i -> closePageOverview(); n.view.showPage(i, animate = false) }, onClose = { closePageOverview() })
+        val o = app.gumpaper.app.notebook.PageOverview(context, n, onPick = { i -> closePageOverview(); n.view.showPage(i, animate = false) }, onClose = { closePageOverview() },
+            onShare = { i -> openNotebookExport(i) })
         o.elevation = Ui.dp(context, 36f)
         pageOverview = o
         addView(o, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -912,6 +922,53 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         o.release(); removeView(o); pageOverview = null
         refreshUndo()
         return true
+    }
+
+    // ---- Sharing as PDF or PNG (WU-30, EXPORT-01) ----
+
+    /** The share card, when open. */
+    internal var exportCard: app.gumpaper.app.export.ExportCard? = null
+        private set
+
+    private fun showExport(card: app.gumpaper.app.export.ExportCard) {
+        closeExport()
+        card.elevation = Ui.dp(context, 44f)
+        exportCard = card
+        addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    internal fun closeExport(): Boolean {
+        val c = exportCard ?: return false
+        removeView(c); exportCard = null
+        return true
+    }
+
+    /**
+     * The share card for the open notebook: pages of a paged notebook, starting from [pageIndex]
+     * (or the page on screen), or the whole canvas of a continuous one.
+     */
+    internal fun openNotebookExport(pageIndex: Int? = null) {
+        val n = notebook ?: return
+        closePageOverview()
+        val stored = n.stored.size
+        val current = ((pageIndex ?: n.view.currentPage) + 1).coerceIn(1, stored.coerceAtLeast(1))
+        val paged = n.binding.paged
+        showExport(app.gumpaper.app.export.ExportCard(context, if (paged) "Share pages" else "Share this notebook", if (paged) stored else 0, current,
+            export = { range, format ->
+                val sheets = if (paged) app.gumpaper.app.notebook.NotebookSheets.pages(n, range) else app.gumpaper.app.notebook.NotebookSheets.canvas(n)
+                val words = if (paged) app.gumpaper.core.export.ExportPlan.rangeWords(range, stored) else "canvas"
+                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf("notebook"), words)
+            },
+            onClose = { closeExport() }))
+    }
+
+    /** The share card for one note (EXPORT-01): its margin section as it looks. */
+    internal fun openNoteExport(sec: MarginView.Section) {
+        val sheet = margin.exportSheet(sec) ?: return
+        val where = sec.fragments.firstOrNull()?.let { f -> page.layout?.let { l -> app.gumpaper.text.layout.Clipping.reference(l, f, margin.bookName) } } ?: margin.bookName
+        showExport(app.gumpaper.app.export.ExportCard(context, "Share note", 0, 1,
+            export = { _, format -> app.gumpaper.app.export.Exporter.write(context, graph.meshes, listOf(sheet), format, listOf("note"), where) },
+            onClose = { closeExport() }))
     }
 
     // ---- Undo with reveal (WU-14, SAFE-07) ----
@@ -1031,7 +1088,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = picker != null || pageOverview != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
+        overlay = picker != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true,
         workshop = workshop != null,
         focused = notes.state != app.gumpaper.core.notes.NoteFocus.State.Idle,
         history = !nav.isEmpty,
@@ -1049,7 +1106,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         when (a) {
             app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
                 eraserPopup?.dismiss(); deletePopup?.dismiss()
-                closePicker() || closePageOverview() || closeBag() || workshop?.back() == true
+                closeExport() || closePicker() || closePageOverview() || closeBag() || workshop?.back() == true
             }
             // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
             app.gumpaper.core.nav.BackPriority.Action.EXIT_WORKSHOP -> backToBag()
