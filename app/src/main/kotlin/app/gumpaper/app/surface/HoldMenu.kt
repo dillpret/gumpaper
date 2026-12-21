@@ -67,6 +67,8 @@ object HoldMenu {
         passThrough: Boolean = false,
         top: Float = 0f,
         onDismiss: (() -> Unit)? = null,
+        /** Sides to try in order (a clipping keeps its right edge free for its width grip). */
+        sides: List<Side> = listOf(Side.RIGHT, Side.LEFT, Side.BELOW, Side.ABOVE),
     ): PopupWindow {
         val ctx = parent.context
         val card = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -96,13 +98,13 @@ object HoldMenu {
         val edge = dp(ctx, 8f)
         val minTop = max(top, edge)
         // Beside the target, never over it: the first side with room wins.
-        val side = when {
-            target.right + gap + tab + cw <= pw - edge -> Side.RIGHT
-            target.left - gap - tab - cw >= edge -> Side.LEFT
-            target.bottom + gap + tab + ch <= ph - edge -> Side.BELOW
-            target.top - gap - tab - ch >= minTop -> Side.ABOVE
-            else -> Side.RIGHT
+        fun fits(s: Side) = when (s) {
+            Side.RIGHT -> target.right + gap + tab + cw <= pw - edge
+            Side.LEFT -> target.left - gap - tab - cw >= edge
+            Side.BELOW -> target.bottom + gap + tab + ch <= ph - edge
+            Side.ABOVE -> target.top - gap - tab - ch >= minTop
         }
+        val side = sides.firstOrNull(::fits) ?: sides.first()
         val horizontal = side == Side.RIGHT || side == Side.LEFT
         // Room around the card for its shadow, and on one side for its tab.
         val inset = dp(ctx, 7f).toInt()
@@ -149,6 +151,7 @@ object HoldMenu {
         val ink = if (item.danger) red else Ui.INK
         setTextColor(ink)
         text = item.label
+        contentDescription = item.label
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         minHeight = dp(ctx, 52f).toInt()
         val h = dp(ctx, 12f).toInt()

@@ -188,7 +188,7 @@ class ClippingTest {
             val c3 = centre()
             press(s, c3[0], c3[1], 750)
             waitFor("clip menu again") { on(s) { a -> a.study!!.clipMenuView != null } }
-            clickDesc(s, { it.study!!.clipMenuView }, "Tape it down, so it stays put")
+            clickDesc(s, { it.study!!.clipMenuView }, "Tape it down")
             waitFor("taped") { current().taped }
             shot("37-clip-taped")
 

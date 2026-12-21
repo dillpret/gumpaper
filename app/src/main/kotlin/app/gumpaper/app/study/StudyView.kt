@@ -489,6 +489,10 @@ class StudyView(
         override val view get() = this@StudyView
         override val pxPerMm get() = this@StudyView.pxPerMm
         override fun clipAt(x: Float, y: Float) = this@StudyView.clipAt(x, y)
+        override fun clipsAt(x: Float, y: Float): List<app.gumpaper.core.model.ScriptureClip> {
+            val (mx, my) = toSurface(x, y)
+            return clips.asReversed().filter { app.gumpaper.app.surface.ClipGestures.contains(it, mx, my) }
+        }
         override fun clipById(id: Id) = clips.firstOrNull { it.id == id }
         override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float) = toSurface(x, y)
         override fun toView(c: app.gumpaper.core.model.ScriptureClip, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()

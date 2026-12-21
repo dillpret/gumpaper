@@ -1345,7 +1345,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             place.painters().forEach { it?.seed(to, l) }
         }
         val (settled, before) = place.settle(from, to) ?: run { place.host.view.invalidate(); return }
-        commitClip(place, from, settled, before)
+        // OBJECT-09: the last moved clipping lies on top.
+        val top = settled.copy(surface = settled.surface.copy(orderKey = app.gumpaper.core.model.ScriptureClip.stackKeyOf(System.currentTimeMillis())))
+        commitClip(place, from, top, before)
     }
 
     private fun commitClip(place: ClipPlace, from: app.gumpaper.core.model.ScriptureClip, to: app.gumpaper.core.model.ScriptureClip, before: List<app.gumpaper.core.edit.Op> = emptyList()) {
@@ -1357,25 +1359,25 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /**
-     * A clipping's object menu, the same on the Bible page, in the margin and in notebooks: tape or
-     * untape it (CLIP-05), cross references for the verse under the finger (XREF-01), read it in
-     * its Bible, and take it off (undoable; its ink is kept). While the menu is open, a loose
-     * clipping shows its resize grip (CLIP-04). ([vx], [vy]) is the finger in the place's view.
+     * A clipping's menu on the shared hold menu (UX-14), the same on the Bible page, in the margin
+     * and in notebooks: tape or untape it (CLIP-05), change its verses, cross references for the
+     * verse under the finger (XREF-01), read it in its Bible, send it to the back (OBJECT-09), and
+     * take it off (undoable; its ink is kept). While the menu is open a loose clipping shows its
+     * resize grip (CLIP-04), and the menu lets touches through so it can still be dragged.
+     * ([vx], [vy]) is the finger in the place's view.
      */
     private fun showClipMenu(place: ClipPlace, c: app.gumpaper.core.model.ScriptureClip, vx: Float, vy: Float) {
         clipMenu?.dismiss()
         val (ox, oy) = place.origin()
         val sx = vx + ox; val sy = vy + oy
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val g = Ui.dp(context, 4f).toInt()
-        fun add(icon: app.gumpaper.app.IconDrawable.Icon, desc: String, act: () -> Unit) =
-            row.addView(Ui.iconPill(context, icon, desc) { clipMenu?.dismiss(); act() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) })
+        val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
+        fun add(icon: app.gumpaper.app.IconDrawable.Icon, label: String, danger: Boolean = false, act: () -> Unit) { items += app.gumpaper.app.surface.HoldMenu.Item(icon, label, danger, act = act) }
         // Tape pins it in place (it takes ink either way, owner 2026-12-21).
-        if (c.taped) add(app.gumpaper.app.IconDrawable.Icon.UNTAPE, "Untape it, so it can move") { commitClip(place, c, c.copy(taped = false)) }
-        else add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape it down, so it stays put") { commitClip(place, c, c.copy(taped = true)) }
+        if (c.taped) add(app.gumpaper.app.IconDrawable.Icon.UNTAPE, "Peel the tape off") { commitClip(place, c, c.copy(taped = false)) }
+        else add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape it down") { commitClip(place, c, c.copy(taped = true)) }
         // Its verses change in the range picker until it has writing on it (the ink lies on its words).
-        if (!place.gestures.hasInk(c) && clipBibles().any { it.id == c.sourceBook && it.trashedAt == null }) row.addView(Ui.pill(context, "Verses") { clipMenu?.dismiss(); changeClipVerses(place, c) }.apply { contentDescription = "Change the verses" },
-            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g, 0, g, 0) })
+        if (!place.gestures.hasInk(c) && clipBibles().any { it.id == c.sourceBook && it.trashedAt == null })
+            add(app.gumpaper.app.IconDrawable.Icon.CLIP, "Change verses") { changeClipVerses(place, c) }
         // The verse under the finger, in the clipping's own millimetres.
         val (px, py) = place.host.toParent(c, vx, vy)
         val local = c.placement.toLocal(px, py)
@@ -1386,26 +1388,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             openXref(from, c.bookCode, verse.first, verse.second, android.graphics.RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false, notice = notice)
         }
         add(app.gumpaper.app.IconDrawable.Icon.SOURCE, "Read it in its Bible") { showPassage(c) }
-        add(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take the clipping off") { commitClip(place, c, c.copy(trashedAt = System.currentTimeMillis())) }
-        if (!c.taped) place.host.selected = c.id
-        clipMenu = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
-            isOutsideTouchable = true; elevation = Ui.dp(context, 6f)
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-            // Kept open while the clipping is held: touches pass to the page below, so it can be dragged.
-            isFocusable = false
-            // The selection (and its width grip) stays when the menu goes: a touch outside the menu
-            // closes it before that touch reaches the grip, so clearing here made the grip do
-            // nothing (owner 2026-12-21). A tap on the page clears it.
-            // Above the clipping, clear of its words (screenshot 2026-12-21: over the text it hid a line).
-            // The screen's size, not the popup's (inside apply, width and height were WRAP_CONTENT, so it went to the corner).
-            val corners = app.gumpaper.app.surface.ClipGestures.corners(c).map { (x, y) -> place.host.toView(c, x, y).let { (a, b) -> a + ox to b + oy } }
-            val top = corners.minOf { it.second }; val bottom = corners.maxOf { it.second }
-            val mid = (corners.minOf { it.first } + corners.maxOf { it.first }) / 2
-            row.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-            val above = top - row.measuredHeight - Ui.dp(context, 10f)
-            val y = if (above > place.chromeTop()) above else bottom + Ui.dp(context, 10f)
-            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (mid - row.measuredWidth / 2f).toInt().coerceIn(0, (this@StudyScreen.width - row.measuredWidth).coerceAtLeast(0)), y.toInt().coerceIn(0, (this@StudyScreen.height - row.measuredHeight).coerceAtLeast(0)))
+        // OBJECT-09: beneath the others on its paper, only when something lies with it.
+        val siblings = place.doc.clipsOn(c.parent).filter { it.id != c.id }
+        if (siblings.isNotEmpty() && siblings.any { it.stackKey < c.stackKey }) add(app.gumpaper.app.IconDrawable.Icon.TO_BACK, "Send to back") {
+            val low = siblings.minOf { app.gumpaper.core.model.ScriptureClip.stackValue(it.stackKey) }
+            commitClip(place, c, c.copy(surface = c.surface.copy(orderKey = app.gumpaper.core.model.ScriptureClip.stackKeyOf(low - 1))))
         }
+        add(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { commitClip(place, c, c.copy(trashedAt = System.currentTimeMillis())) }
+        if (!c.taped) place.host.selected = c.id
+        // The clipping as it lies, in this screen's pixels: the menu sits beside it, never over its words.
+        val corners = app.gumpaper.app.surface.ClipGestures.corners(c).map { (x, y) -> place.host.toView(c, x, y).let { (a, b) -> a + ox to b + oy } }
+        val at = android.graphics.RectF(corners.minOf { it.first }, corners.minOf { it.second }, corners.maxOf { it.first }, corners.maxOf { it.second })
+        val name = scrolls.firstOrNull { it.bookId == c.bookCode }?.name ?: c.bookCode
+        val ref = if (c.fromChapter == c.toChapter) "$name ${c.fromChapter}:${c.fromVerse}" + (if (c.toVerse != c.fromVerse) "-${c.toVerse}" else "")
+            else "$name ${c.fromChapter}:${c.fromVerse}-${c.toChapter}:${c.toVerse}"
+        // The selection (and its width grip) stays when the menu goes: a tap on the page clears it.
+        clipMenu = app.gumpaper.app.surface.HoldMenu.show(this, at, ref, items, passThrough = true, top = place.chromeTop(),
+            sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.LEFT, app.gumpaper.app.surface.HoldMenu.Side.ABOVE, app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.RIGHT))
     }
 
     /** Changes a placed clipping's verses in the range picker: one undo step, rewrapped at its width. */

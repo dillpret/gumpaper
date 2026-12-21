@@ -246,6 +246,12 @@ class NotebookView(
         override val view get() = this@NotebookView
         override val pxPerMm get() = this@NotebookView.pxPerMm
         override fun clipAt(x: Float, y: Float) = this@NotebookView.clipAt(x, y)?.second
+        override fun clipsAt(x: Float, y: Float): List<app.gumpaper.core.model.ScriptureClip> {
+            val at = pageAt(x, y) ?: nearestPage(x, y) ?: return emptyList()
+            return pages.getOrNull(at.first)?.let { clips[it.id] }.orEmpty().asReversed().filter { c ->
+                val p = c.placement.toLocal(at.second, at.third); p.x >= 0 && p.x <= c.widthMm && p.y >= 0 && p.y <= c.heightMm
+            }
+        }
         override fun clipById(id: Id) = clips.values.firstNotNullOfOrNull { l -> l.firstOrNull { it.id == id } }
         override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float): Pair<Double, Double> {
             val i = indexOf(c.parent).coerceAtLeast(0)
