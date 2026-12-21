@@ -8,6 +8,7 @@ import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
@@ -59,6 +60,10 @@ object EditCodec {
     private const val ADD_CLIPPING = 26
     private const val REMOVE_CLIPPING = 27
     private const val SET_CLIPPING = 28
+    // 28 to 31: scripture clippings in notebooks (WU-23).
+    private const val ADD_HEADING = 32
+    private const val REMOVE_HEADING = 33
+    private const val SET_HEADING = 34
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -95,6 +100,9 @@ object EditCodec {
                 is Op.AddSurface -> { o.writeByte(ADD_SURFACE); o.surface(op.surface) }
                 is Op.RemoveSurface -> { o.writeByte(REMOVE_SURFACE); o.surface(op.surface) }
                 is Op.SetSurfaceOrder -> { o.writeByte(SET_SURFACE_ORDER); o.id(op.surface); o.writeUTF(op.from); o.writeUTF(op.to) }
+                is Op.AddHeading -> { o.writeByte(ADD_HEADING); o.heading(op.heading) }
+                is Op.RemoveHeading -> { o.writeByte(REMOVE_HEADING); o.heading(op.heading) }
+                is Op.SetHeading -> { o.writeByte(SET_HEADING); o.heading(op.from); o.heading(op.to) }
             }
         }
         return bytes.toByteArray()
@@ -102,7 +110,7 @@ object EditCodec {
 
     fun decode(b: ByteArray): Edit = DataInputStream(ByteArrayInputStream(b)).use { i ->
         val format = i.readUnsignedByte()
-        require(format == 1 || format == FORMAT) { "unknown edit format $format" }
+        require(format in 1..FORMAT) { "unknown edit format $format" }
         val outlines = format >= 2
         val taping = format >= 3
         val action = i.id(); val workspace = i.id()
@@ -137,6 +145,9 @@ object EditCodec {
                 ADD_SURFACE -> Op.AddSurface(i.surface(outlines))
                 REMOVE_SURFACE -> Op.RemoveSurface(i.surface(outlines))
                 SET_SURFACE_ORDER -> Op.SetSurfaceOrder(i.id(), i.readUTF(), i.readUTF())
+                ADD_HEADING -> Op.AddHeading(i.heading(outlines))
+                REMOVE_HEADING -> Op.RemoveHeading(i.heading(outlines))
+                SET_HEADING -> Op.SetHeading(i.heading(outlines), i.heading(outlines))
                 else -> error("unknown op tag $tag")
             }
         }
@@ -167,6 +178,8 @@ object EditCodec {
         surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
         readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (taping) readBoolean() else false,
     )
+    private fun DataOutputStream.heading(h: Heading) { surface(h.surface); writeByte(h.level); writeDouble(h.xMm); writeDouble(h.yMm); longOrNull(h.trashedAt) }
+    private fun DataInputStream.heading(outlines: Boolean) = Heading(surface(outlines), readUnsignedByte(), readDouble(), readDouble(), longOrNull())
 
     private fun DataOutputStream.ids(l: List<Id>) { writeInt(l.size); l.forEach { id(it) } }
     private fun DataInputStream.ids(): List<Id> = List(readInt()) { id() }

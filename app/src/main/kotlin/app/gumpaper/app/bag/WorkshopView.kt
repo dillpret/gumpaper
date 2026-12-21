@@ -266,6 +266,12 @@ class WorkshopView(
         return id
     }
 
+    /** A heading stencil (NOTE-07): no ink and nothing to set, so no bench. */
+    fun makeStencil(): Id? {
+        val d = divider ?: return null
+        return workshop.create(ToolType.HEADING, null, freeSpot(d, ToolType.HEADING))
+    }
+
     fun openBench(item: Id) {
         val it = contents.item(item) ?: return
         if (it.stationery.style == null) return
@@ -289,6 +295,7 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Tool(ToolType.PENCIL), "Pencil") { makeTool(ToolType.PENCIL) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.HIGHLIGHTER), "Highlighter") { makeTool(ToolType.HIGHLIGHTER) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.WAX), "Wax pencil") { makeTool(ToolType.WAX) },
+                MakeCard.Entry(MakeIcon.Tool(ToolType.HEADING), "Heading stencil") { makeStencil() },
             )),
             MakeCard.Group("Holders", listOf(
                 MakeCard.Entry(MakeIcon.Pouch, "Pouch") { makeContainer(ContainerKind.POUCH) },
@@ -1020,7 +1027,8 @@ class WorkshopView(
             val inSlots = id in contents.quickSlotIds
             val a = anchor(x, y)
             PopupMenu(context, a).apply {
-                if (!eraser) { menu.add(0, 1, 0, "Edit"); menu.add(0, 2, 1, "Duplicate") }
+                if (!eraser && item.stationery.style != null) menu.add(0, 1, 0, "Edit")
+                if (!eraser) menu.add(0, 2, 1, "Duplicate")
                 menu.add(0, 4, 2, if (inSlots) "Take out of quick slots" else "Put in quick slots").isEnabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS
                 // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
                 val taped = !contents.label(id).isEmpty

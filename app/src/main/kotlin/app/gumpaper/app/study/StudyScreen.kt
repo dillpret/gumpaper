@@ -74,14 +74,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var index = 0
     val bookIndex get() = index
 
-    private val reference = Ui.pill(context, "") { if (notebook != null) openPageOverview() else openPicker() }
+    private val reference = Ui.pill(context, "") { if (notebook != null) openContents() else openPicker() }
     /** The reference pill with its previous and next pills, kept centred over the Bible panel. */
     private val navPills = LinearLayout(context)
 
     /** What the reference pill shows, e.g. "Psalms 23". */
     val referenceText: String get() = reference.text.toString()
     private val prevBook = Ui.pill(context, "‹") {
-        notebook?.let { n -> n.view.showPage(n.view.currentPage - 1); return@pill }
+        // Before the first page lies the contents (NOTE-08: "at the front").
+        notebook?.let { n -> if (n.view.currentPage == 0 || !n.binding.paged) openContents() else n.view.showPage(n.view.currentPage - 1); return@pill }
         if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) }
     }
     private val nextBook = Ui.pill(context, "›") {
@@ -313,6 +314,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
+        if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
         // BAG-11: picking the eraser again while it is in hand offers its sizes.
         if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && openBagView == null) { offerEraserSizes(); return }
         if (item.stationery.tool == ToolType.ERASER) choose(StudyInput.Tool.ERASER)
@@ -322,6 +324,61 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     var eraserPopup: android.widget.PopupWindow? = null
         private set
+
+    // ---- Heading stencil (NOTE-07) ----
+
+    /** The heading stencil in hand, if any. */
+    var stencil: Id? = null
+        private set
+    /** The level the stencil draws (1 to 3), remembered. */
+    var headingLevel: Int = graph.reader.meta("study.heading.level")?.toIntOrNull()?.coerceIn(1, 3) ?: 1
+        private set
+
+    /**
+     * Picks the heading stencil: in a notebook the stylus then draws heading areas; picking it
+     * again while in hand offers the level. On the Bible it says where headings go.
+     */
+    fun pickStencil(item: app.gumpaper.core.bag.BagContents.Item) {
+        val n = notebook
+        if (n == null) {
+            android.widget.Toast.makeText(context, "Headings go in notebooks. Open a notebook from the bag's book divider, then draw a heading box on a page.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (stencil == item.stationery.id && openBagView == null) { offerHeadingLevels(); return }
+        stencil = item.stationery.id
+        n.input.stencilLevel = headingLevel; n.input.erasing = false
+        satchel.chosen = item.stationery.id
+    }
+
+    private fun dropStencil() { stencil = null; notebook?.input?.stencilLevel = null }
+
+    /** Sets the stencil's level (tests; the level popup does the same). */
+    fun setHeadingLevel(level: Int) {
+        headingLevel = level.coerceIn(1, 3)
+        notebook?.input?.let { if (it.stencilLevel != null) it.stencilLevel = headingLevel }
+        graph.saveMeta("study.heading.level", headingLevel.toString())
+    }
+
+    /** Heading level 1, 2 or 3, as three sample boxes under the satchel (UX-13: words, it is rare). */
+    fun offerHeadingLevels() {
+        eraserPopup?.dismiss()
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            val p = Ui.dp(context, 10f).toInt(); setPadding(p, p / 2, p, p / 2)
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
+        }
+        var popup: android.widget.PopupWindow? = null
+        for (l in 1..3) row.addView(Ui.pill(context, "Heading $l") { setHeadingLevel(l); popup?.dismiss() }.also { Ui.selected(it, l == headingLevel) },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = Ui.dp(context, 6f).toInt() })
+        popup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+            elevation = Ui.dp(context, 6f); isOutsideTouchable = true
+            val cx = stencil?.let { satchel.toolCentreX(it) } ?: 0f
+            val x = if (leftHanded) satchel.right - cx else satchel.left + cx
+            row.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (x - row.measuredWidth / 2f).toInt().coerceIn(0, (this@StudyScreen.width - row.measuredWidth).coerceAtLeast(0)), satchel.bottom + Ui.dp(context, 6f).toInt())
+        }
+        eraserPopup = popup
+    }
 
     /**
      * The eraser's size (BAG-11): a small popup with a slider beside the satchel, opened by tapping
@@ -1109,6 +1166,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun pressNewNote() = notes.newNotePressed()
 
     private fun choose(t: StudyInput.Tool) {
+        dropStencil()
         input.tool = t
         notebook?.input?.erasing = t == StudyInput.Tool.ERASER
         satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
@@ -1379,6 +1437,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         wireNotebookClips(n)
         n.input.pen = tools.getOrNull(current); n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
         n.input.onEdited = { refreshUndo() }
+        n.onEdited = { refreshUndo() }
+        // After drawing a heading box the pen comes back, ready for the title (NOTE-06).
+        n.onHeadingDrawn = { chooseInk(current) }
         n.view.chromeTopPx = (satchel.bottom).toFloat().coerceAtLeast(Ui.dp(context, 72f))
         n.view.onCameraChanged = { refreshReference(); refreshPagePills(); scheduleRemember() }
         n.onPagesChanged = { refreshReference(); refreshPagePills() }
@@ -1391,7 +1452,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Back to the Bible from a notebook. */
     fun closeNotebook() {
         val n = notebook ?: return
-        closePageOverview()
+        closePageOverview(); closeContents(); contentsReturn = false
+        dropStencil(); choose(input.tool)
         cancelPending(); clipMenu?.dismiss(); n.input.cancelLift()
         n.release(); removeView(n.view); notebook = null
         listOf(page, margin, divider).forEach { it.visibility = VISIBLE }
@@ -1424,6 +1486,31 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         o.elevation = Ui.dp(context, 36f)
         pageOverview = o
         addView(o, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    /** The notebook's contents page (NOTE-08), when open. */
+    internal var contents: app.gumpaper.app.notebook.ContentsPage? = null
+        private set
+    /** Set after a jump from the contents: Back returns there in one press (WU-22). */
+    private var contentsReturn = false
+
+    internal fun openContents() {
+        val n = notebook ?: return
+        closeContents(); closePageOverview()
+        contentsReturn = false
+        val c = app.gumpaper.app.notebook.ContentsPage(context, n,
+            onPick = { h -> closeContents(); n.showHeading(h); contentsReturn = true },
+            onPages = if (n.binding.paged) ({ closeContents(); openPageOverview() }) else null,
+            onClose = { closeContents() })
+        c.elevation = Ui.dp(context, 36f)
+        contents = c
+        addView(c, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    internal fun closeContents(): Boolean {
+        val c = contents ?: return false
+        c.release(); removeView(c); contents = null
+        return true
     }
 
     internal fun closePageOverview(): Boolean {
@@ -1550,7 +1637,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = picker != null || pageOverview != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true ||
+        overlay = picker != null || pageOverview != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
             xrefSlip != null || clipMenu?.isShowing == true,
         placement = pending != null,
         workshop = workshop != null,
@@ -1563,14 +1650,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val state = backState()
         // From a notebook, Back returns to the Bible it was opened over (NAV-04: one hop).
         if (notebook != null && !state.overlay && !state.workshop && !state.placement) {
-            if (pageOverview != null) closePageOverview() else closeNotebook()
+            if (contentsReturn) openContents() else closeNotebook()
             return app.gumpaper.core.nav.BackPriority.Action.GO_BACK
         }
         val a = app.gumpaper.core.nav.BackPriority.decide(state)
         when (a) {
             app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
                 eraserPopup?.dismiss(); deletePopup?.dismiss(); clipMenu?.dismiss()
-                closeXref(animated = true) || closePicker() || closePageOverview() || closeBag() || workshop?.back() == true
+                closeXref(animated = true) || closePicker() || closeContents() || closePageOverview() || closeBag() || workshop?.back() == true
             }
             // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
             app.gumpaper.core.nav.BackPriority.Action.CANCEL_PLACEMENT -> cancelPending()

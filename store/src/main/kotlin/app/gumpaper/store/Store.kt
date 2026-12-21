@@ -12,6 +12,7 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
@@ -68,6 +69,7 @@ class Store(val db: Db) {
         // Ink is per surface, so a mark that also reached another book keeps its other portions.
         marks.forEach { db.exec("DELETE FROM mark WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ink_portion WHERE mark_id = ?)", it, it) }
         db.exec("DELETE FROM annotation WHERE book_id = ?", b)
+        db.exec("DELETE FROM heading WHERE book_id = ?", b)
         db.exec("DELETE FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         // Clippings lying in the book go with it (their backlinks with them, CLIP-09).
         db.exec("DELETE FROM scripture_clip WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
@@ -339,6 +341,35 @@ class Store(val db: Db) {
             it.double(18), it.double(19), it.double(20).toFloat(), it.double(21).toFloat(), it.longOrNull(22), it.long(23) != 0L,
         )
     }
+    // Notebook headings (NOTE-06 to NOTE-09): a surface plus its level and place on its page.
+
+    fun insertHeading(h: Heading) = db.transaction {
+        insertSurface(h.surface)
+        db.exec(
+            "INSERT INTO heading(surface_id, book_id, page_id, level, x_mm, y_mm, trashed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            h.id.toBytes(), h.surface.book.toBytes(), h.page.toBytes(), h.level, h.xMm, h.yMm, h.trashedAt,
+        )
+    }
+
+    /** Moves, resizes or relevels a heading; its ink is in its own millimetres and never changes. */
+    fun updateHeading(h: Heading) = db.transaction {
+        db.exec("UPDATE heading SET level = ?, x_mm = ?, y_mm = ?, trashed_at = ? WHERE surface_id = ?", h.level, h.xMm, h.yMm, h.trashedAt, h.id.toBytes())
+        db.exec("UPDATE surface SET width_mm = ?, height_mm = ?, modified_at = ? WHERE id = ?", h.widthMm, h.heightMm, h.surface.modifiedAt, h.id.toBytes())
+    }
+
+    /** Removes a heading whose ink the same edit already took away (see [deleteSurface]). */
+    fun deleteHeading(id: Id) = db.transaction {
+        db.exec("DELETE FROM heading WHERE surface_id = ?", id.toBytes())
+        deleteSurface(id)
+    }
+
+    /** Every heading in [book]'s pages, in one read (PERF-05). */
+    fun headings(book: Id): List<Heading> = db.query(
+        """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
+                  h.level, h.x_mm, h.y_mm, h.trashed_at
+           FROM heading h JOIN surface s ON s.id = h.surface_id WHERE h.book_id = ? ORDER BY s.created_at, s.id""", book.toBytes(),
+    ) { Heading(surfaceRow(it), it.long(12).toInt(), it.double(13), it.double(14), it.longOrNull(15)) }
+
     fun surfaceById(id: Id): Surface? = db.queryOne(
         """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline
            FROM surface WHERE id = ?""", id.toBytes(),

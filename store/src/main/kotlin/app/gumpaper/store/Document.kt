@@ -149,6 +149,26 @@ class Document(
         synchronized(lock) { clips[id] }?.let { return it.first }
         return reader.clipById(id)
     }
+    /** Heading id -> its unsaved state: placed or changed (set) or removed (null). */
+    private val headings = HashMap<Id, Pair<app.gumpaper.core.model.Heading?, Long>>()
+
+    /** The headings in [book]'s pages, saved and unsaved (NOTE-06, NOTE-08). */
+    fun headings(book: Id): List<app.gumpaper.core.model.Heading> {
+        val pending = synchronized(lock) { HashMap(headings) }
+        val out = LinkedHashMap<Id, app.gumpaper.core.model.Heading>()
+        reader.headings(book).forEach { out[it.id] = it }
+        for ((id, p) in pending) {
+            val h = p.first
+            if (h == null) out.remove(id) else if (h.surface.book == book) out[id] = h
+        }
+        return out.values.filter { it.trashedAt == null }
+    }
+
+    private val headingListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /** Told (on the performing thread) whenever a heading is placed, changed or removed. */
+    fun addHeadingListener(l: () -> Unit) { headingListeners += l }
+    fun removeHeadingListener(l: () -> Unit) { headingListeners -= l }
 
     private val surfaceListeners = CopyOnWriteArrayList<() -> Unit>()
 
@@ -237,6 +257,8 @@ class Document(
     /** Applies [edit] to the overlay; returns the version stamped on what it touched. */
     private fun show(edit: Edit): Long {
         val touched = ArrayList<InkPortion>()
+        // Areas of pages a heading left or now covers: its frame and title redraw there.
+        val areas = ArrayList<Pair<Id, MmRect>>()
         val stamp = synchronized(lock) {
             val v = ++version
             for (op in edit.ops) when (op) {
@@ -263,15 +285,20 @@ class Document(
                     val cur = surfaces[op.surface]?.first ?: reader.surfaceById(op.surface)
                     if (cur != null) surfaces[op.surface] = cur.copy(orderKey = op.to) to v
                 }
+                is Op.AddHeading -> { headings[op.heading.id] = op.heading to v; areas += op.heading.page to op.heading.rect }
+                is Op.RemoveHeading -> { headings[op.heading.id] = null to v; areas += op.heading.page to op.heading.rect }
+                is Op.SetHeading -> { headings[op.to.id] = op.to to v; areas += op.from.page to op.from.rect; areas += op.to.page to op.to.rect }
                 else -> Unit
             }
             v
         }
         for (p in touched) listeners.forEach { it.changed(p.surface, p.bounds) }
+        for ((page, r) in areas) listeners.forEach { it.changed(page, r) }
         for (op in edit.ops) when (op) {
             is Op.AddSurface, is Op.RemoveSurface, is Op.SetSurfaceOrder -> surfaceListeners.forEach { it() }
             else -> Unit
         }
+        if (areas.isNotEmpty()) headingListeners.forEach { it() }
         onApplied?.invoke(edit)
         return stamp
     }
@@ -287,6 +314,7 @@ class Document(
         trashed.values.removeIf { it.second <= stamp }
         clips.values.removeIf { it.second <= stamp }
         surfaces.values.removeIf { it.second <= stamp }
+        headings.values.removeIf { it.second <= stamp }
     }
 
     /** Unsaved overlay entries (for tests and the save indicator). */
