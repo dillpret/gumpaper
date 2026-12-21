@@ -31,6 +31,10 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         EDIT,
         // Make something new: a plus in a soft square.
         MAKE,
+        // Cross references (XREF-01): a slip of paper pulled from a page by a curved arrow.
+        XREF,
+        // Take a placed object off the page (undoable): a lifting corner.
+        REMOVE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -139,6 +143,22 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 r.set(4f, 4f, 20f, 20f); canvas.drawRoundRect(r, 4.5f, 4.5f, stroke)
                 stroke.strokeWidth = 2.2f
                 canvas.drawLine(12f, 8.5f, 12f, 15.5f, stroke); canvas.drawLine(8.5f, 12f, 15.5f, 12f, stroke)
+            }
+            Icon.XREF -> {
+                stroke.strokeWidth = 1.7f
+                r.set(3.5f, 4f, 13.5f, 17f); canvas.drawRoundRect(r, 1.8f, 1.8f, stroke)
+                canvas.drawLine(6f, 8f, 11f, 8f, stroke); canvas.drawLine(6f, 11f, 10f, 11f, stroke)
+                r.set(13f, 11f, 21f, 20.5f); canvas.drawRoundRect(r, 1.6f, 1.6f, stroke)
+                stroke.strokeWidth = 1.9f
+                path.moveTo(9.5f, 14f); path.quadTo(10.5f, 19f, 15f, 19.5f)
+                canvas.drawPath(path, stroke)
+            }
+            Icon.REMOVE -> {
+                // A scrap with its corner lifting off the paper.
+                stroke.strokeWidth = 1.8f
+                path.moveTo(4f, 6f); path.lineTo(20f, 6f); path.lineTo(20f, 13f); path.lineTo(13f, 20f); path.lineTo(4f, 20f); path.close()
+                canvas.drawPath(path, stroke)
+                path.reset(); path.moveTo(20f, 13f); path.quadTo(14.5f, 13.5f, 13f, 20f); canvas.drawPath(path, stroke)
             }
             Icon.LABEL -> {
                 // A rounded luggage tag on a loop of string, with a handwritten scribble.

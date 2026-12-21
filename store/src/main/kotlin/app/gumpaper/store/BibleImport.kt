@@ -45,4 +45,14 @@ object BibleImport {
     fun books(store: Store, source: Id): List<Pair<String, String>> = store.db.query(
         "SELECT path, title FROM text_division WHERE source_id = ? AND title IS NOT NULL ORDER BY ord", source.toBytes(),
     ) { DivisionPath.decode(it.string(0)).parts[0] to it.string(1) }
+
+    /**
+     * The translation's abbreviation ("ESV"), for labels such as "not in the ESV main text"
+     * (XREF-08): the capitals of the package name the source was imported from.
+     */
+    fun abbrevOf(store: Store, source: Id?): String? {
+        source ?: return null
+        val title = store.db.queryOne("SELECT title FROM text_source WHERE id = ?", source.toBytes()) { it.string(0) } ?: return null
+        return title.substringBefore(" (").filter { it.isUpperCase() }.takeIf { it.length in 2..8 }
+    }
 }
