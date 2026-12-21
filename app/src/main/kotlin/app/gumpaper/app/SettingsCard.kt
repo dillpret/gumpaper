@@ -79,10 +79,39 @@ class SettingsCard(
     }
 
     companion object {
-        fun show(anchor: View, card: SettingsCard): PopupWindow =
-            PopupWindow(android.widget.ScrollView(anchor.context).apply { addView(card); isVerticalScrollBarEnabled = false }, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
-                elevation = Ui.dp(anchor.context, 50f)
-                showAsDropDown(anchor, 0, Ui.dp(anchor.context, 8f).toInt(), Gravity.END)
+        /**
+         * Opens [card] next to [anchor], below it when it fits and above it otherwise, and never
+         * past the screen's edges: the bag's cog sits in the bottom corner (owner, 2026-12-21, the
+         * card opened off the page). A card taller than the room scrolls.
+         */
+        fun show(anchor: View, card: SettingsCard): PopupWindow {
+            val ctx = anchor.context
+            val gap = Ui.dp(ctx, 8f).toInt()
+            val margin = Ui.dp(ctx, 12f).toInt()
+            val root = anchor.rootView
+            val screen = android.graphics.Rect().also { root.getWindowVisibleDisplayFrame(it) }
+            val insets = root.rootWindowInsets
+            @Suppress("DEPRECATION") val top = maxOf(screen.top, insets?.systemWindowInsetTop ?: 0) + margin
+            @Suppress("DEPRECATION") val bottom = minOf(screen.bottom, root.height - (insets?.systemWindowInsetBottom ?: 0)) - margin
+            val at = IntArray(2).also { anchor.getLocationInWindow(it) }
+            val width = minOf(Ui.dp(ctx, 440f).toInt(), screen.width() - margin * 2)
+            card.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            val w = card.measuredWidth
+            val below = bottom - (at[1] + anchor.height + gap)
+            val above = at[1] - gap - top
+            val h = minOf(card.measuredHeight, bottom - top)
+            val y = when {
+                card.measuredHeight <= below -> at[1] + anchor.height + gap
+                card.measuredHeight <= above -> at[1] - gap - card.measuredHeight
+                else -> (bottom - h).coerceAtLeast(top)
             }
+            // Right edges line up with the anchor's, kept on screen.
+            val x = (at[0] + anchor.width - w).coerceIn(screen.left + margin, maxOf(screen.left + margin, screen.right - margin - w))
+            val scroll = android.widget.ScrollView(ctx).apply { addView(card); isVerticalScrollBarEnabled = false }
+            return PopupWindow(scroll, w, h, true).apply {
+                elevation = Ui.dp(ctx, 50f)
+                showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+            }
+        }
     }
 }
