@@ -1,6 +1,5 @@
 package app.gumpaper.app.surface
 
-import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -27,19 +26,23 @@ import java.util.concurrent.Executors
  *   stand-in or the last whole frame) was rendered before it, until every tile of its surface at
  *   every level has caught up. Nothing blinks at the hand-off, on a pan or on a zoom.
  *
- * Tints go on blended (multiply on light paper, screen on dark) so the print and ink already in
- * the tiles show through as if on top (W1). Main thread only, except the mesh worker.
+ * Tints go on blended, matched to the paper ([paperArgb]), so the print and ink already in the
+ * tiles show through as if on top (W1) and the tint is the colour it will dry to. Main thread only, except the mesh worker.
  */
 class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, private val painter: TilePainter?) {
     private val renderer = TileRenderer(meshes)
     private val meshWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-mesh") }
 
-    /** Whether the paper is dark (light ink): tints then blend lighter instead of darker. */
-    var paperDark = false
-        set(v) { field = v; under.blendMode = if (v) BlendMode.SCREEN else BlendMode.MULTIPLY }
-    // BlendMode, not PorterDuff.Mode.MULTIPLY: the latter multiplies alpha too, so the empty parts
-    // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
-    private val under = Paint().apply { blendMode = BlendMode.MULTIPLY }
+    /**
+     * The paper beneath (opaque ARGB). Wet and fresh tints go on top of tiles that already hold the
+     * print and ink, matched to this paper so they are exactly the colour they will dry to.
+     */
+    var paperArgb: Int
+        get() = tint.paperArgb
+        set(v) { tint.paperArgb = v or 0xFF000000.toInt() }
+    private val tint = app.gumpaper.ink.TintBlend()
+
+    private inline fun tinted(canvas: Canvas, draw: () -> Unit) = tint.draw(canvas, draw)
 
     // ---- Wet ink ----
 
@@ -112,7 +115,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.translate(-ox.toFloat(), -oy.toFloat())
         drawFresh(canvas, surface, k, covered)
         // Wet tints under the print and ink (W1), then wet pencil on top with its grain.
-        for (w in wets(surface)) if (w.under && !w.isEmpty) { canvas.saveLayer(null, under); w.draw(canvas); canvas.restore() }
+        for (w in wets(surface)) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas) }
         for (w in wets(surface)) if (!w.under && !w.isEmpty) w.draw(canvas)
         canvas.restore()
     }
@@ -144,11 +147,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
             canvas.save()
             canvas.clipPath(clip)
             val (tints, inks) = f.ink.partition { p -> p.second.isTint }
-            if (tints.isNotEmpty()) {
-                canvas.saveLayer(null, under)
-                renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, tints))
-                canvas.restore()
-            }
+            if (tints.isNotEmpty()) tinted(canvas) { renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, tints)) }
             if (inks.isNotEmpty()) renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, inks))
             canvas.restore()
         }

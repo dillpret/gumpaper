@@ -17,6 +17,8 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
  *
  * - Highlighters and wax go beneath printed text and ink while wet, exactly where they will dry.
  * - Pencil and wax show their paper grain while wet, drawn by the same [GrainRenderer] as dry ink.
+ * - Pens and highlighters with textured edges (TOOL-09) show them while wet, drawn by the same
+ *   [app.gumpaper.ink.EdgeTexture] as dry ink.
  * - A rectangular highlighter nib keeps its fixed angle to the paper while wet (Section 9.2): it
  *   is drawn with the very Ink brush its dry stroke uses, never as a path with square caps that
  *   turns with the pen.
@@ -27,6 +29,8 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     private val xs = ArrayList<Float>(); private val ys = ArrayList<Float>()
     private val ps = ArrayList<Float>(); private val ts = ArrayList<Int>()
     private var t0 = -1L
+    private var built: androidx.ink.strokes.Stroke? = null
+    private var builtN = -1
 
     /** Whether this ink goes under the printed text (W1). */
     val under get() = style.isTint
@@ -59,16 +63,20 @@ class WetInk(val surface: Id, val style: BrushStyle) {
             ToolType.PENCIL -> grain.drawPencil(canvas, style, pts, 0f, 0f)
             else -> {
                 if (pts.size < 1) return
-                strokes.draw(canvas, Strokes.build(style, pts), canvas.matrix)
+                // Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
+                val stroke = built?.takeIf { builtN == xs.size } ?: Strokes.build(style, pts).also { built = it; builtN = xs.size }
+                if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { strokes.draw(canvas, stroke, canvas.matrix) }
+                else strokes.draw(canvas, stroke, canvas.matrix)
             }
         }
     }
 
     companion object {
         /** Tools whose wet ink the page draws itself instead of Ink's wet layer. */
-        fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL
+        fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL || s.texturedEdges
 
         private val grain = GrainRenderer()
+        private val edges = app.gumpaper.ink.EdgeTexture()
         private val strokes = CanvasStrokeRenderer.create()
         private val cap = Paint()
     }

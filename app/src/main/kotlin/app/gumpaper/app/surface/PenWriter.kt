@@ -61,6 +61,13 @@ abstract class WriteTarget {
     open fun edited() {}
     /** Shows or hides (null) the eraser circle at an ink-view point. */
     abstract fun eraserCursor(at: Triple<Float, Float, Float>?)
+
+    /**
+     * Where on the ink view a stroke on this target can leave ink, or null for anywhere. Jetpack
+     * Ink's wet layer hides the stroke outside it, so wet ink never shows where the dry ink would
+     * be cut off (owner 2026-12-20: ink drawn into the dead space by a clipping showed, then vanished).
+     */
+    open fun wetArea(): android.graphics.RectF? = null
 }
 
 /**
@@ -151,6 +158,13 @@ class PenWriter(
         // Tints sit under the print even while wet, and pencil shows its grain: the surface draws
         // them itself (W1, WetInk); Ink's wet layer only records the stroke.
         val byPage = WetInk.drawnByPage(p.first)
+        ipv.maskPath = t.wetArea()?.let { a ->
+            android.graphics.Path().apply {
+                fillType = android.graphics.Path.FillType.EVEN_ODD
+                addRect(-1e6f, -1e6f, 1e6f, 1e6f, android.graphics.Path.Direction.CW)
+                addRect(a, android.graphics.Path.Direction.CW)
+            }
+        }
         val id = ipv.startStroke(e, pointer, if (byPage) Brushes.invisible(p.first) else Brushes.brush(p.first), t.viewToSurface(), Matrix())
         stroke = id
         val live = Live(t, p.first, p.second)
