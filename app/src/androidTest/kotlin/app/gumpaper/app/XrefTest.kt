@@ -182,7 +182,8 @@ class XrefTest {
             // One clipping system (owner 2026-12-21): on the Bible page a clipping is held and
             // moved, taped from its menu and written on, exactly as in a notebook.
             fun centre(): FloatArray = on(s) { _ ->
-                val c = page.clips.last(); val q = c.placement.toView(c.widthMm / 2, c.heightMm / 2)
+                // Near its left edge: a clipping laid in a narrow Bible panel can run on under the margin.
+                val c = page.clips.last(); val q = c.placement.toView(12.0, c.heightMm / 2)
                 floatArrayOf(page.left + ((q.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((q.y - page.oy) * page.pxPerMm).toFloat())
             }
             val c0 = centre()
@@ -195,7 +196,7 @@ class XrefTest {
             on(s) { _ -> find(study.clipMenuView) { it.contentDescription?.toString() == "Tape the clipping down, to write on it" }!!.performClick() }
             waitFor("taped") { on(s) { _ -> page.clips.last().taped } }
             val c2 = centre()
-            stroke(s, (0..30).map { i -> floatArrayOf(c2[0] - 100f + i * 6f, c2[1] + 8f * kotlin.math.sin(i / 3f)) })
+            stroke(s, (0..30).map { i -> floatArrayOf(c2[0] - 40f + i * 5f, c2[1] + 8f * kotlin.math.sin(i / 3f)) })
             waitFor("ink on the Bible clipping") { on(s) { _ -> study.doc.inkIn(placed.id, app.gumpaper.core.MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
             Thread.sleep(600)
             shot("xref-05-bible-clip-written")
