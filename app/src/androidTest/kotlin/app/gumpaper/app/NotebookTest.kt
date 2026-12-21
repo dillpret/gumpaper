@@ -141,6 +141,10 @@ class NotebookTest {
             // other checks expect the Bible.
             on(s) { a -> a.study!!.closeNotebook() }
         }
-        graph.onSaveThread { s -> s.setMeta("study.notebook.${BibleSetup.firstBible(graph)!!.id}", "") }
+        graph.onSaveThread { s ->
+            s.setMeta("study.notebook.${BibleSetup.firstBible(graph)!!.id}", "")
+            // Leave the shelf as it was: later checks count the books on the bag's book divider.
+            s.books(BibleSetup.firstBible(graph)!!.bag).filter { it.kind == app.gumpaper.core.model.BookKind.NOTEBOOK }.forEach { s.disposeBook(it.id) }
+        }
     }
 }

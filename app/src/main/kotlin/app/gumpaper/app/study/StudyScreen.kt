@@ -361,7 +361,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val openKey = "bag.open.container.${bible.bag}"
         val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
         app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.style(it) }, bagDivider, open,
-            bibles = { bibleCovers() },
+            bibles = { bookCovers() },
             onBible = { b ->
                 closeBag()
                 if (b.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) openNotebook(b)
@@ -494,7 +494,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
         val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
         app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id && notebook == null, graph.workshop(b.bag).contents.label(b.id))
-    } + app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).map { b ->
+    }
+
+    /** Every book on the bag's book divider: the Bibles, then the extra notebooks. */
+    fun bookCovers(): List<app.gumpaper.app.bag.BookCover> = bibleCovers() + app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).map { b ->
         // Extra notebooks stand on the same book divider after the Bibles (BAG-02).
         val l = app.gumpaper.store.NotebookShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.NotebookBinding()
         app.gumpaper.app.bag.BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents.label(b.id))
