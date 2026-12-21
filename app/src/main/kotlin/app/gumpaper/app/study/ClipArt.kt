@@ -75,6 +75,9 @@ class ClipArt(private val graph: AppGraph) {
         val art = BibleArt(PrintedText(layout, graph.fonts, colours), look.paperArgb, look.paperTexture)
         val region = MmRect(-pad, -pad, f.width + pad, f.height + pad)
         art.drawPaper(c, region, k.toDouble())
+        // A scrap lifted off paper like its own catches a little more light, so it reads as a
+        // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
+        c.drawColor(if (app.gumpaper.text.layout.BibleBinding.dark(look.paperArgb)) 0x14FFFFFF else 0x0AFFFFFF)
         art.drawPrinted(c, region, k.toDouble())
         c.restore()
         ClipFade.drawEdge(c, f, k, look.paperArgb)

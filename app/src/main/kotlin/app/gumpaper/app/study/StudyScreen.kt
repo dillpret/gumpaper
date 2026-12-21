@@ -728,6 +728,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             graph.fonts.typeface(app.gumpaper.text.layout.FontRef(lb.bodyFamily)), graph.fonts.typeface(app.gumpaper.text.layout.FontRef(lb.headingFamily, 600)))
         slip.abbrev = BibleImport.abbrevOf(graph.reader, source) ?: "ESV"
         slip.elevation = Ui.dp(context, 30f)
+        slip.topClear = page.top + page.chromeTopPx + Ui.dp(context, 6f)
         slip.onPick = { row -> closeXref(animated = true); startPending(book, row, refs) }
         slip.onGone = { removeView(slip); if (xrefSlip === slip) xrefSlip = null; if (lightsPage) { page.lit = emptyList(); page.litLevel = 0f } }
         addView(slip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))

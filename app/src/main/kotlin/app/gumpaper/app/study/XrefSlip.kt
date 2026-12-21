@@ -99,7 +99,7 @@ class XrefSlip(
         val margin = 12f * d
         val w = min(440f * d, width - 2 * margin)
         val spaceBelow = height - anchor.bottom - margin - tabH
-        val spaceAbove = anchor.top - margin - tabH - 56f * d // keep clear of the top controls
+        val spaceAbove = anchor.top - margin - tabH - topClear // keep clear of the top controls
         val fixed = headH + footH
         val want = max(1, total)
         below = spaceBelow >= fixed + rowH * min(3, want) || spaceBelow >= spaceAbove
@@ -212,6 +212,9 @@ class XrefSlip(
         }
         canvas.restore()
     }
+
+    /** Screen y above which the top controls sit: a slip opening upwards stops below it. */
+    var topClear = 0f
 
     /** The Bible's abbreviation for omitted-verse rows ("ESV"). */
     var abbrev = "ESV"
