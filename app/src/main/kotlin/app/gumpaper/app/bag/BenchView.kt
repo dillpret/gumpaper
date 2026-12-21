@@ -18,6 +18,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
+import app.gumpaper.core.model.InkTexture
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
@@ -156,6 +157,14 @@ class BenchView(
             }
             else -> Unit
         }
+        if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) {
+            // TOOL-09: the sides and ends can break up, from smooth to scrungly, splotchy or dry.
+            group("Texture")
+            slider(I.GRAIN, "Edge texture", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
+            choice(I.GRAIN, "Kind of texture", listOf("Paper tooth" to Sample.TOOTH, "Splotchy" to Sample.SPLOTCHY, "Dry marker" to Sample.DRY), s.texture.ordinal) { i ->
+                commit(draft.copy(texture = InkTexture.entries[i], grain = if (draft.grain > 0.004f) draft.grain else 0.5f)); buildControls()
+            }
+        }
         if (s.tool in BrushStyle.INK_TOOLS) {
             group(if (s.tool == ToolType.PEN) "Body and finish" else "Body")
             bodyChoice(s)
@@ -264,7 +273,26 @@ class BenchView(
     }
 
     /** Small drawn samples for choices, so a choice shows what it does instead of naming it. */
-    enum class Sample { ROUND_NIB, CHISEL_NIB, FLAT_NIB, FIXED, PRESSURE, MATTE, GLOSSY, METALLIC, GLITTER }
+    enum class Sample { ROUND_NIB, CHISEL_NIB, FLAT_NIB, FIXED, PRESSURE, MATTE, GLOSSY, METALLIC, GLITTER, TOOTH, SPLOTCHY, DRY }
+
+    private val sampleEdges = app.gumpaper.ink.EdgeTexture()
+    private val sampleInk = androidx.ink.rendering.android.canvas.CanvasStrokeRenderer.create()
+
+    /** A short real stroke in a texture, drawn by the same code as ink on paper (TOOL-09). */
+    private fun textureSample(c: Canvas, w: Float, h: Float, t: InkTexture) {
+        val k = h / 7f // the cell is 7 mm tall
+        val n = 24; val wMm = w / k
+        val pts = app.gumpaper.core.StrokePoints(
+            FloatArray(n) { 1.2f + (wMm - 2.4f) * it / (n - 1) },
+            FloatArray(n) { 3.5f + 1.2f * kotlin.math.sin(it / (n - 1f) * 6.28f).toFloat() },
+            FloatArray(n) { 0.7f }, IntArray(n) { it * 8 },
+        )
+        val st = BrushStyle(ToolType.PEN, Ui.INK or 0xFF000000.toInt(), 1.4f, grain = maxOf(0.6f, draft.grain), texture = t)
+        val stroke = Strokes.build(st, pts)
+        c.save(); c.scale(k, k)
+        sampleEdges.draw(c, stroke, st, pts, 0f, 0f) { sampleInk.draw(c, stroke, c.matrix) }
+        c.restore()
+    }
 
     private fun drawSample(c: Canvas, w: Float, h: Float, sample: Sample) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.INK }
@@ -274,6 +302,9 @@ class BenchView(
             Sample.CHISEL_NIB -> { c.save(); c.rotate(-35f, cx, cy); c.drawRoundRect(cx - 8 * u, cy - 2.2f * u, cx + 8 * u, cy + 2.2f * u, 2 * u, 2 * u, p); c.restore() }
             Sample.FLAT_NIB -> c.drawRoundRect(cx - 2.2f * u, cy - 8 * u, cx + 2.2f * u, cy + 8 * u, 2 * u, 2 * u, p)
             Sample.FIXED -> { p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f * u; p.strokeCap = Paint.Cap.ROUND; c.drawLine(cx - 14 * u, cy, cx + 14 * u, cy, p) }
+            Sample.TOOTH -> textureSample(c, w, h, InkTexture.TOOTH)
+            Sample.SPLOTCHY -> textureSample(c, w, h, InkTexture.SPLOTCHY)
+            Sample.DRY -> textureSample(c, w, h, InkTexture.DRY)
             Sample.PRESSURE -> c.drawPath(android.graphics.Path().apply {
                 moveTo(cx - 15 * u, cy); cubicTo(cx - 6 * u, cy - 1 * u, cx - 4 * u, cy - 5 * u, cx, cy - 5 * u); cubicTo(cx + 5 * u, cy - 5 * u, cx + 8 * u, cy - 1 * u, cx + 15 * u, cy)
                 cubicTo(cx + 8 * u, cy + 1 * u, cx + 5 * u, cy + 5 * u, cx, cy + 5 * u); cubicTo(cx - 4 * u, cy + 5 * u, cx - 6 * u, cy + 1 * u, cx - 15 * u, cy); close()

@@ -249,7 +249,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         Xrefs.warm(context)
         margin.noteMarks = { note -> doc.marksOf(note).toSet() }
         margin.bibleArgb = look.paperArgb
-        page.paperDark = app.gumpaper.app.bag.ToolArt.luma(look.paperArgb) < 0.45f
+        page.paperArgb = look.paperArgb or 0xFF000000.toInt()
         margin.onSectionTapped = { s, fragment ->
             notes.focus(s.note.id)
             // MARGIN-12: tapping a clipping glides the Bible so the passage lines up with it.

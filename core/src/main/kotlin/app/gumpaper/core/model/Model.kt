@@ -129,6 +129,21 @@ enum class Nib(override val code: String) : Coded {
 }
 
 /**
+ * How a pen's or highlighter's [BrushStyle.grain] breaks up the sides and ends of its strokes
+ * (owner 2026-12-20: smooth is nice, but sometimes a tiny bit of texture, or for scrapbooks extra
+ * scrungly, splotchy or dry-marker ink). Only the edges and ends change: the middle stays solid,
+ * except that splotchy ink also lies unevenly. Pencils and wax always use [TOOTH].
+ */
+enum class InkTexture(override val code: String) : Coded {
+    /** Paper tooth: the edge catches the paper's grain like crayon, bitten and speckled. */
+    TOOTH("tooth"),
+    /** Wobbly, blotchy edges and uneven ink, like a soaked felt tip or fountain pen on cheap paper. */
+    SPLOTCHY("splotchy"),
+    /** A dried-out marker: streaks running along the stroke and broken edges. */
+    DRY("dry"),
+}
+
+/**
  * An immutable snapshot of how ink looks (ENG-04, TOOL-03). Strokes reference a snapshot, so
  * editing a tool makes a new snapshot and old ink never changes. Equal snapshots are stored once.
  * Phase 1 uses MATTE only (ENG-12).
@@ -143,13 +158,18 @@ data class BrushStyle(
     val pressureWidth: Boolean = false,
     /** Pencil: how dark full pressure goes, 0 (H) to 1 (B). */
     val hardness: Float = 0.5f,
-    /** Pencil and wax grain amount, 0..1. */
+    /**
+     * Grain amount, 0..1. Pencil and wax: how much paper tooth shows, inside the stroke and at its
+     * edges. Pens and highlighters: how much the sides and ends break up (0 = smooth, as before).
+     */
     val grain: Float = 0f,
     /** Wax: the hard saturation cap (ADR 0017), 0.7 by default. */
     val saturationCap: Float = 0.7f,
     val finish: Finish = Finish.MATTE,
     /** The tool's body look; never affects the ink. */
     val body: Body = Body.SOFT,
+    /** Pens and highlighters: how their [grain] looks at the edges. */
+    val texture: InkTexture = InkTexture.TOOTH,
 ) {
     init {
         require(tool in INK_TOOLS) { "${tool.code} does not leave ink" }
@@ -160,6 +180,9 @@ data class BrushStyle(
 
     /** Highlighters and wax tint beneath printed text and ink (ADR 0017). */
     val isTint get() = tool == ToolType.HIGHLIGHTER || tool == ToolType.WAX
+
+    /** A pen or highlighter whose edges break up ([grain] above zero): drawn with texture, wet and dry. */
+    val texturedEdges get() = (tool == ToolType.PEN || tool == ToolType.HIGHLIGHTER) && grain > 0.004f
 
     companion object {
         val INK_TOOLS = setOf(ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX)

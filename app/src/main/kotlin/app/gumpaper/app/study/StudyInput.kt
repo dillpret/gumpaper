@@ -187,6 +187,14 @@ class StudyInput(
         }
         override fun edited() { statsFromWriter(); onEdited?.invoke() }
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { view.eraser = at?.let { Triple(it.first - view.left, it.second, it.third) }; statsFromWriter(); view.invalidate() }
+        // The page within the Bible panel, as stack() allows: wet ink never shows over the margin.
+        override fun wetArea(): android.graphics.RectF {
+            val l = view.layout!!
+            val inv = android.graphics.Matrix().also { viewToSurface().invert(it) }
+            val r = android.graphics.RectF(0f, 0f, l.widthMm.toFloat(), l.heightMm.toFloat()).also { inv.mapRect(it) }
+            if (!r.intersect(view.left.toFloat(), view.top.toFloat(), view.right.toFloat(), view.bottom.toFloat())) r.setEmpty()
+            return r
+        }
     }
 
     /** A margin section's writing area, on the section's own surface (MARGIN-10). */
@@ -201,6 +209,12 @@ class StudyInput(
         override fun moved(vx: Float, vy: Float) { onSectionWriting?.invoke(sec, m.scrollY + vy / m.pxPerMm - sec.originY) }
         override fun edited() { statsFromWriter(); onEdited?.invoke() }
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { m.eraser = at?.let { Triple(it.first - marginLeft, it.second, it.third) }; m.invalidate() }
+        // The writing area right of the vertical rule, or under the clipping when it sits above
+        // (the section grows downwards while writing, so the bottom stays open).
+        override fun wetArea() = android.graphics.RectF(
+            marginLeft + maxOf(0f, m.screenX(sec.originX)), maxOf(0f, m.screenY(sec.originY)),
+            minOf(marginRight, marginLeft + m.width), 1e6f,
+        )
     }
 
     private fun statsFromWriter() {
