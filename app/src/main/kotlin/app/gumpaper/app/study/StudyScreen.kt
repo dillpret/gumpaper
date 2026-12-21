@@ -241,8 +241,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
         input.onHold = { x, y -> holdAt(x, y) }
         input.canHold = { x, y -> canHoldAt(x, y) }
-        page.clipPainter = ClipPainter(page, clipArt)
-        margin.clipPainter = ClipPainter(margin, clipArt)
+        page.clipPainter = ClipPainter(page, clipArt, graph.meshes)
+        margin.clipPainter = ClipPainter(margin, clipArt, graph.meshes)
         margin.onClippingHold = { sec, _, sx, sy, vx, vy -> holdOnMarginClipping(sec, sx, sy, vx, vy) }
         margin.onPlacedClipHold = { sec, c, vx, vy -> showClipMenu(c, vx + margin.left, vy + margin.top) { lx, ly ->
             val (sx2, sy2) = margin.toSection(sec, vx, vy); clipVerseAt(c, sx2 - c.xMm, sy2 - c.yMm) } }

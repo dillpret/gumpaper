@@ -20,6 +20,7 @@ object Schema {
         Migration(7, "Surface outlines and picture files") { db -> V7.forEach { db.exec(it) } },
         Migration(8, "Drawn labels") { db -> V8.forEach { db.exec(it) } },
         Migration(9, "Scripture clippings") { db -> V9.forEach { db.exec(it) } },
+        Migration(10, "Taped clippings") { db -> V10.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -173,5 +174,10 @@ object Schema {
             x_mm REAL NOT NULL, y_mm REAL NOT NULL, rot_deg REAL NOT NULL, scale REAL NOT NULL, trashed_at INTEGER)""",
         """CREATE INDEX scripture_clip_parent ON scripture_clip(parent_id)""",
         """CREATE INDEX scripture_clip_source ON scripture_clip(source_book_id)""",
+    )
+
+    private val V10 = listOf(
+        // CLIP-05: a taped clipping is fixed to its paper as a writing surface (WU-23).
+        """ALTER TABLE scripture_clip ADD COLUMN taped INTEGER NOT NULL DEFAULT 0""",
     )
 }

@@ -279,8 +279,12 @@ data class Annotation(
  * surface it lies on (a Bible scroll, a margin section, later a notebook page) and its size is
  * the clipping's width and typeset height. [sourceBook] is the Bible copy whose text and style it
  * shows (XREF-06); [bookCode] and the chapter and verse numbers say which verses (CLIP-06: within
- * one book). [xMm], [yMm] are its top-left on the parent; [rotDeg] and [scale] are kept for
- * object moves (WU-23). Nothing about the text is copied: it is typeset from the source Bible.
+ * one book). [xMm], [yMm] are its top-left on the parent; [rotDeg] (about its top-left) and
+ * [scale] come from moving it (OBJECT-09). Nothing about the text is copied: it is typeset from
+ * the source Bible at the surface's width, so a clipping rewraps only by changing that width,
+ * which stops once it has ink (CLIP-07). [taped] fixes it to its paper as a writing surface
+ * (CLIP-05). The surface's book is the book it lies in (a Bible or a notebook), so a backlink
+ * knows where to go (CLIP-08).
  */
 data class ScriptureClip(
     val surface: Surface,
@@ -295,6 +299,7 @@ data class ScriptureClip(
     val rotDeg: Float = 0f,
     val scale: Float = 1f,
     val trashedAt: Long? = null,
+    val taped: Boolean = false,
 ) {
     init {
         require(surface.kind == SurfaceKind.SCRIPTURE_CLIPPING && surface.parent != null) { "a clipping is a SCRIPTURE_CLIPPING surface on a parent" }
@@ -304,4 +309,8 @@ data class ScriptureClip(
     val parent get() = surface.parent!!
     val widthMm get() = surface.size?.width ?: 0.0
     val heightMm get() = surface.size?.height ?: 0.0
+    /** Where it lies on its parent: local millimetres to the parent's (rotated about its top-left). */
+    val placement get() = app.gumpaper.core.ink.Placement2D(xMm, yMm, rotDeg.toDouble(), scale.toDouble())
+    /** The book it lies in. */
+    val book get() = surface.book
 }

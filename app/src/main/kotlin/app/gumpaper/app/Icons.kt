@@ -35,6 +35,9 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         XREF,
         // Take a placed object off the page (undoable): a lifting corner.
         REMOVE,
+        // Scripture clippings (WU-23): a printed scrap with a scissor cut; tape a strip of tape;
+        // untape a strip peeling up; source a small open book with a return arrow.
+        CLIP, TAPE, UNTAPE, SOURCE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -159,6 +162,41 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.moveTo(4f, 6f); path.lineTo(20f, 6f); path.lineTo(20f, 13f); path.lineTo(13f, 20f); path.lineTo(4f, 20f); path.close()
                 canvas.drawPath(path, stroke)
                 path.reset(); path.moveTo(20f, 13f); path.quadTo(14.5f, 13.5f, 13f, 20f); canvas.drawPath(path, stroke)
+            }
+            Icon.CLIP -> {
+                // A scrap of printed lines with a pinked (zigzag) bottom edge, cut from a page.
+                stroke.strokeWidth = 1.7f
+                path.moveTo(4f, 16.5f); path.lineTo(4f, 4.5f); path.lineTo(20f, 4.5f); path.lineTo(20f, 16.5f)
+                var x = 20f; var up = true
+                while (x > 4.2f) { x -= 2f; path.lineTo(maxOf(x, 4f), if (up) 19f else 16.5f); up = !up }
+                canvas.drawPath(path, stroke)
+                stroke.strokeWidth = 1.5f
+                canvas.drawLine(7f, 8.5f, 17f, 8.5f, stroke); canvas.drawLine(7f, 12f, 15f, 12f, stroke)
+            }
+            Icon.TAPE, Icon.UNTAPE -> {
+                // A scrap with a strip of tape across its corner (untape: the strip's end curls up).
+                stroke.strokeWidth = 1.6f
+                r.set(3.5f, 8f, 17f, 20.5f); canvas.drawRoundRect(r, 1.2f, 1.2f, stroke)
+                canvas.save(); canvas.rotate(-35f, 15f, 8f)
+                if (icon == Icon.TAPE) {
+                    r.set(9f, 5.5f, 21f, 10.5f); canvas.drawRect(r, stroke)
+                } else {
+                    path.moveTo(9f, 5.5f); path.lineTo(16f, 5.5f); path.quadTo(21f, 5.5f, 21f, 1.5f)
+                    path.moveTo(9f, 10.5f); path.lineTo(16f, 10.5f); path.quadTo(23.5f, 10.5f, 21f, 1.5f)
+                    path.moveTo(9f, 5.5f); path.lineTo(9f, 10.5f)
+                    canvas.drawPath(path, stroke)
+                }
+                canvas.restore()
+            }
+            Icon.SOURCE -> {
+                // An open book, with an arrow curving back into it: "where this came from".
+                stroke.strokeWidth = 1.6f
+                path.moveTo(12f, 9f); path.quadTo(8f, 7f, 3f, 8f); path.lineTo(3f, 19f); path.quadTo(8f, 18f, 12f, 20f)
+                path.quadTo(16f, 18f, 21f, 19f); path.lineTo(21f, 8f); path.quadTo(16f, 7f, 12f, 9f); path.lineTo(12f, 20f)
+                canvas.drawPath(path, stroke)
+                path.reset(); stroke.strokeWidth = 1.8f
+                path.moveTo(18f, 2.5f); path.quadTo(13f, 1.5f, 13.5f, 6f); canvas.drawPath(path, stroke)
+                path.reset(); path.moveTo(11.5f, 4f); path.lineTo(13.5f, 6.2f); path.lineTo(15.8f, 4.4f); canvas.drawPath(path, stroke)
             }
             Icon.LABEL -> {
                 // A rounded luggage tag on a loop of string, with a handwritten scribble.

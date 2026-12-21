@@ -128,6 +128,20 @@ class Document(
         val added = pending.values.mapNotNull { it.first }.filter { it.parent in sections }
         return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() })).groupBy { it.parent }
     }
+    /** Live clippings cut from Bible [source] in this document's books, saved and unsaved (CLIP-08 backlinks). */
+    fun clipsFrom(source: Id): List<app.gumpaper.core.model.ScriptureClip> {
+        val pending = synchronized(lock) { HashMap(clips) }
+        val saved = reader.clipsFrom(source).filter { it.id !in pending }
+        val added = pending.values.mapNotNull { it.first }.filter { it.sourceBook == source }
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() }))
+    }
+
+    /** A clipping as it is now, saved or unsaved (null once removed). */
+    fun clip(id: Id): app.gumpaper.core.model.ScriptureClip? {
+        synchronized(lock) { clips[id] }?.let { return it.first }
+        return reader.clipById(id)
+    }
+
     private val surfaceListeners = CopyOnWriteArrayList<() -> Unit>()
 
     /** Told (on the performing thread) whenever a page is added, removed or moved. */
@@ -234,6 +248,7 @@ class Document(
                 is Op.RemoveAnnotation -> notes[op.note.id] = null to v
                 is Op.AddClipping -> clips[op.clip.id] = op.clip to v
                 is Op.RemoveClipping -> clips[op.clip.id] = null to v
+                is Op.SetClipping -> clips[op.to.id] = op.to to v
                 is Op.AddSurface -> surfaces[op.surface.id] = op.surface to v
                 is Op.RemoveSurface -> surfaces[op.surface.id] = null to v
                 is Op.SetSurfaceOrder -> {

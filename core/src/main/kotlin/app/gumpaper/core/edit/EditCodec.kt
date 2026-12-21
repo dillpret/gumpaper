@@ -29,8 +29,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); format 1 edits still decode. */
-    private const val FORMAT = 2
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23). Older edits still decode. */
+    private const val FORMAT = 3
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -58,6 +58,7 @@ object EditCodec {
     private const val SET_SURFACE_ORDER = 25
     private const val ADD_CLIPPING = 26
     private const val REMOVE_CLIPPING = 27
+    private const val SET_CLIPPING = 28
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -90,6 +91,7 @@ object EditCodec {
                 is Op.SetLabel -> { o.writeByte(SET_LABEL); o.id(op.bag); o.id(op.owner); o.blob(op.from); o.blob(op.to) }
                 is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
                 is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
+                is Op.SetClipping -> { o.writeByte(SET_CLIPPING); o.clip(op.from); o.clip(op.to) }
                 is Op.AddSurface -> { o.writeByte(ADD_SURFACE); o.surface(op.surface) }
                 is Op.RemoveSurface -> { o.writeByte(REMOVE_SURFACE); o.surface(op.surface) }
                 is Op.SetSurfaceOrder -> { o.writeByte(SET_SURFACE_ORDER); o.id(op.surface); o.writeUTF(op.from); o.writeUTF(op.to) }
@@ -102,6 +104,7 @@ object EditCodec {
         val format = i.readUnsignedByte()
         require(format == 1 || format == FORMAT) { "unknown edit format $format" }
         val outlines = format >= 2
+        val taping = format >= 3
         val action = i.id(); val workspace = i.id()
         val n = i.readInt()
         val ops = List(n) {
@@ -128,8 +131,9 @@ object EditCodec {
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
                 SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
-                ADD_CLIPPING -> Op.AddClipping(i.clip())
-                REMOVE_CLIPPING -> Op.RemoveClipping(i.clip())
+                ADD_CLIPPING -> Op.AddClipping(i.clip(taping))
+                REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(taping))
+                SET_CLIPPING -> Op.SetClipping(i.clip(taping), i.clip(taping))
                 ADD_SURFACE -> Op.AddSurface(i.surface(outlines))
                 REMOVE_SURFACE -> Op.RemoveSurface(i.surface(outlines))
                 SET_SURFACE_ORDER -> Op.SetSurfaceOrder(i.id(), i.readUTF(), i.readUTF())
@@ -156,10 +160,12 @@ object EditCodec {
         surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
         writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
         writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
+        writeBoolean(c.taped)
     }
-    private fun DataInputStream.clip() = ScriptureClip(
+    /** [taping]: format 3 and later store whether the clipping is taped (WU-23). */
+    private fun DataInputStream.clip(taping: Boolean) = ScriptureClip(
         surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
-        readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(),
+        readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (taping) readBoolean() else false,
     )
 
     private fun DataOutputStream.ids(l: List<Id>) { writeInt(l.size); l.forEach { id(it) } }

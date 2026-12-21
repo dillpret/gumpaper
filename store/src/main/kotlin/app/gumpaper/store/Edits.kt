@@ -30,6 +30,7 @@ object Edits {
             is Op.SetQuickSlots -> store.setQuickSlots(op.bag, op.to)
             is Op.AddClipping -> store.insertClip(op.clip)
             is Op.RemoveClipping -> store.deleteClip(op.clip.id)
+            is Op.SetClipping -> store.updateClip(op.to)
             is Op.AddContainer -> store.insertContainer(op.container, op.place)
             is Op.RemoveContainer -> store.deleteContainer(op.container.id)
             is Op.SetContainer -> store.updateContainer(op.to)
