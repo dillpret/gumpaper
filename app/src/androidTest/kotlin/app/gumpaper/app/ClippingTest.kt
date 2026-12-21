@@ -185,6 +185,8 @@ class ClippingTest {
             assertTrue(on(s) { a -> a.study!!.notebook == null })
         }
         graph.onSaveThread { s ->
+            // Later checks expect the Bible to open where a fresh start does (Genesis 1).
+            s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'")
             s.setMeta("study.notebook.${bible.id}", "")
             s.disposeBook(book.id)
         }

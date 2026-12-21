@@ -1282,7 +1282,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // Kept open while the clipping is held: touches pass to the page below, so it can be dragged.
             isFocusable = false
             setOnDismissListener { if (n.view.selected == c.id && n.input.idle) n.view.selected = null }
-            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (sx - Ui.dp(context, 60f)).toInt().coerceAtLeast(0), (sy - Ui.dp(context, 76f)).toInt().coerceAtLeast(0))
+            // Above the clipping, clear of its words (screenshot 2026-12-21: over the text it hid a line).
+            val i = n.view.indexOf(c.parent).coerceAtLeast(0)
+            val corners = listOf(0.0 to 0.0, c.widthMm to 0.0, 0.0 to c.heightMm, c.widthMm to c.heightMm).map { (x, y) -> val p = c.placement.toView(x, y); n.view.pageScreen(i, p.x, p.y) }
+            val top = corners.minOf { it.second }; val bottom = corners.maxOf { it.second }
+            val mid = (corners.minOf { it.first } + corners.maxOf { it.first }) / 2
+            row.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            val above = top - row.measuredHeight - Ui.dp(context, 10f)
+            val y = if (above > n.view.chromeTopPx) above else bottom + Ui.dp(context, 10f)
+            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, (mid - row.measuredWidth / 2f).toInt().coerceIn(0, (width - row.measuredWidth).coerceAtLeast(0)), y.toInt().coerceIn(0, (height - row.measuredHeight).coerceAtLeast(0)))
         }
     }
 

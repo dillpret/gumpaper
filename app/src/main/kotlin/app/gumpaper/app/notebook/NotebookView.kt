@@ -167,9 +167,12 @@ class NotebookView(
             if (c.id == glowing) {
                 val t = (android.os.SystemClock.uptimeMillis() - glowSince) / GLOW_MS.toFloat()
                 if (t < 1f) {
-                    glowPaint.strokeWidth = 0.8f * k
-                    glowPaint.color = (((1f - t) * 0x99).toInt() shl 24) or (Ui.ACCENT and 0xFFFFFF)
-                    canvas.drawRect(-1f * k, -1f * k, (c.widthMm + 1).toFloat() * k, (c.heightMm + 1).toFloat() * k, glowPaint)
+                    // A soft warm lamplight around the scrap that fades, like the lit verse (XREF-10).
+                    glowPaint.strokeWidth = 2.4f * k
+                    glowPaint.maskFilter = android.graphics.BlurMaskFilter(2f * k, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                    val e = 1f - t * t
+                    glowPaint.color = ((e * (if (binding.night) 0x70 else 0x90)).toInt() shl 24) or 0xFFC861
+                    canvas.drawRect(-1.2f * k, -1.2f * k, (c.widthMm + 1.2).toFloat() * k, (c.heightMm + 1.2).toFloat() * k, glowPaint)
                     postInvalidateOnAnimation()
                 } else glowing = null
             }
@@ -182,7 +185,7 @@ class NotebookView(
     private fun drawGrip(canvas: Canvas, i: Int, c: app.gumpaper.core.model.ScriptureClip, k: Float) {
         val p = c.placement.toView(c.widthMm, c.heightMm / 2)
         val (x, y) = pageScreen(i, p.x, p.y)
-        val r = Ui.dp(context, 11f)
+        val r = Ui.dp(context, 14f)
         gripPaint.color = 0x33000000; canvas.drawCircle(x + 1f, y + 2f, r, gripPaint)
         gripPaint.color = Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, gripPaint)
         gripPaint.color = Ui.INK
