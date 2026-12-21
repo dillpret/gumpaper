@@ -4,3 +4,8 @@ Downloaded: 2026-12-20
 Last-Modified: Mon, 14 Dec 2026 09:07:25 GMT
 SHA-256: ab02b3c0e5d53cdeafcf7328026dddfd75ca3be661f6e61d8e3bb26f940decd8
 Size: 1983954 bytes
+
+The zip itself is not kept in the repository. It was converted with
+  ./gradlew -Pgumpaper.jvmOnly=true :dataset:xrefSnapshot -Pzip=<cross-references.zip>
+into app/src/main/assets/xref/openbible.gpxr (ADR 0027). Dropped: 1,171 rows with negative votes.
+Attribution: Cross references from OpenBible.info, licensed CC BY.
