@@ -124,7 +124,7 @@ class GrainRenderer {
             paint.xfermode = if (band == 1) src else null
             // Graphite keeps a cleaner edge than wax (owner's macro photos, 2026-12-21): the
             // same rims at a gentler setting, with the grain showing mostly inside.
-            paint.shader = Grain.rim(band, s.grain * 0.65f, fine)
+            paint.shader = Grain.rim(band, s.grain * 0.8f, fine)
             for (r in runs) {
                 paint.color = rgb or (alpha(r.bucket) shl 24)
                 paint.strokeWidth = width(r.bucket) * (if (band == 0) 1.12f else 1.0f)
