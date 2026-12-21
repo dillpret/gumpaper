@@ -77,10 +77,13 @@ class TileSchedulingTest {
         val far = plan.filter { it.rank.toInt() == 1 }.map { it.key }
         assertTrue(far.all { it.level == 0 }, "far stand-ins at level 0")
         assertTrue(far.any { it.rect.maxY >= 3000.0 } && far.size <= 8, "the landing is covered by a handful: ${far.size}")
-        assertTrue(plan.filter { it.rank.toInt() == 2 }.all { it.key.level == 4 })
         assertTrue(plan.filter { it.rank.toInt() == 3 }.any { it.key.level == 2 && it.key.rect.maxY >= 3000.0 })
-        // No sharp prefetch while flinging: it would be passed before it renders.
-        assertTrue(plan.none { it.key.level == 4 && !it.key.rect.intersects(visible) })
+        // No sharp tiles while far from landing: they would be passed before they render.
+        assertTrue(plan.none { it.key.level == 4 })
+        // Near the end of the fling the sharp tiles on screen come back, after the stand-ins.
+        val near = TilePlan.plan(s, visible, canvas, 4, 1, true, MmRect(0.0, 1000.0, 190.0, 1300.0))
+        assertTrue(near.filter { it.rank.toInt() == 2 }.let { sh -> sh.isNotEmpty() && sh.all { it.key.level == 4 && it.key.rect.intersects(visible) } })
+        assertTrue(near.none { it.key.level == 4 && !it.key.rect.intersects(visible) })
         // Without a path the plan is as before.
         assertTrue(TilePlan.plan(s, visible, canvas, 4, 1, true).none { it.key.level == 0 })
     }

@@ -23,6 +23,7 @@ import kotlin.math.min
  * very coarse stand-in ([FAR_STEPS] levels down, a handful of tiles) along all of it comes right
  * after tier 0, and the coarse tiles of the path join tier 2, so a long fling over dense ink
  * (PERF-06: a 3 m canvas showed bare paper in a third of fling frames) lands on a blurry page.
+ * Sharp tiles wait until the screen is within two screens of where the fling stops.
  *
  * Plain Kotlin so it is unit-tested on the JVM; every tiled surface (Bible pages, margin
  * sections, later notebooks) uses the same plan.
@@ -66,7 +67,10 @@ object TilePlan {
         val f = if (far != null) 1 else 0
         if (coarse != null) add(0, TileGrid.covering(surface, visible, coarse))
         if (far != null) add(1, TileGrid.covering(surface, swept!!, far))
-        add(1 + f, TileGrid.covering(surface, visible, level))
+        // Far from landing, a sharp tile is passed long before it renders (and on the emulator its
+        // upload alone took ~140 ms): ask for sharp tiles only once the fling is nearly done.
+        val racing = swept != null && (swept.height > 2 * visible.height || swept.width > 2 * visible.width)
+        if (!racing) add(1 + f, TileGrid.covering(surface, visible, level))
         if (coarse != null) {
             val up = if (dirY < 0) AHEAD_SCREENS else 1.0; val down = if (dirY > 0) AHEAD_SCREENS else 1.0
             add(2 + f, TileGrid.covering(surface, band(up, down), coarse))
