@@ -117,17 +117,17 @@ class TileRenderer(
             ToolType.WAX -> grain.drawWax(canvas, s, pts, ox, oy)
             else -> {
                 val stroke = meshes.get(p.id) { Strokes.build(s, pts) }
-                val mesh = {
-                    if (vectorInk) drawOutlines(canvas, stroke, ox, oy, s)
+                val mesh = { st: androidx.ink.strokes.Stroke ->
+                    if (vectorInk) drawOutlines(canvas, st, ox, oy, s)
                     else {
                         matrix.reset(); matrix.setTranslate(ox, oy)
                         canvas.save(); canvas.concat(matrix)
-                        strokes.draw(canvas, stroke, canvas.matrix)
+                        strokes.draw(canvas, st, canvas.matrix)
                         canvas.restore()
                     }
                 }
                 // Pens and highlighters with grain break up at their sides and ends (TOOL-09).
-                if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy) { mesh() } else mesh()
+                if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy, mesh) else mesh(stroke)
             }
         }
     }

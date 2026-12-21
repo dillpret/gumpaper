@@ -112,8 +112,9 @@ class TileRendererTest {
         val pencil = BrushStyle(ToolType.PENCIL, 0xFF404040.toInt(), 2f, grain = 0f)
         val smooth = render(listOf(portion(line(30f)) to pencil))
         val rough = render(listOf(portion(line(30f)) to pencil.copy(grain = 1f)))
-        // Near the edge of a 2 mm line (full pressure is about 2.3 mm wide).
-        val edge = 30.0 + 1.05
+        // In the outer rim of a 2 mm line (full pressure is about 2.3 mm wide; the rim runs
+        // from about 1.15 to 1.23 mm off the middle).
+        val edge = 30.0 + 1.19
         val s = paperAlong(smooth, edge); val r = paperAlong(rough, edge)
         assertTrue("grain leaves gaps along the edge ($r paper pixels rough vs $s smooth)", r > s + 10)
     }
@@ -126,7 +127,7 @@ class TileRendererTest {
             val smooth = render(listOf(portion(line(30f)) to pen))
             val rough = render(listOf(portion(line(30f)) to pen.copy(grain = 1f)))
             fun ink(c: Int) = kotlin.math.abs(Color.red(c) - Color.red(blue)) <= 3 && kotlin.math.abs(Color.green(c) - Color.green(blue)) <= 3 && kotlin.math.abs(Color.blue(c) - Color.blue(blue)) <= 3
-            val edge = 30.0 + 0.75
+            val edge = 30.0 + 0.9 // just inside the edge, where the bites are densest
             val sEdge = (0 until 160).count { !ink(px(smooth, 10.0 + it * 0.125, edge)) }
             val rEdge = (0 until 160).count { !ink(px(rough, 10.0 + it * 0.125, edge)) }
             assertTrue("$t: the edge breaks up ($rEdge vs $sEdge not full ink)", rEdge > sEdge + 15)
@@ -135,6 +136,22 @@ class TileRendererTest {
                 val middleGaps = (0 until 160).count { Color.red(px(rough, 10.0 + it * 0.125, 30.0)) > 0xA0 }
                 assertTrue("$t: the middle has no gaps ($middleGaps of 160)", middleGaps <= 2)
             }
+        }
+    }
+
+    // Spec: TOOL-09 (owner 2026-12-21: where one stroke crosses itself the texture went spotty)
+    @Test fun penTextureStaysSolidWhereAStrokeCrossesItself() {
+        val blue = 0xFF1040C0.toInt()
+        // Right along y 30, then back left along y 30.5: the second pass's edge runs through the
+        // first pass's middle.
+        val xs = FloatArray(60) { 5f + 30f * it / 59 }
+        val pts = StrokePoints(xs + xs.reversedArray(), FloatArray(120) { if (it < 60) 30f else 30.5f }, FloatArray(120) { 1f }, null)
+        val b = render(listOf(portion(pts) to BrushStyle(ToolType.PEN, blue, 3f, grain = 1f)))
+        // The first pass covers y 28.5..31.5 and the second 29..32, so the second's top edge (29)
+        // lies inside the first and the first's bottom edge (31.5) inside the second.
+        for (y in listOf(29.1, 31.4)) {
+            val gaps = (0 until 160).count { Color.red(px(b, 10.0 + it * 0.125, y)) > 0xA0 }
+            assertTrue("no gaps where one pass's edge crosses the other's middle at y $y ($gaps of 160)", gaps <= 2)
         }
     }
 
