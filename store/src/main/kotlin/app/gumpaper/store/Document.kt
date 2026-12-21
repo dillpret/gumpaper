@@ -118,7 +118,7 @@ class Document(
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsOn(parent).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.parent == parent }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() }))
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK)
     }
 
     /** Clippings in [scroll]'s margin sections by section, saved and unsaved, in one read (PERF-05). */
@@ -126,14 +126,14 @@ class Document(
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsInMargin(scroll).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.parent in sections }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() })).groupBy { it.parent }
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK).groupBy { it.parent }
     }
     /** Live clippings cut from Bible [source] in this document's books, saved and unsaved (CLIP-08 backlinks). */
     fun clipsFrom(source: Id): List<app.gumpaper.core.model.ScriptureClip> {
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsFrom(source).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.sourceBook == source }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() }))
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK)
     }
 
     /** Live clippings lying in [book] by parent surface, saved and unsaved, oldest first (one read for a notebook). */
@@ -141,7 +141,7 @@ class Document(
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsInBook(book).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.book == book }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(compareBy({ it.surface.createdAt }, { it.id.toString() })).groupBy { it.parent }
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK).groupBy { it.parent }
     }
 
     /** A clipping as it is now, saved or unsaved (null once removed). */

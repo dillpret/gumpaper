@@ -340,6 +340,22 @@ data class ScriptureClip(
     val placement get() = app.gumpaper.core.ink.Placement2D(xMm, yMm, rotDeg.toDouble(), scale.toDouble())
     /** The book it lies in. */
     val book get() = surface.book
+    /**
+     * Its place in the stack of clippings on its parent, lowest first (OBJECT-09): the surface's
+     * order key once it was moved or sent to the back, else its creation time, so the last placed
+     * or moved one lies on top.
+     */
+    val stackKey: String get() = surface.orderKey.ifEmpty { stackKeyOf(surface.createdAt) }
+
+    companion object {
+        private const val STACK_OFFSET = 1_000_000_000_000_000L
+        /** A sortable stack key for [v] (a time in ms, or less for "beneath everything"). */
+        fun stackKeyOf(v: Long): String = "%019d".format(v + STACK_OFFSET)
+        /** The number a stack key stands for. */
+        fun stackValue(key: String): Long = key.toLong() - STACK_OFFSET
+        /** Clippings lowest in the stack first. */
+        val STACK: Comparator<ScriptureClip> = compareBy<ScriptureClip>({ it.stackKey }, { it.id.toString() })
+    }
 }
 
 /**

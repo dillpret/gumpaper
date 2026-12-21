@@ -12,9 +12,11 @@ import kotlin.math.hypot
 /**
  * One way to handle scripture clippings by finger wherever they lie (owner 2026-12-21: Bible
  * page, margin and notebook clippings behave the same, so a fix to one fixes all). A finger held
- * on a clipping opens its menu; a loose (untaped) one is also picked up and follows the finger
- * (OBJECT-09): one finger drags it, two also pinch to scale and twist to turn it about their
- * centre, with a gentle snap to square. The selected clipping's grip resizes it: its text
+ * on a clipping takes hold of it like every held thing (UX-14): a loose (untaped) one lifts and
+ * follows the finger once it really moves (OBJECT-09): one finger drags it, two also pinch to
+ * scale and twist to turn it about their centre, with a gentle snap to square. Let go without
+ * dragging and its menu opens ([onHeld]); a finger may wobble [HOLD_DRIFT_DP] first. Holding the
+ * same spot again soon after takes the clipping beneath instead, so stacked ones can be reached. The selected clipping's grip resizes it: its text
  * rewraps (CLIP-04), or it scales once it has ink (CLIP-07). Let go, and [onDropped] says where.
  *
  * Each view that shows clippings is a [Host]: it finds the clipping under a finger, maps between
@@ -30,6 +32,8 @@ class ClipGestures(val host: Host) {
         val pxPerMm: Float
         /** The topmost clipping under view point ([x], [y]), or null. */
         fun clipAt(x: Float, y: Float): ScriptureClip?
+        /** Every clipping under view point ([x], [y]), topmost first (OBJECT-09: holding again reaches the one beneath). */
+        fun clipsAt(x: Float, y: Float): List<ScriptureClip> = listOfNotNull(clipAt(x, y))
         /** A live clipping shown in this view, by id. */
         fun clipById(id: Id): ScriptureClip?
         /** View point to [c]'s parent's millimetres (where c.xMm, c.yMm are). */
@@ -42,7 +46,7 @@ class ClipGestures(val host: Host) {
         var selected: Id?
     }
 
-    /** A finger held on clipping [c] at view ([x], [y]): its menu. */
+    /** A clipping held and let go without dragging, at view ([x], [y]): its menu. */
     var onHeld: ((ScriptureClip, Float, Float) -> Unit)? = null
     /** A carried clipping started to move: its menu goes. */
     var onDragStart: (() -> Unit)? = null
@@ -51,7 +55,8 @@ class ClipGestures(val host: Host) {
     /** Whether [c] has handwriting (then the grip scales instead of rewrapping, CLIP-07). */
     var hasInk: (ScriptureClip) -> Boolean = { false }
 
-    private enum class Mode { NONE, LIFT, RESIZE }
+    /** LIFT: a loose clipping held, ready to drag; PRESS: a taped one held, waiting to be let go; RESIZE: its grip. */
+    private enum class Mode { NONE, LIFT, PRESS, RESIZE }
     private var mode = Mode.NONE
     /** A clipping is being carried or resized: send every finger event to [touch]. */
     val carrying: Boolean get() = mode != Mode.NONE
@@ -86,20 +91,36 @@ class ClipGestures(val host: Host) {
         return true
     }
 
+    private var lastHoldId: Id? = null
+    private var lastHoldAt = 0L
+    private var lastHoldX = 0f; private var lastHoldY = 0f
+
     /**
-     * A finger stayed still at ([x], [y]) for the long-press time: the clipping there opens its
-     * menu, and a loose one is picked up. Returns the clipping, or null when there is none.
+     * A finger stayed still at ([x], [y]) for the long-press time: the clipping there is taken
+     * hold of (a loose one lifts). Its menu opens when the finger lets go without dragging.
+     * Returns the clipping, or null when there is none.
      */
     fun hold(x: Float, y: Float): ScriptureClip? {
-        val c = host.clipAt(x, y) ?: return null
+        val under = host.clipsAt(x, y)
+        if (under.isEmpty()) return null
+        // OBJECT-09: holding the same spot again soon after reaches the clipping beneath.
+        val t = android.os.SystemClock.uptimeMillis()
+        val again = t - lastHoldAt < CYCLE_MS && hypot(x - lastHoldX, y - lastHoldY) < density * CYCLE_REACH_DP
+        val prev = if (again) under.indexOfFirst { it.id == lastHoldId } else -1
+        val c = if (prev >= 0) under[(prev + 1) % under.size] else under.first()
+        lastHoldId = c.id; lastHoldAt = t; lastHoldX = x; lastHoldY = y
         host.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        onHeld?.invoke(c, x, y)
-        if (!c.taped) {
-            from = c; now = c; dragStarted = false; mode = Mode.LIFT
-            downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
-            host.held = c
-        }
+        from = c; now = c; dragStarted = false
+        downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+        mode = if (c.taped) Mode.PRESS else Mode.LIFT
+        host.held = if (c.taped) null else c
         return c
+    }
+
+    /** Lets go of a held clipping without moving it: its menu opens (UX-14). */
+    private fun letGo(c: ScriptureClip) {
+        lastHoldAt = android.os.SystemClock.uptimeMillis()
+        onHeld?.invoke(c, downX, downY)
     }
 
     /** Finger events while [carrying], in the host view's pixels. */
@@ -114,7 +135,11 @@ class ClipGestures(val host: Host) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val (cx, cy, span) = centroid(e, -1)
-                if (!dragStarted && abs(cx - downX) + abs(cy - downY) > TAP_SLOP_DP * density) { dragStarted = true; onDragStart?.invoke() }
+                // A taped clipping stays put; only letting go matters.
+                if (mode == Mode.PRESS) return true
+                // Fingers wobble while holding: only a real move drags it (UX-14). The grip moves at once.
+                val reach = (if (mode == Mode.RESIZE) TAP_SLOP_DP else HOLD_DRIFT_DP) * density
+                if (!dragStarted && hypot(cx - downX, cy - downY) > reach) { dragStarted = true; onDragStart?.invoke() }
                 if (!dragStarted && fingers < 2) return true
                 if (!dragStarted) { dragStarted = true; onDragStart?.invoke() }
                 var next = c
@@ -150,6 +175,7 @@ class ClipGestures(val host: Host) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val f = from!!
+                val wasHold = mode == Mode.LIFT || mode == Mode.PRESS
                 now = null; from = null
                 mode = Mode.NONE
                 // Laid down first, then no longer drawn held: both land in the same frame, so it
@@ -157,6 +183,7 @@ class ClipGestures(val host: Host) {
                 if (dragStarted && e.actionMasked == MotionEvent.ACTION_UP) onDropped?.invoke(f, gentleSnap(c))
                 host.held = null
                 host.view.invalidate()
+                if (wasHold && !dragStarted && e.actionMasked == MotionEvent.ACTION_UP) letGo(f)
             }
         }
         return true
@@ -188,6 +215,11 @@ class ClipGestures(val host: Host) {
 
     companion object {
         const val TAP_SLOP_DP = 10f
+        /** After a hold, how far a finger may wander before it drags (UX-14; same as pages and headings). */
+        const val HOLD_DRIFT_DP = 18f
+        /** Holding again within this time and reach takes the clipping beneath (OBJECT-09). */
+        const val CYCLE_MS = 4_000L
+        const val CYCLE_REACH_DP = 24f
         const val GRIP_REACH_DP = 26f
         const val MIN_SCALE = 0.4f
         const val MAX_SCALE = 3f

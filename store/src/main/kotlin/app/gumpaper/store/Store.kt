@@ -295,8 +295,8 @@ class Store(val db: Db) {
     /** A clipping moved, resized, taped, moved to another page or taken off (WU-23): its row and its surface's place and size. */
     fun updateClip(c: ScriptureClip) = db.transaction {
         db.exec(
-            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ? WHERE id = ?",
-            c.parent.toBytes(), c.surface.size?.width, c.surface.size?.height, c.surface.modifiedAt, c.id.toBytes(),
+            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ?, order_key = ? WHERE id = ?",
+            c.parent.toBytes(), c.surface.size?.width, c.surface.size?.height, c.surface.modifiedAt, c.surface.orderKey, c.id.toBytes(),
         )
         db.exec(
             """UPDATE scripture_clip SET parent_id = ?, x_mm = ?, y_mm = ?, rot_deg = ?, scale = ?, trashed_at = ?, taped = ?,

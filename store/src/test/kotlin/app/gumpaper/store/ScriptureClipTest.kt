@@ -177,6 +177,38 @@ class ScriptureClipTest {
         assertTrue(writer.clipsFrom(bible.id).isEmpty(), "disposal removes them")
     }
 
+    @Test fun `OBJECT-09 the last placed or moved clipping lies on top and send to back puts one beneath, saved and undoable`() {
+        val path = File(dir, "z.db").path
+        val wdb = JdbcDb(path)
+        Schema.migrator.migrate(wdb) { error("fresh") }
+        val writer = Store(wdb)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        val book = Book(Id.new(), bag.id, BookKind.NOTEBOOK, null, t).also(writer::insertBook)
+        val page = Surface(Id.new(), book.id, SurfaceKind.PAGE, orderKey = "a", size = MmSize(148.0, 210.0), createdAt = t, modifiedAt = t).also(writer::insertSurface)
+        val reader = Store(JdbcDb(path))
+        val sched = Sched()
+        val doc = Document(reader, SaveQueue(writer, sched), History(book.id, 100), clock = { t })
+        fun at(ms: Long) = clipOn(book.id, page.id).let { c -> c.copy(surface = c.surface.copy(createdAt = ms, modifiedAt = ms)) }
+        val a = at(t); val b = at(t + 1); val c = at(t + 2)
+        for (x in listOf(a, b, c)) doc.perform(Edit(Id.new(), book.id, listOf(Op.AddClipping(x))))
+        sched.runAll()
+        assertEquals(listOf(a, b, c).map { it.id }, doc.clipsOn(page.id).map { it.id }, "placed in order, the last on top")
+
+        // Moving a brings it to the top.
+        val aMoved = a.copy(surface = a.surface.copy(orderKey = ScriptureClip.stackKeyOf(t + 10)), xMm = 30.0)
+        doc.perform(Edit(Id.new(), book.id, listOf(Op.SetClipping(a, aMoved)))); sched.runAll()
+        assertEquals(listOf(b, c, a).map { it.id }, reader.clipsOn(page.id).sortedWith(ScriptureClip.STACK).map { it.id })
+
+        // Send c to the back: beneath b, the lowest.
+        val low = doc.clipsOn(page.id).minOf { ScriptureClip.stackValue(it.stackKey) }
+        val cBack = c.copy(surface = c.surface.copy(orderKey = ScriptureClip.stackKeyOf(low - 1)))
+        doc.perform(Edit(Id.new(), book.id, listOf(Op.SetClipping(c, cBack)))); sched.runAll()
+        assertEquals(listOf(c, b, a).map { it.id }, doc.clipsOn(page.id).map { it.id })
+        assertEquals(cBack.surface.orderKey, reader.clipById(c.id)!!.surface.orderKey, "saved")
+        assertTrue(doc.undo()); sched.runAll()
+        assertEquals(listOf(b, c, a).map { it.id }, doc.clipsOn(page.id).map { it.id }, "undo puts it back")
+    }
+
     @Test fun `SetClipping round-trips through the undo log with the taped flag`() {
         val clip = clipOn(Id.new(), Id.new())
         val to = clip.copy(taped = true, xMm = 3.0)
