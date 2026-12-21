@@ -11,18 +11,20 @@ import android.graphics.Paint
  * they come out exactly as they do when painted onto the bare paper beneath the print, as the
  * tiles do (owner 2026-12-20: wet and dry highlighter were different colours).
  *
- * Per channel, with paper P and ink c at alpha a, the tile gives P + a(c - P). On top we use two
- * passes: a multiply with c/P, which lowers every channel where the ink is darker than the paper,
- * and a screen with (c - P)/(1 - P), which raises every channel where it is lighter. Over paper
- * each gives exactly P + a(c - P); over dark print the print stays dark. Colour clamping does the
- * min and max, so each pass leaves the other's channels alone. Main thread only.
+ * Per channel, with paper P and ink c at alpha a, the tile gives P + a(c - P). On light paper we
+ * multiply with c/P and on dark paper screen with (c - P)/(1 - P): over paper each gives exactly
+ * P + a(c - P), and the print keeps its colour (dark print under a multiply, light print under a
+ * screen). Only a channel where the ink is on the far side of the paper (a yellow's red above
+ * cream) is clamped, an error of at most a(c - P), which is tiny because such paper is near white
+ * or black. Using both passes everywhere would be exact on paper but tinted the print itself
+ * (black text went red under a wet yellow). Main thread only.
  */
 class TintBlend(paperArgb: Int = 0xFFFFFFFF.toInt()) {
     // BlendMode, not PorterDuff.Mode.MULTIPLY: the latter multiplies alpha too, so the empty parts
     // of the layer blacked out the whole page while a highlighter or wax stroke was wet.
     private val darken = Paint().apply { blendMode = BlendMode.MULTIPLY }
     private val lighten = Paint().apply { blendMode = BlendMode.SCREEN }
-    private var lifts = false
+    private var dark = false
 
     /** The paper beneath (opaque ARGB). */
     var paperArgb = 0
@@ -41,16 +43,13 @@ class TintBlend(paperArgb: Int = 0xFFFFFFFF.toInt()) {
         d[18] = 1f; l[18] = 1f
         darken.colorFilter = ColorMatrixColorFilter(ColorMatrix(d))
         lighten.colorFilter = ColorMatrixColorFilter(ColorMatrix(l))
-        lifts = p.any { it < 1f - 0.5f / 255f }
+        dark = 0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2] < 0.5f
     }
 
     /** Runs [draw] (plain tint drawing, as onto paper) so it lands on [canvas] matched to the paper. */
     inline fun draw(canvas: Canvas, draw: () -> Unit) {
-        canvas.saveLayer(null, darkenPaint()); draw(); canvas.restore()
-        if (liftsAny()) { canvas.saveLayer(null, lightenPaint()); draw(); canvas.restore() }
+        canvas.saveLayer(null, passPaint()); draw(); canvas.restore()
     }
 
-    @PublishedApi internal fun darkenPaint() = darken
-    @PublishedApi internal fun lightenPaint() = lighten
-    @PublishedApi internal fun liftsAny() = lifts
+    @PublishedApi internal fun passPaint() = if (dark) lighten else darken
 }

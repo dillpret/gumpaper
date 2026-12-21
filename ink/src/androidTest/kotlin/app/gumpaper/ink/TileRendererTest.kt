@@ -152,17 +152,29 @@ class TileRendererTest {
      * the colour the tile gives when it paints them onto the paper (owner 2026-12-20).
      */
     @Test fun wetTintMatchesDryOnAnyPaper() {
-        for (paper in listOf(cream, 0xFFFFFFFF.toInt(), 0xFF22252B.toInt(), 0xFFE8D9F0.toInt())) {
-            for (ink in listOf(0x80FFE000.toInt(), 0x6640C0FF, 0x99FF5080.toInt(), 0x80F0F0F0.toInt())) {
-                val p = Paint().apply { color = ink }
-                val dry = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { drawColor(paper); drawRect(0f, 0f, 4f, 4f, p) } }
-                val wet = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
-                val c = Canvas(wet); c.drawColor(paper)
-                TintBlend(paper).draw(c) { c.drawRect(0f, 0f, 4f, 4f, p) }
-                val d = dry.getPixel(2, 2); val w = wet.getPixel(2, 2)
-                val diff = maxOf(kotlin.math.abs(Color.red(d) - Color.red(w)), kotlin.math.abs(Color.green(d) - Color.green(w)), kotlin.math.abs(Color.blue(d) - Color.blue(w)))
-                assertTrue("paper ${Integer.toHexString(paper)} ink ${Integer.toHexString(ink)}: wet ${Integer.toHexString(w)} vs dry ${Integer.toHexString(d)}", diff <= 4)
-            }
+        val black = 0xFF202020.toInt(); val white = 0xFFEDEDED.toInt()
+        val cases = listOf(cream, 0xFFFFFFFF.toInt(), 0xFFE8D9F0.toInt()).flatMap { p -> listOf(0x80FFE000.toInt(), 0x6640C0FF, 0x99FF5080.toInt(), 0x80F0F0F0.toInt()).map { p to it } } +
+            listOf(0xFF22252B.toInt() to 0x80FFE040.toInt(), 0xFF22252B.toInt() to 0x6680D0FF.toInt())
+        for ((paper, ink) in cases) {
+            val p = Paint().apply { color = ink }
+            val dry = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { drawColor(paper); drawRect(0f, 0f, 4f, 4f, p) } }
+            val wet = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+            val c = Canvas(wet); c.drawColor(paper)
+            // Print on the right half, the colour the paper's print would be.
+            val print = if (Color.luminance(paper) < 0.5f) white else black
+            c.drawRect(2f, 0f, 4f, 4f, Paint().apply { color = print })
+            TintBlend(paper).draw(c) { c.drawRect(0f, 0f, 4f, 4f, p) }
+            val d = dry.getPixel(0, 2); val w = wet.getPixel(0, 2)
+            val diff = maxOf(kotlin.math.abs(Color.red(d) - Color.red(w)), kotlin.math.abs(Color.green(d) - Color.green(w)), kotlin.math.abs(Color.blue(d) - Color.blue(w)))
+            // Exact but for a channel on the far side of the paper (TintBlend), within a(c - P).
+            val a = (ink ushr 24) / 255f
+            val dark = Color.luminance(paper) < 0.5f
+            val far = listOf(16, 8, 0).maxOf { sh -> val cc = (ink shr sh) and 255; val pp = (paper shr sh) and 255; if (dark) maxOf(0, pp - cc) else maxOf(0, cc - pp) }
+            assertTrue("paper ${Integer.toHexString(paper)} ink ${Integer.toHexString(ink)}: wet ${Integer.toHexString(w)} vs dry ${Integer.toHexString(d)}", diff <= 4 + a * far)
+            // The print under a wet tint keeps its own colour, never takes the tint's.
+            val t = wet.getPixel(3, 2)
+            val spread = maxOf(Color.red(t), Color.green(t), Color.blue(t)) - minOf(Color.red(t), Color.green(t), Color.blue(t))
+            assertTrue("print stays neutral under ink ${Integer.toHexString(ink)} (${Integer.toHexString(t)})", spread <= 24)
         }
     }
 }

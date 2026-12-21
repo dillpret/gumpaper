@@ -111,13 +111,13 @@ class EdgeTexture {
         if (n < 2) return
         val xs = pts.xs; val ys = pts.ys
         val size = s.sizeMm
-        val count = when { size < 0.9f -> 2; size < 2.5f -> 3; size < 5f -> 4; else -> 5 }
+        val count = when { size < 0.9f -> 2; size < 2.5f -> 4; size < 5f -> 6; else -> 8 }
         val seed = (Math.round((xs[0] + ox) * 10f) * 73856093) xor (Math.round((ys[0] + oy) * 10f) * 19349663)
         band.xfermode = out
         band.color = 0xFF000000.toInt()
         for (k in 0 until count) {
             val r = Random(seed + k * 7919)
-            val off = (-0.36f + 0.72f * (k + 0.5f) / count + (r.nextFloat() - 0.5f) * 0.1f) * size
+            val off = (-0.4f + 0.8f * (k + 0.5f) / count + (r.nextFloat() - 0.5f) * 0.6f / count) * size
             streak.reset()
             for (i in 0 until n) {
                 val a = maxOf(0, i - 1); val b = minOf(n - 1, i + 1)
@@ -128,10 +128,11 @@ class EdgeTexture {
                 val x = ox + xs[i] - ty * off * p; val y = oy + ys[i] + tx * off * p
                 if (i == 0) streak.moveTo(x, y) else streak.lineTo(x, y)
             }
-            band.strokeWidth = size * (0.05f + 0.07f * r.nextFloat()) * (0.6f + 0.6f * g)
+            band.strokeWidth = size * (0.03f + 0.08f * r.nextFloat()) * (0.6f + 0.6f * g)
             band.alpha = (255 * g * (0.55f + 0.4f * r.nextFloat())).toInt().coerceIn(0, 255)
-            // Long dry runs with short wet patches between, longer runs the drier the pen.
-            val dash = FloatArray(6) { j -> if (j % 2 == 0) (1.5f + 5f * r.nextFloat()) * (0.5f + g) else 0.4f + 2.2f * r.nextFloat() * (1.2f - g) }
+            // Short, uneven dry patches with ink between, so no streak reads as a drawn line (a tube
+            // outline breaks FINISH-02); a drier pen has longer and more of them.
+            val dash = FloatArray(8) { j -> if (j % 2 == 0) (0.4f + 2.2f * r.nextFloat()) * (0.6f + 0.7f * g) else 0.5f + 3f * r.nextFloat() * (1.3f - g) }
             band.pathEffect = DashPathEffect(dash, r.nextFloat() * 4f)
             canvas.drawPath(streak, band)
         }
