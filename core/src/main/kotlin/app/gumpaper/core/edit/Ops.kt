@@ -6,6 +6,7 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
@@ -60,6 +61,15 @@ sealed interface Op {
     /** Moves a note to the wastebasket ([to] set) or back ([to] null), with its section (MARGIN-14, SAFE-09). */
     class TrashAnnotation(val note: Id, val from: Long?, val to: Long?) : Op {
         override fun inverse() = TrashAnnotation(note, to, from)
+    }
+
+    /** A scripture clipping is placed (XREF-05, CLIP-01): one undo step, nothing else changes. */
+    class AddClipping(val clip: ScriptureClip) : Op {
+        override fun inverse() = RemoveClipping(clip)
+    }
+
+    class RemoveClipping(val clip: ScriptureClip) : Op {
+        override fun inverse() = AddClipping(clip)
     }
 
     // ---- The bag workshop (WU-11). Its history is the bag's own workspace. ----
@@ -197,6 +207,8 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddMark -> op.portions.forEach { add(it.surface) }
             is Op.RemoveMark -> op.portions.forEach { add(it.surface) }
             is Op.ReplacePortions -> { op.removed.forEach { add(it.surface) }; op.added.forEach { add(it.surface) } }
+            is Op.AddClipping -> add(op.clip.parent)
+            is Op.RemoveClipping -> add(op.clip.parent)
             is Op.AddSurface -> add(op.surface.id)
             is Op.RemoveSurface -> add(op.surface.id)
             is Op.SetSurfaceOrder -> add(op.surface)

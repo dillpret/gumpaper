@@ -10,6 +10,7 @@ import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
@@ -56,7 +57,9 @@ object EditCodec {
     private const val ADD_SURFACE = 23
     private const val REMOVE_SURFACE = 24
     private const val SET_SURFACE_ORDER = 25
-    // 26 to 31: scripture clippings (cross references, WU-23).
+    private const val ADD_CLIPPING = 26
+    private const val REMOVE_CLIPPING = 27
+    // 28 to 31: scripture clippings in notebooks (WU-23).
     private const val ADD_HEADING = 32
     private const val REMOVE_HEADING = 33
     private const val SET_HEADING = 34
@@ -90,6 +93,8 @@ object EditCodec {
                 is Op.RemoveContainer -> { o.writeByte(REMOVE_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.SetContainer -> { o.writeByte(SET_CONTAINER); o.container(op.from); o.container(op.to) }
                 is Op.SetLabel -> { o.writeByte(SET_LABEL); o.id(op.bag); o.id(op.owner); o.blob(op.from); o.blob(op.to) }
+                is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
+                is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
                 is Op.AddSurface -> { o.writeByte(ADD_SURFACE); o.surface(op.surface) }
                 is Op.RemoveSurface -> { o.writeByte(REMOVE_SURFACE); o.surface(op.surface) }
                 is Op.SetSurfaceOrder -> { o.writeByte(SET_SURFACE_ORDER); o.id(op.surface); o.writeUTF(op.from); o.writeUTF(op.to) }
@@ -131,6 +136,8 @@ object EditCodec {
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
                 SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
+                ADD_CLIPPING -> Op.AddClipping(i.clip())
+                REMOVE_CLIPPING -> Op.RemoveClipping(i.clip())
                 ADD_SURFACE -> Op.AddSurface(i.surface(outlines))
                 REMOVE_SURFACE -> Op.RemoveSurface(i.surface(outlines))
                 SET_SURFACE_ORDER -> Op.SetSurfaceOrder(i.id(), i.readUTF(), i.readUTF())
@@ -156,6 +163,15 @@ object EditCodec {
     }
     private fun DataInputStream.container() = Container(id(), id(), codeOf<ContainerKind>(readUTF()), readUTF(), readInt(), readLong(), longOrNull())
 
+    private fun DataOutputStream.clip(c: ScriptureClip) {
+        surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
+        writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
+        writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
+    }
+    private fun DataInputStream.clip() = ScriptureClip(
+        surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
+        readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(),
+    )
     private fun DataOutputStream.heading(h: Heading) { surface(h.surface); writeByte(h.level); writeDouble(h.xMm); writeDouble(h.yMm); longOrNull(h.trashedAt) }
     private fun DataInputStream.heading(outlines: Boolean) = Heading(surface(outlines), readUnsignedByte(), readDouble(), readDouble(), longOrNull())
 

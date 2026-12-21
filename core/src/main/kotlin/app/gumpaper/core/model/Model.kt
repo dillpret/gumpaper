@@ -301,6 +301,39 @@ data class Annotation(
 )
 
 /**
+ * A scripture clipping placed on a surface (CLIP-01, XREF-05). [surface] is its own surface of
+ * kind SCRIPTURE_CLIPPING (so it can take handwriting later, CLIP-05, CLIP-07); its parent is the
+ * surface it lies on (a Bible scroll, a margin section, later a notebook page) and its size is
+ * the clipping's width and typeset height. [sourceBook] is the Bible copy whose text and style it
+ * shows (XREF-06); [bookCode] and the chapter and verse numbers say which verses (CLIP-06: within
+ * one book). [xMm], [yMm] are its top-left on the parent; [rotDeg] and [scale] are kept for
+ * object moves (WU-23). Nothing about the text is copied: it is typeset from the source Bible.
+ */
+data class ScriptureClip(
+    val surface: Surface,
+    val sourceBook: Id,
+    val bookCode: String,
+    val fromChapter: Int,
+    val fromVerse: Int,
+    val toChapter: Int,
+    val toVerse: Int,
+    val xMm: Double,
+    val yMm: Double,
+    val rotDeg: Float = 0f,
+    val scale: Float = 1f,
+    val trashedAt: Long? = null,
+) {
+    init {
+        require(surface.kind == SurfaceKind.SCRIPTURE_CLIPPING && surface.parent != null) { "a clipping is a SCRIPTURE_CLIPPING surface on a parent" }
+        require(toChapter > fromChapter || (toChapter == fromChapter && toVerse >= fromVerse)) { "a clipping's range runs forwards" }
+    }
+    val id get() = surface.id
+    val parent get() = surface.parent!!
+    val widthMm get() = surface.size?.width ?: 0.0
+    val heightMm get() = surface.size?.height ?: 0.0
+}
+
+/**
  * A heading area on a notebook page (NOTE-06, NOTE-07): a placed rectangle whose title is
  * whatever is handwritten inside it (NOTE-09: no typed titles, no OCR). [surface] is its own
  * surface of kind HEADING, so the title ink belongs to it and moves with it (OBJECT-01); its

@@ -43,6 +43,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
          * across the margin's full width; false puts the writing beside the clipping.
          */
         val stacked: Boolean = false,
+        /** Scripture clippings laid in the section (XREF-05), in section-local mm like its ink. */
+        val clips: List<app.gumpaper.core.model.ScriptureClip> = emptyList(),
     ) {
         val clipLeft get() = CLIP_INSET_MM
         val clipTop get() = placed.top + MarginLayout.HEADER_MM
@@ -82,13 +84,59 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** A long press on a section's ruled line (MARGIN-14), with the view point. */
     var onRuledLineLongPress: ((Section, Float, Float) -> Unit)? = null
     private val longPress = Runnable {
+        ripple.stop()
         if (moved || multi) return@Runnable
         val y = scrollY + downY / pxPerMm
-        val s = sections.firstOrNull { abs(y - it.placed.top) * pxPerMm < RULE_GRAB_PX } ?: return@Runnable
-        longPressed = true
-        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-        onRuledLineLongPress?.invoke(s, downX, downY)
+        val s = sections.firstOrNull { abs(y - it.placed.top) * pxPerMm < RULE_GRAB_PX }
+        val done = if (s != null) { onRuledLineLongPress?.invoke(s, downX, downY); true } else holdAt(downX, downY)
+        if (done) { longPressed = true; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
     }
+
+    /**
+     * XREF-01: a finger held on a margin clipping opens cross references for the verse under it;
+     * on a scripture clipping laid in a section, that clipping's object menu. Returns true when
+     * something opened.
+     */
+    private fun holdAt(sx: Float, sy: Float): Boolean {
+        val (sec, hit) = holdTarget(sx, sy) ?: return false
+        return when (hit) {
+            is HoldHit.Fragment -> onClippingHold?.invoke(sec, hit.index, hit.scrollX, hit.scrollY, sx, sy) == true
+            is HoldHit.Placed -> onPlacedClipHold?.invoke(sec, hit.clip, sx, sy) == true
+        }
+    }
+
+    private sealed class HoldHit {
+        class Fragment(val index: Int, val scrollX: Double, val scrollY: Double) : HoldHit()
+        class Placed(val clip: app.gumpaper.core.model.ScriptureClip) : HoldHit()
+    }
+
+    private fun holdTarget(sx: Float, sy: Float): Pair<Section, HoldHit>? {
+        if (!ready()) return null
+        val x = ox + sx / pxPerMm; val y = scrollY + sy / pxPerMm
+        val s = sections.firstOrNull { y >= it.placed.top && y < it.placed.bottom } ?: return null
+        s.clips.lastOrNull { c -> val lx = x - s.originX; val ly = y - s.originY; lx >= c.xMm && lx <= c.xMm + c.widthMm && ly >= c.yMm && ly <= c.yMm + c.heightMm }
+            ?.let { return s to HoldHit.Placed(it) }
+        val tops = s.fragmentTops()
+        for (i in s.fragments.indices) {
+            val f = s.fragments[i]
+            if (x >= s.clipLeft && x <= s.clipLeft + f.width && y >= tops[i] && y <= tops[i] + f.height)
+                return s to HoldHit.Fragment(i, f.minX + (x - s.clipLeft), f.top + (y - tops[i]))
+        }
+        return null
+    }
+
+    /** Whether a finger held here would open something (the ripple shows only then). */
+    private fun canHold(sx: Float, sy: Float): Boolean =
+        holdTarget(sx, sy) != null || sections.any { abs(scrollY + sy / pxPerMm - it.placed.top) * pxPerMm < RULE_GRAB_PX }
+
+    /** A finger held on a margin clipping: section, fragment, the Bible point under it (scroll mm), view point. */
+    var onClippingHold: ((Section, Int, Double, Double, Float, Float) -> Boolean)? = null
+    /** A finger held on a scripture clipping laid in a section (its object menu, XREF-01). */
+    var onPlacedClipHold: ((Section, app.gumpaper.core.model.ScriptureClip, Float, Float) -> Boolean)? = null
+    private val ripple = PressRipple(this)
+    private val rippleStart = Runnable { if (!moved && !multi && canHold(downX, downY)) ripple.start(downX, downY, HOLD_MS - 110L) }
+    /** Draws the scripture clippings in sections; set by the study screen. */
+    var clipPainter: ClipPainter? = null
     private var longPressed = false
 
     /** Sets the margin scroll directly (restoring a book's remembered position, MARGIN-13). */
@@ -266,6 +314,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (sections.isEmpty()) drawEmptyHint(canvas)
         if (!ready()) return
         clipRenders = CLIP_RENDERS_PER_FRAME; clipsBehind = false
+        clipPainter?.beginFrame()
         val viewBottom = scrollY + height / pxPerMm
         val art = page.surface?.let { page.artFor(it) }
         painter.beginFrame()
@@ -323,13 +372,16 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 canvas.clipRect(maxOf(rx, 0f), ry, width.toFloat(), bottom)
                 painter.draw(canvas, sid, MmRect(0.0, 0.0, visible.maxX, depth), visible, level, pxPerMm, lox, loy, dirY, frame)
                 live.draw(canvas, sid, pxPerMm, lox, loy, frame.covered)
+                // Scripture clippings laid in the section (XREF-05), above its ink.
+                clipPainter?.let { cp -> for (c in s.clips) cp.draw(canvas, c, screenX(s.originX + c.xMm), screenY(s.originY + c.yMm), pxPerMm, paper.color) }
                 canvas.restore()
                 if (frame.missing > 0) waiting = true
             }
             canvas.restore()
         }
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
-        if (waiting || painter.animating || clipsBehind) postInvalidateOnAnimation()
+        val growing = ripple.draw(canvas, isDark(paper.color))
+        if (waiting || painter.animating || clipsBehind || growing || clipPainter?.behind == true) postInvalidateOnAnimation()
     }
 
     // ---- Wet and fresh ink: the same LiveInk as the Bible page (owner 2026-12-20) ----
@@ -409,6 +461,12 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         return if (s.writable(x, y)) s else null
     }
 
+    /** View point to [s]'s section-local millimetres (where a clipping is laid, XREF-05). */
+    fun toSection(s: Section, sx: Float, sy: Float): Pair<Double, Double> = (ox + sx / pxPerMm - s.originX) to (scrollY + sy / pxPerMm - s.originY)
+
+    /** Width in mm from section-local x [x] to the margin's right edge on screen. */
+    fun widthFrom(s: Section, x: Double): Double = ox + width / pxPerMm - s.originX - x
+
     /** View pixels to [s]'s section-local millimetres, as Ink's wet-stroke transform. */
     fun viewToSection(s: Section, viewLeft: Float): android.graphics.Matrix = android.graphics.Matrix().apply {
         setTranslate(-viewLeft, 0f)
@@ -425,19 +483,20 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 glide?.cancel(); downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false; multi = false; lastSpan = 0f
-                longPressed = false; removeCallbacks(longPress); postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                longPressed = false; removeCallbacks(longPress); removeCallbacks(rippleStart)
+                postDelayed(longPress, HOLD_MS); postDelayed(rippleStart, 110L)
             }
-            MotionEvent.ACTION_POINTER_DOWN -> { multi = true; lastSpan = span(e); centre(e).let { (x, y) -> lastX = x; lastY = y } }
+            MotionEvent.ACTION_POINTER_DOWN -> { multi = true; ripple.stop(); lastSpan = span(e); centre(e).let { (x, y) -> lastX = x; lastY = y } }
             MotionEvent.ACTION_POINTER_UP -> { lastSpan = 0f; centre(e, e.actionIndex).let { (x, y) -> lastX = x; lastY = y } }
             MotionEvent.ACTION_MOVE -> {
                 val (x, y) = centre(e)
-                if (abs(e.x - downX) + abs(e.y - downY) > TAP_SLOP) moved = true
+                if (abs(e.x - downX) + abs(e.y - downY) > TAP_SLOP) { moved = true; ripple.stop() }
                 panBy(x - lastX, y - lastY)
                 if (e.pointerCount >= 2) { val sp = span(e); if (lastSpan > 0f && sp > 0f) zoomBy(sp / lastSpan, x, y); lastSpan = sp }
                 lastX = x; lastY = y
             }
-            MotionEvent.ACTION_UP -> { removeCallbacks(longPress); if (!moved && !multi && !longPressed) tap(e.x, e.y) }
-            MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+            MotionEvent.ACTION_UP -> { removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop(); if (!moved && !multi && !longPressed) tap(e.x, e.y) }
+            MotionEvent.ACTION_CANCEL -> { removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop() }
         }
         return true
     }
@@ -479,5 +538,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val TAP_SLOP = 18f
         const val RULE_GRAB_PX = 36f
         const val CLIP_RENDERS_PER_FRAME = 2
+        /** XREF-01: about half a second, as on the Bible. */
+        const val HOLD_MS = 500L
     }
 }

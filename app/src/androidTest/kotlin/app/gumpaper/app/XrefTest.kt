@@ -1,0 +1,162 @@
+package app.gumpaper.app
+
+// Spec: XREF-01, XREF-02, XREF-03, XREF-05, XREF-08, XREF-09, XREF-10, CTRL-03, CTRL-04, AC-23, AC-37
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Cross references end to end (WU-24): offline, a finger held on a verse lights it and slides a
+ * slip out of it with vote-ranked rows; a palm (the pen near the glass) or a plain tap opens
+ * nothing; picking a row holds a clipping that a tap lays on the page; undo takes it away.
+ */
+@RunWith(AndroidJUnit4::class)
+class XrefTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+
+    private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T {
+        var r: T? = null
+        s.onActivity { r = f(it) }
+        @Suppress("UNCHECKED_CAST") return r as T
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) { if (cond()) return; Thread.sleep(50) }
+        throw AssertionError("timed out waiting for $what")
+    }
+
+    private fun shot(name: String) {
+        inst.waitForIdleSync(); Thread.sleep(400)
+        val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    private var t0 = 0L
+    private fun ev(action: Int, x: Float, y: Float, t: Long, stylus: Boolean = false): MotionEvent {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (stylus) MotionEvent.TOOL_TYPE_STYLUS else MotionEvent.TOOL_TYPE_FINGER })
+        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 0.5f; size = 0.01f; touchMajor = 12f; touchMinor = 12f }
+        return MotionEvent.obtain(t0, t, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, if (stylus) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN, 0)
+    }
+
+    /** A finger pressed at ([x], [y]) on the ink view for [holdMs], then lifted. */
+    private fun press(s: ActivityScenario<MainActivity>, x: Float, y: Float, holdMs: Long) {
+        t0 = SystemClock.uptimeMillis()
+        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, x, y, t0)) }
+        Thread.sleep(holdMs)
+        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x, y, SystemClock.uptimeMillis())) }
+    }
+
+    @Test fun holdAVerseSeeReferencesLayAClipping() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
+            on(s) { a -> a.study!!.jumpTo(0, 1) }
+            Thread.sleep(800)
+            val study = on(s) { a -> a.study!! }
+            val page = study.page
+            // Genesis 1:5 in the sample: OpenBible lists Genesis 1:8 for it.
+            // A point on one of the verse's words that is on screen in the Bible panel (not under the margin).
+            fun verseCentre(ch: Int, v: Int): FloatArray = on(s) { _ ->
+                val l = page.layout!!
+                val k = page.pxPerMm
+                val r = l.runs.indices.map { l.runs[it] }.first { r ->
+                    val sx = ((r.x + r.width / 2 - page.ox) * k).toFloat()
+                    r.chapter == ch && r.verse == v && r.charLength > 0 && sx > 40f && sx < page.width - 40f
+                }
+                val ln = l.lines.first { it.top <= r.baseline && it.bottom >= r.baseline }
+                floatArrayOf(((r.x + r.width / 2 - page.ox) * k).toFloat() + page.left, (((ln.top + ln.bottom) / 2 - page.oy) * k).toFloat())
+            }
+            val p = verseCentre(1, 5)
+
+            // XREF-01: a plain tap on scripture opens nothing.
+            press(s, p[0], p[1], 80)
+            Thread.sleep(300)
+            assertNull("a tap opens nothing", on(s) { _ -> study.slip })
+
+            // AC-37, CTRL-04: with the pen hovering, a finger resting on a verse is a palm.
+            on(s) { a ->
+                t0 = SystemClock.uptimeMillis()
+                a.study!!.ipv.dispatchGenericMotionEvent(ev(MotionEvent.ACTION_HOVER_ENTER, p[0] + 200f, p[1] + 100f, t0, stylus = true))
+            }
+            press(s, p[0], p[1], 900)
+            Thread.sleep(200)
+            assertNull("a palm never opens references", on(s) { _ -> study.slip })
+            on(s) { a -> a.study!!.ipv.dispatchGenericMotionEvent(ev(MotionEvent.ACTION_HOVER_EXIT, p[0] + 200f, p[1] + 100f, SystemClock.uptimeMillis(), stylus = true)) }
+            Thread.sleep(3_200) // past the palm window after the pen leaves
+
+            // XREF-01, XREF-10: held about half a second, the verse lights and a slip slides out of it.
+            val focusBefore = on(s) { _ -> study.notes.focused }
+            press(s, p[0], p[1], 750)
+            waitFor("the slip") { on(s) { _ -> study.slip != null && study.slip!!.shownRows.isNotEmpty() } }
+            assertTrue("the verse is lit", on(s) { _ -> page.lit.isNotEmpty() })
+            Thread.sleep(400)
+            shot("xref-01-slip")
+            val rows = on(s) { _ -> study.slip!!.shownRows }
+            val bounds = on(s) { _ -> study.slip!!.slipBounds }
+            val lit = on(s) { _ -> page.litBounds()!!.apply { offset(page.left.toFloat(), 0f) } }
+            // XREF-10: never covering the verse itself.
+            assertTrue("slip $bounds clear of verse $lit", bounds.top >= lit.bottom - 1f || bounds.bottom <= lit.top + 1f)
+            assertEquals("XREF-01: opening never changes focus", focusBefore, on(s) { _ -> study.notes.focused })
+            // XREF-09: references to books the sample Bible lacks are reported, never clippable.
+            assertTrue(rows.filter { !it.label.startsWith("Genesis") && !it.label.startsWith("Psalm") && !it.label.startsWith("Matthew") }.all { it.omitted })
+            // XREF-02: access to more, a page at a time, until Genesis 1:8.
+            fun findGen18(): Int {
+                repeat(20) {
+                    val i = on(s) { _ -> study.slip!!.shownRows.indexOfFirst { it.label == "Genesis 1:8" } }
+                    if (i >= 0) return i
+                    if (!on(s) { _ -> study.slip!!.nextPage() }) return -1
+                }
+                return -1
+            }
+            val target = findGen18()
+            assertTrue("Genesis 1:8 is listed: ${rows.map { it.label }}", target >= 0)
+
+            // XREF-05: picking a row closes the slip and holds a clipping; nothing is placed yet.
+            val clipsBefore = on(s) { _ -> page.clips.size }
+            on(s) { _ -> study.slip!!.pick(target) }
+            waitFor("the held clipping") { on(s) { _ -> study.pendingReference == "Genesis 1:8" } }
+            waitFor("slip gone") { on(s) { _ -> study.slip == null } }
+            assertEquals(clipsBefore, on(s) { _ -> page.clips.size })
+            shot("xref-02-held")
+            // Back cancels: nothing is created.
+            on(s) { _ -> study.back() }
+            assertNull(on(s) { _ -> study.pendingReference })
+            assertEquals(clipsBefore, on(s) { _ -> page.clips.size })
+
+            // Again, and this time a tap on the page lays it down: one undo step.
+            press(s, p[0], p[1], 750)
+            waitFor("the slip again") { on(s) { _ -> study.slip?.shownRows?.isNotEmpty() == true } }
+            on(s) { _ -> study.slip!!.pick(findGen18()) }
+            waitFor("held again") { on(s) { _ -> study.pendingReference != null } }
+            val tap = floatArrayOf(page.left + page.width * 0.3f, page.height * 0.62f)
+            press(s, tap[0], tap[1], 60)
+            waitFor("clipping placed") { on(s) { _ -> page.clips.size == clipsBefore + 1 } }
+            assertNull("held no more", on(s) { _ -> study.pendingReference })
+            val placed = on(s) { _ -> page.clips.last() }
+            assertEquals("GEN", placed.bookCode); assertEquals(1 to 8, placed.fromChapter to placed.fromVerse)
+            Thread.sleep(600)
+            shot("xref-03-placed")
+            on(s) { _ -> study.undo() }
+            waitFor("undo takes it away") { on(s) { _ -> page.clips.size == clipsBefore } }
+            on(s) { _ -> study.redo() }
+            waitFor("redo lays it back") { on(s) { _ -> page.clips.size == clipsBefore + 1 } }
+            on(s) { _ -> study.undo() }
+        }
+    }
+}
