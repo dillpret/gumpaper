@@ -69,6 +69,8 @@ class Store(val db: Db) {
         marks.forEach { db.exec("DELETE FROM mark WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ink_portion WHERE mark_id = ?)", it, it) }
         db.exec("DELETE FROM annotation WHERE book_id = ?", b)
         db.exec("DELETE FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
+        // Clippings lying in the book go with it (their backlinks with them, CLIP-09).
+        db.exec("DELETE FROM scripture_clip WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
         db.exec("DELETE FROM label WHERE owner_id = ?", b)

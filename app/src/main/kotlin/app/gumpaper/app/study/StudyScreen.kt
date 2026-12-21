@@ -114,6 +114,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
     }
     private var picker: View? = null
+    /** The open picker card, for tests. */
+    internal val pickerView: View? get() = picker
+    /** The open clipping menu's buttons, for tests. */
+    internal val clipMenuView: View? get() = clipMenu?.takeIf { it.isShowing }?.contentView
     var workshop: app.gumpaper.app.bag.WorkshopView? = null
         private set
 

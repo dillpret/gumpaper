@@ -1,0 +1,193 @@
+package app.gumpaper.app
+
+// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-07, CLIP-08, CLIP-10, OBJECT-09, AC-08, AC-09
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.NotebookBinding
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Scripture clippings in a notebook end to end (WU-23): the picker over the page, laying a
+ * passage down, the backlink in the Bible that leads back to it (and Back), holding to lift and
+ * move it, taping it from its menu, and writing on it.
+ */
+@RunWith(AndroidJUnit4::class)
+class ClippingTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+
+    private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T {
+        var r: T? = null
+        s.onActivity { r = f(it) }
+        return r!!
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) { if (cond()) return; Thread.sleep(50) }
+        throw AssertionError("timed out waiting for $what")
+    }
+
+    private fun shot(name: String) {
+        inst.waitForIdleSync(); Thread.sleep(700)
+        val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    private var t0 = 0L
+    private fun ev(action: Int, x: Float, y: Float, t: Long, stylus: Boolean = false): MotionEvent {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (stylus) MotionEvent.TOOL_TYPE_STYLUS else MotionEvent.TOOL_TYPE_FINGER })
+        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 0.5f; size = 0.01f; touchMajor = 12f; touchMinor = 12f }
+        return MotionEvent.obtain(t0, t, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, if (stylus) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN, 0)
+    }
+
+    /** A finger pressed at ([x], [y]), held [holdMs], moved by ([dx], [dy]) in steps, then lifted. */
+    private fun press(s: ActivityScenario<MainActivity>, x: Float, y: Float, holdMs: Long, dx: Float = 0f, dy: Float = 0f) {
+        t0 = SystemClock.uptimeMillis()
+        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, x, y, t0)) }
+        Thread.sleep(holdMs)
+        if (dx != 0f || dy != 0f) for (i in 1..12) {
+            on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, x + dx * i / 12, y + dy * i / 12, SystemClock.uptimeMillis())) }
+            Thread.sleep(16)
+        }
+        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x + dx, y + dy, SystemClock.uptimeMillis())) }
+    }
+
+    private fun stroke(s: ActivityScenario<MainActivity>, pts: List<FloatArray>) {
+        t0 = SystemClock.uptimeMillis()
+        on(s) { a ->
+            val v = a.study!!.ipv
+            pts.forEachIndexed { i, p ->
+                val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; pts.lastIndex -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                v.dispatchTouchEvent(ev(action, p[0], p[1], t0 + i * 8L, stylus = true))
+            }
+        }
+    }
+
+    private fun find(root: View?, test: (View) -> Boolean): View? {
+        if (root == null) return null
+        if (test(root)) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) find(root.getChildAt(i), test)?.let { return it }
+        return null
+    }
+
+    private fun clickText(s: ActivityScenario<MainActivity>, text: String) = on(s) { a ->
+        val v = find(a.study!!.pickerView) { it is TextView && it.text.toString() == text && it.hasOnClickListeners() } ?: throw AssertionError("no '$text' in the picker")
+        v.performClick()
+    }
+
+    private fun clickDesc(s: ActivityScenario<MainActivity>, root: (MainActivity) -> View?, desc: String) = on(s) { a ->
+        val v = find(root(a)) { it.contentDescription?.toString() == desc } ?: throw AssertionError("no '$desc'")
+        v.performClick()
+    }
+
+    @Test fun cutPlaceFollowMoveTapeAndWrite() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        val bible = BibleSetup.firstBible(graph)!!
+        val book = graph.onSaveThread { store ->
+            val d = NotebookShelf.newDraft(store, bible.bag, NotebookBinding(), System.currentTimeMillis(), Id::new)
+            NotebookShelf.bind(store, d.id, System.currentTimeMillis(), Id::new); d
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null } }
+            on(s) { a -> a.study!!.openNotebook(book) }
+            waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
+
+            // CLIP-02: the picker opens over the page; books, then chapters, then verses.
+            on(s) { a -> a.study!!.openClipPicker() }
+            waitFor("picker") { on(s) { a -> a.study!!.pickerView != null } }
+            shot("30-clip-picker-books")
+            clickText(s, "Psalms"); clickText(s, "2")
+            shot("31-clip-picker-verses")
+            clickText(s, "1")
+            waitFor("held clipping") { on(s) { a -> a.study!!.pendingReference != null } }
+            // XREF-03: the range grows a verse at a time.
+            clickDesc(s, { it.study }, "End one verse later"); clickDesc(s, { it.study }, "End one verse later")
+            shot("32-clip-held")
+            assertTrue(on(s) { a -> a.study!!.pendingReference!!.contains("1") })
+
+            // CLIP-01: a tap on the page lays it down, one undo step.
+            val (w, h) = on(s) { a -> a.window.decorView.width.toFloat() to a.window.decorView.height.toFloat() }
+            press(s, w * 0.5f, h * 0.4f, 40)
+            waitFor("clipping on the page") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
+            assertTrue(on(s) { a -> a.study!!.pendingReference == null })
+            waitFor("clipping drawn") { on(s) { a -> a.study!!.notebook!!.view.clipPainter!!.behind.not() } }
+            shot("33-clip-laid")
+            val clip = on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }
+            assertEquals(bible.id, clip.sourceBook)
+            assertEquals("PSA", clip.bookCode)
+            assertEquals(2 to 3, clip.toChapter to clip.toVerse)
+            on(s) { a -> a.study!!.undo() }
+            waitFor("undone") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().isEmpty() } }
+            on(s) { a -> a.study!!.redo() }
+            waitFor("redone") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
+
+            // OBJECT-09: held, a loose clipping follows the finger and is laid down where let go.
+            fun centre(): FloatArray = on(s) { a ->
+                val v = a.study!!.notebook!!.view
+                val c = v.clips.values.flatten().single()
+                val p = c.placement.toView(c.widthMm / 2, c.heightMm / 2)
+                val (x, y) = v.pageScreen(v.indexOf(c.parent), p.x, p.y); floatArrayOf(x, y)
+            }
+            val c0 = centre()
+            press(s, c0[0], c0[1], 750, dx = 0f, dy = 120f)
+            waitFor("moved") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single().yMm > clip.yMm + 5 } }
+            shot("34-clip-moved")
+
+            // CLIP-05: held and let go without moving, its menu tapes it down.
+            val c1 = centre()
+            press(s, c1[0], c1[1], 750)
+            waitFor("clip menu") { on(s) { a -> a.study!!.clipMenuView != null } }
+            shot("35-clip-menu")
+            clickDesc(s, { it.study!!.clipMenuView }, "Tape the clipping down, to write on it")
+            waitFor("taped") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single().taped } }
+            shot("36-clip-taped")
+
+            // CLIP-07, OBJECT-01: the pen writes on a taped clipping; the ink is its own.
+            val c2 = centre()
+            stroke(s, (0..30).map { i -> floatArrayOf(c2[0] - 120f + i * 8f, c2[1] + 10f * kotlin.math.sin(i / 3f)) })
+            val id = clip.id
+            waitFor("ink on the clipping") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
+            shot("37-clip-written")
+
+            // CLIP-08: its backlink in the Bible leads to it, and Back returns to the Bible.
+            on(s) { a -> a.study!!.back() }
+            assertTrue(on(s) { a -> a.study!!.notebook == null })
+            waitFor("saved") { graph.reader.clipsFrom(bible.id).any { it.id == id } }
+            on(s) { a -> a.study!!.jumpTo(a.study!!.bookIndex("PSA"), 2) }
+            on(s) { a -> a.study!!.refreshBacklinks() }
+            waitFor("backlink") { on(s) { a -> a.study!!.page.backlinks.any { it.clip == id } } }
+            shot("38-backlink-in-bible")
+            on(s) { a -> a.study!!.goToClip(id) }
+            waitFor("notebook from backlink") { on(s) { a -> a.study!!.notebook?.book?.id == book.id } }
+            shot("39-backlink-followed")
+            on(s) { a -> a.study!!.back() }
+            assertTrue(on(s) { a -> a.study!!.notebook == null })
+        }
+        graph.onSaveThread { s ->
+            s.setMeta("study.notebook.${bible.id}", "")
+            s.disposeBook(book.id)
+        }
+        assertNotNull(BibleSetup.firstBible(graph))
+    }
+}
