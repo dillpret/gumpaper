@@ -65,6 +65,29 @@ class NotebookTest {
     }
 
     /** A wavy line across the middle of the screen at height fraction [fy]. */
+    private var t0 = 0L
+    private fun finger(action: Int, x: Float, y: Float, t: Long): MotionEvent {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 0.5f; size = 0.01f; touchMajor = 12f; touchMinor = 12f }
+        return MotionEvent.obtain(t0, t, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+    }
+
+    /**
+     * A finger pressed at window ([x], [y]), held [holdMs], wobbled a little like a real finger,
+     * moved to ([tx], [ty]) in steps, then lifted: through the window, as a hand would.
+     */
+    private fun press(s: ActivityScenario<MainActivity>, x: Float, y: Float, holdMs: Long, tx: Float = x, ty: Float = y) {
+        t0 = SystemClock.uptimeMillis()
+        fun send(a: Int, px: Float, py: Float) = on(s) { act -> act.window.decorView.dispatchTouchEvent(finger(a, px, py, SystemClock.uptimeMillis())) }
+        send(MotionEvent.ACTION_DOWN, x, y)
+        Thread.sleep(holdMs)
+        // A held finger drifts a few pixels; that must not count as a drag (owner 2026-12-21: fiddly holds).
+        val wob = 6f * inst.targetContext.resources.displayMetrics.density
+        send(MotionEvent.ACTION_MOVE, x + wob, y + wob * 0.5f); Thread.sleep(16)
+        if (tx != x || ty != y) for (i in 1..14) { send(MotionEvent.ACTION_MOVE, x + (tx - x) * i / 14, y + (ty - y) * i / 14); Thread.sleep(16) }
+        send(MotionEvent.ACTION_UP, if (tx != x || ty != y) tx else x + wob, if (tx != x || ty != y) ty else y + wob * 0.5f)
+    }
+
     private fun wave(s: ActivityScenario<MainActivity>, fy: Float): List<FloatArray> = on(s) { a ->
         val w = a.window.decorView.width.toFloat(); val h = a.window.decorView.height.toFloat()
         (0..40).map { i -> floatArrayOf(w * (0.35f + i * 0.0075f), h * fy + 18f * kotlin.math.sin(i / 3f)) }
@@ -120,6 +143,22 @@ class NotebookTest {
             on(s) { a -> a.study!!.openPageOverview() }
             Thread.sleep(800)
             shot("24-page-overview")
+            // Hold a page and drag it onto the next: it moves there, one undo step (NOTE-05).
+            val order = on(s) { a -> a.study!!.notebook!!.stored.map { it.id } }
+            val c0 = on(s) { a -> a.study!!.pageOverview!!.cellCentre(0) }
+            val c1 = on(s) { a -> a.study!!.pageOverview!!.cellCentre(1) }
+            Thread.sleep(400)
+            press(s, c0[0], c0[1], 750, c1[0], c1[1])
+            waitFor("page dragged later") { on(s) { a -> a.study!!.notebook!!.stored.map { it.id } == order.reversed() } }
+            on(s) { a -> a.study!!.undo() }
+            waitFor("drag undone") { on(s) { a -> a.study!!.notebook!!.stored.map { it.id } == order } }
+            Thread.sleep(500)
+            // Hold and let go in place (with a wobble): the shared hold menu, with words.
+            press(s, c0[0], c0[1], 750)
+            waitFor("page menu") { on(s) { a -> a.study!!.pageOverview!!.menuShown?.isShowing == true } }
+            shot("24b-page-hold-menu")
+            on(s) { a -> a.study!!.pageOverview!!.menuShown!!.dismiss() }
+            assertEquals("holding moved nothing", order, on(s) { a -> a.study!!.notebook!!.stored.map { it.id } })
             on(s) { a -> a.study!!.back() }
             assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.notebook != null })
 
@@ -140,6 +179,18 @@ class NotebookTest {
             val h1 = on(s) { a -> a.study!!.notebook!!.headings.single() }
             waitFor("title on the heading") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(h1.id, NotebookShelf.EVERYWHERE).isNotEmpty() } }
             shot("27-heading-drawn")
+            // Hold the heading (finger, after the pen has rested) and let go: its menu, level chips and Remove.
+            Thread.sleep(400)
+            val hc = on(s) { a ->
+                val n = a.study!!.notebook!!; val m = android.graphics.Matrix(); n.view.screenToPage(0).invert(m)
+                val p = floatArrayOf(((h1.rect.minX + h1.rect.maxX) / 2).toFloat(), (h1.rect.minY + 3.0).toFloat()); m.mapPoints(p)
+                val loc = IntArray(2); n.view.getLocationInWindow(loc); floatArrayOf(p[0] + loc[0], p[1] + loc[1])
+            }
+            press(s, hc[0], hc[1], 750)
+            waitFor("heading menu") { on(s) { a -> a.study!!.notebook!!.headingMenuShown?.isShowing == true } }
+            shot("27b-heading-hold-menu")
+            on(s) { a -> a.study!!.notebook!!.headingMenuShown!!.dismiss() }
+            assertEquals("holding did not move the heading", h1.rect, on(s) { a -> a.study!!.notebook!!.headings.single().rect })
             on(s) { a -> a.study!!.notebook!!.view.showPage(1, animate = false); a.study!!.setHeadingLevel(2); a.study!!.pickFromBag(stencil!!) }
             Thread.sleep(300)
             stylus(s, box(0.46f))

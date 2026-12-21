@@ -101,24 +101,29 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         onHeadingDrawn?.invoke()
     }
 
-    /** A held heading's menu: its level, and taking it away (NOTE-07, NOTE-09). Every choice undoes. */
+    /**
+     * A held heading's menu on the shared [app.gumpaper.app.surface.HoldMenu]: its level as three
+     * chips, and taking it away (NOTE-07, NOTE-09). Every choice undoes.
+     */
     private fun headingMenu(h: app.gumpaper.core.model.Heading, x: Float, y: Float) {
-        val parent = view.parent as? android.view.ViewGroup ?: return
-        val a = android.view.View(view.context)
-        parent.addView(a, android.widget.FrameLayout.LayoutParams(1, 1).apply { leftMargin = x.toInt(); topMargin = y.toInt() })
-        android.widget.PopupMenu(view.context, a).apply {
-            for (l in 1..3) menu.add(0, l, l, "Heading level $l").apply { isCheckable = true; isChecked = h.level == l }
-            menu.add(0, 9, 9, "Remove heading")
-            setOnMenuItemClickListener { m ->
-                when (m.itemId) {
-                    in 1..3 -> NotebookShelf.setHeading(doc, book.id, h, h.copy(level = m.itemId), System.currentTimeMillis())
-                    9 -> NotebookShelf.removeHeading(doc, book.id, h)
-                }
-                onEdited?.invoke(); true
-            }
-            setOnDismissListener { parent.removeView(a) }
-        }.show()
+        val i = pages.all.indexOfFirst { it.id == h.page }
+        val r = if (i < 0) android.graphics.RectF(x - 1f, y - 1f, x + 1f, y + 1f) else {
+            val m = android.graphics.Matrix(); view.screenToPage(i).invert(m)
+            android.graphics.RectF(h.rect.minX.toFloat(), h.rect.minY.toFloat(), h.rect.maxX.toFloat(), h.rect.maxY.toFloat()).also { m.mapRect(it) }
+        }
+        headingMenuShown = app.gumpaper.app.surface.HoldMenu.show(view, r, "Heading",
+            listOf(app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Remove heading", danger = true) {
+                NotebookShelf.removeHeading(doc, book.id, h); onEdited?.invoke()
+            }),
+            choice = app.gumpaper.app.surface.HoldMenu.Choice("Level", listOf("1", "2", "3"), h.level - 1) { k ->
+                NotebookShelf.setHeading(doc, book.id, h, h.copy(level = k + 1), System.currentTimeMillis()); onEdited?.invoke()
+            },
+        )
     }
+
+    /** The open heading menu (tests). */
+    var headingMenuShown: android.widget.PopupWindow? = null
+        private set
 
     /** NOTE-09: shows heading [h] near the top of the screen. */
     fun showHeading(h: app.gumpaper.core.model.Heading) {

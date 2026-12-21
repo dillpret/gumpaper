@@ -1104,20 +1104,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private var deletePopup: android.widget.PopupWindow? = null
 
+    /** A held note line's menu (MARGIN-14, EXPORT-01) on the shared hold menu: share, or delete. */
     private fun offerDelete(sec: MarginView.Section, x: Float, y: Float) {
         deletePopup?.dismiss()
-        val pill = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note") { deletePopup?.dismiss(); deleteNote(sec.note.id) })
-            addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { deletePopup?.dismiss(); openNoteExport(sec) },
-                LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = Ui.dp(context, 8f).toInt() })
-        }
-        val popup = android.widget.PopupWindow(pill, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
-            isOutsideTouchable = true; elevation = Ui.dp(context, 6f)
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-        }
-        deletePopup = popup
-        popup.showAtLocation(this, Gravity.TOP or Gravity.START, (margin.left + x).toInt(), (y - Ui.dp(context, 56f)).toInt().coerceAtLeast(0))
+        val d = Ui.dp(context, 22f)
+        val at = android.graphics.RectF(margin.left + x - d, y - d, margin.left + x + d, y + d)
+        deletePopup = app.gumpaper.app.surface.HoldMenu.show(this, at, "Note", listOf(
+            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.SHARE, "Share…") { openNoteExport(sec) },
+            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note", danger = true) { deleteNote(sec.note.id) },
+        ))
     }
 
     /** Moves the note, its section and its mark links to the wastebasket as one undoable edit; the marks stay as plain marks. */
