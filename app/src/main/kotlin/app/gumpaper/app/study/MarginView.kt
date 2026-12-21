@@ -104,7 +104,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         set(v) { field = v; invalidate() }
     var paperArgb: Int
         get() = paper.color
-        set(v) { if (paper.color != v) dropClips(); paper.color = v; live.paperDark = isDark(v); invalidate() }
+        set(v) { if (paper.color != v) dropClips(); paper.color = v; live.paperArgb = v or 0xFF000000.toInt(); invalidate() }
     private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
 
@@ -257,7 +257,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     }
 
     fun screenY(yMm: Double): Float = ((yMm - scrollY) * pxPerMm).toFloat()
-    private fun screenX(xMm: Double): Float = ((xMm - ox) * pxPerMm).toFloat()
+    fun screenX(xMm: Double): Float = ((xMm - ox) * pxPerMm).toFloat()
 
     // ---- Drawing ----
 
@@ -351,7 +351,6 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** After undo, redo or erasing, the document is the truth again. */
     fun clearFresh() = live.clearFresh()
 
-    private fun isDark(c: Int) = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
 
     /** View x, y and radius of the eraser while erasing in a section. */
     var eraser: Triple<Float, Float, Float>? = null

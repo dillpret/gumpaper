@@ -38,6 +38,7 @@ class TileContent(
 class TileRenderer(private val meshes: Strokes.MeshCache) {
     private val strokes = CanvasStrokeRenderer.create()
     private val grain = GrainRenderer()
+    private val edges = EdgeTexture()
     private val layer = Paint()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val matrix = android.graphics.Matrix()
@@ -106,10 +107,14 @@ class TileRenderer(private val meshes: Strokes.MeshCache) {
             ToolType.WAX -> grain.drawWax(canvas, s, pts, ox, oy)
             else -> {
                 val stroke = meshes.get(p.id) { Strokes.build(s, pts) }
-                matrix.reset(); matrix.setTranslate(ox, oy)
-                canvas.save(); canvas.concat(matrix)
-                strokes.draw(canvas, stroke, canvas.matrix)
-                canvas.restore()
+                val mesh = {
+                    matrix.reset(); matrix.setTranslate(ox, oy)
+                    canvas.save(); canvas.concat(matrix)
+                    strokes.draw(canvas, stroke, canvas.matrix)
+                    canvas.restore()
+                }
+                // Pens and highlighters with grain break up at their sides and ends (TOOL-09).
+                if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy) { mesh() } else mesh()
             }
         }
     }
