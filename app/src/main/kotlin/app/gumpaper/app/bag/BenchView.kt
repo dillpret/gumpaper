@@ -290,7 +290,7 @@ class BenchView(
         val st = BrushStyle(ToolType.PEN, Ui.INK or 0xFF000000.toInt(), 1.4f, grain = maxOf(0.6f, draft.grain), texture = t)
         val stroke = Strokes.build(st, pts)
         c.save(); c.scale(k, k)
-        sampleEdges.draw(c, stroke, st, pts, 0f, 0f) { sampleInk.draw(c, stroke, c.matrix) }
+        sampleEdges.draw(c, stroke, st, pts, 0f, 0f) { k2 -> sampleInk.draw(c, k2, c.matrix) }
         c.restore()
     }
 

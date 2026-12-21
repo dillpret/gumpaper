@@ -77,11 +77,16 @@ class WorkshopView(
     var decorating = false
         private set
 
+    /** Whether open pouches and rolls show their edit pill (not while decorating). */
+    internal val editPillsShown get() = table.face.editPills
+
     fun setDecorating(on: Boolean) {
         decorating = on
         Ui.selected(decoratePill, on)
         decorateHint.visibility = if (on) VISIBLE else GONE
         makePill.isEnabled = !on; makePill.alpha = if (on) 0.5f else 1f
+        // The holder's edit pill opens a menu that Decorate can't use, so it goes (owner, 2026-12-21).
+        table.face.editPills = !on
         table.invalidate()
     }
 

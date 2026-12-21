@@ -89,18 +89,45 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
 
     val strokes get() = ink.size
 
-    fun undo() { ink.removeLastOrNull()?.let { meshes.drop(it.first.id) }; invalidate() }
-    fun sponge() { ink.forEach { meshes.drop(it.first.id) }; ink.clear(); invalidate() }
+    fun undo() { ink.removeLastOrNull()?.let { meshes.drop(it.first.id) }; version++; invalidate() }
+    fun sponge() { ink.forEach { meshes.drop(it.first.id) }; ink.clear(); version++; invalidate() }
+
+    // The sheet with its finished ink, rendered once into a bitmap and only again when the ink,
+    // pan or zoom changes: before, every pen move re-rendered every stroke and the printed strip,
+    // and drawing on the bench was choppy (owner 2026-12-21). Only the stroke under the pen is
+    // drawn each frame, on top (tints matched to the paper, as on pages).
+    private var base: android.graphics.Bitmap? = null
+    private var baseKey: List<Any>? = null
+    private var version = 0
+    private val tint = app.gumpaper.ink.TintBlend(0xFFFBF7EC.toInt())
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(0xFFE9E2D3.toInt())
+        if (width == 0 || height == 0) return
+        val key = listOf(ox, oy, zoom, width, height, version)
+        var b = base
+        if (b == null || key != baseKey) {
+            if (b == null || b.width != width || b.height != height) { b?.recycle(); b = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888); base = b }
+            val c = Canvas(b!!)
+            c.drawColor(0xFFE9E2D3.toInt())
+            c.save()
+            c.translate(ox, oy); c.scale(k, k)
+            c.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
+            val all = ArrayList<Pair<InkPortion, BrushStyle>>(ink.size + 1)
+            all += preInk; all += ink
+            renderer.draw(c, MmRect(0.0, 0.0, widthMm, sheetH), k.toDouble(), TileContent(art, all))
+            c.restore()
+            baseKey = key
+        }
+        canvas.drawBitmap(b, 0f, 0f, null)
+        val lp = livePortion ?: return
+        val st = styleNow()
         canvas.save()
         canvas.translate(ox, oy); canvas.scale(k, k)
         canvas.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
-        val all = ArrayList<Pair<InkPortion, BrushStyle>>(ink.size + 2)
-        all += preInk; all += ink
-        livePortion?.let { all += it to styleNow() }
-        renderer.draw(canvas, MmRect(0.0, 0.0, widthMm, sheetH), k.toDouble(), TileContent(art, all))
+        val region = lp.bounds
+        val content = TileContent(null, listOf(lp to st))
+        if (st.isTint) tint.draw(canvas) { renderer.draw(canvas, region, k.toDouble(), content) }
+        else renderer.draw(canvas, region, k.toDouble(), content)
         canvas.restore()
     }
 
@@ -118,7 +145,7 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
             MotionEvent.ACTION_UP -> live?.let { l ->
                 l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
                 rebuildLive()
-                livePortion?.let { ink += it to styleNow() }
+                livePortion?.let { ink += it to styleNow(); version++ }
                 livePortion = null; live = null; invalidate()
             }
             MotionEvent.ACTION_CANCEL -> cancelLive()
