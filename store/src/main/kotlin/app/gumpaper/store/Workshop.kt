@@ -364,4 +364,26 @@ object OrderKeys {
         val i = DIGITS.indexOf(last)
         return if (i < DIGITS.length - 1) key.dropLast(1) + DIGITS[i + 1] else key + "m"
     }
+
+    /** A key that sorts after [a] and before [b] (either may be null: no neighbour that side). */
+    fun between(a: String?, b: String?): String {
+        if (b == null) return after(a ?: "")
+        val lo = a ?: ""
+        require(lo < b) { "keys out of order: '$lo' !< '$b'" }
+        val out = StringBuilder()
+        var i = 0
+        while (true) {
+            val x = if (i < lo.length) DIGITS.indexOf(lo[i]) else 0
+            val y = if (i < b.length) DIGITS.indexOf(b[i]) else DIGITS.length
+            if (y - x > 1) { out.append(DIGITS[(x + y) / 2]); return out.toString() }
+            // No room at this digit: keep the lower one and look one digit further.
+            out.append(DIGITS[x])
+            i++
+            if (y > x) {
+                // Past this digit anything above lo's remainder sorts below b.
+                val rest = lo.drop(i)
+                return out.toString() + after(rest).let { if (rest.isEmpty()) "m" else it }
+            }
+        }
+    }
 }

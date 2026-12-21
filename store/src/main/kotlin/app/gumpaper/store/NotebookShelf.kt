@@ -1,0 +1,158 @@
+package app.gumpaper.store
+
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.NotebookBindingJson
+
+/**
+ * Extra notebooks (spec Section 7, WU-21): creating drafts, binding, and the page edits of the
+ * page overview. A paged notebook is a book of [SurfaceKind.PAGE] surfaces in order; a
+ * continuous one is a single page surface whose size is null where it is infinite. The notebook
+ * is its own undo workspace (SAFE-02).
+ */
+object NotebookShelf {
+    /** Bound, untrashed notebooks of [bag], oldest first. */
+    fun notebooks(store: Store, bag: Id): List<Book> = store.books(bag).filter { b ->
+        b.kind == BookKind.NOTEBOOK && b.trashedAt == null && store.binding(b.id)?.second != null
+    }
+
+    /** Unbound, untrashed notebook drafts of [bag] (CREATE-03), oldest first. */
+    fun drafts(store: Store, bag: Id): List<Book> = store.books(bag).filter { b ->
+        b.kind == BookKind.NOTEBOOK && b.trashedAt == null && store.binding(b.id)?.let { it.second == null } == true
+    }
+
+    /** A new notebook draft with [binding], saved as it is set up (CREATE-02, CREATE-03). */
+    fun newDraft(store: Store, bag: Id, binding: NotebookBinding, now: Long, newId: () -> Id): Book {
+        val book = Book(newId(), bag, BookKind.NOTEBOOK, null, now)
+        store.db.transaction { store.insertBook(book); store.putBinding(book.id, NotebookBindingJson.encode(binding), null) }
+        return book
+    }
+
+    /** CREATE-06: a new draft with [from]'s settings and none of its content. */
+    fun draftLike(store: Store, from: Book, now: Long, newId: () -> Id): Book =
+        newDraft(store, from.bag, binding(store, from.id) ?: NotebookBinding(), now, newId)
+
+    /** Saves a draft's options; refuses once bound (CREATE-05). */
+    fun saveDraft(store: Store, book: Id, binding: NotebookBinding) {
+        val cur = store.binding(book) ?: error("no such draft")
+        require(cur.second == null) { "a bound notebook's paper and structure are frozen" }
+        store.putBinding(book, NotebookBindingJson.encode(binding), null)
+    }
+
+    /**
+     * Bind (CREATE-05, NOTE-04): freezes size, structure and ruling. A paged notebook starts with
+     * its first page (the blank page after it is [pages]' waiting page); a continuous one gets its
+     * single canvas.
+     */
+    fun bind(store: Store, book: Id, now: Long, newId: () -> Id): Surface {
+        val (json, boundAt) = store.binding(book) ?: error("no such draft")
+        require(boundAt == null) { "already bound" }
+        val b = NotebookBindingJson.decode(json)
+        val first = Surface(newId(), book, SurfaceKind.PAGE, orderKey = OrderKeys.after(""), size = b.surfaceSize, createdAt = now, modifiedAt = now)
+        store.db.transaction {
+            store.insertSurface(first)
+            store.putBinding(book, json, now)
+        }
+        return first
+    }
+
+    /** Covers stay decoratable after binding (CREATE-07): only cover colour and material change. */
+    fun restyleCover(store: Store, book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {
+        val cur = store.binding(book) ?: error("no such book")
+        val b = NotebookBindingJson.decode(cur.first)
+        store.putBinding(book, NotebookBindingJson.encode(b.copy(coverArgb = coverArgb ?: b.coverArgb, coverMaterial = coverMaterial ?: b.coverMaterial)), cur.second)
+    }
+
+    fun binding(store: Store, book: Id): NotebookBinding? = store.binding(book)?.first?.let(NotebookBindingJson::decode)
+
+    // ---- Pages (NOTE-05) ----
+
+    /**
+     * The pages shown for a paged notebook: every stored page in order, then one blank page that
+     * is not stored yet ([waiting]), so a blank page always waits after the last one. Writing on
+     * the waiting page stores it in the same undo step as the stroke ([materialize]).
+     */
+    class Pages(val stored: List<Surface>, val waiting: Surface?) {
+        val all: List<Surface> get() = if (waiting == null) stored else stored + waiting
+    }
+
+    /**
+     * [doc]'s pages of [book], with [waiting] reused while it is still the page after the last
+     * (its id must stay the same while it is on screen, since its tiles and wet ink name it).
+     */
+    fun pages(doc: Document, book: Id, binding: NotebookBinding, waiting: Surface?, now: Long, newId: () -> Id): Pages {
+        val stored = doc.surfaces(book, SurfaceKind.PAGE)
+        if (!binding.paged) return Pages(stored, null)
+        val lastKey = stored.lastOrNull()?.orderKey ?: ""
+        val w = waiting?.takeIf { it.orderKey > lastKey && stored.none { s -> s.id == it.id } }
+            ?: Surface(newId(), book, SurfaceKind.PAGE, orderKey = OrderKeys.after(lastKey), size = binding.surfaceSize, createdAt = now, modifiedAt = now)
+        return Pages(stored, w)
+    }
+
+    /** Ops that store the waiting page [page] before a stroke on it, or nothing when it is stored. */
+    fun materialize(pages: Pages, page: Id): List<Op> =
+        pages.waiting?.takeIf { it.id == page }?.let { listOf(Op.AddSurface(it)) } ?: emptyList()
+
+    /** NOTE-05 reorder: moves [page] to sit before [before] (null: to the end). */
+    fun move(doc: Document, workspace: Id, stored: List<Surface>, page: Id, before: Id?): Edit? {
+        val cur = stored.firstOrNull { it.id == page } ?: return null
+        val rest = stored.filter { it.id != page }
+        val at = if (before == null) rest.size else rest.indexOfFirst { it.id == before }.takeIf { it >= 0 } ?: return null
+        val key = OrderKeys.between(rest.getOrNull(at - 1)?.orderKey, rest.getOrNull(at)?.orderKey)
+        if (stored.indexOf(cur) == at) return null
+        return Edit(Id.new(), workspace, listOf(Op.SetSurfaceOrder(page, cur.orderKey, key))).also(doc::perform)
+    }
+
+    /**
+     * NOTE-05 duplicate: a copy of [page] right after it, with its ink copied as new marks of
+     * the same brush styles (a copy is new writing, so erasing one never touches the other).
+     */
+    fun duplicate(doc: Document, workspace: Id, stored: List<Surface>, page: Id, now: Long, newId: () -> Id): Edit? {
+        val i = stored.indexOfFirst { it.id == page }.takeIf { it >= 0 } ?: return null
+        val src = stored[i]
+        val copy = src.copy(id = newId(), orderKey = OrderKeys.between(src.orderKey, stored.getOrNull(i + 1)?.orderKey), createdAt = now, modifiedAt = now)
+        val action = newId()
+        val ops = ArrayList<Op>()
+        ops += Op.AddSurface(copy)
+        val byMark = doc.inkIn(src.id, EVERYWHERE, withPreview = false).groupBy { it.portion.mark }
+        for ((_, ink) in byMark) {
+            val mark = Mark(newId(), action, ink.first().style)
+            ops += Op.AddMark(mark, ink.map { InkPortion(newId(), mark.id, copy.id, it.portion.origin, it.portion.bounds, it.portion.points) })
+        }
+        return Edit(action, workspace, ops).also(doc::perform)
+    }
+
+    /** Whether [page] holds any ink: deleting it then asks first (NOTE-05). */
+    fun hasInk(doc: Document, page: Id): Boolean = doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty()
+
+    /**
+     * NOTE-05 delete: the page's ink goes first, then the page, as one undoable step. Marks that
+     * also reach other pages keep their ink there. The last stored page can be deleted too; the
+     * waiting blank page then stands alone.
+     */
+    fun delete(doc: Document, workspace: Id, stored: List<Surface>, page: Id): Edit? {
+        val s = stored.firstOrNull { it.id == page } ?: return null
+        val ink = doc.inkIn(page, EVERYWHERE, withPreview = false).map { it.portion }
+        val ops = ArrayList<Op>()
+        if (ink.isNotEmpty()) ops += Op.ReplacePortions(ink, emptyList())
+        ops += Op.RemoveSurface(s)
+        return Edit(Id.new(), workspace, ops).also(doc::perform)
+    }
+
+    /** A region larger than any page or canvas, for reading all of a surface's ink. */
+    val EVERYWHERE = MmRect(-1e9, -1e9, 1e9, 1e9)
+
+    /** Meta key of a notebook's remembered place (NAV-02). */
+    fun placeKey(book: Id) = "notebook.place.$book"
+}
+

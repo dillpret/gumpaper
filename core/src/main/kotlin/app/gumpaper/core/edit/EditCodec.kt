@@ -53,7 +53,9 @@ object EditCodec {
     private const val REMOVE_CONTAINER = 20
     private const val SET_CONTAINER = 21
     private const val SET_LABEL = 22
-    // 23 to 25 are notebook pages (WU-21).
+    private const val ADD_SURFACE = 23
+    private const val REMOVE_SURFACE = 24
+    private const val SET_SURFACE_ORDER = 25
     private const val ADD_CLIPPING = 26
     private const val REMOVE_CLIPPING = 27
 
@@ -88,6 +90,9 @@ object EditCodec {
                 is Op.SetLabel -> { o.writeByte(SET_LABEL); o.id(op.bag); o.id(op.owner); o.blob(op.from); o.blob(op.to) }
                 is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
                 is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
+                is Op.AddSurface -> { o.writeByte(ADD_SURFACE); o.surface(op.surface) }
+                is Op.RemoveSurface -> { o.writeByte(REMOVE_SURFACE); o.surface(op.surface) }
+                is Op.SetSurfaceOrder -> { o.writeByte(SET_SURFACE_ORDER); o.id(op.surface); o.writeUTF(op.from); o.writeUTF(op.to) }
             }
         }
         return bytes.toByteArray()
@@ -125,6 +130,9 @@ object EditCodec {
                 SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
                 ADD_CLIPPING -> Op.AddClipping(i.clip())
                 REMOVE_CLIPPING -> Op.RemoveClipping(i.clip())
+                ADD_SURFACE -> Op.AddSurface(i.surface(outlines))
+                REMOVE_SURFACE -> Op.RemoveSurface(i.surface(outlines))
+                SET_SURFACE_ORDER -> Op.SetSurfaceOrder(i.id(), i.readUTF(), i.readUTF())
                 else -> error("unknown op tag $tag")
             }
         }

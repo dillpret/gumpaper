@@ -150,6 +150,27 @@ sealed interface Op {
         override fun inverse() = SetQuickSlots(bag, to, from)
         companion object { const val MAX_QUICK_SLOTS = 8 }
     }
+
+    // ---- Notebooks (WU-21). The notebook is its own workspace (SAFE-02). ----
+
+    /**
+     * A notebook page appears (NOTE-05): the next blank page once the last one is written on, or
+     * a duplicate. Removing a page that holds ink goes with a [ReplacePortions] taking its ink
+     * away first, in the same edit, so undo brings the page back before its ink.
+     */
+    class AddSurface(val surface: Surface) : Op {
+        init { require(surface.kind == SurfaceKind.PAGE) { "only notebook pages are added on their own" } }
+        override fun inverse() = RemoveSurface(surface)
+    }
+
+    class RemoveSurface(val surface: Surface) : Op {
+        override fun inverse() = AddSurface(surface)
+    }
+
+    /** A page moves in its notebook (NOTE-05 reorder): only its order key changes. */
+    class SetSurfaceOrder(val surface: Id, val from: String, val to: String) : Op {
+        override fun inverse() = SetSurfaceOrder(surface, to, from)
+    }
 }
 
 /**
@@ -171,6 +192,9 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.ReplacePortions -> { op.removed.forEach { add(it.surface) }; op.added.forEach { add(it.surface) } }
             is Op.AddClipping -> add(op.clip.parent)
             is Op.RemoveClipping -> add(op.clip.parent)
+            is Op.AddSurface -> add(op.surface.id)
+            is Op.RemoveSurface -> add(op.surface.id)
+            is Op.SetSurfaceOrder -> add(op.surface)
             else -> Unit
         }
     }
