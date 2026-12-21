@@ -83,8 +83,16 @@ class CanvasScrollTest {
 
                 // A hard fling further down.
                 on(s) { a -> a.study!!.notebook!!.view.fling(0f, -12_000f) }
-                Thread.sleep(250); quickShot("41-canvas-fling")
-                Thread.sleep(1500)
+                // Where bare paper shows during the fling: camera, bare frames so far, tiles waiting.
+                val trace = StringBuilder()
+                val flingStart = SystemClock.uptimeMillis()
+                while (SystemClock.uptimeMillis() - flingStart < 1750) {
+                    if (SystemClock.uptimeMillis() - flingStart in 250..270) quickShot("41-canvas-fling")
+                    trace.append(on(s) { a -> a.study!!.notebook!!.view.let { v -> "${SystemClock.uptimeMillis() - flingStart}:y=${v.oy.toInt()} bl=${v.stats.blankFrames - b1} busy=${v.tiles.busy}; " } })
+                    Thread.sleep(40)
+                }
+                Log.i("GumPaperTest", "PERF-06 fling trace: $trace")
+                Log.i("GumPaperTest", "PERF-06 tiles: " + on(s) { a -> a.study!!.notebook!!.view.tiles.timing.summary().replace('\n', ';') } + " cacheMax=${graph.budget.maxBytes / 1048576}MB")
                 val (f2, u2, b2) = counts()
                 Log.i("GumPaperTest", "PERF-06 fling: frames=${f2 - f1} blurry=${u2 - u1} blank=${b2 - b1}")
 
