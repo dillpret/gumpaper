@@ -122,7 +122,9 @@ class GrainRenderer {
         for (band in 0..1) {
             // The inner band replaces the outer one where they overlap, so it is never doubled.
             paint.xfermode = if (band == 1) src else null
-            paint.shader = Grain.rim(band, s.grain, fine)
+            // Graphite keeps a cleaner edge than wax (owner's macro photos, 2026-12-21): the
+            // same rims at a gentler setting, with the grain showing mostly inside.
+            paint.shader = Grain.rim(band, s.grain * 0.65f, fine)
             for (r in runs) {
                 paint.color = rgb or (alpha(r.bucket) shl 24)
                 paint.strokeWidth = width(r.bucket) * (if (band == 0) 1.12f else 1.0f)
@@ -226,7 +228,7 @@ object Grain {
     fun edgeSpeck(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(1000 + texture.ordinal * 10 + step) {
         val g = step / 5f
         when (texture) {
-            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.74f - 0.12f * g, 0.03f, 1f, TEXEL_MM * 1.1f, 1.3f, 5.1f)
+            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.68f - 0.12f * g, 0.03f, 1f, TEXEL_MM * 0.7f, 1.3f, 5.1f)
             app.gumpaper.core.model.InkTexture.SPLOTCHY -> mask(0.72f - 0.10f * g, 0.06f, 1f, TEXEL_MM * 4f, 7.7f, 2.3f)
             app.gumpaper.core.model.InkTexture.DRY -> mask(0.80f - 0.06f * g, 0.03f, 1f, TEXEL_MM * 0.8f, 4.4f, 6.6f)
         }
@@ -236,10 +238,15 @@ object Grain {
     fun edgeBite(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(2000 + texture.ordinal * 10 + step) {
         val g = step / 5f
         when (texture) {
-            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.66f - 0.20f * g, 0.04f, 1f, TEXEL_MM * 1.3f, 2.9f, 0.7f)
+            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.72f - 0.16f * g, 0.04f, 1f, TEXEL_MM * 0.9f, 2.9f, 0.7f)
             app.gumpaper.core.model.InkTexture.SPLOTCHY -> mask(0.64f - 0.16f * g, 0.08f, 1f, TEXEL_MM * 3.5f, 0.3f, 8.1f)
             app.gumpaper.core.model.InkTexture.DRY -> mask(0.62f - 0.22f * g, 0.03f, 1f, TEXEL_MM * 0.7f, 5.5f, 3.3f)
         }
+    }
+
+    /** Tiny pale flecks inside a paper-tooth stroke, where fibres stand proud of the ink (TOOL-09). */
+    fun flecks(step: Int): BitmapShader = cached(4000 + step) {
+        mask(0.80f - 0.06f * step / 5f, 0.03f, 0.55f * step / 5f, TEXEL_MM * 0.6f, 6.3f, 7.9f)
     }
 
     /** Soft blotches of thinner ink inside a splotchy stroke (TOOL-09), at most about 40% thinner. */
