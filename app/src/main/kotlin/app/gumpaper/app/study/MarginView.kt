@@ -153,23 +153,84 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     var paperArgb: Int
         get() = paper.color
         set(v) { if (paper.color != v) dropClips(); paper.color = v; live.paperArgb = v or 0xFF000000.toInt(); invalidate() }
-    private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
+    /** Draws section chrome on screen; export makes its own, since Paints are not shared across threads. */
+    private val chrome = SectionChrome(context)
 
-    /** Writing lines or dots across a section's writable area, every [RULING_PITCH_MM], fixed to the section. */
-    private fun drawRuling(canvas: Canvas, s: Section, left: Float, right: Float) {
-        if (ruling == "blank") return
-        faint.strokeWidth = (0.15 * pxPerMm).toFloat().coerceAtLeast(1f)
-        val r = (0.25 * pxPerMm).toFloat().coerceAtLeast(1.2f)
-        var y = s.originY + RULING_PITCH_MM
-        while (y < s.placed.bottom - 1.0) {
-            val sy = screenY(y)
-            if (ruling == "lines") canvas.drawLine(left + 3f, sy, right - 3f, sy, faint)
-            else { var x = left + (2.0 * pxPerMm).toFloat(); val step = (5.0 * pxPerMm).toFloat(); while (x < right - 3f) { canvas.drawCircle(x, sy, r, dot); x += step } }
-            y += RULING_PITCH_MM
+    /**
+     * Everything of a section except its writing (MARGIN-06, MARGIN-07): the focus tint, the ruled
+     * line across its top, the clipping fragments (drawn by [clip] into the rectangle each takes,
+     * shadow padding included) with their reference lines and skip marks, the writing area's
+     * ruling and the vertical rule. Drawn in canvas pixels at [k] per millimetre with margin point
+     * ([left], [top]) at the canvas origin: by the screen, and by export at print density
+     * (EXPORT-01), so a shared note looks as it does in the margin.
+     */
+    class SectionChrome(context: Context) {
+        private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
+        private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
+        private val tint = Paint()
+        private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = app.gumpaper.app.Ui.font(context) }
+        private val dst = RectF()
+
+        fun draw(
+            canvas: Canvas, s: Section, k: Float, left: Double, top: Double, widthPx: Float, focused: Boolean,
+            ruling: String, reference: (Clipping.Fragment) -> String?, clip: (Int, Clipping.Fragment, RectF) -> Unit,
+            /** Screen pixels per detail pixel: 1 on screen; export passes its density over a tablet's. */
+            px: Float = 1f,
+        ) {
+            fun y(v: Double) = ((v - top) * k).toFloat()
+            fun x(v: Double) = ((v - left) * k).toFloat()
+            val sTop = y(s.placed.top); val sBottom = y(s.placed.bottom)
+            if (focused) {
+                tint.color = (s.note.argb and 0x00FFFFFF) or 0x1A000000
+                canvas.drawRect(0f, sTop, widthPx, sBottom, tint)
+            }
+            // Ruled line across the section's top (MARGIN-06).
+            rule.strokeWidth = 2f * px
+            rule.color = if (focused) (s.note.argb and 0x00FFFFFF) or 0xCC000000.toInt() else 0x553B5B8C
+            canvas.drawLine(0f, sTop, widthPx, sTop, rule)
+            // The clipping fragments, live views of the Bible (MARGIN-07).
+            val tops = s.fragmentTops()
+            s.fragments.forEachIndexed { i, f ->
+                val fy = y(tops[i]); val fx = x(s.clipLeft)
+                val pad = (ClipFade.PAD_MM * k).toFloat()
+                dst.set(fx - pad, fy - pad, fx + (f.width * k).toFloat() + pad, fy + (f.height * k).toFloat() + pad)
+                clip(i, f, dst)
+                dst.inset(pad, pad)
+                // The verse reference line beneath the clipping (MARGIN-07).
+                reference(f)?.let { ref ->
+                    refPaint.textSize = (2.3 * k).toFloat()
+                    canvas.drawText(ref, fx + (0.6 * k).toFloat(), dst.bottom + (2.6 * k).toFloat(), refPaint)
+                }
+                if (i < s.fragments.lastIndex) {
+                    val cy = dst.bottom + ((REF_MM + FRAGMENT_GAP_MM / 2) * k).toFloat()
+                    for (d in -1..1) canvas.drawCircle(dst.centerX() + d * 8f * px, cy, 2.5f * px, skip)
+                }
+            }
+            // The writing area's ruling: across the full width under a clipping that sits above,
+            // or beside the clipping behind a ruled vertical line down to the section's bottom.
+            rule.color = 0x553B5B8C
+            val rx = x(s.originX)
+            drawRuling(canvas, s, k, ruling, if (s.stacked) 0f else rx, widthPx, px, ::y)
+            if (!s.stacked) canvas.drawLine(rx, y(s.clipTop), rx, sBottom, rule)
+        }
+
+        /** Writing lines or dots across a section's writable area, every [RULING_PITCH_MM], fixed to the section. */
+        private fun drawRuling(canvas: Canvas, s: Section, k: Float, ruling: String, left: Float, right: Float, px: Float, y: (Double) -> Float) {
+            if (ruling == "blank") return
+            faint.strokeWidth = (0.15 * k).toFloat().coerceAtLeast(px)
+            val r = (0.25 * k).toFloat().coerceAtLeast(1.2f * px)
+            val inset = 3f * px
+            var v = s.originY + RULING_PITCH_MM
+            while (v < s.placed.bottom - 1.0) {
+                val sy = y(v)
+                if (ruling == "lines") canvas.drawLine(left + inset, sy, right - inset, sy, faint)
+                else { var x = left + (2.0 * k).toFloat(); val step = (5.0 * k).toFloat(); while (x < right - inset) { canvas.drawCircle(x, sy, r, dot); x += step } }
+                v += RULING_PITCH_MM
+            }
         }
     }
-    private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
 
     private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = app.gumpaper.app.Ui.font(context); textAlign = Paint.Align.CENTER }
 
@@ -188,7 +249,6 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         line("Your notes gather here", cy, 18 * resources.displayMetrics.scaledDensity)
         line("Tap the note button, then write on or beside a verse", cy + 30 * resources.displayMetrics.density, 14 * resources.displayMetrics.scaledDensity)
     }
-    private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = app.gumpaper.app.Ui.font(context) }
 
     /** The Bible's paper colour, which unmarked words in clippings fade into. */
     var bibleArgb: Int = 0xFFFBF6EA.toInt()
@@ -199,10 +259,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     /** The marks of a note on the scroll, so its clipping can tell marked words from the rest (GATE-09). */
     var noteMarks: (Id) -> Set<Id> = { emptySet() }
-    private val tint = Paint()
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
-    private val dst = RectF()
 
     /**
      * Rendered clippings keyed by note and fragment. A clipping whose zoom or content is out of
@@ -305,6 +362,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     }
 
     fun screenY(yMm: Double): Float = ((yMm - scrollY) * pxPerMm).toFloat()
+    private fun isDark(c: Int) = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
+
     fun screenX(xMm: Double): Float = ((xMm - ox) * pxPerMm).toFloat()
 
     // ---- Drawing ----
@@ -326,40 +385,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             if (s.placed.bottom + off < scrollY || s.placed.top + off > viewBottom) continue
             canvas.save()
             canvas.translate(0f, (off * pxPerMm).toFloat())
-            val top = screenY(s.placed.top); val bottom = screenY(s.placed.bottom)
-            if (s.note.id == focused) {
-                tint.color = (s.note.argb and 0x00FFFFFF) or 0x1A000000
-                canvas.drawRect(0f, top, width.toFloat(), bottom, tint)
-            }
-            // Ruled line across the section's top (MARGIN-06).
-            rule.color = if (s.note.id == focused) (s.note.argb and 0x00FFFFFF) or 0xCC000000.toInt() else 0x553B5B8C
-            canvas.drawLine(0f, top, width.toFloat(), top, rule)
-            // The clipping fragments, live views of the Bible (MARGIN-07).
-            val tops = s.fragmentTops()
-            s.fragments.forEachIndexed { i, f ->
-                val y = screenY(tops[i]); val x = screenX(s.clipLeft)
-                val pad = (ClipFade.PAD_MM * pxPerMm).toFloat()
-                dst.set(x - pad, y - pad, x + (f.width * pxPerMm).toFloat() + pad, y + (f.height * pxPerMm).toFloat() + pad)
-                val bmp = if (art != null) clip(s, i, f, art) else null
-                if (bmp != null) canvas.drawBitmap(bmp, null, dst, bmpPaint)
-                dst.inset(pad, pad)
-                // The verse reference line beneath the clipping (MARGIN-07).
-                val ref = page.layout?.let { l -> Clipping.reference(l, f, bookName) }
-                if (ref != null) {
-                    refPaint.textSize = (2.3 * pxPerMm).toFloat()
-                    canvas.drawText(ref, x + (0.6 * pxPerMm).toFloat(), dst.bottom + (2.6 * pxPerMm).toFloat(), refPaint)
-                }
-                if (i < s.fragments.lastIndex) {
-                    val cy = dst.bottom + ((REF_MM + FRAGMENT_GAP_MM / 2) * pxPerMm).toFloat()
-                    for (d in -1..1) canvas.drawCircle(dst.centerX() + d * 8f, cy, 2.5f, skip)
-                }
-            }
-            // The writing area's ruling: across the full width under a clipping that sits above,
-            // or beside the clipping behind a ruled vertical line down to the section's bottom.
-            rule.color = 0x553B5B8C
+            val bottom = screenY(s.placed.bottom)
+            chrome.draw(canvas, s, pxPerMm, ox, scrollY, width.toFloat(), s.note.id == focused, ruling,
+                reference = { f -> page.layout?.let { l -> Clipping.reference(l, f, bookName) } },
+                clip = { i, f, r -> (if (art != null) clip(s, i, f, art) else null)?.let { canvas.drawBitmap(it, null, r, bmpPaint) } })
             val rx = screenX(s.originX); val ry = screenY(s.originY)
-            drawRuling(canvas, s, if (s.stacked) 0f else rx, width.toFloat())
-            if (!s.stacked) canvas.drawLine(rx, screenY(s.clipTop), rx, bottom, rule)
             // The section's writing, clipped to its writable area (MARGIN-06): the section's own
             // tiles, drawn by the same painter and live-ink layer as the Bible page, so loading,
             // stand-ins, fresh ink and the stroke under the pen behave the same in both.
@@ -425,30 +455,76 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val pad = ClipFade.PAD_MM
         val k = minOf(pxPerMm, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
         val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
+        val layout = page.layout ?: return null
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        ClipFade.drawShadow(c, f, k, paper.color)
-        c.save()
-        c.clipPath(ClipFade.scrapPath(f, k))
-        c.translate((pad * k).toFloat(), (pad * k).toFloat())
-        c.scale(k, k)
-        c.translate(-f.minX.toFloat(), -f.top.toFloat())
         val region = MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
-        val ink = page.inkFor(scroll, region)
-        // Paper and tints, then the print in a layer of its own where it fades, then ink on top:
-        // ink is never faded (owner 2026-12-19).
-        val (tints, inks) = ink.partition { it.second.isTint }
-        renderer.draw(c, region, k.toDouble(), TileContent(ClipFade.PaperOnly(art), tints))
-        c.saveLayer(null, null)
-        art.drawPrinted(c, region, k.toDouble())
-        page.layout?.let { layout -> ClipFade.apply(c, layout, f, ink, noteMarks(s.note.id)) }
-        c.restore()
-        if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), TileContent(null, inks))
-        c.restore()
-        ClipFade.drawEdge(c, f, k, bibleArgb)
+        ClipFade.drawScrap(Canvas(bmp), k, f, renderer, art, layout, page.inkFor(scroll, region), noteMarks(s.note.id), paper.color, bibleArgb)
         have?.bmp?.recycle()
         clips[key] = Clip(bmp, pxPerMm)
         return bmp
+    }
+
+    // ---- Export (EXPORT-01) ----
+
+    /**
+     * Note [s] as one export sheet: its section as the margin shows it (ruled line, clipping
+     * scraps with references, ruling, writing), as wide as the margin is now or as far right as
+     * the writing reaches. Gathered on the UI thread; [Sheet.draw] runs on the export thread
+     * with its own paints and the export's renderer.
+     */
+    fun exportSheet(s: Section): app.gumpaper.app.export.Sheet? =
+        exportSection(s)?.let { e -> app.gumpaper.app.export.Sheet(e.widthMm, e.heightMm, "note") { c, r, k -> e.draw(c, r, k) } }
+
+    /** A section ready to draw off the UI thread at its top-left: [widthMm] by [heightMm]. */
+    class SectionExport(val widthMm: Double, val heightMm: Double, val draw: (Canvas, TileRenderer, Double) -> Unit)
+
+    /** The margin's width on screen in millimetres (a note or the notes beside a Bible page are this wide). */
+    val shownWidthMm: Double get() = if (pxPerMm > 0f && width > 0) width / pxPerMm.toDouble() else 90.0
+
+    /**
+     * Gathers section [s] for drawing on another thread: at least [minWidthMm] wide (default: the
+     * margin as shown) or as far right as its writing reaches.
+     */
+    fun exportSection(s: Section, minWidthMm: Double = shownWidthMm): SectionExport? {
+        val scroll = page.surface ?: return null
+        val art = page.artFor(scroll) ?: return null
+        val layout = page.layout ?: return null
+        val book = bookName; val marks = noteMarks(s.note.id); val paperArgb = paper.color; val bible = bibleArgb; val rule = ruling
+        val sid = s.note.section
+        val everywhere = MmRect(0.0, 0.0, 1e7, 1e7)
+        val writing = page.inkFor(sid, everywhere)
+        val inkRight = writing.fold(MmRect.EMPTY) { a, i -> a.union(i.first.bounds) }.let { if (it.isEmpty) 0.0 else it.maxX }
+        val widthMm = maxOf(minWidthMm, s.originX + inkRight + 4.0, s.clipLeft + s.clipWidth + 4.0)
+        val heightMm = s.placed.bottom - s.placed.top
+        val chrome = SectionChrome(context)
+        val clipArt = clipPainter?.art; val laid = s.clips
+        return SectionExport(widthMm, heightMm) { c, renderer, k ->
+            val kf = k.toFloat()
+            c.save()
+            c.clipRect(0f, 0f, (widthMm * k).toFloat(), (heightMm * k).toFloat())
+            c.drawColor(paperArgb)
+            chrome.draw(c, s, kf, 0.0, s.placed.top, (widthMm * k).toFloat(), focused = false, ruling = rule,
+                reference = { f -> Clipping.reference(layout, f, book) },
+                clip = { _, f, r ->
+                    val pad = ClipFade.PAD_MM
+                    val region = MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
+                    c.save(); c.translate(r.left, r.top)
+                    ClipFade.drawScrap(c, kf, f, renderer, art, layout, page.inkFor(scroll, region), marks, paperArgb, bible)
+                    c.restore()
+                },
+                px = (kf / EXPORT_DETAIL_PX_PER_MM).coerceAtLeast(1f))
+            // The writing, clipped to the writable area like the screen's section tiles.
+            val depth = s.placed.bottom - s.originY
+            val wx = s.originX; val wy = s.originY - s.placed.top
+            c.translate((wx * k).toFloat(), (wy * k).toFloat())
+            app.gumpaper.ink.PageDrawing.draw(c, renderer, MmRect(0.0, 0.0, widthMm - wx, depth), k, app.gumpaper.ink.TileContent(null, writing))
+            // Scripture clippings laid in the section (XREF-05), above its ink, like the screen.
+            if (clipArt != null && laid.isNotEmpty()) {
+                c.clipRect(0f, 0f, ((widthMm - wx) * k).toFloat(), (depth * k).toFloat())
+                for (cl in laid) clipArt.drawPlaced(c, cl, (cl.xMm * k).toFloat(), (cl.yMm * k).toFloat(), kf, paperArgb)
+            }
+            c.restore()
+        }
     }
 
     // ---- Writing in sections (MARGIN-06, MARGIN-09, MARGIN-10) ----
@@ -538,6 +614,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val TAP_SLOP = 18f
         const val RULE_GRAB_PX = 36f
         const val CLIP_RENDERS_PER_FRAME = 2
+        /** About a tablet's density at 1:1: export scales pixel-sized details (rule widths, dots) from it. */
+        const val EXPORT_DETAIL_PX_PER_MM = 10f
         /** XREF-01: about half a second, as on the Bible. */
         const val HOLD_MS = 500L
     }

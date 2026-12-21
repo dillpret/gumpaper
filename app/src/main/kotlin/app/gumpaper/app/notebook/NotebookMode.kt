@@ -18,7 +18,7 @@ import app.gumpaper.text.layout.NotebookBinding
  * full-screen view (NOTE-02) and input, the waiting blank page (NOTE-05), and its remembered
  * place (NAV-02). The study screen keeps the satchel, bag and controls and hands them to it.
  */
-class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView, clipArt: app.gumpaper.app.study.ClipArt) {
+class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView, val clipArt: app.gumpaper.app.study.ClipArt) {
     val binding: NotebookBinding = NotebookShelf.binding(graph.reader, book.id) ?: NotebookBinding()
     val history = Edits.loadHistory(graph.reader, book.id, HISTORY_DEPTH)
     val doc = Document(graph.reader, graph.saves, history)

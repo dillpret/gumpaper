@@ -67,13 +67,28 @@ class ClipArt(private val graph: AppGraph) {
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
         renderer: app.gumpaper.ink.TileRenderer? = null,
     ): Bitmap {
-        val look = look(book).binding
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = ClipFade.PAD_MM
         val k = minOf(k0, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
         val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
+        drawScrap(Canvas(bmp), layout, book, k, behindArgb, ink, renderer)
+        return bmp
+    }
+
+    /**
+     * The clipping's scrap on [c] in canvas pixels at [k] per millimetre, its padded top-left
+     * ([ClipFade.PAD_MM] of shadow room) at the origin: the screen's bitmaps and export
+     * (EXPORT-01) draw it the same way.
+     */
+    fun drawScrap(
+        c: Canvas, layout: FrozenLayout, book: Id, k: Float, behindArgb: Int,
+        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
+        renderer: app.gumpaper.ink.TileRenderer? = null,
+    ) {
+        val look = look(book).binding
+        val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
+        val pad = ClipFade.PAD_MM
         ClipFade.drawShadow(c, f, k, behindArgb)
         c.save()
         c.clipPath(ClipFade.scrapPath(f, k))
@@ -95,7 +110,15 @@ class ClipArt(private val graph: AppGraph) {
         }
         c.restore()
         ClipFade.drawEdge(c, f, k, look.paperArgb)
-        return bmp
+    }
+
+    /** Draws placed clipping [clip] with its top-left at canvas pixel ([x], [y]) at [k] px/mm, typesetting it if needed. */
+    fun drawPlaced(c: Canvas, clip: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int) {
+        val l = layout(clip) ?: return
+        val pad = (ClipFade.PAD_MM * k).toFloat()
+        c.save(); c.translate(x - pad, y - pad)
+        drawScrap(c, l, clip.sourceBook, k, behindArgb)
+        c.restore()
     }
 
     /** Forgets a Bible's look (after a cover or colour change). */

@@ -431,6 +431,7 @@ class StudyView(
     var paperArgb: Int
         get() = live.paperArgb
         set(v) { live.paperArgb = v }
+    /** True on dark paper (night bindings): the hold ripple and the lit verse adapt. */
     private val paperDark: Boolean get() = app.gumpaper.text.layout.BibleBinding.dark(paperArgb)
 
     /** The stroke being written when the page draws it itself (tints, pencil), else null. */
@@ -468,9 +469,8 @@ class StudyView(
     fun stopRipple() = ripple.stop()
 
     /** The paper is dark (LiveInk keeps the paper colour since #58). */
-    private val paperIsDark: Boolean get() = app.gumpaper.text.layout.BibleBinding.dark(live.paperArgb)
 
-    private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperIsDark)) postInvalidateOnAnimation() }
+    private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperDark)) postInvalidateOnAnimation() }
 
     /** The lit verse's boxes in scroll mm (XREF-10), and how lit it is (0..1, animated by the slip). */
     var lit: List<app.gumpaper.text.layout.VerseHit.Box> = emptyList()
@@ -484,8 +484,8 @@ class StudyView(
         if (lit.isEmpty() || litLevel <= 0f) return
         val k = pxPerMm
         // Warm lamplight on the paper: multiplied on light paper, added on dark, so print stays crisp.
-        litPaint.color = if (paperIsDark) ((0x30 * litLevel).toInt() shl 24) or 0xFFE7B0 else ((0x55 * litLevel).toInt() shl 24) or 0xFFD36E
-        litPaint.blendMode = if (paperIsDark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
+        litPaint.color = if (paperDark) ((0x30 * litLevel).toInt() shl 24) or 0xFFE7B0 else ((0x55 * litLevel).toInt() shl 24) or 0xFFD36E
+        litPaint.blendMode = if (paperDark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
         litPaint.maskFilter = android.graphics.BlurMaskFilter((0.8f * k).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL)
         for (b in lit) {
             litRect.set(((b.left - 0.8 - ox) * k).toFloat(), ((b.top - oy) * k).toFloat(), ((b.right + 0.8 - ox) * k).toFloat(), ((b.bottom - oy) * k).toFloat())

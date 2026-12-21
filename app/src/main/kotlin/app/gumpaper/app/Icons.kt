@@ -31,6 +31,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         EDIT,
         // Make something new: a plus in a soft square.
         MAKE,
+        // Share or export (EXPORT-01): a soft tray with an arrow lifting out of it.
+        SHARE,
         // Cross references (XREF-01): a slip of paper pulled from a page by a curved arrow.
         XREF,
         // Take a placed object off the page (undoable): a lifting corner.
@@ -146,6 +148,14 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 r.set(4f, 4f, 20f, 20f); canvas.drawRoundRect(r, 4.5f, 4.5f, stroke)
                 stroke.strokeWidth = 2.2f
                 canvas.drawLine(12f, 8.5f, 12f, 15.5f, stroke); canvas.drawLine(8.5f, 12f, 15.5f, 12f, stroke)
+            }
+            Icon.SHARE -> {
+                stroke.strokeWidth = 1.9f
+                path.moveTo(5f, 12.5f); path.lineTo(5f, 18.5f); path.quadTo(5f, 20.5f, 7f, 20.5f); path.lineTo(17f, 20.5f); path.quadTo(19f, 20.5f, 19f, 18.5f); path.lineTo(19f, 12.5f)
+                canvas.drawPath(path, stroke)
+                stroke.strokeWidth = 2.2f
+                canvas.drawLine(12f, 4f, 12f, 15f, stroke)
+                path.reset(); path.moveTo(8f, 8f); path.lineTo(12f, 4f); path.lineTo(16f, 8f); canvas.drawPath(path, stroke)
             }
             Icon.XREF -> {
                 stroke.strokeWidth = 1.7f

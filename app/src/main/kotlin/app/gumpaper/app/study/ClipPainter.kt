@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
  * or a scroll never stalls a frame (as margin clippings do). A clipping is drawn turned and
  * scaled about its top-left (OBJECT-09), with tape across its top corners when taped (CLIP-05).
  */
-class ClipPainter(private val view: View, private val art: ClipArt, meshes: app.gumpaper.ink.Strokes.MeshCache) {
+class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper.ink.Strokes.MeshCache) {
     private class Cached(val bmp: Bitmap, val zoom: Float, val widthMm: Double, val epoch: Long, var stale: Boolean = false)
     private val bitmaps = HashMap<Id, Cached>()
     private val layouts = ConcurrentHashMap<Pair<Id, Double>, FrozenLayout>()
@@ -101,37 +101,6 @@ class ClipPainter(private val view: View, private val art: ClipArt, meshes: app.
         return blur!!
     }
 
-    private val tape = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val tapeEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val tapePath = android.graphics.Path()
-
-    /**
-     * Two short strips of matte tape across the top corners, each bridging the scrap's edge onto
-     * the paper (CLIP-05, OBJECT-10's cue): see-through, faintly yellowed, with torn ends.
-     */
-    private fun drawTape(canvas: Canvas, wPx: Float, k: Float) {
-        val len = TAPE_LEN_MM.toFloat() * k; val th = TAPE_W_MM.toFloat() * k
-        tape.color = 0x66EFE6C8
-        tapeEdge.color = 0x30A08A5A; tapeEdge.strokeWidth = (0.12f * k).coerceAtLeast(1f)
-        for ((cx, angle) in listOf(0f to -38f, wPx to 38f)) {
-            canvas.save()
-            canvas.translate(cx, 0f)
-            canvas.rotate(angle)
-            tapePath.reset()
-            // Torn ends: a few small zigzags across each short side.
-            val teeth = 5
-            tapePath.moveTo(-len / 2, -th / 2)
-            tapePath.lineTo(len / 2, -th / 2)
-            for (i in 1..teeth) tapePath.lineTo(len / 2 + (if (i % 2 == 1) 0.35f * k else 0f), -th / 2 + th * i / teeth)
-            tapePath.lineTo(-len / 2, th / 2)
-            for (i in 1..teeth) tapePath.lineTo(-len / 2 - (if (i % 2 == 1) 0.35f * k else 0f), th / 2 - th * i / teeth)
-            tapePath.close()
-            canvas.drawPath(tapePath, tape)
-            canvas.drawPath(tapePath, tapeEdge)
-            canvas.restore()
-        }
-    }
-
     /** Drops bitmaps of clippings no longer shown. */
     fun keepOnly(ids: Set<Id>) {
         val it = bitmaps.entries.iterator()
@@ -144,6 +113,38 @@ class ClipPainter(private val view: View, private val art: ClipArt, meshes: app.
         const val RENDERS_PER_FRAME = 2
         const val TAPE_LEN_MM = 13.0
         const val TAPE_W_MM = 4.6
+
+        /**
+         * Two short strips of matte tape across the top corners, each bridging the scrap's edge onto
+         * the paper (CLIP-05, OBJECT-10's cue): see-through, faintly yellowed, with torn ends. [wPx] is
+         * the scrap's width and [k] pixels per millimetre; the screen and export draw it the same way.
+         */
+        fun drawTape(canvas: Canvas, wPx: Float, k: Float) {
+            val tape = Paint(Paint.ANTI_ALIAS_FLAG)
+            val tapeEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+            val tapePath = android.graphics.Path()
+            val len = TAPE_LEN_MM.toFloat() * k; val th = TAPE_W_MM.toFloat() * k
+            tape.color = 0x66EFE6C8
+            tapeEdge.color = 0x30A08A5A; tapeEdge.strokeWidth = (0.12f * k).coerceAtLeast(1f)
+            for ((cx, angle) in listOf(0f to -38f, wPx to 38f)) {
+                canvas.save()
+                canvas.translate(cx, 0f)
+                canvas.rotate(angle)
+                tapePath.reset()
+                // Torn ends: a few small zigzags across each short side.
+                val teeth = 5
+                tapePath.moveTo(-len / 2, -th / 2)
+                tapePath.lineTo(len / 2, -th / 2)
+                for (i in 1..teeth) tapePath.lineTo(len / 2 + (if (i % 2 == 1) 0.35f * k else 0f), -th / 2 + th * i / teeth)
+                tapePath.lineTo(-len / 2, th / 2)
+                for (i in 1..teeth) tapePath.lineTo(-len / 2 - (if (i % 2 == 1) 0.35f * k else 0f), th / 2 - th * i / teeth)
+                tapePath.close()
+                canvas.drawPath(tapePath, tape)
+                canvas.drawPath(tapePath, tapeEdge)
+                canvas.restore()
+            }
+        }
+
         private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "clip-typeset").apply { isDaemon = true } }
     }
 }
