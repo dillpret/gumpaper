@@ -7,6 +7,7 @@ import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
@@ -124,16 +125,28 @@ object NotebookShelf {
         val action = newId()
         val ops = ArrayList<Op>()
         ops += Op.AddSurface(copy)
-        val byMark = doc.inkIn(src.id, EVERYWHERE, withPreview = false).groupBy { it.portion.mark }
+        // Its headings come too, each a new heading with its title copied (NOTE-05, NOTE-06).
+        val surfaceOf = HashMap<Id, Id>().apply { put(src.id, copy.id) }
+        for (h in headingsOn(doc, src)) {
+            val id = newId()
+            surfaceOf[h.id] = id
+            ops += Op.AddHeading(h.copy(surface = h.surface.copy(id = id, parent = copy.id, createdAt = now, modifiedAt = now)))
+        }
+        // One new mark per old one, so a stroke that ran onto a heading is still one stroke.
+        val byMark = surfaceOf.keys.flatMap { doc.inkIn(it, EVERYWHERE, withPreview = false) }.groupBy { it.portion.mark }
         for ((_, ink) in byMark) {
             val mark = Mark(newId(), action, ink.first().style)
-            ops += Op.AddMark(mark, ink.map { InkPortion(newId(), mark.id, copy.id, it.portion.origin, it.portion.bounds, it.portion.points) })
+            ops += Op.AddMark(mark, ink.map { InkPortion(newId(), mark.id, surfaceOf.getValue(it.portion.surface), it.portion.origin, it.portion.bounds, it.portion.points) })
         }
         return Edit(action, workspace, ops).also(doc::perform)
     }
 
+    /** The headings lying on [page]. */
+    fun headingsOn(doc: Document, page: Surface): List<Heading> = doc.headings(page.book).filter { it.page == page.id }
+
     /** Whether [page] holds any ink: deleting it then asks first (NOTE-05). */
-    fun hasInk(doc: Document, page: Id): Boolean = doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty()
+    fun hasInk(doc: Document, book: Id, page: Id): Boolean =
+        doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty() || doc.headings(book).any { it.page == page }
 
     /**
      * NOTE-05 delete: the page's ink goes first, then the page, as one undoable step. Marks that
@@ -142,12 +155,55 @@ object NotebookShelf {
      */
     fun delete(doc: Document, workspace: Id, stored: List<Surface>, page: Id): Edit? {
         val s = stored.firstOrNull { it.id == page } ?: return null
-        val ink = doc.inkIn(page, EVERYWHERE, withPreview = false).map { it.portion }
+        val heads = headingsOn(doc, s)
+        val ink = (listOf(page) + heads.map { it.id }).flatMap { doc.inkIn(it, EVERYWHERE, withPreview = false) }.map { it.portion }
         val ops = ArrayList<Op>()
         if (ink.isNotEmpty()) ops += Op.ReplacePortions(ink, emptyList())
+        heads.forEach { ops += Op.RemoveHeading(it) }
         ops += Op.RemoveSurface(s)
         return Edit(Id.new(), workspace, ops).also(doc::perform)
     }
+
+    // ---- Headings (NOTE-06 to NOTE-09) ----
+
+    /** Smallest heading area, so a tap never makes a sliver. */
+    const val MIN_HEADING_W_MM = 12.0
+    const val MIN_HEADING_H_MM = 6.0
+
+    /**
+     * A new heading area of [level] at [rect] on [page] (NOTE-07). Waiting-page [before] ops (a
+     * heading on the blank page stores it) go first in the same step.
+     */
+    fun addHeading(doc: Document, workspace: Id, page: Surface, level: Int, rect: MmRect, now: Long, before: List<Op> = emptyList(), newId: () -> Id = Id::new): Heading {
+        val w = maxOf(rect.width, MIN_HEADING_W_MM); val h = maxOf(rect.height, MIN_HEADING_H_MM)
+        val surface = Surface(newId(), page.book, SurfaceKind.HEADING, parent = page.id, orderKey = "", size = MmSize(w, h), createdAt = now, modifiedAt = now)
+        val heading = Heading(surface, level, rect.minX, rect.minY)
+        doc.perform(Edit(newId(), workspace, before + Op.AddHeading(heading)))
+        return heading
+    }
+
+    /** Moves, resizes or relevels [from] to [to] (NOTE-07); never smaller than its title ink. */
+    fun setHeading(doc: Document, workspace: Id, from: Heading, to: Heading, now: Long): Heading? {
+        val ink = inkBounds(doc, from.id)
+        val w = maxOf(to.widthMm, MIN_HEADING_W_MM, ink?.maxX ?: 0.0); val h = maxOf(to.heightMm, MIN_HEADING_H_MM, ink?.maxY ?: 0.0)
+        val next = to.placed(to.xMm, to.yMm, w, h).let { it.copy(surface = it.surface.copy(modifiedAt = now)) }
+        if (next.level == from.level && next.rect == from.rect) return null
+        doc.perform(Edit(Id.new(), workspace, listOf(Op.SetHeading(from, next))))
+        return next
+    }
+
+    /** Takes a heading away with its title (one undoable step). */
+    fun removeHeading(doc: Document, workspace: Id, heading: Heading): Edit {
+        val ink = doc.inkIn(heading.id, EVERYWHERE, withPreview = false).map { it.portion }
+        val ops = ArrayList<Op>()
+        if (ink.isNotEmpty()) ops += Op.ReplacePortions(ink, emptyList())
+        ops += Op.RemoveHeading(heading)
+        return Edit(Id.new(), workspace, ops).also(doc::perform)
+    }
+
+    /** Where a heading's title ink reaches, in its own millimetres, or null when it has none. */
+    fun inkBounds(doc: Document, heading: Id): MmRect? =
+        doc.inkIn(heading, EVERYWHERE, withPreview = false).map { it.portion.bounds }.reduceOrNull { a, b -> a.union(b) }
 
     /** A region larger than any page or canvas, for reading all of a surface's ink. */
     val EVERYWHERE = MmRect(-1e9, -1e9, 1e9, 1e9)

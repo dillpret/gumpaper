@@ -19,6 +19,7 @@ object Schema {
         Migration(6, "Pouches and pen rolls") { db -> V6.forEach { db.exec(it) } },
         Migration(7, "Surface outlines and picture files") { db -> V7.forEach { db.exec(it) } },
         Migration(8, "Drawn labels") { db -> V8.forEach { db.exec(it) } },
+        Migration(9, "Notebook headings") { db -> V9.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -158,5 +159,16 @@ object Schema {
         // (LabelInk format 1). One label per owner; no row means no label.
         """CREATE TABLE label(owner_id BLOB PRIMARY KEY, bag_id BLOB NOT NULL REFERENCES bag(id), ink BLOB NOT NULL)""",
         """CREATE INDEX label_bag ON label(bag_id)""",
+    )
+
+    private val V9 = listOf(
+        // NOTE-06, NOTE-07: a heading area is a surface (kind "heading", parent = its page, size =
+        // the area) plus this row: its level and where it lies on the page. Its title is the ink
+        // on its surface; nothing is typed or recognised (NOTE-09).
+        """CREATE TABLE heading(
+            surface_id BLOB PRIMARY KEY REFERENCES surface(id), book_id BLOB NOT NULL REFERENCES book(id), page_id BLOB NOT NULL,
+            level INTEGER NOT NULL, x_mm REAL NOT NULL, y_mm REAL NOT NULL, trashed_at INTEGER)""",
+        """CREATE INDEX heading_book ON heading(book_id)""",
+        """CREATE INDEX heading_page ON heading(page_id)""",
     )
 }

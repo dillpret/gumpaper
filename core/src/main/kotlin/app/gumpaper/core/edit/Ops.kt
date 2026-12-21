@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.InkPortion
@@ -157,6 +158,22 @@ sealed interface Op {
         override fun inverse() = AddSurface(surface)
     }
 
+    /** A heading area is drawn on a page with the heading tool (NOTE-07). */
+    class AddHeading(val heading: Heading) : Op {
+        override fun inverse() = RemoveHeading(heading)
+    }
+
+    /** A heading area goes; the same edit takes away its title ink first. */
+    class RemoveHeading(val heading: Heading) : Op {
+        override fun inverse() = AddHeading(heading)
+    }
+
+    /** A heading is moved, resized or given another level (NOTE-07); its ink moves with it. */
+    class SetHeading(val from: Heading, val to: Heading) : Op {
+        init { require(from.id == to.id && from.page == to.page) { "a heading stays on its page" } }
+        override fun inverse() = SetHeading(to, from)
+    }
+
     /** A page moves in its notebook (NOTE-05 reorder): only its order key changes. */
     class SetSurfaceOrder(val surface: Id, val from: String, val to: String) : Op {
         override fun inverse() = SetSurfaceOrder(surface, to, from)
@@ -183,6 +200,9 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddSurface -> add(op.surface.id)
             is Op.RemoveSurface -> add(op.surface.id)
             is Op.SetSurfaceOrder -> add(op.surface)
+            is Op.AddHeading -> { add(op.heading.id); add(op.heading.page) }
+            is Op.RemoveHeading -> { add(op.heading.id); add(op.heading.page) }
+            is Op.SetHeading -> { add(op.to.id); add(op.to.page) }
             else -> Unit
         }
     }
