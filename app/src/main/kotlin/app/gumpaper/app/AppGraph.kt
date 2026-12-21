@@ -1,5 +1,6 @@
 package app.gumpaper.app
 
+import app.gumpaper.core.nav.NavHistory
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Handler
@@ -69,14 +70,14 @@ class AppGraph(context: Context) {
     /** Saves a small setting behind, on the save thread. */
     fun saveMeta(key: String, value: String) { saveHandler.post { writer.setMeta(key, value) } }
 
-    private val navs = HashMap<Id, app.gumpaper.core.nav.NavHistory>()
+    private val navs = HashMap<Id, NavHistory>()
 
     /**
      * The bag's one shared history (NAV-04), kept in memory so a Bible switch reads the same
      * entries before the save thread has written them. [legacy] supplies older saved entries.
      */
-    fun nav(bag: Id, key: String, legacy: () -> String?): app.gumpaper.core.nav.NavHistory =
-        navs.getOrPut(bag) { app.gumpaper.core.nav.NavHistory.decode(reader.meta(key) ?: legacy()) }
+    fun nav(bag: Id, key: String, legacy: () -> String?): NavHistory =
+        navs.getOrPut(bag) { NavHistory.decode(reader.meta(key) ?: legacy()) }
 
     @Volatile private var workshopCache: Workshop? = null
 
