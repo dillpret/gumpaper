@@ -129,7 +129,8 @@ object Ui {
         setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(icon, dp(ctx, 24f).toInt()), null, null, null)
         compoundDrawablePadding = dp(ctx, 8f).toInt()
         // A short name never breaks over two lines inside its button.
-        maxLines = 1; isSingleLine = true
+        // (Not isSingleLine: that resets minHeight below the 48 dp touch size, ACC-01.)
+        maxLines = 1; setHorizontallyScrolling(true)
     }
 
     fun selected(v: TextView, on: Boolean) {
