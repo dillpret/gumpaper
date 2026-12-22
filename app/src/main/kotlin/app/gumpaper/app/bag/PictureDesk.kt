@@ -14,6 +14,8 @@ interface PictureDesk {
     val storage: app.gumpaper.app.pictures.BagStorage
     /** Asks for a picture from the tablet and keeps it in the bag; not called back when none is chosen. */
     fun pick(got: (Picture) -> Unit)
+    /** Brings in the picture that was copied in another app (BAG-14), or null when none is. */
+    fun copied(): (((Picture) -> Unit) -> Unit)? = null
     /** Keeps a drawn picture in the bag. */
     fun keep(drawn: Bitmap, got: (Picture) -> Unit)
     /** The edge of the solid part of [picture], as rings in shares of its width and height; empty when it has no clear part. */

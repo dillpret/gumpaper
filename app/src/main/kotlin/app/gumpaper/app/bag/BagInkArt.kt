@@ -42,6 +42,12 @@ class BagInkArt(private val meshes: Strokes.MeshCache, private val styleOf: (Id)
         live?.let { portions.remove(it.first)?.let { p -> meshes.drop(p.id) } }
     }
 
+    /** [ink] as a page's renderer draws it, for things that carry ink of their own (DecorArt). */
+    fun portions(ink: LabelInk): List<Pair<InkPortion, BrushStyle>> = ink.strokes.mapNotNull { s -> s.style?.let(styleOf)?.let { style ->
+        // A line on a thing that was made smaller or larger is as wide as it says, not as its tool draws.
+        portion(s) to if (style.sizeMm == s.widthMm) style else style.copy(sizeMm = s.widthMm)
+    } }
+
     private fun portion(s: LabelInk.Stroke): InkPortion = portions.getOrPut(s) {
         val n = s.points
         val x0 = s.xy[0]; val y0 = s.xy[1]

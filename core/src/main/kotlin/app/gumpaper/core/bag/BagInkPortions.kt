@@ -2,7 +2,6 @@ package app.gumpaper.core.bag
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
-import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.ink.PortionSource
@@ -44,13 +43,16 @@ class BagInkPortions(val owner: Id, val ink: LabelInk) {
         return LabelInk(kept + pieces, LabelInk.Space.OBJECT)
     }
 
-    private fun toStroke(p: InkPortion, like: LabelInk.Stroke): LabelInk.Stroke? {
-        val pts = StrokeCodec.decode(p.points)
-        if (pts.size < 1) return null
-        val ox = p.origin.x.toFloat(); val oy = p.origin.y.toFloat()
-        val xy = FloatArray(pts.size * 2) { i -> if (i % 2 == 0) pts.xs[i / 2] + ox else pts.ys[i / 2] + oy }
-        return LabelInk.Stroke(like.argb, like.widthMm, xy, like.style, if (like.pressure != null) pts.pressure else null, if (like.timeMs != null) pts.timeMs else null, like.keepsake)
-    }
+    companion object {
+        private const val SALT = 0x6261_6749_6E6BL
 
-    private companion object { const val SALT = 0x6261_6749_6E6BL }
+        /** Portion [p] as a bag stroke drawn like [like]; null when it has no points. */
+        fun toStroke(p: InkPortion, like: LabelInk.Stroke): LabelInk.Stroke? {
+            val pts = StrokeCodec.decode(p.points)
+            if (pts.size < 1) return null
+            val ox = p.origin.x.toFloat(); val oy = p.origin.y.toFloat()
+            val xy = FloatArray(pts.size * 2) { i -> if (i % 2 == 0) pts.xs[i / 2] + ox else pts.ys[i / 2] + oy }
+            return LabelInk.Stroke(like.argb, like.widthMm, xy, like.style, if (like.pressure != null) pts.pressure else null, if (like.timeMs != null) pts.timeMs else null, like.keepsake)
+        }
+    }
 }

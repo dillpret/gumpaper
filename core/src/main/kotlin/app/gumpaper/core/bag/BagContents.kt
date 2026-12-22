@@ -64,8 +64,8 @@ class BagContents(
     /** The drawn label on a divider, a tool or the bag's own flap (TOOL-05, BAG-02, BAG-17), as LabelInk bytes. */
     fun labelBytes(owner: Id): ByteArray? = labelMap[owner]
     fun label(owner: Id): LabelInk = LabelInk.decode(labelMap[owner])
-    /** The lettering on [wearer], as the text module's BagLetters bytes, or null (LETTER-01). */
-    fun lettersOn(wearer: Id): ByteArray? = labelMap[BagInk.lettersOf(wearer)]
+    /** What is laid on [wearer], as the text module's Decor bytes, or null (BAG-17, LETTER-01). */
+    fun decorOn(wearer: Id): ByteArray? = labelMap[BagInk.decorOf(wearer)]
     /** Whether [book] stands spine out on the book divider (BAG-03). */
     fun spineOut(book: Id): Boolean = BagInk.standOf(book) in labelMap
 

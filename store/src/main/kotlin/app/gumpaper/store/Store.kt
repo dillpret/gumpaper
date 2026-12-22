@@ -32,6 +32,7 @@ import app.gumpaper.core.model.PictureUse
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.codeOf
+import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.FrozenLayout
 
 /**
@@ -85,8 +86,8 @@ class Store(val db: Db) {
         db.exec("DELETE FROM pasted_text WHERE book_id = ?", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
-        // Its cover's and spine's ink and lettering, and how it stood in the bag.
-        app.gumpaper.core.bag.BagInk.ofBook(book).forEach { db.exec("DELETE FROM label WHERE owner_id = ?", it.toBytes()) }
+        // Its cover's and spine's ink and what is laid on them, and how it stood in the bag.
+        app.gumpaper.core.bag.BagInk.ofBook(book).forEach(::dropLabel)
         forgetHistory(book)
         db.exec("DELETE FROM book WHERE id = ?", b)
     }
@@ -253,10 +254,21 @@ class Store(val db: Db) {
         db.exec("UPDATE swatch SET idx = idx - 1 WHERE bag_id = ? AND idx > ?", bag.toBytes(), index)
     }
 
-    /** Sets or clears ([ink] null) the drawn label on [owner]. */
-    fun setLabel(bag: Id, owner: Id, ink: ByteArray?) {
-        if (ink == null) db.exec("DELETE FROM label WHERE owner_id = ?", owner.toBytes())
-        else db.exec("INSERT OR REPLACE INTO label(owner_id, bag_id, ink) VALUES (?, ?, ?)", owner.toBytes(), bag.toBytes(), ink)
+    /**
+     * Sets or clears ([ink] null) what is kept for [owner] in the label table: its drawn label, or
+     * what is laid on it, whose pictures are then in use as decoration (IMPORT-04).
+     */
+    fun setLabel(bag: Id, owner: Id, ink: ByteArray?) = db.transaction {
+        dropLabel(owner)
+        if (ink != null) {
+            db.exec("INSERT INTO label(owner_id, bag_id, ink) VALUES (?, ?, ?)", owner.toBytes(), bag.toBytes(), ink)
+            for (hash in Decor.picturesIn(ink)) addPictureUse(bag, hash, PictureUse.DECORATION, owner)
+        }
+    }
+
+    private fun dropLabel(owner: Id) {
+        db.exec("DELETE FROM label WHERE owner_id = ?", owner.toBytes())
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.DECORATION.code, owner.toBytes())
     }
 
     /** Every drawn label in [bag], by owner. */
@@ -522,6 +534,11 @@ class Store(val db: Db) {
     /** The same for a workshop step that can bring back a sticker's old look or a sticker itself. */
     fun keepStylesForHistory(bag: Id, seq: Long, styles: Collection<Id>) {
         for (s in styles) pictureOf(s)?.let { addPictureUse(bag, it, PictureUse.HISTORY, historyUser(bag, seq)) }
+    }
+
+    /** The same for a workshop step that can bring [pictures] back to a cover, spine, the flap or a divider. */
+    fun keepDecorForHistory(bag: Id, seq: Long, pictures: Collection<String>) {
+        for (hash in pictures) addPictureUse(bag, hash, PictureUse.HISTORY, historyUser(bag, seq))
     }
 
     /** Drops one undo step for good, with its hold on pictures. */

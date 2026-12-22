@@ -479,7 +479,7 @@ class PhotoTest {
             stroke(s, (0..20).map { i -> floatArrayOf(q0[0], q0[1] - i * 6f) }); steps++
             waitFor("moved by the tweezers") { lying().single { it.id == photo.id }.yMm < a0.yMm - 3 }
             val a1 = lying().single { it.id == photo.id }
-            fun handle(): FloatArray = on(s) { _ -> val t = app.gumpaper.app.surface.ClipGestures.turnOn(page.layer.item(photo.id)!!); floatArrayOf(page.left + ((t.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((t.y - page.oy) * page.pxPerMm).toFloat()) }
+            fun handle(): FloatArray = on(s) { _ -> val t = app.gumpaper.app.surface.ClipGestures.turnOn(page.layer.item(photo.id)!!, page.pxPerMm / page.resources.displayMetrics.density); floatArrayOf(page.left + ((t.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((t.y - page.oy) * page.pxPerMm).toFloat()) }
             shot("84a-tweezers")
             val t0 = handle()
             stroke(s, (0..20).map { i -> floatArrayOf(t0[0] - i * 2f, t0[1] + i * 5f) }); steps++

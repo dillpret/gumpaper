@@ -13,6 +13,7 @@ import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.text.decor.Decor
 
 /**
  * Draws one divider face of the open bag with its tab row and the items on it, in millimetres
@@ -24,20 +25,38 @@ import app.gumpaper.core.model.ToolType
 class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInkArt? = null) {
     /** Screen pixels per face millimetre, set by the view before drawing (the ink renderer's detail level). */
     var pxPerMm = 4f
-    /** Draws the face's lettering instead of what is stored, while it is being changed. */
-    var letters: ((Canvas) -> Unit)? = null
+    /** What is shown lying on the face instead of what is stored, while it is being changed. */
+    var things: Decor? = null
     /** A stroke still under the pen, drawn on its wearer: (wearer, stroke, look). */
     var live: Triple<Id, LabelInk.Stroke, BrushStyle>? = null
     /** The wearer's ink while a stroke or rub-out is under way (converted to object ink, or part rubbed out). */
     var liveBase: LabelInk? = null
     private var liveOwner: Id? = null
+    private var liveDecor: Decor? = null
 
     /** What [owner] shows now: its working copy while the pen is on it, else [label]. */
     fun shown(owner: Id?, label: LabelInk): LabelInk = if (owner != null && owner == liveOwner) liveBase ?: label else label
 
+    /** What is laid on [owner] now: its working copy while the eraser is on it, else what [bytes] hold. */
+    fun shown(owner: Id, bytes: ByteArray?): Decor = liveDecor?.takeIf { owner == liveOwner } ?: DecorArt.decor(owner, bytes)
+
+    /**
+     * Draws [on]'s own [ink] and then [decor] lying over it (LETTER-04). The line under the pen
+     * runs over things, which take it when the pen lifts, but beneath bare letters.
+     */
+    fun drawWorn(canvas: Canvas, on: DecorArt.Worn, ink: LabelInk, decor: Decor) {
+        val over = live?.takeIf { it.first == on.id && DecorArt.takesInk(decor) }
+        if (over == null) drawInk(canvas, on.id, ink) else drawBase(canvas, ink)
+        DecorArt.draw(canvas, on, decor, pxPerMm)
+        over?.let { if (inkArt != null) inkArt.draw(canvas, LabelInk.BLANK, pxPerMm, it.second to it.third) else LabelArt.stroke(canvas, it.second) }
+    }
+
+    /** Ink without the line under the pen. */
+    fun drawBase(canvas: Canvas, ink: LabelInk) { if (ink.hasInk) inkArt?.draw(canvas, ink, pxPerMm) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) } }
+
     /** Starts showing a working copy of [owner]'s ink; [stroke] is the line being drawn, if any. */
-    fun setWorking(owner: Id?, base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?) {
-        liveOwner = owner; liveBase = base
+    fun setWorking(owner: Id?, base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor? = null) {
+        liveOwner = owner; liveBase = base; liveDecor = decor
         live = if (owner != null && stroke != null) Triple(owner, stroke.first, stroke.second) else null
     }
 
@@ -130,15 +149,13 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         }
         if (addTab) tab(canvas, ADD_TAB_X, 0xFF9C8A70.toInt(), "+", false, LabelInk.EMPTY)
         r.set(1.2f, 1.6f, FACE_W.toFloat() + 1.2f, FACE_H.toFloat() + 1.6f); canvas.drawRoundRect(r, 6f, 6f, shadow)
-        bagPaint.color = cur?.argb ?: 0xFF7A5C3E.toInt()
-        r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
-        r.inset(3f, 3f); canvas.drawRoundRect(r, 4f, 4f, stitch)
+        backing(canvas, cur?.argb ?: 0xFF7A5C3E.toInt())
         // Ink written on the divider's own face, under everything held on it.
         if (cur != null) {
             canvas.save(); r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.clipRect(r)
-            val owner = BagInk.faceOf(cur.id); drawInk(canvas, owner, shown(owner, contents.label(owner)))
-            // Lettering lies over the ink, as on a page (LETTER-04).
-            letters?.invoke(canvas) ?: BagLetterArt.draw(canvas, owner, contents.lettersOn(owner), cur.argb, pxPerMm)
+            val owner = BagInk.faceOf(cur.id); val ink = shown(owner, contents.label(owner))
+            val on = DecorArt.Worn(owner, FACE_W.toFloat(), FACE_H.toFloat(), 6f, cur.argb, DecorArt.stampOf(ink)) { c -> backing(c, cur.argb); drawBase(c, ink) }
+            drawWorn(canvas, on, ink, things ?: shown(owner, contents.decorOn(owner)))
             canvas.restore()
         }
         if (cur != null) tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id), cur.id)
@@ -158,6 +175,13 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             if (editPills && !it.container.kind.alwaysOpen) drawEditPill(canvas, contents, it)
         }
         holders.firstOrNull { it.container.id == animating && it.container.id != skip }?.let { drawOpening(canvas, contents, it, openness, skip) }
+    }
+
+    /** A divider's own cloth, stitched round its edge. */
+    private fun backing(canvas: Canvas, argb: Int) {
+        bagPaint.color = argb
+        r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
+        r.inset(3f, 3f); canvas.drawRoundRect(r, 4f, 4f, stitch)
     }
 
     private val from = RectF(); private val to = RectF(); private val mid = RectF()

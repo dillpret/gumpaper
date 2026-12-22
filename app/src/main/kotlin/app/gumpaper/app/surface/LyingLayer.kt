@@ -2,7 +2,6 @@ package app.gumpaper.app.surface
 
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -12,18 +11,12 @@ import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
-import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
-import app.gumpaper.core.model.SeeThrough
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.model.TapeEnd
-import app.gumpaper.core.model.TapeShape
 import app.gumpaper.ink.TileCache
 import app.gumpaper.ink.toPath
 import app.gumpaper.store.Document
-import kotlin.math.ceil
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -50,7 +43,9 @@ class LyingLayer(
     var clipPainter: app.gumpaper.app.study.ClipPainter? = null
     /** Draws placed objects; set by the screen, with the bag their pictures are kept in. */
     var objectArt: app.gumpaper.app.pictures.ObjectArt? = null
+        set(v) { field = v; floating = null }
     var bag: Id? = null
+        set(v) { field = v; floating = null }
 
     /** Everything lying on each page, lowest first (OBJECT-09). Read by tile threads. */
     @Volatile var lying: Map<Id, List<Placed>> = emptyMap()
@@ -99,7 +94,7 @@ class LyingLayer(
         for ((id, p) in byId) { val o = before[id]; if (o != p || (id in flat) != (id in wasFlat)) { redraw(p); if (o != null) redraw(o) } }
         for ((id, o) in before) if (id !in byId) redraw(o)
         clipPainter?.keepOnly(byId.keys)
-        floats.keys.retainAll(byId.keys + setOfNotNull(pending?.id))
+        floats?.keepOnly(byId.keys + setOfNotNull(pending?.id))
         view.invalidate()
     }
 
@@ -150,7 +145,7 @@ class LyingLayer(
 
     /** A strip of tape being pulled out by the pen, or null. */
     var pulling: PlacedObject? = null
-        set(v) { val was = field; field = v; if (v == null && was != null && was.id !in byId) floats.remove(was.id); view.invalidate() }
+        set(v) { val was = field; field = v; if (v == null && was != null && was.id !in byId) floats?.forget(was.id); view.invalidate() }
 
     /** How wide lettering about to be typed may run, as the pen pulls it out on a paper, or null. */
     var room: Pair<Id, MmRect>? = null
@@ -162,7 +157,7 @@ class LyingLayer(
 
     /** Something new to the page still being placed, floating in the fingers (OBJECT-09, NAV-11), or null. */
     var pending: PlacedObject? = null
-        set(v) { val was = field; field = v; if (v == null && was != null && was.id !in byId) floats.remove(was.id); view.invalidate() }
+        set(v) { val was = field; field = v; if (v == null && was != null && was.id !in byId) floats?.forget(was.id); view.invalidate() }
 
     private class Landing(val item: Placed, val epoch: Long)
     private val landing = ArrayList<Landing>()
@@ -175,32 +170,11 @@ class LyingLayer(
         view.invalidate()
     }
 
-    /** A placed object drawn once whole, to float over the page while it moves, turns and grows. */
-    private class Drawn(val bmp: android.graphics.Bitmap, val area: MmRect, val size: app.gumpaper.core.MmSize, val look: app.gumpaper.core.model.ObjectLook, val pxPerMm: Float)
-    private val floats = HashMap<Id, Drawn>()
-
-    private fun float(o: PlacedObject, k: Float): Drawn? {
-        val want = k * o.scale
-        val tape = o.surface.kind == SurfaceKind.TAPE
-        // Tape is drawn as a longer square-ended piece and cut to length as it goes on screen, so
-        // pulling it out does not draw it again for every millimetre.
-        val piece = if (!tape) o else TapeShape.lengthened(o.looking(o.look.copy(tapeEnd = TapeEnd.SQUARE)), ceil(o.widthMm / TAPE_PIECE_MM) * TAPE_PIECE_MM)
-        val size = piece.surface.size!!
-        floats[o.id]?.let { f -> if (f.look == o.look && f.size == size && (want < f.pxPerMm * 1.6f || held != null)) return f }
-        val art = objectArt ?: return null; val bag = bag ?: return null
-        val area = if (tape) piece.visible else o.visible.outset(LIFT_MM / o.scale)
-        val px = min(want, FLOAT_PX / max(area.width, area.height).toFloat())
-        val bmp = android.graphics.Bitmap.createBitmap(ceil(area.width * px).toInt().coerceAtLeast(1), ceil(area.height * px).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.scale(px, px); c.translate(-area.minX.toFloat(), -area.minY.toFloat())
-        if (!tape) { c.save(); c.translate(0.6f / o.scale, 1.7f / o.scale); art.drawLift(c, o, bag, 0x46000000, 1.5f / o.scale); c.restore() }
-        val ink = if (isLettering(o)) emptyList() else doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) }
-        art.draw(c, piece, bag, px.toDouble(), area, ink, floatRenderer, dark, shadow = false, pageArgb = if (isLettering(o)) paperArgb else o.look.paperArgb)
-        return Drawn(bmp, area, size, o.look, px).also { floats[o.id] = it }
-    }
-
-    private val floatRenderer by lazy { app.gumpaper.ink.TileRenderer(tiles.meshes) }
-    private val floatPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    /** What floats over the page while it moves, turns and grows. */
+    private var floating: Floating? = null
+    private val floats: Floating? get() = floating ?: objectArt?.let { art -> bag?.let { b ->
+        Floating(art, b, app.gumpaper.ink.TileRenderer(tiles.meshes)) { o -> doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) } }
+    } }.also { floating = it }
 
     /** [p] floating over the page: held, being placed or landing. */
     private fun drawFloatingItem(canvas: Canvas, p: Placed, k: Float, lifted: Boolean) {
@@ -208,27 +182,14 @@ class LyingLayer(
         when (p) {
             is app.gumpaper.core.model.ScriptureClip -> clipPainter?.draw(canvas, p, x, y, k, paperArgb, lifted = lifted)
             is PlacedObject -> {
-                val f = float(p, k) ?: return
+                val f = floats ?: return
                 canvas.save()
                 canvas.translate(x, y); canvas.rotate(p.rotDeg); canvas.scale(k * p.scale, k * p.scale)
-                if (p.surface.kind == SurfaceKind.TAPE) {
-                    val cut = (p.surface.outline ?: app.gumpaper.core.model.Outline.rect(p.widthMm, p.heightMm)).toPath()
-                    if (lifted) {
-                        // Only round the strip: a see-through one would show its own shadow.
-                        canvas.save(); canvas.clipOutPath(cut)
-                        val a = Math.toRadians(-p.rotDeg.toDouble()); val up = 1.1f / p.scale
-                        canvas.translate((0.35 * up * Math.cos(a) - up * Math.sin(a)).toFloat(), (0.35 * up * Math.sin(a) + up * Math.cos(a)).toFloat())
-                        canvas.drawPath(cut, tapeLift); canvas.restore()
-                    }
-                    canvas.clipPath(cut)
-                }
-                canvas.drawBitmap(f.bmp, null, RectF(f.area.minX.toFloat(), f.area.minY.toFloat(), f.area.maxX.toFloat(), f.area.maxY.toFloat()), floatPaint)
+                f.draw(canvas, p, k, lifted, moving = held != null, dark, paperArgb)
                 canvas.restore()
             }
         }
     }
-
-    private val tapeLift = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x3C000000; maskFilter = android.graphics.BlurMaskFilter(0.9f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
 
     /** Fresh ink on what lies on [page], what has just landed there and the glow, over its tiles. */
     fun drawExtras(canvas: Canvas, page: Id, k: Float, ox: Double, oy: Double, covered: List<Pair<MmRect, Long>>) {
@@ -304,7 +265,7 @@ class LyingLayer(
         }
         pending?.let { drawFloatingItem(canvas, it, k, lifted = true) }
         if (tweezers) (pending ?: selected?.let(byId::get)?.takeIf { held == null && !fixed(it) })?.let { p ->
-            val t = ClipGestures.turnOn(p)
+            val t = ClipGestures.turnOn(p, k / view.resources.displayMetrics.density)
             val (x, y) = where(p.parent, t.x, t.y) ?: return@let
             ClipGestures.drawTurn(canvas, x, y, view.context, gripPaint)
         }
@@ -313,7 +274,7 @@ class LyingLayer(
     /** Ink on [id] changed over [r] of its own millimetres: its paper's tiles redraw. False when it is not here. */
     fun inkChanged(id: Id, r: MmRect): Boolean {
         val p = byId[id] ?: return false
-        tiles.invalidate(p.parent, onParent(p, r)); painter.dropSnap(p.parent); clipPainter?.inkChanged(id); floats.remove(id)
+        tiles.invalidate(p.parent, onParent(p, r)); painter.dropSnap(p.parent); clipPainter?.inkChanged(id); floats?.forget(id)
         return true
     }
 
@@ -365,10 +326,6 @@ class LyingLayer(
     private companion object {
         val NOWHERE = Region { _, _ -> false }
         const val GLOW_MS = 1600L
-        /** Room round a floating object's picture for its shadow, and the picture's longest side. */
-        const val LIFT_MM = 5.0
-        const val FLOAT_PX = 1800f
-        const val TAPE_PIECE_MM = 60.0
         /** Things narrower than this can be taken hold of a little outside their edge. */
         const val SMALL_MM = 14.0
     }

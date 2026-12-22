@@ -8,10 +8,16 @@ import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Bag
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Picture
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.text.decor.Decor
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -28,8 +34,10 @@ class LabelTest {
 
     private fun word(x0: Float) = LabelInk.Stroke(0xFF1F2A44.toInt(), 0.6f, floatArrayOf(x0, 5f, x0 + 4f, 15f, x0 + 8f, 5f))
 
-    /** LETTER-01, BAG-03: lettering and how a book stands are kept beside its ink, one undo step each. */
-    @Test fun letteringAndStandingAreUndoableAndSaved() {
+    private fun sticker(wearer: Id, picture: String?) = Decor.NONE.plus(Decor.Piece(Decor.item(Id.new(), wearer, SurfaceKind.STICKER, ObjectLook(picture = picture), MmSize(10.0, 10.0), 2.0, 3.0)))
+
+    /** BAG-17, BAG-03: what is laid on a book and how it stands are kept beside its ink, one undo step each. */
+    @Test fun thingsLaidOnABookAndStandingAreUndoableAndSaved() {
         val path = File(dir, "letters.db").path
         val db = JdbcDb(path)
         Schema.migrator.migrate(db) { error("fresh") }
@@ -40,14 +48,34 @@ class LabelTest {
         val w = Workshop.load(store, bag.id, saves) { store.internStyle(it, Id.new()) }
         val book = Id.new(); val spine = BagInk.spineOf(book)
         w.setLabel(book, LabelInk.EMPTY.plus(word(4f)))
-        w.setLetters(book, byteArrayOf(1, 2)); w.setLetters(spine, byteArrayOf(3)); w.standSpineOut(book, true)
+        val onCover = sticker(book, null); val onSpine = sticker(spine, null)
+        w.setDecor(book, onCover); w.setDecor(spine, onSpine); w.standSpineOut(book, true)
         assertTrue(w.contents.spineOut(book)); assertEquals(1, w.contents.label(book).strokes.size, "its ink is its own")
-        w.undo(); assertTrue(!w.contents.spineOut(book)); assertEquals(3, w.contents.lettersOn(spine)!![0])
-        w.undo(); assertNull(w.contents.lettersOn(spine)); w.redo(); w.redo()
+        w.undo(); assertTrue(!w.contents.spineOut(book)); assertContentEquals(onSpine.encode(), w.contents.decorOn(spine))
+        w.undo(); assertNull(w.contents.decorOn(spine)); w.redo(); w.redo()
         sched.runAll()
         val again = Workshop.load(Store(JdbcDb(path)), bag.id, saves) { error("read only") }.contents
-        assertTrue(again.spineOut(book)); assertEquals(listOf<Byte>(1, 2), again.lettersOn(book)!!.toList()); assertEquals(1, again.lettersOn(spine)!!.size)
+        assertTrue(again.spineOut(book)); assertContentEquals(onCover.encode(), again.decorOn(book)); assertContentEquals(onSpine.encode(), again.decorOn(spine))
         assertEquals(7, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every key its own")
+        // A stroke or the eraser over the cover and a sticker on it is one step.
+        w.setDecor(book, Decor.NONE, LabelInk.BLANK); assertNull(w.contents.decorOn(book)); assertTrue(!w.contents.label(book).hasInk)
+        w.undo(); assertContentEquals(onCover.encode(), w.contents.decorOn(book)); assertEquals(1, w.contents.label(book).strokes.size)
+    }
+
+    /** IMPORT-04: a picture pasted on the bag is in use while it is there, and while undo can bring it back. */
+    @Test fun picturesOnTheBagAreKeptWhileTheyCanBeSeenAgain() {
+        val store = Store(JdbcDb(File(dir, "p.db").path).also { Schema.migrator.migrate(it) { error("fresh") } })
+        val bag = Bag(Id.new(), t).also(store::insertBag).id
+        store.insertPicture(Picture(bag, "cafe", "image/png", 4, 4, 9, t))
+        val sched = ManualScheduler(); val saves = SaveQueue(store, sched)
+        fun unused(): List<String> { sched.runAll(); return store.unusedPictures(bag).map { it.hash } }
+        val w = Workshop.load(store, bag, saves) { store.internStyle(it, Id.new()) }
+        assertEquals(listOf("cafe"), unused())
+        w.setDecor(bag, sticker(bag, "cafe")); assertEquals(emptyList(), unused())
+        w.setDecor(bag, Decor.NONE); assertEquals(emptyList(), unused(), "undo can bring it back")
+        // Enough steps push both out of what undo reaches.
+        repeat(Workshop.HISTORY_DEPTH / 2) { w.setLabel(bag, LabelInk.EMPTY.plus(word(1f))); w.setLabel(bag, LabelInk.EMPTY) }; assertEquals(listOf("cafe"), unused())
+        store.setLabel(bag, BagInk.decorOf(bag), sticker(bag, "cafe").encode()); assertEquals(emptyList(), unused())
     }
 
     @Test fun labelsAreDrawnUndoableSavedAndGoWithTheirOwner() {

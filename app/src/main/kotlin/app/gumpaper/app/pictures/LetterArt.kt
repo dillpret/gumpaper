@@ -50,6 +50,9 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
         return synchronized(pieces) { pieces.getOrPut(id) { p } }
     }
 
+    /** Lettering named [id] that is kept somewhere else (on the bag): [words] is it. */
+    fun of(id: Id, words: () -> Lettering): Piece = synchronized(pieces) { pieces[id] } ?: keep(id, words())
+
     /** Hands over lettering just set, so it draws before it is saved. */
     fun keep(id: Id, l: Lettering): Piece = Piece(l).also { synchronized(pieces) { pieces[id] = it } }
 
