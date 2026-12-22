@@ -27,7 +27,8 @@ class StuckTestWatch : RunListener() {
         Log.e(TAG, "STUCK: $test has run for $LIMIT_MIN minutes")
         for ((t, stack) in Thread.getAllStackTraces()) if (stack.isNotEmpty())
             Log.e(TAG, "STUCK ${t.name} (${t.state})\n" + stack.take(40).joinToString("\n") { "  at $it" })
-        repeat(12) {
+        // A few looks at the main thread and the drawing threads tell a loop, a block and a slow frame apart.
+        repeat(6) {
             Log.e(TAG, "SAMPLE " + android.os.Looper.getMainLooper().thread.stackTrace.take(14).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName })
             // user and system ticks, state and wait of the drawing threads: spinning, or blocked?
             for (d in java.io.File("/proc/self/task").listFiles().orEmpty()) runCatching {
@@ -46,6 +47,6 @@ class StuckTestWatch : RunListener() {
     private companion object {
         const val TAG = "GumPaperTest"
         /** The longest test takes under 5 minutes on a slow runner. */
-        const val LIMIT_MIN = 7L
+        const val LIMIT_MIN = 9L
     }
 }

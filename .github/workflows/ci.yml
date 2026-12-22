@@ -137,6 +137,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1 || true
             # Copy screenshots off the device as they are taken, so they survive it dying mid-run.
             (while [ ! -f stop-pull ]; do sleep 20; timeout 30 adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ >/dev/null 2>&1 || true; done &) || true
+            ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || echo app >> test-failed
             touch stop-pull
             mkdir -p emu-out

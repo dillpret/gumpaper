@@ -2434,7 +2434,6 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Counts what peeks out of each clipping pocket, from what is on the pages now. */
     private fun countPrints() {
-        android.util.Log.i("GumPaperTest", "PROBE count")
         val all = bagTools.contents.items.mapNotNull { it.stationery.keepsake }
         if (all.isEmpty()) return
         graph.saveHandler.post {
