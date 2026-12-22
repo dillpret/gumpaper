@@ -412,7 +412,7 @@ class StudyScreenTest {
             Thread.sleep(400)
             shot("03k3-make-card")
             on(s) { _ -> w.makeCard!!.dismiss() }
-            // UX-14: a tool's menu is the shared hold menu, with words.
+            // UX-15: a tool's menu is the shared hold menu, with words.
             on(s) { _ -> w.openItemMenu(w.workshop.contents.items.last { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.stationery.id) }
             Thread.sleep(400)
             assertTrue("tool menu open", on(s) { _ -> w.menuShown?.isShowing == true })
