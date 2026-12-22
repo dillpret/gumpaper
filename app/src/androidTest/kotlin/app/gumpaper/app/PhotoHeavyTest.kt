@@ -11,6 +11,9 @@ import android.graphics.Shader
 import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -59,6 +62,12 @@ class PhotoHeavyTest {
         val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
         val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    private fun find(root: View, start: String): TextView? {
+        if (root is TextView && root.text.startsWith(start)) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) find(root.getChildAt(i), start)?.let { return it }
+        return null
     }
 
     /** A made-up 12 MP landscape as a JPEG file's bytes, in the colours of [i]. */
@@ -150,7 +159,21 @@ class PhotoHeavyTest {
         val storage = BagStorage(graph, bag) { emptySet() }
         assertEquals(before.unused + 400, storage.read().unused)
         assertTrue(graph.pictures.file(bag, pictures[0].hash).exists())
-        assertEquals(before.unused + 400, storage.free())
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen again") { on(s) { it.study != null && it.study!!.width > 0 } }
+            on(s) { a -> a.study!!.openBag(); a.study!!.openBagSettings() }
+            fun shows(start: String) = on(s) { a -> find(a.study!!.bagSettings!!.contentView, start) != null }
+            fun press(start: String) = on(s) { a -> find(a.study!!.bagSettings!!.contentView, start)!!.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height), true); it.performClick() } }
+            waitFor("the storage it takes") { shows("Free up") }
+            on(s) { a -> find(a.study!!.bagSettings!!.contentView, "Free up")!!.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height), true) } }
+            Thread.sleep(700); quickShot("93-storage")
+            press("Free up"); Thread.sleep(400); quickShot("94-storage-confirm")
+            assertEquals("nothing goes before the yes", before.unused + 400, storage.read().unused)
+            press("Delete them")
+            waitFor("freed") { shows("Freed ${before.unused + 400} pictures") }
+            on(s) { a -> a.study!!.bagSettings!!.dismiss(); a.study!!.closeBag() }
+        }
+        }
         assertEquals(0, storage.read().unused); assertTrue(!graph.pictures.file(bag, pictures[0].hash).exists())
     }
 }
