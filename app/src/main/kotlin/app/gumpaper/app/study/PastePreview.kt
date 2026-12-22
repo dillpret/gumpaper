@@ -2,10 +2,6 @@ package app.gumpaper.app.study
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.Gravity
@@ -26,7 +22,6 @@ import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.SheetCell
 import app.gumpaper.core.Id
-import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.ObjectLook
@@ -35,13 +30,9 @@ import app.gumpaper.core.model.SheetPattern
 import app.gumpaper.core.model.SheetRuling
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.ink.text.AndroidFonts
-import app.gumpaper.ink.text.BibleArt
 import app.gumpaper.ink.text.PaperTexture
-import app.gumpaper.ink.text.PrintedText
-import app.gumpaper.ink.text.TextColours
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BundledFonts
-import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FontRef
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.NotebookBinding
@@ -49,15 +40,15 @@ import app.gumpaper.text.paste.PasteReader
 import app.gumpaper.text.paste.PasteStyle
 import app.gumpaper.text.paste.TypedText
 import java.util.concurrent.Executors
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * Pasted text before it is placed (PASTE-01): the scrap as it will be printed, scrolling when it
- * is long (PASTE-04), beside the few choices that are fixed once it is on the page (PASTE-02):
- * the source line, typeface, size, width, text colour and paper. It opens over the page, which
- * stays where it was. The text is set again on a worker as choices change, always the newest one,
- * so dragging a slider never waits for a long paste.
+ * The paste box (PASTE-01): pasted words on the paper they will be printed on, where they can be
+ * corrected, cut and added to ([PasteBox]), scrolling when there are many (PASTE-04), beside the
+ * choices of source line, typeface, size, text colour and paper. How wide it wraps is changed on
+ * the page (PASTE-02). It opens over the page, which stays where it was, and again on the words
+ * of a clipping that is not finished yet ([editing]). The text is typeset on a worker as it
+ * changes, always the newest, so typing in a long paste never waits.
  */
 @SuppressLint("ViewConstructor")
 class PastePreview(
@@ -74,18 +65,23 @@ class PastePreview(
     paper: ObjectLook?,
     private val objects: ObjectArt,
     private val bag: Id,
+    /** It opened on a clipping already on the page. */
+    editing: Boolean,
     private val onPlace: (TypedText, PasteStyle, FrozenLayout, ObjectLook?) -> Unit,
     private val onClose: () -> Unit,
 ) : FrameLayout(context) {
-    private val text = text.limited(PasteReader.MAX_CHARS)
     /** Longer than a clipping holds, so its end was left out (PASTE-04 [Gate]). */
-    private val cut = text.plain.length > this.text.plain.length
-    private val words = this.text.plain.split(Regex("\\s+")).count { it.isNotEmpty() }
+    private val cut = text.plain.length > PasteReader.MAX_CHARS
+    /** The words in the box, as they were last read from it. */
+    private var text = text.limited(PasteReader.MAX_CHARS)
+    /** Something was typed since [text] was read. */
+    private var typing = false
+    private val retyped = Runnable { typing = false; this.text = box.typed(); set() }
 
     /** A scrap is never wider than its page. */
     private val widest = (page.widthMm?.let { it - 4.0 } ?: PasteStyle.MAX_WIDTH_MM).coerceIn(PasteStyle.MIN_WIDTH_MM, PasteStyle.MAX_WIDTH_MM)
 
-    internal var style = style.copy(widthMm = style.widthMm.coerceAtMost(widest))
+    internal var style = if (editing) style else style.copy(widthMm = style.widthMm.coerceAtMost(widest))
         private set
     /** The bag's paper it is printed on, or null for plain clipping paper. */
     internal var paper: ObjectLook? = paper
@@ -104,10 +100,11 @@ class PastePreview(
         setPadding(Ui.dp(context, 4f).toInt(), 0, Ui.dp(context, 14f).toInt(), Ui.dp(context, 8f).toInt()); clipToPadding = false; clipChildren = false
     }
     private val note = TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.8f }
-    private val print = PrintView(context)
+    /** The words being edited. */
+    internal val box = PasteBox(context, fonts, art, text.limited(PasteReader.MAX_CHARS), this.style, paper).apply { onChanged = { retype() } }
     internal val scroller = ScrollView(context).apply {
-        addView(print, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        setOnScrollChangeListener { _, _, _, _, _ -> print.invalidate() }
+        addView(box, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        setOnScrollChangeListener { _, _, _, _, _ -> box.invalidate() }
         // The desk the scrap lies on, so its own paper stands out whatever its colour.
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.desk) }
         clipToOutline = true
@@ -131,22 +128,31 @@ class PastePreview(
             override fun afterTextChanged(s: android.text.Editable?) { change { it.copy(source = s?.toString().orEmpty().trim()) } }
         })
     }
-    private val place = Ui.pill(context, "Place it") { layout?.let { onPlace(this.text, this.style, it, this.paper) } ?: run { placeWhenSet = true } }.apply { contentDescription = "Place it"; Ui.selected(this, true) }
+    private val place = Ui.pill(context, if (editing) "Done" else "Place it") { place() }.apply { contentDescription = if (editing) "Done" else "Place it"; Ui.selected(this, true) }
+    private val card = LinearLayout(context)
+
+    /** Lays it down, once what was typed last is set. */
+    private fun place() {
+        if (box.text.isBlank()) return
+        if (typing) { removeCallbacks(retyped); retyped.run() }
+        val l = layout
+        if (l == null) placeWhenSet = true else onPlace(text, style, l, paper)
+    }
 
     init {
         setBackgroundColor(if (Ui.palette.dark) 0x88000000.toInt() else 0x55000000)
         // A tap beside the card only puts the keyboard away: closing it here would lose the choices.
         setOnClickListener { hideKeyboard() }
         val pad = Ui.dp(context, 18f).toInt()
-        val card = LinearLayout(context).apply {
+        card.apply {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad); isClickable = true
             background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor(Ui.CARD) }
             elevation = Ui.dp(context, 8f)
         }
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT; val fill = LinearLayout.LayoutParams.MATCH_PARENT
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, "Don't paste") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
-        head.addView(Ui.title(context, "Paste text", 20f), LinearLayout.LayoutParams(0, wrap, 1f))
+        head.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, if (editing) "Leave it as it was" else "Don't paste") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
+        head.addView(Ui.title(context, if (editing) "Edit words" else "Paste text", 20f), LinearLayout.LayoutParams(0, wrap, 1f))
         head.addView(place, LinearLayout.LayoutParams(wrap, wrap))
         card.addView(head)
         // First, near the top: the keyboard covers the lower half of the card while this is typed in.
@@ -170,13 +176,12 @@ class PastePreview(
         }
         card.addView(body, LinearLayout.LayoutParams(fill, 0, 1f))
         card.addView(note, LinearLayout.LayoutParams(fill, wrap).apply { topMargin = gap })
-        val top = Ui.dp(context, 84f).toInt()
-        val cardH = minOf(Ui.dp(context, 720f).toInt(), dm.heightPixels - top - Ui.dp(context, 32f).toInt())
-        addView(card, LayoutParams(cardW, cardH, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = top })
+        addView(card, LayoutParams(cardW, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        fitCard()
+        setOnApplyWindowInsetsListener { _, i -> fitCard(); i }
 
         typefaces()
         slider("Text size", PasteStyle.MIN_SIZE_MM.toDouble(), PasteStyle.MAX_SIZE_MM.toDouble(), 0.1, { it.sizeMm.toDouble() }, { "%.0f pt".format(it / 0.3528) }) { s, v -> s.copy(sizeMm = v.toFloat()) }
-        slider("Width", PasteStyle.MIN_WIDTH_MM, widest, 2.0, { it.widthMm }, { "${it.roundToInt()} mm" }) { s, v -> s.copy(widthMm = v) }
         colours("Paper", NotebookWorkshop.PAPERS, { it.paperArgb }) { s, c -> this.paper = null; readable(s.copy(paperArgb = c)) }
         if (papers.isNotEmpty()) scraps(papers)
         pills("Paper texture", PaperTexture.KINDS.map { Triple(it.first, it.second, null) }, { it.paperTexture }) { s, v -> s.copy(paperTexture = v) }
@@ -193,27 +198,53 @@ class PastePreview(
         val again = next.copy(inkArgb = style.inkArgb, paperArgb = style.paperArgb, paperTexture = style.paperTexture) != style
         style = next
         refreshers.forEach { it() }
+        box.restyle(next, paper)
         // Colours and paper only change how it is printed.
-        if (again) set() else layout?.let(::show)
+        if (again) set()
+    }
+
+    private fun retype() {
+        typing = true; layout = null; asked++
+        place.alpha = if (box.text.isBlank()) 0.4f else 1f
+        removeCallbacks(retyped); postDelayed(retyped, PAUSE_MS)
     }
 
     private fun set() {
-        val mine = ++asked; val s = style
+        val mine = ++asked; val s = style; val t = text
         layout = null
+        if (t.isEmpty) { note.text = "There are no words here."; return }
         worker.execute {
             if (mine != asked) return@execute // a newer choice is already waiting
-            val l = art.typesetPaste(text, s)
-            post { if (mine == asked) { layout = l; show(l); if (placeWhenSet) onPlace(text, style, l, this.paper) } }
+            val l = art.typesetPaste(t, s)
+            post { if (mine == asked) { layout = l; show(l); if (placeWhenSet) onPlace(t, s, l, this.paper) } }
         }
     }
 
+    /** As tall as the screen allows; while the keyboard is up, the room above it. */
+    private fun fitCard() {
+        val dm = resources.displayMetrics
+        val keys = Ui.keyboardPx(this)
+        val up = keys > dm.heightPixels / 5
+        @Suppress("DEPRECATION") val bar = rootWindowInsets?.systemWindowInsetTop ?: 0
+        val top = if (up) bar + gap else Ui.dp(context, 84f).toInt()
+        val full = if (height > 0) height else dm.heightPixels
+        val high = minOf(Ui.dp(context, 720f).toInt(), full - top - if (up) keys + gap else Ui.dp(context, 32f).toInt())
+        val at = card.layoutParams as LayoutParams
+        if (at.topMargin == top && at.height == high) return
+        at.topMargin = top; at.height = high; card.layoutParams = at
+        // The words being typed stay in sight in the smaller box.
+        if (up && box.isFocused) box.post { box.bringPointIntoView(box.selectionEnd.coerceAtLeast(0)) }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { fitCard() } }
+
     private fun show(l: FrozenLayout) {
-        print.show(l, style)
+        val words = text.plain.split(BLANKS).count { it.isNotEmpty() }
         val size = "%,d word".format(words) + (if (words == 1) "" else "s") + ", ${l.widthMm.roundToInt()} by ${l.heightMm.roundToInt()} mm"
         val h = page.heightMm
         val more = when {
-            cut -> " This is as much as one clipping holds, so the end was left out. Paste the rest separately."
-            h != null && l.heightMm > h - 4 -> " That is ${if (l.heightMm < h * 1.5) "taller than" else "about ${(l.heightMm / h).roundToInt()} times as tall as"} the page. Try a smaller size or more width, or copy less of it."
+            cut || text.plain.length >= PasteReader.MAX_CHARS -> " This is as much as one clipping holds, so the end was left out. Paste the rest separately."
+            h != null && l.heightMm > h - 4 -> " That is ${if (l.heightMm < h * 1.5) "taller than" else "about ${(l.heightMm / h).roundToInt()} times as tall as"} the page. Try a smaller size, make it wider once it is on the page, or cut some of it."
             else -> ""
         }
         note.text = "$size.$more"
@@ -309,74 +340,15 @@ class PastePreview(
     }
 
     fun hideKeyboard() {
-        sourceField.clearFocus()
+        sourceField.clearFocus(); box.clearFocus()
         context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
-    }
-
-    /**
-     * The scrap at about its real size, or as wide as fits. Only the part scrolled into view is
-     * drawn, so metres of text scroll as easily as one line.
-     */
-    private inner class PrintView(context: Context) : View(context) {
-        private var layout: FrozenLayout? = null
-        private var look = BibleBinding()
-        private var printed: BibleArt? = null
-        private var outline: Path? = null
-        private var outlineK = 0f
-        private val shadow = Paint().apply { color = 0x30000000 }
-        private val seen = Rect()
-        private val side = Ui.dp(context, 14f)
-        private val real = Ui.dp(context, 160f) / 25.4f
-
-        fun show(l: FrozenLayout, s: PasteStyle) {
-            look = s.look()
-            layout = l; outline = null
-            printed = BibleArt(PrintedText(l, fonts, TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)), look.paperArgb, look.paperTexture)
-            requestLayout(); invalidate()
-        }
-
-        private fun k(w: Int, l: FrozenLayout) = minOf(real, ((w - 2 * side) / (l.widthMm + 2 * ClipFade.PAD_MM)).toFloat())
-
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val w = MeasureSpec.getSize(widthMeasureSpec)
-            setMeasuredDimension(w, layout?.let { ceil((it.heightMm + 2 * ClipFade.PAD_MM) * k(w, it) + 2 * side).toInt() } ?: 0)
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val l = layout ?: return; val art = printed ?: return
-            val k = k(width, l)
-            if (!getLocalVisibleRect(seen)) return
-            val on = paper
-            if (on != null) {
-                canvas.save(); canvas.clipRect(seen)
-                canvas.translate((width - (l.widthMm * k).toFloat()) / 2f - (this@PastePreview.art.padOf(on) * k).toFloat(), side)
-                this@PastePreview.art.drawScrap(canvas, l, look, k, Ui.palette.desk, cut = on)
-                canvas.restore()
-                return
-            }
-            val pad = ClipFade.PAD_MM.toFloat() * k
-            val left = (width - (l.widthMm * k).toFloat()) / 2f
-            val f = Clipping.Fragment(0, (l.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, l.widthMm, l.heightMm)
-            val edge = outline?.takeIf { outlineK == k } ?: ClipFade.scrapPath(f, k).also { outline = it; outlineK = k }
-            canvas.save()
-            canvas.clipRect(seen)
-            val w = (l.widthMm * k).toFloat(); val h = (l.heightMm * k).toFloat()
-            canvas.drawRect(left + 0.3f * k, side + pad + 0.7f * k, left + w + 0.3f * k, side + pad + h + 0.6f * k, shadow)
-            canvas.translate(left - pad, side)
-            canvas.save()
-            canvas.clipPath(edge)
-            canvas.translate(pad, pad); canvas.scale(k, k)
-            val region = MmRect(-ClipFade.PAD_MM, (seen.top - side - pad) / k - 1.0, l.widthMm + ClipFade.PAD_MM, (seen.bottom - side - pad) / k + 1.0)
-            art.drawPaper(canvas, region, k.toDouble())
-            art.drawPrinted(canvas, region, k.toDouble())
-            canvas.restore()
-            ClipFade.drawEdge(canvas, f, k, look.paperArgb)
-            canvas.restore()
-        }
     }
 
     companion object {
         private const val MAX_SOURCE = 300
+        /** Typing rests this long before the words are set again. */
+        private const val PAUSE_MS = 250L
+        private val BLANKS = Regex("\\s+")
         /** Reads and sets pasted text off the UI thread. */
         internal val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "paste-typeset").apply { isDaemon = true } }
     }

@@ -180,7 +180,7 @@ class XrefTest {
             waitFor("redo lays it back") { on(s) { _ -> page.clips.size == clipsBefore + 1 } }
 
             // One clipping system (owner 2026-12-21): on the Bible page a clipping is held and
-            // moved, taped from its menu and written on, exactly as in a notebook.
+            // moved, finished, taped from its menu and written on, exactly as in a notebook.
             fun centre(): FloatArray = on(s) { _ ->
                 // Near its left edge: a clipping laid in a narrow Bible panel can run on under the margin.
                 val c = page.clips.last(); val q = c.placement.toView(12.0, c.heightMm / 2)
@@ -191,6 +191,9 @@ class XrefTest {
             android.util.Log.i("GumPaperTest", "bible clip press at ${c0[0]},${c0[1]} k=${page.pxPerMm} left=${page.left} top=${page.top} on=${heldOn == placed.id}")
             press(s, c0[0], c0[1], 750, dx = 0f, dy = 160f)
             waitFor("moved on the page") { on(s) { _ -> page.clips.last().yMm > placed.yMm + 2 } }
+            waitFor("Done beside it") { on(s) { _ -> study.looseBar.visibility == View.VISIBLE } }
+            on(s) { _ -> find(study.looseBar) { it.contentDescription?.toString() == "Done" }!!.performClick() }
+            waitFor("finished") { on(s) { _ -> !page.clips.last().unfinished } }
             val c1 = centre()
             press(s, c1[0], c1[1], 750)
             waitFor("clip menu") { on(s) { _ -> study.clipMenuView != null } }
@@ -202,7 +205,7 @@ class XrefTest {
             waitFor("ink on the Bible clipping") { on(s) { _ -> study.doc.inkIn(placed.id, app.gumpaper.core.MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
             Thread.sleep(600)
             shot("xref-05-bible-clip-written")
-            for (i in 0 until 4) { on(s) { _ -> study.undo() }; Thread.sleep(200) }
+            for (i in 0 until 5) { on(s) { _ -> study.undo() }; Thread.sleep(200) }
             waitFor("all undone") { on(s) { _ -> page.clips.size == clipsBefore } }
         }
     }

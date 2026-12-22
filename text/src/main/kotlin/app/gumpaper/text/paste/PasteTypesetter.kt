@@ -13,9 +13,9 @@ import app.gumpaper.text.paste.TypedText.Kind
 
 /**
  * Typesets [TypedText] into a [FrozenLayout] as wide as its scrap (PASTE-01, ENG-16): ragged
- * right, evenly broken lines, headings, hanging lists and the source line. Runs only while a
- * paste is being previewed; the layout is stored with the clipping and never made again, so an
- * upgraded typesetter cannot move a letter (PASTE-02, PASTE-05).
+ * right, evenly broken lines, headings, hanging lists and the source line. Runs only until the
+ * clipping is finished; the layout is stored with it and never made again after that, so an
+ * upgraded typesetter cannot move a letter (PASTE-03, PASTE-05).
  */
 class PasteTypesetter(measurer: TextMeasurer) {
     private val m = StyledMeasurer(measurer)
@@ -37,22 +37,15 @@ class PasteTypesetter(measurer: TextMeasurer) {
         private fun font(bold: Boolean, italic: Boolean) = FontRef(s.family, if (bold) 700 else 400, italic)
 
         fun run(text: TypedText): FrozenLayout {
-            val gap = s.sizeMm * LINE * 0.5
             text.paragraphs.forEachIndexed { i, p ->
                 val before = text.paragraphs.getOrNull(i - 1)
-                val listed = p.kind == Kind.BULLET || p.kind == Kind.NUMBERED
-                if (before != null) y += when {
-                    p.kind == Kind.HEADING -> gap * 1.8
-                    before.kind == Kind.HEADING -> gap * 0.5
-                    listed && (before.kind == Kind.BULLET || before.kind == Kind.NUMBERED) -> gap * 0.4
-                    else -> gap
-                }
+                if (before != null) y += gapMm(before.kind, p.kind, s.sizeMm)
                 paragraph(p)
                 base += p.plain.length + 1
             }
             if (s.source.isNotBlank()) {
-                if (lines.isNotEmpty()) y += gap * 1.2
-                val st = TextStyle(font(bold = false, italic = true), s.sizeMm * 0.76f, ColorRole.VERSE_NUMBER)
+                if (lines.isNotEmpty()) y += sourceGapMm(s.sizeMm)
+                val st = TextStyle(font(bold = false, italic = true), s.sizeMm * SOURCE_SCALE, ColorRole.VERSE_NUMBER)
                 set(listOf(TypedText.Run(s.source.trim().replace(Regex("\\s+"), " ")))) { _ -> st }
             }
             y += ClipText.PAD_MM
@@ -62,7 +55,7 @@ class PasteTypesetter(measurer: TextMeasurer) {
         }
 
         private fun paragraph(p: TypedText.Paragraph) {
-            val size = if (p.kind == Kind.HEADING) s.sizeMm * HEADING_SCALE[(p.level - 1).coerceIn(0, 2)] else s.sizeMm
+            val size = sizeMm(p.kind, p.level, s.sizeMm)
             val role = if (p.kind == Kind.HEADING) ColorRole.HEADING else ColorRole.BODY
             val styleOf = { r: TypedText.Run -> TextStyle(font(r.bold || p.kind == Kind.HEADING, r.italic), size, role) }
             when (p.kind) {
@@ -70,16 +63,13 @@ class PasteTypesetter(measurer: TextMeasurer) {
                 Kind.BULLET, Kind.NUMBERED -> {
                     val mark = if (p.kind == Kind.BULLET) "•" else "${p.number}."
                     val st = TextStyle(font(false, false), size, ColorRole.BODY)
-                    val step = size * 1.5
-                    val room = maxOf(step, m.width(mark, st) + size * 0.4)
-                    // Nesting never leaves less than half the scrap for the words.
-                    val indent = (p.level * step + room).coerceAtMost(maxOf(column / 2, room))
+                    val indent = indentMm(p.level, m.width(mark, st), size, column)
                     val first = lines.size
                     set(p.runs, indent, styleOf = styleOf)
                     lines.getOrNull(first)?.let { ln ->
                         // The mark is the line's first run, hung in the indent.
                         val w = m.width(mark, st)
-                        runs.add(ln.firstRun, FrozenLayout.PlacedRun(left + indent - size * 0.4 - w, ln.baseline, w, index(st), mark, 0, 0, 0, 0))
+                        runs.add(ln.firstRun, FrozenLayout.PlacedRun(left + indent - size * MARK_GAP - w, ln.baseline, w, index(st), mark, 0, 0, 0, 0))
                         for (k in first until lines.size) lines[k].let {
                             lines[k] = FrozenLayout.PlacedLine(it.top, it.baseline, it.bottom, it.firstRun + if (k > first) 1 else 0, it.runCount + if (k == first) 1 else 0)
                         }
@@ -162,5 +152,32 @@ class PasteTypesetter(measurer: TextMeasurer) {
         /** Line height over type size, as bound scripture has. */
         const val LINE = 1.38
         private val HEADING_SCALE = floatArrayOf(1.5f, 1.25f, 1.08f)
+        /** The source line's size over the text's. */
+        const val SOURCE_SCALE = 0.76f
+        /** Between a list's mark and its words, over the type size. */
+        const val MARK_GAP = 0.4f
+
+        // The paste box shows words as they will be set, so it spaces them by the same rules (PASTE-01).
+
+        /** The type size of a [kind] of paragraph in text set at [size]. */
+        fun sizeMm(kind: Kind, level: Int, size: Float): Float = if (kind == Kind.HEADING) size * HEADING_SCALE[(level - 1).coerceIn(0, 2)] else size
+
+        /** Space between a paragraph of kind [before] and the [kind] under it. */
+        fun gapMm(before: Kind, kind: Kind, size: Float): Double {
+            fun listed(k: Kind) = k == Kind.BULLET || k == Kind.NUMBERED
+            return size * LINE * 0.5 * when {
+                kind == Kind.HEADING -> 1.8
+                before == Kind.HEADING -> 0.5
+                listed(kind) && listed(before) -> 0.4
+                else -> 1.0
+            }
+        }
+        fun sourceGapMm(size: Float): Double = size * LINE * 0.6
+
+        /** How far a list item nested [level] deep stands in; nesting never leaves less than half the scrap for the words. */
+        fun indentMm(level: Int, markWidth: Double, size: Float, column: Double): Double {
+            val room = maxOf(size * 1.5, markWidth + size * MARK_GAP)
+            return (level * (size * 1.5) + room).coerceAtMost(maxOf(column / 2, room))
+        }
     }
 }
