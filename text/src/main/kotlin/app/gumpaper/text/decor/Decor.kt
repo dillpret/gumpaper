@@ -91,8 +91,8 @@ class Decor private constructor(val pieces: List<Piece>) {
         fun of(pieces: List<Piece>) = Decor(pieces.sortedWith { a, b -> Placed.STACK.compare(a.item, b.item) })
 
         /** The pictures shown by the things in [bytes], whatever the label table holds there. */
-        fun picturesIn(bytes: ByteArray?): Set<String> = if (bytes == null || bytes.isEmpty() || bytes[0].toInt() != MAGIC) emptySet() else decode(bytes, NOBODY).pictures
-        private val NOBODY = Id.of(0, 0)
+        fun picturesIn(bytes: ByteArray?): Set<String> = if (bytes == null || bytes.isEmpty()) emptySet() else if (bytes[0].toInt() != MAGIC) DecorBin.picturesIn(bytes) else decode(bytes, NOBODY).pictures
+        internal val NOBODY = Id.of(0, 0)
 
         /** A thing of [kind] lying on [wearer]. */
         fun item(id: Id, wearer: Id, kind: SurfaceKind, look: ObjectLook, size: MmSize, xMm: Double, yMm: Double, rotDeg: Float = 0f, scale: Float = 1f, keepsake: Id? = null, stackKey: String = ""): PlacedObject {

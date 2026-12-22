@@ -76,7 +76,7 @@ sealed interface Op {
     /**
      * A placed clipping changes as a whole (WU-23): moved, turned or scaled (OBJECT-09), resized
      * and so rewrapped (CLIP-04), taped or untaped (CLIP-05), moved to another page (CLIP-10), or
-     * taken off ([ScriptureClip.trashedAt] set: its ink is kept for undo). Same id, any field.
+     * taken off to the wastebasket ([ScriptureClip.trashedAt] set, its ink kept; SAFE-08). Same id, any field.
      */
     class SetClipping(val from: ScriptureClip, val to: ScriptureClip) : Op {
         init { require(from.id == to.id) { "SetClipping changes one clipping" } }
@@ -95,7 +95,7 @@ sealed interface Op {
     /**
      * A placed object changes as a whole: moved, turned or scaled (OBJECT-09), given another
      * shape, edge, frame or crop (OBJECT-20), restacked, moved to another page, or taken off
-     * ([PlacedObject.trashedAt] set: its ink is kept for undo, SAFE-08). Same id, any field.
+     * ([PlacedObject.trashedAt] set: its ink is kept for undo and the wastebasket, SAFE-08). Same id, any field.
      */
     class SetObject(val from: PlacedObject, val to: PlacedObject) : Op {
         init { require(from.id == to.id) { "SetObject changes one object" } }
@@ -258,6 +258,22 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.RemoveHeading -> { add(op.heading.id); add(op.heading.page) }
             is Op.SetHeading -> { add(op.to.id); add(op.to.page) }
             else -> Unit
+        }
+    }
+
+    /** Whether it places, changes or writes on any of [things]: with one of them gone for good it can't be undone or redone (SAFE-12). */
+    fun touches(things: Set<Id>): Boolean = ops.any { op ->
+        when (op) {
+            is Op.AddClipping -> op.clip.id in things
+            is Op.RemoveClipping -> op.clip.id in things
+            is Op.SetClipping -> op.to.id in things
+            is Op.AddObject -> op.item.id in things
+            is Op.RemoveObject -> op.item.id in things
+            is Op.SetObject -> op.to.id in things
+            is Op.AddMark -> op.portions.any { it.surface in things }
+            is Op.RemoveMark -> op.portions.any { it.surface in things }
+            is Op.ReplacePortions -> op.removed.any { it.surface in things } || op.added.any { it.surface in things }
+            else -> false
         }
     }
 

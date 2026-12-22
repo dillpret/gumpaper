@@ -17,6 +17,7 @@ import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.text.decor.Decor
+import app.gumpaper.text.decor.DecorBin
 
 /**
  * The bag workshop's edits (WU-11, BAG-15, Section 12.2). Every change applies at once to
@@ -383,14 +384,48 @@ class Workshop(
 
     /**
      * Lays [decor] on [wearer] as one undo step (BAG-14, BAG-17, LETTER-01), together with the ink
-     * written on the wearer itself when a stroke or the eraser went over both.
+     * written on the wearer itself when a stroke or the eraser went over both. What is no longer
+     * there goes to the wastebasket in the same step if it means something (SAFE-08), and what
+     * was put back leaves it.
      */
     fun setDecor(wearer: Id, decor: Decor, ink: LabelInk? = null) {
         val ops = listOfNotNull(
             ink?.let { change(wearer, if (it.isEmpty) null else it.encode()) },
             change(BagInk.decorOf(wearer), decor.encode()),
+            change(BagInk.binOf(wearer), binAfter(wearer, decor).encode()),
         )
         if (ops.isNotEmpty()) perform(*ops.toTypedArray())
+    }
+
+    private fun bin(wearer: Id) = DecorBin.decode(contents.labelBytes(BagInk.binOf(wearer)), wearer)
+
+    private fun binAfter(wearer: Id, decor: Decor): DecorBin {
+        val there = decor.pieces.mapTo(HashSet()) { it.id }
+        val gone = Decor.decode(contents.decorOn(wearer), wearer).pieces.filter { it.id !in there && it.item.worthKeeping(it.ink.hasInk) }
+        return bin(wearer).without(there).plus(gone, clock())
+    }
+
+    /** Something taken off [wearer], waiting in the wastebasket (SAFE-08). */
+    class TakenOff(val wearer: Id, val at: Long, val piece: Decor.Piece)
+
+    /**
+     * What was taken off the flap, the dividers and the covers and spines of [books] (the live
+     * ones). A divider or book in the wastebasket itself keeps what is its own until it is back.
+     */
+    fun takenOff(books: List<Id>): List<TakenOff> =
+        (listOf(bag) + contents.liveDividers.map { BagInk.faceOf(it.id) } + books.flatMap { listOf(it, BagInk.spineOf(it)) })
+            .flatMap { w -> bin(w).things.map { TakenOff(w, it.at, it.piece) } }
+
+    /** Lays [t] back where it was, on top of what lies there now, with its ink (SAFE-16): one undo step. */
+    fun putBack(t: TakenOff) {
+        if (bin(t.wearer).things.none { it.piece.id == t.piece.id }) return
+        setDecor(t.wearer, Decor.decode(contents.decorOn(t.wearer), t.wearer).plus(t.piece))
+    }
+
+    /** Throws [things] away for good (SAFE-12; the caller confirms first); the bag's undo history goes with them, as in [dispose]. */
+    fun disposeTakenOff(things: List<TakenOff>) {
+        val ops = things.groupBy { it.wearer }.mapNotNull { (w, l) -> change(BagInk.binOf(w), bin(w).without(l.mapTo(HashSet()) { it.piece.id }).encode()) }
+        if (ops.isNotEmpty()) permanently(ops)
     }
 
     /** Stands [book] spine out or front out on the book divider (BAG-03). */

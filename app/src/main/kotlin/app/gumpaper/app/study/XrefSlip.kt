@@ -15,6 +15,7 @@ import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.text.CrossReferences
 import kotlin.math.max
@@ -25,7 +26,8 @@ import kotlin.math.min
  * that slides out from under the pressed verse's line, with a tab pointing at the verse, placed
  * below the verse (or above it when there is no room) so it never covers the verse. It lists the
  * verse's references in OpenBible's vote order without counts, as many as fit the screen, with a
- * "more" row to page on. Omitted verses are listed, labelled and cannot be picked.
+ * "more" row to page on. Tapping a row reads that passage; the clip button at its end picks it up
+ * as a clipping instead (XREF-05). Omitted verses are listed, labelled and offer neither.
  *
  * It fills its parent and takes every touch while open: a touch outside the slip closes it
  * (sliding back into the verse), and nothing under it reacts, so dismissing never writes, pans
@@ -39,8 +41,10 @@ class XrefSlip(
     bodyFace: Typeface,
     labelFace: Typeface,
 ) : View(context) {
-    /** Picked a reference that can be clipped. */
-    var onPick: ((CrossReferences.Row) -> Unit)? = null
+    /** A row was tapped: read that passage. */
+    var onOpen: ((CrossReferences.Row) -> Unit)? = null
+    /** A row's clip button was tapped: pick that passage up as a clipping. */
+    var onClip: ((CrossReferences.Row) -> Unit)? = null
     /** The slip finished sliding back in and can be removed. */
     var onGone: (() -> Unit)? = null
 
@@ -56,6 +60,7 @@ class XrefSlip(
     }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f * d; color = if (dark) 0x30FFFFFF else 0x22000000 }
     private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1f * d; color = (inkArgb and 0x00FFFFFF) or 0x1A000000 }
+    private val clipIcon = IconDrawable(IconDrawable.Icon.CLIP, (24f * d).toInt(), ink = (inkArgb and 0x00FFFFFF) or 0xC8000000.toInt())
     private val pressedPaint = Paint().apply { color = (accentArgb and 0x00FFFFFF) or 0x1E000000 }
 
     private var title = ""
@@ -72,10 +77,12 @@ class XrefSlip(
     private val slip = RectF()
     private var below = true
     private var perPage = 4
-    private val rowH get() = 62f * d
+    private val rowH get() = 66f * d
     private val headH get() = 34f * d
     private val footH get() = 40f * d
     private val tabH get() = 11f * d
+    /** The clip button's width, from the slip's edge; it is as tall as its row (at least 48 dp each way). */
+    private val clipW get() = 60f * d
     private val path = Path()
     private val previews = HashMap<Int, StaticLayout>()
 
@@ -181,17 +188,24 @@ class XrefSlip(
             canvas.save(); canvas.translate(x, y + 10f * d); l.draw(canvas); canvas.restore()
         }
         for ((i, row) in rows.withIndex()) {
-            if (i == pressed) canvas.drawRect(slip.left + 4f * d, y, slip.right - 4f * d, y + rowH, pressedPaint)
+            val rowW = if (row.omitted) textW else (slip.right - clipW - x).toInt()
+            if (i == pressed) {
+                if (pressedClip) canvas.drawRect(slip.right - clipW, y, slip.right - 4f * d, y + rowH, pressedPaint)
+                else canvas.drawRect(slip.left + 4f * d, y, slip.right - clipW, y + rowH, pressedPaint)
+            }
             canvas.drawLine(x, y, slip.right - pad, y, rule)
             labelPaint.alpha = if (row.omitted) 0x80 else 0xFF
-            canvas.drawText(ellipsize(row.label, labelPaint, textW), x, y + 22f * d, labelPaint)
+            canvas.drawText(ellipsize(row.label, labelPaint, rowW), x, y + 22f * d, labelPaint)
             if (row.omitted) {
                 // XREF-08: listed, never clippable.
                 canvas.drawText(ellipsize(if (row.missing) "not in this Bible" else "not in the ${abbrev} main text", notePaint, textW), x, y + 44f * d, notePaint)
             } else {
                 val more = if (row.moreVerses > 0) "  +${row.moreVerses} verse${if (row.moreVerses == 1) "" else "s"}" else ""
-                val l = previews.getOrPut(i) { staticLayout(row.preview + more, previewPaint, textW, 2, lineSpacing = 0.92f) }
+                val l = previews.getOrPut(i) { staticLayout(row.preview + more, previewPaint, rowW, 2, lineSpacing = 0.92f) }
                 canvas.save(); canvas.translate(x, y + 27f * d); l.draw(canvas); canvas.restore()
+                val s = clipIcon.intrinsicWidth
+                val cx = (slip.right - clipW / 2 - s / 2f).toInt(); val cy = (y + (rowH - s) / 2f).toInt()
+                clipIcon.setBounds(cx, cy, cx + s, cy + s); clipIcon.draw(canvas)
             }
             y += rowH
         }
@@ -228,6 +242,8 @@ class XrefSlip(
     // ---- Touch ----
 
     private var pressed = -1
+    /** The press is on the row's clip button, not on the row itself. */
+    private var pressedClip = false
     private var downIn = false
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -236,13 +252,14 @@ class XrefSlip(
             MotionEvent.ACTION_DOWN -> {
                 downIn = slip.contains(e.x, e.y) || (e.y in anchor.top..anchor.bottom && e.x in slip.left..slip.right)
                 pressed = rowAt(e.y).takeIf { downIn && it in rows.indices && !rows[it].omitted } ?: -1
+                pressedClip = onClipButton(e.x)
                 invalidate()
             }
-            MotionEvent.ACTION_MOVE -> if (pressed >= 0 && rowAt(e.y) != pressed) { pressed = -1; invalidate() }
+            MotionEvent.ACTION_MOVE -> if (pressed >= 0 && (rowAt(e.y) != pressed || onClipButton(e.x) != pressedClip)) { pressed = -1; invalidate() }
             MotionEvent.ACTION_UP -> {
                 val i = rowAt(e.y)
                 if (!downIn || !slip.contains(e.x, e.y)) { if (!downIn) dismiss() }
-                else if (i in rows.indices && i == pressed) { val row = rows[i]; pressed = -1; onPick?.invoke(row) }
+                else if (i in rows.indices && i == pressed) { val row = rows[i]; pressed = -1; (if (pressedClip) onClip else onOpen)?.invoke(row) }
                 else if (e.y > slip.top + headH + rowH * rows.size && total > perPage) {
                     // XREF-02: access to more, a page at a time, wrapping back to the start.
                     first = if (first + perPage >= total) 0 else first + perPage
@@ -257,6 +274,8 @@ class XrefSlip(
 
     private fun rowAt(y: Float): Int = if (y < slip.top + headH) -1 else ((y - slip.top - headH) / rowH).toInt()
 
+    private fun onClipButton(x: Float) = x >= slip.right - clipW
+
     /** Rows on screen (tests). */
     val shownRows: List<CrossReferences.Row> get() = rows
     /** The slip's rectangle in this view (tests). */
@@ -264,6 +283,7 @@ class XrefSlip(
     val opensBelow get() = below
     /** The next page of rows, as the "more" row does (tests). False when there is no more. */
     fun nextPage(): Boolean { if (first + perPage >= total) return false; first += perPage; load(); return true }
-    /** Taps the row at [i] (tests). */
-    fun pick(i: Int) { rows.getOrNull(i)?.takeIf { !it.omitted }?.let { onPick?.invoke(it) } }
+    /** The row at [i] and its clip button, in this view (tests). */
+    fun rowBounds(i: Int) = RectF(slip.left, slip.top + headH + i * rowH, slip.right - clipW, slip.top + headH + (i + 1) * rowH)
+    fun clipBounds(i: Int) = rowBounds(i).let { RectF(it.right, it.top, slip.right, it.bottom) }
 }
