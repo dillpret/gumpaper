@@ -157,8 +157,8 @@ class GuidePicturesTest {
     @Suppress("DEPRECATION") private fun insetTop(a: MainActivity) = (a.window.decorView.rootWindowInsets?.systemWindowInsetTop ?: 0).toFloat()
     @Suppress("DEPRECATION") private fun insetBottom(a: MainActivity) = (a.window.decorView.rootWindowInsets?.systemWindowInsetBottom ?: 0).toFloat()
 
-    /** The whole screen below Android's status bar; what the bag hangs down to is behind the thin bar at the bottom. */
-    private fun whole(): RectF = on { a -> rect(a.window.decorView).apply { top += insetTop(a) } }
+    /** The whole screen between Android's own bars. */
+    private fun whole(): RectF = on { a -> rect(a.window.decorView).apply { top += insetTop(a); bottom -= insetBottom(a) } }
 
     private fun settle() { waitFor("the page drawn") { on { a -> a.study!!.let { st -> (st.notebook?.view?.tiles ?: st.page.tiles).busy == 0 } } }; Thread.sleep(400) }
 
@@ -183,6 +183,13 @@ class GuidePicturesTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             s = it
             waitFor("the study screen") { on { a -> a.study != null && a.study!!.width > 0 && a.study!!.page.pxPerMm > 0f } }
+            // Android's own row of buttons and apps along the bottom is not part of GumPaper.
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                on { a -> a.window.insetsController?.hide(android.view.WindowInsets.Type.navigationBars()) }
+                val end = SystemClock.uptimeMillis() + 5_000
+                while (SystemClock.uptimeMillis() < end && on { a -> insetBottom(a) } > 0f) Thread.sleep(50)
+                Thread.sleep(700)
+            }
             on { a -> a.study!!.setSplit(0.6, collapsed = true); a.study!!.jumpTo(a.study!!.bookIndex("PSA"), 23) }
             settle()
             along()

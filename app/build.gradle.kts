@@ -110,11 +110,7 @@ abstract class RefreshGuidePictures @Inject constructor(private val exec: ExecOp
     @TaskAction fun refresh() {
         check(adb("shell", "getprop", "ro.kernel.qemu") == "1" || adb("shell", "getprop", "ro.boot.qemu") == "1") { "this empties the debug app, so it only runs on an emulator" }
         val taken = temporaryDir.resolve("taken").apply { deleteRecursively(); mkdirs() }
-        // Swipe navigation, so that no row of Android's own buttons and apps lies over the pictures.
-        val bars = "com.android.internal.systemui.navbar"
-        val swipes = adb("shell", "settings", "get", "secure", "navigation_mode") == "2"
-        if (!swipes) { adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "$bars.gestural"); Thread.sleep(5_000) }
-        try { take(taken) } finally { if (!swipes) adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "$bars.threebutton") }
+        take(taken)
         for (look in listOf("light", "dark")) check(taken.resolve("$look.json").isFile && !taken.resolve(look).listFiles().isNullOrEmpty()) { "no $look pictures came off the emulator" }
         val into = assets.get().asFile
         into.deleteRecursively()
