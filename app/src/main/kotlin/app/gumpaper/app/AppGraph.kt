@@ -58,6 +58,8 @@ class AppGraph(context: Context) {
     val budget = CacheBudget(
         (app.getSystemService(ActivityManager::class.java).largeMemoryClass.toLong() shl 20) / 4,
     )
+    /** The coarse stand-ins kept ready round the screen, so a hard fling never shows bare paper: about a hundred pages. */
+    val standIns = CacheBudget(16L shl 20)
     val meshes = Strokes.MeshCache(budget)
     val fonts = AndroidFonts(app.assets)
     /** The bags' picture files and their display copies (IMPORT-01 to IMPORT-03). */

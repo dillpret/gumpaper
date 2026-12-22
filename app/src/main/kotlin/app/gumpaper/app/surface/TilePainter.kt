@@ -1,7 +1,6 @@
 package app.gumpaper.app.surface
 
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
@@ -15,7 +14,9 @@ import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
 import app.gumpaper.ink.TileCache
 import app.gumpaper.ink.PerfFlags
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -79,6 +80,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         out.reset()
         if (visible.isEmpty || k <= 0f) { out.settled = true; return }
         this.k = k; this.ox = ox; this.oy = oy
+        tiles.shownLevel = level
         request(surface, visible, bounds, level, dirY, path)
         val keys = TileGrid.covering(surface, visible, level)
         val complete = keys.all { tiles.get(it) != null }
@@ -91,10 +93,10 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
                     val r = key.rect
                     canvas.save()
                     canvas.clipRect(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
-                    for ((sk, t) in sn.tiles) if (t.bitmap.width > 1 && sk.rect.intersects(r)) draw(canvas, t.bitmap, sk, null, paint)
+                    for ((sk, t) in sn.tiles) if (t.bitmap.width > 1 && sk.rect.intersects(r)) draw(canvas, t, sk, null, paint)
                     canvas.restore()
                 }
-            } else for ((key, t) in sn.tiles) draw(canvas, t.bitmap, key, null, paint)
+            } else for ((key, t) in sn.tiles) draw(canvas, t, key, null, paint)
         }
         val now = SystemClock.uptimeMillis()
         val fading = ValueAnimator.areAnimatorsEnabled()
@@ -118,11 +120,11 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
                 // Fade in over the stand-in that was showing, so the page sharpens instead of popping.
                 val e = drawFallback(canvas, key)
                 fade.alpha = (255 * a).toInt()
-                draw(canvas, tile.bitmap, key, null, fade)
+                draw(canvas, tile, key, null, fade)
                 out.covered += key.rect to (if (e == NOTHING) tile.epoch else min(e, tile.epoch))
                 animating = true
             } else {
-                draw(canvas, tile.bitmap, key, null, paint)
+                draw(canvas, tile, key, null, paint)
                 out.covered += key.rect to tile.epoch
             }
         }
@@ -166,16 +168,19 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
 
     // ---- Drawing tiles ----
 
-    private fun draw(canvas: Canvas, bmp: Bitmap, key: TileKey, part: MmRect?, p: Paint) {
+    /** Draws [tile] of [key], or only what lies in [part] (surface mm). */
+    private fun draw(canvas: Canvas, tile: TileCache.Tile, key: TileKey, part: MmRect?, p: Paint) {
+        val bmp = tile.bitmap
         if (bmp.width <= 1) return // an empty tile (TileCache shares one transparent pixel)
-        val r = part ?: key.rect
+        val whole = tile.area ?: key.rect
+        val r = if (part == null) whole else MmRect(max(part.minX, whole.minX), max(part.minY, whole.minY), min(part.maxX, whole.maxX), min(part.maxY, whole.maxY))
+        if (r.isEmpty) return
         dst.set(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
         if (part == null) {
             canvas.drawBitmap(bmp, null, dst, p)
         } else {
-            val tr = key.rect
-            val ppm = TileGrid.PX / tr.width
-            src.set(((r.minX - tr.minX) * ppm).toInt(), ((r.minY - tr.minY) * ppm).toInt(), ((r.maxX - tr.minX) * ppm).toInt(), ((r.maxY - tr.minY) * ppm).toInt())
+            val ppm = key.pxPerMm
+            src.set(((r.minX - whole.minX) * ppm).toInt(), ((r.minY - whole.minY) * ppm).toInt(), ceil((r.maxX - whole.minX) * ppm - 1e-6).toInt(), ceil((r.maxY - whole.minY) * ppm - 1e-6).toInt())
             canvas.drawBitmap(bmp, src, dst, p)
         }
     }
@@ -192,7 +197,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             if (p.level <= TileGrid.MIN_LEVEL) break
             p = p.parent()
             val t = tiles.get(p) ?: continue
-            draw(canvas, t.bitmap, p, key.rect, paint); oldest = min(oldest, t.epoch)
+            draw(canvas, t, p, key.rect, paint); oldest = min(oldest, t.epoch)
             break
         }
         for (depth in 2 downTo 1) {
@@ -200,7 +205,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             val n = 1 shl depth
             for (dx in 0 until n) for (dy in 0 until n) {
                 val c = TileKey(key.surface, key.level + depth, key.tx * n + dx, key.ty * n + dy)
-                tiles.get(c)?.let { draw(canvas, it.bitmap, c, null, paint); oldest = min(oldest, it.epoch) }
+                tiles.get(c)?.let { draw(canvas, it, c, null, paint); oldest = min(oldest, it.epoch) }
             }
         }
         return if (oldest == Long.MAX_VALUE) NOTHING else oldest

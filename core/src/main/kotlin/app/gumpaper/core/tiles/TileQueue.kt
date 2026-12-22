@@ -31,9 +31,9 @@ class TileQueue<K : Any>(private val staleNs: Long = STALE_NS) {
         w.frame = frame; w.at = nowNs
     }
 
-    /** Removes and returns the most urgent want that is not stale, or null. */
-    fun next(nowNs: Long): K? {
-        var best: K? = null; var bestRank = Double.MAX_VALUE
+    /** Removes and returns the most urgent want ranked under [below] that is not stale, or null. */
+    fun next(nowNs: Long, below: Double = Double.MAX_VALUE): K? {
+        var best: K? = null; var bestRank = below
         val it = wants.entries.iterator()
         while (it.hasNext()) {
             val (k, w) = it.next()

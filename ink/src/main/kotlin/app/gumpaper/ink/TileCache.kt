@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.PorterDuff
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -13,9 +14,13 @@ import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
+import app.gumpaper.core.tiles.TilePlan
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
 
 /** Supplies tile content on a tile thread. Implementations read the document, never the UI. */
 fun interface TileSource {
@@ -38,17 +43,25 @@ interface TileOverlay {
  * the shared byte budget (PERF-13).
  *
  * An invalidated tile keeps showing its old bitmap until the new one is ready, so edits never
- * flash. All public methods are called on the main thread.
+ * flash. The coarsest stand-ins ([TilePlan.FLOOR_LEVEL]) have a small budget of their own, so a
+ * screenful of sharp tiles never pushes them out, and [ahead] keeps them ready round the screen:
+ * that is what a fling faster than the tiles shows instead of bare paper.
+ * All public methods are called on the main thread.
  */
 class TileCache(
     budget: CacheBudget,
     private val source: TileSource,
     val meshes: Strokes.MeshCache,
     private val overlay: TileOverlay? = null,
+    /** Where the coarsest stand-ins are kept (PERF-13: bounded by bytes too). */
+    private val standIns: CacheBudget = budget,
+    /** How far a surface's paper reaches, when known: its stand-ins are drawn no larger than that. */
+    private val extent: (Id) -> MmRect? = { null },
     /** A tile of [TileKey]'s surface is ready (or failed): only views showing that surface redraw. */
     private val onReady: (TileKey) -> Unit,
 ) {
-    class Tile(val bitmap: Bitmap, val overlayData: Any?, val epoch: Long)
+    /** [area] is the part of the surface the bitmap covers, or null for the tile's whole square. */
+    class Tile(val bitmap: Bitmap, val overlayData: Any?, val epoch: Long, val area: MmRect? = null)
 
     private val main = Handler(Looper.getMainLooper())
     private val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
@@ -59,7 +72,9 @@ class TileCache(
     private val renderers = ThreadLocal.withInitial { TileRenderer(meshes) }
     private val scratch = ConcurrentLinkedQueue<Bitmap>()
 
-    private val tiles = ByteCache<TileKey, Tile>(budget, { it.bitmap.allocationByteCount.toLong() })
+    private val sharp = ByteCache<TileKey, Tile>(budget, { it.bitmap.allocationByteCount.toLong() })
+    private val floor = ByteCache<TileKey, Tile>(standIns, { it.bitmap.allocationByteCount.toLong() })
+    private fun tilesOf(key: TileKey) = if (key.level == TilePlan.FLOOR_LEVEL) floor else sharp
     private val wanted = HashMap<TileKey, Long>() // epoch each key must reach to be fresh
     private val inFlight = HashSet<TileKey>()
     // What the views want rendered, most urgent first (TilePlan ranks); stale wants drop out, so
@@ -71,15 +86,15 @@ class TileCache(
     /** Tiles rendering at once: one per worker, so the most urgent want is chosen as late as possible. */
     val maxInFlight get() = threads
     /** Tiles rendering or waiting to render. */
-    val busy get() = inFlight.size + queue.prune(System.nanoTime())
+    val busy get() = inFlight.size - (if (drawingAhead != null) 1 else 0) + queue.prune(System.nanoTime())
 
     /** Starts a new frame: wants made from now on replace the ranks of earlier frames. */
     fun beginFrame() { frame++ }
 
     /** The newest bitmap for [key], fresh or stale, or null. */
-    fun get(key: TileKey): Tile? = tiles[key]
+    fun get(key: TileKey): Tile? = tilesOf(key)[key]
 
-    fun isFresh(key: TileKey): Boolean = tiles.peek(key)?.let { it.epoch >= (wanted[key] ?: 0L) } ?: false
+    fun isFresh(key: TileKey): Boolean = tilesOf(key).peek(key)?.let { it.epoch >= (wanted[key] ?: 0L) } ?: false
 
     /** The current epoch: a tile rendered from a request made now or later shows every edit so far. */
     val epochNow get() = epoch
@@ -89,25 +104,89 @@ class TileCache(
      * [since]: any of them that is drawn, even as a stand-in, already shows what changed then.
      */
     fun showsSince(surface: Id, local: MmRect, since: Long): Boolean =
-        knownKeys(surface).none { TileGrid.touched(it, local) && (tiles.peek(it)?.epoch ?: Long.MAX_VALUE) < since }
+        knownKeys(surface).none { TileGrid.touched(it, local) && (tilesOf(it).peek(it)?.epoch ?: Long.MAX_VALUE) < since }
 
     /** Marks tiles of [surface] that meet [local] stale at every level. */
     fun invalidate(surface: Id, local: MmRect) {
         epoch++
         val e = epoch
-        for (key in knownKeys(surface)) if (TileGrid.touched(key, local)) wanted[key] = e
+        for (key in knownKeys(surface)) if (TileGrid.touched(key, local)) { wanted[key] = e; dropStandIn(key) }
+        edited()
     }
 
     fun invalidateSurface(surface: Id) {
         epoch++
-        for (key in knownKeys(surface)) wanted[key] = epoch
+        for (key in knownKeys(surface)) { wanted[key] = epoch; dropStandIn(key) }
+        edited()
     }
 
-    fun clear() { tiles.removeIf { true }; wanted.clear(); queue.clear(); epoch++ }
+    fun clear() { sharp.removeIf { true }; floor.removeIf { true }; wanted.clear(); queue.clear(); epoch++ }
+
+    // ---- Stand-ins drawn ahead of time ----
+
+    /** The level the views draw at: above the floor, its tiles are only stand-ins. */
+    var shownLevel = TileGrid.MAX_LEVEL
+    private var aheadKeys: List<TileKey> = emptyList()
+    /** The next of [aheadKeys] to look at: each is drawn at most once per round, so two books sharing the budget cannot keep pushing each other out. */
+    private var aheadAt = 0
+    private var drawingAhead: TileKey? = null
+    private var editedAt = 0L
+    private val later = Runnable { pump() }
+
+    /**
+     * A stand-in that an edit made stale goes at once (the sharp tile keeps showing until it is
+     * redrawn), so nothing waits for it: fresh ink and things just laid down stay drawn over the
+     * page until every tile there shows them ([showsSince]).
+     */
+    private fun dropStandIn(key: TileKey) { if (key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level) floor.remove(key) }
+
+    private fun edited() { editedAt = SystemClock.uptimeMillis(); aheadAt = 0; if (aheadKeys.isNotEmpty()) wakeLater(QUIET_MS) }
+
+    private fun wakeLater(ms: Long) { main.removeCallbacks(later); main.postDelayed(later, ms) }
+
+    /**
+     * Keeps stand-ins ready for [keys] ([TilePlan.FLOOR_LEVEL], nearest first): one at a time, only
+     * while nothing on or near the screen is wanted and no edit was just made, as many as fit in
+     * three quarters of their budget. Never counted in [busy], as nobody waits for them.
+     */
+    fun ahead(keys: List<TileKey>) {
+        var room = standIns.maxBytes * 3 / 4
+        aheadKeys = keys.takeWhile { k -> room -= sizeOf(k); room >= 0 }
+        // Most recently used, nearest last, so what drops out first is what lies furthest off.
+        for (k in aheadKeys.asReversed()) floor[k]
+        aheadAt = 0
+        pump()
+    }
+
+    private fun sizeOf(key: TileKey): Long = (areaOf(key) ?: key.rect).let { ceil(it.width * key.pxPerMm).toLong() * ceil(it.height * key.pxPerMm).toLong() * 4 }
+
+    /** The part of stand-in [key] its paper reaches, in whole pixels, or null for all of it. */
+    private fun areaOf(key: TileKey): MmRect? {
+        if (key.level != TilePlan.FLOOR_LEVEL) return null
+        val e = extent(key.surface) ?: return null
+        val r = key.rect; val px = key.pxPerMm
+        val x0 = max(r.minX, e.minX); val y0 = max(r.minY, e.minY); val x1 = min(r.maxX, e.maxX); val y1 = min(r.maxY, e.maxY)
+        if (x1 <= x0 || y1 <= y0) return null
+        return MmRect(x0, y0, x0 + ceil((x1 - x0) * px) / px, y0 + ceil((y1 - y0) * px) / px)
+    }
+
+    /** True once every stand-in asked for with [ahead] is drawn. */
+    val aheadReady: Boolean get() = drawingAhead == null && aheadAt >= aheadKeys.size
+
+    private fun nextAhead(): TileKey? {
+        while (aheadAt < aheadKeys.size && aheadKeys[aheadAt].let { isFresh(it) || it in inFlight }) aheadAt++
+        if (drawingAhead != null || aheadAt >= aheadKeys.size) return null
+        val wait = editedAt + QUIET_MS - SystemClock.uptimeMillis()
+        if (wait > 0) { wakeLater(wait); return null }
+        val key = aheadKeys[aheadAt++]
+        wanted.getOrPut(key) { epoch }
+        drawingAhead = key
+        return key
+    }
 
     private fun knownKeys(surface: Id): List<TileKey> {
         // Forget keys whose bitmap was evicted and that are not rendering: they start fresh.
-        wanted.keys.removeAll { tiles.peek(it) == null && it !in inFlight }
+        wanted.keys.removeAll { tilesOf(it).peek(it) == null && it !in inFlight }
         return wanted.keys.filter { it.surface == surface }
     }
 
@@ -117,9 +196,10 @@ class TileCache(
      */
     fun request(key: TileKey, rank: Double = 1.0): Boolean {
         val need = wanted.getOrPut(key) { epoch }
-        val have = tiles.peek(key)
+        val have = tilesOf(key).peek(key)
         if (have != null && have.epoch >= need) { queue.remove(key); return false }
-        if (key in inFlight) return true
+        // Now somebody waits for it: they hear when it is ready.
+        if (key in inFlight) { if (key == drawingAhead) drawingAhead = null; return true }
         queue.want(key, rank, frame, System.nanoTime())
         pump()
         return true
@@ -130,7 +210,7 @@ class TileCache(
         // The view was released while tiles were rendering: their results still post back here.
         if (workers.isShutdown) return
         while (inFlight.size < threads) {
-            val key = queue.next(System.nanoTime()) ?: return
+            val key = queue.next(System.nanoTime(), TilePlan.PREFETCH_RANK) ?: nextAhead() ?: queue.next(System.nanoTime()) ?: return
             if (key in inFlight || isFresh(key)) continue
             start(key)
         }
@@ -138,15 +218,19 @@ class TileCache(
 
     private fun start(key: TileKey) {
         inFlight += key
-        val jobEpoch = epoch
+        val jobEpoch = epoch; val area = areaOf(key)
         workers.execute {
-            val result = try { render(key, jobEpoch) } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
+            val result = try { render(key, jobEpoch, area) } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
             main.post {
                 inFlight -= key
+                val ahead = key == drawingAhead
+                if (ahead) drawingAhead = null
                 if (workers.isShutdown) return@post
-                if (result != null) tiles.put(key, result)
+                // A stand-in that an edit overtook is not kept (see dropStandIn).
+                val overtaken = key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level && jobEpoch < (wanted[key] ?: 0L)
+                if (result != null && !overtaken) tilesOf(key).put(key, result)
                 pump()
-                onReady(key)
+                if (!ahead) onReady(key)
             }
         }
     }
@@ -154,18 +238,19 @@ class TileCache(
     /** Where tile render time goes (debug overlay, HeavyScrollTest): reading, drawing, uploading. */
     val timing = RenderTiming()
 
-    private fun render(key: TileKey, jobEpoch: Long): Tile? {
+    private fun render(key: TileKey, jobEpoch: Long, area: MmRect?): Tile? {
         val t0 = System.nanoTime()
         val content = source.content(key) ?: return null
         val t1 = System.nanoTime()
         // A tile with nothing on it (most of a margin section) costs no memory: one shared pixel.
         if (content.art == null && content.ink.isEmpty() && content.lying.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
-        val bmp = scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
+        val r = area ?: key.rect
+        val bmp = if (area != null) Bitmap.createBitmap(Math.round(r.width * key.pxPerMm).toInt(), Math.round(r.height * key.pxPerMm).toInt(), Bitmap.Config.ARGB_8888)
+            else scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
         // Opaque paper: the tile is drawn without blending (scratch bitmaps are reused, so set both ways).
         bmp.setHasAlpha(!(PerfFlags.tuned && content.art?.opaque == true && (content.outline == null || content.outline.isRectangle)))
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        val r = key.rect
         val scale = key.pxPerMm.toFloat()
         c.scale(scale, scale)
         c.translate(-r.minX.toFloat(), -r.minY.toFloat())
@@ -176,10 +261,10 @@ class TileCache(
         val hw = bmp.copy(Bitmap.Config.HARDWARE, false)
         timing.add(key.level, content.ink.size, t1 - t0, t2 - t1, System.nanoTime() - t2)
         return if (hw != null) {
-            if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
-            Tile(hw, extra, jobEpoch)
+            if (area == null && scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
+            Tile(hw, extra, jobEpoch, area)
         } else {
-            Tile(bmp, extra, jobEpoch)
+            Tile(bmp, extra, jobEpoch, area)
         }
     }
 
@@ -189,9 +274,11 @@ class TileCache(
         o.draw(canvas, key, d, tile.bitmap)
     }
 
-    fun shutdown() = workers.shutdownNow()
+    fun shutdown() { main.removeCallbacks(later); aheadKeys = emptyList(); floor.removeIf { true }; workers.shutdownNow() }
 
     private companion object {
+        /** How long after an edit stand-ins wait before they are drawn again, so writing is never slowed. */
+        const val QUIET_MS = 600L
         val EMPTY: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     }
 

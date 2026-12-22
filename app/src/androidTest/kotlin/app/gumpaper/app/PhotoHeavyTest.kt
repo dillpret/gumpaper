@@ -141,15 +141,20 @@ class PhotoHeavyTest {
                 }
                 val (f1, u1, b1) = counts()
                 Log.i("GumPaperTest", "PERF-13 steady: frames=${f1 - f0} blurry=${u1 - u0} blank=${b1 - b0}")
+                // Three hard flings, one straight after the other, from where the reader had paused.
+                waitFor("stand-ins", 40_000) { on(s) { _ -> v.tiles.aheadReady } }
+                val (fp, up, bp) = counts()
                 repeat(3) { on(s) { _ -> v.fling(0f, -9_000f) }; Thread.sleep(1500) }
                 val (f2, u2, b2) = counts()
                 val pss = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }.totalPss / 1024
-                Log.i("GumPaperTest", "PERF-13 flings: frames=${f2 - f1} blurry=${u2 - u1} blank=${b2 - b1}; caches ${graph.budget.usedBytes / 1048576} MB; pss $pss MB; tiles: " + on(s) { _ -> v.tiles.timing.summary().replace('\n', ';') })
+                Log.i("GumPaperTest", "PERF-13 flings: frames=${f2 - fp} blurry=${u2 - up} blank=${b2 - bp}; caches ${graph.budget.usedBytes / 1048576} + ${graph.standIns.usedBytes / 1048576} MB; pss $pss MB; tiles: " + on(s) { _ -> v.tiles.timing.summary().replace('\n', ';') })
                 waitFor("the landing page is drawn", 20_000) { on(s) { _ -> v.tiles.busy == 0 } }
                 quickShot("92-photo-landing")
                 assertTrue("caches ${graph.budget.usedBytes} within ${graph.budget.maxBytes}", graph.budget.usedBytes <= graph.budget.maxBytes)
                 // The emulator draws and uploads in software, so a little bare paper is allowed; the tablet gives the real figure.
                 assertTrue("steady scroll showed bare paper in ${b1 - b0} of ${f1 - f0} frames", (b1 - b0) * 5 <= (f1 - f0))
+                assertTrue("flings showed bare paper in ${b2 - bp} of ${f2 - fp} frames", (b2 - bp) * 20 <= (f2 - fp))
+                assertTrue("stand-ins ${graph.standIns.usedBytes} within ${graph.standIns.maxBytes}", graph.standIns.usedBytes <= graph.standIns.maxBytes)
                 on(s) { a -> a.study!!.back() }
             }
         } finally {

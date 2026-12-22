@@ -48,7 +48,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val scrolls = BibleShelf.scrolls(graph.reader, bible)
     private val history: History = Edits.loadHistory(graph.reader, bible.id, HISTORY_DEPTH)
     val doc = Document(graph.reader, graph.saves, history)
-    internal val page = StudyView(context, graph.budget, graph.meshes, graph.reader, doc)
+    internal val page = StudyView(context, graph.budget, graph.meshes, graph.reader, doc, graph.standIns)
     internal val ipv = InProgressStrokesView(context)
     private val input = StudyInput(page, ipv, doc, bible.id)
     /** The magic margin and the divider between it and the Bible (MARGIN-02). */
