@@ -84,7 +84,8 @@ class SatchelView(
         val mirrored = scaleX < 0
         CoverFlap.draw(canvas, items, look, styleOf, visibleTop = -flapBottom / k, chosen = chosen, showEmpty = false,
             // Left-handed, the whole satchel is mirrored; the writing never is, so it is left off.
-            label = if (mirrored) null else c.label(c.bag))
+            label = if (mirrored) null else c.label(c.bag),
+            letters = { if (!mirrored) BagLetterArt.draw(it, c.bag, c.lettersOn(c.bag), look.argb, k) })
         active()?.let { a -> CoverFlap.drawActive(canvas, a, styleOf, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
         canvas.restore()
     }
