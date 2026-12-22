@@ -120,6 +120,11 @@ class StoreTest {
         )
         s.putLayout(scroll.id, layout)
         assertTrue(layout.encode().contentEquals(s.layout(scroll.id)!!.encode()))
+        // A book bound before format 2 still opens, and one from a newer app is refused.
+        s.db.exec("UPDATE layout SET format = 1 WHERE surface_id = ?", scroll.id.toBytes())
+        assertTrue(layout.encode().contentEquals(s.layout(scroll.id)!!.encode()))
+        s.db.exec("UPDATE layout SET format = ? WHERE surface_id = ?", app.gumpaper.text.layout.FrozenLayout.FORMAT + 1L, scroll.id.toBytes())
+        assertTrue(runCatching { s.layout(scroll.id) }.isFailure)
     }
 
     @Test fun tallPortionIsFoundFromAnyBandItCrosses() {

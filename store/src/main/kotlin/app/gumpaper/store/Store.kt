@@ -857,7 +857,8 @@ class Store(val db: Db) {
         db.exec("INSERT OR REPLACE INTO layout(surface_id, format, data) VALUES (?, ?, ?)", surface.toBytes(), FrozenLayout.FORMAT.toLong(), layout.encode())
 
     fun layout(surface: Id): FrozenLayout? = db.queryOne("SELECT format, data FROM layout WHERE surface_id = ?", surface.toBytes()) {
-        check(it.long(0) == FrozenLayout.FORMAT.toLong()) { "layout format ${it.long(0)} is newer than this app" }
+        // Books bound by an earlier build keep their older format, which still decodes.
+        check(it.long(0) in 1L..FrozenLayout.FORMAT.toLong()) { "layout format ${it.long(0)} is newer than this app" }
         FrozenLayout.decode(it.bytes(1))
     }
 
