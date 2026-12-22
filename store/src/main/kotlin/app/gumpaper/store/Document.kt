@@ -38,6 +38,8 @@ class Document(
     private val markNotes = HashMap<Id, Id>()
     /** Mark id -> style id, for portions whose mark is not on disk yet. */
     private val markStyles = HashMap<Id, Id>()
+    /** Mark id -> the Keepsake that drew it, for marks that may not be on disk yet (TAG-04). */
+    private val markKeepsakes = HashMap<Id, Id>()
     private var version = 0L
     private val listeners = CopyOnWriteArrayList<Listener>()
 
@@ -291,6 +293,7 @@ class Document(
                 is Op.AddMark -> {
                     markStyles[op.mark.id] = op.mark.style
                     op.mark.annotation?.let { markNotes[op.mark.id] = it }
+                    op.mark.keepsake?.let { markKeepsakes[op.mark.id] = it }
                     op.portions.forEach { overlay[it.id] = Entry(Ink(it, op.mark.style), v); touched += it }
                 }
                 is Op.RemoveMark -> op.portions.forEach { overlay[it.id] = Entry(null, v); touched += it }
@@ -331,6 +334,9 @@ class Document(
         onApplied?.invoke(edit)
         return stamp
     }
+
+    /** The Keepsake that drew [mark], or null for an ordinary one. */
+    fun keepsakeOf(mark: Id): Id? = synchronized(lock) { markKeepsakes[mark] } ?: reader.mark(mark)?.keepsake
 
     private fun styleOf(mark: Id): Id = markStyles[mark] ?: reader.mark(mark)?.style?.also { markStyles[mark] = it }
         ?: error("mark $mark has no style")

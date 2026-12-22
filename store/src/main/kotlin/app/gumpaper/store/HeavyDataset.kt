@@ -21,7 +21,7 @@ import kotlin.math.sin
 /**
  * The heavy test dataset (PERF-11), Bible part: ten years of marks on about half the verses of a
  * bound Bible, and 3,000 notes whose margin sections hold handwriting (most about one screen
- * long, a few ten screens or more). The notebook, photo and Keepsake parts come with Phase 2 and 3.
+ * long, a few ten screens or more). The long canvas and the Keepsake part are separate functions below.
  *
  * Rows are written directly in a few large transactions, with no undo history, because the data
  * stands for years of past study. Deterministic for a given [Spec.seed].
@@ -159,6 +159,19 @@ object HeavyDataset {
             }
         }
         return strokes
+    }
+
+    /**
+     * The Keepsake part (PERF-11): [uses] of [book]'s marks, spread evenly through it, become marks
+     * of [keepsake], as if years of them had been made with it. Returns how many there were to take.
+     */
+    fun populateKeepsake(store: Store, book: Id, keepsake: Id, uses: Int = 2000): Int {
+        val marks = store.db.query(
+            """SELECT DISTINCT p.mark_id FROM ink_portion p JOIN surface s ON s.seq = p.surface_seq JOIN mark m ON m.id = p.mark_id
+               WHERE s.book_id = ? AND s.kind <> ? AND m.keepsake_id IS NULL ORDER BY p.seq""", book.toBytes(), SurfaceKind.MARGIN_SECTION.code) { it.bytes(0) }
+        val n = min(uses, marks.size)
+        store.db.transaction { for (i in 0 until n) store.db.exec("UPDATE mark SET keepsake_id = ? WHERE id = ?", keepsake.toBytes(), marks[(i.toLong() * marks.size / n).toInt()]) }
+        return n
     }
 
     /** A slightly wavering line from [x0] to [x1] at [y], sampled every half millimetre. */

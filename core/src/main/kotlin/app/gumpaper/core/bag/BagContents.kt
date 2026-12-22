@@ -89,6 +89,9 @@ class BagContents(
     /** Items lying loose on [divider] (not inside a container). */
     fun itemsOn(divider: Id): List<Item> = items.filter { it.place.divider == divider && it.place.container == null && it.stationery.tool != ToolType.ERASER && it.stationery.id !in slots }
 
+    /** The Keepsake [id] (its pocket's and category's id): its tool, or null once it is deleted or thrown away. */
+    fun keepsake(id: Id): Item? = items.firstOrNull { it.stationery.keepsake == id }
+
     /** The one eraser (TOOL-01). It lives in its own quick slot, never on a divider or in a container. */
     val eraser: Item? get() = itemMap.values.firstOrNull { it.stationery.tool == ToolType.ERASER && it.stationery.trashedAt == null }
 
@@ -135,6 +138,7 @@ class BagContents(
             is Op.AddStationery -> itemMap[op.item.id] = Item(op.item, op.place)
             is Op.RemoveStationery -> itemMap.remove(op.item.id)
             is Op.SetStationeryStyle -> itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery.copy(style = op.to), it.place) }
+            is Op.SetKeepsake -> itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery.copy(keepsake = op.to), it.place) }
             is Op.TrashStationery -> itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery.copy(trashedAt = op.to), it.place) }
             is Op.MoveItem -> {
                 itemMap[op.item]?.let { itemMap[op.item] = Item(it.stationery, op.to) }

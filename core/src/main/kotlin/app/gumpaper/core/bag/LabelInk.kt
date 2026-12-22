@@ -22,10 +22,11 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
     /**
      * One line: [xy] holds x, y pairs in the label's millimetres. [style] is the interned look of
      * the tool that drew it (null: a plain round line in [argb]); [pressure] (0 to 1) and [timeMs]
-     * (from the stroke's start), when present, have one value per point.
+     * (from the stroke's start), when present, have one value per point. [keepsake] is the Keepsake
+     * that drew it on a book cover (TAG-14); ink elsewhere on the bag never carries one (TAG-15).
      */
     class Stroke(val argb: Int, val widthMm: Float, val xy: FloatArray, val style: app.gumpaper.core.Id? = null,
-                 val pressure: FloatArray? = null, val timeMs: IntArray? = null) {
+                 val pressure: FloatArray? = null, val timeMs: IntArray? = null, val keepsake: app.gumpaper.core.Id? = null) {
         init {
             require(xy.size >= 2 && xy.size % 2 == 0) { "points come in x, y pairs" }
             require(pressure == null || pressure.size == xy.size / 2) { "one pressure per point" }
@@ -60,7 +61,7 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
                 val u = (st.xy[i * 2] - W / 2) * k; val v = (st.xy[i * 2 + 1] - H / 2) * k
                 if (turned) { xy[i * 2] = cx + v; xy[i * 2 + 1] = cy - u } else { xy[i * 2] = cx + u; xy[i * 2 + 1] = cy + v }
             }
-            Stroke(st.argb, st.widthMm * k, xy, st.style, st.pressure, st.timeMs)
+            Stroke(st.argb, st.widthMm * k, xy, st.style, st.pressure, st.timeMs, st.keepsake)
         }, Space.OBJECT)
     }
 
@@ -85,8 +86,9 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
             o.writeInt(strokes.size)
             for (s in strokes) {
                 o.writeInt(s.argb); o.writeFloat(s.widthMm)
-                o.writeByte((if (s.style != null) 1 else 0) or (if (s.pressure != null) 2 else 0) or (if (s.timeMs != null) 4 else 0))
+                o.writeByte((if (s.style != null) 1 else 0) or (if (s.pressure != null) 2 else 0) or (if (s.timeMs != null) 4 else 0) or (if (s.keepsake != null) 8 else 0))
                 s.style?.let { o.writeLong(it.hi); o.writeLong(it.lo) }
+                s.keepsake?.let { o.writeLong(it.hi); o.writeLong(it.lo) }
                 o.writeInt(s.points)
                 // Hundredths of a millimetre are finer than any hand.
                 for (v in s.xy) o.writeShort((v * 100f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
@@ -98,8 +100,8 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
     }
 
     companion object {
-        /** Format 1: strip labels with plain strokes. Format 2 adds the space, tool looks, pressure and timing. */
-        const val FORMAT = 2
+        /** Format 1: strip labels with plain strokes. Format 2 adds the space, tool looks, pressure and timing. Format 3 adds a stroke's Keepsake. */
+        const val FORMAT = 3
         /** The writing strip, in millimetres: about three to one, like a tab or a name tape. */
         const val W = 60f
         const val H = 20f
@@ -115,16 +117,17 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
                         val argb = i.readInt(); val w = i.readFloat(); val n = i.readInt()
                         Stroke(argb, w, FloatArray(n * 2) { i.readShort() / 100f })
                     })
-                    2 -> {
+                    2, 3 -> {
                         val space = Space.entries[i.readUnsignedByte()]
                         LabelInk(List(i.readInt()) {
                             val argb = i.readInt(); val w = i.readFloat(); val flags = i.readUnsignedByte()
                             val style = if (flags and 1 != 0) app.gumpaper.core.Id.of(i.readLong(), i.readLong()) else null
+                            val keepsake = if (flags and 8 != 0) app.gumpaper.core.Id.of(i.readLong(), i.readLong()) else null
                             val n = i.readInt()
                             val xy = FloatArray(n * 2) { i.readShort() / 100f }
                             val p = if (flags and 2 != 0) FloatArray(n) { i.readUnsignedByte() / 255f } else null
                             val t = if (flags and 4 != 0) IntArray(n) { i.readInt() } else null
-                            Stroke(argb, w, xy, style, p, t)
+                            Stroke(argb, w, xy, style, p, t, keepsake)
                         }, space)
                     }
                     else -> throw IllegalArgumentException("unknown label format $format")

@@ -118,6 +118,9 @@ enum class ToolType(override val code: String) : Coded {
 /** The tools that lay a piece of paper, a sticker or a strip of tape down instead of leaving ink (WU-26, WU-27). */
 val SHEET_TOOLS = setOf(ToolType.STICKY_NOTE, ToolType.SCRAP, ToolType.STICKER, ToolType.TAPE)
 
+/** The tools that can be made a Keepsake (TOOL-06). */
+val KEEPSAKE_TOOLS = setOf(ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.STICKER, ToolType.TAPE, ToolType.STICKY_NOTE)
+
 /**
  * What a stationery item looks like and gives (TOOL-03): the ink of a pen ([BrushStyle]), or the
  * pieces of a pad or sticker ([Sheet]). An immutable snapshot, stored once per distinct content.
@@ -251,12 +254,19 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
     STICKER_BOOK("stickerbook"),
     /** Rolls of tape on a ring, fanned out when it is tapped (BAG-16). It holds nothing else. */
     TAPE_RING("tapering"),
+    /**
+     * A Keepsake's clipping pocket (TAG-05): a paper pouch with its one tool clipped to the front
+     * and clippings peeking out of the top. Its id is the Keepsake's. It stays with its tool for
+     * good, so nothing else goes in; tapping it opens the collection.
+     */
+    KEEPSAKE("keepsake", capacity = 1, alwaysOpen = true),
     ;
 
     /** Whether [tool] fits in here: stickers go in books, tape on rings, and pads are too wide for pen holders. */
     fun holds(tool: ToolType): Boolean = when (this) {
         STICKER_BOOK -> tool == ToolType.STICKER
         TAPE_RING -> tool == ToolType.TAPE
+        KEEPSAKE -> tool in KEEPSAKE_TOOLS
         else -> tool !in SHEET_TOOLS
     }
 }

@@ -20,6 +20,7 @@ object Edits {
             is Op.AddStationery -> store.insertStationery(op.item, op.place)
             is Op.RemoveStationery -> store.deleteStationery(op.item.id)
             is Op.SetStationeryStyle -> store.setStationeryStyle(op.item, op.to)
+            is Op.SetKeepsake -> store.setKeepsake(op.bag, op.item, op.to)
             is Op.TrashStationery -> store.setStationeryTrashed(op.item, op.to)
             is Op.MoveItem -> store.setPlace(op.item, op.to)
             is Op.AddDivider -> store.insertDivider(op.divider)

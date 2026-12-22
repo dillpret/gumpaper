@@ -164,6 +164,15 @@ class Store(val db: Db) {
         db.queryOne("SELECT bag_id FROM stationery WHERE id = ?", id.toBytes()) { Id.fromBytes(it.bytes(0)) }?.let { useStickerPicture(id, it, style) }
     }
 
+    /**
+     * Makes a tool the Keepsake [keepsake]. The keepsake row then stays for ever, even once the tool
+     * is thrown away: ink and undo histories keep naming the category they were made in (SAFE-13).
+     */
+    fun setKeepsake(bag: Id, item: Id, keepsake: Id?) = db.transaction {
+        if (keepsake != null) db.exec("INSERT OR IGNORE INTO keepsake(id, bag_id, created_at) VALUES (?, ?, ?)", keepsake.toBytes(), bag.toBytes(), System.currentTimeMillis())
+        db.exec("UPDATE stationery SET keepsake_id = ? WHERE id = ?", keepsake?.toBytes(), item.toBytes())
+    }
+
     /** The picture on a sticker, or tiled on a pad, with [style]. */
     fun pictureOf(style: Id?): String? = (style?.let(::look) as? Sheet)?.look?.picture
 
@@ -384,8 +393,8 @@ class Store(val db: Db) {
     fun insertObject(o: PlacedObject) = db.transaction {
         insertSurface(o.surface)
         db.exec(
-            "INSERT INTO placed_object(surface_id, book_id, parent_id, look, x_mm, y_mm, rot_deg, scale, trashed_at, taped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            o.id.toBytes(), o.book.toBytes(), o.parent.toBytes(), LookCodec.encode(o.look), o.xMm, o.yMm, o.rotDeg, o.scale, o.trashedAt, if (o.taped) 1 else 0,
+            "INSERT INTO placed_object(surface_id, book_id, parent_id, look, x_mm, y_mm, rot_deg, scale, trashed_at, taped, keepsake_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            o.id.toBytes(), o.book.toBytes(), o.parent.toBytes(), LookCodec.encode(o.look), o.xMm, o.yMm, o.rotDeg, o.scale, o.trashedAt, if (o.taped) 1 else 0, o.keepsake?.toBytes(),
         )
         usePicture(o)
     }
@@ -418,7 +427,7 @@ class Store(val db: Db) {
     }
 
     private val objectColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
-                  o.look, o.x_mm, o.y_mm, o.rot_deg, o.scale, o.trashed_at, o.taped
+                  o.look, o.x_mm, o.y_mm, o.rot_deg, o.scale, o.trashed_at, o.taped, o.keepsake_id
            FROM placed_object o JOIN surface s ON s.id = o.surface_id"""
 
     fun objectsOn(parent: Id): List<PlacedObject> =
@@ -436,6 +445,7 @@ class Store(val db: Db) {
 
     private fun objectRow(it: Row) = PlacedObject(
         surfaceRow(it), LookCodec.decode(it.string(12)), it.double(13), it.double(14), it.double(15).toFloat(), it.double(16).toFloat(), it.longOrNull(17), it.long(18) != 0L,
+        it.bytesOrNull(19)?.let(Id::fromBytes),
     )
 
     /** The bag [book] belongs to. */
@@ -463,12 +473,17 @@ class Store(val db: Db) {
         deleteSurface(id)
     }
 
-    /** Every heading in [book]'s pages, in one read (PERF-05). */
-    fun headings(book: Id): List<Heading> = db.query(
-        """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
+    private val headingColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
                   h.level, h.x_mm, h.y_mm, h.trashed_at
-           FROM heading h JOIN surface s ON s.id = h.surface_id WHERE h.book_id = ? ORDER BY s.created_at, s.id""", book.toBytes(),
-    ) { Heading(surfaceRow(it), it.long(12).toInt(), it.double(13), it.double(14), it.longOrNull(15)) }
+           FROM heading h JOIN surface s ON s.id = h.surface_id"""
+
+    /** Every heading in [book]'s pages, in one read (PERF-05). */
+    fun headings(book: Id): List<Heading> =
+        db.query("$headingColumns WHERE h.book_id = ? ORDER BY s.created_at, s.id", book.toBytes(), read = ::headingRow)
+
+    fun headingById(id: Id): Heading? = db.queryOne("$headingColumns WHERE h.surface_id = ?", id.toBytes(), read = ::headingRow)
+
+    private fun headingRow(it: Row) = Heading(surfaceRow(it), it.long(12).toInt(), it.double(13), it.double(14), it.longOrNull(15))
 
     fun surfaceById(id: Id): Surface? = db.queryOne(
         """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline
@@ -593,8 +608,10 @@ class Store(val db: Db) {
 
     fun annotations(scroll: Id): List<Annotation> = db.query(
         "SELECT id, book_id, scroll_id, section_id, start, argb, created_at, trashed_at FROM annotation WHERE scroll_id = ? ORDER BY created_at, id",
-        scroll.toBytes(),
-    ) { Annotation(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), Id.fromBytes(it.bytes(2)), Id.fromBytes(it.bytes(3)), it.stringOrNull(4), it.long(5).toInt(), it.long(6), it.longOrNull(7)) }
+        scroll.toBytes(), read = ::annotationRow,
+    )
+
+    private fun annotationRow(it: Row) = Annotation(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), Id.fromBytes(it.bytes(2)), Id.fromBytes(it.bytes(3)), it.stringOrNull(4), it.long(5).toInt(), it.long(6), it.longOrNull(7))
 
     // Marks and ink
 
@@ -673,6 +690,33 @@ class Store(val db: Db) {
                WHERE p.surface_seq = ? AND m.annotation_id IS NOT NULL ORDER BY p.seq""", s,
         ) { NotePortion(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(6)), Id.fromBytes(it.bytes(1)), MmRect(it.double(2), it.double(3), it.double(4), it.double(5))) }
     }
+
+    // Keepsake uses (WU-28)
+
+    class KeepsakeInk(val portion: Id, val surface: Id, val bounds: MmRect)
+
+    /** Every piece of ink [keepsake] has left in books that are not in the wastebasket, oldest first (TAG-04). */
+    fun keepsakeInk(keepsake: Id): List<KeepsakeInk> = db.query(
+        """SELECT p.id, s.id, b.min_x, b.min_y, b.max_x, b.max_y
+           FROM mark m JOIN ink_portion p ON p.mark_id = m.id JOIN ink_portion_box b ON b.seq = p.seq
+           JOIN surface s ON s.seq = p.surface_seq JOIN book k ON k.id = s.book_id
+           WHERE m.keepsake_id = ? AND k.trashed_at IS NULL ORDER BY p.seq""", keepsake.toBytes(),
+    ) { KeepsakeInk(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), MmRect(it.double(2), it.double(3), it.double(4), it.double(5))) }
+
+    /** Every sticker, strip of tape and sticky note laid with [keepsake] and still there. */
+    fun keepsakeObjects(keepsake: Id): List<PlacedObject> = db.query(
+        "$objectColumns JOIN book k ON k.id = o.book_id WHERE o.keepsake_id = ? AND o.trashed_at IS NULL AND k.trashed_at IS NULL ORDER BY s.created_at, s.id",
+        keepsake.toBytes(), read = ::objectRow)
+
+    /** The note whose margin section [section] is. */
+    fun annotationOf(section: Id): Annotation? = db.queryOne(
+        "SELECT id, book_id, scroll_id, section_id, start, argb, created_at, trashed_at FROM annotation WHERE section_id = ?", section.toBytes(), read = ::annotationRow)
+
+    /** How far down [scroll] the first of [note]'s marks is, or null when it has none there. */
+    fun noteTop(note: Id, scroll: Id): Double? = db.queryOne(
+        """SELECT MIN(b.min_y) FROM mark m JOIN ink_portion p ON p.mark_id = m.id JOIN ink_portion_box b ON b.seq = p.seq
+           WHERE m.annotation_id = ? AND p.surface_seq = (SELECT seq FROM surface WHERE id = ?)""", note.toBytes(), scroll.toBytes(),
+    ) { it.doubleOrNull(0) }
 
     private fun bandOf(y: Double): Long = Math.floorDiv(Math.floor(y).toLong(), BAND_MM.toLong())
     private fun bands(minY: Double, maxY: Double): LongRange = bandOf(minY)..bandOf(maxY)
