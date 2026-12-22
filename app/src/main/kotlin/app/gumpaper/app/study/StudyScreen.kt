@@ -1401,8 +1401,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /**
      * CLIP-02: a compact book, chapter and verse picker over the page (the page and the writing
      * position stay as they are). Verses are chosen as a range, like days in a date range picker
-     * (book = year, chapter = month, verse = day; owner 2026-12-21), and the passage is then held,
-     * ready to lay on a page with a tap. [initial] opens on a range already chosen (changing the
+     * (book = year, chapter = month, verse = day; owner 2026-12-21). Over a notebook the passage
+     * then lies down under the writing ([landPassage]); over the Bible it is held, ready to lay
+     * down with a tap. [initial] opens on a range already chosen (changing the
      * verses of a held or placed clipping) from Bible [fixedSource]; [onRange] gets the new range
      * instead of holding it.
      */
@@ -1419,10 +1420,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val src = (fixedSource?.let { f -> bibles.firstOrNull { it.id == f } }) ?: bibles.firstOrNull { it.id == clipSource } ?: bibles.firstOrNull { it.id == bible.id } ?: bibles.firstOrNull() ?: return
         val source = src.textSource ?: return
         val books = BibleImport.books(graph.reader, source)
-        val refs = Xrefs.forSource(context, graph, source)
         val chapterCache = HashMap<Int, List<Int>>()
         fun chapters(b: Int): List<Int> = chapterCache.getOrPut(b) {
-            generateSequence(1) { it + 1 }.takeWhile { ch -> BibleImport.chapterItems(graph.reader, source, books[b].first, ch) != null }.toList()
+            BibleImport.chapterNumbers(graph.reader, source, books[b].first)
         }
         val verseCache = HashMap<Pair<Int, Int>, List<Int>>()
         fun verses(b: Int, ch: Int): List<Int> = verseCache.getOrPut(b to ch) {
@@ -1451,7 +1451,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onPickRange = { b, fc, fv, tc, tv ->
                 closePicker()
                 if (onRange != null) onRange(src.id, books[b].first, fc, fv, tc, tv)
-                else startPendingRange(src.id, books[b].first, fc, fv, tc, tv, refs)
+                // CLIP-12: in a notebook the passage lies down by itself; reading, a tap says where.
+                else if (notebook?.let { landPassage(it, src.id, books[b].first, fc, fv, tc, tv) } != true)
+                    startPendingRange(src.id, books[b].first, fc, fv, tc, tv, Xrefs.forSource(context, graph, source))
             },
             maxVerses = MAX_CLIP_VERSES, initial = start,
             header = header, titleText = if (initial != null) "Change the verses" else "Choose a passage to place",
@@ -1551,12 +1553,50 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val (i, lx, ly) = n.view.pageAt(x, y) ?: return false
         val pageSurface = n.view.pages.getOrNull(i) ?: return false
         val pageW = n.binding.widthMm
-        val w = paste?.layout?.widthMm ?: if (pageW != null) minOf(NOTEBOOK_CLIP_WIDTH_MM, pageW - 8.0).coerceAtLeast(MIN_CLIP_WIDTH_MM) else NOTEBOOK_CLIP_WIDTH_MM
+        val w = paste?.layout?.widthMm ?: notebookClipWidth(n)
         val layout = paste?.layout ?: clipArt.typeset(p!!.book, p.code, p.fc, p.fv, p.tc, p.tv, w) ?: return false
         // The finger marks the clipping's top centre; it stays on the page.
         var px = lx - w / 2; var py = ly
         if (pageW != null) px = px.coerceIn(2.0, (pageW - w - 2.0).coerceAtLeast(2.0))
         n.binding.heightMm?.let { h -> if (n.binding.paged) py = py.coerceIn(2.0, (h - layout.heightMm - 2.0).coerceAtLeast(2.0)) }
+        layInNotebook(n, pageSurface, layout, w, px, py, paste, p)
+        return true
+    }
+
+    /** How wide a passage is laid in notebook [n]: the usual width, or what its page holds. */
+    private fun notebookClipWidth(n: app.gumpaper.app.notebook.NotebookMode): Double =
+        n.binding.widthMm?.let { minOf(NOTEBOOK_CLIP_WIDTH_MM, it - 8.0).coerceAtLeast(MIN_CLIP_WIDTH_MM) } ?: NOTEBOOK_CLIP_WIDTH_MM
+
+    /**
+     * CLIP-12: a passage just picked lies down by itself under the lowest writing in view, or on
+     * the next page when this one is full, with no tap to say where. It is loose, so a finger
+     * moves it, and one Undo takes it back.
+     */
+    private fun landPassage(n: app.gumpaper.app.notebook.NotebookMode, book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int): Boolean {
+        val view = n.view
+        val i = view.currentPage
+        if (view.pages.getOrNull(i) == null || view.pxPerMm <= 0f) return false
+        val w = notebookClipWidth(n)
+        val layout = clipArt.typeset(book, code, fc, fv, tc, tv, w) ?: return false
+        settleHeld()
+        val h = layout.heightMm
+        val seen = view.seenOf(i)
+        var at = i
+        var spot = app.gumpaper.core.clip.ClipLanding.below(n.boxesOn(i, seen, h), seen, view.areaOf(i), w, h)
+        if (spot == null && i + 1 in view.pages.indices) {
+            val next = view.areaOf(i + 1)
+            spot = app.gumpaper.core.clip.ClipLanding.below(n.boxesOn(i + 1, next, h), next, next, w, h)?.also { at = i + 1 }
+        }
+        val p = spot ?: app.gumpaper.core.clip.ClipLanding.atFoot(seen, view.areaOf(i), w, h)
+        val id = layInNotebook(n, view.pages[at], layout, w, p.x, p.y, null, Pending(book, code, fc, fv, tc, tv, null))
+        view.glow(id)
+        view.makeRoom(at, p.y, p.y + h)
+        return true
+    }
+
+    /** Lays [paste], or passage [p], on [pageSurface] with its corner at ([px], [py]): one undo step, not taped. */
+    private fun layInNotebook(n: app.gumpaper.app.notebook.NotebookMode, pageSurface: app.gumpaper.core.model.Surface, layout: FrozenLayout, w: Double,
+        px: Double, py: Double, paste: HeldPaste?, p: Pending?): Id {
         val now = System.currentTimeMillis()
         fun surface(kind: app.gumpaper.core.model.SurfaceKind, division: String?) = app.gumpaper.core.model.Surface(Id.new(now), n.book.id, kind, parent = pageSurface.id,
             orderKey = "", size = app.gumpaper.core.MmSize(w, layout.heightMm), createdAt = now, modifiedAt = now, division = division)
@@ -1572,7 +1612,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         // Laid on the waiting blank page, the page is kept in the same step (NOTE-05).
         n.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), n.book.id, n.input.materialize(pageSurface.id) + app.gumpaper.core.edit.Op.AddClipping(clip)))
         refreshUndo()
-        return true
+        return clip.id
     }
 
     // ---- Pasted text (PASTE-01 to PASTE-05) ----
