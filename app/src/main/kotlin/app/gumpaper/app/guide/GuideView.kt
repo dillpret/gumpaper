@@ -21,7 +21,7 @@ import android.widget.TextView
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.MakeIcon
-import kotlin.concurrent.thread
+import java.util.concurrent.Executors
 import kotlin.math.min
 
 /**
@@ -41,6 +41,9 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
     var page: String = GuidePages.all.firstOrNull { it.key == start }?.key ?: GuidePages.all.first().key
         private set
     private var laidFor = 0
+    /** How many times a page has been laid out: pictures still on their way for an earlier one are dropped. */
+    @Volatile private var turned = 0
+    private val loader = Executors.newSingleThreadExecutor { Thread(it, "guide-pictures") }
 
     init {
         isClickable = true // nothing under the leaflet is touched
@@ -102,10 +105,12 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         if (w > 0 && w != laidFor) { laidFor = w; post { show(page) } }
     }
 
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); turned++; loader.shutdown() }
+
     /** Turns to the page [key]. */
     fun show(key: String) {
         val p = GuidePages.all.first { it.key == key }
-        page = key; lastPage = key
+        page = key; lastPage = key; turned++
         for (i in 0 until tabs.childCount) (tabs.getChildAt(i) as TextView).let { v ->
             val on = v.tag == key
             v.isSelected = on
@@ -196,7 +201,9 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         val h = (w / (info?.aspect ?: 1.6f)).toInt()
         v.layoutParams = LinearLayout.LayoutParams(w, h)
         // Read off the screen's thread, so turning a page never waits; its room is already kept.
-        thread(name = "guide-picture") { val b = pictures.load(panel.picture); post { v.bitmap = b } }
+        // One at a time, and none for a page already turned past.
+        val wanted = turned
+        if (!loader.isShutdown) loader.execute { if (wanted == turned) pictures.load(panel.picture)?.let { b -> post { if (wanted == turned) v.bitmap = b } } }
         return v
     }
 
