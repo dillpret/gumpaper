@@ -204,10 +204,10 @@ class LetteringTest {
                     System.nanoTime() - t
                 }.also { Thread.sleep(20) }
             }.sorted()
-            Log.i("Lettering", "typing at the end of 1000 words: median ${each[15] / 1e6} ms, slowest ${each.last() / 1e6} ms")
+            Log.i("GumPaperTest", "LETTER-05 typing at the end of 1000 words: median ${each[15] / 1e6} ms, slowest ${each.last() / 1e6} ms")
             assertTrue("median ${each[15] / 1e6} ms", each[15] < 40_000_000)
             shot("112-long-text")
-            val t = SystemClock.uptimeMillis(); done(s); Log.i("Lettering", "finished in ${SystemClock.uptimeMillis() - t} ms")
+            val t = SystemClock.uptimeMillis(); done(s); Log.i("GumPaperTest", "LETTER-05 finished in ${SystemClock.uptimeMillis() - t} ms")
             waitFor("drawn") { on(s) { it.study!!.notebook!!.view.tiles.busy == 0 } }; shot("113-long-text-set")
         }
     }

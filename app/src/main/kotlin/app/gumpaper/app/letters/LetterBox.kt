@@ -117,6 +117,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, at: Int, before: Int, count: Int) {
+                natural = -1f
                 val f = flip
                 // Bold chosen with nothing selected is for what is typed next. The keyboard may put in the whole word again.
                 if (f == 0 || count <= before || flipAt !in at..at + count) return
@@ -130,6 +131,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     }
 
     private fun look() {
+        natural = -1f
         val s = setting.style
         typeface = face(false, false)
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s.sizeMm * k)
@@ -176,7 +178,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
         for (i in e.indices) if (e[i] == ' ' && e.getSpans(i, i + 1, Gap::class.java).isEmpty()) e.setSpan(Gap(), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-    private fun changed() { requestLayout(); onChanged?.invoke() }
+    private fun changed() { natural = -1f; requestLayout(); onChanged?.invoke() }
 
     /** Pasted words take the lettering's own look, not another app's. */
     override fun onTextContextMenuItem(id: Int): Boolean = super.onTextContextMenuItem(if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id)
@@ -191,8 +193,10 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
 
     // ---- As wide as its words, or as wide as it wraps ----
 
-    /** How wide its words are when nothing wraps. */
-    private fun naturalPx(): Float {
+    /** How wide its words are when nothing wraps: measured once for each change, as it is asked for on every frame. */
+    private fun naturalPx(): Float { if (natural < 0f) natural = measureNatural(); return natural }
+    private var natural = -1f
+    private fun measureNatural(): Float {
         var w = 0f; var at = 0; val t = text
         if (setting.stacked) { while (at < t.length) { var to = at; while (to < t.length && !t[to].isWhitespace()) to++; if (to > at) w = maxOf(w, Layout.getDesiredWidth(t, at, to, paint)); at = to + 1 }; return w }
         while (at <= t.length) {

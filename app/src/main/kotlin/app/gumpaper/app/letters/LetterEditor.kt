@@ -189,22 +189,29 @@ class LetterEditor(
         v.contentDescription = name; v.tooltipText = name
     }
 
+    /** What the bar shows. Most letters typed change none of it, and then the bar is left alone (LETTER-05). */
+    private data class Shown(val setting: LetterSetting, val bold: Boolean, val italic: Boolean, val sizeMm: Float, val argb: Int, val align: LetterAlign)
+    private var shown: Shown? = null
+
     private fun refresh() {
-        val s = box.setting.style
+        invalidate()
+        val now = Shown(box.setting, box.bold, box.italic, box.sizeMm, box.argb, box.align)
+        if (now == shown) return
+        shown = now
+        val s = now.setting.style
         samples.forEach { (st, v) -> v.on = st.copy(sizeMm = s.sizeMm, align = s.align) == s }
-        Ui.selected(bold, box.bold); Ui.selected(italic, box.italic)
-        size.text = "%.0f pt".format(box.sizeMm / PT_MM)
-        colour.argb = box.argb
+        Ui.selected(bold, now.bold); Ui.selected(italic, now.italic)
+        size.text = "%.0f pt".format(now.sizeMm / PT_MM)
+        colour.argb = now.argb
         // A blind press takes the colour of what it is pressed into.
         colour.visibility = if (s.treatment.coloured) View.VISIBLE else View.GONE
         align.visibility = if (box.setting.stacked) View.GONE else View.VISIBLE
-        when (box.align) {
+        when (now.align) {
             LetterAlign.LEFT -> icon(align, IconDrawable.Icon.ALIGN_LEFT, "Lined up left")
             LetterAlign.CENTRE -> icon(align, IconDrawable.Icon.ALIGN_CENTRE, "Centred")
             LetterAlign.RIGHT -> icon(align, IconDrawable.Icon.ALIGN_RIGHT, "Lined up right")
         }
         stack?.let { if (box.setting.stacked) icon(it, IconDrawable.Icon.STACKED, "Word above word") else icon(it, IconDrawable.Icon.ALONG, "Along the spine") }
-        invalidate()
     }
 
     private var colours: PopupWindow? = null
