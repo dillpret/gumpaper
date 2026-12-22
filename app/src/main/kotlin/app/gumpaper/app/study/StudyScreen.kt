@@ -1179,7 +1179,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val label = p.refs?.label(app.gumpaper.core.xref.Verse.of(p.code, p.fc, p.fv)!!, app.gumpaper.core.xref.Verse.of(p.code, p.tc, p.tv)!!) ?: "${p.code} ${p.fc}:${p.fv}"
         val k = Ui.dp(context, 1f) * 3.2f // a little smaller than real size, held up off the page
         val l = clipArt.typeset(p.book, p.code, p.fc, p.fv, p.tc, p.tv, PENDING_WIDTH_MM)
-        v.show(label, l?.let { clipArt.render(it, clipArt.look(p.book).binding, k, Ui.palette.card) })
+        v.show(label, l?.let { clipArt.render(it, clipArt.look(p.book).binding, k, Ui.palette.card, reference = label) })
         positionPending()
     }
 
@@ -2098,7 +2098,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                     // Clippings draw in pixels from their padded corner.
                     val pad = clipArt.padOf(look).toFloat()
                     c.save(); c.translate(-pad, -pad); c.scale((1 / k).toFloat(), (1 / k).toFloat())
-                    clipArt.drawScrap(c, l, clipArt.binding(p), k.toFloat(), Ui.palette.desk, ink, renderer, look)
+                    clipArt.drawScrap(c, l, clipArt.binding(p), k.toFloat(), Ui.palette.desk, ink, renderer, look, reference = clipArt.referenceLine(p))
                     c.restore()
                 }, onDone = { look -> commitLook(place, p, look) }, onClose = { closeLookCard() })
             }
