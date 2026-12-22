@@ -526,7 +526,22 @@ class Store(val db: Db) {
     ) { Picture(Id.fromBytes(it.bytes(0)), it.string(1), it.string(2), it.long(3).toInt(), it.long(4).toInt(), it.long(5), it.long(6)) }
 
     /** Pictures of [bag] that nothing uses any more: only these may be deleted from disk. */
-    fun unusedPictures(bag: Id): List<Picture> = pictures(bag).filter { pictureUses(bag, it.hash) == 0 }
+    fun unusedPictures(bag: Id): List<Picture> {
+        val used = db.query("SELECT DISTINCT hash FROM picture_use WHERE bag_id = ?", bag.toBytes()) { it.string(0) }.toHashSet()
+        return pictures(bag).filter { it.hash !in used }
+    }
+
+    /**
+     * About how much of the database is [bag]'s (IMPORT-04): books, ink and the bag itself share
+     * one file, so with several bags it is split by how many surfaces each one's books have.
+     */
+    fun writingBytes(bag: Id): Long {
+        val file = db.queryOne("PRAGMA page_count") { it.long(0) }!! * db.queryOne("PRAGMA page_size") { it.long(0) }!!
+        if (bags().size <= 1) return file
+        val all = db.queryOne("SELECT COUNT(*) FROM surface") { it.long(0) }!!.coerceAtLeast(1)
+        val mine = db.queryOne("SELECT COUNT(*) FROM surface s JOIN book b ON b.id = s.book_id WHERE b.bag_id = ?", bag.toBytes()) { it.long(0) }!!
+        return file * mine / all
+    }
 
     fun deletePicture(bag: Id, hash: String) = db.transaction {
         require(pictureUses(bag, hash) == 0) { "picture $hash is still in use" }

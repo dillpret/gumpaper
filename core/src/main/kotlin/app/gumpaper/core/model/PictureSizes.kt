@@ -26,5 +26,12 @@ object PictureSizes {
         return s
     }
 
+    /** The same for a [w] by [h] picture that may take no more than [maxPixels] (a PDF full of photos). */
+    fun halving(w: Int, h: Int, wantPx: Double, maxPixels: Long): Int {
+        var s = halving(w, wantPx)
+        while (s < COARSEST && (w / s).toLong() * (h / s) > maxPixels) s *= 2
+        return s
+    }
+
     const val COARSEST = 32
 }

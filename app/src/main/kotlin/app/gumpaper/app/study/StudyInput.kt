@@ -105,7 +105,7 @@ class StudyInput(
     /** Which note new marks join (Section 6). */
     var notes: app.gumpaper.core.notes.NoteFocus? = null
 
-    private enum class Mode { NONE, PEN, PAN, IGNORE, CARRY }
+    private enum class Mode { NONE, PEN, PAN, IGNORE, CARRY, ARRANGE }
     private var mode = Mode.NONE
     private var lastStylusAt = 0L
 
@@ -121,6 +121,7 @@ class StudyInput(
 
     override fun onTouch(v: View, e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN && dividerSpan?.contains(e.x) == true) return false
+        if (mode == Mode.ARRANGE || (arranging && e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0))) return arrange(e)
         if (mode == Mode.PEN || (mode == Mode.IGNORE && penPointer >= 0)) return stylus(v, e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0)) return stylus(v, e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) inMargin = margin != null && e.x >= marginLeft && e.x < marginRight
@@ -152,6 +153,42 @@ class StudyInput(
     var marginRight = Float.MAX_VALUE
 
     private var penPointer = -1
+
+    // ---- The tweezers (OBJECT-06) ----
+
+    /** The tweezers are in hand: the stylus takes hold of things at once and leaves no ink. */
+    var arranging = false
+    private var tweezing: app.gumpaper.app.surface.ClipGestures? = null
+    private var tweezeX = 0f
+
+    private fun arrange(e: MotionEvent): Boolean {
+        lastStylusAt = SystemClock.uptimeMillis()
+        val m = margin
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            view.stopFling()
+            penPointer = e.getPointerId(0)
+            val over = m != null && e.x >= marginLeft && e.x < marginRight
+            tweezing = if (over) m!!.clipGestures else clipGestures
+            tweezeX = if (over) marginLeft else view.left.toFloat()
+        }
+        val g = tweezing ?: return true
+        e.offsetLocation(-tweezeX, 0f)
+        try {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                val here = if (g === clipGestures) view.layer else m!!.layer
+                if (g.penDown(here.pending, e.x, e.y)) mode = Mode.ARRANGE
+                else {
+                    // Bare paper: lays down or brings over what is being placed, or lets go of what is selected.
+                    if (placing?.invoke(e.x, e.y, here !== view.layer) != true) onTap?.invoke()
+                    mode = Mode.IGNORE
+                }
+            } else {
+                g.touch(e)
+                if (!g.carrying) { mode = Mode.NONE; penPointer = -1 }
+            }
+        } finally { e.offsetLocation(tweezeX, 0f) }
+        return true
+    }
 
     // ---- Stylus: one pipeline, two kinds of target ----
 

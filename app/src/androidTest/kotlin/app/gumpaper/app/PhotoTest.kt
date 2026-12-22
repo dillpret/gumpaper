@@ -279,6 +279,22 @@ class PhotoTest {
             waitFor("all laid") { objects().size == 7 }
             settled(); shot("66-photo-looks")
 
+            // EXPORT-03, WU-26 6: the PDF shows them as the page does, and the small one is much smaller.
+            val quality = app.gumpaper.core.export.ExportPlan.Quality.entries
+            val pdfs = on(s) { a -> app.gumpaper.app.notebook.NotebookSheets.pages(a.study!!.notebook!!, 1..1) }.let { sheets ->
+                val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots")
+                quality.map { q ->
+                    val pdf = app.gumpaper.app.export.Exporter.write(inst.targetContext, graph.meshes, sheets, app.gumpaper.core.export.ExportPlan.Format.PDF, listOf("photos", q.name), "page 1", quality = q, photos = 7).single()
+                    val r = ExportChecks.comparePdf(pdf, sheets, graph.meshes, dir, "67-photos-${q.name.lowercase()}")
+                    assertTrue("the ${q.name} PDF looks like the page: ${r.meanDiff}", r.meanDiff.single() < 8.0)
+                    pdf
+                }
+            }
+            assertTrue("sharing is smaller: ${pdfs.map { it.length() }}", pdfs[quality.indexOf(app.gumpaper.core.export.ExportPlan.Quality.SHARE)].length() * 3 < pdfs[0].length())
+            on(s) { a -> a.study!!.openNotebookExport() }
+            shot("68-share-card-photos")
+            on(s) { a -> assertNotNull(find(a.study!!) { (it as? android.widget.TextView)?.text?.toString() == "For sending" && it.isShown }); a.study!!.closeExport() }
+
             waitFor("looks saved") { graph.reader.objectsInBook(book.id).count { it.trashedAt == null } == 7 }
         }
         Thread.sleep(1800)
@@ -438,6 +454,23 @@ class PhotoTest {
             stroke(s, (0..30).map { i -> floatArrayOf(p1[0] - 90f + i * 6f, p1[1] + 14f * kotlin.math.sin(i / 3f)) }); steps++
             waitFor("ink on the photo") { on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
             settled(); shot("84-bible-photo-written")
+
+            // The tweezers: the pen moves it at once, its corner handle turns and sizes it, and no ink is left (OBJECT-06).
+            val inkBefore = on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
+            on(s) { _ -> study.pickFromBag(study.workshopContents().items.first { it.stationery.tool == ToolType.TWEEZERS && it.stationery.trashedAt == null }) }
+            val a0 = lying().single { it.id == photo.id }; val q0 = onPage(a0)
+            stroke(s, (0..20).map { i -> floatArrayOf(q0[0], q0[1] - i * 6f) }); steps++
+            waitFor("moved by the tweezers") { lying().single { it.id == photo.id }.yMm < a0.yMm - 3 }
+            val a1 = lying().single { it.id == photo.id }
+            fun handle(): FloatArray = on(s) { _ -> val t = app.gumpaper.app.surface.ClipGestures.turnOn(page.layer.item(photo.id)!!); floatArrayOf(page.left + ((t.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((t.y - page.oy) * page.pxPerMm).toFloat()) }
+            shot("84a-tweezers")
+            val t0 = handle()
+            stroke(s, (0..20).map { i -> floatArrayOf(t0[0] - i * 2f, t0[1] + i * 5f) }); steps++
+            waitFor("turned by its handle") { lying().single { it.id == photo.id }.rotDeg > a1.rotDeg + 5 }
+            assertEquals("no ink", inkBefore, on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size })
+            shot("84b-tweezers-turned")
+            assertEquals(app.gumpaper.core.nav.BackPriority.Action.RESTORE_DRAWING_TOOL, on(s) { _ -> study.back() })
+            on(s) { _ -> assertTrue(study.tweezers == null) }
 
             // A note for the margin, then a sticky note tapped over into it, still in the hand, and laid.
             on(s) { _ -> study.pressNewNote() }

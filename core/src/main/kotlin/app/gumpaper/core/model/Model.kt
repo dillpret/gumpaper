@@ -111,6 +111,8 @@ enum class ToolType(override val code: String) : Coded {
     HEADING("heading"),
     /** A pad of loose paper pieces (Section 9.2, SCRAP-01). Takes no ink itself: its pieces do. */
     SCRAP("scrap"),
+    /** Tweezers: the arrange tool (OBJECT-06). The stylus picks up, moves, sizes and turns what lies on the paper. Takes no ink. */
+    TWEEZERS("tweezers"),
 }
 
 /** The tools that lay a piece of paper or a sticker down instead of leaving ink (WU-26). */

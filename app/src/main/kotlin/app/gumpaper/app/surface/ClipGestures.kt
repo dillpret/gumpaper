@@ -57,8 +57,8 @@ class ClipGestures(val host: Host) {
     /** Whether [c] has handwriting or is pasted text (then the grip scales instead of rewrapping, CLIP-07, PASTE-02). */
     var hasInk: (Placed) -> Boolean = { false }
 
-    /** LIFT: a loose clipping held, ready to drag; PRESS: a taped one held, waiting to be let go; RESIZE: its grip. */
-    private enum class Mode { NONE, LIFT, PRESS, RESIZE }
+    /** LIFT: a loose clipping held, ready to drag; PRESS: a taped one held, waiting to be let go; RESIZE: its grip; TURN: the tweezers' corner handle. */
+    private enum class Mode { NONE, LIFT, PRESS, RESIZE, TURN }
     private var mode = Mode.NONE
     /** A clipping is being carried or resized: send every finger event to [touch]. */
     val carrying: Boolean get() = mode != Mode.NONE
@@ -143,6 +143,47 @@ class ClipGestures(val host: Host) {
         return true
     }
 
+    /** The stylus is the one carrying (with the tweezers in hand), so its points count. */
+    private var byPen = false
+
+    /**
+     * The tweezers landed at ([x], [y]) (OBJECT-06): what lies there is taken at once, with no
+     * long press, and then moves, or opens its menu, exactly as under a finger. The handles of
+     * [pending] or the selected thing size it and turn it, since a pen cannot pinch. False on bare
+     * paper. Follow with [touch].
+     */
+    fun penDown(pending: Placed?, x: Float, y: Float): Boolean {
+        byPen = true
+        val shown = pending ?: host.selected?.let(host::clipById)?.takeIf { !it.taped }
+        if (shown != null) {
+            val t = turnOn(shown); val (tx, ty) = host.toView(shown, t.x, t.y)
+            if (hypot(x - tx, y - ty) < density * GRIP_REACH_DP) {
+                from = shown; now = shown; dragStarted = false; mode = Mode.TURN
+                downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+                onDragStart?.invoke()
+                return true
+            }
+        }
+        if (pending != null) return grabPending(pending, x, y).also { if (!it) byPen = false }
+        if (gripDown(x, y) || hold(x, y) != null) return true
+        byPen = false
+        return false
+    }
+
+    /** [f] turned and sized about its middle, as its corner handle goes from the down point to view ([x], [y]). */
+    private fun turned(f: Placed, x: Float, y: Float): Placed {
+        val c = f.centre
+        val (ax, ay) = host.toParent(f, downX, downY); val (bx, by) = host.toParent(f, x, y)
+        val s = (f.scale * hypot(bx - c.x, by - c.y) / hypot(ax - c.x, ay - c.y).coerceAtLeast(0.1)).toFloat().coerceIn(scales(f))
+        var d = Math.toDegrees(Math.atan2(by - c.y, bx - c.x) - Math.atan2(ay - c.y, ax - c.x))
+        if (d > 180) d -= 360; if (d < -180) d += 360
+        // Pulling straight out only sizes it; it turns once the pen clearly goes round.
+        if (abs(d) < SNAP_DEG) d = 0.0
+        val r = Math.toRadians(d); val k = s / f.scale
+        val vx = (f.xMm - c.x) * k; val vy = (f.yMm - c.y) * k
+        return f.placedAt(xMm = c.x + vx * Math.cos(r) - vy * Math.sin(r), yMm = c.y + vx * Math.sin(r) + vy * Math.cos(r), rotDeg = (f.rotDeg + d.toFloat()) % 360f, scale = s)
+    }
+
     /** Lets go of a held clipping without moving it: its menu opens (UX-14). */
     private fun letGo(c: Placed) {
         lastHoldAt = android.os.SystemClock.uptimeMillis()
@@ -164,12 +205,13 @@ class ClipGestures(val host: Host) {
                 // A taped clipping stays put; only letting go matters.
                 if (mode == Mode.PRESS) return true
                 // Fingers wobble while holding: only a real move drags it (UX-14). The grip moves at once.
-                val reach = (if (mode == Mode.RESIZE) TAP_SLOP_DP else HOLD_DRIFT_DP) * density
+                val reach = (if (mode == Mode.RESIZE || mode == Mode.TURN || byPen) TAP_SLOP_DP else HOLD_DRIFT_DP) * density
                 if (!dragStarted && hypot(cx - downX, cy - downY) > reach) { dragStarted = true; onDragStart?.invoke() }
                 if (!dragStarted && fingers < 2) return true
                 if (!dragStarted) { dragStarted = true; onDragStart?.invoke() }
                 var next = c
-                if (mode == Mode.RESIZE) {
+                if (mode == Mode.TURN) next = turned(from!!, cx, cy)
+                else if (mode == Mode.RESIZE) {
                     // The finger's place in the clipping's own millimetres sets its new width.
                     val f = from!!
                     val (px, py) = host.toParent(f, cx, cy)
@@ -216,6 +258,9 @@ class ClipGestures(val host: Host) {
                 // never shows back at its old place for a frame (owner 2026-12-21: it flickered).
                 if (dragStarted && e.actionMasked == MotionEvent.ACTION_UP) onDropped?.invoke(f, gentleSnap(c))
                 host.held = null
+                // The tweezers keep hold: the handles stay for the next move.
+                if (byPen && dragStarted && !f.taped) host.selected = f.id
+                byPen = false
                 host.view.invalidate()
                 if (wasHold && !dragStarted && e.actionMasked == MotionEvent.ACTION_UP) letGo(f)
             }
@@ -224,7 +269,7 @@ class ClipGestures(val host: Host) {
     }
 
     /** Drops a carry without laying anything down (the view is closing). */
-    fun cancel() { now = null; from = null; host.held = null; mode = Mode.NONE }
+    fun cancel() { now = null; from = null; host.held = null; mode = Mode.NONE; byPen = false }
 
     private fun angle(e: MotionEvent, leaving: Int): Double {
         val idx = (0 until e.pointerCount).filter { it != leaving && !isStylus(e, it) }
@@ -245,15 +290,15 @@ class ClipGestures(val host: Host) {
         return Triple(cx, cy, if (n >= 2) span / n else 0f)
     }
 
-    private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
+    private fun isStylus(e: MotionEvent, i: Int) = !byPen && e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
 
     companion object {
         const val TAP_SLOP_DP = 10f
         /** After a hold, how far a finger may wander before it drags (UX-14; same as pages and headings). */
         const val HOLD_DRIFT_DP = 18f
-        /** Holding again within this time and reach takes the clipping beneath (OBJECT-09). */
         /** How far beside something still being placed a finger still takes it. */
         const val GRAB_DP = 28f
+        /** Holding again within this time and reach takes the clipping beneath (OBJECT-09). */
         const val CYCLE_MS = 4_000L
         const val CYCLE_REACH_DP = 24f
         const val GRIP_REACH_DP = 26f
@@ -274,6 +319,24 @@ class ClipGestures(val host: Host) {
 
         /** Where [p]'s grip sits on its parent: its right edge, half way down. */
         fun gripOn(p: Placed): app.gumpaper.core.MmPoint = p.visible.let { p.placement.toView(it.maxX, (it.minY + it.maxY) / 2) }
+
+        /** Where the tweezers' handle sits: its bottom right corner, clear of the grip. */
+        fun turnOn(p: Placed): app.gumpaper.core.MmPoint = p.visible.let { p.placement.toView(it.maxX, it.maxY) }
+
+        /** The tweezers' corner handle: a round arrow, centred at view ([x], [y]). */
+        fun drawTurn(canvas: android.graphics.Canvas, x: Float, y: Float, context: android.content.Context, paint: android.graphics.Paint) {
+            val r = app.gumpaper.app.Ui.dp(context, 14f)
+            paint.color = 0x33000000; canvas.drawCircle(x + 1f, y + 2f, r, paint)
+            paint.color = app.gumpaper.app.Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, paint)
+            paint.color = app.gumpaper.app.Ui.INK
+            val a = r * 0.46f
+            paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 2.4f
+            canvas.drawArc(x - a, y - a, x + a, y + a, -60f, 285f, false, paint)
+            paint.style = android.graphics.Paint.Style.FILL
+            // The arrowhead at the arc's open end.
+            val hx = x + a * 0.5f; val hy = y - a * 0.87f; val h = r * 0.34f
+            canvas.drawPath(android.graphics.Path().apply { moveTo(hx - h, hy - h * 0.9f); lineTo(hx + h * 0.5f, hy); lineTo(hx - h * 0.5f, hy + h); close() }, paint)
+        }
 
         /** How small and large [p] may be scaled: words stay readable, a picture stays findable and on the page. */
         fun scales(p: Placed): ClosedFloatingPointRange<Float> {

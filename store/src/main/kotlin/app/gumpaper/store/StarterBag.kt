@@ -144,7 +144,7 @@ object StarterBag {
     }
 
     /**
-     * Sticky notes, a paper pad and a sticker book on the tape divider (BAG-18, SCRAP-02), once per
+     * Sticky notes, a paper pad, a sticker book and tweezers on the tape divider (BAG-18, SCRAP-02), once per
      * bag, so bags made before Phase 3 get them too.
      */
     fun seedPaperOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
@@ -157,6 +157,7 @@ object StarterBag {
         add(ToolType.SCRAP, PAPERS, Place(d.id, 27.0, 74.0), 1)
         val book = Container(newId(), bag, ContainerKind.STICKER_BOOK, "cloth", 0xFFB4637A.toInt(), now)
         store.insertContainer(book, Place(d.id, 58.0, 14.0))
+        store.insertStationery(Stationery(newId(), bag, ToolType.TWEEZERS, null, createdAt = now + 2 + STICKERS.size), Place(d.id, 120.0, 14.0))
         STICKERS.forEachIndexed { i, s -> add(ToolType.STICKER, s, Place(d.id, i.toDouble(), 0.0, 0f, book.id), 2 + i) }
     }
 

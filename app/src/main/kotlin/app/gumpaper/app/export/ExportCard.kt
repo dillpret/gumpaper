@@ -26,12 +26,14 @@ class ExportCard(
     title: String,
     private val pages: Int,
     private val current: Int,
-    private val export: (IntRange, Format, Boolean) -> List<File>,
+    private val export: (IntRange, Format, Boolean, ExportPlan.Quality) -> List<File>,
     private val onClose: () -> Unit,
     /** What is counted: "page", or "chapter" for a Bible (EXPORT-04). */
     private val unit: String = "page",
     /** An extra choice shown as an on/off pill (a Bible's "With margin notes"), or null. */
     private val option: String? = null,
+    /** Whether the pages chosen hold photos: then their quality is a choice (EXPORT-03). */
+    private val hasPhotos: (IntRange, Boolean) -> Boolean = { _, _ -> false },
 ) : FrameLayout(context) {
     private enum class Which { THIS, RANGE, ALL }
 
@@ -44,6 +46,7 @@ class ExportCard(
     @Volatile private var closed = false
 
     private var optionOn = false
+    private var quality = ExportPlan.Quality.PRINT
     private val thisPill = Ui.pill(context, "This $unit ($current)") { which = Which.THIS; refresh() }
     private val rangePill = Ui.pill(context, "Choose ${unit}s") { which = Which.RANGE; refresh() }
     private val allPill = Ui.pill(context, "All $pages ${unit}s") { which = Which.ALL; refresh() }
@@ -52,6 +55,9 @@ class ExportCard(
     private val fromText = number(); private val toText = number()
     private val pdfPill = Ui.pill(context, "PDF") { format = Format.PDF; refresh() }
     private val pngPill = Ui.pill(context, "Pictures (PNG)") { format = Format.PNG; refresh() }
+    private val printPill = Ui.pill(context, "For printing") { quality = ExportPlan.Quality.PRINT; refresh() }
+    private val smallPill = Ui.pill(context, "For sending") { quality = ExportPlan.Quality.SHARE; refresh() }
+    private val photoRow = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val about = text(14f, 0.75f)
     private val status = text(14f, 0.85f)
     private val share = Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { go() }
@@ -83,6 +89,8 @@ class ExportCard(
         optionPill?.let { card.addView(it, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 }) }
         card.addView(heading("As"))
         card.addView(row(pdfPill, pngPill))
+        photoRow.addView(heading("Photos")); photoRow.addView(row(printPill, smallPill))
+        card.addView(photoRow)
         card.addView(about, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         val foot = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         foot.addView(status, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -116,16 +124,20 @@ class ExportCard(
         Ui.selected(pdfPill, format == Format.PDF); Ui.selected(pngPill, format == Format.PNG)
         rangeRow.visibility = if (which == Which.RANGE) VISIBLE else GONE
         fromText.text = from.toString(); toText.text = to.toString()
+        Ui.selected(printPill, quality == ExportPlan.Quality.PRINT); Ui.selected(smallPill, quality == ExportPlan.Quality.SHARE)
+        val photos = hasPhotos(range, optionOn)
+        photoRow.visibility = if (photos) VISIBLE else GONE
         val n = range.count()
         about.text = when (format) {
             Format.PDF -> if (n > 1) "One PDF with $n ${unit}s. Writing stays sharp at any size and prints well." else "A PDF. Writing stays sharp at any size and prints well."
             Format.PNG -> if (unit != "page") "Pictures at print quality, one for each page of the PDF." else if (n > 1) "$n pictures, one for each page, at print quality." else "A picture at print quality, ready for messages and photos."
-        }
+        } + if (!photos) "" else if (quality == ExportPlan.Quality.PRINT) " Photos are as sharp as they are kept, so the file is larger."
+            else if (format == Format.PDF) " Photos are made smaller, so the file is quick to send." else " Made half the size, so it is quick to send."
     }
 
     /** For tests: choose pages [first]..[last] and a format without tapping. */
-    fun choose(first: Int, last: Int, f: Format, withOption: Boolean = false) {
-        optionOn = withOption
+    fun choose(first: Int, last: Int, f: Format, withOption: Boolean = false, photos: ExportPlan.Quality = ExportPlan.Quality.PRINT) {
+        optionOn = withOption; quality = photos
         which = if (first == 1 && last == pages) Which.ALL else if (first == last && first == current) Which.THIS else Which.RANGE
         from = first; to = last; format = f; refresh()
     }
@@ -134,11 +146,11 @@ class ExportCard(
     var onWritten: ((List<File>) -> Unit)? = null
 
     internal fun go() {
-        val r = range; val f = format; val o = optionOn
+        val r = range; val f = format; val o = optionOn; val q = if (hasPhotos(r, o)) quality else ExportPlan.Quality.PRINT
         share.isEnabled = false; share.alpha = 0.5f
         status.text = if (r.count() > 1) "Preparing ${r.count()} pages…" else "Preparing…"
         worker.execute {
-            val result = runCatching { export(r, f, o) }
+            val result = runCatching { export(r, f, o, q) }
             post {
                 if (closed) return@post
                 result.onSuccess { files ->

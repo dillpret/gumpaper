@@ -75,6 +75,8 @@ class TileRenderer(
      * software canvas, so the result looks the same.
      */
     val vectorInk: Boolean = false,
+    /** How detailed photos are when it differs from the drawing itself (export, EXPORT-03); null: as the drawing needs. */
+    val photos: PhotoDetail? = null,
 ) {
     private val strokes = CanvasStrokeRenderer.create()
     private val grain = GrainRenderer()
@@ -265,3 +267,6 @@ class TileRenderer(
         }
     }
 }
+
+/** Photos drawn with [pxPerMm] of detail on the page, each taking at most [maxPixels] (EXPORT-03). */
+class PhotoDetail(val pxPerMm: Double, val maxPixels: Long)

@@ -43,18 +43,18 @@ object Exporter {
         dir(context).listFiles()?.forEach { if (now - it.lastModified() > 60 * 60 * 1000L) it.delete() }
     }
 
-    fun write(context: Context, meshes: Strokes.MeshCache, sheets: List<Sheet>, format: Format, nameWords: List<String>, rangeWords: String, at: LocalDateTime = LocalDateTime.now()): List<File> {
+    fun write(context: Context, meshes: Strokes.MeshCache, sheets: List<Sheet>, format: Format, nameWords: List<String>, rangeWords: String, at: LocalDateTime = LocalDateTime.now(), quality: ExportPlan.Quality = ExportPlan.Quality.PRINT, photos: Int = 1): List<File> {
         require(sheets.isNotEmpty()) { "nothing to export" }
         tidy(context, System.currentTimeMillis())
         fun name(words: String) = ExportPlan.fileName(nameWords + words, at.year, at.monthValue, at.dayOfMonth, at.hour, at.minute, format)
         return when (format) {
-            Format.PDF -> listOf(File(dir(context), name(rangeWords)).also { pdf(meshes, sheets, it) })
-            Format.PNG -> sheets.map { s -> File(dir(context), name(if (sheets.size == 1) rangeWords else s.words)).also { png(meshes, s, it) } }
+            Format.PDF -> listOf(File(dir(context), name(rangeWords)).also { pdf(meshes, sheets, it, quality, photos) })
+            Format.PNG -> sheets.map { s -> File(dir(context), name(if (sheets.size == 1) rangeWords else s.words)).also { png(meshes, s, it, quality) } }
         }
     }
 
-    fun pdf(meshes: Strokes.MeshCache, sheets: List<Sheet>, out: File) {
-        val renderer = TileRenderer(meshes, vectorInk = true)
+    fun pdf(meshes: Strokes.MeshCache, sheets: List<Sheet>, out: File, quality: ExportPlan.Quality = ExportPlan.Quality.PRINT, photos: Int = 1) {
+        val renderer = TileRenderer(meshes, vectorInk = true, photos = app.gumpaper.ink.PhotoDetail(quality.dpi / 25.4, ExportPlan.photoPixels(photos)))
         val doc = PdfDocument()
         try {
             val k = ExportPlan.PX_PER_MM
@@ -75,8 +75,9 @@ object Exporter {
         }
     }
 
-    fun png(meshes: Strokes.MeshCache, s: Sheet, out: File) {
-        val bmp = picture(meshes, s, ExportPlan.pngPxPerMm(s.widthMm, s.heightMm))
+    fun png(meshes: Strokes.MeshCache, s: Sheet, out: File, quality: ExportPlan.Quality = ExportPlan.Quality.PRINT) {
+        val k = ExportPlan.pngPxPerMm(s.widthMm, s.heightMm)
+        val bmp = picture(meshes, s, if (quality == ExportPlan.Quality.SHARE) k / 2 else k)
         try {
             FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {

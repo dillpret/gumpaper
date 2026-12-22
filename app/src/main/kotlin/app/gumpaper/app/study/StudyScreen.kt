@@ -333,6 +333,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
+        if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); closeBag(); return }
         if (item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) { pickSheet(item); closeBag(); return }
         // BAG-11: picking the eraser again while it is in hand offers its sizes.
         if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && openBagView == null) { offerEraserSizes(); return }
@@ -375,9 +376,30 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             return
         }
         if (stencil == item.stationery.id && openBagView == null) { offerHeadingLevels(); return }
+        useTweezers(null)
         stencil = item.stationery.id
         n.input.stencilLevel = headingLevel; n.input.erasing = false
         satchel.chosen = item.stationery.id
+    }
+
+    /**
+     * The tweezers in hand, if any (OBJECT-06, the arrange mode): the stylus picks up what lies on
+     * the paper as a finger's long press does. Back, or picking them again, goes back to the pen.
+     */
+    var tweezers: Id? = null
+        private set
+
+    fun pickTweezers(id: Id) {
+        if (tweezers == id && openBagView == null) { choose(input.tool); return }
+        dropStencil(); useTweezers(id)
+        satchel.chosen = id
+    }
+
+    private fun useTweezers(id: Id?) {
+        tweezers = id
+        val on = id != null
+        input.arranging = on; notebook?.input?.arranging = on
+        for (l in listOfNotNull(page.layer, margin.layer, notebook?.view?.layer)) { l.tweezers = on; if (!on) l.selected = null }
     }
 
     private fun dropStencil() { stencil = null; notebook?.input?.stencilLevel = null }
@@ -525,7 +547,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onTheme = { c -> bagSettings?.dismiss(); Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
             onHand = { left -> bagSettings?.dismiss(); Ui.setLeftHanded(context, left); (context as? android.app.Activity)?.recreate() },
             onCrashLogs = { bagSettings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) },
-            onTestBible = { bagSettings?.dismiss(); closeBag(); openWorkshop().confirmTestBible(bible) })
+            onTestBible = { bagSettings?.dismiss(); closeBag(); openWorkshop().confirmTestBible(bible) }, storage = bagStorage)
         bagSettings = app.gumpaper.app.SettingsCard.show(anchor, card)
         // Margin clippings above or beside: picked up when the card closes.
         bagSettings?.setOnDismissListener { if (Ui.clipBeside(context) == stacked) refreshMargin() }
@@ -1245,7 +1267,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun pressNewNote() = notes.newNotePressed()
 
     private fun choose(t: StudyInput.Tool) {
-        dropStencil()
+        dropStencil(); useTweezers(null)
         input.tool = t
         notebook?.input?.erasing = t == StudyInput.Tool.ERASER
         satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
@@ -1749,12 +1771,21 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
     }
 
+    /** What this bag takes on the tablet, and freeing pictures nothing uses (IMPORT-04, IMPORT-05). */
+    private val bagStorage by lazy {
+        app.gumpaper.app.pictures.BagStorage(graph, bible.bag) {
+            // Still in the hand: not on a page yet, so nothing in the store says it is used.
+            listOfNotNull(page.layer, margin.layer, notebook?.view?.layer).mapNotNullTo(HashSet()) { it.pending?.look?.picture }
+        }
+    }
+
     /** Pictures for the workshop: patterns and stickers made from them (Section 9.2). */
     internal val pictureDesk = object : app.gumpaper.app.bag.PictureDesk {
         override val bag: Id get() = bible.bag
         override val art get() = graph.objectArt
         override fun pick(got: (app.gumpaper.core.model.Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
         override fun keep(drawn: android.graphics.Bitmap, got: (app.gumpaper.core.model.Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
+        override val storage get() = bagStorage
         override fun outline(picture: app.gumpaper.core.model.Picture, got: (List<DoubleArray>) -> Unit) {
             importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.getOrDefault(emptyList()); post { got(rings) } }
         }
@@ -2045,6 +2076,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         n.input.pen = tools.getOrNull(current); n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
         n.input.onEdited = { refreshUndo() }
         n.onEdited = { refreshUndo() }
+        useTweezers(tweezers)
         // After drawing a heading box the pen comes back, ready for the title (NOTE-06).
         n.onHeadingDrawn = { chooseInk(current) }
         n.view.chromeTopPx = (satchel.bottom).toFloat().coerceAtLeast(Ui.dp(context, 72f))
@@ -2151,6 +2183,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         return true
     }
 
+    /** How many things on [paper] show a picture. */
+    private fun photosOn(layer: app.gumpaper.app.surface.LyingLayer, paper: Id) = layer.on(paper).count { (it as? app.gumpaper.core.model.PlacedObject)?.look?.picture != null }
+
     /**
      * The share card for the open notebook: pages of a paged notebook, starting from [pageIndex]
      * (or the page on screen), or the whole canvas of a continuous one.
@@ -2161,13 +2196,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val stored = n.stored.size
         val current = ((pageIndex ?: n.view.currentPage) + 1).coerceIn(1, stored.coerceAtLeast(1))
         val paged = n.binding.paged
+        fun photosIn(range: IntRange) = n.stored.filterIndexed { i, _ -> !paged || i + 1 in range }.sumOf { s -> photosOn(n.view.layer, s.id) }
         showExport(app.gumpaper.app.export.ExportCard(context, if (paged) "Share pages" else "Share this notebook", if (paged) stored else 0, current,
-            export = { range, format, _ ->
+            export = { range, format, _, quality ->
                 val sheets = if (paged) app.gumpaper.app.notebook.NotebookSheets.pages(n, range) else app.gumpaper.app.notebook.NotebookSheets.canvas(n)
                 val words = if (paged) app.gumpaper.core.export.ExportPlan.rangeWords(range, stored) else "canvas"
-                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf("notebook"), words)
+                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf("notebook"), words, quality = quality, photos = photosIn(range))
             },
-            onClose = { closeExport() }))
+            onClose = { closeExport() }, hasPhotos = { r, _ -> photosIn(r) > 0 }))
     }
 
     /**
@@ -2183,8 +2219,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val count = anchors.size.coerceAtLeast(1)
         val currentChapter = currentChapter()
         val current = (anchors.indexOfFirst { it.chapter == currentChapter } + 1).coerceIn(1, count)
+        // Counted for the whole book on screen: near enough to share out the memory photos take.
+        fun photosIn(notes: Boolean) = photosOn(page.layer, s.surface.id) + if (notes) margin.sections.sumOf { photosOn(margin.layer, it.note.section) } else 0
         showExport(app.gumpaper.app.export.ExportCard(context, "Share ${s.name}", if (count > 1) count else 0, current,
-            export = { range, format, notes ->
+            export = { range, format, notes, quality ->
                 val sheets = java.util.concurrent.FutureTask { BibleSheets.chapters(page, margin, range, notes) }.also { post(it) }.get()
                 val first = anchors.getOrNull(range.first - 1)?.chapter ?: s.chapter
                 val last = anchors.getOrNull(range.last - 1)?.chapter ?: s.chapter
@@ -2193,18 +2231,19 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                     first == last -> "${s.name} $first"
                     else -> "${s.name} $first-$last"
                 }
-                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf(words), if (notes) "with notes" else "")
+                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf(words), if (notes) "with notes" else "", quality = quality, photos = photosIn(notes))
             },
-            onClose = { closeExport() }, unit = "chapter", option = "With margin notes"))
+            onClose = { closeExport() }, unit = "chapter", option = "With margin notes", hasPhotos = { _, notes -> photosIn(notes) > 0 }))
     }
 
     /** The share card for one note (EXPORT-01): its margin section as it looks. */
     internal fun openNoteExport(sec: MarginView.Section) {
         val sheet = margin.exportSheet(sec) ?: return
+        val photos = photosOn(margin.layer, sec.note.section)
         val where = sec.fragments.firstOrNull()?.let { f -> page.layout?.let { l -> app.gumpaper.text.layout.Clipping.reference(l, f, margin.bookName) } } ?: margin.bookName
         showExport(app.gumpaper.app.export.ExportCard(context, "Share note", 0, 1,
-            export = { _, format, _ -> app.gumpaper.app.export.Exporter.write(context, graph.meshes, listOf(sheet), format, listOf("note"), where) },
-            onClose = { closeExport() }))
+            export = { _, format, _, quality -> app.gumpaper.app.export.Exporter.write(context, graph.meshes, listOf(sheet), format, listOf("note"), where, quality = quality, photos = photos) },
+            onClose = { closeExport() }, hasPhotos = { _, _ -> photos > 0 }))
     }
 
     // ---- Undo with reveal (WU-14, SAFE-07) ----
@@ -2368,6 +2407,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         overlay = picker != null || lookCard != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
             xrefSlip != null || clipMenu?.isShowing == true,
         placement = pending != null || heldPaste != null || placeBar != null,
+        arrangeTool = tweezers != null,
         workshop = workshop != null,
         focused = notes.state != app.gumpaper.core.notes.NoteFocus.State.Idle,
         history = !nav.isEmpty,
@@ -2376,6 +2416,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Android Back (NAV-11). Always consumed: GumPaper never exits on Back (NAV-03). */
     fun back(): app.gumpaper.core.nav.BackPriority.Action {
         val state = backState()
+        if (state.arrangeTool && !state.overlay && !state.placement && !state.workshop) { choose(input.tool); return app.gumpaper.core.nav.BackPriority.Action.RESTORE_DRAWING_TOOL }
         // From a notebook, Back returns to the Bible it was opened over (NAV-04: one hop).
         if (notebook != null && !state.overlay && !state.workshop && !state.placement) {
             // A contents jump returns to the contents first (AC-28), then the shared history.

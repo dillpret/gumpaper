@@ -201,6 +201,10 @@ class LyingLayer(
         else -> paperArgb
     }
 
+    /** The tweezers are in hand (OBJECT-06): the handle that sizes and turns shows too. */
+    var tweezers = false
+        set(v) { if (field != v) { field = v; view.invalidate() } }
+
     /** The one whose grip shows (its menu is open), or null. */
     var selected: Id? = null
         set(v) { if (field != v) { field = v; view.invalidate() } }
@@ -237,6 +241,11 @@ class LyingLayer(
         }
         held?.let { drawFloatingItem(canvas, it, k, lifted = true) }
         pending?.let { drawFloatingItem(canvas, it, k, lifted = true) }
+        if (tweezers) (pending ?: selected?.let(byId::get)?.takeIf { held == null && !it.taped })?.let { p ->
+            val t = ClipGestures.turnOn(p)
+            val (x, y) = where(p.parent, t.x, t.y) ?: return@let
+            ClipGestures.drawTurn(canvas, x, y, view.context, gripPaint)
+        }
     }
 
     /** Ink on [id] changed over [r] of its own millimetres: its paper's tiles redraw. False when it is not here. */

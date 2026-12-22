@@ -184,7 +184,7 @@ class WorkshopView(
             onTheme = { settings?.dismiss(); onThemeChoice(it) },
             onHand = { settings?.dismiss(); onHandChoice(it) },
             onCrashLogs = { settings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) },
-            onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }))
+            onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }, storage = pictures?.storage))
     }
 
     /** A finger drag across the worktable between two face points (millimetres), for checks. */
@@ -302,6 +302,12 @@ class WorkshopView(
         return workshop.create(ToolType.HEADING, null, freeSpot(d, ToolType.HEADING))
     }
 
+    /** Another pair of tweezers (OBJECT-06): like the stencil, nothing to set. */
+    fun makeTweezers(): Id? {
+        val d = divider ?: return null
+        return workshop.create(ToolType.TWEEZERS, null, freeSpot(d, ToolType.TWEEZERS))
+    }
+
     fun openBench(item: Id) {
         val it = contents.item(item) ?: return
         val style = it.stationery.style ?: return
@@ -394,6 +400,7 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Tool(ToolType.HIGHLIGHTER), "Highlighter") { makeTool(ToolType.HIGHLIGHTER) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.WAX), "Wax pencil") { makeTool(ToolType.WAX) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.HEADING), "Heading stencil") { makeStencil() },
+                MakeCard.Entry(MakeIcon.Tool(ToolType.TWEEZERS), "Tweezers") { makeTweezers() },
             )),
             MakeCard.Group("Paper and stickers", listOf(
                 MakeCard.Entry(MakeIcon.Piece(ToolType.STICKY_NOTE, StarterBag.STICKY), "Sticky notes") { makePad(ToolType.STICKY_NOTE) },

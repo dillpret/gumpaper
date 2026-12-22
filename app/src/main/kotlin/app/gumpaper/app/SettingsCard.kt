@@ -22,6 +22,8 @@ class SettingsCard(
     private val onCrashLogs: () -> Unit,
     /** WU-20: makes a separate Bible full of test notes; null where there is no Bible to copy. */
     private val onTestBible: (() -> Unit)? = null,
+    /** What the bag takes on the tablet (IMPORT-04), or null where no bag is open. */
+    private val storage: app.gumpaper.app.pictures.BagStorage? = null,
 ) : LinearLayout(context) {
     init {
         orientation = VERTICAL
@@ -36,6 +38,7 @@ class SettingsCard(
         choices(listOf("Right hand" to false, "Left hand" to true), leftHanded) { onHand(it) }
         section("Margin clippings", "Where each note's clipping of the verses sits: above your writing, so you can write across the whole margin, or beside it.")
         choices(listOf("Above my notes" to false, "Beside my notes" to true), Ui.clipBeside(context)) { Ui.setClipBeside(context, it) }
+        storage?.let { storageSection(it) }
         section("Crash logs", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share.")
         addView(Ui.pill(context, "Open crash logs") { onCrashLogs() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
         onTestBible?.let { make ->
@@ -49,6 +52,39 @@ class SettingsCard(
             "looking one up never uses the internet. Verse text always comes from your own Bible.")
     }
 
+    /**
+     * IMPORT-04, IMPORT-05: what this bag takes, how much of it is pictures, and a button that
+     * frees pictures nothing uses, after saying what goes and asking once.
+     */
+    private fun storageSection(storage: app.gumpaper.app.pictures.BagStorage) {
+        fun words(b: Long) = app.gumpaper.app.pictures.BagStorage.words(b)
+        fun pictures(n: Int) = if (n == 1) "1 picture" else "$n pictures"
+        val use = storage.read()
+        fun about(u: app.gumpaper.app.pictures.BagStorage.Use) = "This bag takes about ${words(u.totalBytes)} on the tablet. " +
+            if (u.pictures == 0) "There are no pictures in it yet." else "${words(u.pictureBytes)} of that is ${pictures(u.pictures)}."
+        val text = section("Storage", about(use))
+        if (use.unused == 0) return
+        text.minLines = 3
+        val row = LinearLayout(context).apply { orientation = HORIZONTAL }
+        fun pill(label: String, act: () -> Unit) = row.addView(Ui.pill(context, label) { act() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 8f).toInt() })
+        fun offer() {
+            row.removeAllViews()
+            text.text = about(use) + " Nothing uses ${pictures(use.unused)} (${words(use.unusedBytes)}) any more."
+            pill("Free up ${words(use.unusedBytes)}") {
+                row.removeAllViews()
+                text.text = "Delete ${pictures(use.unused)} that no page, sticker, undo step or wastebasket uses? Your pages stay exactly as they are, but the pictures cannot be brought back."
+                pill("Delete them") {
+                    row.removeAllViews()
+                    val n = storage.free()
+                    text.text = "Freed ${pictures(n)}. " + about(storage.read())
+                }
+                pill("Keep them") { offer() }
+            }
+        }
+        offer()
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
+    }
+
     private fun appVersion(context: Context): String = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     } catch (e: Exception) { "" }
@@ -57,12 +93,14 @@ class SettingsCard(
         typeface = Ui.font(context); this.text = text; textSize = size; setTextColor(Ui.INK)
     }
 
-    private fun section(title: String, explain: String) {
+    private fun section(title: String, explain: String): TextView {
         val gap = Ui.dp(context, 16f).toInt()
         addView(heading(title, 16f), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
-        addView(TextView(context).apply {
+        val body = TextView(context).apply {
             typeface = Ui.font(context); text = explain; textSize = 13f; setTextColor(Ui.INK); alpha = 0.72f
-        }, LayoutParams(Ui.dp(context, 400f).toInt(), LayoutParams.WRAP_CONTENT))
+        }
+        addView(body, LayoutParams(Ui.dp(context, 400f).toInt(), LayoutParams.WRAP_CONTENT))
+        return body
     }
 
     private fun <T> choices(options: List<Pair<String, T>>, current: T, pick: (T) -> Unit) {

@@ -34,6 +34,7 @@ object ToolArt {
         ToolType.WAX -> Size(9f, 88f)
         ToolType.ERASER -> Size(22f, 46f)
         ToolType.HEADING -> Size(24f, 66f)
+        ToolType.TWEEZERS -> Size(9f, 72f)
         // Pads and stickers lie flat in the bag, smaller than life so a few fit side by side.
         ToolType.STICKY_NOTE -> Size(34f, 38f)
         ToolType.SCRAP -> Size(38f, 50f)
@@ -129,6 +130,7 @@ object ToolArt {
             ToolType.WAX -> wax(canvas, ink, body, style)
             ToolType.ERASER -> eraser(canvas)
             ToolType.HEADING -> stencil(canvas)
+            ToolType.TWEEZERS -> tweezers(canvas)
             else -> { val s = size(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
         }
     }
@@ -536,6 +538,33 @@ object ToolArt {
         }
         r.set(-hw, 0f, hw, l); edge(cv, 0x30, 3f)
         cv.restoreToCount(layer)
+    }
+
+    /**
+     * Tweezers (OBJECT-06), for picking stickers and papers up with the pen: two slim steel arms
+     * joined at the top, bowed apart and nearly meeting at rounded tips, with ridges to hold.
+     */
+    private fun tweezers(cv: Canvas) {
+        val s = size(ToolType.TWEEZERS); val hw = s.widthMm / 2; val l = s.lengthMm
+        for (side in intArrayOf(1, -1)) {
+            val arm = Path().apply {
+                moveTo(0f, 0.6f)
+                quadTo(side * 2.6f, 0f, side * 2.7f, 5f)
+                cubicTo(side * (hw + 0.4f), l * 0.3f, side * (hw + 0.2f), l * 0.62f, side * 1.5f, l - 1.2f)
+                quadTo(side * 1.1f, l + 0.2f, side * 0.5f, l - 1.2f)
+                cubicTo(side * 1.6f, l * 0.7f, side * 1.5f, l * 0.35f, side * 0.1f, 11f)
+                close()
+            }
+            // Light falls from the upper left: the left arm is bright, the right one in soft shade.
+            fill(if (side < 0) 0xFFDADDE2.toInt() else 0xFFAEB3BB.toInt()); cv.drawPath(arm, paint)
+            edgePaint.color = 0x55303640; cv.drawPath(arm, edgePaint)
+            // The ridged grip.
+            edgePaint.color = 0x40303640
+            for (i in 0..6) { val y = l * 0.40f + i * 1.9f; cv.drawLine(side * 1.9f, y, side * (hw - 0.75f), y + 0.4f, edgePaint) }
+        }
+        rrect(cv, -2.7f, 0f, 2.7f, 11f, 2.2f, 0xFFC6CAD1.toInt())
+        rrect(cv, -1.9f, 1f, -1.1f, 10f, 0.4f, 0x90FFFFFF.toInt())
+        r.set(-2.7f, 0f, 2.7f, 11f); edge(cv, 0x38, 2.2f)
     }
 
     // ---- drawing helpers ----

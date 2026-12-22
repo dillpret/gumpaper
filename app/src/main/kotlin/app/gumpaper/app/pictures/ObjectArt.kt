@@ -18,6 +18,7 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SeeThrough
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.ink.Beneath
+import app.gumpaper.ink.PhotoDetail
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.toPath
@@ -57,7 +58,7 @@ class ObjectArt(private val pictures: PictureStore) {
         if (!look.opaque) film(c, o, look, beneath)
         else if (o.surface.kind != SurfaceKind.PHOTO && look.shownPicture == null) c.drawColor(look.paperArgb or OPAQUE)
         if (look.shownPicture == null) SheetArt.draw(c, look, outline.bounds, region, k) { hash, wide -> tile(bag, hash, wide * k) }
-        look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k) }
+        look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) }) }
         look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
         if (!look.opaque) SheetArt.film(c, look, path, k)
         if (look.finish == app.gumpaper.core.model.Finish.GLOSSY) SheetArt.gloss(c, outline.bounds)
@@ -117,10 +118,18 @@ class ObjectArt(private val pictures: PictureStore) {
     private fun tile(bag: Id, hash: String, px: Double): Bitmap? = pictures.size(bag, hash)?.let { (w, _) -> pictures.copy(bag, hash, PictureSizes.halving(w, px)) }
 
     /** The picture filling [at] (the whole of it, IMPORT-02 keeps one original), from the copy that suits [k]. */
-    private fun drawPicture(c: Canvas, bag: Id, hash: String, at: MmRect, region: MmRect, k: Double) {
+    private fun drawPicture(c: Canvas, bag: Id, hash: String, at: MmRect, region: MmRect, k: Double, detail: PhotoDetail? = null) {
         val (w, h) = pictures.size(bag, hash) ?: return drawMissing(c, at)
-        val halving = PictureSizes.halving(w, at.width * k)
         val dst = RectF(at.minX.toFloat(), at.minY.toFloat(), at.maxX.toFloat(), at.maxY.toFloat())
+        if (detail != null) {
+            // Export: the whole picture at the detail asked for, read past the cache when it is large.
+            val s = PictureSizes.halving(w, h, at.width * detail.pxPerMm, detail.maxPixels)
+            val bmp = (if (s == 1 && w.toLong() * h > WHOLE_PIXELS) pictures.part(bag, hash, Rect(0, 0, w, h)) else null)
+                ?: pictures.copy(bag, hash, if (w.toLong() * h > WHOLE_PIXELS) max(s, 2) else s) ?: return drawMissing(c, at)
+            c.drawBitmap(bmp, null, dst, smooth())
+            return
+        }
+        val halving = PictureSizes.halving(w, at.width * k)
         if (halving == 1 && w.toLong() * h > WHOLE_PIXELS) {
             // Deep zoom: only the part on this tile, at full detail.
             val sx = w / at.width; val sy = h / at.height

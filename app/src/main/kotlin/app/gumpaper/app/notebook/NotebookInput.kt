@@ -81,7 +81,7 @@ class NotebookInput(
     }
     private fun cancelHold() { view.removeCallbacks(clipHold); view.removeCallbacks(rippleStart); view.stopRipple() }
 
-    private enum class Mode { NONE, PEN, PAN, IGNORE, STENCIL, HOLD, LIFT, RESIZE }
+    private enum class Mode { NONE, PEN, PAN, IGNORE, STENCIL, HOLD, LIFT, RESIZE, ARRANGE }
     private var mode = Mode.NONE
     private var lastStylusAt = 0L
     private var penHovering = false
@@ -92,6 +92,7 @@ class NotebookInput(
     private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
 
     override fun onTouch(v: View, e: MotionEvent): Boolean {
+        if (mode == Mode.ARRANGE || (arranging && e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0))) return arrange(e)
         if (mode == Mode.STENCIL || (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0) && stencilLevel != null)) return stencil(e)
         if (mode == Mode.PEN || (e.actionMasked == MotionEvent.ACTION_DOWN && isStylus(e, 0))) return stylus(v, e)
         if (mode == Mode.IGNORE && penDown) return stylus(v, e)
@@ -99,6 +100,26 @@ class NotebookInput(
     }
 
     private var penDown = false
+
+    /** The tweezers are in hand: the stylus takes hold of things at once and leaves no ink (OBJECT-06). */
+    var arranging = false
+
+    private fun arrange(e: MotionEvent): Boolean {
+        lastStylusAt = SystemClock.uptimeMillis()
+        if (e.actionMasked != MotionEvent.ACTION_DOWN) {
+            clipGestures.touch(e)
+            if (!clipGestures.carrying) { mode = Mode.NONE; penDown = false }
+            return true
+        }
+        view.stopFling(); cancelHold(); penDown = true
+        if (clipGestures.penDown(view.pending, e.x, e.y)) { mode = Mode.ARRANGE; return true }
+        if (view.pending != null) { onPlace?.invoke(); mode = Mode.IGNORE; return true }
+        onTap?.invoke(e.x, e.y)
+        // A heading is taken the same way (NOTE-07).
+        holdCandidate = view.pageAt(e.x, e.y)?.let { (i, x, y) -> view.headingAt(i, x, y)?.let { i to it } }
+        if (holdCandidate != null) { downX = e.x; downY = e.y; mode = Mode.PAN; longPress.run() } else mode = Mode.IGNORE
+        return true
+    }
 
     private fun stylus(v: View, e: MotionEvent): Boolean {
         lastStylusAt = SystemClock.uptimeMillis()

@@ -45,6 +45,16 @@ class ExportPlanTest {
         assertTrue(w <= ExportPlan.MAX_PNG_SIDE && h <= ExportPlan.MAX_PNG_SIDE)
     }
 
+    @Test fun photosInAPdfShareTheMemoryItMayTake() {
+        // EXPORT-03: a few photos keep everything stored; hundreds share what a tablet can hold.
+        assertEquals(12_200_000L, ExportPlan.photoPixels(1)); assertEquals(12_200_000L, ExportPlan.photoPixels(6))
+        assertEquals(750_000L, ExportPlan.photoPixels(100)); assertEquals(100_000L, ExportPlan.photoPixels(5000))
+        val sizes = app.gumpaper.core.model.PictureSizes
+        // A 12 MP photo 110 mm wide: 600 dpi keeps all of it, 150 dpi an eighth, a full PDF less than it asks for.
+        assertEquals(1, sizes.halving(4000, 3000, 110 * 600 / 25.4, 12_200_000)); assertEquals(4, sizes.halving(4000, 3000, 110 * 150 / 25.4, 12_200_000))
+        assertEquals(4, sizes.halving(4000, 3000, 110 * 600 / 25.4, 750_000))
+    }
+
     @Test fun endlessCanvasExportsItsWritingPadded() {
         val sheets = ExportPlan.canvasSheets(MmRect(-20.0, 30.0, 80.0, 90.0), null, null)
         assertEquals(listOf(MmRect(-30.0, 20.0, 90.0, 100.0)), sheets)
