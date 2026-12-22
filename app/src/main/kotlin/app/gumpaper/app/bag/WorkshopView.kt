@@ -67,6 +67,8 @@ class WorkshopView(
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
         private set
+    /** The divider that was showing when a new one was added, to go back to if that is undone. */
+    private var before: Id? = null
     var bench: BenchView? = null
         private set
     /** The open bench for a pad or a sticker, and the desk for drawing one (test hooks). */
@@ -147,10 +149,11 @@ class WorkshopView(
         })
     }
 
-    /** The books standing on [divider] and where, Bibles first (BAG-02): only the book divider holds any. */
-    private fun booksOn(divider: Id?): List<Pair<BookCover, RectF>> {
-        if (divider?.let(contents::divider)?.icon != "book") return emptyList()
-        val all = desk?.let { it.covers() + it.notebooks() } ?: return emptyList()
+    /** The books standing on [divider] and where (BAG-02, BAG-18): Bibles on theirs, notebooks on theirs. */
+    internal fun booksOn(divider: Id?): List<Pair<BookCover, RectF>> {
+        val desk = desk ?: return emptyList()
+        if (divider == null) return emptyList()
+        val all = (if (divider == contents.bibleDivider) desk.covers() else emptyList()) + (if (divider == contents.notebookDivider) desk.notebooks() else emptyList())
         return all.zip(BookArt.spots(all, raise = false))
     }
 
@@ -192,12 +195,17 @@ class WorkshopView(
             MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_STYLUS, 0).also { table.dispatchTouchEvent(it); it.recycle() }
         }
     }
-    private val listener: () -> Unit = { post { if (divider?.let(contents::divider)?.trashedAt != null || divider == null) divider = contents.liveDividers.firstOrNull()?.id
+    private val listener: () -> Unit = { post {
+        // The divider shown can be gone: thrown away, or its making undone. Back to the one before it.
+        fun live(id: Id?) = id?.takeIf { contents.divider(it)?.trashedAt == null && contents.divider(it) != null }
+        divider = live(divider) ?: live(before) ?: contents.liveDividers.firstOrNull()?.id
         if (openContainer?.let { c -> contents.containersOn(divider ?: return@let null).none { it.container.id == c } } != false) openContainer = null
         table.refresh() } }
 
     init {
         isClickable = true
+        // The table runs on under Android's bars; without this the page showed there.
+        setBackgroundColor(Ui.palette.table)
         addView(table, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val gap = Ui.dp(context, 10f).toInt()
         val make = LinearLayout(context).apply {
@@ -265,11 +273,24 @@ class WorkshopView(
         table.itemMenu(id, p[0], p[1])
     }
 
+    /** What deleting a divider with [things] and [books] on it asks first (BAG-03). Books are never thrown away with it. */
+    internal fun deleteDividerWords(things: Int, books: Int): String {
+        val stay = if (books == 0) "" else if (books == 1) " The book on it stays in your bag, on another divider." else " The $books books on it stay in your bag, on another divider."
+        return when (things) {
+            0 -> "Move this divider to the wastebasket?"
+            1 -> "Move this divider and the 1 thing on it to the wastebasket?"
+            else -> "Move this divider and the $things things on it to the wastebasket?"
+        } + stay
+    }
+
+    /** Whether [d]'s tab picture stays as it is: the books standing on it are found by it. */
+    private fun pictureKept(d: app.gumpaper.core.model.Divider) = d.icon == "book" || (d.icon == "notebook" && booksOn(d.id).isNotEmpty())
+
     /** Opens the current divider's colour and tab-picture card (as its menu does). */
     internal fun openDividerStyle() {
         val d = divider?.let(contents::divider) ?: return
         val p = table.toView((FACE_W - BagFace.TAB_W).toFloat() * d.tabX, 0f)
-        table.pickStyle(p[0], p[1], DIVIDER_COLOURS, d.argb, if (d.icon == "book") null else TabIcons.CHOICES, d.icon,
+        table.pickStyle(p[0], p[1], DIVIDER_COLOURS, d.argb, if (pictureKept(d)) null else TabIcons.CHOICES, d.icon,
             onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
     }
 
@@ -590,6 +611,15 @@ class WorkshopView(
     /** Redraws the Bibles on the book divider after one is deleted or restored. */
     fun invalidateBooks() = table.invalidate()
 
+    /** What a screen reader finds on the worktable (test hook). */
+    internal val spoken get() = table.spoken
+
+    /** The "+" tab: a new, empty divider, shown at once. */
+    internal fun addDivider() {
+        before = divider
+        divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "star"); openContainer = null
+    }
+
     fun showDivider(id: Id) { divider = id; openContainer = null; table.invalidate() }
 
     /** A new pouch or pen roll at a free spot on this divider, opened so it can be filled. */
@@ -726,7 +756,20 @@ class WorkshopView(
         /** The quick slot under a face point, or -1 off the flap. */
         private fun flapSlotAt(mx: Float, my: Float) = CoverFlap.slotAt(mx, my - HINGE)
 
+        /** The worktable for screen readers: the flap, the tabs, what lies on the divider and the wastebasket. */
+        internal val spoken = app.gumpaper.app.SpokenParts(this) {
+            layoutFace()
+            val out = ArrayList<app.gumpaper.app.SpokenParts.Part>()
+            fun view(r: RectF) = RectF(fx + r.left * k, fy + r.top * k, fx + r.right * k, fy + r.bottom * k)
+            out += app.gumpaper.app.SpokenParts.Part("buckle", "The bag's look and name", view(CoverFlap.starRect().apply { offset(0f, HINGE) }))
+            for ((r, it) in slotRects) out += app.gumpaper.app.SpokenParts.Part("slot" to it.stationery.id, BagWords.tool(it, it.stationery.style?.let(styleOf)) + ", on the flap", view(RectF(r).apply { offset(0f, HINGE) }))
+            out += BagWords.face(contents, face, divider, openContainer, books, styleOf, held.takeIf { decorating }, addTab = true, ::view)
+            out += app.gumpaper.app.SpokenParts.Part("bin", "Wastebasket", RectF(bin))
+            out
+        }
+
         override fun onDraw(canvas: Canvas) {
+            spoken.drawn()
             layoutFace()
             face.pxPerMm = k
             // A tap never lifts the picture: only a real drag does (owner, 2026-12-20: tapping a
@@ -885,7 +928,7 @@ class WorkshopView(
                     invalidate()
                 } else tabDrag?.let { t ->
                     if (abs(e.x - downX) > 12) moved = true
-                    if (moved) { face.tabOverride = t.id to (t.tabX + (e.x - downX) / k / (FACE_W - BagFace.TAB_W).toFloat()).coerceIn(0f, 0.86f); invalidate() }
+                    if (moved) { face.tabOverride = t.id to (t.tabX + (e.x - downX) / k / (FACE_W - BagFace.TAB_W).toFloat()).coerceIn(0f, app.gumpaper.core.bag.TabRow.LAST); invalidate() }
                 }
                 MotionEvent.ACTION_UP -> {
                     val slid = tabDrag; tabDrag = null
@@ -916,7 +959,7 @@ class WorkshopView(
                     else if (!moved && strip.contains(e.x, e.y)) {}
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
-                        "+" -> { divider = workshop.addDivider(DIVIDER_COLOURS[contents.liveDividers.size % DIVIDER_COLOURS.size], "star"); openContainer = null }
+                        "+" -> addDivider()
                         is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
                         else -> openContainer = null
                     }
@@ -1405,7 +1448,7 @@ class WorkshopView(
             item(app.gumpaper.app.IconDrawable.Icon.SPINE, if (b.spineOut) "Stand it front out" else "Stand it spine out") { workshop.standSpineOut(b.book.id, !b.spineOut) },
         )
 
-        /** A notebook on the book divider: its cover colour (CREATE-07) and deleting it (SAFE-09). */
+        /** A notebook in the bag: its cover colour (CREATE-07) and deleting it (SAFE-09). */
         private fun notebookMenu(b: BookCover, x: Float, y: Float) {
             val desk = desk ?: return
             menu(x, y, "Notebook", listOf(
@@ -1418,16 +1461,17 @@ class WorkshopView(
         private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
             // Tabs slide by holding and dragging them; colour and picture come from a picker card.
             menu(x, y, "Divider", listOf(
-                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, if (d.icon == "book") "Colour" else "Colour and tab picture") {
-                    pickStyle(x, y, DIVIDER_COLOURS, d.argb, if (d.icon == "book") null else TabIcons.CHOICES, d.icon,
+                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, if (pictureKept(d)) "Colour" else "Colour and tab picture") {
+                    pickStyle(x, y, DIVIDER_COLOURS, d.argb, if (pictureKept(d)) null else TabIcons.CHOICES, d.icon,
                         onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
                 },
                 item(app.gumpaper.app.IconDrawable.Icon.STICKER, "Decorate it") { decorateDivider(d) },
                 item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete divider", danger = true) {
                     val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
+                    val books = booksOn(d.id).size
                     // BAG-03: deleting a divider with contents asks first.
-                    if (n == 0) workshop.trashDivider(d.id)
-                    else AlertDialog.Builder(context).setMessage("Move this divider and the $n things on it to the wastebasket?")
+                    if (n == 0 && books == 0) workshop.trashDivider(d.id)
+                    else AlertDialog.Builder(context).setMessage(deleteDividerWords(n, books))
                         .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashDivider(d.id) }.setNegativeButton("Keep", null).show()
                 },
             ))

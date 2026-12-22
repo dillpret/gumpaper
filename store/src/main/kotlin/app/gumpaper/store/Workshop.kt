@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.TabInk
+import app.gumpaper.core.bag.TabRow
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
@@ -207,7 +208,7 @@ class Workshop(
 
     fun addDivider(argb: Int, icon: String): Id {
         val last = contents.liveDividers.lastOrNull()?.orderKey ?: ""
-        val d = Divider(newId(), bag, OrderKeys.after(last), argb, icon, 0.5f, clock())
+        val d = Divider(newId(), bag, OrderKeys.after(last), argb, icon, TabRow.freeSpot(contents.liveDividers.map { it.tabX }), clock())
         // Its tab picture is starter ink, erasable like anything written on the bag (owner, 2026-12-19).
         perform(Op.AddDivider(d), Op.SetLabel(bag, d.id, null, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
         return d.id

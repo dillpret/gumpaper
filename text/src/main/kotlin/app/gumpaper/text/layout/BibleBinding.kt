@@ -64,7 +64,7 @@ data class BibleBinding(
         )
 
         /** True for a paper or ink dark enough to need light marks on it. */
-        fun dark(argb: Int): Boolean = (0.299 * ((argb shr 16) and 255) + 0.587 * ((argb shr 8) and 255) + 0.114 * (argb and 255)) < 110
+        fun dark(argb: Int): Boolean = app.gumpaper.core.model.DarkPaper.isDark(argb)
     }
     enum class VerseLayout { PARAGRAPHS, VERSE_PER_LINE }
 

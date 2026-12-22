@@ -233,6 +233,7 @@ object ClipFade {
 
     /** Draws only an art's paper, so the printed text can be drawn (and faded) in a layer of its own. */
     class PaperOnly(private val art: app.gumpaper.ink.SurfaceArt) : app.gumpaper.ink.SurfaceArt {
+        override val paperArgb get() = art.paperArgb
         override fun drawPaper(canvas: Canvas, local: app.gumpaper.core.MmRect, pxPerMm: Double) = art.drawPaper(canvas, local, pxPerMm)
     }
 

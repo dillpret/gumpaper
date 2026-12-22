@@ -84,9 +84,11 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     fun addFresh(ink: List<Pair<InkPortion, BrushStyle>>, ready: () -> Unit) {
         val painter = painter
         if (ink.isEmpty() || painter == null) { ready(); return }
+        val paper = paperArgb
         meshWorker.execute {
             for ((p, st) in ink) if (st.tool != ToolType.PENCIL && st.tool != ToolType.WAX) {
-                meshes.get(p.id) { Strokes.build(st, StrokeCodec.decode(p.points)) }
+                val shown = app.gumpaper.core.model.DarkPaper.on(paper, st)
+                meshes.get(p.id, app.gumpaper.ink.Brushes.argb(shown)) { Strokes.build(shown, StrokeCodec.decode(p.points)) }
             }
             host.post {
                 // A stroke across pages draws on each page it reached.
@@ -118,7 +120,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.translate(-ox.toFloat(), -oy.toFloat())
         drawFresh(canvas, surface, k, covered)
         // Wet tints under the print and ink (W1), then wet pencil on top with its grain.
-        for (w in wets(surface)) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas) }
+        for (w in wets(surface)) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas, paperArgb) }
         for (w in wets(surface)) if (!w.under && !w.isEmpty) w.draw(canvas)
         canvas.restore()
     }
@@ -163,7 +165,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
                 if (itemPaper == null) renderer.draw(canvas, r, px, TileContent(null, tints))
                 else {
                     val was = paperArgb; paperArgb = itemPaper
-                    tinted(canvas) { renderer.draw(canvas, r, px, TileContent(null, tints)) }
+                    tinted(canvas) { renderer.draw(canvas, r, px, TileContent(null, tints, paperArgb = itemPaper)) }
                     paperArgb = was
                 }
             }
@@ -183,7 +185,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.save()
         canvas.scale(k, k)
         canvas.translate(-ox.toFloat(), -oy.toFloat())
-        for (w in list) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas) }
+        for (w in list) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas, paperArgb) }
         for (w in list) if (!w.under && !w.isEmpty) w.draw(canvas)
         canvas.restore()
     }
@@ -215,7 +217,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
             canvas.save()
             canvas.clipPath(clip)
             val (tints, inks) = f.ink.partition { p -> p.second.isTint }
-            if (tints.isNotEmpty()) tinted(canvas) { renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, tints)) }
+            if (tints.isNotEmpty()) tinted(canvas) { renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, tints, paperArgb = paperArgb)) }
             if (inks.isNotEmpty()) renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, inks))
             canvas.restore()
         }

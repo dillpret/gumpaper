@@ -79,7 +79,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         if (framed || look.borderMm > 0) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
         if (look.edge == CutEdge.TORN && look.opaque) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
-        if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink))
+        if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink, paperArgb = if (look.shownPicture == null) look.paperArgb else null))
         c.restore()
         if (cutOut == null) CutArt.drawCut(c, path, k)
     }

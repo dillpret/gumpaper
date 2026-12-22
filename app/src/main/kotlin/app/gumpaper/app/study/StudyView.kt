@@ -85,7 +85,7 @@ class StudyView(
         if (art == null && key.surface !in inkOnly) return@TileSource null
         val seen = otherLayers.fold(layer.reach(key.surface, key.rect)) { r, l -> if (r === key.rect) l.reach(key.surface, key.rect) else r }
         val ink = doc.inkIn(key.surface, seen).map { it.portion to style(it.style) }
-        TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) })
+        TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) }, paperArgb = if (art == null) marginPaperArgb else art.paperArgb)
     }
     val tiles: TileCache = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> layout?.takeIf { id == surface }?.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) } }) { key ->
         // Only the view showing the tile's surface redraws: a margin tile arriving must not redraw
@@ -99,6 +99,9 @@ class StudyView(
 
     /** Surfaces tiled without printed art (margin sections), drawn by other views through [painter]. */
     val inkOnly: MutableSet<Id> = ConcurrentHashMap.newKeySet()
+
+    /** The paper [inkOnly] surfaces lie on. */
+    @Volatile var marginPaperArgb: Int? = null
 
     /** Draws tiles the same way for the page and the margin (shared stand-ins, fade-in, last frame). */
     val painter = app.gumpaper.app.surface.TilePainter(tiles, budget)
@@ -380,7 +383,18 @@ class StudyView(
         }
     }
 
+    /** The colour at screen point ([sx], [sy]): the paper, or the desk around the page. */
+    fun paperAt(sx: Float, sy: Float): Int {
+        val l = layout ?: return Ui.DESK
+        val (x, y) = toSurface(sx, sy)
+        return if (pxPerMm > 0f && x >= 0 && x <= l.widthMm && y >= 0 && y <= l.heightMm) paperArgb else Ui.DESK
+    }
+
+    /** Each draw, for what follows the picture on screen (screen readers). */
+    var onDrawn: (() -> Unit)? = null
+
     override fun onDraw(canvas: Canvas) {
+        onDrawn?.invoke()
         val t0 = System.nanoTime()
         val s = surface
         val l = layout
@@ -655,6 +669,12 @@ class StudyView(
         val x0 = if (leftHanded) kotlin.math.max(3.0, ox + 1.5) + step
             else min(layout.widthMm - 3.0, ox + width / pxPerMm - 1.5) - FLAG_W_MM - step
         return MmRect(x0 - 0.0, l.yMm, x0 + FLAG_W_MM, l.yMm + FLAG_H_MM)
+    }
+
+    /** Each note's label and its box in view pixels, for screen readers. */
+    internal fun labelBoxes(): List<Pair<Id, RectF>> = labels.mapIndexed { i, l ->
+        val b = flagBox(l, i); val k = pxPerMm
+        l.note to RectF(((b.minX - ox) * k).toFloat(), ((b.minY - oy) * k).toFloat(), ((b.maxX - ox) * k).toFloat(), ((b.maxY - oy) * k).toFloat())
     }
 
     private var softRadius = -1f

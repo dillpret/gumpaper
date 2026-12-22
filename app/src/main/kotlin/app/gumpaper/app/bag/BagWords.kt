@@ -1,0 +1,103 @@
+package app.gumpaper.app.bag
+
+import android.graphics.RectF
+import app.gumpaper.app.SpokenParts
+import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ColourName
+import app.gumpaper.core.model.ContainerKind
+import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.ToolLook
+import app.gumpaper.core.model.ToolType
+
+/**
+ * What screen readers say for the bag and everything in it. Nothing in the bag has a typed name
+ * (UX-06), so each thing is said the way it looks: its kind, colour and size.
+ */
+object BagWords {
+    fun tool(item: BagContents.Item, look: ToolLook?): String {
+        val t = item.stationery.tool
+        val name = (if (item.stationery.keepsake != null) t.keepsakeTitle() else t.title()).replaceFirstChar { it.lowercase() }
+        return when (look) {
+            is BrushStyle -> "${ColourName.of(look.argb)} $name, ${size(look.sizeMm)}"
+            is LetterStyle -> "$name, ${ColourName.of(look.argb)}, ${size(look.sizeMm)}"
+            is Sheet -> look.look.let { l -> if (l.picture != null) "$name with a picture" else l.art?.let { "$name, ${it.replace('-', ' ')}" } ?: "$name, ${ColourName.of(l.paperArgb)}" }
+            null -> name
+        }.replaceFirstChar { it.uppercase() }
+    }
+
+    private fun size(mm: Float): String {
+        val s = "%.2f".format(java.util.Locale.ROOT, mm).trimEnd('0').trimEnd('.')
+        return "$s millimetres"
+    }
+
+    fun divider(icon: String): String = when (icon) {
+        "book" -> "Bibles"; "notebook" -> "Notebooks"; "pen" -> "Pens"; "pencil" -> "Pencils"; "highlighter" -> "Highlighters"
+        "wax" -> "Wax pencils"; "tape" -> "Tape"; "sticker" -> "Stickers"
+        else -> icon.replaceFirstChar { it.uppercase() }
+    } + " divider"
+
+    fun holder(kind: ContainerKind): String = when (kind) {
+        ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.STICKER_BOOK -> "Sticker book"; ContainerKind.TAPE_RING -> "Tape ring"
+        ContainerKind.TYPE_CASE -> "Type case"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"
+        ContainerKind.POUCH -> "Pouch"; ContainerKind.KEEPSAKE -> "Clipping pocket"
+    }
+
+    fun book(b: BookCover): String = "${ColourName.of(b.coverArgb).replaceFirstChar { it.uppercase() }} " +
+        (if (b.book.kind == BookKind.NOTEBOOK) "notebook" else "Bible") + if (b.open) ", open now" else ""
+
+    /** Lists the bag's face: the tabs, then what lies on the open divider. [view] turns face millimetres into the view's pixels. */
+    fun face(c: BagContents, face: BagFace, divider: Id?, open: Id?, books: List<Pair<RectF, BookCover>>, styleOf: (Id) -> ToolLook?, chosen: Id?, addTab: Boolean, view: (RectF) -> RectF): List<SpokenParts.Part> {
+        val out = ArrayList<SpokenParts.Part>()
+        fun add(key: Any, label: String, b: RectF, spot: Pair<Float, Float>? = null, selected: Boolean = false, pressLabel: String? = null) {
+            val at = spot?.let { (x, y) -> view(RectF(x, y, x, y)).let { it.left to it.top } }
+            out += SpokenParts.Part(key, label, view(b), at, selected, pressLabel = pressLabel)
+        }
+        fun tab(x: Float) = ((BagFace.FACE_W - BagFace.TAB_W).toFloat() * x).let { RectF(it, -BagFace.TAB_H.toFloat(), it + BagFace.TAB_W.toFloat(), 0f) }
+        for (d in c.liveDividers) add("tab" to d.id, divider(d.icon), tab(d.tabX), selected = d.id == divider)
+        if (addTab) add("tab+", "Add a divider", tab(BagFace.ADD_TAB_X))
+        val on = divider ?: return out
+        for ((r, b) in books) add(b.book.id, book(b), r)
+
+        // A thing is said only where a tap would reach it, never one hidden under another.
+        fun items(list: List<BagContents.Item>, where: (BagContents.Item) -> Pair<Float, Float>?, hit: (Float, Float) -> Id?) {
+            for (item in list) {
+                val (x, y) = where(item) ?: continue
+                val s = ToolArt.size(item.stationery.tool)
+                val b = RectF(x - s.widthMm / 2, y, x + s.widthMm / 2, y + s.lengthMm)
+                val turned = item.place.container == null && item.place.rotDeg != 0f
+                if (turned) android.graphics.Matrix().apply { setRotate(item.place.rotDeg, x, y); mapRect(b) }
+                val spot = listOf(0.5f, 0.1f, 0.9f).map { f -> if (turned) b.centerX() to b.top + b.height() * f else x to y + s.lengthMm * f }.firstOrNull { hit(it.first, it.second) == item.stationery.id } ?: continue
+                add(item.stationery.id, tool(item, item.stationery.style?.let(styleOf)), b, spot, selected = item.stationery.id == chosen)
+            }
+        }
+        val inOpen = { x: Float, y: Float -> face.itemInOpen(c, on, open, x, y)?.stationery?.id }
+        for (h in c.containersOn(on)) {
+            val shown = face.showsContents(h, open)
+            val b = RectF(face.bounds(c, h, shown))
+            val inside = c.itemsIn(h.container.id)
+            if (shown) items(inside, { face.slotOf(c, h, it.stationery.id) }, inOpen)
+            val n = inside.size
+            val label = when (h.container.kind) {
+                ContainerKind.KEEPSAKE -> "Clippings made with the " + (inside.firstOrNull()?.stationery?.tool?.keepsakeTitle() ?: "Keepsake").replaceFirstChar { it.lowercase() }
+                else -> holder(h.container.kind) + if (n == 0) ", empty" else if (n == 1) ", 1 thing inside" else ", $n things inside"
+            }
+            val m = 2.5f
+            val spot = listOf(b.centerX() to b.centerY(), b.left + m to b.top + m, b.right - m to b.top + m, b.right - m to b.bottom - m, b.left + m to b.bottom - m, b.centerX() to b.bottom - m)
+                .firstOrNull { (x, y) -> inOpen(x, y) == null && face.containerAt(c, on, open, x, y)?.container?.id == h.container.id && !(h.container.kind == ContainerKind.STICKER_BOOK && shown && y > b.bottom - BagFace.LEAF_MM) }
+            if (spot != null) add(h.container.id, label, b, spot, pressLabel = if (h.container.kind.alwaysOpen) null else if (shown) "Close" else "Open")
+            if (h.container.kind == ContainerKind.STICKER_BOOK && h.container.id == open) {
+                val l = BagFace.LEAF_MM; val page = face.spreadOf(c, h.container.id)
+                if (page > 0) add("back" to h.container.id, "Previous pages", RectF(b.left, b.bottom - l, b.left + l, b.bottom))
+                if (page + 1 < face.spreadCount(c, h.container.id)) add("on" to h.container.id, "Next pages", RectF(b.right - l, b.bottom - l, b.right, b.bottom))
+            }
+        }
+        items(c.itemsOn(on), { it.place.xMm.toFloat() to it.place.yMm.toFloat() }) { x, y ->
+            if (face.itemInOpen(c, on, open, x, y) != null) null else face.itemAt(c, on, x, y)?.stationery?.id?.takeIf { open == null || face.containerAt(c, on, open, x, y)?.container?.id != open }
+        }
+        return out
+    }
+}

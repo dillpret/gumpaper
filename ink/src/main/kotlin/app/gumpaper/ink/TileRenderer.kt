@@ -9,6 +9,7 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.ToolType
 import kotlin.math.max
@@ -22,6 +23,8 @@ interface SurfaceArt {
     /** True when [drawPaper] covers every pixel opaquely: tiles are then marked opaque, so the GPU
      *  skips blending them and whatever lies under them. */
     val opaque: Boolean get() = false
+    /** The paper's own colour where it has one: tints on dark paper stay dim enough to read over ([app.gumpaper.core.model.DarkPaper]). */
+    val paperArgb: Int? get() = null
 }
 
 /**
@@ -59,6 +62,8 @@ class TileContent(
     val above: TileContent? = null,
     /** What lies on the surface (OBJECT-09), lowest first, drawn over everything else. */
     val lying: List<LyingArt> = emptyList(),
+    /** The colour of the paper the ink is on, which tints depend on; null where it has no one colour (a photo). */
+    val paperArgb: Int? = art?.paperArgb,
 )
 
 /**
@@ -174,7 +179,7 @@ class TileRenderer(
     private fun drawLayers(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
         content.art?.drawPaper(canvas, local, pxPerMm)
 
-        val tints = content.ink.filter { it.second.isTint }
+        val tints = content.ink.filter { it.second.isTint }.map { (p, s) -> p to DarkPaper.on(content.paperArgb, s) }
         if (tints.isNotEmpty()) {
             // Tints build up in layers, which a PDF canvas would flatten at 72 dpi: there they are
             // drawn into a sharp picture first (owner 2026-12-21: PDF ink was pixelated).
@@ -258,7 +263,7 @@ class TileRenderer(
             ToolType.PENCIL -> grain.drawPencil(canvas, s, pts, ox, oy)
             ToolType.WAX -> grain.drawWax(canvas, s, pts, ox, oy)
             else -> {
-                val stroke = meshes.get(p.id) { Strokes.build(s, pts) }
+                val stroke = meshes.get(p.id, Brushes.argb(s)) { Strokes.build(s, pts) }
                 val mesh = { st: androidx.ink.strokes.Stroke ->
                     if (vector) drawOutlines(canvas, st, ox, oy, s)
                     else {

@@ -90,6 +90,11 @@ class BagContents(
 
     fun item(id: Id): Item? = itemMap[id]
     fun divider(id: Id): Divider? = dividerMap[id]
+
+    /** The divider the Bibles stand on (BAG-18): the first one if theirs was deleted, so they never leave the bag. */
+    val bibleDivider: Id? get() = (liveDividers.firstOrNull { it.icon == "book" } ?: liveDividers.firstOrNull())?.id
+    /** The divider the extra notebooks stand on (BAG-18): with the Bibles only while there is none of their own. */
+    val notebookDivider: Id? get() = liveDividers.firstOrNull { it.icon == "notebook" }?.id ?: bibleDivider
     /** Items lying loose on [divider] (not inside a container). */
     fun itemsOn(divider: Id): List<Item> = items.filter { it.place.divider == divider && it.place.container == null && it.stationery.tool != ToolType.ERASER && it.stationery.id !in slots }
 

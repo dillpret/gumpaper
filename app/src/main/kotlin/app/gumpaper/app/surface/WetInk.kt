@@ -5,6 +5,7 @@ import android.graphics.Paint
 import app.gumpaper.core.Id
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.GrainRenderer
 import app.gumpaper.ink.Strokes
@@ -31,6 +32,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     private var t0 = -1L
     private var built: androidx.ink.strokes.Stroke? = null
     private var builtN = -1
+    private var builtArgb = 0
 
     /** Whether this ink goes under the printed text (W1). */
     val under get() = style.isTint
@@ -48,10 +50,11 @@ class WetInk(val surface: Id, val style: BrushStyle) {
 
     private fun points() = StrokePoints(xs.toFloatArray(), ys.toFloatArray(), ps.toFloatArray(), ts.toIntArray())
 
-    /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer. */
-    fun draw(canvas: Canvas) {
+    /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer, on [paperArgb]. */
+    fun draw(canvas: Canvas, paperArgb: Int? = null) {
         if (xs.isEmpty()) return
         val pts = points()
+        val style = DarkPaper.on(paperArgb, this.style)
         when (style.tool) {
             ToolType.WAX -> {
                 // Composited once at the cap, like the dry tile's wax layer (W2).
@@ -64,7 +67,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
             else -> {
                 if (pts.size < 1) return
                 // Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
-                val stroke = built?.takeIf { builtN == xs.size } ?: Strokes.build(style, pts).also { built = it; builtN = xs.size }
+                val stroke = built?.takeIf { builtN == xs.size && builtArgb == style.argb } ?: Strokes.build(style, pts).also { built = it; builtN = xs.size; builtArgb = style.argb }
                 if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { st -> strokes.draw(canvas, st, canvas.matrix) }
                 else strokes.draw(canvas, stroke, canvas.matrix)
             }

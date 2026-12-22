@@ -103,7 +103,7 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); seedPaperOnce(store, bag, newId, now); seedTapeOnce(store, bag, newId, now); seedLettersOnce(store, bag, newId, now) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); makeRoomForNotebooksOnce(store, bag); seedPaperOnce(store, bag, newId, now); seedTapeOnce(store, bag, newId, now); seedLettersOnce(store, bag, newId, now) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
@@ -145,7 +145,24 @@ object StarterBag {
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         if (store.stationery(bag).any { it.tool == ToolType.HEADING }) return@transaction
         val d = store.dividers(bag).firstOrNull { it.icon == "notebook" && it.trashedAt == null } ?: store.dividers(bag).firstOrNull { it.trashedAt == null } ?: return@transaction
-        store.insertStationery(Stationery(newId(), bag, ToolType.HEADING, null, createdAt = now), Place(d.id, 24.0, 30.0))
+        store.insertStationery(Stationery(newId(), bag, ToolType.HEADING, null, createdAt = now), Place(d.id, STENCIL_X, 30.0))
+    }
+
+    /** The stencil stands at the far end of the notebook divider: the notebooks fill it from the left (BAG-18). */
+    private const val STENCIL_X = 226.0
+
+    /**
+     * Bags made when the notebooks still stood with the Bibles have the stencil where the first
+     * notebook now goes. It moves to the far end, once, if it was never moved by hand.
+     */
+    fun makeRoomForNotebooksOnce(store: Store, bag: Id) = store.db.transaction {
+        val key = "bag.notebookroom.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        val d = store.dividers(bag).firstOrNull { it.icon == "notebook" && it.trashedAt == null } ?: return@transaction
+        val stencil = store.stationery(bag).firstOrNull { it.tool == ToolType.HEADING } ?: return@transaction
+        val at = store.place(stencil.id) ?: return@transaction
+        if (at.divider == d.id && at.container == null && at.xMm == 24.0 && at.yMm == 30.0) store.setPlace(stencil.id, at.copy(xMm = STENCIL_X))
     }
 
     /**

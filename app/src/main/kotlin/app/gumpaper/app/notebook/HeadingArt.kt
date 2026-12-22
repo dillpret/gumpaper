@@ -50,6 +50,7 @@ class HeadingArt(private val paper: SurfaceArt, private val binding: NotebookBin
     private val slip = Paint().apply { color = (binding.paperArgb and 0x00FFFFFF) or (COVER_ALPHA shl 24) }
 
     override val opaque: Boolean get() = !cover && paper.opaque
+    override val paperArgb: Int get() = binding.paperArgb
 
     override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
         if (!cover) { paper.drawPaper(canvas, local, pxPerMm); return }

@@ -185,6 +185,8 @@ class MainActivity : Activity() {
 
     /** Shows [v] with the save notice floating above it. */
     private fun show(v: View) {
+        // The study screen matches its paper from the first frame; every other screen has the theme's colours.
+        StatusBarInk.icons(this, dark = !Ui.palette.dark)
         setContentView(v)
         (saveWarning.parent as? android.view.ViewGroup)?.removeView(saveWarning)
         addContentView(saveWarning, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,

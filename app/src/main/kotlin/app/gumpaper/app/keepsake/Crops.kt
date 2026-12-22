@@ -192,6 +192,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 0.15f }
         private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
         override val opaque get() = true
+        override val paperArgb get() = argb
         override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             canvas.drawColor(argb)
             if (ruling == "blank") return

@@ -68,7 +68,9 @@ object Strokes {
     class MeshCache(budget: CacheBudget) {
         private val cache = ByteCache<Id, Stroke>(budget, { 2_048L + 96L * it.inputs.size })
 
-        fun get(portion: Id, build: () -> Stroke): Stroke = cache[portion] ?: build().also { cache.put(portion, it) }
+        /** The mesh of [portion] in colour [argb]: a tint is another colour on dark paper than on the bench. */
+        fun get(portion: Id, argb: Int, build: () -> Stroke): Stroke =
+            cache[portion]?.takeIf { it.brush.colorIntArgb == argb } ?: build().also { cache.put(portion, it) }
         fun drop(portion: Id) = cache.remove(portion)
     }
 }

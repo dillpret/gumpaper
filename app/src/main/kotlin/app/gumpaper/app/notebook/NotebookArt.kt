@@ -22,6 +22,7 @@ class NotebookArt(private val b: NotebookBinding) : SurfaceArt {
     private val marginPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = b.marginLineArgb; style = Paint.Style.STROKE }
 
     override val opaque: Boolean get() = true
+    override val paperArgb: Int get() = b.paperArgb
 
     override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
         canvas.drawColor(b.paperArgb or 0xFF000000.toInt())

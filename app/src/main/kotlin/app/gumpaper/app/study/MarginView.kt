@@ -174,7 +174,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         set(v) { field = v; invalidate() }
     var paperArgb: Int
         get() = paper.color
-        set(v) { if (paper.color != v) dropClips(); paper.color = v; live.paperArgb = v or 0xFF000000.toInt(); layer.paperArgb = v or 0xFF000000.toInt(); invalidate() }
+        set(v) { if (paper.color != v) dropClips(); page.marginPaperArgb = v; paper.color = v; live.paperArgb = v or 0xFF000000.toInt(); layer.paperArgb = v or 0xFF000000.toInt(); invalidate() }
     /** Draws section chrome on screen; export makes its own, since Paints are not shared across threads. */
     private val chrome = SectionChrome(context)
 
@@ -390,7 +390,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     // ---- Drawing ----
 
+    /** Each draw, for what follows the picture on screen (screen readers). */
+    var onDrawn: (() -> Unit)? = null
+
     override fun onDraw(canvas: Canvas) {
+        onDrawn?.invoke()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
         if (sections.isEmpty()) drawEmptyHint(canvas)
         if (!ready()) return
@@ -548,7 +552,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val wx = s.originX; val wy = s.originY - s.placed.top
             c.translate((wx * k).toFloat(), (wy * k).toFloat())
             app.gumpaper.ink.PageDrawing.draw(c, renderer, MmRect(0.0, 0.0, widthMm - wx, depth), k,
-                app.gumpaper.ink.TileContent(null, writing, lying = layer.art(sid, everywhere, preview = false, lifted = emptySet())))
+                app.gumpaper.ink.TileContent(null, writing, lying = layer.art(sid, everywhere, preview = false, lifted = emptySet()), paperArgb = paperArgb))
             c.restore()
         }
     }

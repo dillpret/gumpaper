@@ -9,6 +9,8 @@ class BibleArt(private val printed: PrintedText, private val paperColour: Int, t
     private val grain = PaperTexture.paint(texture)
     override val opaque: Boolean get() = (paperColour ushr 24) == 0xFF
 
+    override val paperArgb: Int get() = paperColour
+
     override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
         canvas.drawColor(paperColour)
         grain?.let { canvas.drawRect(local.minX.toFloat(), local.minY.toFloat(), local.maxX.toFloat(), local.maxY.toFloat(), it) }

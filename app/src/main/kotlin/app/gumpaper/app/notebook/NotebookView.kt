@@ -519,7 +519,26 @@ class NotebookView(
     var eraser: Triple<Float, Float, Float>? = null
     var onFrame: (() -> Unit)? = null
 
+    /** The colour at screen point ([sx], [sy]): the paper, or the desk around the pages. */
+    fun paperAt(sx: Float, sy: Float): Int {
+        if (pages.isEmpty() || pxPerMm <= 0f) return Ui.DESK
+        val x = ox + sx / pxPerMm; val y = oy + sy / pxPerMm
+        val r = pageRect(if (paged) pageIndexAt(y) else 0)
+        return if (x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY) binding.paperArgb or 0xFF000000.toInt() else Ui.DESK
+    }
+
+    /** Each draw, for what follows the picture on screen (screen readers). */
+    var onDrawn: (() -> Unit)? = null
+
+    /** Page [i]'s box in view pixels, clipped near the view (an endless page has no far edges). */
+    internal fun pageBox(i: Int): RectF {
+        val r = pageRect(i); val k = pxPerMm.toDouble()
+        fun near(v: Double, max: Int) = v.coerceIn(-10.0, max + 10.0).toFloat()
+        return RectF(near((r.minX - ox) * k, width), near((r.minY - oy) * k, height), near((r.maxX - ox) * k, width), near((r.maxY - oy) * k, height))
+    }
+
     override fun onDraw(canvas: Canvas) {
+        onDrawn?.invoke()
         val t0 = System.nanoTime()
         canvas.drawColor(Ui.DESK)
         val k = pxPerMm
@@ -620,7 +639,7 @@ class NotebookView(
         val moved = h.placed(at.minX, at.minY, at.width, at.height)
         floatRenderer.draw(canvas, at, k.toDouble(), TileContent(HeadingArt(art, binding, listOf(moved), cover = true), emptyList()))
         canvas.translate(at.minX.toFloat(), at.minY.toFloat())
-        floatRenderer.draw(canvas, MmRect(0.0, 0.0, h.widthMm, h.heightMm), k.toDouble(), TileContent(null, floatingInk))
+        floatRenderer.draw(canvas, MmRect(0.0, 0.0, h.widthMm, h.heightMm), k.toDouble(), TileContent(null, floatingInk, paperArgb = binding.paperArgb))
         canvas.restore()
     }
 

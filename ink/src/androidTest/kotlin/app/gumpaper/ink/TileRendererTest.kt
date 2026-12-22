@@ -68,6 +68,33 @@ class TileRendererTest {
         assertTrue("paper beside the text is tinted", beside != cream && Color.blue(beside) < Color.blue(cream))
     }
 
+    @Test fun highlightedPalePrintStaysReadableOnDarkPaper() {
+        val dark = 0xFF22252B.toInt(); val pale = 0xFFE6E1D6.toInt()
+        val night = object : SurfaceArt {
+            override val paperArgb get() = dark
+            override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) { canvas.drawColor(dark) }
+            override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) { canvas.drawRect(5f, 10f, 35f, 14f, Paint().apply { color = pale }) }
+        }
+        for (ink in listOf(0xFFFFE94D.toInt(), 0xFF9BE58A.toInt(), 0xFFFF9EC4.toInt())) {
+            val style = BrushStyle(ToolType.HIGHLIGHTER, ink, 6f, nib = Nib.RECTANGLE)
+            val bmp = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp); c.scale(pxPerMm.toFloat(), pxPerMm.toFloat())
+            TileRenderer(Strokes.MeshCache(CacheBudget(64L shl 20))).draw(c, region, pxPerMm, TileContent(night, listOf(portion(line(12f)) to style)))
+            assertEquals("print keeps its colour", pale, px(bmp, 20.0, 12.0))
+            val beside = px(bmp, 20.0, 9.5)
+            val contrast = (Color.luminance(pale) + 0.05f) / (Color.luminance(beside) + 0.05f)
+            assertTrue("print on ${Integer.toHexString(beside)} is $contrast to 1", contrast >= 4.4f)
+            assertTrue("the highlight shows", Color.luminance(beside) > Color.luminance(dark) * 2)
+            // Wet ink, laid over the finished page, is the colour it dries to.
+            val shown = app.gumpaper.core.model.DarkPaper.on(dark, style)
+            val wet = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888); val w = Canvas(wet); w.drawColor(dark)
+            TintBlend(dark).draw(w) { w.drawRect(0f, 0f, 4f, 4f, Paint().apply { color = Brushes.argb(shown) }) }
+            val p = wet.getPixel(1, 1)
+            val diff = listOf(16, 8, 0).maxOf { sh -> kotlin.math.abs(((p shr sh) and 255) - ((beside shr sh) and 255)) }
+            assertTrue("wet ${Integer.toHexString(p)}, dry ${Integer.toHexString(beside)}", diff <= 4)
+        }
+    }
+
     @Test fun waxNeverPassesItsCap() {
         val red = 0xFFE03030.toInt()
         val style = BrushStyle(ToolType.WAX, red, 5f, grain = 0f, saturationCap = 0.7f)

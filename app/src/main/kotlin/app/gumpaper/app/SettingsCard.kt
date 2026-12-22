@@ -65,8 +65,8 @@ class SettingsCard(
         val text = section("Storage", about(use))
         if (use.unused == 0) return
         text.minLines = 3
-        val row = LinearLayout(context).apply { orientation = HORIZONTAL }
-        fun pill(label: String, act: () -> Unit) = row.addView(Ui.pill(context, label) { act() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 8f).toInt() })
+        val row = WrapRow(context)
+        fun pill(label: String, act: () -> Unit) = row.addView(Ui.pill(context, label) { act() })
         fun offer() {
             row.removeAllViews()
             text.text = about(use) + " Nothing uses ${pictures(use.unused)} (${words(use.unusedBytes)}) any more."
@@ -104,14 +104,14 @@ class SettingsCard(
     }
 
     private fun <T> choices(options: List<Pair<String, T>>, current: T, pick: (T) -> Unit) {
-        val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val row = WrapRow(context)
         val pills = ArrayList<TextView>()
         for ((label, value) in options) {
             val p = Ui.pill(context, label) {}
             p.setOnClickListener { pills.forEach { Ui.selected(it, it === p) }; if (value != current) pick(value) }
             Ui.selected(p, value == current)
             pills += p
-            row.addView(p, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(context, 8f).toInt() })
+            row.addView(p)
         }
         addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
     }

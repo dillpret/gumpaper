@@ -42,9 +42,9 @@ interface BibleDesk {
      */
     fun makeTestBible(like: Book, done: (Book?) -> Unit) { done(null) }
 
-    // ---- Extra notebooks share the book divider and the wastebasket (BAG-02, SAFE-09) ----
+    // ---- Extra notebooks share the wastebasket (BAG-02, SAFE-09) ----
 
-    /** Bound notebooks in the bag, shown after the Bibles. */
+    /** Bound notebooks in the bag, oldest first. */
     fun notebooks(): List<BookCover> = emptyList()
     /** Moves a notebook to the wastebasket (its clippings' backlinks hide, CLIP-09). */
     fun trashNotebook(book: Book) {}
@@ -161,7 +161,7 @@ object BookArt {
         r.inset(0.6f, 0.6f); LabelArt.draw(canvas, b.label, r)
     }
 
-    /** Where each of [books] stands on the book divider, in face millimetres; the one open in study a little raised. */
+    /** Where each of [books] stands on its divider, in face millimetres; the one open in study a little raised. */
     fun spots(books: List<BookCover>, raise: Boolean): List<RectF> {
         var x = 18f
         return books.mapIndexed { i, b ->

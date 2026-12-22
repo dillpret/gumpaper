@@ -87,7 +87,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         const val LOOP_BAND_TOP = 40f
         private const val STICKER_ROW = 27f
         /** How large a page corner is to a fingertip. */
-        private const val LEAF_MM = 13f
+        internal const val LEAF_MM = 13f
         const val LOOP_BAND_BOTTOM = 50f
         const val LOOP_W = 20f
         /** The sticker book: closed, and open at a pair of pages with stickers in rows. */
@@ -317,7 +317,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
 
     /** Which pair of pages each sticker book lies open at (BAG-16: leafed through), for as long as the bag is shown. */
     private val spreads = HashMap<Id, Int>()
-    private fun spreadCount(contents: BagContents, book: Id) = (contents.itemsIn(book).size + PER_SPREAD - 1).coerceAtLeast(PER_SPREAD) / PER_SPREAD
+    internal fun spreadCount(contents: BagContents, book: Id) = (contents.itemsIn(book).size + PER_SPREAD - 1).coerceAtLeast(PER_SPREAD) / PER_SPREAD
     fun spreadOf(contents: BagContents, book: Id): Int = (spreads[book] ?: 0).coerceIn(0, spreadCount(contents, book) - 1)
 
     /** Turns to the pages that hold [item]. */

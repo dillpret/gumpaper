@@ -363,6 +363,34 @@ class WorkshopTest {
         assertTrue(w.contents.eraser != null, "the eraser's divider stays")
     }
 
+    @Test fun aNewDividersTabCoversNoOtherAndUndoTakesItAway() {
+        val s = setup(); val w = s.workshop()
+        val before = w.contents.liveDividers.associate { it.id to it.tabX }
+        val id = w.addDivider(0xFF7A3E5F.toInt(), "star")
+        val x = w.contents.divider(id)!!.tabX
+        assertTrue(before.values.all { kotlin.math.abs(it - x) > 0.126f }, "a tab at $x clear of ${before.values}")
+        assertEquals(before, w.contents.liveDividers.filter { it.id != id }.associate { it.id to it.tabX }, "no other tab moves (BAG-04)")
+        w.undo()
+        assertEquals(before.keys, w.contents.liveDividers.map { it.id }.toSet())
+    }
+
+    @Test fun theStencilMovesOnceToMakeRoomForNotebooks() {
+        val s = setup()
+        fun stencil() = s.writer.stationery(s.bag).first { it.tool == ToolType.HEADING }.id
+        val seeded = s.writer.place(stencil())!!
+        assertTrue(seeded.xMm > 200, "clear of the notebooks, which stand from the left")
+        assertEquals(s.workshop().contents.notebookDivider, seeded.divider)
+        // An older bag: the stencil at its old place, never moved by hand.
+        s.writer.setPlace(stencil(), seeded.copy(xMm = 24.0))
+        s.writer.db.exec("DELETE FROM meta WHERE key = ?", "bag.notebookroom.${s.bag}")
+        StarterBag.makeRoomForNotebooksOnce(s.writer, s.bag)
+        assertEquals(seeded.xMm, s.writer.place(stencil())!!.xMm)
+        // Put back by hand, it stays.
+        s.writer.setPlace(stencil(), seeded.copy(xMm = 24.0))
+        StarterBag.makeRoomForNotebooksOnce(s.writer, s.bag)
+        assertEquals(24.0, s.writer.place(stencil())!!.xMm)
+    }
+
     @Test fun trashingADividerTakesItsItemsAsOneStep() {
         val s = setup()
         val w = s.workshop()

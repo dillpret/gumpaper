@@ -191,7 +191,7 @@ class ClipArt(private val graph: AppGraph) {
             app.gumpaper.app.pictures.SheetArt.draw(c, cut, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble()) { _, _ -> null }
         }
         val (tints, inks) = if (renderer == null) emptyList<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
-        if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints))
+        if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints, paperArgb = look.paperArgb))
         inWindow { art.drawPrinted(c, region, k.toDouble()) }
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
         if (cut.edge == app.gumpaper.core.model.CutEdge.TORN) CutArt.drawTear(c, outline!!, ObjectShape.tornFace(size, cut).toPath())
