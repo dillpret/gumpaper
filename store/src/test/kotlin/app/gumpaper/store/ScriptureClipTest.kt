@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12
+// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12, PASTE-01, PASTE-02, PASTE-05, ENG-16
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
@@ -11,13 +11,17 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ScriptureClipTest {
@@ -216,5 +220,61 @@ class ScriptureClipTest {
         val op = back.ops.single() as Op.SetClipping
         assertEquals(clip, op.from); assertEquals(to, op.to)
         assertEquals(setOf(clip.parent, clip.id), Edit(Id.new(), Id.new(), listOf(Op.SetClipping(clip, to))).touchedSurfaces())
+    }
+
+    @Test fun `PASTE-05 pasted text keeps its own frozen layout, links to no Bible, is shared by copies and goes with its notebook`() {
+        val path = File(dir, "paste.db").path
+        val wdb = JdbcDb(path)
+        Schema.migrator.migrate(wdb) { error("fresh") }
+        val writer = Store(wdb)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        val draft = NotebookShelf.newDraft(writer, bag.id, app.gumpaper.text.layout.NotebookBinding(), t, Id::new)
+        val p1 = NotebookShelf.bind(writer, draft.id, t, Id::new)
+        val reader = Store(JdbcDb(path))
+        val sched = Sched()
+        val saves = SaveQueue(writer, sched)
+        val doc = Document(reader, saves, History(draft.id, 100), clock = { t })
+
+        val text = PastedText(Id.new(), draft.id, byteArrayOf(1, 2), byteArrayOf(3, 4, 5), """{"family":"literata"}""")
+        val clip = ScriptureClip.ofPasted(
+            Surface(Id.new(), draft.id, SurfaceKind.TEXT_CLIPPING, parent = p1.id, orderKey = "", size = MmSize(90.0, 300.0), createdAt = t, modifiedAt = t), text.id, 5.0, 6.0)
+        saves.submit(PendingWrite("pasted text") { it.insertPastedText(text) })
+        doc.perform(Edit(Id.new(), draft.id, listOf(Op.AddClipping(clip))))
+        sched.runAll()
+        assertEquals(listOf(clip), reader.clipsOn(p1.id))
+        val back = assertNotNull(reader.pastedText(text.id))
+        assertContentEquals(text.content, back.content); assertContentEquals(text.layout, back.layout); assertEquals(text.look, back.look)
+
+        // It moves and scales like any clipping, and undo and redo leave its words alone.
+        val moved = clip.copy(xMm = 30.0, rotDeg = 5f, scale = 0.7f, taped = true)
+        doc.perform(Edit(Id.new(), draft.id, listOf(Op.SetClipping(clip, moved)))); sched.runAll()
+        assertEquals(listOf(moved), reader.clipsOn(p1.id))
+        doc.undo(); doc.undo(); sched.runAll()
+        assertTrue(reader.clipsOn(p1.id).isEmpty())
+        doc.redo(); sched.runAll()
+        assertEquals(listOf(clip), reader.clipsOn(p1.id))
+        assertNotNull(reader.pastedText(text.id))
+
+        val pages = doc.surfaces(draft.id, SurfaceKind.PAGE)
+        NotebookShelf.duplicate(doc, draft.id, pages, p1.id, t, Id::new); sched.runAll()
+        val copy = doc.clipsOn(doc.surfaces(draft.id, SurfaceKind.PAGE)[1].id).single()
+        assertEquals(text.id, copy.pasted)
+
+        val before = writer.wastebasketBytes(bag.id)
+        NotebookShelf.trash(writer, draft.id, t + 1)
+        assertTrue(writer.wastebasketBytes(bag.id) >= before + 5, "the wastebasket counts its words")
+        NotebookShelf.dispose(writer, writer.books(bag.id).first { it.id == draft.id })
+        assertNull(writer.pastedText(text.id))
+    }
+
+    @Test fun `edits written before pasted text still decode`() {
+        val clip = clipOn(Id.new(), Id.new()).copy(taped = true)
+        val now = EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.AddClipping(clip))))
+        // Format 3 ended a clipping at its taped flag; format 4 adds one "no pasted text" byte.
+        val old = now.copyOf(now.size - 1).also { it[0] = 3 }
+        assertEquals(clip, (EditCodec.decode(old).ops.single() as Op.AddClipping).clip)
+        assertEquals(clip, (EditCodec.decode(now).ops.single() as Op.AddClipping).clip)
+        val pasted = ScriptureClip.ofPasted(clip.surface.copy(kind = SurfaceKind.TEXT_CLIPPING), Id.new(), 1.0, 2.0)
+        assertEquals(pasted, (EditCodec.decode(EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.RemoveClipping(pasted))))).ops.single() as Op.RemoveClipping).clip)
     }
 }

@@ -52,7 +52,7 @@ class ClipGestures(val host: Host) {
     var onDragStart: (() -> Unit)? = null
     /** A carried or resized clipping was let go at [to] (same id, in its old parent's millimetres). */
     var onDropped: ((from: ScriptureClip, to: ScriptureClip) -> Unit)? = null
-    /** Whether [c] has handwriting (then the grip scales instead of rewrapping, CLIP-07). */
+    /** Whether [c] has handwriting or is pasted text (then the grip scales instead of rewrapping, CLIP-07, PASTE-02). */
     var hasInk: (ScriptureClip) -> Boolean = { false }
 
     /** LIFT: a loose clipping held, ready to drag; PRESS: a taped one held, waiting to be let go; RESIZE: its grip. */

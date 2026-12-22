@@ -301,6 +301,14 @@ data class Annotation(
 )
 
 /**
+ * The words of a pasted text clipping, fixed when it was placed (PASTE-02): [content] is the text
+ * with its styles, [look] the choices it was set with and [layout] its frozen layout (ENG-16),
+ * which alone decides how it is drawn. Never changed; copies of the clipping share it. [book] is
+ * the notebook it belongs to, and it goes when that notebook is disposed of.
+ */
+class PastedText(val id: Id, val book: Id, val content: ByteArray, val layout: ByteArray, val look: String)
+
+/**
  * A scripture clipping placed on a surface (CLIP-01, XREF-05). [surface] is its own surface of
  * kind SCRIPTURE_CLIPPING (so it can take handwriting later, CLIP-05, CLIP-07); its parent is the
  * surface it lies on (a Bible scroll, a margin section, later a notebook page) and its size is
@@ -312,6 +320,11 @@ data class Annotation(
  * which stops once it has ink (CLIP-07). [taped] fixes it to its paper as a writing surface
  * (CLIP-05). The surface's book is the book it lies in (a Bible or a notebook), so a backlink
  * knows where to go (CLIP-08).
+ *
+ * A pasted text clipping (PASTE-01) is the same thing with [pasted] set to its [PastedText] and a
+ * surface of kind TEXT_CLIPPING: it lies, moves, takes ink and is saved like any clipping, but it
+ * is not scripture (PASTE-05). Its [sourceBook] is the notebook itself and its verses are 0, so no
+ * Bible ever links to it, and its words never rewrap (PASTE-02). Make one with [ofPasted].
  */
 data class ScriptureClip(
     val surface: Surface,
@@ -327,9 +340,11 @@ data class ScriptureClip(
     val scale: Float = 1f,
     val trashedAt: Long? = null,
     val taped: Boolean = false,
+    val pasted: Id? = null,
 ) {
     init {
-        require(surface.kind == SurfaceKind.SCRIPTURE_CLIPPING && surface.parent != null) { "a clipping is a SCRIPTURE_CLIPPING surface on a parent" }
+        val kind = if (pasted != null) SurfaceKind.TEXT_CLIPPING else SurfaceKind.SCRIPTURE_CLIPPING
+        require(surface.kind == kind && surface.parent != null) { "a clipping is a $kind surface on a parent" }
         require(toChapter > fromChapter || (toChapter == fromChapter && toVerse >= fromVerse)) { "a clipping's range runs forwards" }
     }
     val id get() = surface.id
@@ -348,6 +363,10 @@ data class ScriptureClip(
     val stackKey: String get() = surface.orderKey.ifEmpty { stackKeyOf(surface.createdAt) }
 
     companion object {
+        /** A pasted text clipping showing [text], lying on [surface]'s parent (PASTE-01). */
+        fun ofPasted(surface: Surface, text: Id, xMm: Double, yMm: Double) =
+            ScriptureClip(surface, surface.book, "", 0, 0, 0, 0, xMm, yMm, pasted = text)
+
         private const val STACK_OFFSET = 1_000_000_000_000_000L
         /** A sortable stack key for [v] (a time in ms, or less for "beneath everything"). */
         fun stackKeyOf(v: Long): String = "%019d".format(v + STACK_OFFSET)

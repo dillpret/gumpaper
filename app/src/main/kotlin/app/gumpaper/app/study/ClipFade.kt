@@ -68,8 +68,6 @@ object ClipFade {
     private val wash = Paint()
     private val grain = Paint(Paint.FILTER_BITMAP_FLAG)
     private val gone = Paint()
-    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     /**
      * The scrap's outline in fragment millimetres (origin at the fragment's top-left): four
@@ -159,6 +157,8 @@ object ClipFade {
         val path = scrapPath(f, k)
         val m = Matrix().apply { setTranslate(0.12f * k, 0.3f * k) }
         val s = Path(path).apply { transform(m) }
+        // Paints of its own: clippings are drawn on several threads.
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
         shadow.color = if (dark(marginPaper)) 0x8C000000.toInt() else 0x3D3A2A18
         shadow.maskFilter = BlurMaskFilter((0.45f * k).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
         c.drawPath(s, shadow)
@@ -171,6 +171,7 @@ object ClipFade {
 
     /** A fine cut edge: the paper's fibres catch the light along the scissor line. */
     fun drawEdge(c: Canvas, f: Clipping.Fragment, k: Float, biblePaper: Int) {
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         edge.strokeWidth = (0.08f * k).coerceAtLeast(1f)
         edge.color = if (dark(biblePaper)) 0x33FFFFFF else 0x24000000
         c.drawPath(scrapPath(f, k), edge)

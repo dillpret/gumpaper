@@ -13,6 +13,7 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
@@ -73,6 +74,7 @@ class Store(val db: Db) {
         db.exec("DELETE FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         // Clippings lying in the book go with it (their backlinks with them, CLIP-09).
         db.exec("DELETE FROM scripture_clip WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
+        db.exec("DELETE FROM pasted_text WHERE book_id = ?", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
         db.exec("DELETE FROM label WHERE owner_id = ?", b)
@@ -117,10 +119,11 @@ class Store(val db: Db) {
         val layouts = db.queryOne(
             "SELECT COALESCE(SUM(LENGTH(data)), 0) FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id IN ($trashedBooks) OR id IN ($noteSections))", b, b,
         ) { it.long(0) } ?: 0L
+        val pasted = db.queryOne("SELECT COALESCE(SUM(LENGTH(content) + LENGTH(layout)), 0) FROM pasted_text WHERE book_id IN ($trashedBooks)", b) { it.long(0) } ?: 0L
         val items = (db.queryOne("SELECT COUNT(*) FROM stationery WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L) +
             (db.queryOne("SELECT COUNT(*) FROM container WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L) +
             (db.queryOne("SELECT COUNT(*) FROM divider WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L)
-        return ink + layouts + items * 256
+        return ink + layouts + pasted + items * 256
     }
 
     /** Notes in the wastebasket on live books of [bag]: id, book, scroll division, colour, deleted at. */
@@ -285,11 +288,20 @@ class Store(val db: Db) {
     fun insertClip(c: ScriptureClip) = db.transaction {
         insertSurface(c.surface)
         db.exec(
-            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at, taped)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at, taped, pasted_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             c.id.toBytes(), c.parent.toBytes(), c.sourceBook.toBytes(), c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse,
-            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0,
+            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0, c.pasted?.toBytes(),
         )
+    }
+
+    // The words of pasted text clippings (PASTE-05): written once, before the clipping showing them.
+
+    fun insertPastedText(t: PastedText) = db.exec(
+        "INSERT OR IGNORE INTO pasted_text(id, book_id, content, layout, look) VALUES (?, ?, ?, ?, ?)", t.id.toBytes(), t.book.toBytes(), t.content, t.layout, t.look)
+
+    fun pastedText(id: Id): PastedText? = db.queryOne("SELECT id, book_id, content, layout, look FROM pasted_text WHERE id = ?", id.toBytes()) {
+        PastedText(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), it.bytes(2), it.bytes(3), it.string(4))
     }
 
     /** A clipping moved, resized, taped, moved to another page or taken off (WU-23): its row and its surface's place and size. */
@@ -313,7 +325,7 @@ class Store(val db: Db) {
     }
 
     private val clipColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
-                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at, c.taped
+                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at, c.taped, c.pasted_id
            FROM scripture_clip c JOIN surface s ON s.id = c.surface_id"""
 
     /** Clippings lying on [parent], oldest first (later ones lie on top). */
@@ -339,6 +351,7 @@ class Store(val db: Db) {
         return ScriptureClip(
             surface, Id.fromBytes(it.bytes(12)), it.string(13), it.long(14).toInt(), it.long(15).toInt(), it.long(16).toInt(), it.long(17).toInt(),
             it.double(18), it.double(19), it.double(20).toFloat(), it.double(21).toFloat(), it.longOrNull(22), it.long(23) != 0L,
+            it.bytesOrNull(24)?.let(Id::fromBytes),
         )
     }
     // Notebook headings (NOTE-06 to NOTE-09): a surface plus its level and place on its page.
