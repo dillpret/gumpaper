@@ -158,6 +158,7 @@ CREATE-06	auto	Duplicating a notebook or Bible creates an empty editable draft w
 CREATE-07	auto	Covers stay decoratable after binding.
 CREATE-09	auto	A light or dark look at the top of the book-creation workshop sets only colours; on first launch also chrome and starter pens.
 CREATE-10	auto	Footnote markers and cross-reference letters show their footnote or related verses on a finger press and hold, in the sample and the Bible.
+CREATE-11	auto	Making a Bible or a notebook ends with its closed cover, ready to write on with a pen that shows up there; one tap skips it.
 SAFE-08	auto	A deleted object that means something or carries writing goes to the wastebasket as well as being undoable; blank ones come back only with Undo.
 SAFE-09	auto	Deleted books, notes, stationery and the objects in SAFE-08 first go to the wastebasket.
 SAFE-10	auto	The wastebasket keeps items until the user empties it or disposes of them; there is no aut…

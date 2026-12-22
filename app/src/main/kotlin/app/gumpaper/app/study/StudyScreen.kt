@@ -163,6 +163,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         w.requestApplyInsets()
     }
 
+    /** CREATE-11: shows [book], just bound and open here, closed and ready to write on; leaving that leads back to it. */
+    fun finishCover(book: Book) {
+        val cover = (desk.covers() + desk.notebooks()).firstOrNull { it.book.id == book.id } ?: return
+        openWorkshop().finishBook(cover) { closeWorkshop() }
+    }
+
     fun closeWorkshop() {
         val w = workshop ?: return
         w.release(); removeView(w); workshop = null

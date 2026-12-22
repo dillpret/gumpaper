@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         study?.remember(); study?.release(); study = null
         binding?.release()
         binding = app.gumpaper.app.create.BindingWorkshop(this, graph, draft, firstLaunch,
-            onBound = { openStudy(it) },
+            onBound = { openStudy(it); study?.finishCover(it) },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
         ).also { show(it); it.requestApplyInsets() }
     }
@@ -101,7 +101,7 @@ class MainActivity : Activity() {
 
     /**
      * The book-creation workshop for a new notebook (WU-21): an unbound draft is picked up again,
-     * else a new one starts with the defaults. Binding opens it full screen over [over].
+     * else a new one starts with the defaults. Binding opens it full screen over [over], once its cover is done.
      */
     internal fun showNotebookBinding(over: Book) {
         val draft = graph.onSaveThread { store ->
@@ -110,7 +110,7 @@ class MainActivity : Activity() {
         }
         study?.remember(); study?.release(); study = null
         notebookBinding = app.gumpaper.app.create.NotebookWorkshop(this, graph, draft,
-            onBound = { nb -> notebookBinding = null; openStudy(over); study?.openNotebook(nb) },
+            onBound = { nb -> notebookBinding = null; openStudy(over); study?.run { openNotebook(nb); finishCover(nb) } },
             onLater = { notebookBinding = null; openStudy(over) },
         ).also { show(it); it.requestApplyInsets() }
     }

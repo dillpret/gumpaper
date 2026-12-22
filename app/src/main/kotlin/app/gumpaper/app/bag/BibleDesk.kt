@@ -171,6 +171,9 @@ object BookArt {
         r.inset(0.6f, 0.6f); LabelArt.draw(canvas, b.label, r)
     }
 
+    /** The ink of a cover's [label] in the cover's own millimetres, where a name on the plate stands (BAG-17). */
+    fun inkOn(label: LabelInk): LabelInk = label.toObject(10f, 21.5f, W - 5f, 21.5f + (W - 12f) * LabelInk.H / LabelInk.W)
+
     /** Where each of [books] stands on the book divider, in face millimetres; the one open in study a little raised. */
     fun spots(books: List<BookCover>, raise: Boolean): List<RectF> {
         var x = 18f

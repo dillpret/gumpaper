@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: TOOL-05, CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08
+// Spec: TOOL-05, CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08, CREATE-11
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.bag.CoverPen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
@@ -716,6 +717,12 @@ class StudyScreenTest {
             val newBible = on(s) { a -> a.binding!!.draft.id }
             on(s) { a -> a.binding!!.bind() }
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }
+            // CREATE-11: it ends closed, with a pen in hand that shows up on its cover; one tap leaves it as it is.
+            waitFor("its cover") { on(s) { a -> a.study!!.workshop?.decorBoard?.let { it.width > 0 } == true } }
+            assertTrue("a pen that can be read there", on(s) { a -> CoverPen.shows(graph.reader.style(a.study!!.workshop!!.decorBoard!!.writing!!.stationery.style!!)!!, 0xFF2D4A3E.toInt()) })
+            shot("09j-bound-cover")
+            on(s) { a -> val v = ArrayList<android.view.View>(); a.study!!.workshop!!.findViewsWithText(v, "Not now", android.view.View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
+            assertTrue("open to read", on(s) { a -> a.study!!.workshop == null && a.study!!.bible.id == newBible })
             tilesSettled(s)
             // Owner (2026-12-19): holding a finger on a marker in the Bible shows what it stands for.
             assertTrue("a held marker opens its slip", on(s) { a ->
@@ -830,6 +837,11 @@ class StudyScreenTest {
                 val night = on(s) { a -> a.binding!!.draft.id }
                 on(s) { a -> a.binding!!.bind() }
                 waitFor("night Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == night } }
+                // Back leaves the cover too, straight to the open Bible (CREATE-11).
+                waitFor("its cover") { on(s) { a -> a.study!!.workshop?.decorBoard != null } }
+                shot("12b2-dark-bound-cover")
+                on(s) { a -> a.study!!.back() }
+                assertTrue("Back leaves the cover", on(s) { a -> a.study!!.workshop == null })
                 // Light inks: a white gel pen and an ice-blue pencil, in the Soft and Academia bodies.
                 on(s) { a ->
                     val w = a.study!!.openWorkshop().workshop
