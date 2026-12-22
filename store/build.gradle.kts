@@ -35,7 +35,7 @@ val bench by tasks.registering(Test::class) {
 }
 
 // Keeps a sample of what this build saves, for later builds to open (OlderDataTest, ADR 0009):
-// `./gradlew :store:saveSampleData`, whenever the schema or a stored format has changed.
+// `./gradlew :store:saveSampleData`, from 1.0 on whenever the schema or a stored format has changed (see the README).
 val saveSampleData by tasks.registering(Test::class) {
     description = "Adds this build's sample data to src/test/resources/older."
     group = "build"
