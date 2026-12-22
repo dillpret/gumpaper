@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
  * scaled about its top-left (OBJECT-09), with tape across its top corners when taped (CLIP-05).
  */
 class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper.ink.Strokes.MeshCache) {
-    private class Cached(val bmp: Bitmap, val zoom: Float, val widthMm: Double, val epoch: Long, var stale: Boolean = false)
+    private class Cached(val bmp: Bitmap, val zoom: Float, val widthMm: Double, val look: app.gumpaper.core.model.ObjectLook, val epoch: Long, var stale: Boolean = false)
     private val bitmaps = HashMap<Id, Cached>()
     private val layouts = ConcurrentHashMap<Pair<Id, Double>, FrozenLayout>()
     private val asked = ConcurrentHashMap.newKeySet<Pair<Id, Double>>()
@@ -74,14 +74,14 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val l = layout(c) ?: latest[c.id]?.also { behind = true } ?: run { behind = true; return }
         val zoom = k * c.scale
         val have = bitmaps[c.id]
-        val usable = have != null && have.widthMm == l.widthMm
+        val usable = have != null && have.widthMm == l.widthMm && have.look == c.look
         // A long paste is as sharp as one bitmap gets; the part on screen is drawn sharper over it.
-        val sharp = minOf(zoom, art.sharpest(l))
+        val sharp = minOf(zoom, art.sharpest(l, c.look))
         val bmp = if (usable && ((have!!.zoom == sharp && !have.stale) || renders <= 0)) { if (have.zoom != sharp || have.stale) behind = true; have.bmp } else {
             renders--
             val epoch = epochNow()
-            val ink = inkOf?.invoke(c.id, MmRect(0.0, 0.0, l.widthMm, l.heightMm)).orEmpty()
-            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l.widthMm, epoch) }
+            val ink = inkOf?.invoke(c.id, c.visible).orEmpty()
+            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer, c.look).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l.widthMm, c.look, epoch) }
         }
         canvas.save()
         canvas.translate(x, y)
@@ -89,18 +89,19 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         if (lifted) {
             // Held up off the page: a deeper, offset shadow and a hair larger (OBJECT-09).
             liftShadow.maskFilter = liftBlur(k)
-            canvas.drawRect(0.6f * k, 1.6f * k, (l.widthMm * zoom).toFloat() + 0.6f * k, (l.heightMm * zoom).toFloat() + 1.6f * k, liftShadow)
+            val v = c.visible
+            canvas.drawRect((v.minX * zoom).toFloat() + 0.6f * k, (v.minY * zoom).toFloat() + 1.6f * k, (v.maxX * zoom).toFloat() + 0.6f * k, (v.maxY * zoom).toFloat() + 1.6f * k, liftShadow)
         }
-        val pad = (ClipFade.PAD_MM * zoom).toFloat()
+        val pad = (art.padOf(c.look) * zoom).toFloat()
         dst.set(-pad, -pad, (l.widthMm * zoom).toFloat() + pad, (l.heightMm * zoom).toFloat() + pad)
         canvas.drawBitmap(bmp, null, dst, paint)
-        if (sharp < zoom && (l.widthMm + 2 * ClipFade.PAD_MM) * zoom <= 4096) drawBand(canvas, c, l, zoom, pad, behindArgb)
+        if (sharp < zoom && (l.widthMm + 2 * art.padOf(c.look)) * zoom <= 4096) drawBand(canvas, c, l, zoom, pad, behindArgb)
         if (c.taped) drawTape(canvas, (l.widthMm * zoom).toFloat(), zoom)
         canvas.restore()
     }
 
     /** The sharp part of a clipping too long for one bitmap: [top] to [bottom] mm from its padded top. */
-    private class Band(val bmp: Bitmap, val zoom: Float, val top: Double, val bottom: Double, val epoch: Long)
+    private class Band(val bmp: Bitmap, val zoom: Float, val top: Double, val bottom: Double, val epoch: Long, val look: app.gumpaper.core.model.ObjectLook)
     private val bands = HashMap<Id, Band>()
     /** The clippings whose band is being drawn on the worker. */
     private val banding = HashSet<Id>()
@@ -113,10 +114,10 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
      */
     private fun drawBand(canvas: Canvas, c: ScriptureClip, l: FrozenLayout, zoom: Float, pad: Float, behindArgb: Int) {
         if (!canvas.getClipBounds(seen)) return
-        val whole = l.heightMm + 2 * ClipFade.PAD_MM
+        val whole = l.heightMm + 2 * art.padOf(c.look)
         val top = ((seen.top + pad) / zoom).toDouble().coerceIn(0.0, whole); val bottom = ((seen.bottom + pad) / zoom).toDouble().coerceIn(0.0, whole)
         if (bottom <= top || (bottom - top) * zoom > 4096) return
-        val have = bands[c.id]
+        val have = bands[c.id]?.takeIf { it.look == c.look }
         val epoch = bitmaps[c.id]?.epoch ?: -1L
         // After a zoom or some writing the old band shows until the new one is ready, so the print
         // never flickers softer; fresh ink stays drawn over it meanwhile ([epochOf]).
@@ -128,13 +129,13 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         if (!banding.add(c.id)) return
         val room = ((4096 / zoom - (bottom - top)) / 2).coerceIn(0.0, (bottom - top) * 0.6)
         val from = (top - room).coerceAtLeast(0.0); val to = (bottom + room).coerceAtMost(whole)
-        val ink = inkOf?.invoke(c.id, MmRect(0.0, from - ClipFade.PAD_MM, l.widthMm, to)).orEmpty()
+        val ink = inkOf?.invoke(c.id, MmRect(c.visible.minX, from - art.padOf(c.look), c.visible.maxX, to)).orEmpty()
         val look = art.binding(c)
         worker.execute {
-            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer) }.getOrNull()
+            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer, c.look) }.getOrNull()
             view.post {
                 banding -= c.id
-                if (b != null) { if (released) b.recycle() else { bands.put(c.id, Band(b, zoom, from, to, epoch))?.bmp?.recycle(); view.invalidate() } }
+                if (b != null) { if (released) b.recycle() else { bands.put(c.id, Band(b, zoom, from, to, epoch, c.look))?.bmp?.recycle(); view.invalidate() } }
             }
         }
     }

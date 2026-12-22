@@ -1,9 +1,7 @@
 package app.gumpaper.app.pictures
 
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import app.gumpaper.core.Id
@@ -43,7 +41,7 @@ class ObjectArt(private val pictures: PictureStore) {
         val size = o.surface.size!!; val look = o.look
         val outline = o.surface.outline ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)
         val path = outline.toPath()
-        if (shadow) drawShadow(c, o, path, k, darkBehind)
+        if (shadow) CutArt.drawShadow(c, path, k, darkBehind, if (o.surface.kind == SurfaceKind.STICKER) 0.5f else 1f, o.scale, o.rotDeg)
         c.save()
         c.clipPath(path)
         val framed = look.frame != FrameStyle.NONE && look.frameMm > 0
@@ -52,11 +50,11 @@ class ObjectArt(private val pictures: PictureStore) {
         if (framed || look.borderMm > 0) { c.save(); c.clipPath(ObjectShape.window(size, look).toPath()) }
         look.picture?.let { drawPicture(c, bag, it, MmRect(0.0, 0.0, size.width, size.height), region, k) }
         if (framed || look.borderMm > 0) c.restore()
-        if (framed && k > 2) drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
-        if (look.edge == CutEdge.TORN) drawTear(c, path)
+        if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
+        if (look.edge == CutEdge.TORN) CutArt.drawTear(c, path)
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink))
         c.restore()
-        drawCut(c, path, look, k)
+        CutArt.drawCut(c, path, k)
     }
 
     /** The picture filling [at] (the whole of it, IMPORT-02 keeps one original), from the copy that suits [k]. */
@@ -91,47 +89,6 @@ class ObjectArt(private val pictures: PictureStore) {
         c.drawRect(r, p)
         p.color = 0xFFB9B2A5.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 0.6f
         c.drawLine(r.left, r.top, r.right, r.bottom, p); c.drawLine(r.right, r.top, r.left, r.bottom, p)
-    }
-
-    /** The frame's inner edge: the board's own thickness catches a little shade round the opening. */
-    private fun drawOpening(c: Canvas, look: ObjectLook, window: Path, k: Double) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        if (look.frame == FrameStyle.MAT) {
-            // A mat is thick card cut on a bevel: a pale lip, shaded along its outside.
-            p.strokeWidth = 1.1f; p.color = 0xFFF7F4EC.toInt(); c.drawPath(window, p)
-        }
-        p.strokeWidth = max(0.12f, (1 / k).toFloat()); p.color = 0x30000000; c.drawPath(window, p)
-    }
-
-    /** A torn edge shows the paper's white core along the tear. */
-    private fun drawTear(c: Canvas, path: Path) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
-        p.color = 0xB3FBF9F4.toInt(); p.strokeWidth = 2.2f; c.drawPath(path, p)
-        p.color = 0xFFFDFCF9.toInt(); p.strokeWidth = 1.1f; c.drawPath(path, p)
-    }
-
-    /** The cut itself: a hairline of light or shade so pale paper still ends somewhere on pale paper. */
-    private fun drawCut(c: Canvas, path: Path, look: ObjectLook, k: Double) {
-        if (k < 1.5) return
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = max(0.08f, (0.9 / k).toFloat()); color = 0x22000000 }
-        c.drawPath(path, p)
-    }
-
-    private fun drawShadow(c: Canvas, o: PlacedObject, path: Path, k: Double, dark: Boolean) {
-        if (k < 0.8) return
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // A sticker lies flat; a sheet lifts a little.
-        val lift = if (o.surface.kind == SurfaceKind.STICKER) 0.5f else 1f
-        p.color = if (dark) 0x80000000.toInt() else 0x40322515
-        // In the object's millimetres, but a big enlarged photo does not float higher off the page.
-        val mm = lift / o.scale
-        p.maskFilter = BlurMaskFilter((0.6f * mm).coerceAtLeast((0.7 / k).toFloat()), BlurMaskFilter.Blur.NORMAL)
-        c.save()
-        // The light stays at the top of the page however the object is turned.
-        val a = Math.toRadians(-o.rotDeg.toDouble()); val dx = 0.15f * mm; val dy = 0.42f * mm
-        c.translate((dx * Math.cos(a) - dy * Math.sin(a)).toFloat(), (dx * Math.sin(a) + dy * Math.cos(a)).toFloat())
-        c.drawPath(path, p)
-        c.restore()
     }
 
     companion object {

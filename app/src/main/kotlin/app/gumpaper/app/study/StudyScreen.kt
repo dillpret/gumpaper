@@ -1509,7 +1509,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         var to = to0
         if (to is app.gumpaper.core.model.ScriptureClip && to.widthMm != from.widthMm) {
             val l = clipArt.typeset(to.sourceBook, to.bookCode, to.fromChapter, to.fromVerse, to.toChapter, to.toVerse, to.widthMm) ?: return
-            to = to.copy(surface = to.surface.copy(size = app.gumpaper.core.MmSize(to.widthMm, l.heightMm)))
+            to = to.sized(app.gumpaper.core.MmSize(to.widthMm, l.heightMm))
             place.painters().forEach { it?.seed(to, l) }
         }
         val (settled, before) = place.settle(from, to) ?: run { place.host.view.invalidate(); return }
@@ -1561,6 +1561,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             openXref(from, c.bookCode, verse.first, verse.second, android.graphics.RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false, notice = notice)
         }
         if (c.pasted == null) add(app.gumpaper.app.IconDrawable.Icon.SOURCE, "Read it in its Bible") { showPassage(c) }
+        items += shapeAndFrame(place, c)
         sendToBack(place, c)?.let { items += it }
         add(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { commitClip(place, c, c.copy(trashedAt = System.currentTimeMillis())) }
         if (!c.taped) place.host.selected = c.id
@@ -1600,6 +1601,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         clipMenu?.dismiss()
         val o = p as? app.gumpaper.core.model.PlacedObject ?: return
         val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
+        if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO || o.surface.kind == app.gumpaper.core.model.SurfaceKind.SCRAP) items += shapeAndFrame(place, o)
         sendToBack(place, o)?.let { items += it }
         items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { commitClip(place, o, o.copy(trashedAt = System.currentTimeMillis())) }
         if (!o.taped) place.host.selected = o.id
@@ -1612,6 +1614,58 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         clipMenu = app.gumpaper.app.surface.HoldMenu.show(this, onScreen(place, o), name, items, passThrough = true, top = place.chromeTop(),
             sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.LEFT, app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.ABOVE, app.gumpaper.app.surface.HoldMenu.Side.RIGHT))
     }
+
+    private fun shapeAndFrame(place: ClipPlace, p: app.gumpaper.core.model.Placed) =
+        app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.FRAME, "Shape and frame") { openLookCard(place, p) }
+
+    /** The open shape and frame card (test hook), or null. */
+    internal var lookCard: app.gumpaper.app.pictures.LookCard? = null
+        private set
+
+    /** OBJECT-17 to OBJECT-20: changes [p]'s shape, edge, frame or crop with a live preview, as one undo step. */
+    private fun openLookCard(place: ClipPlace, p: app.gumpaper.core.model.Placed) {
+        closeLookCard(); clipMenu?.dismiss(); place.host.selected = null
+        val everywhere = app.gumpaper.core.MmRect(-1e6, -1e6, 1e6, 1e6)
+        val ink = place.doc.inkIn(p.id, everywhere).mapNotNull { i -> graph.reader.style(i.style)?.let { i.portion to it } }
+        val renderer = app.gumpaper.ink.TileRenderer(graph.meshes)
+        val swatches = bagTools.contents.swatches
+        val shapes = app.gumpaper.core.model.CutShape.entries
+        val v = when (p) {
+            is app.gumpaper.core.model.ScriptureClip -> {
+                val l = clipArt.layout(p) ?: return
+                val size = app.gumpaper.core.MmSize(l.widthMm, l.heightMm)
+                app.gumpaper.app.pictures.LookCard(context, "Shape and frame", size, p.look, p.scale, shapes.take(2), canCrop = false, swatches, draw = { c, look, k, _ ->
+                    // Clippings draw in pixels from their padded corner.
+                    val pad = clipArt.padOf(look).toFloat()
+                    c.save(); c.translate(-pad, -pad); c.scale((1 / k).toFloat(), (1 / k).toFloat())
+                    clipArt.drawScrap(c, l, clipArt.binding(p), k.toFloat(), Ui.palette.desk, ink, renderer, look)
+                    c.restore()
+                }, onDone = { look -> commitLook(place, p, look) }, onClose = { closeLookCard() })
+            }
+            is app.gumpaper.core.model.PlacedObject -> {
+                val bag = notebook?.book?.bag ?: bible.bag
+                app.gumpaper.app.pictures.LookCard(context, "Shape and frame", p.surface.size!!, p.look, p.scale, shapes, canCrop = true, swatches, draw = { c, look, k, region ->
+                    graph.objectArt.draw(c, p.looking(look).copy(rotDeg = 0f), bag, k, region, ink, renderer, Ui.palette.dark)
+                }, onDone = { look -> commitLook(place, p, look) }, onClose = { closeLookCard() })
+            }
+            else -> return
+        }
+        lookCard = v
+        v.elevation = Ui.dp(context, 40f)
+        addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    private fun commitLook(place: ClipPlace, p: app.gumpaper.core.model.Placed, look: app.gumpaper.core.model.ObjectLook) {
+        closeLookCard()
+        // As it lies now: it may have been undone or moved meanwhile.
+        when (val cur = place.host.clipById(p.id)) {
+            is app.gumpaper.core.model.ScriptureClip -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
+            is app.gumpaper.core.model.PlacedObject -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
+            else -> Unit
+        }
+    }
+
+    private fun closeLookCard(): Boolean { val v = lookCard ?: return false; lookCard = null; removeView(v); return true }
 
     // ---- Bringing in pictures (IMPORT-01, WU-26) ----
 
@@ -1718,8 +1772,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         openClipPicker(initial = ClipRange(c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse), fixedSource = c.sourceBook) { _, code, fc, fv, tc, tv ->
             val cur = place.host.clipById(c.id) as? app.gumpaper.core.model.ScriptureClip ?: return@openClipPicker
             val l = clipArt.typeset(cur.sourceBook, code, fc, fv, tc, tv, cur.widthMm) ?: return@openClipPicker
-            val next = cur.copy(surface = cur.surface.copy(size = app.gumpaper.core.MmSize(cur.widthMm, l.heightMm), division = "bible:$code"),
-                bookCode = code, fromChapter = fc, fromVerse = fv, toChapter = tc, toVerse = tv)
+            val next = cur.copy(surface = cur.surface.copy(division = "bible:$code"),
+                bookCode = code, fromChapter = fc, fromVerse = fv, toChapter = tc, toVerse = tv).sized(app.gumpaper.core.MmSize(cur.widthMm, l.heightMm))
             place.painters().forEach { it?.seed(next, l) }
             commitClip(place, cur, next)
         }
@@ -1858,7 +1912,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val n = notebook ?: return
         closePageOverview(); closeContents(); contentsReturn = false
         dropStencil(); choose(input.tool)
-        closePastePreview(); cancelPending(); clipMenu?.dismiss(); n.input.cancelLift()
+        closeLookCard(); closePastePreview(); cancelPending(); clipMenu?.dismiss(); n.input.cancelLift()
         n.release(); removeView(n.view); notebook = null
         listOf(page, margin, divider).forEach { it.visibility = VISIBLE }
         newNoteButton.visibility = VISIBLE; pasteButton.visibility = GONE; pictureButton.visibility = GONE
@@ -2159,7 +2213,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = picker != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
+        overlay = picker != null || lookCard != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
             xrefSlip != null || clipMenu?.isShowing == true,
         placement = pending != null || heldPaste != null || placeBar != null,
         workshop = workshop != null,
@@ -2180,7 +2234,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         when (a) {
             app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
                 eraserPopup?.dismiss(); deletePopup?.dismiss(); clipMenu?.dismiss()
-                closeExport() || closePastePreview() || closeXref(animated = true) || closePicker() || closeContents() || closePageOverview() || closeBag() || workshop?.back() == true
+                closeExport() || lookCard?.back() == true || closeLookCard() || closePastePreview() || closeXref(animated = true) || closePicker() || closeContents() || closePageOverview() || closeBag() || workshop?.back() == true
             }
             // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
             app.gumpaper.core.nav.BackPriority.Action.CANCEL_PLACEMENT -> cancelPending()

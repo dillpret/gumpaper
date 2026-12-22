@@ -161,7 +161,7 @@ class ClipGestures(val host: Host) {
                     val (px, py) = host.toParent(f, cx, cy)
                     val local = f.placement.toLocal(px, py)
                     next = if (f is ScriptureClip && !hasInk(f))
-                        f.copy(surface = f.surface.copy(size = MmSize((Math.round(local.x / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm)))
+                        f.sized(MmSize((Math.round((local.x - (f.visible.maxX - f.widthMm)) / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm))
                     else {
                         // Scales about the top left of what shows, so that corner stays put.
                         val b = f.visible

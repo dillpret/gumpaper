@@ -24,6 +24,7 @@ object Schema {
         Migration(11, "Taped clippings") { db -> V11.forEach { db.exec(it) } },
         Migration(12, "Pasted text clippings") { db -> V12.forEach { db.exec(it) } },
         Migration(13, "Placed objects") { db -> V13.forEach { db.exec(it) } },
+        Migration(14, "Shaped and framed clippings") { db -> V14.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -218,5 +219,10 @@ object Schema {
             trashed_at INTEGER, taped INTEGER NOT NULL DEFAULT 0)""",
         """CREATE INDEX placed_object_book ON placed_object(book_id)""",
         """CREATE INDEX placed_object_parent ON placed_object(parent_id)""",
+    )
+
+    private val V14 = listOf(
+        // OBJECT-17 to OBJECT-20: a clipping's shape, edge and frame (LookCodec text), null for the plain scrap.
+        """ALTER TABLE scripture_clip ADD COLUMN look TEXT""",
     )
 }

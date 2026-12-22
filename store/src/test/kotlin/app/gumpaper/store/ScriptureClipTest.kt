@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12, PASTE-01, PASTE-02, PASTE-05, ENG-16
+// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12, PASTE-01, PASTE-02, PASTE-05, ENG-16, OBJECT-17, OBJECT-18, OBJECT-19, OBJECT-20
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
@@ -11,6 +11,10 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.CutEdge
+import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.FrameStyle
+import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
@@ -67,6 +71,37 @@ class ScriptureClipTest {
         assertTrue(reader.clipsOn(scroll.id).isEmpty())
         assertTrue(doc.redo()); sched.runAll()
         assertEquals(listOf(clip), reader.clipsOn(scroll.id))
+    }
+
+    @Test fun `OBJECT-20 a clipping's shape, edge and frame are saved, follow its size and undo in one step`() {
+        val path = File(dir, "look.db").path
+        val wdb = JdbcDb(path)
+        Schema.migrator.migrate(wdb) { error("fresh") }
+        val writer = Store(wdb)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        val book = Book(Id.new(), bag.id, BookKind.BIBLE, null, t).also(writer::insertBook)
+        val scroll = Surface(Id.new(), book.id, SurfaceKind.BOUND_SCROLL, orderKey = "b", size = MmSize(150.0, 2000.0), createdAt = t, modifiedAt = t)
+        writer.insertSurface(scroll)
+        val reader = Store(JdbcDb(path)); val sched = Sched()
+        val doc = Document(reader, SaveQueue(writer, sched), History(book.id, 100), clock = { t })
+        val plain = clipOn(book.id, scroll.id)
+        doc.perform(Edit(Id.new(), book.id, listOf(Op.AddClipping(plain))))
+
+        val look = ObjectLook(shape = CutShape.ROUNDED, edge = CutEdge.TORN, frame = FrameStyle.MAT, frameMm = 6.0, frameArgb = 0xFF2B2A28.toInt(), seed = 7)
+        val framed = plain.looking(look)
+        assertEquals(plain.xMm, framed.xMm); assertEquals(plain.surface.size, framed.surface.size)
+        assertTrue(framed.visible.minX < 0 && framed.visible.width > plain.widthMm + 8, "the frame lies outside the words")
+        val edit = Edit(Id.new(), book.id, listOf(Op.SetClipping(plain, framed)))
+        assertEquals(framed, (EditCodec.decode(EditCodec.encode(edit)).ops.single() as Op.SetClipping).to)
+        doc.perform(edit); sched.runAll()
+        assertEquals(framed, reader.clipById(plain.id))
+
+        // Its text set again at another width: the frame follows the new size.
+        val wider = framed.sized(MmSize(80.0, 14.0))
+        assertEquals(look, wider.look); assertEquals(framed.visible.width + 20, wider.visible.width, 2.5)
+
+        assertTrue(doc.undo()); sched.runAll()
+        assertEquals(plain, reader.clipById(plain.id), "one undo takes the whole look off")
     }
 
     @Test fun `clipping ops round-trip through the undo log`() {
@@ -270,11 +305,16 @@ class ScriptureClipTest {
     @Test fun `edits written before pasted text still decode`() {
         val clip = clipOn(Id.new(), Id.new()).copy(taped = true)
         val now = EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.AddClipping(clip))))
-        // Format 3 ended a clipping at its taped flag; format 4 adds one "no pasted text" byte.
-        val old = now.copyOf(now.size - 1).also { it[0] = 3 }
+        // Format 3 ended a clipping at its taped flag; format 4 adds one "no pasted text" byte,
+        // and format 5 its look (an empty text for a plain one: just its length).
+        val four = now.copyOf(now.size - EMPTY_BLOB).also { it[0] = 4 }
+        val old = now.copyOf(four.size - 1).also { it[0] = 3 }
+        assertEquals(clip, (EditCodec.decode(four).ops.single() as Op.AddClipping).clip)
         assertEquals(clip, (EditCodec.decode(old).ops.single() as Op.AddClipping).clip)
         assertEquals(clip, (EditCodec.decode(now).ops.single() as Op.AddClipping).clip)
         val pasted = ScriptureClip.ofPasted(clip.surface.copy(kind = SurfaceKind.TEXT_CLIPPING), Id.new(), 1.0, 2.0)
         assertEquals(pasted, (EditCodec.decode(EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.RemoveClipping(pasted))))).ops.single() as Op.RemoveClipping).clip)
     }
+
+    private companion object { const val EMPTY_BLOB = 4 }
 }

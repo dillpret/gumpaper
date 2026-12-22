@@ -341,6 +341,8 @@ data class ScriptureClip(
     override val trashedAt: Long? = null,
     override val taped: Boolean = false,
     val pasted: Id? = null,
+    /** Its shape, edge and frame (OBJECT-17: rectangle or rounded corners); plain is the scissor-cut scrap. */
+    val look: ObjectLook = ObjectLook(),
 ) : Placed {
     init {
         val kind = if (pasted != null) SurfaceKind.TEXT_CLIPPING else SurfaceKind.SCRIPTURE_CLIPPING
@@ -349,6 +351,11 @@ data class ScriptureClip(
     }
     override fun placedAt(xMm: Double, yMm: Double, rotDeg: Float, scale: Float) = copy(xMm = xMm, yMm = yMm, rotDeg = rotDeg, scale = scale)
     override fun withSurface(surface: Surface) = copy(surface = surface)
+
+    /** The same clipping looking like [look]: only its outline changes, never its words or ink (OBJECT-20). */
+    fun looking(look: ObjectLook) = copy(look = look, surface = surface.copy(outline = surface.size?.let { ObjectShape.outline(it, look) }))
+    /** The same clipping at another size (its text was set again), still in its shape and frame. */
+    fun sized(size: MmSize) = copy(surface = surface.copy(size = size)).looking(look)
 
     companion object {
         /** A pasted text clipping showing [text], lying on [surface]'s parent (PASTE-01). */

@@ -45,6 +45,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         COPY, TO_BACK,
         // Pictures (WU-26): a print with hills and a sun.
         PICTURE,
+        // Shape and frame: a picture in its frame.
+        FRAME,
         // Paste text as a clipping (PASTE-01): a clipboard with printed lines.
         PASTE,
     }
@@ -189,6 +191,12 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 canvas.drawPath(path, stroke)
                 stroke.strokeWidth = 1.5f
                 canvas.drawLine(7f, 8.5f, 17f, 8.5f, stroke); canvas.drawLine(7f, 12f, 15f, 12f, stroke)
+            }
+            Icon.FRAME -> {
+                stroke.strokeWidth = 1.8f
+                r.set(3f, 3f, 21f, 21f); canvas.drawRoundRect(r, 1.6f, 1.6f, stroke)
+                stroke.strokeWidth = 1.5f
+                canvas.drawOval(7f, 7f, 17f, 17f, stroke)
             }
             Icon.PICTURE -> {
                 stroke.strokeWidth = 1.8f
