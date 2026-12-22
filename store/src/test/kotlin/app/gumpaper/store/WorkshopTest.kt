@@ -141,6 +141,33 @@ class WorkshopTest {
         assertEquals(0, s.reload().contents.itemsIn(book).size)
     }
 
+    @Test fun theStarterBagHasARingOfTapeThatHoldsOnlyTape() {
+        val s = setup(); val w = s.workshop()
+        val ring = w.contents.containers.single { it.container.kind == ContainerKind.TAPE_RING }
+        assertEquals("tape", w.contents.divider(ring.place.divider)!!.icon)
+        val rolls = w.contents.itemsIn(ring.container.id)
+        assertEquals(StarterBag.TAPES, rolls.map { s.writer.look(it.stationery.style!!) })
+        assertTrue(rolls.all { it.stationery.tool == ToolType.TAPE })
+        assertEquals(StarterBag.TAPES.size, rolls.map { it.stationery.style }.distinct().size, "no two rolls alike")
+        // Tape goes on rings only, and nothing else does.
+        val pen = w.contents.items.first { it.stationery.tool == ToolType.PEN && it.place.container == null }.stationery.id
+        val pad = w.contents.items.first { it.stationery.tool == ToolType.STICKY_NOTE }.stationery.id
+        val roll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }.container.id
+        val book = w.contents.containers.single { it.container.kind == ContainerKind.STICKER_BOOK }.container.id
+        assertTrue(!w.putIn(pen, ring.container.id)); assertTrue(!w.putIn(pad, ring.container.id))
+        assertTrue(!w.putIn(rolls[0].stationery.id, roll)); assertTrue(!w.putIn(rolls[0].stationery.id, book))
+        // A roll can be a quick slot like any tool.
+        val slots = w.contents.quickSlotIds
+        if (slots.size < 8) { assertTrue(w.toggleQuickSlot(rolls[0].stationery.id)); assertTrue(rolls[0].stationery.id in s.reload().contents.quickSlotIds) }
+        // Seeded once: a ring emptied on purpose stays empty.
+        for (r in rolls) w.trash(r.stationery.id)
+        s.sched.runAll()
+        StarterBag.seedTapeOnce(s.writer, s.bag, Id::new, t)
+        val again = s.reload()
+        assertEquals(1, again.contents.containers.count { it.container.kind == ContainerKind.TAPE_RING })
+        assertEquals(0, again.contents.itemsIn(ring.container.id).size)
+    }
+
     @Test fun stickersGoInStickerBooksAndPensDoNot() {
         val s = setup(); val w = s.workshop()
         val book = w.contents.containers.single { it.container.kind == ContainerKind.STICKER_BOOK }.container.id

@@ -11,6 +11,8 @@ import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.TapeEnd
+import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SheetPattern
@@ -20,7 +22,7 @@ import app.gumpaper.core.model.StickerCuts
 import app.gumpaper.core.model.ToolType
 
 /**
- * The arranged starter bag (BAG-18): whimsy beside the practical. Tape joins when it arrives. Seeding is not an undoable step.
+ * The arranged starter bag (BAG-18): whimsy beside the practical. Seeding is not an undoable step.
  */
 object StarterBag {
     /** The swatch box's first colours (UX-14): about 24, inks first, then tints, then light inks. */
@@ -98,7 +100,7 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); seedPaperOnce(store, bag, newId, now) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); seedPaperOnce(store, bag, newId, now); seedTapeOnce(store, bag, newId, now) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
@@ -160,6 +162,40 @@ object StarterBag {
         store.insertStationery(Stationery(newId(), bag, ToolType.TWEEZERS, null, createdAt = now + 2 + STICKERS.size), Place(d.id, 120.0, 14.0))
         STICKERS.forEachIndexed { i, s -> add(ToolType.STICKER, s, Place(d.id, i.toDouble(), 0.0, 0f, book.id), 2 + i) }
     }
+
+    /**
+     * A ring of tape rolls on the tape divider (BAG-16, BAG-18): washi in several patterns, and
+     * one of each other kind. Once per bag, so bags made before tape get it too.
+     */
+    fun seedTapeOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
+        val key = "bag.tape.seeded.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        val d = store.dividers(bag).firstOrNull { it.icon == "tape" && it.trashedAt == null } ?: store.dividers(bag).lastOrNull { it.trashedAt == null } ?: return@transaction
+        val ring = Container(newId(), bag, ContainerKind.TAPE_RING, "leather", 0xFF8A5B3C.toInt(), now)
+        store.insertContainer(ring, Place(d.id, 142.0, 16.0))
+        TAPES.forEachIndexed { i, s -> store.insertStationery(Stationery(newId(), bag, ToolType.TAPE, store.internStyle(s, newId()), createdAt = now + i), Place(d.id, i.toDouble(), 0.0, 0f, ring.id)) }
+    }
+
+    private fun tape(m: Material, argb: Long, widthMm: Double, end: TapeEnd = TapeEnd.JAGGED, pattern: SheetPattern = SheetPattern.PLAIN, patternArgb: Long = 0xFFFDFCF8, patternMm: Double = 6.0, finish: Finish = Finish.MATTE) =
+        Sheet(ObjectLook(paperArgb = argb.toInt(), pattern = pattern, patternArgb = patternArgb.toInt(), patternMm = patternMm, finish = finish, tapeEnd = end).madeOf(m), MmSize(TAPE_PIECE_MM, widthMm))
+
+    /** How long a sample of tape is, on the bench and the roll; a strip is as long as it is pulled. */
+    const val TAPE_PIECE_MM = 60.0
+
+    /** The first rolls: washi first, since it is what most people lay on a page. */
+    val TAPES: List<Sheet> = listOf(
+        tape(Material.WASHI, 0xFFA9CDBE, 15.0),
+        tape(Material.WASHI, 0xFFF3DAD6, 15.0, pattern = SheetPattern.DOTS, patternArgb = 0xFFC9697C),
+        tape(Material.WASHI, 0xFFF4EBD5, 15.0, pattern = SheetPattern.FLORAL, patternArgb = 0xFFB4637A, patternMm = 11.0),
+        tape(Material.WASHI, 0xFFF7F1E3, 10.0, pattern = SheetPattern.GINGHAM, patternArgb = 0xFF6F92B0, patternMm = 4.0),
+        tape(Material.WASHI, 0xFFE9C46A, 5.0),
+        tape(Material.MASKING, 0xFFE8D9B4, 18.0),
+        tape(Material.CLEAR, 0xFFF4F6F4, 12.0, finish = Finish.GLOSSY),
+        tape(Material.CLEAR, 0xFFF3939F, 12.0, end = TapeEnd.SQUARE, finish = Finish.GLOSSY),
+        tape(Material.FROSTED, 0xFFCFE1F0, 12.0),
+        tape(Material.FABRIC, 0xFF3E5C86, 15.0, end = TapeEnd.SQUARE, pattern = SheetPattern.STRIPES, patternArgb = 0xFFF3EBDA, patternMm = 5.0),
+    )
 
     /** The first sticky pad: canary yellow, 76 mm square, matte and blank. */
     val STICKY = Sheet(ObjectLook(paperArgb = 0xFFFBE58A.toInt()), MmSize(76.0, 76.0))

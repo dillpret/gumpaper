@@ -83,7 +83,7 @@ class SheetCell(
         }
         c.scale(k.toFloat(), k.toFloat())
         if (beneath == null) { c.save(); c.translate(ox.toFloat(), oy.toFloat()); CutArt.drawShadow(c, (ObjectShape.outline(sheet.size, sheet.look) ?: Outline.rect(sheet.size.width, sheet.size.height)).toPath(), k, Ui.palette.dark, 1f, 1f, 0f); c.restore() }
-        art.drawPiece(c, sheet, kind, bag, k, ox, oy, beneath)
+        art.drawPiece(c, sheet, kind, bag, k, ox, oy, beneath, pageArgb = if (beneath == null) sheet.look.paperArgb else WRITTEN_ON)
         return out
     }
 

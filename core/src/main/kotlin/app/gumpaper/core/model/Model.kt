@@ -115,8 +115,8 @@ enum class ToolType(override val code: String) : Coded {
     TWEEZERS("tweezers"),
 }
 
-/** The tools that lay a piece of paper or a sticker down instead of leaving ink (WU-26). */
-val SHEET_TOOLS = setOf(ToolType.STICKY_NOTE, ToolType.SCRAP, ToolType.STICKER)
+/** The tools that lay a piece of paper, a sticker or a strip of tape down instead of leaving ink (WU-26, WU-27). */
+val SHEET_TOOLS = setOf(ToolType.STICKY_NOTE, ToolType.SCRAP, ToolType.STICKER, ToolType.TAPE)
 
 /**
  * What a stationery item looks like and gives (TOOL-03): the ink of a pen ([BrushStyle]), or the
@@ -249,10 +249,16 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
     LOOP("loop", capacity = 1, alwaysOpen = true),
     /** A little book of stickers, leafed through (BAG-16). It holds nothing else. */
     STICKER_BOOK("stickerbook"),
+    /** Rolls of tape on a ring, fanned out when it is tapped (BAG-16). It holds nothing else. */
+    TAPE_RING("tapering"),
     ;
 
-    /** Whether [tool] fits in here: stickers go in books, and pads are too wide for pen holders. */
-    fun holds(tool: ToolType): Boolean = if (this == STICKER_BOOK) tool == ToolType.STICKER else tool !in SHEET_TOOLS
+    /** Whether [tool] fits in here: stickers go in books, tape on rings, and pads are too wide for pen holders. */
+    fun holds(tool: ToolType): Boolean = when (this) {
+        STICKER_BOOK -> tool == ToolType.STICKER
+        TAPE_RING -> tool == ToolType.TAPE
+        else -> tool !in SHEET_TOOLS
+    }
 }
 
 /**

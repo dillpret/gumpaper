@@ -74,6 +74,11 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         const val SPREAD_W = 158f; const val SPREAD_H = 118f
         const val BOOK_COLS = 3; const val BOOK_ROWS = 4
         const val PER_SPREAD = 2 * BOOK_COLS * BOOK_ROWS
+        /** The tape ring: closed, a stack of rolls on a strap; open, rows of rolls hung side by side. */
+        const val RING_W = 38f; const val RING_H = 84f
+        const val ROLL_CELL = 34f; const val ROLL_ROW = 33f
+        const val RING_SCALE = 1.32f
+        const val RING_COLS = 5; const val RING_ROWS = 4
     }
 
     private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -163,6 +168,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         ContainerKind.PEN_ROLL -> 26f to 96f
         ContainerKind.POUCH -> 74f to 36f
         ContainerKind.STICKER_BOOK -> BOOK_W to BOOK_H
+        ContainerKind.TAPE_RING -> RING_W to RING_H
         // Pockets and loops look the same open or closed; a pocket widens with what it holds.
         ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
         // A loop is as wide as the tool it holds, plus a little to wrap round it (owner, 2026-12-20).
@@ -176,8 +182,14 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             ContainerKind.POUCH -> maxOf(closedSize(contents, h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
             ContainerKind.POCKET, ContainerKind.LOOP -> closedSize(contents, h)
             ContainerKind.STICKER_BOOK -> SPREAD_W to SPREAD_H
+            ContainerKind.TAPE_RING -> { val cols = ringCols(n); (14f + cols * rollCell(cols)) to (13f + maxOf(1, (n + cols - 1) / cols) * ROLL_ROW) }
         }
     }
+
+    /** How many rolls hang side by side on an open ring holding [n], and how far apart: closer once there are very many. */
+    private fun ringCols(n: Int) = if (n <= 3) 3 else maxOf(minOf(n, RING_COLS), (n + RING_ROWS - 1) / RING_ROWS)
+    private fun rollCell(cols: Int) = minOf(ROLL_CELL, (FACE_W.toFloat() - 2 * EDGE - 14f) / cols)
+    private var ringHolds = 0
 
     /**
      * A container's outline in face millimetres. Its place is where it sits closed; opening grows
@@ -243,6 +255,12 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             val pw = b.width() / 2; val cw = (pw - 14f) / BOOK_COLS
             return (b.left + page * pw + 7f + cw * (at % BOOK_COLS + 0.5f)) to (b.top + 6f + (at / BOOK_COLS) * STICKER_ROW)
         }
+        if (h.container.kind == ContainerKind.TAPE_RING) {
+            val cols = ringCols(ringHolds); val col = i % cols; val cell = rollCell(cols)
+            // The cord sags a little in the middle, and the rolls hang along it.
+            val t = (col + 0.5f) / cols * 2 - 1
+            return (b.left + 7f + cell * (col + 0.5f)) to (b.top + 5f + (i / cols) * ROLL_ROW + 2.6f * (1 - t * t))
+        }
         if (h.container.kind == ContainerKind.LOOP) return b.centerX() to b.top
         if (h.container.kind == ContainerKind.POCKET) return (b.left + 8f + POUCH_PITCH * i + POUCH_PITCH / 2) to (b.top + 1f)
         val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
@@ -268,6 +286,57 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         spreads[h.container.id] = to
         return true
     }
+
+    /**
+     * Rolls of tape on a leather strap (BAG-16): closed, they are stacked so each shows its edge;
+     * open, they hang side by side along cords on the strap's own leather.
+     */
+    private fun drawTapeRing(canvas: Canvas, contents: BagContents, h: BagContents.Holder, b: RectF, open: Boolean, inside: List<BagContents.Item>, skip: Id?) {
+        ringHolds = inside.size
+        if (open) {
+            canvas.drawRoundRect(b, 5f, 5f, bagPaint)
+            r.set(b.left + 2f, b.top + 2f, b.right - 2f, b.bottom - 2f); canvas.drawRoundRect(r, 3.6f, 3.6f, stitch)
+            val cols = ringCols(inside.size); val rows = maxOf(1, (inside.size + cols - 1) / cols)
+            cord.color = ToolArt.mix(h.container.argb, 0xFFFFFFFF.toInt(), 0.45f); cord.strokeWidth = 1.1f
+            for (row in 0 until rows) {
+                val y = b.top + 15f + row * ROLL_ROW
+                leafPath.reset(); leafPath.moveTo(b.left + 4f, y); leafPath.quadTo(b.centerX(), y + 6f, b.right - 4f, y)
+                canvas.drawPath(leafPath, cord)
+                for (x in floatArrayOf(b.left + 4f, b.right - 4f)) { page.color = 0xFFD9B45A.toInt(); canvas.drawCircle(x, y, 1.5f, page); page.color = 0xFF8D6C28.toInt(); canvas.drawCircle(x, y, 0.6f, page) }
+            }
+            if (inside.isEmpty()) { stitchDark.color = 0x66F5E9D4; for (i in 0 until cols) { val (x, y) = slot(h, b, i); r.set(x - 12f, y + 4f, x + 12f, y + 22f); canvas.drawOval(r, stitchDark) } }
+            inside.forEachIndexed { i, it ->
+                if (it.stationery.id == skip) return@forEachIndexed
+                val (x, y) = slot(h, b, i)
+                faded(canvas, it.stationery.id) {
+                    canvas.save(); canvas.translate(x, y)
+                    val st = it.stationery.style?.let(styleOf)
+                    ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.5f, 0.8f); ToolArt.draw(canvas, it.stationery.tool, st)
+                    canvas.restore()
+                }
+            }
+            return
+        }
+        // The strap goes down through the rolls; its brass ring shows above them.
+        val cx = b.centerX()
+        cord.color = 0xFFB98F3C.toInt(); cord.strokeWidth = 1.7f; canvas.drawCircle(cx, b.top + 7f, 5.6f, cord)
+        cord.color = 0xFFF1D68A.toInt(); cord.strokeWidth = 0.5f; canvas.drawArc(cx - 5.9f, b.top + 1.1f, cx + 5.3f, b.top + 12.3f, 170f, 110f, false, cord)
+        r.set(cx - 4f, b.top + 9.5f, cx + 4f, b.bottom - 1f); canvas.drawRoundRect(r, 3f, 3f, bagPaint)
+        r.set(cx - 2.8f, b.top + 11f, cx + 2.8f, b.bottom - 2.4f); canvas.drawRoundRect(r, 2f, 2f, stitch)
+        val rolls = inside.mapNotNull { it.stationery.style?.let(styleOf) as? app.gumpaper.core.model.Sheet }
+        val room = RING_H - 20f - 2 * ToolArt.ROLL_RY
+        var tall = 0f; val shown = rolls.takeWhile { s -> tall += ToolArt.rollHeight(s) * RING_SCALE + 0.5f; tall <= room / 1f }
+        var y = b.bottom - 4f - ToolArt.ROLL_RY * RING_SCALE
+        // From the bottom up, so each sits on the one below it.
+        for (s in shown.asReversed()) {
+            y -= ToolArt.rollHeight(s) * RING_SCALE + 0.5f
+            canvas.save(); canvas.translate(cx, y); canvas.scale(RING_SCALE, RING_SCALE); ToolArt.drawRollBody(canvas, s); canvas.restore()
+        }
+        // The strap comes up out of the top roll.
+        if (shown.isNotEmpty()) { r.set(cx - 4f, b.top + 9.5f, cx + 4f, y + 1.5f); if (r.bottom > r.top) { canvas.drawRoundRect(r, 2f, 2f, bagPaint); r.inset(1.2f, 1.2f); canvas.drawRoundRect(r, 1.4f, 1.4f, stitch) } }
+    }
+
+    private val cord = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
 
     /** The covers, and when open the pages with their stickers and turned-up corners. */
     private fun drawStickerBook(canvas: Canvas, contents: BagContents, h: BagContents.Holder, b: RectF, open: Boolean, inside: List<BagContents.Item>, skip: Id?) {
@@ -343,9 +412,10 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val inside = contents.itemsIn(c.id)
         bagPaint.color = c.argb
         darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.22f)
-        if (!c.kind.alwaysOpen) { r.set(b.left + 0.8f, b.top + 1.2f, b.right + 0.8f, b.bottom + 1.2f); canvas.drawRoundRect(r, 3f, 3f, shadow) }
+        if (!c.kind.alwaysOpen && !(c.kind == ContainerKind.TAPE_RING && !open)) { r.set(b.left + 0.8f, b.top + 1.2f, b.right + 0.8f, b.bottom + 1.2f); canvas.drawRoundRect(r, 3f, 3f, shadow) }
         when (c.kind) {
             ContainerKind.STICKER_BOOK -> drawStickerBook(canvas, contents, h, b, open, inside, skip)
+            ContainerKind.TAPE_RING -> drawTapeRing(canvas, contents, h, b, open, inside, skip)
             ContainerKind.PEN_ROLL -> if (!open) {
                 // Rolled up and tied: a fat leather bundle with the pens' ends peeking out of the top.
                 inside.take(4).forEachIndexed { i, it ->
@@ -510,6 +580,12 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 }
                 continue
             }
+            if (h.container.kind == ContainerKind.TAPE_RING) {
+                ringHolds = inside.size
+                val s = ToolArt.size(ToolType.TAPE)
+                for (i in inside.indices) { val (x, y) = slot(h, b, i); if (mx in x - s.widthMm / 2 - 1.5f..x + s.widthMm / 2 + 1.5f && my in y - 1f..y + s.lengthMm + 2f) return inside[i] }
+                continue
+            }
             val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
             if (mx < b.left + 8f) continue
             // In a pocket only the tops above the lip are the tools; the panel is the pocket.
@@ -526,6 +602,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     fun slotOf(contents: BagContents, h: BagContents.Holder, item: Id): Pair<Float, Float>? {
         val i = contents.itemsIn(h.container.id).indexOfFirst { it.stationery.id == item }
         if (i < 0) return null
+        ringHolds = contents.itemsIn(h.container.id).size
         return slot(h, bounds(contents, h, true, cb), i)
     }
 

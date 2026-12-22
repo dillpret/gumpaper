@@ -22,6 +22,7 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
     object DrawSticker : What
     object PictureSticker : What
     object Pouch : What
+    object TapeRing : What
     object PenRoll : What
     object Pocket : What
     object Loop : What
@@ -75,6 +76,13 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 p.color = 0xFFF7D774.toInt(); canvas.drawCircle(w * 0.54f, h * 0.36f, h * 0.09f, p)
                 p.color = 0xFF6F8F6A.toInt(); canvas.drawCircle(w * 0.36f, h * 1.02f, h * 0.44f, p); p.color = 0xFF4E7059.toInt(); canvas.drawCircle(w * 0.6f, h * 1.08f, h * 0.44f, p)
                 canvas.restore()
+            }
+            TapeRing -> {
+                // Three rolls on a strap, each showing its edge.
+                val tapes = app.gumpaper.store.StarterBag.TAPES
+                p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.05f; p.color = 0xFFB98F3C.toInt(); canvas.drawCircle(w * 0.44f, h * 0.11f, h * 0.08f, p); p.style = Paint.Style.FILL
+                val k = h * 0.026f; var y = h * 0.86f
+                for (t2 in listOf(tapes[5], tapes[1], tapes[0])) { y -= ToolArt.rollHeight(t2) * k * 0.72f; canvas.save(); canvas.translate(w * 0.44f, y); canvas.scale(k, k); ToolArt.drawRollBody(canvas, t2); canvas.restore() }
             }
             Pouch -> {
                 p.color = 0xFF6E8FA8.toInt(); r.set(w * 0.08f, h * 0.22f, w * 0.86f, h * 0.84f); canvas.drawRoundRect(r, h * 0.16f, h * 0.16f, p)
