@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
@@ -17,6 +18,7 @@ import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Sheet
@@ -33,6 +35,7 @@ import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.codeOf
 import app.gumpaper.text.decor.Decor
+import app.gumpaper.text.decor.DecorBin
 import app.gumpaper.text.layout.FrozenLayout
 
 /**
@@ -81,7 +84,7 @@ class Store(val db: Db) {
         // Clippings lying in the book go with it (their backlinks with them, CLIP-09).
         db.exec("DELETE FROM scripture_clip WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         // Photos, stickers, notes and scraps lying in it go too, and stop holding on to their pictures.
-        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id IN (SELECT id FROM surface WHERE book_id = ?)", PictureUse.PLACED.code, b)
+        db.exec("DELETE FROM picture_use WHERE kind IN (?, ?) AND user_id IN (SELECT id FROM surface WHERE book_id = ?)", PictureUse.PLACED.code, PictureUse.WASTEBASKET.code, b)
         db.exec("DELETE FROM placed_object WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         db.exec("DELETE FROM pasted_text WHERE book_id = ?", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
@@ -100,13 +103,10 @@ class Store(val db: Db) {
     fun disposeNote(note: Id) = db.transaction {
         val n = note.toBytes()
         val (book, section) = db.queryOne("SELECT book_id, section_id FROM annotation WHERE id = ?", n) { it.bytes(0) to it.bytes(1) } ?: return@transaction
-        val seqs = "SELECT seq FROM surface WHERE id = ?"
-        val marks = db.query("SELECT DISTINCT mark_id FROM ink_portion WHERE surface_seq IN ($seqs)", section) { it.bytes(0) }
-        val portions = "SELECT seq FROM ink_portion WHERE surface_seq IN ($seqs)"
-        db.exec("DELETE FROM ink_portion_band WHERE seq IN ($portions)", section)
-        db.exec("DELETE FROM ink_portion_box WHERE seq IN ($portions)", section)
-        db.exec("DELETE FROM ink_portion WHERE surface_seq IN ($seqs)", section)
-        marks.forEach { db.exec("DELETE FROM mark WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ink_portion WHERE mark_id = ?)", it, it) }
+        dropInkOn(section)
+        // What still lies in it goes with it; what was taken off it before waits in the wastebasket on its own (SAFE-16).
+        val sectionId = Id.fromBytes(section)
+        (clipsOn(sectionId) + objectsOn(sectionId)).filter { it.trashedAt == null }.forEach { dropThing(it.id) }
         db.exec("UPDATE mark SET annotation_id = NULL WHERE annotation_id = ?", n)
         db.exec("DELETE FROM annotation WHERE id = ?", n)
         db.exec("DELETE FROM layout WHERE surface_id = ?", section)
@@ -114,10 +114,62 @@ class Store(val db: Db) {
         forgetHistory(Id.fromBytes(book))
     }
 
+    /** Removes the ink on surface [id], and the marks that had no other. */
+    private fun dropInkOn(id: ByteArray) {
+        val seq = "SELECT seq FROM surface WHERE id = ?"
+        val portions = "SELECT seq FROM ink_portion WHERE surface_seq IN ($seq)"
+        val marks = db.query("SELECT DISTINCT mark_id FROM ink_portion WHERE surface_seq IN ($seq)", id) { it.bytes(0) }
+        db.exec("DELETE FROM ink_portion_band WHERE seq IN ($portions)", id)
+        db.exec("DELETE FROM ink_portion_box WHERE seq IN ($portions)", id)
+        db.exec("DELETE FROM ink_portion WHERE surface_seq IN ($seq)", id)
+        marks.forEach { db.exec("DELETE FROM mark WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ink_portion WHERE mark_id = ?)", it, it) }
+    }
+
+    /**
+     * Removes a clipping or placed object with its ink and its hold on its picture. The words of
+     * lettering and pasted text stay with the book: copies of the piece may share them.
+     */
+    private fun dropThing(id: Id) {
+        val b = id.toBytes()
+        dropInkOn(b)
+        db.exec("DELETE FROM scripture_clip WHERE surface_id = ?", b)
+        deleteObject(id)
+    }
+
+    // Things taken off their paper (SAFE-08, SAFE-16): the same rows as ever, with trashed_at set.
+
+    private val inLiveBook = "s.book_id IN (SELECT id FROM book WHERE bag_id = ? AND trashed_at IS NULL)"
+
+    private fun hasInk(surface: Id) = db.queryOne("SELECT 1 FROM ink_portion WHERE surface_seq = (SELECT seq FROM surface WHERE id = ?) LIMIT 1", surface.toBytes()) { true } == true
+
+    /** What waits in [bag]'s wastebasket after being taken off a page, a Bible or a note, newest first. A deleted book keeps its own with it. */
+    fun trashedThings(bag: Id): List<Placed> {
+        val b = bag.toBytes()
+        val all: List<Placed> = db.query("$clipColumns WHERE c.trashed_at IS NOT NULL AND $inLiveBook", b, read = ::clipRow) +
+            db.query("$objectColumns WHERE o.trashed_at IS NOT NULL AND $inLiveBook", b, read = ::objectRow)
+        return all.filter { it.worthKeeping(written = hasInk(it.id)) }.sortedByDescending { it.trashedAt }
+    }
+
+    /**
+     * Throws [things] in the wastebasket away for good (SAFE-12). The undo history of a book is
+     * dropped only when a step in it still knows one of them. Returns those books.
+     */
+    fun disposeThings(things: Collection<Placed>): Set<Id> = db.transaction {
+        val cleared = HashSet<Id>()
+        for ((book, own) in things.filter { it.trashedAt != null }.groupBy { it.book }) {
+            val ids = own.mapTo(HashSet()) { it.id }
+            val steps = db.query("SELECT data FROM history WHERE workspace_id = ?", book.toBytes()) { EditCodec.decode(it.bytes(0)).touches(ids) }
+            if (steps.any { it }) { forgetHistory(book); cleared += book }
+            ids.forEach(::dropThing)
+        }
+        cleared
+    }
+
     /**
      * About how many bytes the wastebasket of [bag] holds (SAFE-10): the ink and layouts of
-     * deleted Bibles and notes, plus a small allowance per deleted bag item. Approximate on
-     * purpose: it tells the owner what emptying would free, not an exact file size.
+     * deleted Bibles and notes, the ink on things taken off their paper and the pictures only
+     * they still show, plus a small allowance per deleted bag item. Approximate on purpose: it
+     * tells the owner what emptying would free, not an exact file size.
      */
     fun wastebasketBytes(bag: Id): Long {
         val b = bag.toBytes()
@@ -133,7 +185,17 @@ class Store(val db: Db) {
         val items = (db.queryOne("SELECT COUNT(*) FROM stationery WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L) +
             (db.queryOne("SELECT COUNT(*) FROM container WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L) +
             (db.queryOne("SELECT COUNT(*) FROM divider WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L)
-        return ink + layouts + pasted + items * 256
+        val things = trashedThings(bag)
+        val onThings = things.sumOf { t -> db.queryOne("SELECT COALESCE(SUM(LENGTH(points) + 64), 0) FROM ink_portion WHERE surface_seq = (SELECT seq FROM surface WHERE id = ?)", t.id.toBytes()) { it.long(0) } ?: 0L }
+        val bins = "SELECT owner_id FROM label WHERE bag_id = ? AND substr(ink, 1, 1) = x'${"%02x".format(DecorBin.MAGIC)}'"
+        val binned = db.queryOne("SELECT COALESCE(SUM(LENGTH(ink)), 0) FROM label WHERE bag_id = ? AND owner_id IN ($bins)", b, b) { it.long(0) } ?: 0L
+        val inBin = "(u.kind = '${PictureUse.WASTEBASKET.code}' OR u.user_id IN ($bins))"
+        val pictures = db.queryOne(
+            """SELECT COALESCE(SUM(p.bytes), 0) FROM picture p WHERE p.bag_id = ?
+               AND EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND $inBin)
+               AND NOT EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND u.kind <> '${PictureUse.HISTORY.code}' AND NOT $inBin)""", b, b, b,
+        ) { it.long(0) } ?: 0L
+        return ink + layouts + pasted + onThings + binned + pictures + (items + things.size) * 256
     }
 
     /** Notes in the wastebasket on live books of [bag]: id, book, scroll division, colour, deleted at. */
@@ -426,18 +488,21 @@ class Store(val db: Db) {
         usePicture(o)
     }
 
-    /** Removes an object and its surface. Only an undo of placing it does this. */
+    /** Removes an object and its surface: an undo of placing it, or throwing it away for good. */
     fun deleteObject(id: Id) = db.transaction {
         db.exec("DELETE FROM placed_object WHERE surface_id = ?", id.toBytes())
-        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.PLACED.code, id.toBytes())
+        dropPicture(id)
         db.exec("DELETE FROM surface WHERE id = ?", id.toBytes())
     }
 
-    /** Records which picture [o] holds on to (none once taken off: then only the undo history does, IMPORT-04). */
+    private fun dropPicture(o: Id) = db.exec("DELETE FROM picture_use WHERE kind IN (?, ?) AND user_id = ?", PictureUse.PLACED.code, PictureUse.WASTEBASKET.code, o.toBytes())
+
+    /** Records which picture [o] holds on to: on its paper, or in the wastebasket (a blank thing taken off is not there, and then only undo needs it; IMPORT-04). */
     private fun usePicture(o: PlacedObject) {
-        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.PLACED.code, o.id.toBytes())
+        dropPicture(o.id)
         val hash = o.look.picture ?: return
-        if (o.trashedAt == null) bagOf(o.book)?.let { addPictureUse(it, hash, PictureUse.PLACED, o.id) }
+        val use = if (o.trashedAt == null) PictureUse.PLACED else if (o.worthKeeping(written = hasInk(o.id))) PictureUse.WASTEBASKET else return
+        bagOf(o.book)?.let { addPictureUse(it, hash, use, o.id) }
     }
 
     private val objectColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
