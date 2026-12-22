@@ -201,11 +201,12 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 canvas.drawOval(7f, 7f, 17f, 17f, stroke)
             }
             Icon.STICKER -> {
-                // A round-cornered sticker with one corner peeling up.
+                // A round smiling sticker with its edge peeling up; square ones read as "take it off".
                 stroke.strokeWidth = 1.8f
-                path.moveTo(14f, 20.5f); path.lineTo(6.5f, 20.5f); path.quadTo(3.5f, 20.5f, 3.5f, 17.5f); path.lineTo(3.5f, 6.5f); path.quadTo(3.5f, 3.5f, 6.5f, 3.5f)
-                path.lineTo(17.5f, 3.5f); path.quadTo(20.5f, 3.5f, 20.5f, 6.5f); path.lineTo(20.5f, 14f); path.lineTo(14f, 20.5f)
-                path.lineTo(14f, 16.5f); path.quadTo(14f, 14f, 16.5f, 14f); path.lineTo(20.5f, 14f); canvas.drawPath(path, stroke)
+                r.set(3.5f, 3.5f, 20.5f, 20.5f)
+                path.arcTo(r, 85f, 280f); path.quadTo(14.5f, 13f, 12.7f, 20.5f); canvas.drawPath(path, stroke)
+                canvas.drawCircle(9f, 9.6f, 0.5f, stroke); canvas.drawCircle(14.6f, 9.6f, 0.5f, stroke)
+                path.reset(); path.moveTo(7.8f, 13.4f); path.quadTo(9.4f, 16f, 12f, 15.6f); canvas.drawPath(path, stroke)
             }
             Icon.PICTURE -> {
                 stroke.strokeWidth = 1.8f

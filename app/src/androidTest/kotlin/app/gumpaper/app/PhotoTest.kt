@@ -121,7 +121,7 @@ class PhotoTest {
     }
 
     private fun clickDesc(s: ActivityScenario<MainActivity>, root: (MainActivity) -> View?, desc: String) = on(s) { a ->
-        val v = find(root(a)) { it.contentDescription?.toString() == desc } ?: throw AssertionError("no '$desc'")
+        val v = find(root(a)) { (it.contentDescription ?: (it as? android.widget.TextView)?.text)?.toString() == desc } ?: throw AssertionError("no '$desc'")
         v.performClick()
     }
 
@@ -135,6 +135,12 @@ class PhotoTest {
         p.color = 0xFF3F6650.toInt(); c.drawOval(w * 0.25f, h * 0.6f, w * 1.4f, h * 1.8f, p)
         p.color = 0xFFD8C49A.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.03f
         c.drawArc(w * 0.2f, h * 0.62f, w * 0.7f, h * 1.3f, 200f, 90f, false, p)
+        // Grass and leaves: fine detail like a real photo's, so file sizes mean something.
+        val rnd = java.util.Random(4); p.strokeWidth = h * 0.0015f
+        repeat(9000) {
+            val x = rnd.nextFloat() * w; val y = h * (0.62f + rnd.nextFloat() * 0.38f)
+            p.color = android.graphics.Color.rgb(50 + rnd.nextInt(70), 90 + rnd.nextInt(80), 60 + rnd.nextInt(60)); c.drawLine(x, y, x + h * 0.006f * (rnd.nextFloat() - 0.5f), y - h * 0.018f, p)
+        }
         return b
     }
 
@@ -158,6 +164,8 @@ class PhotoTest {
         }
         val notPicture = File(inst.targetContext.cacheDir, "not-a-picture.png").apply { writeText("hello") }
 
+        // Tidied up even when a step fails, or the tests after this one open in its notebook.
+        try {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
             on(s) { a -> a.study!!.openNotebook(book) }
@@ -290,13 +298,14 @@ class PhotoTest {
                     pdf
                 }
             }
-            assertTrue("sharing is smaller: ${pdfs.map { it.length() }}", pdfs[quality.indexOf(app.gumpaper.core.export.ExportPlan.Quality.SHARE)].length() * 3 < pdfs[0].length())
+            assertTrue("sharing is smaller: ${pdfs.map { it.length() }}", pdfs[quality.indexOf(app.gumpaper.core.export.ExportPlan.Quality.SHARE)].length() * 2 < pdfs[0].length())
             on(s) { a -> a.study!!.openNotebookExport() }
             shot("68-share-card-photos")
             on(s) { a -> assertNotNull(find(a.study!!) { (it as? android.widget.TextView)?.text?.toString() == "For sending" && it.isShown }); a.study!!.closeExport() }
 
             waitFor("looks saved") { graph.reader.objectsInBook(book.id).count { it.trashedAt == null } == 7 }
         }
+        } finally {
         Thread.sleep(1800)
         graph.onSaveThread { s ->
             graph.saves.flush()
@@ -306,6 +315,7 @@ class PhotoTest {
         }
         listOf(file, leaf, notPicture).forEach { it.delete() }
         assertNotNull(BibleSetup.firstBible(graph))
+        }
     }
 
     /** A stylus line across [v] through [pts], in its own pixels. */
@@ -325,6 +335,8 @@ class PhotoTest {
             NotebookShelf.bind(store, d.id, System.currentTimeMillis(), Id::new); d
         }
         val made = ArrayList<Id>()
+        // Tidied up even when a step fails, or the tests after this one open in its notebook.
+        try {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
             on(s) { a -> a.study!!.openNotebook(book) }
@@ -397,6 +409,7 @@ class PhotoTest {
             settled(); shot("80-paper-on-paper")
             waitFor("saved") { graph.reader.objectsInBook(book.id).size == 3 }
         }
+        } finally {
         Thread.sleep(1800)
         inst.runOnMainSync { graph.workshop(bible.bag).let { w -> made.forEach { w.trash(it); w.dispose(it) } } }
         graph.onSaveThread { s ->
@@ -404,6 +417,7 @@ class PhotoTest {
             s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'")
             s.setMeta("study.notebook.${bible.id}", "")
             s.disposeBook(book.id)
+        }
         }
     }
 
@@ -414,6 +428,8 @@ class PhotoTest {
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
         val file = File(inst.targetContext.cacheDir, "landscape-bible-test.jpg")
         landscape(1800, 1200).let { b -> FileOutputStream(file).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }; b.recycle() }
+        // Tidied up even when a step fails, or the tests after this one open in its notebook.
+        try {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
             val study = on(s) { a -> a.study!! }
@@ -500,8 +516,10 @@ class PhotoTest {
             repeat(steps) { on(s) { _ -> study.undo() }; Thread.sleep(200) }
             waitFor("all undone") { lying().size == before }
         }
+        } finally {
         Thread.sleep(1500)
-        graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'") }
+        graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%'") }
+        }
     }
 
     private fun objects0(n: app.gumpaper.app.notebook.NotebookMode) = n.view.lying.values.flatten().filterIsInstance<PlacedObject>()

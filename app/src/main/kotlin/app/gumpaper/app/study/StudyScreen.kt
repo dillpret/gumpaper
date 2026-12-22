@@ -1822,11 +1822,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** A photo starts a comfortable size for its page: up to about a postcard, never wider than most of the page. */
     private fun photoSize(w: Int, h: Int): app.gumpaper.core.MmSize {
         val n = notebook
-        // Smaller on the Bible, so it hides little of the text while it finds its place.
-        val room = if (n == null) minOf((page.layout?.widthMm ?: 110.0) * 0.4, 60.0) else minOf(n.binding.widthMm?.let { it * 0.62 } ?: 110.0, 110.0)
+        val room = if (n == null) bibleRoom() else minOf(n.binding.widthMm?.let { it * 0.62 } ?: 110.0, 110.0)
         val k = room / maxOf(w, h)
         return app.gumpaper.core.MmSize(w * k, h * k)
     }
+
+    /** The longest side of something new held over the Bible: small enough to leave its text in sight while it finds its place. */
+    private fun bibleRoom(): Double = minOf((page.layout?.widthMm ?: 110.0) * 0.4, page.width / page.pxPerMm.toDouble() * 0.6, 60.0).coerceAtLeast(20.0)
 
     /**
      * Holds something new over the middle of the screen, ready to be dragged, pinched and twisted
@@ -1848,7 +1850,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val (cx, cy) = page.toSurface(page.width / 2f, page.chromeTopPx + (page.height - page.chromeTopPx) / 2f); x = cx; y = cy
         }
         val surface = app.gumpaper.core.model.Surface(Id.new(now), n?.book?.id ?: bible.id, kind, parent = parent, orderKey = "", size = size, createdAt = now, modifiedAt = now)
-        layer.pending = app.gumpaper.core.model.PlacedObject(surface, look, x - size.width / 2, y - size.height / 2).looking(look)
+        val scale = if (n != null) 1f else minOf(1.0, bibleRoom() / maxOf(size.width, size.height)).toFloat()
+        layer.pending = app.gumpaper.core.model.PlacedObject(surface, look, x - size.width * scale / 2, y - size.height * scale / 2, scale = scale).looking(look)
         if (n != null) n.input.onPlace = { placeNew() }
         else {
             input.onPlace = { placeNew() }
@@ -1942,7 +1945,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun showBar(): app.gumpaper.app.pictures.PlaceBar {
         val b = placeBar ?: app.gumpaper.app.pictures.PlaceBar(context, onPlace = { placeNew() }, onCancel = { cancelPending() }).also {
             placeBar = it; it.elevation = Ui.dp(context, 30f)
-            addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Ui.dp(context, 28f).toInt() })
+            addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                // Clear of Android's own bar, which draws over the app.
+                bottomMargin = (rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetBottom } ?: 0) + Ui.dp(context, 28f).toInt()
+            })
         }
         return b
     }
