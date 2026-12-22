@@ -628,10 +628,10 @@ class StudyView(
     // ---- Note labels (LABEL-01, LABEL-05) ----
 
     /** A note's flag in the outer margin beside the first line of its text. */
-    class Label(val note: Id, val yMm: Double, val argb: Int)
+    data class Label(val note: Id, val yMm: Double, val argb: Int)
 
     var labels: List<Label> = emptyList()
-        set(v) { field = v; invalidate() }
+        set(v) { if (field != v) { field = v; invalidate() } }
     var focusedNote: Id? = null
         set(v) { if (field != v) { field = v; invalidate() } }
 

@@ -277,13 +277,20 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                 // What lies on the page and in the margin at once (a moved one is let go in the same frame), the rest after.
                 refreshClips(); post { refreshMargin(); refreshBacklinks() }
             }
+            // More than strokes changed: notes, links or what lies on the paper.
+            if (!e.ops.all { it is app.gumpaper.core.edit.Op.AddMark || it is app.gumpaper.core.edit.Op.RemoveMark || it is app.gumpaper.core.edit.Op.ReplacePortions }) { arranged++; margin.dropClips() }
+            edits++
             scheduleMarginRefresh()
         }
-        doc.addListener { surface, _ -> staleSections += surface; scheduleMarginRefresh() }
+        doc.addListener { surface, region ->
+            staleSections += surface
+            if (surface == page.surface) { if (android.os.Looper.getMainLooper().isCurrentThread) margin.bibleInkChanged(region) else post { margin.bibleInkChanged(region) } }
+            scheduleMarginRefresh()
+        }
         notes.onChanged = { refreshNotes(); margin.focused = notes.focused; page.focusedNote = notes.focused }
         input.margin = margin
         input.onSectionWriting = { sec, depth ->
-            if (depth == null) { notes.focus(sec.note.id); liveDepth.clear() }
+            if (depth == null) notes.focus(sec.note.id)
             else if (depth > (liveDepth[sec.note.id] ?: 0.0) + 1.0) { liveDepth[sec.note.id] = depth; placeSections() }
         }
         input.onLabelTap = { note -> notes.focus(note); openMargin(); alignMarginTo(note) }
@@ -335,7 +342,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         loadTools()
         bagTools.addListener(toolsChanged)
         graph.reader.meta("study.eraser.px")?.toFloatOrNull()?.let { input.eraserRadiusPx = it }
-        input.onEdited = { refreshUndo(); liveDepth.clear(); peekPrints() }
+        input.onEdited = { refreshUndo(); peekPrints() }
         input.onFingerDrag = ::hintStylus; margin.onFingerDrag = ::hintStylus
         chooseInk(0)
 
@@ -359,6 +366,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             graph.reader.style(id)?.let { item.stationery.id to app.gumpaper.app.surface.Pen(it, id, item.stationery.keepsake) }
         }
         tools = inks.map { it.second }; toolItems = inks.map { it.first }
+        // Their grain is made ready now, or the first pencil stroke would wait for it.
+        val looks = tools.map { it.style }
+        kotlin.concurrent.thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) { looks.forEach(app.gumpaper.ink.Grain::warm) }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
         // The pen in hand has just become a Keepsake: what it writes from now on is collected.
         input.pen = tools.getOrNull(current); notebook?.input?.pen = input.pen
@@ -473,7 +483,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val roll = id?.let(::rollOf)
         for (t in listOfNotNull(input.tape, notebook?.input?.tape)) {
             t.roll = roll; t.keepsake = id?.let { bagTools.contents.item(it)?.stationery?.keepsake }
-            t.onLaid = { liveDepth.clear(); refreshUndo() }
+            t.onLaid = { refreshUndo() }
             t.onTooShort = { say("Pull the pen across the paper to lay tape.") }
         }
     }
@@ -1328,13 +1338,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         return true
     }
 
+    /** What lies on scroll [s] and, by section, in its margin, lowest first. Any thread. */
+    private fun lyingOn(s: Id, notes: List<app.gumpaper.core.model.Annotation>): Pair<List<app.gumpaper.core.model.Placed>, Map<Id, List<app.gumpaper.core.model.Placed>>> {
+        val stack = app.gumpaper.core.model.Placed.STACK
+        val sections = notes.mapTo(HashSet()) { it.section }
+        val clips = doc.clipsInMargin(s, sections); val objects = doc.objectsInMargin(s, sections)
+        return (doc.clipsOn(s) + doc.objectsOn(s)).sortedWith(stack) to
+            (clips.keys + objects.keys).filter { it in sections }.associateWith { (clips[it].orEmpty() + objects[it].orEmpty()).sortedWith(stack) }
+    }
+
+    private fun liveNotes(scroll: Id) = doc.annotations(scroll).filter { it.trashedAt == null }
+
     /** What lies on the scroll on screen and in its margin. */
     private fun refreshClips() {
         val s = page.surface ?: return
-        page.layer.set(mapOf(s to (doc.clipsOn(s) + doc.objectsOn(s)).sortedWith(app.gumpaper.core.model.Placed.STACK)))
-        val sections = doc.annotations(s).filter { it.trashedAt == null }.mapTo(HashSet()) { it.section }
-        val clips = doc.clipsInMargin(s, sections); val objects = doc.objectsInMargin(s, sections)
-        margin.layer.set((clips.keys + objects.keys).filter { it in sections }.associateWith { (clips[it].orEmpty() + objects[it].orEmpty()).sortedWith(app.gumpaper.core.model.Placed.STACK) })
+        val (onPage, inMargin) = lyingOn(s, liveNotes(s))
+        page.layer.set(mapOf(s to onPage)); margin.layer.set(inMargin)
     }
 
     /** XREF-01: a finger held on a margin clipping opens references for the verse under it. */
@@ -1401,67 +1420,135 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** The margin's share of the width with the divider dragged to [x]. */
     private fun shareAt(x: Float): Double = if (leftHanded) x / width.toDouble() else 1.0 - x / width.toDouble()
 
-    private val marginRefresh = Runnable { refreshMargin() }
-    private fun scheduleMarginRefresh() { removeCallbacks(marginRefresh); postDelayed(marginRefresh, 60) }
+    // Rebuilding the margin reads every note of the book and works out its clipping, on the tablet
+    // well over a frame's time. After a stroke it is gathered on [marginWorker] and only laid out
+    // here, and never while the pen is down, so the next letter is not held up.
+    private val marginWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-margin") }
+    /** What [marginWorker] is gathering now. */
+    private var gathering: MarginAsk? = null
+    /** Edits shown so far, and those of them that changed more than strokes. */
+    private var edits = 0L
+    private var arranged = 0L
+    private val marginRefresh = Runnable { refreshMarginSoon() }
+    private fun scheduleMarginRefresh() { removeCallbacks(marginRefresh); postDelayed(marginRefresh, MARGIN_REFRESH_MS) }
 
-    /** Rebuilds sections and labels from the notes of the scroll on screen. */
+    private fun refreshMarginSoon() {
+        if (input.penBusy || gathering != null) { scheduleMarginRefresh(); return }
+        val from = marginAsk() ?: return
+        val editsThen = edits; val arrangedThen = arranged
+        gathering = from
+        marginWorker.execute {
+            val g = runCatching { gatherMargin(from) }
+            post {
+                gathering = null
+                if (marginWorker.isShutdown) return@post
+                val got = g.getOrNull()
+                // Another book, or notes and pictures that changed meanwhile: gathered again. Strokes
+                // written meanwhile only make it a moment old, and their own refresh is on its way.
+                if (got == null || from.scroll != page.surface || arranged != arrangedThen || notes.focused != from.focused || input.penBusy) {
+                    g.exceptionOrNull()?.let { android.util.Log.w("GumPaper", "margin refresh failed", it) }
+                    staleSections += from.stale
+                    if (g.isSuccess) scheduleMarginRefresh()
+                } else showMargin(from, got, settled = edits == editsThen)
+            }
+        }
+    }
+
+    /** Rebuilds sections and labels from the notes of the scroll on screen, now. */
     fun refreshMargin() {
-        stacked = !Ui.clipBeside(context)
-        val scroll = page.surface ?: return
-        val layout = page.layout ?: return
-        val all = doc.annotations(scroll).filter { it.trashedAt == null }
-        val bounds = doc.noteBounds(scroll)
-        if (scroll != inkScroll) { sectionInk.clear(); inkScroll = scroll }
+        // Anything still being gathered is older than this: it is dropped, and what it was to read again is read here.
+        arranged++; gathering?.let { staleSections += it.stale }
+        val from = marginAsk() ?: return
+        showMargin(from, gatherMargin(from), settled = !input.penBusy)
+    }
+
+    /** What [gatherMargin] starts from, taken on the UI thread. */
+    private class MarginAsk(
+        val scroll: Id, val layout: FrozenLayout, val stale: Set<Id>, val focused: Id?, val stacked: Boolean,
+        val fragments: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>, val keys: Map<Id, String>,
+        val ink: Map<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>,
+    )
+
+    /** Everything the margin shows, by note. */
+    private class MarginGathered(
+        val notes: List<app.gumpaper.core.model.Annotation>, val inputs: List<app.gumpaper.core.notes.MarginLayout.Input>,
+        val fragments: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>, val keys: Map<Id, String>,
+        val ink: Map<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>,
+        val onPage: List<app.gumpaper.core.model.Placed>, val inMargin: Map<Id, List<app.gumpaper.core.model.Placed>>,
+    )
+
+    private fun marginAsk(): MarginAsk? {
+        val scroll = page.surface ?: return null
+        val layout = page.layout ?: return null
+        if (scroll != inkScroll) { sectionInk = emptyMap(); inkScroll = scroll; liveDepth.clear() }
         val stale = HashSet(staleSections).also { staleSections.removeAll(it) }
-        margin.bookName = scrolls.getOrNull(index)?.name ?: ""
+        return MarginAsk(scroll, layout, stale, notes.focused, !Ui.clipBeside(context), HashMap(lastFragments), HashMap(sortKeys), sectionInk)
+    }
+
+    /** Reads the notes of a scroll and works out their clippings. Any thread. */
+    private fun gatherMargin(from: MarginAsk): MarginGathered {
+        val all = liveNotes(from.scroll)
+        val bounds = doc.noteBounds(from.scroll)
+        val (onPage, inMargin) = lyingOn(from.scroll, all)
         val inputs = ArrayList<app.gumpaper.core.notes.MarginLayout.Input>()
         val frags = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
-        refreshClips()
+        val keys = HashMap<Id, String>()
+        val ink = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
         for (n in all) {
             val boxes = bounds[n.id].orEmpty().map { app.gumpaper.text.layout.Clipping.Box(it.minX, it.minY, it.maxX, it.maxY) }
             // ANNO-08: a note whose marks are all erased keeps its last clipping and label.
-            val f = if (boxes.isEmpty()) lastFragments[n.id].orEmpty() else app.gumpaper.text.layout.Clipping.plan(layout, boxes)
-            if (boxes.isNotEmpty()) lastFragments[n.id] = f
+            val f = if (boxes.isEmpty()) from.fragments[n.id].orEmpty() else app.gumpaper.text.layout.Clipping.plan(from.layout, boxes)
             frags[n.id] = f
-            val clipH = MarginView.clipHeight(f)
             // MARGIN-11: a focused note keeps its place; it re-sorts once it loses focus.
-            val key = if (n.id == notes.focused) sortKeys[n.id] else app.gumpaper.text.layout.Clipping.startKey(layout, f)
-            if (key != null) sortKeys[n.id] = key
+            val key = if (n.id == from.focused) from.keys[n.id] else app.gumpaper.text.layout.Clipping.startKey(from.layout, f)
+            if (key != null) keys[n.id] = key
             // Only sections whose ink changed are read again (PERF-05: a margin refresh after a
             // stroke in a book with hundreds of notes read every section; HeavyBench measures it).
-            val written = sectionInk[n.id]?.takeIf { n.section !in stale }
-                ?: doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }.also { sectionInk[n.id] = it }
+            val written = from.ink[n.id]?.takeIf { n.section !in from.stale }
+                ?: doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }
+            ink[n.id] = written
             // XREF-05, MARGIN-09: what is laid in the section counts as its content too.
-            val laid = margin.layer.on(n.section)
+            val laid = inMargin[n.section].orEmpty()
             val bottom = max(written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0, laid.maxOfOrNull { c -> c.corners.maxOf { it.y } } ?: 0.0)
-            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, clipH, max(bottom, liveDepth[n.id] ?: 0.0), stacked)
+            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, MarginView.clipHeight(f), bottom, from.stacked)
         }
-        lastInputs = inputs
-        lastFrags = frags
+        return MarginGathered(all, inputs, frags, keys, ink, onPage, inMargin)
+    }
+
+    /** Shows what was gathered. [settled]: it holds every stroke, so sections end where their content does. */
+    private fun showMargin(from: MarginAsk, g: MarginGathered, settled: Boolean) {
+        stacked = from.stacked
+        margin.bookName = scrolls.getOrNull(index)?.name ?: ""
+        page.layer.set(mapOf(from.scroll to g.onPage)); margin.layer.set(g.inMargin)
+        lastNotes = g.notes; lastInputs = g.inputs; lastFrags = g.fragments
+        for ((n, f) in g.fragments) if (f.isNotEmpty()) lastFragments[n] = f
+        sortKeys += g.keys
+        sectionInk = g.ink
+        if (settled) liveDepth.clear()
         placeSections()
     }
 
+    private var lastNotes: List<app.gumpaper.core.model.Annotation> = emptyList()
     private var lastInputs: List<app.gumpaper.core.notes.MarginLayout.Input> = emptyList()
     /** MARGIN-06: clippings above each note's writing (default) or beside it (settings card). */
     private var stacked = true
     private var lastFrags: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>> = emptyMap()
-    private val sectionInk = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
+    /** Each note's writing in the margin, as last read. Never changed in place: [marginWorker] reads it. */
+    private var sectionInk: Map<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>> = emptyMap()
     /** Surfaces whose ink changed since the last margin refresh (document listeners may run on any thread). */
     private val staleSections: MutableSet<Id> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** The scroll [sectionInk] belongs to. */
     private var inkScroll: Id? = null
-    /** MARGIN-09: how deep the pen has gone in a section during the current stroke. */
+    /** MARGIN-09: how deep the pen has gone in a section since the margin was last gathered. */
     private val liveDepth = HashMap<Id, Double>()
 
     /** Stacks the sections from the last gathered content (cheap: no database reads). */
     private fun placeSections() {
         val layout = page.layout ?: return
-        val scroll = page.surface ?: return
-        val all = doc.annotations(scroll).filter { it.trashedAt == null }
         val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) app.gumpaper.core.notes.MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d, i.stacked) else i } ?: i }
         val frags = lastFrags
         val placed = app.gumpaper.core.notes.MarginLayout.place(inputs)
-        val byId = all.associateBy { it.id }
+        val byId = lastNotes.associateBy { it.id }
         margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty(), stacked) })
         page.labels = placed.mapNotNull { p ->
             val f = frags[p.note]?.minByOrNull { it.firstLine } ?: return@mapNotNull null
@@ -3214,6 +3301,16 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             else page.labels.minByOrNull { kotlin.math.abs(it.yMm - (yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
         }
         refreshReference()
+        layNeighbours(i)
+    }
+
+    /** Reads the books either side of [i] in the background, so turning to the next one is instant. */
+    private fun layNeighbours(i: Int) {
+        val next = listOf(i + 1, i - 1).filter { it in scrolls.indices && scrolls[it].surface.id !in layouts }.map { scrolls[it].surface }
+        if (next.isEmpty()) return
+        kotlin.concurrent.thread(name = "gumpaper-neighbours", priority = Thread.MIN_PRIORITY) {
+            for (s in next) runCatching { BibleShelf.layout(graph.reader, s) }.getOrNull()?.let { l -> post { layouts.getOrPut(s.id) { l } } }
+        }
     }
 
     /** ANNO-15: deliberately changing book clears focus; moving within a book never does. */
@@ -3404,6 +3501,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         bagTools.removeListener(toolsChanged)
         remember()
         notebook?.release(); notebook = null
+        removeCallbacks(marginRefresh); marginWorker.shutdown()
         margin.release()
         deletePopup?.dismiss()
         clipMenu?.dismiss(); closeXref(animated = false); closePastePreview(); putAway()
@@ -3415,6 +3513,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private companion object {
         /** Between a Keepsake's id and what of its collection was shown, in a history place. */
         private const val COLLECTION = ":collection/"
+        /** How long after an edit the margin is worked out again. */
+        private const val MARGIN_REFRESH_MS = 60L
         private const val MARGIN_SETTLE_MS = 120L
         private const val LIGHT_MS = 1800L
         private const val PEEK_MS = 500L

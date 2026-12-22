@@ -57,6 +57,17 @@ class TileSchedulingTest {
         assertTrue(plan.all { it.key.rect.intersects(page) })
     }
 
+    @Test fun afterAnEditTheSharpTilesOnScreenComeFirst() {
+        val page = MmRect(0.0, 0.0, 150.0, 20_000.0)
+        val visible = MmRect(0.0, 1000.0, 150.0, 1110.0)
+        val plan = TilePlan.plan(s, visible, page, level = 4, dirY = 0, prefetchSharp = true, covered = true)
+        val sharp = TileGrid.covering(s, visible, 4)
+        assertEquals(sharp.toSet(), plan.take(sharp.size).map { it.key }.toSet())
+        // The stand-ins under them are still made, before anything is prefetched.
+        val under = TileGrid.covering(s, visible, 2)
+        assertTrue(plan.filter { it.rank < TilePlan.PREFETCH_RANK }.map { it.key }.containsAll(under))
+    }
+
     @Test fun noPrefetchWithoutRoomAndNoCoarseAtTheBottomLevel() {
         val visible = MmRect(0.0, 0.0, 4000.0, 4000.0)
         val plan = TilePlan.plan(s, visible, visible, TileGrid.MIN_LEVEL, dirY = 0, prefetchSharp = false)

@@ -115,6 +115,9 @@ class StudyInput(
     /** Which note new marks join (Section 6). */
     var notes: app.gumpaper.core.notes.NoteFocus? = null
 
+    /** The pen is down, writing or erasing: anything that can wait should. */
+    val penBusy get() = mode == Mode.PEN
+
     private enum class Mode { NONE, PEN, PAN, IGNORE, CARRY, ARRANGE }
     private var mode = Mode.NONE
     private var lastStylusAt = 0L

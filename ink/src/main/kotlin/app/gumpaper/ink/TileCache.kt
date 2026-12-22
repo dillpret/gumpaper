@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.PorterDuff
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import app.gumpaper.core.Id
@@ -65,9 +66,11 @@ class TileCache(
 
     private val main = Handler(Looper.getMainLooper())
     private val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
-    // Java priority 4 is Android's background nice level: frames always win over tiles.
+    // Well below the UI and render threads, so frames always win over tiles, but above Android's
+    // background level (nice 10, which Java priority 4 maps to): threads there are moved to the
+    // background group, which gets the slow cores and a sliver of time even when the rest are idle.
     private val workers: ExecutorService = Executors.newFixedThreadPool(threads) { r ->
-        Thread(r, "gumpaper-tile").apply { priority = Thread.NORM_PRIORITY - 1 }
+        Thread({ Process.setThreadPriority(TILE_NICE); r.run() }, "gumpaper-tile")
     }
     private val renderers = ThreadLocal.withInitial { TileRenderer(meshes) }
     private val scratch = ConcurrentLinkedQueue<Bitmap>()
@@ -104,7 +107,7 @@ class TileCache(
      * [since]: any of them that is drawn, even as a stand-in, already shows what changed then.
      */
     fun showsSince(surface: Id, local: MmRect, since: Long): Boolean =
-        knownKeys(surface).none { TileGrid.touched(it, local) && (tilesOf(it).peek(it)?.epoch ?: Long.MAX_VALUE) < since }
+        wanted.keys.none { it.surface == surface && TileGrid.touched(it, local) && (tilesOf(it).peek(it)?.epoch ?: Long.MAX_VALUE) < since }
 
     /** Marks tiles of [surface] that meet [local] stale at every level. */
     fun invalidate(surface: Id, local: MmRect) {
@@ -277,6 +280,7 @@ class TileCache(
     fun shutdown() { main.removeCallbacks(later); aheadKeys = emptyList(); floor.removeIf { true }; workers.shutdownNow() }
 
     private companion object {
+        const val TILE_NICE = 5
         /** How long after an edit stand-ins wait before they are drawn again, so writing is never slowed. */
         const val QUIET_MS = 600L
         val EMPTY: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)

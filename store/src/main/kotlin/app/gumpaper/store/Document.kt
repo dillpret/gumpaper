@@ -116,10 +116,10 @@ class Document(
 
     /** The notes of [scroll], saved and unsaved, in creation order. */
     fun annotations(scroll: Id): List<app.gumpaper.core.model.Annotation> {
-        val pending = synchronized(lock) { HashMap(notes) }
+        // Both before the read: a trash saved in between is then in the snapshot, the read or both.
+        val (pending, trash) = synchronized(lock) { HashMap(notes) to HashMap(trashed) }
         val saved = reader.annotations(scroll).filter { a -> pending[a.id]?.first != null || a.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.scroll == scroll && saved.none { s -> s.id == it.id } }
-        val trash = synchronized(lock) { HashMap(trashed) }
         return (saved + added).map { a -> trash[a.id]?.let { a.copy(trashedAt = it.first) } ?: a }
             .sortedWith(compareBy({ it.createdAt }, { it.id.toString() }))
     }

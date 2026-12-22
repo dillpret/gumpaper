@@ -49,9 +49,11 @@ object TilePlan {
      * Wants for [surface] with [visible] on screen (surface mm, already clipped to [bounds], the
      * surface's extent), drawn at [level]. [dirY] is the sign of the last vertical move (+1: the
      * view moves down the page). [prefetchSharp] allows tier 3. [path], while flinging, is the
-     * area the screen sweeps until it stops (surface mm).
+     * area the screen sweeps until it stops (surface mm). [covered]: every sharp tile on screen is
+     * there already, if out of date (after an edit, an undo or while erasing). Nobody would see the
+     * stand-ins under them, so the sharp tiles come first and the change shows sooner.
      */
-    fun plan(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, prefetchSharp: Boolean, path: MmRect? = null): List<Want> {
+    fun plan(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, prefetchSharp: Boolean, path: MmRect? = null, covered: Boolean = false): List<Want> {
         if (visible.isEmpty) return emptyList()
         val cx = (visible.minX + visible.maxX) / 2; val cy = (visible.minY + visible.maxY) / 2
         val reach = max(1.0, hypot(visible.width, visible.height) * (AHEAD_SCREENS + 2))
@@ -72,7 +74,7 @@ object TilePlan {
         val far = FLOOR_LEVEL.takeIf { swept != null && it < (coarse ?: level) }
         // While flinging every tier moves one step later, after the far stand-ins of the path.
         val f = if (far != null) 1 else 0
-        if (coarse != null) add(0, TileGrid.covering(surface, visible, coarse))
+        if (coarse != null && !covered) add(0, TileGrid.covering(surface, visible, coarse))
         if (far != null) add(1, TileGrid.covering(surface, swept!!, far))
         // Far from landing, a sharp tile is passed long before it renders (and on the emulator its
         // upload alone took ~140 ms): ask for sharp tiles only once the fling is nearly done.
