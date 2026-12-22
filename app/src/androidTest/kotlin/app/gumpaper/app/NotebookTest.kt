@@ -133,7 +133,7 @@ class NotebookTest {
             }
             assertEquals("the name on its cover", 1, on(s) { a -> a.study!!.workshopContents().label(book.id).strokes.size })
             shot("20d-notebook-cover-named")
-            on(s) { a -> val v = ArrayList<android.view.View>(); a.study!!.workshop!!.findViewsWithText(v, "Done", android.view.View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
+            on(s) { a -> val v = ArrayList<android.view.View>(); a.study!!.workshop!!.decorBoard!!.findViewsWithText(v, "Done", android.view.View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
             assertTrue("open to write in", on(s) { a -> a.study!!.workshop == null && a.study!!.notebook?.book?.id == book.id })
             waitFor("tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             shot("21-notebook-open")
