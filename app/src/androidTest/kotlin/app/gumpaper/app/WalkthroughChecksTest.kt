@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: MARGIN-08, AC-39, AC-01, CTRL-03, MARGIN-01, MARGIN-02, MARGIN-05, MARGIN-12, MARGIN-13, ANNO-07, ANNO-14, ANNO-17, AC-03, LABEL-01, BIBLE-04, AC-31, AC-25, AC-17, AC-18, BAG-09, BAG-10, UX-09
+// Spec: BIBLE-03, NAV-01, MARGIN-08, AC-39, AC-01, CTRL-03, MARGIN-01, MARGIN-02, MARGIN-05, MARGIN-12, MARGIN-13, ANNO-07, ANNO-14, ANNO-17, AC-03, LABEL-01, BIBLE-04, AC-31, AC-25, AC-17, AC-18, BAG-09, BAG-10, UX-09
 
 import android.os.SystemClock
 import android.view.InputDevice
@@ -69,6 +69,38 @@ class WalkthroughChecksTest {
             for (f in 1 until frames.size - 1) v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, f, n))
             if (n == 2) v.dispatchTouchEvent(ev(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), frames.size - 1, 2))
             v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, frames.size - 1, 1))
+        }
+    }
+
+    /** BIBLE-03: in a whole-book binding the pills beside the reference step by chapter and never leave the book. */
+    @Test fun chapterPillsStayInTheBook() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null && it.study!!.page.width > 0 } }
+            on(s) { a -> if (a.study!!.notebook != null) a.study!!.closeNotebook() }
+            val psalms = on(s) { a -> a.study!!.bookIndex("PSA") }
+            assertTrue("a whole-book binding", psalms >= 0)
+            on(s) { a -> a.study!!.jumpTo(psalms, 1) }
+            Thread.sleep(500)
+            fun names(pill: (app.gumpaper.app.study.StudyScreen) -> android.view.View) = (1..6).map {
+                on(s) { a -> pill(a.study!!).performClick(); a.study!!.referenceText }
+            }
+            val zoom = on(s) { a -> a.study!!.page.pxPerMm }
+            // Zoomed far out the last chapters all fit on screen at once; zoomed in one line fills a lot of it.
+            for (by in listOf(1f, 0.3f, 3f)) {
+                on(s) { a -> val p = a.study!!.page; p.zoomBy(zoom * by / p.pxPerMm, p.width / 2f, p.height / 3f); a.study!!.jumpTo(psalms, 1) }
+                assertTrue("faded at the first chapter", on(s) { a -> a.study!!.prevPill.alpha < 0.5f && a.study!!.nextPill.alpha == 1f })
+                assertEquals("forward at zoom $by", listOf(2, 3, 4, 5, 6, 6).map { "Psalms $it" }, names { it.nextPill })
+                assertTrue("faded at the last chapter", on(s) { a -> a.study!!.nextPill.alpha < 0.5f && a.study!!.prevPill.alpha == 1f })
+                assertEquals("back at zoom $by", listOf(5, 4, 3, 2, 1, 1).map { "Psalms $it" }, names { it.prevPill })
+                assertEquals(psalms, on(s) { a -> a.study!!.bookIndex })
+            }
+            // The chapter's first line lands clear of the controls along the top.
+            on(s) { a -> val p = a.study!!.page; p.zoomBy(zoom / p.pxPerMm, p.width / 2f, p.height / 3f); a.study!!.jumpTo(psalms, 2) }
+            on(s) { a -> val p = a.study!!.page; assertTrue((p.layout!!.chapterTop(2)!! - p.oy) * p.pxPerMm >= p.chromeTopPx) }
+            // One step is one place in the history: Back returns to the chapter left.
+            on(s) { a -> a.study!!.nextPill.performClick(); assertTrue(a.study!!.goBack()); assertEquals("Psalms 2", a.study!!.referenceText) }
         }
     }
 
