@@ -279,7 +279,7 @@ class PhotoTest {
                 )
                 looks.forEachIndexed { i, (shape, edge, frame) ->
                     val o = laid.withSurface(laid.surface.copy(id = Id.new(now + i), orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now + i))).placedAt(rotDeg = 0f, scale = 0.42f) as PlacedObject
-                    val l = o.looking(o.look.copy(shape = shape, edge = edge, frame = frame))
+                    val l = o.looking(o.look.copy(shape = shape, edge = edge, frame = frame, frameMm = if (frame == FrameStyle.NONE) 0.0 else 4.0))
                     ops += Op.AddObject(l.placedAt(xMm = 12.0 + (i % 2) * 58, yMm = 14.0 + (i / 2) * 42) as PlacedObject)
                 }
                 n.doc.perform(Edit(Id.new(now), book.id, ops))

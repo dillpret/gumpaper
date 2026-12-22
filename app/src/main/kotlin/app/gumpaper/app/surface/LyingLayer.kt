@@ -151,9 +151,7 @@ class LyingLayer(
         val bmp = android.graphics.Bitmap.createBitmap(ceil(area.width * px).toInt().coerceAtLeast(1), ceil(area.height * px).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale(px, px); c.translate(-area.minX.toFloat(), -area.minY.toFloat())
-        val path = (o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.widthMm, o.heightMm)).toPath()
-        val lift = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x46000000; maskFilter = android.graphics.BlurMaskFilter(1.5f / o.scale, android.graphics.BlurMaskFilter.Blur.NORMAL) }
-        c.save(); c.translate(0.6f / o.scale, 1.7f / o.scale); c.drawPath(path, lift); c.restore()
+        c.save(); c.translate(0.6f / o.scale, 1.7f / o.scale); art.drawLift(c, o, bag, 0x46000000, 1.5f / o.scale); c.restore()
         val ink = doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) }
         art.draw(c, o, bag, px.toDouble(), area, ink, floatRenderer, dark, shadow = false)
         return Drawn(bmp, area, o.look, px).also { floats[o.id] = it }
