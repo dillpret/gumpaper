@@ -92,6 +92,7 @@ object KeepsakeArt {
     private fun placed(canvas: Canvas, key: String, area: RectF, draw: (Canvas) -> Unit) {
         val bmp = pictures.get(key) ?: Bitmap.createBitmap(ceil(area.width() * PX_PER_MM).toInt(), ceil(area.height() * PX_PER_MM).toInt(), Bitmap.Config.ARGB_8888).also { b ->
             val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(-area.left, -area.top)
+            android.util.Log.i("GumPaperTest", "PROBE picture $key")
             draw(c); pictures.put(key, b)
         }
         canvas.drawBitmap(bmp, null, RectF(area.left, area.top, area.left + bmp.width / PX_PER_MM, area.top + bmp.height / PX_PER_MM), placing)

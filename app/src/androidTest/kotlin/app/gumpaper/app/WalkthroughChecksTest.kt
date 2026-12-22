@@ -219,6 +219,7 @@ class WalkthroughChecksTest {
             val before = snapshot()
             val depth = on(s) { _ -> bag.history.depth }
             repeat(4) { round ->
+                android.util.Log.i("GumPaperTest", "PROBE round $round")
                 on(s) { _ -> st2.openBag() }
                 assertEquals("UX-09: every control in the open bag is big enough", emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
                 on(s) { _ ->

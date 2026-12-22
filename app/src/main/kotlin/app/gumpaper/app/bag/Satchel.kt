@@ -108,6 +108,7 @@ class SatchelView(
         active()?.let { a -> CoverFlap.drawActive(canvas, a, styleOf, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
         canvas.restore()
         drawPocket(canvas, c)
+        android.util.Log.i("GumPaperTest", "PROBE satchel draw w=$width")
     }
 
     private fun drawPocket(canvas: Canvas, c: BagContents) {
@@ -260,6 +261,7 @@ class OpenBagView(
     override fun onDraw(canvas: Canvas) {
         layoutFace()
         val t = openness
+        android.util.Log.i("GumPaperTest", "PROBE bag draw t=$t w=$width h=$height divider=${divider?.let { contents().divider(it)?.icon }} open=$openContainer closing=$closing")
         scrim.alpha = (0x66 * t).toInt()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
         face.pxPerMm = k
