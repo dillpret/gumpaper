@@ -110,7 +110,11 @@ abstract class RefreshGuidePictures @Inject constructor(private val exec: ExecOp
     @TaskAction fun refresh() {
         check(adb("shell", "getprop", "ro.kernel.qemu") == "1" || adb("shell", "getprop", "ro.boot.qemu") == "1") { "this empties the debug app, so it only runs on an emulator" }
         val taken = temporaryDir.resolve("taken").apply { deleteRecursively(); mkdirs() }
-        take(taken)
+        // The pictures are taken without Android's bottom bar, and Android would explain that over the first one.
+        val hint = "immersive_mode_confirmations"
+        val before = adb("shell", "settings", "get", "secure", hint)
+        adb("shell", "settings", "put", "secure", hint, "confirmed")
+        try { take(taken) } finally { if (before == "null") adb("shell", "settings", "delete", "secure", hint) else adb("shell", "settings", "put", "secure", hint, before) }
         for (look in listOf("light", "dark")) check(taken.resolve("$look.json").isFile && !taken.resolve(look).listFiles().isNullOrEmpty()) { "no $look pictures came off the emulator" }
         val into = assets.get().asFile
         into.deleteRecursively()
