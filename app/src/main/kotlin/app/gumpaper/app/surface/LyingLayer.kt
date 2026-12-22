@@ -254,7 +254,7 @@ class LyingLayer(
     fun drawHeld(canvas: Canvas, k: Float) {
         if (held == null) for (p in (listOfNotNull(selected?.let(byId::get)) + loose).distinctBy { it.id }) {
             // Lettering rewraps from either side (LETTER-03).
-            for (g in ClipGestures.gripsOn(p)) { val (x, y) = where(p.parent, g.x, g.y) ?: continue; ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint) }
+            for ((x, y) in ClipGestures.gripsIn(p, view.height) { x, y -> where(p.parent, x, y) }) ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint)
         }
         held?.let { h ->
             val from = heldFrom

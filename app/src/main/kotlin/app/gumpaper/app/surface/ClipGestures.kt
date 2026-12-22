@@ -113,16 +113,16 @@ class ClipGestures(val host: Host) {
 
     /** Where the selected or unfinished clipping's grip is in view pixels (its right edge, half way down), or null. */
     fun gripAt(): Pair<Float, Float>? {
-        val c = gripped().firstOrNull() ?: return null
-        val p = gripOn(c)
-        return host.toView(c, p.x, p.y)
+        return grips(gripped().firstOrNull() ?: return null).first()
     }
+
+    private fun grips(c: Placed): List<Pair<Float, Float>> = gripsIn(c, host.view.height) { x, y -> host.toView(c, x, y) }
 
     /** A finger landed at ([x], [y]): on a grip that shows it starts resizing (true). */
     fun gripDown(x: Float, y: Float): Boolean = gripped().any { gripDown(it, x, y) }
 
     private fun gripDown(c: Placed, x: Float, y: Float): Boolean {
-        val near = gripsOn(c).map { host.toView(c, it.x, it.y) }.map { (gx, gy) -> hypot(x - gx, y - gy) }
+        val near = grips(c).map { (gx, gy) -> hypot(x - gx, y - gy) }
         val at = near.indices.minByOrNull { near[it] } ?: return false
         if (near[at] >= density * GRIP_REACH_DP) return false
         byLeft = at == 1
@@ -381,6 +381,21 @@ class ClipGestures(val host: Host) {
         /** Every grip of [p]: lettering has one on each side, the right one first (LETTER-03). */
         fun gripsOn(p: Placed): List<app.gumpaper.core.MmPoint> = if (p.surface.kind != SurfaceKind.LETTERING) listOf(gripOn(p))
             else listOf(gripOn(p), p.visible.let { p.placement.toView(it.minX, (it.minY + it.maxY) / 2) })
+
+        /**
+         * Every grip of [p] in the pixels of a view [height] high: half way down as much of its side as
+         * is on screen, so something metres long can be taken by its side wherever it is scrolled to.
+         */
+        fun gripsIn(p: Placed, height: Int, toView: (Double, Double) -> Pair<Float, Float>?): List<Pair<Float, Float>> = gripsOn(p).mapIndexedNotNull { i, g ->
+            val b = p.visible; val x = if (i == 0) b.maxX else b.minX
+            val t = p.placement.toView(x, b.minY); val f = p.placement.toView(x, b.maxY)
+            val (tx, ty) = toView(t.x, t.y) ?: return@mapIndexedNotNull null; val (fx, fy) = toView(f.x, f.y) ?: return@mapIndexedNotNull null
+            val from = minOf(ty, fy); val to = maxOf(ty, fy)
+            val seenFrom = maxOf(from, 0f); val seenTo = minOf(to, height.toFloat())
+            if (to - from < height || seenTo <= seenFrom) return@mapIndexedNotNull toView(g.x, g.y)
+            val share = ((seenFrom + seenTo) / 2 - ty) / (fy - ty)
+            tx + (fx - tx) * share to ty + (fy - ty) * share
+        }
 
         /** Where the tweezers' handle sits: its bottom right corner, or past it on a thing so flat that it would lie on the grip. */
         fun turnOn(p: Placed, dpPerMm: Float): app.gumpaper.core.MmPoint = p.visible.let {

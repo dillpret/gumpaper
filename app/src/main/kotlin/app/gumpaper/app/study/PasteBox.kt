@@ -151,10 +151,11 @@ class PasteBox(context: Context, private val fonts: AndroidFonts, private val ar
     /** The same words with other choices. */
     fun restyle(next: PasteStyle, on: ObjectLook?) {
         val set = next.family != style.family || next.sizeMm != style.sizeMm || next.source != style.source || next.widthMm != style.widthMm
-        style = next; paper = on; printed = null; sourceLine = null
+        style = next; paper = on; printed = null
         look()
-        if (set) { fitted = -1; text.setSpan(lines, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE); requestLayout() }
-        invalidate()
+        fitted = -1
+        if (set) text.setSpan(lines, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+        requestLayout(); invalidate()
     }
 
     private fun spanned(t: TypedText): SpannableStringBuilder {

@@ -221,9 +221,8 @@ class PastePreview(
     }
 
     /** As tall as the screen allows; while the keyboard is up, the room above it. */
-    private fun fitCard() {
+    private fun fitCard(keys: Int = Ui.keyboardPx(this)) {
         val dm = resources.displayMetrics
-        val keys = Ui.keyboardPx(this)
         val up = keys > dm.heightPixels / 5
         @Suppress("DEPRECATION") val bar = rootWindowInsets?.systemWindowInsetTop ?: 0
         val top = if (up) bar + gap else Ui.dp(context, 84f).toInt()
