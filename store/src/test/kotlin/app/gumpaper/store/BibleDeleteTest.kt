@@ -95,6 +95,7 @@ class BibleDeleteTest {
         annotate(s, keep, style); annotate(s, gone, style)
         // BAG-17: names written on the covers.
         s.setLabel(bag, keep.id, byteArrayOf(1)); s.setLabel(bag, gone.id, byteArrayOf(2))
+        app.gumpaper.core.bag.BagInk.ofBook(gone.id).drop(1).forEach { s.setLabel(bag, it, byteArrayOf(3)) }
         assertEquals(2L, count(s, "SELECT COUNT(*) FROM annotation"))
         assertEquals(4L, count(s, "SELECT COUNT(*) FROM mark"))
 

@@ -110,7 +110,7 @@ class LetterEditor(
     }
 
     /** Stacks the words, or runs them along the spine again: they turn a quarter about their middle. */
-    private fun turnStack() {
+    internal fun turnStack() {
         fun set() = box.typed().let { t -> if (t.isEmpty) 0.0 to box.sizeMm.toDouble() else art.set(t, box.setting).let { it.widthMm * spot.scale to it.heightMm * spot.scale } }
         val (x, y) = origin(); val (w, h) = set()
         val mx = x + w / 2 * cos(rad) - h / 2 * sin(rad); val my = y + w / 2 * sin(rad) + h / 2 * cos(rad)
@@ -191,7 +191,7 @@ class LetterEditor(
 
     private fun refresh() {
         val s = box.setting.style
-        samples.forEach { (st, v) -> v.on = st == s }
+        samples.forEach { (st, v) -> v.on = st.copy(sizeMm = s.sizeMm, align = s.align) == s }
         Ui.selected(bold, box.bold); Ui.selected(italic, box.italic)
         size.text = "%.0f pt".format(box.sizeMm / PT_MM)
         colour.argb = box.argb
