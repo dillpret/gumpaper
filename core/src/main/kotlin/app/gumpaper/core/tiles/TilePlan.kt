@@ -20,10 +20,14 @@ import kotlin.math.min
  *    prefetching must never evict what is on screen).
  *
  * During a fling, [plan] is also given the fling's whole path (screen to landing screen): a
- * very coarse stand-in ([FAR_STEPS] levels down, a handful of tiles) along all of it comes right
+ * very coarse stand-in ([FLOOR_LEVEL], a handful of tiles) along all of it comes right
  * after tier 0, and the coarse tiles of the path join tier 2, so a long fling over dense ink
  * (PERF-06: a 3 m canvas showed bare paper in a third of fling frames) lands on a blurry page.
  * Sharp tiles wait until the screen is within two screens of where the fling stops.
+ *
+ * Stand-ins at [FLOOR_LEVEL] are also drawn ahead of time, while nothing else is wanted, for the
+ * paper around the screen ([around]): a hard fling over photos or dense ink outran everything it
+ * asked for once it had begun, so it has to find its blurry page already there.
  *
  * Plain Kotlin so it is unit-tested on the JVM; every tiled surface (Bible pages, margin
  * sections, later notebooks) uses the same plan.
@@ -31,7 +35,10 @@ import kotlin.math.min
 object TilePlan {
     const val COARSE_STEPS = 2
     const val AHEAD_SCREENS = 2.0
-    const val FAR_STEPS = 4
+    /** One pixel per millimetre: a whole page or half a metre of canvas is one small tile. */
+    const val FLOOR_LEVEL = 0
+    /** Wants from this rank on are prefetching: stand-ins drawn ahead of time go before them. */
+    const val PREFETCH_RANK = 3.0
 
     class Want(val key: TileKey, val rank: Double)
 
@@ -62,7 +69,7 @@ object TilePlan {
             clip(MmRect(visible.minX, visible.minY - above * h, visible.maxX, visible.maxY + below * h), bounds)
         val coarse = coarseLevel(level)
         val swept = path?.let { clip(it, bounds) }?.takeIf { !it.isEmpty }
-        val far = max(TileGrid.MIN_LEVEL, level - FAR_STEPS).takeIf { swept != null && it < (coarse ?: level) }
+        val far = FLOOR_LEVEL.takeIf { swept != null && it < (coarse ?: level) }
         // While flinging every tier moves one step later, after the far stand-ins of the path.
         val f = if (far != null) 1 else 0
         if (coarse != null) add(0, TileGrid.covering(surface, visible, coarse))
@@ -81,6 +88,14 @@ object TilePlan {
             add(3, TileGrid.covering(surface, band(up, down), level))
         }
         return out.sortedBy { it.rank }
+    }
+
+    /** The [FLOOR_LEVEL] tiles of a long paper from [reachMm] above [visible] to as far below it, nearest first. */
+    fun around(surface: Id, visible: MmRect, bounds: MmRect, reachMm: Double): List<TileKey> {
+        val band = clip(MmRect(visible.minX, visible.minY - reachMm, visible.maxX, visible.maxY + reachMm), bounds)
+        if (band.isEmpty) return emptyList()
+        val cy = (visible.minY + visible.maxY) / 2
+        return TileGrid.covering(surface, band, FLOOR_LEVEL).sortedBy { kotlin.math.abs((it.rect.minY + it.rect.maxY) / 2 - cy) }
     }
 
     private fun clip(r: MmRect, b: MmRect) = MmRect(max(r.minX, b.minX), max(r.minY, b.minY), min(r.maxX, b.maxX), min(r.maxY, b.maxY))

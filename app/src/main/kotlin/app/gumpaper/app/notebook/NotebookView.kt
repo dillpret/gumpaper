@@ -20,6 +20,7 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.tiles.TileGrid
+import app.gumpaper.core.tiles.TilePlan
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileCache
 import app.gumpaper.ink.TileContent
@@ -30,6 +31,7 @@ import app.gumpaper.store.Store
 import app.gumpaper.text.layout.NotebookBinding
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -50,6 +52,7 @@ class NotebookView(
     private val reader: Store,
     private val doc: Document,
     val binding: NotebookBinding,
+    standIns: CacheBudget = budget,
 ) : View(context) {
     /** Every page shown, in order (the waiting blank page last), or the one canvas. */
     var pages: List<Surface> = emptyList()
@@ -175,7 +178,7 @@ class NotebookView(
         settling = Triple(now, pages.indexOfFirst { it.id == now.page }, tiles.epochNow)
         invalidate()
     }
-    val tiles = TileCache(budget, source, meshes) { postInvalidateOnAnimation() }
+    val tiles = TileCache(budget, source, meshes, standIns = standIns, extent = { if (paged) MmRect(0.0, 0.0, pageW, pageH) else null }) { postInvalidateOnAnimation() }
     val painter = app.gumpaper.app.surface.TilePainter(tiles, budget)
     val live = app.gumpaper.app.surface.LiveInk(this, meshes, painter)
     private val frame = app.gumpaper.app.surface.TilePainter.Frame()
@@ -418,6 +421,20 @@ class NotebookView(
         postInvalidateOnAnimation()
     }
 
+    private var aheadOf: Any? = null
+
+    /** Keeps the coarsest stand-ins of the pages (or stretch of canvas) round the screen ready for a fling. */
+    private fun standInsAhead(view: MmRect) {
+        val here = if (paged) pageIndexAt((view.minY + view.maxY) / 2) else 0
+        val s = TileGrid.mmSize(TilePlan.FLOOR_LEVEL)
+        val sig: Any = if (paged) here to pages else listOf(floor(view.minX / s), floor(view.maxX / s), floor(view.minY / s), floor(view.maxY / s))
+        if (sig == aheadOf) return
+        aheadOf = sig
+        tiles.ahead(if (!paged) TilePlan.around(pages[0].id, view, pageRect(0), AHEAD_MM)
+            else (0..AHEAD_PAGES).flatMap { d -> if (d == 0) listOf(here) else listOf(here + d, here - d) }.mapNotNull(pages::getOrNull)
+                .flatMap { TileGrid.covering(it.id, MmRect(0.0, 0.0, pageW - 0.01, pageH - 0.01), TilePlan.FLOOR_LEVEL) })
+    }
+
     /** While flinging, the area the screen sweeps until it stops (mm), so tiles are asked for ahead (PERF-06). */
     private fun flingPath(): MmRect? {
         if (scroller.isFinished) return null
@@ -513,6 +530,7 @@ class NotebookView(
         val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
         val view = MmRect(ox, oy, ox + width / k, oy + height / k)
         val path = flingPath()
+        standInsAhead(view)
         painter.beginFrame()
         clipPainter?.beginFrame()
         var missing = 0; var blank = 0
@@ -625,6 +643,9 @@ class NotebookView(
 
         /** Gap between paged sheets, and desk left either side of a page at the starting zoom. */
         const val GAP_MM = 8.0
+        /** How far round the screen stand-ins are kept ready, as far as their budget goes. */
+        const val AHEAD_PAGES = 60
+        const val AHEAD_MM = 4000.0
         const val SIDE_MM = 6.0
         private const val INF = 1e7
     }
