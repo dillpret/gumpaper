@@ -25,7 +25,7 @@ object TapeShape {
     private const val TOOTH_MM = 1.7
     private const val TOOTH_DEEP_MM = 1.0
     /** One tooth of the blade: how far along it, and how far out. */
-    private val TOOTH = listOf(0.0 to 0.08, 0.1 to 0.2, 0.4 to 0.8, 0.5 to 0.92, 0.6 to 0.8, 0.9 to 0.2)
+    private val TOOTH = listOf(0.0 to 0.0, 0.12 to 0.12, 0.38 to 0.88, 0.5 to 1.0, 0.62 to 0.88, 0.88 to 0.12)
 
     /** The strip's outline, or null when it is exactly its [size] rectangle. */
     fun outline(size: MmSize, end: TapeEnd): Outline? {
