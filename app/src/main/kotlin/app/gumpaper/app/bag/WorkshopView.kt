@@ -206,7 +206,7 @@ class WorkshopView(
         // tool picked in the quick-slot strip and nothing moves; off, the workshop arranges as before.
         decorateHint = android.widget.TextView(context).apply {
             typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
-            text = "Decorating: tap any tool to take it in hand, then draw on the bag, its tabs, name tapes and covers. Nothing moves until you tap Decorate again."
+            text = "Decorating: tap any tool to take it in hand, then draw on the bag, its tabs, name tapes and covers, or tap where lettering should go. Nothing moves until you tap Decorate again."
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
             val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
         }

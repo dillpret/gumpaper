@@ -102,6 +102,8 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
         val light = if (dark) 0x8CFFFFFF.toInt() else 0xD8FFFFFF.toInt(); val shade = if (dark) 0xB0000000.toInt() else if (up) 0xB0301E10.toInt() else 0x80301E10.toInt()
         p.shader = null
         if (behindArgb != null) { p.color = behindArgb or OPAQUE; c.drawPath(path, p) }
+        // On dark leather or cloth the raised face, rubbed by the press, is a shade lighter.
+        if (up && dark) { p.color = 0x20FFFFFF; c.drawPath(path, p) }
         // The slope outside the letters (raised) or the well inside them (pressed in).
         c.save()
         if (up) c.clipOutPath(path) else c.clipPath(path)
