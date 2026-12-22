@@ -79,6 +79,10 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         const val ROLL_CELL = 34f; const val ROLL_ROW = 33f
         const val RING_SCALE = 1.32f
         const val RING_COLS = 5; const val RING_ROWS = 4
+        /** The type case: shut, a small drawer; open, a tray with a compartment for each lettering style. */
+        const val CASE_W = 58f; const val CASE_H = 40f
+        const val CASE_CELL = 26f; const val CASE_ROW = 29f; const val CASE_RIM = 5f
+        const val CASE_COLS = 5; const val CASE_ROWS = 4
     }
 
     private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -169,6 +173,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         ContainerKind.POUCH -> 74f to 36f
         ContainerKind.STICKER_BOOK -> BOOK_W to BOOK_H
         ContainerKind.TAPE_RING -> RING_W to RING_H
+        ContainerKind.TYPE_CASE -> CASE_W to CASE_H
         // Pockets and loops look the same open or closed; a pocket widens with what it holds.
         ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
         // A loop is as wide as the tool it holds, plus a little to wrap round it (owner, 2026-12-20).
@@ -182,6 +187,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             ContainerKind.POUCH -> maxOf(closedSize(contents, h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
             ContainerKind.POCKET, ContainerKind.LOOP -> closedSize(contents, h)
             ContainerKind.STICKER_BOOK -> SPREAD_W to SPREAD_H
+            ContainerKind.TYPE_CASE -> { val cols = caseCols(n); (2 * CASE_RIM + cols * caseCell(cols)) to (2 * CASE_RIM + maxOf(1, (n + cols - 1) / cols) * CASE_ROW) }
             ContainerKind.TAPE_RING -> { val cols = ringCols(n); (14f + cols * rollCell(cols)) to (13f + maxOf(1, (n + cols - 1) / cols) * ROLL_ROW) }
         }
     }
@@ -190,6 +196,9 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     private fun ringCols(n: Int) = if (n <= 3) 3 else maxOf(minOf(n, RING_COLS), (n + RING_ROWS - 1) / RING_ROWS)
     private fun rollCell(cols: Int) = minOf(ROLL_CELL, (FACE_W.toFloat() - 2 * EDGE - 14f) / cols)
     private var ringHolds = 0
+    /** The same for the compartments of a type case. */
+    private fun caseCols(n: Int) = maxOf(CASE_COLS, (n + CASE_ROWS - 1) / CASE_ROWS)
+    private fun caseCell(cols: Int) = minOf(CASE_CELL, (FACE_W.toFloat() - 2 * EDGE - 2 * CASE_RIM) / cols)
 
     /**
      * A container's outline in face millimetres. Its place is where it sits closed; opening grows
@@ -260,6 +269,10 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             // The cord sags a little in the middle, and the rolls hang along it.
             val t = (col + 0.5f) / cols * 2 - 1
             return (b.left + 7f + cell * (col + 0.5f)) to (b.top + 5f + (i / cols) * ROLL_ROW + 2.6f * (1 - t * t))
+        }
+        if (h.container.kind == ContainerKind.TYPE_CASE) {
+            val cols = caseCols(ringHolds); val cell = caseCell(cols)
+            return (b.left + CASE_RIM + cell * (i % cols + 0.5f)) to (b.top + CASE_RIM + (i / cols) * CASE_ROW + (CASE_ROW - ToolArt.size(ToolType.LETTERING).lengthMm) / 2)
         }
         if (h.container.kind == ContainerKind.LOOP) return b.centerX() to b.top
         if (h.container.kind == ContainerKind.POCKET) return (b.left + 8f + POUCH_PITCH * i + POUCH_PITCH / 2) to (b.top + 1f)
@@ -334,6 +347,58 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         }
         // The strap comes up out of the top roll.
         if (shown.isNotEmpty()) { r.set(cx - 4f, b.top + 9.5f, cx + 4f, y + 1.5f); if (r.bottom > r.top) { canvas.drawRoundRect(r, 2f, 2f, bagPaint); r.inset(1.2f, 1.2f); canvas.drawRoundRect(r, 1.4f, 1.4f, stitch) } }
+    }
+
+    /**
+     * A printer's type case (BAG-16, LETTER-02): shut, a wooden drawer whose brass label shows its
+     * first style; open, a tray of compartments, each with a proof of one style.
+     */
+    private fun drawTypeCase(canvas: Canvas, h: BagContents.Holder, b: RectF, open: Boolean, inside: List<BagContents.Item>, skip: Id?) {
+        ringHolds = inside.size
+        val wood = h.container.argb; val lit = ToolArt.mix(wood, 0xFFFFFFFF.toInt(), 0.22f)
+        canvas.drawRoundRect(b, 2.4f, 2.4f, bagPaint)
+        // Grain, along the length of the wood.
+        canvas.save(); leafPath.reset(); leafPath.addRoundRect(b, 2.4f, 2.4f, android.graphics.Path.Direction.CW); canvas.clipPath(leafPath)
+        for (i in 0 until (b.height() / 2.3f).toInt()) {
+            val y = b.top + 1.2f + i * 2.3f; cord.color = ((if (i % 3 == 0) 0xFFFFFF else 0x2A1608) or 0x1C000000); cord.strokeWidth = 0.35f + (i * 7 % 5) * 0.12f
+            leafPath.reset(); leafPath.moveTo(b.left, y); leafPath.cubicTo(b.left + b.width() * 0.3f, y + (i % 4 - 1.5f) * 0.9f, b.left + b.width() * 0.7f, y - (i % 3 - 1f), b.right, y + 0.4f); canvas.drawPath(leafPath, cord)
+        }
+        canvas.restore()
+        cord.color = (lit and 0xFFFFFF) or 0x99000000.toInt(); cord.strokeWidth = 0.4f; canvas.drawLine(b.left + 2.4f, b.top + 0.4f, b.right - 2.4f, b.top + 0.4f, cord)
+        if (!open) {
+            // The drawer's front, a hair's gap round it, with a label holder over a cup pull.
+            cord.color = darker.color; cord.strokeWidth = 0.6f; r.set(b.left + 2.6f, b.top + 2.6f, b.right - 2.6f, b.bottom - 2.6f); canvas.drawRoundRect(r, 1.4f, 1.4f, cord)
+            val cx = b.centerX()
+            page.color = 0xFFB98F3C.toInt(); r.set(cx - 14f, b.top + 5.5f, cx + 14f, b.top + 24f); canvas.drawRoundRect(r, 1.4f, 1.4f, page)
+            val first = inside.firstOrNull()?.stationery?.style?.let(styleOf) as? app.gumpaper.core.model.LetterStyle
+            page.color = first?.let(app.gumpaper.app.letters.StyleSample::paperFor) ?: 0xFFF6F0E2.toInt(); r.inset(1.5f, 1.5f); canvas.drawRoundRect(r, 0.6f, 0.6f, page)
+            if (first != null) { canvas.save(); canvas.clipRect(r); canvas.translate(cx, r.top - 3.6f); ToolArt.draw(canvas, ToolType.LETTERING, first); canvas.restore() }
+            leafPath.reset(); leafPath.moveTo(cx - 8f, b.top + 27.5f); leafPath.lineTo(cx + 8f, b.top + 27.5f); leafPath.quadTo(cx + 7.4f, b.top + 34f, cx, b.top + 34f); leafPath.quadTo(cx - 7.4f, b.top + 34f, cx - 8f, b.top + 27.5f); leafPath.close()
+            canvas.save(); canvas.translate(0.5f, 0.9f); canvas.drawPath(leafPath, shadow); canvas.restore()
+            page.color = 0xFFC9A24B.toInt(); canvas.drawPath(leafPath, page)
+            cord.color = 0xFFF1D68A.toInt(); cord.strokeWidth = 0.5f; canvas.drawLine(cx - 7f, b.top + 28.2f, cx + 7f, b.top + 28.2f, cord)
+            return
+        }
+        r.set(b.left + CASE_RIM - 1.6f, b.top + CASE_RIM - 1.6f, b.right - CASE_RIM + 1.6f, b.bottom - CASE_RIM + 1.6f); canvas.drawRect(r, darker)
+        val cols = caseCols(inside.size); val cell = caseCell(cols); val rows = maxOf(1, (inside.size + cols - 1) / cols)
+        for (row in 0 until rows) for (col in 0 until cols) {
+            // Each compartment is a shallow well, darkest under its upper left walls.
+            val x = b.left + CASE_RIM + col * cell; val y = b.top + CASE_RIM + row * CASE_ROW
+            r.set(x + 0.5f, y + 0.5f, x + cell - 0.5f, y + CASE_ROW - 0.5f); page.color = ToolArt.mix(wood, 0xFF000000.toInt(), 0.42f); canvas.drawRect(r, page)
+            page.color = ToolArt.mix(wood, 0xFF000000.toInt(), 0.3f); r.set(x + 1.5f, y + 2f, x + cell - 0.5f, y + CASE_ROW - 0.5f); canvas.drawRect(r, page)
+            page.color = lit; r.set(x + 0.5f, y + CASE_ROW - 0.9f, x + cell - 0.1f, y + CASE_ROW - 0.4f); canvas.drawRect(r, page)
+        }
+        val s = minOf(1f, (cell - 2f) / ToolArt.size(ToolType.LETTERING).widthMm)
+        inside.forEachIndexed { i, it ->
+            if (it.stationery.id == skip) return@forEachIndexed
+            val (x, y) = slot(h, b, i)
+            faded(canvas, it.stationery.id) {
+                canvas.save(); canvas.translate(x, y); canvas.scale(s, s)
+                val st = it.stationery.style?.let(styleOf)
+                ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.4f, 0.7f); ToolArt.draw(canvas, it.stationery.tool, st)
+                canvas.restore()
+            }
+        }
     }
 
     private val cord = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
@@ -416,6 +481,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         when (c.kind) {
             ContainerKind.STICKER_BOOK -> drawStickerBook(canvas, contents, h, b, open, inside, skip)
             ContainerKind.TAPE_RING -> drawTapeRing(canvas, contents, h, b, open, inside, skip)
+            ContainerKind.TYPE_CASE -> drawTypeCase(canvas, h, b, open, inside, skip)
             ContainerKind.PEN_ROLL -> if (!open) {
                 // Rolled up and tied: a fat leather bundle with the pens' ends peeking out of the top.
                 inside.take(4).forEachIndexed { i, it ->
@@ -584,6 +650,12 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 ringHolds = inside.size
                 val s = ToolArt.size(ToolType.TAPE)
                 for (i in inside.indices) { val (x, y) = slot(h, b, i); if (mx in x - s.widthMm / 2 - 1.5f..x + s.widthMm / 2 + 1.5f && my in y - 1f..y + s.lengthMm + 2f) return inside[i] }
+                continue
+            }
+            if (h.container.kind == ContainerKind.TYPE_CASE) {
+                val cols = caseCols(inside.size); val cell = caseCell(cols)
+                val col = ((mx - b.left - CASE_RIM) / cell).toInt(); val row = ((my - b.top - CASE_RIM) / CASE_ROW).toInt()
+                if (mx > b.left + CASE_RIM && my > b.top + CASE_RIM && col < cols) inside.getOrNull(row * cols + col)?.let { return it }
                 continue
             }
             val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH

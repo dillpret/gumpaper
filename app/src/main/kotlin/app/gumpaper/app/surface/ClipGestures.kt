@@ -55,12 +55,19 @@ class ClipGestures(val host: Host) {
 
     /** A clipping held and let go without dragging, at view ([x], [y]): its menu. */
     var onHeld: ((Placed, Float, Float) -> Unit)? = null
+    /** Tapped with the tweezers rather than held: true when that opened it (lettering is typed in, LETTER-03). */
+    var onPenTap: ((Placed) -> Boolean)? = null
     /** A carried clipping started to move: its menu goes. */
     var onDragStart: (() -> Unit)? = null
     /** A carried or resized clipping was let go at [to] (same id, in its old parent's millimetres). */
     var onDropped: ((from: Placed, to: Placed) -> Unit)? = null
     /** Whether [c] has handwriting or is pasted text (then the grip scales instead of rewrapping, CLIP-07, PASTE-02). */
     var hasInk: (Placed) -> Boolean = { false }
+
+    /** Sets lettering to a new wrap width, for its side handles (LETTER-03): the same piece, rewrapped. */
+    var rewrap: ((PlacedObject, widthMm: Double) -> PlacedObject)? = null
+    /** The left handle is the one being dragged, so the right edge stays put. */
+    private var byLeft = false
 
     /** LIFT: a loose clipping held, ready to drag; PRESS: one held down by tape, waiting to be let go; RESIZE: its grip; TURN: the tweezers' corner handle. */
     private enum class Mode { NONE, LIFT, PRESS, RESIZE, TURN }
@@ -90,8 +97,10 @@ class ClipGestures(val host: Host) {
     /** A finger landed at ([x], [y]): on the selected clipping's grip it starts resizing (true). */
     fun gripDown(x: Float, y: Float): Boolean {
         val c = host.selected?.let(host::clipById) ?: return false
-        val (gx, gy) = gripAt() ?: return false
-        if (hypot(x - gx, y - gy) >= density * GRIP_REACH_DP) return false
+        val near = gripsOn(c).map { host.toView(c, it.x, it.y) }.map { (gx, gy) -> hypot(x - gx, y - gy) }
+        val at = near.indices.minByOrNull { near[it] } ?: return false
+        if (near[at] >= density * GRIP_REACH_DP) return false
+        byLeft = at == 1
         from = c; now = c; dragStarted = false; mode = Mode.RESIZE
         downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
         onDragStart?.invoke()
@@ -223,7 +232,14 @@ class ClipGestures(val host: Host) {
                     val (px, py) = host.toParent(f, cx, cy)
                     val local = f.placement.toLocal(px, py)
                     // More tape comes off the roll, or some is cut away; it never stretches.
-                    next = if (f is PlacedObject && f.surface.kind == SurfaceKind.TAPE) TapeShape.lengthened(f, local.x)
+                    next = if (f is PlacedObject && f.surface.kind == SurfaceKind.LETTERING) {
+                        // Whole millimetres, so its words are only set again when it can matter.
+                        val w = Math.round((if (byLeft) f.widthMm - local.x else local.x)).toDouble().coerceIn(MIN_LETTER_MM, MAX_WIDTH_MM)
+                        if (w == Math.round(c.widthMm).toDouble()) c else (rewrap?.invoke(f, w) ?: f).let { n ->
+                            if (!byLeft) n else f.placement.toView(f.widthMm - n.widthMm, 0.0).let { p -> n.placedAt(xMm = p.x, yMm = p.y) }
+                        }
+                    }
+                    else if (f is PlacedObject && f.surface.kind == SurfaceKind.TAPE) TapeShape.lengthened(f, local.x)
                     else if (f is ScriptureClip && !hasInk(f))
                         f.sized(MmSize((Math.round((local.x - (f.visible.maxX - f.widthMm)) / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm))
                     else {
@@ -260,6 +276,7 @@ class ClipGestures(val host: Host) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val f = from!!
                 val wasHold = mode == Mode.LIFT || mode == Mode.PRESS
+                val tapped = byPen && e.eventTime - e.downTime < TAP_MS
                 now = null; from = null
                 mode = Mode.NONE
                 // Laid down first, then no longer drawn held: both land in the same frame, so it
@@ -270,7 +287,7 @@ class ClipGestures(val host: Host) {
                 if (byPen && dragStarted && host.clipById(f.id)?.let(host::fixed) != true) host.selected = f.id
                 byPen = false
                 host.view.invalidate()
-                if (wasHold && !dragStarted && e.actionMasked == MotionEvent.ACTION_UP) letGo(f)
+                if (wasHold && !dragStarted && e.actionMasked == MotionEvent.ACTION_UP && !(tapped && onPenTap?.invoke(f) == true)) letGo(f)
             }
         }
         return true
@@ -310,9 +327,12 @@ class ClipGestures(val host: Host) {
         const val CYCLE_MS = 4_000L
         const val CYCLE_REACH_DP = 24f
         const val GRIP_REACH_DP = 26f
+        /** The tweezers held longer than this open the menu, as a finger does. */
+        const val TAP_MS = 400L
         const val MIN_SCALE = 0.4f
         const val MAX_SCALE = 3f
         const val MIN_WIDTH_MM = 30.0
+        const val MIN_LETTER_MM = 8.0
         /** The longest side of a picture or sticker scaled as small as it goes. */
         const val MIN_SIDE_MM = 6.0
         const val MAX_WIDTH_MM = 400.0
@@ -327,6 +347,10 @@ class ClipGestures(val host: Host) {
 
         /** Where [p]'s grip sits on its parent: its right edge, half way down. */
         fun gripOn(p: Placed): app.gumpaper.core.MmPoint = p.visible.let { p.placement.toView(it.maxX, (it.minY + it.maxY) / 2) }
+
+        /** Every grip of [p]: lettering has one on each side, the right one first (LETTER-03). */
+        fun gripsOn(p: Placed): List<app.gumpaper.core.MmPoint> = if (p.surface.kind != SurfaceKind.LETTERING) listOf(gripOn(p))
+            else listOf(gripOn(p), p.visible.let { p.placement.toView(it.minX, (it.minY + it.maxY) / 2) })
 
         /** Where the tweezers' handle sits: its bottom right corner, clear of the grip. */
         fun turnOn(p: Placed): app.gumpaper.core.MmPoint = p.visible.let { p.placement.toView(it.maxX, it.maxY) }

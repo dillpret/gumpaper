@@ -7,7 +7,7 @@ package app.gumpaper.text.layout
  * Book serifs, a friendly face and two hyper-legible, dyslexia-friendly ones (CREATE-08).
  */
 object BundledFonts {
-    enum class Category { BOOK_SERIF, FRIENDLY, HYPER_LEGIBLE }
+    enum class Category { BOOK_SERIF, FRIENDLY, HYPER_LEGIBLE, TYPEWRITER }
 
     class Face(
         val id: String,
@@ -18,10 +18,18 @@ object BundledFonts {
         val regularSha256: String,
         val italicSha256: String,
         val licenceFile: String,
+        /** Bold files of a family that is not one variable font, else null. */
+        val boldFile: String? = null,
+        val boldItalicFile: String? = null,
+        val boldSha256: String = "",
+        val boldItalicSha256: String = "",
     ) {
         /** Recorded in a frozen layout as this face's identity. */
-        val identity get() = "$regularSha256,$italicSha256"
-        fun file(italic: Boolean) = if (italic) italicFile else regularFile
+        val identity get() = "$regularSha256,$italicSha256" + if (boldFile != null) ",$boldSha256,$boldItalicSha256" else ""
+        /** Whether weights are cut from one variable file. */
+        val variable: Boolean get() = boldFile == null
+        fun file(italic: Boolean, weight: Int = 400): String =
+            if (!variable && weight >= 600) (if (italic) boldItalicFile!! else boldFile!!) else if (italic) italicFile else regularFile
     }
 
     val all = listOf(
@@ -53,7 +61,20 @@ object BundledFonts {
         ),
     )
 
-    fun face(id: String): Face = all.firstOrNull { it.id == id } ?: error("no bundled font $id")
+    /**
+     * Faces for typed text on top of the binding ones (LETTER-02): a typewriter. Bibles are not
+     * offered it, since a whole book in it is hard to read.
+     */
+    val lettering = all + Face(
+        "courier-prime", "Courier Prime", Category.TYPEWRITER, "courier-prime.ttf", "courier-prime-italic.ttf",
+        "72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af",
+        "f1b9a5829789f7e56432a9f3bc7665ef4531dbba1c112639e48bef39621a006b", "courier-prime-OFL.txt",
+        "courier-prime-bold.ttf", "courier-prime-bold-italic.ttf",
+        "ff1f38786c849d1c41fa8e447960abdb2bd75fdfb0cfcdeb524fad65a5af3638",
+        "3355273f3ea6d6362658f9564f4e83d59e156cf1a182e3c1592b5c5943627dcc",
+    )
+
+    fun face(id: String): Face = lettering.firstOrNull { it.id == id } ?: error("no bundled font $id")
 
     /** Identities of the faces a binding uses, for [FrozenLayout.fonts]. */
     fun identities(vararg ids: String): Map<String, String> = ids.distinct().associateWith { face(it).identity }

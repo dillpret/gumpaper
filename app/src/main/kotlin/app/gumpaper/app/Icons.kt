@@ -51,6 +51,9 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         FRAME,
         // Paste text as a clipping (PASTE-01): a clipboard with printed lines.
         PASTE,
+        // Lettering (Section 9.4): a capital with its serifs; lines of type to the left, middle and
+        // right; words down a spine one above the other, or running along it; a book on its spine.
+        LETTERS, ALIGN_LEFT, ALIGN_CENTRE, ALIGN_RIGHT, STACKED, ALONG, SPINE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -361,6 +364,35 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 r.set(3f, 3f, 21f, 21f); for (i in 0 until 6) { solid.color = cols[i]; canvas.drawArc(r, i * 60f, 60f, true, solid) }
                 solid.color = 0xFFFFFDF6.toInt(); canvas.drawCircle(12f, 12f, 4.8f, solid)
                 stroke.strokeWidth = 1.8f; canvas.drawLine(9.5f, 12f, 14.5f, 12f, stroke); canvas.drawLine(12f, 9.5f, 12f, 14.5f, stroke)
+            }
+            Icon.LETTERS -> {
+                stroke.strokeWidth = 2f
+                path.moveTo(5f, 19.5f); path.lineTo(12f, 4f); path.lineTo(19f, 19.5f); canvas.drawPath(path, stroke)
+                stroke.strokeWidth = 1.7f
+                canvas.drawLine(8.2f, 14.5f, 15.8f, 14.5f, stroke); canvas.drawLine(3f, 19.8f, 7.6f, 19.8f, stroke); canvas.drawLine(16.4f, 19.8f, 21f, 19.8f, stroke)
+            }
+            Icon.ALIGN_LEFT, Icon.ALIGN_CENTRE, Icon.ALIGN_RIGHT -> {
+                stroke.strokeWidth = 2f
+                floatArrayOf(16f, 10f, 14f, 8f).forEachIndexed { i, w ->
+                    val x = when (icon) { Icon.ALIGN_LEFT -> 4f; Icon.ALIGN_RIGHT -> 20f - w; else -> 12f - w / 2 }
+                    canvas.drawLine(x, 5.5f + i * 4.4f, x + w, 5.5f + i * 4.4f, stroke)
+                }
+            }
+            Icon.STACKED, Icon.ALONG -> {
+                // A spine with its words one above the other, or running down it.
+                stroke.strokeWidth = 1.7f
+                r.set(6f, 2.5f, 18f, 21.5f); canvas.drawRoundRect(r, 2f, 2f, stroke)
+                stroke.strokeWidth = 2f
+                if (icon == Icon.STACKED) { canvas.drawLine(9.5f, 7.5f, 14.5f, 7.5f, stroke); canvas.drawLine(9f, 12f, 15f, 12f, stroke); canvas.drawLine(10f, 16.5f, 14f, 16.5f, stroke) }
+                else { canvas.drawLine(10.2f, 6f, 10.2f, 18f, stroke); canvas.drawLine(14f, 6f, 14f, 14f, stroke) }
+            }
+            Icon.SPINE -> {
+                // Books on a shelf, seen from their spines.
+                stroke.strokeWidth = 1.7f
+                r.set(3.5f, 4f, 9f, 20f); canvas.drawRoundRect(r, 1.4f, 1.4f, stroke)
+                r.set(9f, 6.5f, 14f, 20f); canvas.drawRoundRect(r, 1.4f, 1.4f, stroke)
+                canvas.save(); canvas.rotate(-12f, 17f, 20f); r.set(15.4f, 5f, 20f, 20f); canvas.drawRoundRect(r, 1.4f, 1.4f, stroke); canvas.restore()
+                canvas.drawLine(5.3f, 8f, 7.2f, 8f, stroke)
             }
             Icon.THEME_DARK -> {
                 path.addCircle(12f, 12f, 8f, Path.Direction.CW)

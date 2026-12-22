@@ -15,7 +15,12 @@ enum class ColorRole(val code: String) {
 data class FontRef(val family: String, val weight: Int = 400, val italic: Boolean = false)
 
 /** How one placed word is drawn. Sizes are millimetres of em height. */
-data class TextStyle(val font: FontRef, val sizeMm: Float, val role: ColorRole, val smallCaps: Boolean = false, val superscript: Boolean = false)
+data class TextStyle(val font: FontRef, val sizeMm: Float, val role: ColorRole, val smallCaps: Boolean = false, val superscript: Boolean = false,
+    /** A colour of its own instead of its [role]'s (lettering), or null. */
+    val argb: Int? = null,
+    /** Extra room after each letter, as a share of the size (lettering). */
+    val spacing: Float = 0f,
+)
 
 /**
  * Measures text in millimetres. The Android implementation uses the bundled font files with
@@ -59,7 +64,8 @@ object SmallCaps {
 internal class StyledMeasurer(private val m: TextMeasurer) {
     private val cache = HashMap<Pair<String, TextStyle>, Double>()
     fun width(text: String, style: TextStyle): Double = cache.getOrPut(text to style) {
-        if (style.smallCaps) SmallCaps.advance(m, text, style.font, style.sizeMm) else m.advance(text, style.font, style.sizeMm)
+        val w = if (style.smallCaps) SmallCaps.advance(m, text, style.font, style.sizeMm) else m.advance(text, style.font, style.sizeMm)
+        if (style.spacing == 0f) w else w + text.codePointCount(0, text.length) * style.spacing.toDouble() * style.sizeMm
     }
     fun capHeight(style: TextStyle) = m.capHeight(style.font, style.sizeMm)
 }

@@ -55,6 +55,9 @@ class ScratchSheet(
     class Piece(val art: app.gumpaper.app.pictures.ObjectArt, val bag: Id, val kind: app.gumpaper.core.model.SurfaceKind, val sheet: () -> app.gumpaper.core.model.Sheet)
     var piece: Piece? = null
         set(v) { field = v; invalidate() }
+    /** Lettering on the sheet, drawn over the ink in the sheet's millimetres: given its pixels per millimetre, its width and how tall a strip is. */
+    var letters: ((Canvas, Double, Double, Double) -> Unit)? = null
+        set(v) { field = v; invalidate() }
     private var pieceX = Double.NaN; private var pieceY = Double.NaN
     private val pieceInk = ArrayList<Pair<InkPortion, BrushStyle>>()
     /** Strokes in the order they were drawn: true for one on the piece. */
@@ -149,6 +152,14 @@ class ScratchSheet(
     private val tint = app.gumpaper.ink.TintBlend(0xFFFBF7EC.toInt())
 
     override fun onDraw(canvas: Canvas) {
+        drawSheet(canvas)
+        val l = letters ?: return
+        canvas.save(); canvas.translate(ox, oy); canvas.scale(k, k); canvas.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
+        l(canvas, k.toDouble(), widthMm, stripH)
+        canvas.restore()
+    }
+
+    private fun drawSheet(canvas: Canvas) {
         if (width == 0 || height == 0) return
         val key = listOf(ox, oy, zoom, width, height, version)
         var b = base

@@ -334,6 +334,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         current = tools.indexOfFirst { it.second == keep }.coerceAtLeast(0)
         // The roll in hand follows its workbench, or is put down when it left the bag.
         tapeRoll?.let { if (rollOf(it) != null) useTape(it) else choose(input.tool) }
+        letterStyle?.let { if (letterStyleOf(it) != null) useLetters(it) else choose(input.tool) }
         satchel.requestLayout(); satchel.invalidate()
     }
 
@@ -342,6 +343,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
         if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); closeBag(); return }
         if (item.stationery.tool == ToolType.TAPE) { pickTape(item.stationery.id); closeBag(); return }
+        if (item.stationery.tool == ToolType.LETTERING) { pickLetters(item.stationery.id); closeBag(); return }
         if (item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) { pickSheet(item); closeBag(); return }
         // BAG-11: picking the eraser again while it is in hand offers its sizes.
         if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && openBagView == null) { offerEraserSizes(); return }
@@ -387,7 +389,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             return
         }
         if (stencil == item.stationery.id && openBagView == null) { offerHeadingLevels(); return }
-        useTweezers(null); useTape(null)
+        useTweezers(null); useTape(null); useLetters(null)
         stencil = item.stationery.id
         n.input.stencilLevel = headingLevel; n.input.erasing = false
         satchel.chosen = item.stationery.id
@@ -402,7 +404,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun pickTweezers(id: Id) {
         if (tweezers == id && openBagView == null) { choose(input.tool); return }
-        dropStencil(); useTape(null); useTweezers(id)
+        dropStencil(); useTape(null); useLetters(null); useTweezers(id)
         satchel.chosen = id
     }
 
@@ -440,6 +442,29 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             t.onLaid = { liveDepth.clear(); refreshUndo() }
             t.onTooShort = { say("Pull the pen across the paper to lay tape.") }
         }
+    }
+
+    /** The lettering style in hand, if any: the pen or a finger taps the paper to type there (LETTER-02). */
+    var letterStyle: Id? = null
+        private set
+
+    /** Picks a lettering style from the type case; picking it again, or any other tool, puts it back. */
+    fun pickLetters(id: Id) {
+        if (letterStyle == id && openBagView == null) { choose(input.tool); return }
+        if (letterStyleOf(id) == null) return
+        choose(StudyInput.Tool.PEN); cancelPending()
+        useLetters(id)
+        satchel.chosen = id
+    }
+
+    private fun letterStyleOf(id: Id) = bagTools.contents.item(id)?.stationery?.style?.let { graph.reader.look(it) } as? app.gumpaper.core.model.LetterStyle
+
+    private fun useLetters(id: Id?) {
+        letterStyle = id
+        val st = id?.let(::letterStyleOf)
+        for (l in listOfNotNull(input.letters, notebook?.input?.letters)) { l.style = st; l.onBegin = ::beginLetters }
+        input.fingerLetters = if (st == null) null else { x, y, inMargin -> fingerLetters(x, y, inMargin) }
+        notebook?.input?.fingerLetters = if (st == null) null else { x, y -> fingerLetters(x, y, false) }
     }
 
     private fun dropStencil() { stencil = null; notebook?.input?.stencilLevel = null }
@@ -1332,7 +1357,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun pressNewNote() = notes.newNotePressed()
 
     private fun choose(t: StudyInput.Tool) {
-        dropStencil(); useTweezers(null); useTape(null)
+        dropStencil(); useTweezers(null); useTape(null); useLetters(null)
         input.tool = t
         notebook?.input?.erasing = t == StudyInput.Tool.ERASER
         satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
@@ -1478,6 +1503,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         fun placing(c: app.gumpaper.core.model.Placed) = place.layer.pending?.id == c.id
         g.onHeld = { c, vx, vy -> if (placing(c)) Unit else if (c is app.gumpaper.core.model.ScriptureClip) showClipMenu(place, c, vx, vy) else showObjectMenu(place, c, vx, vy) }
         g.onDragStart = { clipMenu?.dismiss() }
+        g.onPenTap = { c -> (c as? app.gumpaper.core.model.PlacedObject)?.takeIf { it.letters != null && !placing(it) }?.let { typeIn(place, it) } == true }
+        // Its words are set again as the handle moves; they are stored once it is let go.
+        g.rewrap = { o, w -> o.letters?.let(graph.letters::of)?.lettering?.let { l -> lettered(o, graph.letters.set(l.text, l.setting.copy(wrapMm = w))) } ?: o }
         g.onDropped = { from, to -> if (placing(from)) place.host.held = to else { place.host.selected = null; dropClip(place, from, to) } }
     }
 
@@ -1621,6 +1649,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      */
     private fun dropClip(place: ClipPlace, from: app.gumpaper.core.model.Placed, to0: app.gumpaper.core.model.Placed) {
         var to = to0
+        if (to is app.gumpaper.core.model.PlacedObject && to.letters != (from as? app.gumpaper.core.model.PlacedObject)?.letters) storeLetters(place, to)
         if (to is app.gumpaper.core.model.ScriptureClip && to.widthMm != from.widthMm) {
             val l = clipArt.typeset(to.sourceBook, to.bookCode, to.fromChapter, to.fromVerse, to.toChapter, to.toVerse, to.widthMm) ?: return
             to = to.sized(app.gumpaper.core.MmSize(to.widthMm, l.heightMm))
@@ -1762,9 +1791,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         clipMenu?.dismiss()
         val o = p as? app.gumpaper.core.model.PlacedObject ?: return
         val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
+        if (o.letters != null) items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit the words") { typeIn(place, o) }
         if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO || o.surface.kind == app.gumpaper.core.model.SurfaceKind.SCRAP) items += shapeAndFrame(place, o)
         if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO) items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.STICKER, "Make a sticker of it") { stickerOf(o) }
-        peelOff(place, o)?.let { items.add(0, it) }
+        peelOff(place, o)?.let { items.add(if (o.letters != null) 1 else 0, it) }
         sendToBack(place, o)?.let { items += it }
         val tape = o.surface.kind == app.gumpaper.core.model.SurfaceKind.TAPE
         items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, if (tape) "Peel it off" else "Take it off", danger = true) { takeOff(place, o) }
@@ -1775,11 +1805,135 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             app.gumpaper.core.model.SurfaceKind.STICKER -> "Sticker"
             app.gumpaper.core.model.SurfaceKind.STICKY_NOTE -> "Sticky note"
             app.gumpaper.core.model.SurfaceKind.TAPE -> "Tape"
+            app.gumpaper.core.model.SurfaceKind.LETTERING -> "Lettering"
             else -> "Paper scrap"
         } + if (fixed) ", held down" else ""
         clipMenu = app.gumpaper.app.surface.HoldMenu.show(this, onScreen(place, o), name, items, passThrough = true, top = place.chromeTop(),
             sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.LEFT, app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.ABOVE, app.gumpaper.app.surface.HoldMenu.Side.RIGHT))
     }
+
+    // ---- Lettering (Section 9.4) ----
+
+    /** The lettering being typed, or null. */
+    internal var letterEditor: app.gumpaper.app.letters.LetterEditor? = null
+        private set
+
+    /** A finger tapped the paper with a lettering style in hand. False when it only lets go of what was selected. */
+    private fun fingerLetters(x: Float, y: Float, inMargin: Boolean): Boolean {
+        val st = letterStyle?.let(::letterStyleOf) ?: return false
+        if (clipMenu?.isShowing == true || listOfNotNull(notebook?.view?.layer, page.layer, margin.layer).any { it.selected != null }) return false
+        fun begin(layer: app.gumpaper.app.surface.LyingLayer, paper: Id, area: app.gumpaper.core.MmRect, px: Double, py: Double, before: List<app.gumpaper.core.edit.Op>): Boolean {
+            if (px < area.minX || px > area.maxX || py < area.minY || py > area.maxY) return false
+            beginLetters(app.gumpaper.app.surface.LetterPen.Begin(layer, paper, area, px, py, null, before, app.gumpaper.app.surface.LetterPen.lettering(layer, paper, px, py)), st)
+            return true
+        }
+        val n = notebook
+        if (n != null) {
+            val (i, px, py) = n.view.pageAt(x, y) ?: return false
+            val id = n.view.pages.getOrNull(i)?.id ?: return false
+            return begin(n.view.layer, id, app.gumpaper.core.MmRect(if (n.binding.widthMm == null) -1e9 else 0.0, if (n.binding.heightMm == null) -1e9 else 0.0, n.binding.widthMm ?: 1e9, n.binding.heightMm ?: 1e9), px, py, n.input.materialize(id))
+        }
+        if (inMargin) {
+            val s = margin.writableAt(x, y) ?: return false; val (px, py) = margin.toSection(s, x, y)
+            return begin(margin.layer, s.note.section, app.gumpaper.core.MmRect(0.0, 0.0, margin.widthFrom(s, 0.0), 1e9), px, py, emptyList())
+        }
+        val l = page.layout ?: return false; val (px, py) = page.toSurface(x, y)
+        return begin(page.layer, page.surface ?: return false, app.gumpaper.core.MmRect(0.0, 0.0, l.widthMm, l.heightMm), px, py, emptyList())
+    }
+
+    private fun placeOf(layer: app.gumpaper.app.surface.LyingLayer): ClipPlace = when {
+        layer === page.layer -> pagePlace(); layer === margin.layer -> marginPlace(); else -> notebookPlace(notebook!!)
+    }
+
+    private fun beginLetters(b: app.gumpaper.app.surface.LetterPen.Begin) { letterStyle?.let(::letterStyleOf)?.let { beginLetters(b, it) } }
+
+    /** Opens the typing box where the pen or finger began (LETTER-01), or in the lettering it tapped. */
+    private fun beginLetters(b: app.gumpaper.app.surface.LetterPen.Begin, style: app.gumpaper.core.model.LetterStyle) {
+        val place = placeOf(b.layer)
+        if (b.on != null) { typeIn(place, b.on); return }
+        // The words run to the edge of their paper before they wrap; on endless paper, to the edge of the screen.
+        val seen = place.host.view.width / place.host.pxPerMm.toDouble()
+        val left = b.xMm - b.area.minX - EDGE_MM; val right = b.area.maxX - b.xMm - EDGE_MM
+        val room = when (style.align) {
+            app.gumpaper.core.model.LetterAlign.LEFT -> right; app.gumpaper.core.model.LetterAlign.CENTRE -> 2 * minOf(left, right); app.gumpaper.core.model.LetterAlign.RIGHT -> left
+        }.coerceIn(MIN_LETTER_ROOM_MM, maxOf(MIN_LETTER_ROOM_MM, minOf(seen * 0.8, app.gumpaper.text.letter.LetterSetting.MAX_WRAP_MM)))
+        // The line stands with the pen's point half way up its letters.
+        val y = maxOf(b.yMm - app.gumpaper.text.letter.LetterTypesetter.baselineOf(style.sizeMm) + style.sizeMm * 0.33, b.area.minY)
+        val setting = app.gumpaper.text.letter.LetterSetting(style, b.wrapMm)
+        // A box pulled out keeps its place; words begun with a tap grow from where they line up.
+        val spot = app.gumpaper.app.letters.LetterEditor.Spot(b.xMm, y, roomMm = room, fresh = b.wrapMm == null)
+        openLetters(place, b.paper, app.gumpaper.text.paste.TypedText.EMPTY, setting, spot) { typed ->
+            if (typed == null) return@openLetters
+            val now = System.currentTimeMillis()
+            val surface = app.gumpaper.core.model.Surface(Id.new(now), place.workspace, app.gumpaper.core.model.SurfaceKind.LETTERING, parent = b.paper,
+                orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now), size = app.gumpaper.core.MmSize(typed.lettering.widthMm, typed.lettering.heightMm), createdAt = now, modifiedAt = now)
+            val o = lettered(app.gumpaper.core.model.PlacedObject(surface, app.gumpaper.core.model.ObjectLook(), typed.xMm, typed.yMm), typed.lettering)
+            storeLetters(place, o)
+            place.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), place.workspace, b.before + app.gumpaper.core.edit.Op.AddObject(o)))
+            b.layer.land(o)
+            refreshUndo()
+        }
+    }
+
+    /** Types in lettering that already lies there (LETTER-03): one undo step, or none when nothing changed. */
+    private fun typeIn(place: ClipPlace, o: app.gumpaper.core.model.PlacedObject): Boolean {
+        val was = o.letters?.let(graph.letters::of)?.lettering ?: return false
+        clipMenu?.dismiss(); place.host.selected = null
+        val seen = place.host.view.width / place.host.pxPerMm.toDouble()
+        val spot = app.gumpaper.app.letters.LetterEditor.Spot(o.xMm, o.yMm, o.rotDeg, o.scale, roomMm = maxOf(seen * 0.8 / o.scale, was.widthMm))
+        openLetters(place, o.parent, was.text, was.setting, spot) { typed ->
+            val cur = place.host.clipById(o.id) as? app.gumpaper.core.model.PlacedObject ?: return@openLetters
+            if (typed == null) takeOff(place, cur)
+            else if (typed.lettering.text != was.text || typed.lettering.setting != was.setting) {
+                val next = lettered(cur, typed.lettering).placedAt(xMm = typed.xMm, yMm = typed.yMm)
+                storeLetters(place, next)
+                commitClip(place, cur, next)
+                place.layer.item(o.id)?.let(place.layer::land)
+            } else place.layer.land(cur)
+        }
+        place.layer.typing = o.id
+        return true
+    }
+
+    /** [o] showing [l] instead: its words under a new id, since what is stored never changes (ENG-16). */
+    private fun lettered(o: app.gumpaper.core.model.PlacedObject, l: app.gumpaper.text.letter.Lettering): app.gumpaper.core.model.PlacedObject {
+        val id = Id.new(); graph.letters.keep(id, l)
+        return o.copy(surface = o.surface.copy(size = app.gumpaper.core.MmSize(l.widthMm, l.heightMm), outline = null), look = o.look.copy(letters = id))
+    }
+
+    /** Saves the words of [o], before the edit that shows them (ENG-16, LETTER-07). */
+    private fun storeLetters(place: ClipPlace, o: app.gumpaper.core.model.PlacedObject) {
+        val id = o.letters ?: return; val l = graph.letters.of(id)?.lettering ?: return
+        val row = app.gumpaper.core.model.PastedText(id, place.workspace, l.text.encode(), l.layout.encode(), l.setting.encode())
+        graph.saves.submit(app.gumpaper.store.PendingWrite("lettering") { it.insertPastedText(row) })
+    }
+
+    /** The typing box over [paper]; [done] gets what was typed, or null when no words are left. */
+    private fun openLetters(place: ClipPlace, paper: Id, text: app.gumpaper.text.paste.TypedText, setting: app.gumpaper.text.letter.LetterSetting, spot: app.gumpaper.app.letters.LetterEditor.Spot, done: (app.gumpaper.app.letters.LetterEditor.Typed?) -> Unit) {
+        finishLetters(); clipMenu?.dismiss(); eraserPopup?.dismiss()
+        val view = place.host.view; val layer = place.layer
+        val lies = object : app.gumpaper.app.letters.LetterEditor.Paper {
+            private var last = 0f to 0f
+            override fun at(xMm: Double, yMm: Double): Pair<Float, Float> { layer.toView(paper, xMm, yMm)?.let { (x, y) -> last = x + view.left to y + view.top }; return last }
+            override val pxPerMm get() = place.host.pxPerMm
+            override val argb get() = layer.paperArgb
+            override fun slide(dyPx: Float) { when { view === margin -> margin.panBy(0f, dyPx); view === page -> page.panBy(0f, dyPx); else -> notebook?.view?.panBy(0f, dyPx) } }
+        }
+        val insets = rootWindowInsets
+        @Suppress("DEPRECATION") val top = insets?.systemWindowInsetTop ?: 0
+        val styles = bagTools.contents.lettering().mapNotNull { it.stationery.style?.let(graph.reader::look) as? app.gumpaper.core.model.LetterStyle }
+        val v = app.gumpaper.app.letters.LetterEditor(context, graph.letters, lies, text, setting, spot, styles, bagTools.contents.swatches, top) { typed ->
+            letterEditor?.let(::removeView); letterEditor = null
+            done(typed)
+            layer.typing = null
+        }
+        v.elevation = Ui.dp(context, 40f)
+        letterEditor = v
+        addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    /** Keeps what is being typed and closes the typing box (Back, or going elsewhere). */
+    internal fun finishLetters(): Boolean { (letterEditor ?: return false).finish(); return true }
 
     private fun shapeAndFrame(place: ClipPlace, p: app.gumpaper.core.model.Placed) =
         app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.FRAME, "Shape and frame") { openLookCard(place, p) }
@@ -2183,6 +2337,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun openNotebook(book: Book, record: Boolean = true) {
         if (notebook?.book?.id == book.id) return
         if (record) recordHop() // NAV-04: opening a notebook is a book switch
+        finishLetters()
         notebook?.let { it.release(); removeView(it.view) }
         notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
         val n = app.gumpaper.app.notebook.NotebookMode(context, graph, book, ipv, clipArt)
@@ -2197,7 +2352,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         n.input.pen = tools.getOrNull(current); n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
         n.input.onEdited = { refreshUndo() }
         n.onEdited = { refreshUndo() }
-        useTweezers(tweezers); useTape(tapeRoll)
+        useTweezers(tweezers); useTape(tapeRoll); useLetters(letterStyle)
         // After drawing a heading box the pen comes back, ready for the title (NOTE-06).
         n.onHeadingDrawn = { chooseInk(current) }
         placeTopChrome()
@@ -2215,6 +2370,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Back to the Bible from a notebook. */
     fun closeNotebook() {
         val n = notebook ?: return
+        finishLetters()
         closePageOverview(); closeContents(); contentsReturn = false
         dropStencil(); choose(input.tool)
         closeLookCard(); closePastePreview(); cancelPending(); clipMenu?.dismiss(); n.input.cancelLift()
@@ -2525,7 +2681,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = picker != null || lookCard != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
+        overlay = letterEditor != null || picker != null || lookCard != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
             xrefSlip != null || clipMenu?.isShowing == true,
         placement = pending != null || heldPaste != null || placeBar != null,
         arrangeTool = tweezers != null,
@@ -2548,7 +2704,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         when (a) {
             app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
                 eraserPopup?.dismiss(); deletePopup?.dismiss(); clipMenu?.dismiss()
-                closeExport() || lookCard?.back() == true || closeLookCard() || closePastePreview() || closeXref(animated = true) || closePicker() || closeContents() || closePageOverview() || closeBag() || workshop?.back() == true
+                finishLetters() || closeExport() || lookCard?.back() == true || closeLookCard() || closePastePreview() || closeXref(animated = true) || closePicker() || closeContents() || closePageOverview() || closeBag() || workshop?.back() == true
             }
             // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
             app.gumpaper.core.nav.BackPriority.Action.CANCEL_PLACEMENT -> cancelPending()
@@ -2747,6 +2903,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         watchFrames(false)
         eraserPopup?.dismiss()
         dismissMarker()
+        finishLetters()
         workshop?.release()
         bagTools.removeListener(toolsChanged)
         remember()
@@ -2760,6 +2917,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     private companion object {
+        /** New lettering keeps this far from its paper's edge, and always has room for a word. */
+        const val EDGE_MM = 4.0
+        const val MIN_LETTER_ROOM_MM = 30.0
         /** The widest share of the screen the margin may take. */
         const val MAX_SPLIT = 0.85
         /** BAG-11: eraser radius range in screen pixels (fixed on screen at any zoom). */

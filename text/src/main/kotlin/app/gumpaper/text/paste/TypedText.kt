@@ -2,11 +2,13 @@ package app.gumpaper.text.paste
 
 import app.gumpaper.core.ByteSink
 import app.gumpaper.core.ByteSource
+import app.gumpaper.core.model.LetterAlign
+import kotlin.math.roundToInt
 
 /**
  * Typed text as structured content (ENG-16, ADR 0026): paragraphs of styled runs, stored in the
  * app's own small versioned format beside its computed layout, never only as a picture. Pasted
- * text clippings hold one; lettering will too. A run's text may hold '\n', a line break inside
+ * text clippings and lettering each hold one. A run's text may hold '\n', a line break inside
  * its paragraph (a line of a poem).
  */
 data class TypedText(val paragraphs: List<Paragraph>) {
@@ -22,9 +24,13 @@ data class TypedText(val paragraphs: List<Paragraph>) {
         companion object { fun of(code: Int) = entries.first { it.code == code } }
     }
 
-    data class Run(val text: String, val bold: Boolean = false, val italic: Boolean = false)
+    data class Run(val text: String, val bold: Boolean = false, val italic: Boolean = false,
+        /** Its own size and colour, or null for the style's (LETTER-03). */
+        val sizeMm: Float? = null, val argb: Int? = null)
 
-    data class Paragraph(val runs: List<Run>, val kind: Kind = Kind.BODY, val level: Int = 0, val number: Int = 0) {
+    data class Paragraph(val runs: List<Run>, val kind: Kind = Kind.BODY, val level: Int = 0, val number: Int = 0,
+        /** Its own alignment, or null for the style's (LETTER-03). */
+        val align: LetterAlign? = null) {
         val plain: String get() = runs.joinToString("") { it.text }
     }
 
@@ -55,12 +61,17 @@ data class TypedText(val paragraphs: List<Paragraph>) {
 
     fun encode(): ByteArray {
         val s = ByteSink(64 + paragraphs.sumOf { p -> p.runs.sumOf { it.text.length + 4 } })
-        s.byte(FORMAT)
+        // Format 1 where that says it all, so pasted text is stored as it always was.
+        val own = paragraphs.any { p -> p.align != null || p.runs.any { it.sizeMm != null || it.argb != null } }
+        s.byte(if (own) FORMAT else 1)
         s.varint(paragraphs.size.toLong())
         for (p in paragraphs) {
             s.byte(p.kind.code); s.varint(p.level.toLong()); s.varint(p.number.toLong()); s.varint(p.runs.size.toLong())
+            if (own) s.byte(p.align?.let { it.ordinal + 1 } ?: 0)
             for (r in p.runs) {
-                s.byte((if (r.bold) 1 else 0) or (if (r.italic) 2 else 0))
+                s.byte((if (r.bold) 1 else 0) or (if (r.italic) 2 else 0) or (if (r.sizeMm != null) 4 else 0) or (if (r.argb != null) 8 else 0))
+                r.sizeMm?.let { s.varint((it * 1000).roundToInt().toLong()) }
+                r.argb?.let { s.varint(it.toUInt().toLong()) }
                 val b = r.text.encodeToByteArray()
                 s.varint(b.size.toLong()); for (x in b) s.byte(x.toInt())
             }
@@ -69,19 +80,25 @@ data class TypedText(val paragraphs: List<Paragraph>) {
     }
 
     companion object {
-        const val FORMAT = 1
+        /** One line with nothing on it yet: where typing begins. */
+        val EMPTY = TypedText(listOf(Paragraph(emptyList())))
+        /** Format 2 adds a run's size and colour and a paragraph's alignment. */
+        const val FORMAT = 2
 
         fun decode(bytes: ByteArray): TypedText {
             val s = ByteSource(bytes)
             val f = s.byte()
-            require(f == FORMAT) { "unknown typed text format $f" }
+            require(f in 1..FORMAT) { "unknown typed text format $f" }
             fun count() = s.varint().toInt().also { require(it in 0..10_000_000) { "bad count" } }
             val t = TypedText(List(count()) {
-                val kind = Kind.of(s.byte()); val level = count(); val number = count()
-                Paragraph(List(count()) {
+                val kind = Kind.of(s.byte()); val level = count(); val number = count(); val n = count()
+                val align = if (f >= 2) s.byte().let { if (it == 0) null else LetterAlign.entries[it - 1] } else null
+                Paragraph(List(n) {
                     val flags = s.byte()
-                    Run(ByteArray(count()) { s.byte().toByte() }.decodeToString(), flags and 1 != 0, flags and 2 != 0)
-                }, kind, level, number)
+                    val size = if (flags and 4 != 0) count() / 1000f else null
+                    val argb = if (flags and 8 != 0) s.varint().toInt() else null
+                    Run(ByteArray(count()) { s.byte().toByte() }.decodeToString(), flags and 1 != 0, flags and 2 != 0, size, argb)
+                }, kind, level, number, align)
             })
             require(s.atEnd) { "typed text has trailing bytes" }
             return t

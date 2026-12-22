@@ -29,7 +29,7 @@ object LookCodec {
             m["material"] = l.material.code; m["see"] = l.seeThrough.toString(); m["cloud"] = l.cloud.toString(); m["cutOff"] = l.cutOff.toString()
         }
         put("finish", l.finish.code, PLAIN.finish.code); put("border", l.borderMm, PLAIN.borderMm); put("seed", l.seed, PLAIN.seed)
-        put("end", l.tapeEnd?.code, null)
+        put("end", l.tapeEnd?.code, null); put("letters", l.letters, null)
         return m.entries.joinToString(";") { "${it.key}=${it.value}" }
     }
 
@@ -64,6 +64,7 @@ object LookCodec {
             material = material, seeThrough = f("see", material.seeThrough), cloud = f("cloud", material.cloud), cutOff = f("cutOff", material.cutOff),
             finish = m["finish"]?.let { codeOf<Finish>(it) } ?: PLAIN.finish, borderMm = d("border", PLAIN.borderMm), seed = m["seed"]?.toInt() ?: PLAIN.seed,
             tapeEnd = m["end"]?.let { codeOf<TapeEnd>(it) },
+            letters = m["letters"]?.let { app.gumpaper.core.Id.parse(it) },
         )
     }
 }

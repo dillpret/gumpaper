@@ -15,6 +15,7 @@ import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.store.StarterBag
 import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Arrange
@@ -67,12 +68,14 @@ class WorkshopView(
     /** The open bench for a pad or a sticker, and the desk for drawing one (test hooks). */
     internal var padBench: PadBench? = null
         private set
+    internal var letterBench: app.gumpaper.app.letters.LetterBench? = null
+        private set
     internal var stickerDesk: StickerDesk? = null
         private set
     /** Cutting a sticker out of a picture (test hook). */
     internal var cutting: app.gumpaper.app.pictures.LookCard? = null
         private set
-    private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: bench
+    private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: letterBench ?: bench
 
     /** The pouch or pen roll lying open in place on this divider (BAG-16), if any. */
     var openContainer: Id? = null
@@ -312,6 +315,12 @@ class WorkshopView(
         val it = contents.item(item) ?: return
         val style = it.stationery.style ?: return
         val desk = pictures
+        if (it.stationery.tool == ToolType.LETTERING) {
+            if (desk == null || styleOf(style) !is LetterStyle) return
+            closeBench()
+            letterBench = show(app.gumpaper.app.letters.LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen()) { closeBench() })
+            return
+        }
         if (it.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) {
             if (desk == null || styleOf(style) !is Sheet) return
             closeBench()
@@ -328,8 +337,8 @@ class WorkshopView(
     private fun firstPen(): BrushStyle = contents.inkTools().firstOrNull { it.stationery.tool == ToolType.PEN }?.stationery?.style?.let(styleOf) as? BrushStyle ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
 
     fun closeBench() {
-        listOfNotNull(bench, padBench, stickerDesk, cutting).forEach { removeView(it) }
-        bench = null; padBench = null; stickerDesk = null; cutting = null
+        listOfNotNull(bench, padBench, letterBench, stickerDesk, cutting).forEach { removeView(it) }
+        bench = null; padBench = null; letterBench = null; stickerDesk = null; cutting = null
         table.invalidate()
     }
 
@@ -343,6 +352,15 @@ class WorkshopView(
         val id = workshop.create(tool, base, freeSpot(d, tool))
         // A new roll goes on the ring when one is open.
         if (tool == ToolType.TAPE) openContainer?.let { workshop.putIn(id, it) }
+        return id.also { openBench(it) }
+    }
+
+    /** A new lettering style, a copy of the first one, in the open type case or the bag's first, on the bench ready to change. */
+    internal fun makeLetters(): Id? {
+        val d = divider ?: return null
+        val base = contents.items.firstOrNull { it.stationery.tool == ToolType.LETTERING && it.stationery.trashedAt == null }?.stationery?.style?.let(styleOf) as? LetterStyle ?: StarterBag.LETTERS.first()
+        val id = workshop.create(ToolType.LETTERING, base, freeSpot(d, ToolType.LETTERING))
+        openContainer?.let { workshop.putIn(id, it) }
         return id.also { openBench(it) }
     }
 
@@ -414,6 +432,10 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Piece(ToolType.TAPE, StarterBag.TAPES[1]), "Roll of tape") { makePad(ToolType.TAPE) },
                 MakeCard.Entry(MakeIcon.TapeRing, "Tape ring") { makeContainer(ContainerKind.TAPE_RING) },
             )).takeIf { pictures != null },
+            MakeCard.Group("Lettering", listOf(
+                MakeCard.Entry(MakeIcon.Letters(StarterBag.LETTERS.first()), "Lettering style") { makeLetters() },
+                MakeCard.Entry(MakeIcon.TypeCase, "Type case") { makeContainer(ContainerKind.TYPE_CASE) },
+            )).takeIf { pictures != null },
             MakeCard.Group("Holders", listOf(
                 MakeCard.Entry(MakeIcon.Pouch, "Pouch") { makeContainer(ContainerKind.POUCH) },
                 MakeCard.Entry(MakeIcon.PenRoll, "Pen roll") { makeContainer(ContainerKind.PEN_ROLL) },
@@ -462,6 +484,7 @@ class WorkshopView(
             ContainerKind.POUCH -> "canvas" to 0xFF6E8FA8.toInt()
             ContainerKind.STICKER_BOOK -> "cloth" to 0xFFB4637A.toInt()
             ContainerKind.TAPE_RING -> "leather" to 0xFF8A5B3C.toInt()
+            ContainerKind.TYPE_CASE -> "wood" to 0xFF9A6B42.toInt()
         }
         val taken = contents.containersOn(d).size
         val id = workshop.addContainer(kind, material, argb, Place(d, 150.0 - taken * 12.0, 20.0 + taken * 10.0))
@@ -488,7 +511,7 @@ class WorkshopView(
     private val face0 = BagFace(styleOf)
 
     companion object {
-        fun ContainerKind.label() = when (this) { ContainerKind.PEN_ROLL -> "pen roll"; ContainerKind.STICKER_BOOK -> "sticker book"; ContainerKind.TAPE_RING -> "tape ring"; ContainerKind.POCKET -> "pocket"; ContainerKind.LOOP -> "loop"; ContainerKind.POUCH -> "pouch" }
+        fun ContainerKind.label() = when (this) { ContainerKind.PEN_ROLL -> "pen roll"; ContainerKind.STICKER_BOOK -> "sticker book"; ContainerKind.TAPE_RING -> "tape ring"; ContainerKind.TYPE_CASE -> "type case"; ContainerKind.POCKET -> "pocket"; ContainerKind.LOOP -> "loop"; ContainerKind.POUCH -> "pouch" }
         const val FACE_W = BagFace.FACE_W
         const val FACE_H = BagFace.FACE_H
         const val TAB_H = BagFace.TAB_H
@@ -963,7 +986,7 @@ class WorkshopView(
                 setPolyToPoly(src, 0, dst, 0, 3)
             }
             override fun viewToSurface() = android.graphics.Matrix(toLocal)
-            override fun stack() = app.gumpaper.core.ink.SurfaceStack(listOf(app.gumpaper.core.ink.SurfaceStack.Layer(app.gumpaper.core.ink.SurfacePlacement(surface,
+            override fun stack(erasing: Boolean) = app.gumpaper.core.ink.SurfaceStack(listOf(app.gumpaper.core.ink.SurfaceStack.Layer(app.gumpaper.core.ink.SurfacePlacement(surface,
                 app.gumpaper.core.ink.Placement2D.at(0.0, 0.0), app.gumpaper.core.ink.Region.rect(app.gumpaper.core.MmRect(-10_000.0, -10_000.0, 10_000.0, 10_000.0))))))
             override fun moved(vx: Float, vy: Float) { face.setWorking(w.owner, w.base, liveStroke()); invalidate() }
             override fun eraserCursor(at: Triple<Float, Float, Float>?) { invalidate() }
@@ -1091,6 +1114,8 @@ class WorkshopView(
             if (target != null && (target.container.id != item.place.container || slotted)) {
                 if (!workshop.putIn(id, target.container.id)) note(when {
                     target.container.kind == ContainerKind.STICKER_BOOK -> "The sticker book only holds stickers."
+                    target.container.kind == ContainerKind.TYPE_CASE -> "The type case only holds lettering styles."
+                    item.stationery.tool == ToolType.LETTERING -> "Lettering styles go in a type case. They can also lie on the divider or go in a quick slot."
                     target.container.kind == ContainerKind.TAPE_RING -> "The tape ring only holds rolls of tape."
                     item.stationery.tool == ToolType.TAPE -> "Rolls of tape go on a tape ring. They can also lie on the divider or go in a quick slot."
                     !target.container.kind.holds(item.stationery.tool) -> "That is too wide to go in there. It can lie on the divider or go in a quick slot."
@@ -1129,7 +1154,7 @@ class WorkshopView(
 
         private fun containerMenu(id: Id, x: Float, y: Float) {
             val h = contents.container(id) ?: return
-            val colours = if (h.container.kind == ContainerKind.PEN_ROLL || h.container.kind == ContainerKind.LOOP || h.container.kind == ContainerKind.TAPE_RING) ROLL_COLOURS else if (h.container.kind == ContainerKind.STICKER_BOOK) BOOK_COLOURS else POUCH_COLOURS
+            val colours = if (h.container.kind == ContainerKind.PEN_ROLL || h.container.kind == ContainerKind.LOOP || h.container.kind == ContainerKind.TAPE_RING) ROLL_COLOURS else if (h.container.kind == ContainerKind.TYPE_CASE) WOOD_COLOURS else if (h.container.kind == ContainerKind.STICKER_BOOK) BOOK_COLOURS else POUCH_COLOURS
             val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
             if (!h.container.kind.alwaysOpen) items += item(app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close it") { openContainer = null }
             items += item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Colour") { pickStyle(x, y, colours, h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } } }
@@ -1156,14 +1181,14 @@ class WorkshopView(
                 enabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS) { workshop.toggleQuickSlot(id) }
             // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
             val taped = !contents.label(id).isEmpty
-            val flat = item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS
+            val flat = item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS || item.stationery.tool == ToolType.LETTERING
             if (!eraser && !flat) items += item(app.gumpaper.app.IconDrawable.Icon.LABEL, if (taped) "Peel off the name tape" else "Wrap a name tape") { workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK) }
             // Turning: two fingers while dragging, or a quarter turn at a time from here.
             val loose = !eraser && !inSlots && item.place.container == null
             if (loose) items += item(app.gumpaper.app.IconDrawable.Icon.REDO, "Turn a quarter") { turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)) }
             if (loose && item.place.rotDeg != 0f) items += item(app.gumpaper.app.IconDrawable.Icon.UNDO, "Stand upright") { turn(id, 0f) }
             if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) { workshop.trash(id) }
-            menu(x, y, if (eraser) "Eraser" else if (item.stationery.tool == ToolType.STICKY_NOTE) "Sticky notes" else if (item.stationery.tool == ToolType.SCRAP) "Paper pad" else if (item.stationery.tool == ToolType.TAPE) "Roll of tape" else item.stationery.tool.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, items)
+            menu(x, y, if (eraser) "Eraser" else if (item.stationery.tool == ToolType.STICKY_NOTE) "Sticky notes" else if (item.stationery.tool == ToolType.SCRAP) "Paper pad" else if (item.stationery.tool == ToolType.TAPE) "Roll of tape" else if (item.stationery.tool == ToolType.LETTERING) "Lettering style" else item.stationery.tool.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, items)
         }
 
         /** Turns a loose tool to [deg] about its middle, kept on the face. */
@@ -1284,6 +1309,7 @@ class WorkshopView(
     }
 
     private val ROLL_COLOURS = listOf(0xFF8B5A2B, 0xFF5A3A22, 0xFF2F2A26, 0xFFA0522D, 0xFF6B4E3D).map { it.toInt() }
+    private val WOOD_COLOURS = listOf(0xFF9A6B42, 0xFF6E472B, 0xFFC49A6C, 0xFF4A3527, 0xFFB5764F).map { it.toInt() }
     private val BOOK_COLOURS = listOf(0xFFB4637A, 0xFF5F7F6B, 0xFF4F6D8C, 0xFFC99A3F, 0xFF7A5A86, 0xFF3B3A3C).map { it.toInt() }
     private val POUCH_COLOURS = listOf(0xFF6E8FA8, 0xFFD9A5B3, 0xFF9DB89A, 0xFFE3C27A, 0xFF8E7CC3, 0xFF4A4A4A).map { it.toInt() }
 

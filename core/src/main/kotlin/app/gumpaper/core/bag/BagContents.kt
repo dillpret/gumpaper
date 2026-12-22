@@ -99,6 +99,13 @@ class BagContents(
             .sortedWith(compareBy({ order[it.place.divider] ?: Int.MAX_VALUE }, { it.place.yMm }, { it.place.xMm }))
     }
 
+    /** Lettering styles in bag order, those in one type case as they lie in it (LETTER-02). */
+    fun lettering(): List<Item> {
+        val order = liveDividers.withIndex().associate { (i, d) -> d.id to i }
+        return items.filter { it.stationery.tool == ToolType.LETTERING && it.stationery.style != null }
+            .sortedWith(compareBy({ order[it.place.divider] ?: Int.MAX_VALUE }, { it.place.container?.toString() ?: "" }, { it.place.xMm }))
+    }
+
     /** Something in the wastebasket (SAFE-09): a tool, a container with its contents, or a divider with everything on it. */
     sealed class Trashed(val id: Id, val at: Long) {
         class Tool(val item: Item) : Trashed(item.stationery.id, item.stationery.trashedAt!!)
