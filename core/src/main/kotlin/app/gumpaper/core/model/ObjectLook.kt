@@ -44,8 +44,8 @@ enum class Material(
     CLEAR("clear", 0.90f, 0f, 0f, true, grain = 0f),
     FROSTED("frosted", 0.80f, 0.5f, 0f, true, grain = 0f),
     // What only tape is made of (Section 9.2).
-    WASHI("washi", 0.55f, 0.16f, 0.30f, false, grain = 0.7f),
-    MASKING("masking", 0.40f, 0.14f, 0.45f, false, grain = 0.6f),
+    WASHI("washi", 0.55f, 0.08f, 0.16f, false, grain = 0.7f),
+    MASKING("masking", 0.42f, 0.10f, 0.24f, false, grain = 0.6f),
     FABRIC("fabric", 0f, 0f, 0f, false, grain = 0.7f),
     VINYL("vinyl", 0f, 0f, 0f, true, grain = 0f),
 }

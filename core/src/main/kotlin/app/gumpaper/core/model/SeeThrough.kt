@@ -3,7 +3,6 @@ package app.gumpaper.core.model
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * What a see-through material does to what lies beneath it (OBJECT-22, OBJECT-23): plastic tints
@@ -17,8 +16,8 @@ object SeeThrough {
     /** Nothing further than this from a point can change how it looks through a see-through piece. */
     const val REACH_MM = 3.0
 
-    /** The blur of [look] at [pxPerMm], in pixels each way. */
-    fun blurPx(look: ObjectLook, pxPerMm: Double): Int = (look.cloud * BLUR_MM * pxPerMm).roundToInt()
+    /** The blur of [look] at [pxPerMm], in pixels each way: none when it is finer than a pixel, so far-out views are not smeared. */
+    fun blurPx(look: ObjectLook, pxPerMm: Double): Int = (look.cloud * BLUR_MM * pxPerMm + 0.2).toInt()
 
     /**
      * Filters [px] ([w] by [h], ARGB, what is beneath over [backdrop] where nothing is) in place
@@ -28,9 +27,6 @@ object SeeThrough {
      */
     fun filter(px: IntArray, w: Int, h: Int, look: ObjectLook, pxPerMm: Double, backdrop: Int, page: Int = look.paperArgb) {
         for (i in px.indices) if (px[i] ushr 24 != 255) px[i] = over(px[i], backdrop)
-        val r = blurPx(look, pxPerMm)
-        // Three box blurs are as good as a round one.
-        if (r > 0) { val t = IntArray(px.size); val each = max(1, (r + 1) / 2); repeat(if (r < 2) 1 else 3) { box(px, t, w, h, each); box(t, px, h, w, each) } }
         val c = look.paperArgb; val cr = c shr 16 and 255; val cg = c shr 8 and 255; val cb = c and 255
         val s = look.seeThrough
         val own = light(page shr 16 and 255, page shr 8 and 255, page and 255)
@@ -43,6 +39,10 @@ object SeeThrough {
                 rgb(cr * (1 - a + a * pr / 255f), cg * (1 - a + a * pg / 255f), cb * (1 - a + a * pb / 255f))
             else rgb(cr + (pr - cr) * a, cg + (pg - cg) * a, cb + (pb - cb) * a)
         }
+        // Blurred last: a mark is as strong as it was made, so fine print does not fade away for being spread.
+        val r = blurPx(look, pxPerMm)
+        // Three box blurs are as good as a round one.
+        if (r > 0) { val t = IntArray(px.size); val each = max(1, (r + 1) / 2); repeat(if (r < 2) 1 else 3) { box(px, t, w, h, each); box(t, px, h, w, each) } }
     }
 
     private fun light(r: Int, g: Int, b: Int) = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
