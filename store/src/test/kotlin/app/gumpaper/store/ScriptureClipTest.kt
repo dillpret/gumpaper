@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12, PASTE-01, PASTE-02, PASTE-05, ENG-16, OBJECT-17, OBJECT-18, OBJECT-19, OBJECT-20
+// Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12, CLIP-14, PASTE-01, PASTE-02, PASTE-03, PASTE-05, ENG-16, OBJECT-17, OBJECT-18, OBJECT-19, OBJECT-20
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
@@ -302,12 +302,68 @@ class ScriptureClipTest {
         assertNull(writer.pastedText(text.id))
     }
 
+    @Test fun `CLIP-14 PASTE-03 rewording and finishing a clipping are saved, one undo step each`() {
+        val path = File(dir, "finish.db").path
+        val wdb = JdbcDb(path)
+        Schema.migrator.migrate(wdb) { error("fresh") }
+        val writer = Store(wdb)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        val draft = NotebookShelf.newDraft(writer, bag.id, app.gumpaper.text.layout.NotebookBinding(), t, Id::new)
+        val p1 = NotebookShelf.bind(writer, draft.id, t, Id::new)
+        val reader = Store(JdbcDb(path))
+        val sched = Sched()
+        val saves = SaveQueue(writer, sched)
+        val doc = Document(reader, saves, History(draft.id, 100), clock = { t })
+        fun step(from: ScriptureClip, to: ScriptureClip) { doc.perform(Edit(Id.new(), draft.id, listOf(Op.SetClipping(from, to)))); sched.runAll() }
+
+        val passage = clipOn(draft.id, p1.id).copy(unfinished = true)
+        doc.perform(Edit(Id.new(), draft.id, listOf(Op.AddClipping(passage))))
+        // Another book's verses: the whole of what it says is saved, not only the verse numbers.
+        val psalm = passage.copy(bookCode = "PSA", fromChapter = 23, fromVerse = 1, toChapter = 23, toVerse = 6)
+        step(passage, psalm)
+        assertEquals(listOf(psalm), reader.clipsOn(p1.id))
+        val finished = psalm.copy(unfinished = false)
+        step(psalm, finished)
+        assertEquals(listOf(finished), reader.clipsOn(p1.id))
+        doc.undo(); sched.runAll()
+        assertEquals(listOf(psalm), reader.clipsOn(p1.id), "undo makes it loose again")
+        doc.redo(); sched.runAll()
+        assertEquals(listOf(finished), reader.clipsOn(p1.id))
+
+        // Rewording pasted text points it at another row; undo finds the one it had.
+        val words = listOf(byteArrayOf(1), byteArrayOf(2)).map { PastedText(Id.new(), draft.id, it, it, "{}") }
+        words.forEach { w -> saves.submit(PendingWrite("pasted text") { it.insertPastedText(w) }) }
+        val quote = ScriptureClip.ofPasted(
+            Surface(Id.new(), draft.id, SurfaceKind.TEXT_CLIPPING, parent = p1.id, orderKey = "", size = MmSize(90.0, 30.0), createdAt = t, modifiedAt = t), words[0].id, 5.0, 6.0).copy(unfinished = true)
+        doc.perform(Edit(Id.new(), draft.id, listOf(Op.AddClipping(quote))))
+        step(quote, quote.copy(pasted = words[1].id))
+        assertEquals(words[1].id, reader.clipsOn(p1.id).first { it.id == quote.id }.pasted)
+        doc.undo(); sched.runAll()
+        assertEquals(quote, reader.clipsOn(p1.id).first { it.id == quote.id })
+    }
+
+    @Test fun `CLIP-14 clippings on pages from before finishing count as finished`() {
+        val path = File(dir, "old.db").path
+        JdbcDb(path).use { db ->
+            Migrator(Schema.migrations.filter { it.to <= 16 }).migrate(db) { error("unused") }
+            db.exec("PRAGMA foreign_keys = OFF")
+            db.exec("INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale) VALUES (?, ?, ?, 'JOB', 1, 1, 1, 2, 0, 0, 0, 1)", byteArrayOf(1), byteArrayOf(3), byteArrayOf(2))
+        }
+        JdbcDb(path).use { db ->
+            Schema.migrator.migrate(db) { File(dir, "snap-old.db").path }
+            assertEquals(listOf(0L), db.query("SELECT unfinished FROM scripture_clip") { it.long(0) })
+        }
+    }
+
     @Test fun `edits written before pasted text still decode`() {
         val clip = clipOn(Id.new(), Id.new()).copy(taped = true)
         val now = EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.AddClipping(clip))))
         // Format 3 ended a clipping at its taped flag; format 4 adds one "no pasted text" byte,
-        // and format 5 its look (an empty text for a plain one: just its length).
-        val four = now.copyOf(now.size - EMPTY_BLOB).also { it[0] = 4 }
+        // format 5 its look (an empty text for a plain one: just its length), and format 7 whether
+        // it is unfinished, so everything from before that is finished.
+        val six = now.copyOf(now.size - 1).also { it[0] = 6 }
+        assertEquals(clip, (EditCodec.decode(six).ops.single() as Op.AddClipping).clip)
+        val four = now.copyOf(six.size - EMPTY_BLOB).also { it[0] = 4 }
         val old = now.copyOf(four.size - 1).also { it[0] = 3 }
         assertEquals(clip, (EditCodec.decode(four).ops.single() as Op.AddClipping).clip)
         assertEquals(clip, (EditCodec.decode(old).ops.single() as Op.AddClipping).clip)

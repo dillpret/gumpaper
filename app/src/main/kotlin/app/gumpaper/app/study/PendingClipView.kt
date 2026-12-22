@@ -15,10 +15,9 @@ import app.gumpaper.app.Ui
  * from its Bible, held over the page at a slight tilt like a scrap in the hand, with a button
  * that opens its verses in the range picker (XREF-03) and a cancel cross. Tapping visible study paper places it; cancelling (the
  * cross, or Back) creates nothing. It never covers the page's centre: it hangs under the top
- * controls of the Bible panel. Pasted text is held the same way (PASTE-01), [changeText] reopening
- * its preview.
+ * controls of the Bible panel.
  */
-class PendingClipView(context: Context, changeText: String = "Change verses") : LinearLayout(context) {
+class PendingClipView(context: Context) : LinearLayout(context) {
     var onCancel: (() -> Unit)? = null
     /** Change which verses it holds (the range picker opens on them). */
     var onChange: (() -> Unit)? = null
@@ -45,7 +44,7 @@ class PendingClipView(context: Context, changeText: String = "Change verses") : 
         row.addView(label, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { setMargins(g * 3, 0, g * 3, 0) })
         row.addView(source, lp().apply { width = LayoutParams.WRAP_CONTENT })
         source.visibility = GONE
-        row.addView(Ui.pill(context, changeText) { onChange?.invoke() }.apply { contentDescription = changeText }, lp())
+        row.addView(Ui.pill(context, "Change verses") { onChange?.invoke() }.apply { contentDescription = "Change verses" }, lp())
         row.addView(Ui.iconPill(context, IconDrawable.Icon.CLOSE, "Put the clipping away") { onCancel?.invoke() }, lp().apply { leftMargin = g * 4 })
         addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         addView(hint, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2 })

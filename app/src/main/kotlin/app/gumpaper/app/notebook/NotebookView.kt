@@ -265,6 +265,7 @@ class NotebookView(
         override var selected: Id?
             get() = this@NotebookView.selected
             set(v) { this@NotebookView.selected = v }
+        override val loose get() = layer.loose
     }
 
     private val ripple = app.gumpaper.app.study.PressRipple(this)

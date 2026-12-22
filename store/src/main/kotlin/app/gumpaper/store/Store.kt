@@ -394,10 +394,10 @@ class Store(val db: Db) {
     fun insertClip(c: ScriptureClip) = db.transaction {
         insertSurface(c.surface)
         db.exec(
-            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at, taped, pasted_id, look)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at, taped, pasted_id, look, unfinished)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             c.id.toBytes(), c.parent.toBytes(), c.sourceBook.toBytes(), c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse,
-            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0, c.pasted?.toBytes(), lookOf(c),
+            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0, c.pasted?.toBytes(), lookOf(c), if (c.unfinished) 1 else 0,
         )
     }
 
@@ -410,17 +410,17 @@ class Store(val db: Db) {
         PastedText(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), it.bytes(2), it.bytes(3), it.string(4))
     }
 
-    /** A clipping moved, resized, taped, moved to another page or taken off (WU-23): its row and its surface's place and size. */
+    /** A clipping moved, resized, reworded, finished, taped, moved to another page or taken off (WU-23): its row and its surface's place and size. */
     fun updateClip(c: ScriptureClip) = db.transaction {
         db.exec(
-            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ?, order_key = ?, outline = ? WHERE id = ?",
-            c.parent.toBytes(), c.surface.size?.width, c.surface.size?.height, c.surface.modifiedAt, c.surface.orderKey, c.surface.outline?.encode(), c.id.toBytes(),
+            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ?, order_key = ?, outline = ?, division = ? WHERE id = ?",
+            c.parent.toBytes(), c.surface.size?.width, c.surface.size?.height, c.surface.modifiedAt, c.surface.orderKey, c.surface.outline?.encode(), c.surface.division, c.id.toBytes(),
         )
         db.exec(
             """UPDATE scripture_clip SET parent_id = ?, x_mm = ?, y_mm = ?, rot_deg = ?, scale = ?, trashed_at = ?, taped = ?,
-               from_chapter = ?, from_verse = ?, to_chapter = ?, to_verse = ?, look = ? WHERE surface_id = ?""",
+               book_code = ?, from_chapter = ?, from_verse = ?, to_chapter = ?, to_verse = ?, look = ?, pasted_id = ?, unfinished = ? WHERE surface_id = ?""",
             c.parent.toBytes(), c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0,
-            c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, lookOf(c), c.id.toBytes(),
+            c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, lookOf(c), c.pasted?.toBytes(), if (c.unfinished) 1 else 0, c.id.toBytes(),
         )
     }
 
@@ -434,7 +434,7 @@ class Store(val db: Db) {
     }
 
     private val clipColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
-                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at, c.taped, c.pasted_id, c.look
+                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at, c.taped, c.pasted_id, c.look, c.unfinished
            FROM scripture_clip c JOIN surface s ON s.id = c.surface_id"""
 
     /** Clippings lying on [parent], oldest first (later ones lie on top). */
@@ -460,7 +460,7 @@ class Store(val db: Db) {
         return ScriptureClip(
             surface, Id.fromBytes(it.bytes(12)), it.string(13), it.long(14).toInt(), it.long(15).toInt(), it.long(16).toInt(), it.long(17).toInt(),
             it.double(18), it.double(19), it.double(20).toFloat(), it.double(21).toFloat(), it.longOrNull(22), it.long(23) != 0L,
-            it.bytesOrNull(24)?.let(Id::fromBytes), LookCodec.decode(it.stringOrNull(25).orEmpty()),
+            it.bytesOrNull(24)?.let(Id::fromBytes), LookCodec.decode(it.stringOrNull(25).orEmpty()), it.long(26) != 0L,
         )
     }
 

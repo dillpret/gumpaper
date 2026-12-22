@@ -33,8 +33,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28). Older edits still decode. */
-    private const val FORMAT = 6
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28); 7 whether a clipping is unfinished (CLIP-14, PASTE-03). Older edits still decode. */
+    private const val FORMAT = 7
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -185,14 +185,15 @@ object EditCodec {
         surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
         writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
         writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
-        writeBoolean(c.taped); idOrNull(c.pasted); blob(LookCodec.encode(c.look).toByteArray())
+        writeBoolean(c.taped); idOrNull(c.pasted); blob(LookCodec.encode(c.look).toByteArray()); writeBoolean(c.unfinished)
     }
-    /** Format 3 and later store whether the clipping is taped (WU-23), 4 its pasted text (WU-33), 5 its look (WU-26). */
+    /** Format 3 and later store whether the clipping is taped (WU-23), 4 its pasted text (WU-33), 5 its look (WU-26), 7 whether it is unfinished: one from before that is finished (CLIP-14). */
     private fun DataInputStream.clip(format: Int) = ScriptureClip(
         surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
         readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (format >= 3) readBoolean() else false,
         if (format >= 4) idOrNull() else null,
         if (format >= 5) LookCodec.decode(String(blob()!!)) else ObjectLook(),
+        if (format >= 7) readBoolean() else false,
     )
     // A look can hold a traced cut, longer than writeUTF allows, so it goes as bytes.
     private fun DataOutputStream.placed(p: PlacedObject) {

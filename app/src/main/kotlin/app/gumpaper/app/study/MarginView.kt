@@ -154,6 +154,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         override var selected: Id?
             get() = layer.selected
             set(v) { layer.selected = v }
+        override val loose get() = layer.loose
     }
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and in notebooks. */
     val clipGestures = app.gumpaper.app.surface.ClipGestures(clipHost)
@@ -586,7 +587,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop()
             return clipGestures.touch(e)
         }
-        if (e.actionMasked == MotionEvent.ACTION_DOWN && (clipGestures.gripDown(e.x, e.y) || clipGestures.grabPending(layer.pending, e.x, e.y))) { glide?.cancel(); return true }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && (clipGestures.gripDown(e.x, e.y) || clipGestures.grabPending(layer.pending, e.x, e.y) || clipGestures.grabLoose(e.x, e.y))) { glide?.cancel(); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 glide?.cancel(); downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false; multi = false; lastSpan = 0f
@@ -608,7 +609,12 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         return true
     }
 
+    /** A finger tapped the margin beside any unfinished clipping, whatever else the tap does. */
+    var onTapElsewhere: (() -> Unit)? = null
+
     private fun tap(sx: Float, sy: Float) {
+        if (clipGestures.tapLoose(sx, sy)) return
+        onTapElsewhere?.invoke()
         val y = scrollY + sy / pxPerMm; val x = ox + sx / pxPerMm
         val s = sections.firstOrNull { y >= it.placed.top && y < it.placed.bottom } ?: return
         val tops = s.fragmentTops()

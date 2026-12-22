@@ -339,10 +339,11 @@ data class Annotation(
 )
 
 /**
- * The words of a pasted text clipping, fixed when it was placed (PASTE-02): [content] is the text
- * with its styles, [look] the choices it was set with and [layout] its frozen layout (ENG-16),
- * which alone decides how it is drawn. Never changed; copies of the clipping share it. [book] is
- * the notebook it belongs to, and it goes when that notebook is disposed of.
+ * The words of a pasted text clipping: [content] is the text with its styles, [look] the choices
+ * it was set with and [layout] its frozen layout (ENG-16), which alone decides how it is drawn.
+ * Never changed: rewrapping or rewording an unfinished clipping (PASTE-02) stores a new one and
+ * points the clipping at it, so undo still finds the old. Copies of a clipping share it. [book]
+ * is the notebook it belongs to, and it goes when that notebook is disposed of.
  */
 class PastedText(val id: Id, val book: Id, val content: ByteArray, val layout: ByteArray, val look: String)
 
@@ -355,14 +356,18 @@ class PastedText(val id: Id, val book: Id, val content: ByteArray, val layout: B
  * one book). [xMm], [yMm] are its top-left on the parent; [rotDeg] (about its top-left) and
  * [scale] come from moving it (OBJECT-09). Nothing about the text is copied: it is typeset from
  * the source Bible at the surface's width, so a clipping rewraps only by changing that width,
- * which stops once it has ink (CLIP-07). [taped] fixes it to its paper as a writing surface
- * (CLIP-05). The surface's book is the book it lies in (a Bible or a notebook), so a backlink
+ * which stops once it is finished (CLIP-07, CLIP-14). [taped] pins it to its paper (CLIP-05). The
+ * surface's book is the book it lies in (a Bible or a notebook), so a backlink
  * knows where to go (CLIP-08).
  *
  * A pasted text clipping (PASTE-01) is the same thing with [pasted] set to its [PastedText] and a
  * surface of kind TEXT_CLIPPING: it lies, moves, takes ink and is saved like any clipping, but it
  * is not scripture (PASTE-05). Its [sourceBook] is the notebook itself and its verses are 0, so no
- * Bible ever links to it, and its words never rewrap (PASTE-02). Make one with [ofPasted].
+ * Bible ever links to it. Make one with [ofPasted].
+ *
+ * Both kinds land [unfinished] (PASTE-02, CLIP-14): a loose piece whose width, words or verses can
+ * still change, and which takes no ink. Finishing it is one undoable step, after which only its
+ * place, scale, turn, look and tape change.
  */
 data class ScriptureClip(
     override val surface: Surface,
@@ -381,6 +386,7 @@ data class ScriptureClip(
     val pasted: Id? = null,
     /** Its shape, edge and frame (OBJECT-17: rectangle or rounded corners); plain is the scissor-cut scrap. */
     val look: ObjectLook = ObjectLook(),
+    val unfinished: Boolean = false,
 ) : Placed {
     init {
         val kind = if (pasted != null) SurfaceKind.TEXT_CLIPPING else SurfaceKind.SCRIPTURE_CLIPPING
@@ -389,6 +395,9 @@ data class ScriptureClip(
     }
     override fun placedAt(xMm: Double, yMm: Double, rotDeg: Float, scale: Float) = copy(xMm = xMm, yMm = yMm, rotDeg = rotDeg, scale = scale)
     override fun withSurface(surface: Surface) = copy(surface = surface)
+
+    /** What it says, apart from how wide it is set: whatever is typeset for a clipping is kept by this. */
+    val words: Any get() = pasted ?: listOf(sourceBook, bookCode, fromChapter, fromVerse, toChapter, toVerse)
 
     /** The same clipping looking like [look]: only its outline changes, never its words or ink (OBJECT-20). */
     fun looking(look: ObjectLook) = copy(look = look, surface = surface.copy(outline = surface.size?.let { ObjectShape.outline(it, look) }))

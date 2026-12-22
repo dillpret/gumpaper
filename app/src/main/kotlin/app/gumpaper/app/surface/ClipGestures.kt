@@ -21,8 +21,11 @@ import kotlin.math.hypot
  * follows the finger once it really moves (OBJECT-09): one finger drags it, two also pinch to
  * scale and twist to turn it about their centre, with a gentle snap to square. Let go without
  * dragging and its menu opens ([onHeld]); a finger may wobble [HOLD_DRIFT_DP] first. Holding the
- * same spot again soon after takes the clipping beneath instead, so stacked ones can be reached. The selected clipping's grip resizes it: its text
- * rewraps (CLIP-04), or it scales once it has ink (CLIP-07). Let go, and [onDropped] says where.
+ * same spot again soon after takes the clipping beneath instead, so stacked ones can be reached. The selected clipping's grip scales it.
+ *
+ * An unfinished clipping (CLIP-14, PASTE-03) needs no hold: it follows the finger at once, its grip
+ * always shows and rewraps its text (CLIP-04, PASTE-02), and a tap opens its menu. Let go, and
+ * [onDropped] says where.
  *
  * Each view that shows clippings is a [Host]: it finds the clipping under a finger, maps between
  * its view pixels and the clipping's parent millimetres, and draws the carried clipping raised
@@ -53,6 +56,8 @@ class ClipGestures(val host: Host) {
         var held: Placed?
         /** The clipping whose grip shows (its menu is open), or null. */
         var selected: Id?
+        /** The clippings here that are not finished yet: their grips always show (CLIP-14, PASTE-03). */
+        val loose: List<ScriptureClip> get() = emptyList()
     }
 
     /** A clipping held and let go without dragging, at view ([x], [y]): its menu. */
@@ -63,9 +68,6 @@ class ClipGestures(val host: Host) {
     var onDragStart: (() -> Unit)? = null
     /** A carried or resized clipping was let go at [to] (same id, in its old parent's millimetres). */
     var onDropped: ((from: Placed, to: Placed) -> Unit)? = null
-    /** Whether [c] has handwriting or is pasted text (then the grip scales instead of rewrapping, CLIP-07, PASTE-02). */
-    var hasInk: (Placed) -> Boolean = { false }
-
     /** Sets lettering to a new wrap width, for its side handles (LETTER-03): the same piece, rewrapped. */
     var rewrap: ((PlacedObject, widthMm: Double) -> PlacedObject)? = null
     /** The left handle is the one being dragged, so the right edge stays put. */
@@ -89,17 +91,38 @@ class ClipGestures(val host: Host) {
     /** Whether a finger held at ([x], [y]) would take hold of a clipping (the press ripple shows). */
     fun canHold(x: Float, y: Float): Boolean = host.clipAt(x, y) != null
 
-    /** Where the selected clipping's grip is in view pixels (its right edge, half way down), or null. */
-    fun gripAt(): Pair<Float, Float>? {
-        val c = host.selected?.let(host::clipById) ?: return null
-        val p = gripOn(c)
-        return host.toView(c, p.x, p.y)
+    /** The unfinished clipping on top at view ([x], [y]), or null. */
+    fun looseAt(x: Float, y: Float): ScriptureClip? = if (host.loose.isEmpty()) null else (host.clipAt(x, y) as? ScriptureClip)?.takeIf { it.unfinished }
+
+    /**
+     * A finger landed on an unfinished clipping: it is taken at once, with no long press. One that
+     * fills most of the view is left alone, so a finger there still scrolls along it.
+     */
+    fun grabLoose(x: Float, y: Float): Boolean {
+        val c = looseAt(x, y) ?: return false
+        if (host.fixed(c) || c.visible.height * c.scale * host.pxPerMm > host.view.height * MOST_OF_VIEW) return false
+        grab(c, x, y)
+        return true
     }
 
-    /** A finger landed at ([x], [y]): on the selected clipping's grip it starts resizing (true). */
-    fun gripDown(x: Float, y: Float): Boolean {
-        val c = host.selected?.let(host::clipById) ?: return false
-        val near = gripsOn(c).map { host.toView(c, it.x, it.y) }.map { (gx, gy) -> hypot(x - gx, y - gy) }
+    /** A finger tapped at ([x], [y]) without taking hold: on an unfinished clipping its menu opens (true). */
+    fun tapLoose(x: Float, y: Float): Boolean { onHeld?.invoke(looseAt(x, y) ?: return false, x, y); return true }
+
+    /** Everything whose grip shows. */
+    private fun gripped(): List<Placed> = (listOfNotNull(host.selected?.let(host::clipById)) + host.loose).distinctBy { it.id }
+
+    /** Where the selected or unfinished clipping's grip is in view pixels (its right edge, half way down), or null. */
+    fun gripAt(): Pair<Float, Float>? {
+        return grips(gripped().firstOrNull() ?: return null).first()
+    }
+
+    private fun grips(c: Placed): List<Pair<Float, Float>> = gripsIn(c, host.view.height) { x, y -> host.toView(c, x, y) }
+
+    /** A finger landed at ([x], [y]): on a grip that shows it starts resizing (true). */
+    fun gripDown(x: Float, y: Float): Boolean = gripped().any { gripDown(it, x, y) }
+
+    private fun gripDown(c: Placed, x: Float, y: Float): Boolean {
+        val near = grips(c).map { (gx, gy) -> hypot(x - gx, y - gy) }
         val at = near.indices.minByOrNull { near[it] } ?: return false
         if (near[at] >= density * GRIP_REACH_DP) return false
         byLeft = at == 1
@@ -242,7 +265,7 @@ class ClipGestures(val host: Host) {
                         }
                     }
                     else if (f is PlacedObject && f.surface.kind == SurfaceKind.TAPE) TapeShape.lengthened(f, local.x)
-                    else if (f is ScriptureClip && !hasInk(f))
+                    else if (f is ScriptureClip && f.unfinished)
                         f.sized(MmSize((Math.round((local.x - (f.visible.maxX - f.widthMm)) / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm))
                     else {
                         // Scales about the top left of what shows, so that corner stays put.
@@ -328,6 +351,8 @@ class ClipGestures(val host: Host) {
         const val HOLD_DRIFT_DP = 18f
         /** How far beside something still being placed a finger still takes it. */
         const val GRAB_DP = 28f
+        /** An unfinished clipping taller than this share of the view is scrolled along, not taken at a touch. */
+        const val MOST_OF_VIEW = 0.85f
         /** Holding again within this time and reach takes the clipping beneath (OBJECT-09). */
         const val CYCLE_MS = 4_000L
         const val CYCLE_REACH_DP = 24f
@@ -356,6 +381,21 @@ class ClipGestures(val host: Host) {
         /** Every grip of [p]: lettering has one on each side, the right one first (LETTER-03). */
         fun gripsOn(p: Placed): List<app.gumpaper.core.MmPoint> = if (p.surface.kind != SurfaceKind.LETTERING) listOf(gripOn(p))
             else listOf(gripOn(p), p.visible.let { p.placement.toView(it.minX, (it.minY + it.maxY) / 2) })
+
+        /**
+         * Every grip of [p] in the pixels of a view [height] high: half way down as much of its side as
+         * is on screen, so something metres long can be taken by its side wherever it is scrolled to.
+         */
+        fun gripsIn(p: Placed, height: Int, toView: (Double, Double) -> Pair<Float, Float>?): List<Pair<Float, Float>> = gripsOn(p).mapIndexedNotNull { i, g ->
+            val b = p.visible; val x = if (i == 0) b.maxX else b.minX
+            val t = p.placement.toView(x, b.minY); val f = p.placement.toView(x, b.maxY)
+            val (tx, ty) = toView(t.x, t.y) ?: return@mapIndexedNotNull null; val (fx, fy) = toView(f.x, f.y) ?: return@mapIndexedNotNull null
+            val from = minOf(ty, fy); val to = maxOf(ty, fy)
+            val seenFrom = maxOf(from, 0f); val seenTo = minOf(to, height.toFloat())
+            if (to - from < height || seenTo <= seenFrom) return@mapIndexedNotNull toView(g.x, g.y)
+            val share = ((seenFrom + seenTo) / 2 - ty) / (fy - ty)
+            tx + (fx - tx) * share to ty + (fy - ty) * share
+        }
 
         /** Where the tweezers' handle sits: its bottom right corner, or past it on a thing so flat that it would lie on the grip. */
         fun turnOn(p: Placed, dpPerMm: Float): app.gumpaper.core.MmPoint = p.visible.let {

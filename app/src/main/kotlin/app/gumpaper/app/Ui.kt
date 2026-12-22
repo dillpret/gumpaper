@@ -142,6 +142,16 @@ object Ui {
         v.setTextColor(INK)
     }
 
+    /** How much of the foot of [v]'s window the keyboard, or else Android's own bar, covers. */
+    fun keyboardPx(v: android.view.View): Int {
+        val r = v.rootWindowInsets ?: return 0
+        if (android.os.Build.VERSION.SDK_INT >= 30) return r.getInsets(android.view.WindowInsets.Type.ime() or android.view.WindowInsets.Type.systemBars()).bottom
+        // Before Android 11 a window that doesn't resize is told nothing: what is left of it shows.
+        val seen = android.graphics.Rect(); v.getWindowVisibleDisplayFrame(seen)
+        @Suppress("DEPRECATION")
+        return maxOf(r.systemWindowInsetBottom, v.rootView.height - seen.bottom)
+    }
+
     fun title(ctx: Context, text: String, sizeSp: Float = 22f) = TextView(ctx).apply { typeface = app.gumpaper.app.Ui.font(context);
         this.text = text; textSize = sizeSp; setTextColor(INK); gravity = Gravity.CENTER; typeface = font(ctx)
     }

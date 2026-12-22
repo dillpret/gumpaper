@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.KeyEvent
@@ -256,16 +255,6 @@ class LetterEditor(
         super.dispatchDraw(canvas)
     }
 
-    /** How much of the bottom of this view the keyboard covers. */
-    private fun keyboardPx(): Int {
-        val r = rootWindowInsets ?: return 0
-        if (android.os.Build.VERSION.SDK_INT >= 30) return r.getInsets(android.view.WindowInsets.Type.ime() or android.view.WindowInsets.Type.systemBars()).bottom
-        // Before Android 11 a window that doesn't resize is told nothing: what is left of it shows.
-        val seen = Rect(); getWindowVisibleDisplayFrame(seen)
-        @Suppress("DEPRECATION")
-        return max(r.systemWindowInsetBottom, rootView.height - seen.bottom)
-    }
-
     private val inSight = Runnable {
         val l = box.layout
         if (closed || !isAttachedToWindow || l == null) return@Runnable
@@ -273,7 +262,7 @@ class LetterEditor(
         val at = box.selectionEnd.coerceAtLeast(0); val line = l.getLineForOffset(at); val x = l.getPrimaryHorizontal(at) + box.pad
         val pts = floatArrayOf(x, l.getLineTop(line).toFloat(), x, l.getLineBottom(line).toFloat()); lie.mapPoints(pts)
         val low = max(pts[1], pts[3]); val high = min(pts[1], pts[3])
-        val floor = height - keyboardPx() - Ui.dp(context, 24f); val ceiling = bar.bottom + Ui.dp(context, 14f)
+        val floor = height - Ui.keyboardPx(this) - Ui.dp(context, 24f); val ceiling = bar.bottom + Ui.dp(context, 14f)
         // A line taller than what is left keeps its foot in sight.
         val dy = if (low > floor) floor - low else if (high < ceiling) min(ceiling - high, floor - low) else 0f
         if (dy != 0f) { paper.slide(dy); settle(); invalidate() }
