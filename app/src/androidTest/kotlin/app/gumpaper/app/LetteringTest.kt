@@ -24,8 +24,8 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.NotebookBinding
-import app.gumpaper.text.letter.BagLetters
 import app.gumpaper.text.letter.LetterSetting
 import app.gumpaper.text.paste.TypedText
 import org.junit.Assert.assertEquals
@@ -254,30 +254,31 @@ class LetteringTest {
             fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.openWorkshop().f() }
             w { showDivider(workshop.contents.liveDividers.first { it.icon == "book" }.id) }; Thread.sleep(400)
             fun letter(t: LetterTreatment, words: String, stack: Boolean = false) {
-                waitFor("typing box") { w { letterBoard!!.editor != null } }
+                w { decorBoard!!.let { if (it.editor == null) it.begin() } }
+                waitFor("typing box") { w { decorBoard!!.editor != null } }
                 w {
-                    val e = letterBoard!!.editor!!
+                    val e = decorBoard!!.editor!!
                     val st = workshop.contents.lettering().map { graph.reader.look(it.stationery.style!!) as LetterStyle }.first { it.treatment == t }
                     e.box.takeStyle(st.copy(sizeMm = e.box.setting.style.sizeMm, align = e.box.setting.style.align)); e.box.text.insert(0, words)
                     if (stack) e.turnStack()
                 }
-                shot("114-${words.lowercase().replace(' ', '-')}"); w { letterBoard!!.finishTyping() }; Thread.sleep(400)
+                shot("114-${words.lowercase().replace(' ', '-')}"); w { decorBoard!!.finishTyping() }; Thread.sleep(400)
             }
             val bible = w { desk!!.covers()[0] }.book
             fun cover() = w { desk!!.covers().first { it.book.id == bible.id } }
-            w { letterBook(desk!!.covers()[0], spine = false) }; letter(LetterTreatment.FOIL, "Holy Bible")
-            w { letterBoard!!.begin(21.0, 88.0) }; letter(LetterTreatment.EMBOSSED, "Grace"); shot("115-cover"); w { closeLetterBoard() }
-            w { letterBook(desk!!.covers()[0], spine = true) }; letter(LetterTreatment.FOIL, "The Holy Bible", stack = true); shot("116-spine"); w { closeLetterBoard() }
-            assertEquals(2, BagLetters.decode(cover().letters).pieces.size)
-            val spine = BagLetters.decode(cover().spineLetters).pieces.single()
-            assertTrue(spine.lettering.setting.stacked); assertEquals("stands across the spine", 0f, spine.rotDeg, 0.01f)
-            assertTrue("fits on it", spine.lettering.widthMm <= app.gumpaper.app.bag.BookArt.SPINE_W); assertEquals("in its middle", app.gumpaper.app.bag.BookArt.SPINE_W / 2.0, spine.xMm + spine.lettering.widthMm / 2, 0.2)
+            w { decorateBook(desk!!.covers()[0], spine = false) }; letter(LetterTreatment.FOIL, "Holy Bible")
+            w { decorBoard!!.begin(21.0, 88.0) }; letter(LetterTreatment.EMBOSSED, "Grace"); shot("115-cover"); w { closeDecorBoard() }
+            w { decorateBook(desk!!.covers()[0], spine = true) }; letter(LetterTreatment.FOIL, "The Holy Bible", stack = true); shot("116-spine"); w { closeDecorBoard() }
+            assertEquals(2, Decor.decode(cover().decor, bible.id).pieces.size)
+            val on = Decor.decode(cover().spineDecor, bible.id).pieces.single().item; val spine = Decor.decode(cover().spineDecor, bible.id).pieces.single().lettering!!
+            assertTrue(spine.setting.stacked); assertEquals("stands across the spine", 0f, on.rotDeg, 0.01f)
+            assertTrue("fits on it", spine.widthMm <= app.gumpaper.app.bag.BookArt.SPINE_W); assertEquals("in its middle", app.gumpaper.app.bag.BookArt.SPINE_W / 2.0, on.xMm + spine.widthMm / 2, 0.2)
             shot("117-front-out"); w { workshop.standSpineOut(bible.id, true) }; shot("118-spine-out")
             assertTrue(cover().spineOut); w { workshop.undo() }; assertTrue(!cover().spineOut)
-            w { workshop.undo() }; assertNull("one step for the spine's words", cover().spineLetters); w { workshop.redo(); workshop.redo() }
+            w { workshop.undo() }; assertNull("one step for the spine's words", cover().spineDecor); w { workshop.redo(); workshop.redo() }
             val d = w { workshop.contents.liveDividers.first { it.icon != "book" } }
-            w { showDivider(d.id); letterDivider(d) }; letter(LetterTreatment.STITCHED, "Prayer"); w { closeLetterBoard() }; shot("119-divider")
-            graph.onSaveThread { }; assertNotEquals("saved", null, graph.onSaveThread { it.labels(bible.bag)[app.gumpaper.core.bag.BagInk.lettersOf(app.gumpaper.core.bag.BagInk.faceOf(d.id))] })
+            w { showDivider(d.id); decorateDivider(d) }; letter(LetterTreatment.STITCHED, "Prayer"); w { closeDecorBoard() }; shot("119-divider")
+            graph.onSaveThread { }; assertNotEquals("saved", null, graph.onSaveThread { it.labels(bible.bag)[app.gumpaper.core.bag.BagInk.decorOf(app.gumpaper.core.bag.BagInk.faceOf(d.id))] })
         }
     }
 }

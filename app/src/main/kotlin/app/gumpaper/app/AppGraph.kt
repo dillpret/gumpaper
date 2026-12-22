@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-import app.gumpaper.app.bag.BagLetterArt
+import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.app.pictures.ObjectArt
@@ -102,7 +102,7 @@ class AppGraph(context: Context) {
         Workshop.load(reader, bag, saves) { style -> onSaveThread { it.internStyle(style, Id.new()) } }.also {
             workshopCache = it
             ToolArt.piece = { c, sheet, tool, k -> objectArt.drawPiece(c, sheet, ObjectArt.kindOf(tool), bag, k) }
-            BagLetterArt.art = letters
+            DecorArt.kit = DecorArt.Kit(bag, letters, objectArt, meshes, budget) { id -> reader.style(id) }
             ToolArt.letters = { c, style, box, paper -> letters.drawSample(c, letters.sample(style, "Aa"), box.left, box.top, box.right, box.bottom, paper) }
         }
     }

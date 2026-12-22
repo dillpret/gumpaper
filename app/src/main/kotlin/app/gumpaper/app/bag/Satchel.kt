@@ -102,9 +102,9 @@ class SatchelView(
         val items = slots()
         val mirrored = scaleX < 0
         CoverFlap.draw(canvas, items, look, styleOf, visibleTop = -flapBottom / k, chosen = chosen, showEmpty = false,
-            // Left-handed, the whole satchel is mirrored; the writing never is, so it is left off.
+            // Left-handed, the whole satchel is mirrored; what is written and laid on it never is, so it is left off.
             label = if (mirrored) null else c.label(c.bag),
-            letters = { if (!mirrored) BagLetterArt.draw(it, c.bag, c.lettersOn(c.bag), look.argb, k) })
+            things = if (mirrored) null else Triple(c.bag, DecorArt.decor(c.bag, c.decorOn(c.bag)), k))
         active()?.let { a -> CoverFlap.drawActive(canvas, a, styleOf, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
         canvas.restore()
         drawPocket(canvas, c)
@@ -157,10 +157,10 @@ class SatchelView(
 /** A Bible as the bag shows it; [label] is the name written on its cover (BAG-17), empty if none. */
 class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean,
     val label: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.decode(null),
-    /** Ink on its spine, lettering on its cover and its spine (BagLetters bytes), and how it stands (BAG-03, BAG-17, LETTER-01). */
-    val spineLabel: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.EMPTY, val letters: ByteArray? = null, val spineLetters: ByteArray? = null, val spineOut: Boolean = false) {
+    /** Ink on its spine, what is laid on its cover and its spine (Decor bytes), and how it stands (BAG-03, BAG-17). */
+    val spineLabel: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.EMPTY, val decor: ByteArray? = null, val spineDecor: ByteArray? = null, val spineOut: Boolean = false) {
     constructor(book: app.gumpaper.core.model.Book, coverArgb: Int, pageEdges: String, edgeArgb: Int, open: Boolean, bag: BagContents) : this(book, coverArgb, pageEdges, edgeArgb, open, bag.label(book.id),
-        bag.label(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.lettersOn(book.id), bag.lettersOn(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.spineOut(book.id))
+        bag.label(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.decorOn(book.id), bag.decorOn(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.spineOut(book.id))
 }
 
 class OpenBagView(
@@ -295,7 +295,7 @@ class OpenBagView(
         if (cos >= 0f) { canvas.translate(0f, hinge + CoverFlap.H * cos); canvas.scale(1f, cos.coerceAtLeast(0.02f)) }
         else { canvas.translate(0f, hinge); canvas.scale(1f, (-cos).coerceAtLeast(0.02f)) }
         slotRects.clear()
-        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, styleOf, chosen = chosen, label = c.label(c.bag), letters = { BagLetterArt.draw(it, c.bag, c.lettersOn(c.bag), look.argb, k) })
+        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, styleOf, chosen = chosen, label = c.label(c.bag), things = Triple(c.bag, DecorArt.decor(c.bag, c.decorOn(c.bag)), k))
         canvas.restore()
         if (t >= 1f) for ((r, it) in drawn) slotRects += RectF(fx + r.left * k, fy + (hinge + r.top) * k, fx + r.right * k, fy + (hinge + r.bottom) * k) to it
         // The tool in hand stands beside the bag, full length, where it hangs on the closed satchel.

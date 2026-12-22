@@ -2067,6 +2067,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         override val bag: Id get() = bible.bag
         override val art get() = graph.objectArt
         override fun pick(got: (app.gumpaper.core.model.Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
+        override fun copied(): (((app.gumpaper.core.model.Picture) -> Unit) -> Unit)? = copiedPicture()?.let { uri -> { got -> bringPicture({ graph.pictures.import(bag, uri, System.currentTimeMillis()) }, got) } }
         override fun keep(drawn: android.graphics.Bitmap, got: (app.gumpaper.core.model.Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
         override val storage get() = bagStorage
         override fun outline(picture: app.gumpaper.core.model.Picture, got: (List<DoubleArray>) -> Unit) {

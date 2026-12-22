@@ -8,6 +8,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.model.ToolLook
+import app.gumpaper.text.decor.Decor
 
 /**
  * The satchel's cover flap with the quick slots on it (BAG-06; owner, 2026-12-20): a strip of the
@@ -75,25 +76,22 @@ object CoverFlap {
         canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> ToolLook?,
         visibleTop: Float = -H, chosen: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true, label: app.gumpaper.core.bag.LabelInk? = null,
-        /** Draws the lettering on the flap, in its own millimetres from its top left corner (LETTER-01). */
-        letters: ((Canvas) -> Unit)? = null,
+        /** The bag whose flap this is and what is laid on it (BAG-17), at so many pixels a millimetre. */
+        things: Triple<Id, Decor, Float>? = null,
     ): List<Pair<RectF, BagContents.Item>> {
-        leather.color = look.argb
         darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
         val top = maxOf(-H, visibleTop)
         val right = if (showEmpty) W else (slotX(slots.size - 1) + PITCH / 2 + 3f).coerceAtLeast(STAR_W + 8f)
         // The flap itself, its lower corners rounded; it continues up past [visibleTop].
         r.set(0.6f, top - 6f, right + 0.6f, 1.4f); canvas.drawRoundRect(r, 6f, 6f, shadow)
-        r.set(0f, top - 6f, right, 0f); canvas.drawRoundRect(r, 6f, 6f, leather)
-        texture(canvas, r, look.material)
-        r.set(2.5f, top - 6f, right - 2.5f, -2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
-        // The buckle: a strap of the same leather hanging from the flap through a brass buckle,
-        // the satchel's real fastening (owner, 2026-12-20: a stitched star didn't look right).
-        buckle(canvas)
-        // The bag's handwritten name sits on the flap above the star, where there is room.
-        if (label != null && !label.isEmpty && top < -26f) LabelArt.draw(canvas, label, RectF(3f, -H + 2f, STAR_W - 2f, -16f))
-        // Lettering lies on the leather: the tools in their loops hang over it.
-        if (letters != null) { canvas.save(); canvas.clipRect(0f, top, right, 0f); canvas.translate(0f, -H); letters(canvas); canvas.restore() }
+        bare(canvas, look, top, right, label)
+        // What is laid on it lies on the leather: the tools in their loops hang over it.
+        if (things != null) {
+            val (bag, decor, k) = things
+            canvas.save(); canvas.clipRect(0f, top, right, 0f); canvas.translate(0f, -H)
+            DecorArt.draw(canvas, DecorArt.Worn(bag, W, H, 6f, look.argb, look.hashCode() * 31 + (label?.let(DecorArt::stampOf) ?: 0)) { c -> c.save(); c.translate(0f, H); bare(c, look, -H, W, label); c.restore() }, decor, k)
+            canvas.restore()
+        }
         val out = ArrayList<Pair<RectF, BagContents.Item>>()
         canvas.save(); canvas.clipRect(0f, top, W + 40f, 40f)
         for (i in 0 until SLOTS) {
@@ -133,6 +131,20 @@ object CoverFlap {
         }
         canvas.restore()
         return out
+    }
+
+    /** The flap's leather with its stitching, its buckle and the bag's name. */
+    private fun bare(canvas: Canvas, look: SatchelLook, top: Float, right: Float, label: app.gumpaper.core.bag.LabelInk?) {
+        leather.color = look.argb
+        darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
+        r.set(0f, top - 6f, right, 0f); canvas.drawRoundRect(r, 6f, 6f, leather)
+        texture(canvas, r, look.material)
+        r.set(2.5f, top - 6f, right - 2.5f, -2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
+        // The buckle: a strap of the same leather hanging from the flap through a brass buckle,
+        // the satchel's real fastening (owner, 2026-12-20: a stitched star didn't look right).
+        buckle(canvas)
+        // The bag's handwritten name sits on the flap above the star, where there is room.
+        if (label != null && !label.isEmpty && top < -26f) LabelArt.draw(canvas, label, RectF(3f, -H + 2f, STAR_W - 2f, -16f))
     }
 
     private val weave = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 0.3f }

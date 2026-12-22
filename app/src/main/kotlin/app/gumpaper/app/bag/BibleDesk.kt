@@ -6,6 +6,8 @@ import android.graphics.RectF
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.bag.BagInk
+import app.gumpaper.text.decor.Decor
 
 /**
  * The Bibles of the open bag, as the bag views see them (BIBLE-08 to BIBLE-10). Study implements
@@ -72,56 +74,73 @@ object BookArt {
     fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null) =
         if (b.spineOut) spine(canvas, b, x, y, face) else front(canvas, b, x, y, face)
 
-    private fun letters(b: BookCover, wearer: app.gumpaper.core.Id, bytes: ByteArray?, face: BagFace?): (Canvas) -> Unit =
-        { c -> BagLetterArt.draw(c, wearer, bytes, b.coverArgb, face?.pxPerMm ?: 4f) }
-
-    /** [b]'s spine: its cover's colour rounding away at both sides, with raised bands, its label, ink and lettering. */
-    fun spine(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, letters: (Canvas) -> Unit = letters(b, app.gumpaper.core.bag.BagInk.spineOf(b.book.id), b.spineLetters, face)) {
+    /** [b]'s spine: its cover's colour rounding away at both sides, with raised bands, its label, ink and whatever is laid on it ([things] while that is being changed). */
+    fun spine(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, things: Decor? = null) {
         r.set(x + 1.2f, y + 1.6f, x + SPINE_W + 1.6f, y + H + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
-        p.color = b.coverArgb; r.set(x, y, x + SPINE_W, y + H); canvas.drawRoundRect(r, 2.2f, 2.2f, p)
-        val dark = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.42f) and 0xFFFFFF; val light = 0xFFFFFF
-        p.shader = android.graphics.LinearGradient(x, 0f, x + SPINE_W, 0f, intArrayOf(dark or 0xB0000000.toInt(), dark or 0x20000000, light or 0x26000000, dark or 0x10000000, dark or 0xC0000000.toInt()),
-            floatArrayOf(0f, 0.22f, 0.4f, 0.7f, 1f), android.graphics.Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(r, 2.2f, 2.2f, p); p.shader = null
-        for (at in BANDS) {
-            p.color = 0x40000000; canvas.drawRect(x, y + at + 0.7f, x + SPINE_W, y + at + 1.3f, p)
-            p.color = 0x2EFFFFFF; canvas.drawRect(x, y + at - 0.7f, x + SPINE_W, y + at - 0.1f, p)
-        }
-        val owner = app.gumpaper.core.bag.BagInk.spineOf(b.book.id); val ink = face?.shown(owner, b.spineLabel) ?: b.spineLabel
+        canvas.save(); canvas.translate(x, y); bareSpine(canvas, b)
+        val owner = BagInk.spineOf(b.book.id); val ink = face?.shown(owner, b.spineLabel) ?: b.spineLabel
         // The name written for the cover goes on the spine too, until the spine has something of its own.
-        if (!b.label.isEmpty && b.label.space == LabelInk.Space.STRIP && !ink.hasInk && b.spineLetters == null) {
-            canvas.save(); canvas.translate(x + SPINE_W / 2, y + H / 2); canvas.rotate(90f)
+        if (!b.label.isEmpty && b.label.space == LabelInk.Space.STRIP && !ink.hasInk && b.spineDecor == null) {
+            canvas.save(); canvas.translate(SPINE_W / 2, H / 2); canvas.rotate(90f)
             val half = 25f; val high = half * 2 * LabelInk.H / LabelInk.W / 2
             val hh = high.coerceAtMost(SPINE_W / 2 - 2f)
             p.color = PLATE; r.set(-half, -hh, half, hh); canvas.drawRoundRect(r, 1.2f, 1.2f, p)
             r.inset(1f, 0.6f); LabelArt.draw(canvas, b.label, RectF(r))
             canvas.restore()
         }
-        canvas.save(); r.set(x, y, x + SPINE_W, y + H); canvas.clipRect(r); canvas.translate(x, y)
-        if (ink.hasInk || face?.live?.first == owner) face?.drawInk(canvas, owner, ink) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) }
-        letters(canvas)
+        r.set(0f, 0f, SPINE_W, H); canvas.clipRect(r)
+        val on = DecorArt.Worn(owner, SPINE_W, H, 2.2f, b.coverArgb, DecorArt.stampOf(ink), shade = rounding(b.coverArgb)) { c -> bareSpine(c, b); drawBase(c, ink, face) }
+        worn(canvas, on, ink, things ?: face?.shown(owner, b.spineDecor) ?: DecorArt.decor(owner, b.spineDecor), face)
         canvas.restore()
     }
+
+    private fun bareSpine(canvas: Canvas, b: BookCover) {
+        p.color = b.coverArgb; r.set(0f, 0f, SPINE_W, H); canvas.drawRoundRect(r, 2.2f, 2.2f, p)
+        p.shader = rounding(b.coverArgb); canvas.drawRoundRect(r, 2.2f, 2.2f, p); p.shader = null
+        for (at in BANDS) {
+            p.color = 0x40000000; canvas.drawRect(0f, at + 0.7f, SPINE_W, at + 1.3f, p)
+            p.color = 0x2EFFFFFF; canvas.drawRect(0f, at - 0.7f, SPINE_W, at - 0.1f, p)
+        }
+    }
+
+    /** The shade of a spine rounding away at both sides. */
+    private fun rounding(argb: Int): android.graphics.Shader {
+        val dark = ToolArt.mix(argb, 0xFF000000.toInt(), 0.42f) and 0xFFFFFF; val light = 0xFFFFFF
+        return android.graphics.LinearGradient(0f, 0f, SPINE_W, 0f, intArrayOf(dark or 0xB0000000.toInt(), dark or 0x20000000, light or 0x26000000, dark or 0x10000000, dark or 0xC0000000.toInt()),
+            floatArrayOf(0f, 0.22f, 0.4f, 0.7f, 1f), android.graphics.Shader.TileMode.CLAMP)
+    }
+
+    private fun drawBase(canvas: Canvas, ink: LabelInk, face: BagFace?) = face?.drawBase(canvas, ink) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) }
+
+    private fun worn(canvas: Canvas, on: DecorArt.Worn, ink: LabelInk, decor: Decor, face: BagFace?) {
+        if (face != null) { face.drawWorn(canvas, on, ink, decor); return }
+        drawBase(canvas, ink, null); DecorArt.draw(canvas, on, decor, 4f)
+    }
+
     /** Where a spine's raised bands cross it, clear of the title between them. */
     private val BANDS = floatArrayOf(7f, 12f, H - 12f, H - 7f)
 
-    /** [b] standing front out. */
-    fun front(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, letters: (Canvas) -> Unit = letters(b, b.book.id, b.letters, face)) {
+    /** [b] standing front out, with whatever is laid on it ([things] while that is being changed). */
+    fun front(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, things: Decor? = null) {
         r.set(x + 1.2f, y + 1.6f, x + W + 2.2f, y + H + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
         p.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
         r.set(x + 2f, y + 2f, x + W + 2.5f, y + H - 2f); canvas.drawRect(r, p)
-        p.color = b.coverArgb
-        r.set(x, y, x + W, y + H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
-        p.color = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
-        r.set(x, y, x + 5f, y + H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
         // Ink written straight on the cover, in cover millimetres (owner, 2026-12-19).
         val label = face?.shown(b.book.id, b.label) ?: b.label
-        if (label.space == LabelInk.Space.OBJECT) {
-            canvas.save(); r.set(x, y, x + W, y + H); canvas.clipRect(r); canvas.translate(x, y)
-            face?.drawInk(canvas, b.book.id, label) ?: label.strokes.forEach { LabelArt.stroke(canvas, it) }
-            canvas.restore()
-        } else if (!b.label.isEmpty) bookplate(canvas, b, x, y)
-        canvas.save(); r.set(x, y, x + W, y + H); canvas.clipRect(r); canvas.translate(x, y); letters(canvas); canvas.restore()
+        val ink = if (label.space == LabelInk.Space.OBJECT) label else LabelInk.BLANK
+        canvas.save(); canvas.translate(x, y); bareFront(canvas, b, label)
+        r.set(0f, 0f, W, H); canvas.clipRect(r)
+        val on = DecorArt.Worn(b.book.id, W, H, 2.5f, b.coverArgb, DecorArt.stampOf(label)) { c -> bareFront(c, b, label); drawBase(c, ink, face) }
+        worn(canvas, on, ink, things ?: face?.shown(b.book.id, b.decor) ?: DecorArt.decor(b.book.id, b.decor), face)
+        canvas.restore()
+    }
+
+    private fun bareFront(canvas: Canvas, b: BookCover, label: LabelInk) {
+        p.color = b.coverArgb
+        r.set(0f, 0f, W, H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
+        p.color = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
+        r.set(0f, 0f, 5f, H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
+        if (label.space == LabelInk.Space.STRIP && !label.isEmpty) bookplate(canvas, b, 0f, 0f)
     }
 
     /** Paper for the name plate on a cover: a cream label pasted on, so any ink reads on any cover. */

@@ -173,7 +173,7 @@ class ClipGestures(val host: Host) {
         byPen = true
         val shown = pending ?: host.selected?.let(host::clipById)?.takeIf { !host.fixed(it) }
         if (shown != null) {
-            val t = turnOn(shown); val (tx, ty) = host.toView(shown, t.x, t.y)
+            val t = turnOn(shown, host.pxPerMm / density); val (tx, ty) = host.toView(shown, t.x, t.y)
             if (hypot(x - tx, y - ty) < density * GRIP_REACH_DP) {
                 from = shown; now = shown; dragStarted = false; mode = Mode.TURN
                 downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
@@ -357,8 +357,13 @@ class ClipGestures(val host: Host) {
         fun gripsOn(p: Placed): List<app.gumpaper.core.MmPoint> = if (p.surface.kind != SurfaceKind.LETTERING) listOf(gripOn(p))
             else listOf(gripOn(p), p.visible.let { p.placement.toView(it.minX, (it.minY + it.maxY) / 2) })
 
-        /** Where the tweezers' handle sits: its bottom right corner, clear of the grip. */
-        fun turnOn(p: Placed): app.gumpaper.core.MmPoint = p.visible.let { p.placement.toView(it.maxX, it.maxY) }
+        /** Where the tweezers' handle sits: its bottom right corner, or past it on a thing so flat that it would lie on the grip. */
+        fun turnOn(p: Placed, dpPerMm: Float): app.gumpaper.core.MmPoint = p.visible.let {
+            val below = (APART_DP / dpPerMm / p.scale - it.height / 2).coerceAtLeast(0.0)
+            p.placement.toView(it.maxX, it.maxY + below)
+        }
+        /** How far apart the middles of the two handles are at least. */
+        private const val APART_DP = 34.0
 
         /** The tweezers' corner handle: a round arrow, centred at view ([x], [y]). */
         fun drawTurn(canvas: android.graphics.Canvas, x: Float, y: Float, context: android.content.Context, paint: android.graphics.Paint) {

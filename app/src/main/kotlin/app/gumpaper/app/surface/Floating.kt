@@ -1,0 +1,87 @@
+package app.gumpaper.app.surface
+
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.TapeEnd
+import app.gumpaper.core.model.TapeShape
+import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.toPath
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Placed objects off their paper: held, being placed or landing. Each is drawn once whole, as a
+ * picture that then follows the finger while it moves, turns and grows. Pages and the bag's
+ * close-ups both lift things with it, so they feel the same everywhere.
+ */
+class Floating(private val art: ObjectArt, private val bag: Id, private val renderer: TileRenderer, private val ink: (PlacedObject) -> List<Pair<InkPortion, BrushStyle>>) {
+    private class Drawn(val bmp: Bitmap, val area: MmRect, val size: MmSize, val look: ObjectLook, val pxPerMm: Float)
+    private val drawn = HashMap<Id, Drawn>()
+
+    fun forget(id: Id) { drawn.remove(id) }
+    fun keepOnly(ids: Set<Id>) { drawn.keys.retainAll(ids) }
+
+    /**
+     * Draws [o] on [canvas], which is in [o]'s own millimetres, for a view that shows its paper at
+     * [k] pixels a millimetre. [lifted] gives it the shadow of being held; while [moving] its
+     * picture is kept however large it grows. It lies over a paper coloured [paperArgb].
+     */
+    fun draw(canvas: Canvas, o: PlacedObject, k: Float, lifted: Boolean, moving: Boolean, dark: Boolean, paperArgb: Int) {
+        val f = picture(o, k * o.scale, moving, dark, paperArgb)
+        canvas.save()
+        if (o.surface.kind == SurfaceKind.TAPE) {
+            val cut = (o.surface.outline ?: Outline.rect(o.widthMm, o.heightMm)).toPath()
+            if (lifted) {
+                // Only round the strip: a see-through one would show its own shadow.
+                canvas.save(); canvas.clipOutPath(cut)
+                val a = Math.toRadians(-o.rotDeg.toDouble()); val up = 1.1f / o.scale
+                canvas.translate((0.35 * up * Math.cos(a) - up * Math.sin(a)).toFloat(), (0.35 * up * Math.sin(a) + up * Math.cos(a)).toFloat())
+                canvas.drawPath(cut, tapeLift); canvas.restore()
+            }
+            canvas.clipPath(cut)
+        }
+        canvas.drawBitmap(f.bmp, null, RectF(f.area.minX.toFloat(), f.area.minY.toFloat(), f.area.maxX.toFloat(), f.area.maxY.toFloat()), smooth)
+        canvas.restore()
+    }
+
+    private fun picture(o: PlacedObject, want: Float, moving: Boolean, dark: Boolean, paperArgb: Int): Drawn {
+        val tape = o.surface.kind == SurfaceKind.TAPE; val letters = o.surface.kind == SurfaceKind.LETTERING
+        // Tape is drawn as a longer square-ended piece and cut to length as it goes on screen, so
+        // pulling it out does not draw it again for every millimetre.
+        val piece = if (!tape) o else TapeShape.lengthened(o.looking(o.look.copy(tapeEnd = TapeEnd.SQUARE)), ceil(o.widthMm / TAPE_PIECE_MM) * TAPE_PIECE_MM)
+        val size = piece.surface.size!!
+        drawn[o.id]?.let { f -> if (f.look == o.look && f.size == size && (want < f.pxPerMm * 1.6f || moving)) return f }
+        val area = if (tape) piece.visible else o.visible.outset(LIFT_MM / o.scale)
+        val px = min(want, MOST_PX / max(area.width, area.height).toFloat())
+        val bmp = Bitmap.createBitmap(ceil(area.width * px).toInt().coerceAtLeast(1), ceil(area.height * px).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.scale(px, px); c.translate(-area.minX.toFloat(), -area.minY.toFloat())
+        if (!tape) { c.save(); c.translate(0.6f / o.scale, 1.7f / o.scale); art.drawLift(c, o, bag, 0x46000000, 1.5f / o.scale); c.restore() }
+        art.draw(c, piece, bag, px.toDouble(), area, if (letters) emptyList() else ink(o), renderer, dark, shadow = false, pageArgb = if (letters) paperArgb else o.look.paperArgb)
+        return Drawn(bmp, area, size, o.look, px).also { drawn[o.id] = it }
+    }
+
+    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val tapeLift = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x3C000000; maskFilter = BlurMaskFilter(0.9f, BlurMaskFilter.Blur.NORMAL) }
+
+    private companion object {
+        /** Room round a floating object's picture for its shadow, and the picture's longest side. */
+        const val LIFT_MM = 5.0
+        const val MOST_PX = 1800f
+        const val TAPE_PIECE_MM = 60.0
+    }
+}
