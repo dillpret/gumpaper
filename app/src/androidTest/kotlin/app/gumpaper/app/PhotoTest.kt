@@ -231,7 +231,7 @@ class PhotoTest {
             waitFor("moved") { objects().single().centre.y > laid.centre.y + 5 }
             settled(); shot("64-photo-moved")
 
-            // UX-14, SAFE-08: held and let go, its menu opens; taking it off is only an undo away.
+            // UX-15, SAFE-08: held and let go, its menu opens; taking it off is only an undo away.
             val c1 = screen(objects().single())
             press(s, c1[0], c1[1], 750)
             waitFor("photo menu") { on(s) { a -> a.study!!.clipMenuView != null } }

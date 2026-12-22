@@ -17,7 +17,7 @@ import kotlin.math.hypot
  * One way to handle everything laid on paper by finger, wherever it lies (owner 2026-12-21: Bible
  * page, margin and notebook clippings behave the same, so a fix to one fixes all; photos,
  * stickers, notes and scraps are [Placed] too, so they behave the same again). A finger held
- * on a clipping takes hold of it like every held thing (UX-14): a loose (untaped) one lifts and
+ * on a clipping takes hold of it like every held thing (UX-15): a loose (untaped) one lifts and
  * follows the finger once it really moves (OBJECT-09): one finger drags it, two also pinch to
  * scale and twist to turn it about their centre, with a gentle snap to square. Let go without
  * dragging and its menu opens ([onHeld]); a finger may wobble [HOLD_DRIFT_DP] first. Holding the
@@ -201,7 +201,7 @@ class ClipGestures(val host: Host) {
         return f.placedAt(xMm = c.x + vx * Math.cos(r) - vy * Math.sin(r), yMm = c.y + vx * Math.sin(r) + vy * Math.cos(r), rotDeg = (f.rotDeg + d.toFloat()) % 360f, scale = s)
     }
 
-    /** Lets go of a held clipping without moving it: its menu opens (UX-14). */
+    /** Lets go of a held clipping without moving it: its menu opens (UX-15). */
     private fun letGo(c: Placed) {
         lastHoldAt = android.os.SystemClock.uptimeMillis()
         onHeld?.invoke(c, downX, downY)
@@ -221,7 +221,7 @@ class ClipGestures(val host: Host) {
                 val (cx, cy, span) = centroid(e, -1)
                 // A taped clipping stays put; only letting go matters.
                 if (mode == Mode.PRESS) return true
-                // Fingers wobble while holding: only a real move drags it (UX-14). The grip moves at once.
+                // Fingers wobble while holding: only a real move drags it (UX-15). The grip moves at once.
                 val reach = (if (mode == Mode.RESIZE || mode == Mode.TURN || byPen) TAP_SLOP_DP else HOLD_DRIFT_DP) * density
                 if (!dragStarted && hypot(cx - downX, cy - downY) > reach) { dragStarted = true; onDragStart?.invoke() }
                 if (!dragStarted && fingers < 2) return true
@@ -324,7 +324,7 @@ class ClipGestures(val host: Host) {
 
     companion object {
         const val TAP_SLOP_DP = 10f
-        /** After a hold, how far a finger may wander before it drags (UX-14; same as pages and headings). */
+        /** After a hold, how far a finger may wander before it drags (UX-15; same as pages and headings). */
         const val HOLD_DRIFT_DP = 18f
         /** How far beside something still being placed a finger still takes it. */
         const val GRAB_DP = 28f
