@@ -129,6 +129,20 @@ class ClipGestures(val host: Host) {
         host.held = p
     }
 
+    /**
+     * A finger landed at ([x], [y]) on [p], something still being placed: it moves at once, with
+     * no long press (NAV-11). False when the finger is beside it.
+     */
+    fun grabPending(p: Placed?, x: Float, y: Float): Boolean {
+        p ?: return false
+        val (px, py) = host.toParent(p, x, y)
+        val l = p.placement.toLocal(px, py)
+        // Generous, so a small sticker can be pinched with two whole fingers.
+        if (!p.holds(l.x, l.y, (GRAB_DP * density / host.pxPerMm / p.scale).toDouble())) return false
+        grab(p, x, y)
+        return true
+    }
+
     /** Lets go of a held clipping without moving it: its menu opens (UX-14). */
     private fun letGo(c: Placed) {
         lastHoldAt = android.os.SystemClock.uptimeMillis()
@@ -238,6 +252,8 @@ class ClipGestures(val host: Host) {
         /** After a hold, how far a finger may wander before it drags (UX-14; same as pages and headings). */
         const val HOLD_DRIFT_DP = 18f
         /** Holding again within this time and reach takes the clipping beneath (OBJECT-09). */
+        /** How far beside something still being placed a finger still takes it. */
+        const val GRAB_DP = 28f
         const val CYCLE_MS = 4_000L
         const val CYCLE_REACH_DP = 24f
         const val GRIP_REACH_DP = 26f

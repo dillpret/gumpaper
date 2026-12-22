@@ -391,5 +391,85 @@ class PhotoTest {
         }
     }
 
+    /** The same on the Bible: a photo on the page, a sticky note brought over into a note's margin (WU-26). */
+    @Test fun onTheBibleAndInItsMargin() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        val file = File(inst.targetContext.cacheDir, "landscape-bible-test.jpg")
+        landscape(1800, 1200).let { b -> FileOutputStream(file).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }; b.recycle() }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
+            val study = on(s) { a -> a.study!! }
+            val page = study.page; val margin = study.margin
+            on(s) { _ -> study.jumpTo(0, 1); study.selectPen(); study.openMargin() }
+            waitFor("page drawn") { on(s) { _ -> page.tiles.busy == 0 && page.pxPerMm > 0f } }
+            var steps = 0
+            fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { _ -> o = page.layer.pending ?: margin.layer.pending }; return o }
+            fun lying(): List<PlacedObject> = on(s) { _ -> (page.layer.lying.values + margin.layer.lying.values).flatten().filterIsInstance<PlacedObject>() }
+            fun onPage(o: PlacedObject): FloatArray = on(s) { _ -> floatArrayOf(page.left + ((o.centre.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((o.centre.y - page.oy) * page.pxPerMm).toFloat()) }
+            fun settled() { waitFor("drawn") { on(s) { _ -> page.tiles.busy == 0 } }; Thread.sleep(300) }
+            val before = lying().size
+
+            // A photo: held over the page, pinched while still in the hand, laid down.
+            on(s) { _ -> study.takePicture(Uri.fromFile(file)) }
+            waitFor("photo held") { held() != null }
+            val h = held()!!; val hp = onPage(h)
+            shot("81-bible-photo-held")
+            pinch(s, hp[0], hp[1], 0.8f, 6f)
+            assertTrue("pinched while held", held()!!.scale < h.scale * 0.95f)
+            clickDesc(s, { it.study }, "Place it"); steps++
+            waitFor("photo on the page") { lying().size == before + 1 }
+            val photo = lying().maxBy { it.surface.createdAt }
+            assertEquals(on(s) { _ -> page.surface }, photo.parent)
+            settled(); shot("82-bible-photo")
+
+            // Held and dragged; its menu; and written on, the ink its own.
+            val p0 = onPage(photo)
+            press(s, p0[0], p0[1], 750, dy = 150f); steps++
+            waitFor("moved") { lying().single { it.id == photo.id }.yMm > photo.yMm + 3 }
+            val p1 = onPage(lying().single { it.id == photo.id })
+            press(s, p1[0], p1[1], 750)
+            waitFor("menu") { on(s) { _ -> study.clipMenuView != null } }
+            shot("83-bible-photo-menu")
+            on(s) { _ -> assertNotNull(find(study.clipMenuView) { it.contentDescription?.toString() == "Shape and frame" }) }
+            press(s, page.left + 30f, page.height - 60f, 50) // a tap elsewhere closes it
+            Thread.sleep(400)
+            stroke(s, (0..30).map { i -> floatArrayOf(p1[0] - 90f + i * 6f, p1[1] + 14f * kotlin.math.sin(i / 3f)) }); steps++
+            waitFor("ink on the photo") { on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
+            settled(); shot("84-bible-photo-written")
+
+            // A note for the margin, then a sticky note tapped over into it, still in the hand, and laid.
+            on(s) { _ -> study.pressNewNote() }
+            val y = page.height * 0.3f
+            stroke(s, (0..30).map { i -> floatArrayOf(page.left + page.width * 0.4f + i * 5f, y) }); steps++
+            waitFor("a section") { on(s) { _ -> margin.sections.any { it.note.id == study.notes.focused } } }
+            Thread.sleep(900)
+            on(s) { _ -> study.pickFromBag(study.workshopContents().items.first { it.stationery.tool == ToolType.STICKY_NOTE && it.stationery.trashedAt == null }) }
+            waitFor("note held") { held() != null }
+            shot("85-note-over-bible")
+            val spot = on(s) { _ -> val sec = margin.sections.first { it.note.id == study.notes.focused }; floatArrayOf(margin.left + margin.width * 0.5f, margin.top + margin.screenY(sec.originY + 4.0)) }
+            press(s, spot[0], spot[1], 50)
+            waitFor("over in the margin") { on(s) { _ -> margin.layer.pending != null && page.layer.pending == null } }
+            shot("86-note-over-margin")
+            clickDesc(s, { it.study }, "Place it"); steps++
+            waitFor("in the section") { on(s) { _ -> margin.layer.lying.values.flatten().size == 1 } }
+            val note = on(s) { _ -> margin.layer.lying.values.flatten().single() }
+            waitFor("the section makes room") { on(s) { _ -> margin.sections.single { it.note.section == note.parent }.let { it.placed.bottom - it.originY } >= note.corners.maxOf { it.y } } }
+            settled()
+            val c = on(s) { _ -> val sec = margin.sectionOf(note)!!; floatArrayOf(margin.left + margin.screenX(sec.originX + note.centre.x), margin.top + margin.screenY(sec.originY + note.centre.y)) }
+            stroke(s, (0..30).map { i -> floatArrayOf(c[0] - 60f + i * 4f, c[1] + 10f * kotlin.math.sin(i / 3f)) }); steps++
+            waitFor("ink on the note") { on(s) { _ -> study.doc.inkIn(note.id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
+            settled(); shot("87-margin-note-written")
+            waitFor("saved") { graph.reader.objectById(note.id) != null }
+
+            // Everything comes off again, one step at a time.
+            repeat(steps) { on(s) { _ -> study.undo() }; Thread.sleep(200) }
+            waitFor("all undone") { lying().size == before }
+        }
+        Thread.sleep(1500)
+        graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'") }
+    }
+
     private fun objects0(n: app.gumpaper.app.notebook.NotebookMode) = n.view.lying.values.flatten().filterIsInstance<PlacedObject>()
 }

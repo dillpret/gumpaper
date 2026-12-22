@@ -33,7 +33,6 @@ object BibleSheets {
         val bottoms = DoubleArray(layout.lines.size) { layout.lines[it].bottom }
         val bibleArgb = margin.bibleArgb or 0xFF000000.toInt()
         val notesW = margin.shownWidthMm
-        val clipArt = page.clipPainter?.art; val laid = page.clips
         val sections = if (withNotes) margin.sections.mapNotNull { s ->
             val f = s.fragments.minByOrNull { it.top } ?: return@mapNotNull null
             val e = margin.exportSection(s, notesW) ?: return@mapNotNull null
@@ -57,15 +56,7 @@ object BibleSheets {
                     val region = MmRect(0.0, bt, w, bb)
                     val ink = page.inkFor(scroll, region)
                     if (h > bb - bt) c.drawRect(0f, ((bb - bt) * k).toFloat(), (w * k).toFloat(), (h * k).toFloat(), Paint().apply { color = bibleArgb })
-                    PageDrawing.draw(c, renderer, region, k, TileContent(art, ink))
-                    // Scripture clippings lying on the page (XREF-05), on top of its ink.
-                    if (clipArt != null) {
-                        c.save(); c.clipRect(0f, 0f, (w * k).toFloat(), ((bb - bt) * k).toFloat())
-                        for (cl in laid) if (cl.yMm < bb && cl.yMm + cl.heightMm > bt)
-                            clipArt.drawPlaced(c, cl, (cl.xMm * k).toFloat(), ((cl.yMm - bt) * k).toFloat(), k.toFloat(), bibleArgb,
-                                page.inkFor(cl.id, MmRect(-1e5, -1e5, 1e5, 1e5)), renderer)
-                        c.restore()
-                    }
+                    PageDrawing.draw(c, renderer, region, k, TileContent(art, ink, lying = page.layer.art(scroll, region, preview = false, lifted = null)))
                     if (withNotes) {
                         c.save(); c.translate((w * k).toFloat(), 0f)
                         c.drawRect(0f, 0f, (notesW * k).toFloat(), (h * k).toFloat(), Paint().apply { color = margin.paperArgb or 0xFF000000.toInt() })

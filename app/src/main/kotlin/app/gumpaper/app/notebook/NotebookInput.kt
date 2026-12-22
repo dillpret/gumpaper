@@ -66,19 +66,6 @@ class NotebookInput(
     /** Lays down what is being placed (a tap beside it, or the pen landing). */
     var onPlace: (() -> Unit)? = null
 
-    /** A finger landed on something still being placed: it moves at once, no long press (NAV-11). */
-    private fun grabPending(x: Float, y: Float): Boolean {
-        val p = view.pending ?: return false
-        val i = view.indexOf(p.parent).takeIf { it >= 0 } ?: return false
-        val m = view.screenToPage(i); val at = floatArrayOf(x, y); m.mapPoints(at)
-        val l = p.placement.toLocal(at[0].toDouble(), at[1].toDouble())
-        // Generous, so a small sticker can be pinched with two whole fingers.
-        val slop = GRAB_DP * view.resources.displayMetrics.density / view.pxPerMm / p.scale
-        if (!p.holds(l.x, l.y, slop.toDouble())) return false
-        clipGestures.grab(p, x, y)
-        return true
-    }
-
     private var tapX = 0f; private var tapY = 0f; private var tapMoved = false
 
     private val clipHold = Runnable {
@@ -251,7 +238,7 @@ class NotebookInput(
             if (!view.paged) {
                 val b = view.binding
                 val r = MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9)
-                return SurfaceStack(clipLayers(surface, 0.0) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(r))))
+                return SurfaceStack(view.layer.stack(surface) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(r))))
             }
             // This page and its neighbours, placed relative to this page (its millimetres are the stroke's).
             val y0 = view.pageY(index)
@@ -265,22 +252,10 @@ class NotebookInput(
                 SurfaceStack.Layer(SurfacePlacement(p.id, Placement2D.at(0.0, view.pageY(i) - y0), Region.rect(MmRect(0.0, 0.0, size.width, size.height))))
             }
             // Clippings lie on top of every page and heading (topmost first), then headings, then the pages.
-            return SurfaceStack(near.flatMap { i -> clipLayers(view.pages[i].id, view.pageY(i) - y0) } + near.flatMap { i -> headingLayers(i, view.pageY(i) - y0) } + pagesLayers)
+            return SurfaceStack(near.flatMap { i -> view.layer.stack(view.pages[i].id, view.pageY(i) - y0) } + near.flatMap { i -> headingLayers(i, view.pageY(i) - y0) } + pagesLayers)
         }
         override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> = Mark(Id.new(), action, styleId) to materialize(surface)
 
-        /**
-         * What lies on [page], placed [dy] below this page's top, topmost first: ink goes to
-         * whatever is on top there, inside its visible shape (OBJECT-01, OBJECT-20). Every
-         * clipping takes ink like any slip of paper, taped or not (owner 2026-12-21: having to
-         * tape it first did not work in practice); the ink is its own (OBJECT-01), so it moves
-         * and scales with it.
-         */
-        private fun clipLayers(page: Id, dy: Double): List<SurfaceStack.Layer> = view.lyingOn(page).asReversed().map { c ->
-            val rect = c.surface.outline?.let(Region::outline) ?: Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
-            val placed = SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), rect)
-            SurfaceStack.Layer(placed, covers = rect)
-        }
         /** Writing inside a heading belongs to it (NOTE-06, OBJECT-01); newest on top. */
         private fun headingLayers(i: Int, dy: Double): List<SurfaceStack.Layer> {
             val held = view.held?.id
@@ -328,7 +303,7 @@ class NotebookInput(
                 tapX = e.x; tapY = e.y; tapMoved = false
                 // The selected clipping's grip resizes it (CLIP-04).
                 if (clipGestures.gripDown(e.x, e.y)) { mode = Mode.RESIZE; return true }
-                if (grabPending(e.x, e.y)) { view.removeCallbacks(longPress); mode = Mode.LIFT; return true }
+                if (clipGestures.grabPending(view.pending, e.x, e.y)) { view.removeCallbacks(longPress); mode = Mode.LIFT; return true }
                 velocity?.recycle(); velocity = VelocityTracker.obtain()
                 mode = Mode.PAN
                 baseline(e, -1)
@@ -397,8 +372,6 @@ class NotebookInput(
         /** Usual sizes of H1 to H3 areas placed by a tap, in millimetres. */
         private val DEFAULT_SIZES = listOf(90.0 to 16.0, 70.0 to 12.0, 50.0 to 9.0)
         const val HOLD_MS = 500L
-        /** How far outside something being placed a finger still takes hold of it. */
-        const val GRAB_DP = 28f
         /** After a hold, how far a finger may wander before it counts as a drag (shared with the page overview). */
         const val HOLD_DRIFT_DP = app.gumpaper.app.notebook.PageOverview.HOLD_DRIFT_DP
         const val RIPPLE_DELAY_MS = 110L

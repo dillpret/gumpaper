@@ -68,6 +68,8 @@ class StudyInput(
      * places it when it returns true; the tap then does nothing else.
      */
     var placing: ((x: Float, y: Float, inMargin: Boolean) -> Boolean)? = null
+    /** Lays down something new still being placed (the pen landing). */
+    var onPlace: (() -> Unit)? = null
     private var held = false
 
     /** Holding, carrying, twisting and resizing clippings on the page: the same gestures as in the margin and notebooks. */
@@ -130,7 +132,7 @@ class StudyInput(
                     MotionEvent.ACTION_DOWN -> { marginDownX = e.x; marginDownY = e.y; marginMoved = false }
                     MotionEvent.ACTION_POINTER_DOWN -> marginMoved = true
                     MotionEvent.ACTION_MOVE -> if (abs(e.x - marginDownX) + abs(e.y - marginDownY) > TAP_SLOP) marginMoved = true
-                    MotionEvent.ACTION_UP -> if (!marginMoved && place(e.x, e.y, true)) {
+                    MotionEvent.ACTION_UP -> if (!marginMoved && !margin!!.clipGestures.carrying && place(e.x, e.y, true)) {
                         // Laid down: the margin sees a cancelled gesture, not a tap (no focus change).
                         e.action = MotionEvent.ACTION_CANCEL; margin!!.touch(e); return true
                     }
@@ -159,6 +161,8 @@ class StudyInput(
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()
                 penPointer = e.getPointerId(0)
+                // The pen lands while something new is still being placed: it is laid down first.
+                if (view.layer.pending != null || margin?.layer?.pending != null) { onPlace?.invoke(); mode = Mode.IGNORE; return true }
                 val erasing = tool == Tool.ERASER || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER ||
                     (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
                 val m = margin
@@ -183,8 +187,8 @@ class StudyInput(
     /** The bound scroll in the Bible panel: the whole page, but never under the margin. */
     private inner class PageTarget(downX: Float, downY: Float) : WriteTarget() {
         override val surface = view.surface!!
-        /** The stroke starts on a clipping: it is the clipping's own ink, not a note's (OBJECT-01). */
-        private val onClip = view.clipAt(downX - view.left, downY) != null
+        /** The stroke starts on something lying there: it is that thing's own ink, not a note's (OBJECT-01). */
+        private val onClip = view.toSurface(downX - view.left, downY).let { (x, y) -> view.layer.covers(surface, x, y) }
         override val live get() = view.live
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }
@@ -193,7 +197,7 @@ class StudyInput(
             // Only the part of the page in the Bible panel: a stroke never runs on under the margin.
             val page = MmRect(0.0, 0.0, minOf(l.widthMm, view.ox + view.width / view.pxPerMm), l.heightMm)
             // ENG-15: a shaped surface takes ink only inside its outline (bound scrolls are rectangles).
-            return SurfaceStack(clipLayers(view.clips, 0.0, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))))
+            return SurfaceStack(view.layer.stack(surface) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))))
         }
         override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> {
             if (onClip) return Mark(Id.new(), action, styleId) to emptyList()
@@ -222,7 +226,7 @@ class StudyInput(
         override val pxPerMm get() = m.pxPerMm
         override fun viewToSurface() = m.viewToSection(sec, marginLeft)
         // Nothing crosses the ruled line or the vertical rule: the writable area starts at the origin.
-        override fun stack() = SurfaceStack(clipLayers(sec.clips, 0.0, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(MmRect(0.0, 0.0, 100_000.0, 100_000.0)))))
+        override fun stack() = SurfaceStack(m.layer.stack(surface) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(MmRect(0.0, 0.0, 100_000.0, 100_000.0)))))
         // Writing deeper grows the section live (MARGIN-09).
         override fun moved(vx: Float, vy: Float) { onSectionWriting?.invoke(sec, m.scrollY + vy / m.pxPerMm - sec.originY) }
         override fun edited() { statsFromWriter(); onEdited?.invoke() }
@@ -233,17 +237,6 @@ class StudyInput(
             marginLeft + maxOf(0f, m.screenX(sec.originX)), maxOf(0f, m.screenY(sec.originY)),
             minOf(marginRight, marginLeft + m.width), 1e6f,
         )
-    }
-
-    /**
-     * The clippings lying on a surface, placed ([dx], [dy]) from it, topmost first. Every clipping
-     * takes ink like any slip of paper, taped or not (owner 2026-12-21), and the ink is its own
-     * (OBJECT-01), so it moves and scales with it. The same rule as in notebooks.
-     */
-    private fun clipLayers(clips: List<app.gumpaper.core.model.ScriptureClip>, dx: Double, dy: Double): List<SurfaceStack.Layer> = clips.asReversed().map { c ->
-        val rect = Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
-        val placed = SurfacePlacement(c.id, Placement2D(c.xMm + dx, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), rect)
-        SurfaceStack.Layer(placed, covers = rect)
     }
 
     private fun statsFromWriter() {
@@ -278,6 +271,8 @@ class StudyInput(
         }
         // The selected clipping's grip resizes it (CLIP-04).
         if (action == MotionEvent.ACTION_DOWN && placing == null && clipGestures.gripDown(e.x, e.y)) { view.stopFling(); mode = Mode.CARRY; return true }
+        // Something new still being placed moves at once, with no long press (NAV-11).
+        if (action == MotionEvent.ACTION_DOWN && clipGestures.grabPending(view.layer.pending, e.x, e.y)) { view.stopFling(); mode = Mode.CARRY; return true }
         when (action) {
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()

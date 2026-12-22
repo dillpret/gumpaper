@@ -424,6 +424,10 @@ class Store(val db: Db) {
     fun objectsOn(parent: Id): List<PlacedObject> =
         db.query("$objectColumns WHERE o.parent_id = ? ORDER BY s.created_at, s.id", parent.toBytes(), read = ::objectRow)
 
+    /** Objects in all of [scroll]'s margin sections, in one read (PERF-05: never a query per note). */
+    fun objectsInMargin(scroll: Id): List<PlacedObject> = db.query(
+        "$objectColumns WHERE o.parent_id IN (SELECT section_id FROM annotation WHERE scroll_id = ?) ORDER BY s.created_at, s.id", scroll.toBytes(), read = ::objectRow)
+
     /** Every object lying in [book], in one read. */
     fun objectsInBook(book: Id): List<PlacedObject> =
         db.query("$objectColumns WHERE o.book_id = ? ORDER BY s.created_at, s.id", book.toBytes(), read = ::objectRow)

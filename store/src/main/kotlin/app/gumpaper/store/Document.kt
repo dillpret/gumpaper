@@ -165,6 +165,10 @@ class Document(
             .filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.Placed.STACK)
     }
 
+    /** Objects in [scroll]'s margin sections by section, saved and unsaved, in one read (PERF-05). */
+    fun objectsInMargin(scroll: Id, sections: Set<Id>): Map<Id, List<app.gumpaper.core.model.PlacedObject>> =
+        withUnsaved(reader.objectsInMargin(scroll)) { it.parent in sections }.groupBy { it.parent }
+
     /** An object as it is now, saved or unsaved (null once removed). */
     fun placedObject(id: Id): app.gumpaper.core.model.PlacedObject? {
         synchronized(lock) { objects[id] }?.let { return it.first }

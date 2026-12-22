@@ -6,6 +6,10 @@ import android.graphics.RectF
 import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.ink.Placement2D
+import app.gumpaper.core.ink.Region
+import app.gumpaper.core.ink.SurfacePlacement
+import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Placed
@@ -173,7 +177,7 @@ class LyingLayer(
         }
     }
 
-    /** Fresh ink on what lies on [page], what has just landed there, the glow and the grip, over its tiles. */
+    /** Fresh ink on what lies on [page], what has just landed there and the glow, over its tiles. */
     fun drawExtras(canvas: Canvas, page: Id, k: Float, ox: Double, oy: Double, covered: List<Pair<MmRect, Long>>) {
         for (p in on(page)) {
             if (p.id == held?.id) continue
@@ -187,11 +191,6 @@ class LyingLayer(
             if (tiles.showsSince(page, e.item.area(1.0), e.epoch)) { l.remove(); continue }
             if (e.item.id != held?.id) drawFloatingItem(canvas, e.item, k, lifted = false)
             view.postInvalidateOnAnimation()
-        }
-        selected?.let(byId::get)?.takeIf { it.parent == page && held == null }?.let { p ->
-            val g = app.gumpaper.app.surface.ClipGestures.gripOn(p)
-            val (x, y) = where(p.parent, g.x, g.y) ?: return@let
-            app.gumpaper.app.surface.ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint)
         }
     }
 
@@ -229,8 +228,13 @@ class LyingLayer(
         view.postInvalidateOnAnimation()
     }
 
-    /** The held thing, raised above everything at its moving place, and one still being placed. */
+    /** The selected thing's grip, and what is held or still being placed, raised above everything at its moving place. */
     fun drawHeld(canvas: Canvas, k: Float) {
+        selected?.let(byId::get)?.takeIf { held == null }?.let { p ->
+            val g = ClipGestures.gripOn(p)
+            val (x, y) = where(p.parent, g.x, g.y) ?: return@let
+            ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint)
+        }
         held?.let { drawFloatingItem(canvas, it, k, lifted = true) }
         pending?.let { drawFloatingItem(canvas, it, k, lifted = true) }
     }
@@ -254,6 +258,29 @@ class LyingLayer(
             val l = p.placement.toLocal(x, y)
             val small = min(p.visible.width, p.visible.height) * p.scale < SMALL_MM
             p.holds(l.x, l.y, if (small) slop / p.scale else 0.0)
+        }
+    }
+
+    /** Whether point ([x], [y]) of [paper] is on something lying there (ink begun there is that thing's own, OBJECT-01). */
+    fun covers(paper: Id, x: Double, y: Double): Boolean = on(paper).any { p -> p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }
+
+    /**
+     * What lies on [paper], placed [dy] below the stroke's own paper, topmost first: ink goes to
+     * whatever is on top there, inside its visible shape (OBJECT-01, OBJECT-20). Everything takes
+     * ink like any slip of paper, taped or not (owner 2026-12-21: having to tape a clipping first
+     * did not work in practice); the ink is its own, so it moves and scales with it.
+     */
+    fun stack(paper: Id, dy: Double = 0.0): List<SurfaceStack.Layer> = on(paper).asReversed().map { c ->
+        val shape = c.surface.outline?.let(Region::outline) ?: Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
+        SurfaceStack.Layer(SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), shape), covers = shape)
+    }
+
+    /** Leaves what lies on [paper] out of the canvas's clip, so light on the paper does not fall over it. */
+    fun clipOut(canvas: Canvas, paper: Id, k: Float) {
+        for (p in on(paper)) {
+            val (x, y) = where(paper, p.xMm, p.yMm) ?: return
+            val m = android.graphics.Matrix().apply { setScale(k * p.scale, k * p.scale); postRotate(p.rotDeg); postTranslate(x, y) }
+            canvas.clipOutPath((p.surface.outline ?: app.gumpaper.core.model.Outline.rect(p.widthMm, p.heightMm)).toPath().apply { transform(m) })
         }
     }
 

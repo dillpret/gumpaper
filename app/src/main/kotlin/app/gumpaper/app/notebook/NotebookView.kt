@@ -197,7 +197,7 @@ class NotebookView(
 
     // ---- What lies on the pages: clippings (WU-23), photos, stickers, notes and scraps (WU-26) ----
 
-    private val layer = app.gumpaper.app.surface.LyingLayer(this, tiles, painter, live, doc, { style(it) }, { page, x, y -> indexOf(page).takeIf { it >= 0 }?.let { pageScreen(it, x, y) } }).apply {
+    val layer = app.gumpaper.app.surface.LyingLayer(this, tiles, painter, live, doc, { style(it) }, { page, x, y -> indexOf(page).takeIf { it >= 0 }?.let { pageScreen(it, x, y) } }).apply {
         paperArgb = binding.paperArgb
     }
     /** Draws a held clipping; set by the notebook mode. */
