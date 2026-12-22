@@ -1062,7 +1062,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         closeXref(animated = false)
         recordHop(link = true)
         if (own.id == bible.id) landOnVerses(row.first, row.last)
-        else onOpenBibleThen?.invoke(own) { it.landOnVerses(row.first, row.last) }
+        else { settleHeld(); onOpenBibleThen?.invoke(own) { it.landOnVerses(row.first, row.last) } }
     }
 
     /** Shows [first] near the top of the Bible panel, with [first] to [last] softly lit for a moment. */
