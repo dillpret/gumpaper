@@ -163,17 +163,17 @@ class KeepsakeCollectionTest {
                 on(s) { a -> a.study!!.openCollection(keepsake) }; settled(s)
                 on(s) { a -> a.study!!.collection!!.grid.let { g -> g.cardAt(0).let { r -> tap(g, r.centerX(), r.centerY()) } } }
                 assertTrue(on(s) { a -> a.study!!.nav.all().any { it.book.startsWith("$keepsake:") } })
-                val ink = on(s) { a -> graph.saves.flush(); graph.reader.keepsakeInk(keepsake).size }
+                val ink = on(s) { a -> graph.onSaveThread { graph.saves.flush() }; graph.reader.keepsakeInk(keepsake).size }
                 on(s) { a -> a.study!!.openWorkshop().let { w -> w.workshop.trash(tool) }; a.study!!.closeWorkshop() }
                 waitFor("history without it") { on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("$keepsake:") } } }
-                assertEquals(3, ink); assertEquals(3, on(s) { _ -> graph.saves.flush(); graph.reader.keepsakeInk(keepsake).size })
+                assertEquals(3, ink); assertEquals(3, on(s) { _ -> graph.onSaveThread { graph.saves.flush() }; graph.reader.keepsakeInk(keepsake).size })
                 // SAFE-14: back together with its pocket.
                 on(s) { a -> a.study!!.openWorkshop().let { w -> w.workshop.restore(keepsake) }; a.study!!.closeWorkshop() }
                 assertNotNull(on(s) { a -> a.study!!.workshopContents().keepsake(keepsake) })
                 assertEquals(3, places())
                 on(s) { a -> a.study!!.openWorkshop().workshop.trash(tool); a.study!!.closeWorkshop(); a.study!!.closeNotebook(); a.study!!.jumpTo(0, 1); a.study!!.selectPen() }
                 // Its marks on the Bible go too: the other tests count what is on these pages. The notebook goes whole.
-                fun left() = on(s) { _ -> graph.saves.flush(); KeepsakeUses.results(graph.reader, bible.bag, keepsake).count { it.book.id == bible.id } }
+                fun left() = on(s) { _ -> graph.onSaveThread { graph.saves.flush() }; KeepsakeUses.results(graph.reader, bible.bag, keepsake).count { it.book.id == bible.id } }
                 repeat(2) { if (left() > 0) on(s) { a -> a.study!!.undo() } }
                 assertEquals("nothing left on the Bible's pages", 0, left())
             }
