@@ -203,7 +203,7 @@ class PadBench(
     }
 
     private fun paper() {
-        rows.group("Paper")
+        rows.group(if (tool == ToolType.TAPE) "Surface" else "Paper")
         rows.slider(I.GRAIN, "Texture", 0f, 1f, draft.look.texture, "%.0f%%", 100f) { v, done -> slide(done, draft.copy(look = draft.look.copy(texture = v))); if (done) touch() }
     }
 

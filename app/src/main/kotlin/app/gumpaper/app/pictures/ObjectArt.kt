@@ -101,8 +101,10 @@ class ObjectArt(private val pictures: PictureStore) {
      */
     private fun film(c: Canvas, o: PlacedObject, look: ObjectLook, beneath: Beneath?, pageArgb: Int) {
         if (beneath == null) {
-            // Held in the hand: thinner, without the cloud, until it is laid down (OBJECT-26).
-            val a = ((1 - look.seeThrough * (1 - look.cloud * 0.4f)) * 255).toInt().coerceIn(0, 255)
+            // Held in the hand: without the cloud until it is laid down (OBJECT-26). Thin paper lets
+            // only strong marks through, so most of what is beneath stays hidden here too.
+            val thin = 1 - (look.cutOff * 4f).coerceAtMost(0.7f)
+            val a = ((1 - look.seeThrough * (1 - look.cloud * 0.4f) * thin) * 255).toInt().coerceIn(0, 255)
             c.drawColor((a shl 24) or (look.paperArgb and 0xFFFFFF))
             if (look.material.plastic) c.drawColor(((255 - a) * 0.35f * tint(look.paperArgb)).toInt() shl 24 or (look.paperArgb and 0xFFFFFF))
             return
