@@ -180,6 +180,8 @@ class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val 
     val spineLabel: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.EMPTY, val decor: ByteArray? = null, val spineDecor: ByteArray? = null, val spineOut: Boolean = false) {
     constructor(book: app.gumpaper.core.model.Book, coverArgb: Int, pageEdges: String, edgeArgb: Int, open: Boolean, bag: BagContents) : this(book, coverArgb, pageEdges, edgeArgb, open, bag.label(book.id),
         bag.label(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.decorOn(book.id), bag.decorOn(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.spineOut(book.id))
+    /** This book with other ink ([label]) and things ([decor]) on its cover. */
+    fun wearing(label: app.gumpaper.core.bag.LabelInk, decor: ByteArray?) = BookCover(book, coverArgb, pageEdges, edgeArgb, open, label, spineLabel, decor, spineDecor, spineOut)
 }
 
 class OpenBagView(

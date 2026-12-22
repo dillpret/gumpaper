@@ -49,6 +49,9 @@ class Workshop(
         return item.id
     }
 
+    /** Keeps [style] to draw with, for a tool that isn't in the bag; returns its id. */
+    fun keepStyle(style: ToolLook): Id = intern(style)
+
     /**
      * Sticks a new sticker in at the end of a sticker book: [book] if it is one, otherwise the
      * bag's first; loose at [spot] when the bag has none.

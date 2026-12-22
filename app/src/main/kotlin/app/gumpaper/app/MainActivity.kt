@@ -72,6 +72,15 @@ class MainActivity : Activity() {
         }
     }
 
+    // CTRL-05: a stylus touching or hovering anywhere in the app means the hint is never needed.
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { noteStylus(e); return super.dispatchTouchEvent(e) }
+    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean { noteStylus(e); return super.dispatchGenericMotionEvent(e) }
+
+    private fun noteStylus(e: android.view.MotionEvent) {
+        if (!::graph.isInitialized || graph.stylusHint.stylusUsed) return
+        if (e.getToolType(0).let { it == android.view.MotionEvent.TOOL_TYPE_STYLUS || it == android.view.MotionEvent.TOOL_TYPE_ERASER }) graph.stylusHint.usedStylus()
+    }
+
     override fun onResume() {
         super.onResume()
         study?.takeShared()
@@ -82,7 +91,7 @@ class MainActivity : Activity() {
         study?.remember(); study?.release(); study = null
         binding?.release()
         binding = app.gumpaper.app.create.BindingWorkshop(this, graph, draft, firstLaunch,
-            onBound = { openStudy(it) },
+            onBound = { openStudy(it); study?.finishCover(it) },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
         ).also { show(it); it.requestApplyInsets() }
     }
@@ -92,7 +101,7 @@ class MainActivity : Activity() {
 
     /**
      * The book-creation workshop for a new notebook (WU-21): an unbound draft is picked up again,
-     * else a new one starts with the defaults. Binding opens it full screen over [over].
+     * else a new one starts with the defaults. Binding opens it full screen over [over], once its cover is done.
      */
     internal fun showNotebookBinding(over: Book) {
         val draft = graph.onSaveThread { store ->
@@ -101,7 +110,7 @@ class MainActivity : Activity() {
         }
         study?.remember(); study?.release(); study = null
         notebookBinding = app.gumpaper.app.create.NotebookWorkshop(this, graph, draft,
-            onBound = { nb -> notebookBinding = null; openStudy(over); study?.openNotebook(nb) },
+            onBound = { nb -> notebookBinding = null; openStudy(over); study?.run { openNotebook(nb); finishCover(nb) } },
             onLater = { notebookBinding = null; openStudy(over) },
         ).also { show(it); it.requestApplyInsets() }
     }

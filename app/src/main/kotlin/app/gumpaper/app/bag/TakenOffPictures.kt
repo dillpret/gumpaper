@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  * once its card is on screen, and only the recent ones are kept, so a basket with hundreds of
  * photos opens at once and scrolls lightly.
  */
-class TakenOffPictures(private val draw: (TakenOffThing, w: Int, h: Int, lifePx: Float) -> Bitmap) {
+class TakenOffPictures(private val draw: (Kept, w: Int, h: Int, lifePx: Float) -> Bitmap) {
     private val kept = object : LruCache<Id, Bitmap>(KEPT_BYTES) { override fun sizeOf(key: Id, value: Bitmap) = value.byteCount }
     private val asked = HashSet<Id>()
     /** The card each thing is on now: cards are made anew whenever the basket changes. */
@@ -30,7 +30,7 @@ class TakenOffPictures(private val draw: (TakenOffThing, w: Int, h: Int, lifePx:
     /** Whether every card on screen shows its thing (for tests). */
     val settled: Boolean get() = asked.isEmpty()
 
-    fun view(context: Context, t: TakenOffThing): View = object : View(context) {
+    fun view(context: Context, t: Kept): View = object : View(context) {
         private val seen = Rect()
         override fun onDraw(canvas: Canvas) {
             val b = kept[t.id]

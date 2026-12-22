@@ -63,7 +63,7 @@ class PageOverview(
         })
         head.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { onShare(mode.view.currentPage) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
-        head.addView(Ui.pill(context, "Done") { onClose() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+        head.addView(Ui.donePill(context) { onClose() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         card.addView(head)
         card.addView(ScrollView(context).apply { addView(grid) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { setMargins(gap * 3, gap * 5, gap * 3, gap * 3) })
@@ -225,12 +225,12 @@ class PageOverview(
         }
     }
 
-    /** NOTE-05: a page with writing on it asks first; a blank one goes straight away. Both undo. */
+    /** NOTE-05: a page with something on it asks first and goes to the wastebasket (SAFE-18); a blank one goes straight away. Both undo. */
     private fun delete(s: Surface, i: Int) {
         val go = { NotebookShelf.delete(mode.doc, mode.book.id, mode.stored, s.id) }
         if (!NotebookShelf.hasInk(mode.doc, mode.book.id, s.id)) { go(); return }
         AlertDialog.Builder(context).setTitle("Delete page ${i + 1}?")
-            .setMessage("Its writing goes with it. Undo brings the page back.")
+            .setMessage("It goes to the wastebasket with everything on it. Undo brings it back too.")
             .setPositiveButton("Delete") { _, _ -> go() }.setNegativeButton("Keep", null).show()
     }
 

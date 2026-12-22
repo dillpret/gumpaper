@@ -45,7 +45,7 @@ class WastebasketView(
     private val pictures = TakenOffPictures { t, w, h, life -> desk!!.drawTakenOff(t, w, h, life) }
 
     /** Photos, clippings, lettering and written-on things taken off their paper (SAFE-08), as last shown. */
-    var things: List<TakenOffThing> = emptyList()
+    var things: List<Kept> = emptyList()
         private set
 
     init {
@@ -56,8 +56,8 @@ class WastebasketView(
         top.addView(Ui.title(context, "Wastebasket", 24f).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         // SAFE-10: how much storage emptying would free.
         top.addView(size, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = gap * 2 })
-        top.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.EMPTY_BIN, "Empty wastebasket") { confirmEmpty() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-        top.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close") { onClose() })
+        top.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.EMPTY_BIN, "Empty wastebasket") { confirmEmpty() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+        top.addView(Ui.closePill(context) { onClose() })
         col.addView(top)
         col.addView(empty, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 4 })
         grid.columnCount = 4
@@ -100,6 +100,17 @@ class WastebasketView(
         for ((_, v) in cards.sortedByDescending { it.first }) grid.addView(v, GridLayout.LayoutParams().apply { width = w; setMargins(gap / 2, gap / 2, gap / 2, gap / 2) })
     }
 
+    /** SAFE-17: "Put back" is the card's main button; "Throw away" is quieter, warm and set apart. */
+    private fun choices(canPutBack: Boolean = true, onPutBack: () -> Unit, onThrowAway: () -> Unit): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+        addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Put back", onPutBack).apply {
+            // SAFE-16: with its page gone there is no place to go back to.
+            if (canPutBack) Ui.selected(this, true) else { isEnabled = false; alpha = 0.38f }
+        })
+        addView(Ui.quietDangerPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away", onThrowAway),
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap * 2 })
+    }
+
     /** Cards that scroll into view draw their pictures then. */
     private fun GridLayout.invalidateChildren() { for (i in 0 until childCount) (getChildAt(i) as? LinearLayout)?.getChildAt(0)?.invalidate() }
 
@@ -117,12 +128,9 @@ class WastebasketView(
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = if (b.isNotebook) "Notebook, with its pages and ink" else "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
+            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
         })
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Put back") { desk?.restore(b.book.id); refresh() })
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") { confirmDisposeBible(b) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
-        addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+        addView(choices(onPutBack = { desk?.restore(b.book.id); refresh() }) { confirmDisposeBible(b) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
     private fun noteCard(n: NoteEntry): View = LinearLayout(context).apply {
@@ -145,19 +153,16 @@ class WastebasketView(
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = if (n.bookName.isEmpty()) "Note" else "Note beside ${n.bookName}"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
+            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
         })
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Put back") { desk?.restoreNote(n); refresh() })
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") {
+        addView(choices(onPutBack = { desk?.restoreNote(n); refresh() }) {
             AlertDialog.Builder(context).setMessage("Throw this note away for good? Its writing is lost and can't be undone. The marks on the Bible stay as plain marks.")
                 .setPositiveButton("Throw away") { _, _ -> desk?.disposeNote(n); refresh() }.setNegativeButton("Keep", null).show()
-        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
-        addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
     /** SAFE-16: a thing as it looked, with its ink, and where it lay. */
-    private fun thingCard(t: TakenOffThing): View = LinearLayout(context).apply {
+    private fun thingCard(t: Kept): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(gap, gap, gap, gap)
         background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
@@ -167,25 +172,26 @@ class WastebasketView(
             // Why it can't go back matters more than when it was taken off.
             text = t.stays ?: DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(Ui.INK); alpha = if (t.stays == null) 0.72f else 1f; gravity = Gravity.CENTER
         })
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Put back") { desk?.putBack(t); refresh() }.apply {
-            // SAFE-16: with its page gone there is no place to go back to.
-            if (t.stays != null) { isEnabled = false; alpha = 0.38f }
-        })
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") {
-            AlertDialog.Builder(context).setMessage("Throw this ${t.title.replaceFirstChar { it.lowercase() }} away for good? It is lost with anything written on it, and can't be undone.")
+        addView(choices(canPutBack = t.stays == null, onPutBack = { desk?.putBack(t); refresh() }) {
+            AlertDialog.Builder(context).setMessage("Throw this ${t.name} away for good? It is lost with ${if (t is TakenOffPage) "everything" else "anything written"} on it, and can't be undone.")
                 .setPositiveButton("Throw away") { _, _ -> desk?.throwAway(listOf(t)); refresh() }.setNegativeButton("Keep", null).show()
-        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
-        addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
     /** BIBLE-09: the second, stronger warning before a Bible and everything in it is gone. */
     private val BookCover.isNotebook get() = book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK
 
+    /** SAFE-18: a notebook's own deleted pages are thrown away with it. */
+    private fun pagesToo(b: BookCover): String = when (val n = things.count { it is TakenOffPage && it.binned.book.id == b.book.id }) {
+        0 -> ""
+        1 -> ", and so will its deleted page in this wastebasket"
+        else -> ", and so will its $n deleted pages in this wastebasket"
+    }
+
     private fun confirmDisposeBible(b: BookCover) {
         if (b.isNotebook) {
             AlertDialog.Builder(context).setTitle("Throw this notebook away for good?")
-                .setMessage("Every page, heading, clipping and all the ink in it will be permanently lost. This can't be undone.")
+                .setMessage("Every page, heading, clipping and all the ink in it will be permanently lost${pagesToo(b)}. This can't be undone.")
                 .setPositiveButton("Throw it all away") { _, _ -> desk?.dispose(b.book); refresh() }.setNegativeButton("Keep", null).show()
             return
         }
@@ -203,12 +209,9 @@ class WastebasketView(
             text = describe(t); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
         })
         addView(TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
+            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
         })
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Put back") { workshop.restore(t.id) })
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") { confirmDispose(t) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
-        addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+        addView(choices(onPutBack = { workshop.restore(t.id) }) { confirmDispose(t) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
     private fun describe(t: BagContents.Trashed): String = when (t) {

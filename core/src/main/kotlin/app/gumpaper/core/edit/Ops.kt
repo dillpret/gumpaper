@@ -207,6 +207,15 @@ sealed interface Op {
         override fun inverse() = AddSurface(surface)
     }
 
+    /**
+     * A page with something on it goes to the wastebasket ([to] set) or comes back ([to] null)
+     * whole (SAFE-18): its ink, headings and what lies on it stay on it, out of sight.
+     */
+    class TrashSurface(val surface: Surface, val from: Long?, val to: Long?) : Op {
+        init { require(surface.kind == SurfaceKind.PAGE) { "only notebook pages go to the wastebasket on their own" } }
+        override fun inverse() = TrashSurface(surface, to, from)
+    }
+
     /** A heading area is drawn on a page with the heading tool (NOTE-07). */
     class AddHeading(val heading: Heading) : Op {
         override fun inverse() = RemoveHeading(heading)
@@ -255,6 +264,7 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddSurface -> add(op.surface.id)
             is Op.RemoveSurface -> add(op.surface.id)
             is Op.SetSurfaceOrder -> add(op.surface)
+            is Op.TrashSurface -> add(op.surface.id)
             is Op.AddHeading -> { add(op.heading.id); add(op.heading.page) }
             is Op.RemoveHeading -> { add(op.heading.id); add(op.heading.page) }
             is Op.SetHeading -> { add(op.to.id); add(op.to.page) }
@@ -274,6 +284,13 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddMark -> op.portions.any { it.surface in things }
             is Op.RemoveMark -> op.portions.any { it.surface in things }
             is Op.ReplacePortions -> op.removed.any { it.surface in things } || op.added.any { it.surface in things }
+            is Op.AddSurface -> op.surface.id in things
+            is Op.RemoveSurface -> op.surface.id in things
+            is Op.TrashSurface -> op.surface.id in things
+            is Op.SetSurfaceOrder -> op.surface in things
+            is Op.AddHeading -> op.heading.id in things
+            is Op.RemoveHeading -> op.heading.id in things
+            is Op.SetHeading -> op.to.id in things
             else -> false
         }
     }

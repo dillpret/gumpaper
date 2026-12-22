@@ -32,15 +32,15 @@ interface BibleDesk {
     fun restoreNote(note: NoteEntry)
     fun disposeNote(note: NoteEntry)
 
-    // ---- Things taken off pages, notes, covers and dividers (SAFE-08, SAFE-16) ----
+    // ---- Things taken off pages, notes, covers and dividers, and deleted pages (SAFE-08, SAFE-16, SAFE-18) ----
 
-    /** Those that mean something or carry writing, newest first. */
-    fun takenOff(): List<TakenOffThing> = emptyList()
+    /** The things that mean something or carry writing, and the pages that weren't blank, newest first. */
+    fun takenOff(): List<Kept> = emptyList()
     /** Draws one for its card, on the wastebasket's worker. */
-    fun drawTakenOff(t: TakenOffThing, w: Int, h: Int, lifePx: Float): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
-    /** Lays it back in its place; nothing when its page is gone ([TakenOffThing.stays]). */
-    fun putBack(t: TakenOffThing) {}
-    fun throwAway(things: List<TakenOffThing>) {}
+    fun drawTakenOff(t: Kept, w: Int, h: Int, lifePx: Float): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+    /** Puts it back in its place, with its notebook first when that is deleted too; nothing when its page is gone ([Kept.stays]). */
+    fun putBack(t: Kept) {}
+    fun throwAway(things: List<Kept>) {}
     /** CREATE-07: a bound Bible's cover can still change colour and material. */
     fun restyleCover(book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {}
     /** About how many bytes the bag's wastebasket holds (SAFE-10). */
@@ -170,6 +170,9 @@ object BookArt {
         r.inset(0.9f, 0.9f); canvas.drawRoundRect(r, 1f, 1f, p); p.style = Paint.Style.FILL
         r.inset(0.6f, 0.6f); LabelArt.draw(canvas, b.label, r)
     }
+
+    /** The ink of a cover's [label] in the cover's own millimetres, where a name on the plate stands (BAG-17). */
+    fun inkOn(label: LabelInk): LabelInk = label.toObject(10f, 21.5f, W - 5f, 21.5f + (W - 12f) * LabelInk.H / LabelInk.W)
 
     /** Where each of [books] stands on its divider, in face millimetres; the one open in study a little raised. */
     fun spots(books: List<BookCover>, raise: Boolean): List<RectF> {

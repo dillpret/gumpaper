@@ -95,14 +95,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** What the reference pill shows, e.g. "Psalms 23". */
     val referenceText: String get() = reference.text.toString()
-    private val prevBook = Ui.pill(context, "‹") {
+    internal val prevPill = Ui.pill(context, "‹") {
         // Before the first page lies the contents (NOTE-08: "at the front").
         notebook?.let { n -> if (n.view.currentPage == 0 || !n.binding.paged) openContents() else n.view.showPage(n.view.currentPage - 1); return@pill }
-        if (index > 0) changeBook(index - 1) { recordHop(); openBook(index - 1, 0.0) }
+        step(-1)
     }
-    private val nextBook = Ui.pill(context, "›") {
+    internal val nextPill = Ui.pill(context, "›") {
         notebook?.let { n -> n.view.showPage(n.view.currentPage + 1); return@pill }
-        if (index < scrolls.lastIndex) changeBook(index + 1) { recordHop(); openBook(index + 1, 0.0) }
+        step(1)
     }
     // The bag's ink tools in bag order (WU-11); study only reads them (BAG-10).
     private val bagTools = graph.workshop(bible.bag)
@@ -167,6 +167,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         w.requestApplyInsets()
     }
 
+    /** CREATE-11: shows [book], just bound and open here, closed and ready to write on; leaving that leads back to it. */
+    fun finishCover(book: Book) {
+        val cover = (desk.covers() + desk.notebooks()).firstOrNull { it.book.id == book.id } ?: return
+        openWorkshop().finishBook(cover) { closeWorkshop() }
+    }
+
     fun closeWorkshop() {
         val w = workshop ?: return
         w.release(); removeView(w); workshop = null
@@ -209,7 +215,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val gap = Ui.dp(context, 8f).toInt()
         val top = navPills.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            listOf(prevBook, reference, nextBook).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
+            listOf(prevPill, reference, nextPill).forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(gap / 2, 0, gap / 2, 0) }) }
         }
         addView(top, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 2 })
         // BAG-01, BAG-06: the satchel hangs from the top edge on the non-writing-hand side, its
@@ -330,6 +336,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         bagTools.addListener(toolsChanged)
         graph.reader.meta("study.eraser.px")?.toFloatOrNull()?.let { input.eraserRadiusPx = it }
         input.onEdited = { refreshUndo(); liveDepth.clear(); peekPrints() }
+        input.onFingerDrag = ::hintStylus; margin.onFingerDrag = ::hintStylus
         chooseInk(0)
 
         page.onDrawn = { pageWords.drawn(page) }; margin.onDrawn = { pageWords.drawn(margin) }
@@ -361,8 +368,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         satchel.requestLayout(); satchel.invalidate()
     }
 
+    /** CTRL-05: says once that writing needs a stylus; the drag itself still pans. */
+    private fun hintStylus() { if (graph.stylusHint.fingerDragged()) say("Writing needs a stylus. A finger moves the page.") }
+
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
+        graph.stylusHint.picked(item.stationery.tool)
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
         if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); closeBag(); return }
         if (item.stationery.tool == ToolType.TAPE) { pickTape(item.stationery.id); closeBag(); return }
@@ -540,9 +551,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             }
         }
         val side = (ERASER_MAX_PX * 2 + Ui.dp(context, 8f)).toInt()
+        row.addView(android.widget.TextView(context).apply { typeface = Ui.font(context); text = "Eraser size"; textSize = 15f; setTextColor(Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6f).toInt(); marginEnd = Ui.dp(context, 8f).toInt() })
         row.addView(dot, LinearLayout.LayoutParams(side, side))
         val slider = android.widget.SeekBar(context).apply {
             contentDescription = "Eraser size"
+            // In the chrome's own colours: the system's track can't be seen on the dark card.
+            thumbTintList = android.content.res.ColorStateList.valueOf(Ui.ACCENT); progressTintList = thumbTintList
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf((Ui.INK and 0x00FFFFFF) or 0x88000000.toInt())
             max = (ERASER_MAX_PX - ERASER_MIN_PX).toInt()
             progress = (input.eraserRadiusPx - ERASER_MIN_PX).toInt().coerceIn(0, max)
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
@@ -738,17 +754,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
 
         private val art by lazy { app.gumpaper.app.bag.TakenOffArt(graph, bible.bag, clipArt) }
-        override fun drawTakenOff(t: app.gumpaper.app.bag.TakenOffThing, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
+        override fun drawTakenOff(t: app.gumpaper.app.bag.Kept, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
 
-        override fun takenOff(): List<app.gumpaper.app.bag.TakenOffThing> {
+        override fun takenOff(): List<app.gumpaper.app.bag.Kept> {
             graph.onSaveThread { graph.saves.flush() }
             return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
         }
 
-        override fun putBack(t: app.gumpaper.app.bag.TakenOffThing) {
-            t.onBag?.let { bagTools.putBack(it); return }
+        override fun putBack(t: app.gumpaper.app.bag.Kept) {
             if (t.stays != null) return
-            val edit = app.gumpaper.store.TakenOffPaper.putBack(t.thing)
+            val edit = when (t) {
+                is app.gumpaper.app.bag.TakenOffThing -> { t.onBag?.let { bagTools.putBack(it); return }; app.gumpaper.store.TakenOffPaper.putBack(t.thing) }
+                is app.gumpaper.app.bag.TakenOffPage -> {
+                    val book = t.binned.book
+                    if (book.trashedAt != null) restore(book.id)
+                    app.gumpaper.store.NotebookShelf.putBack(t.binned, graph.reader.surfaces(book.id).filter { it.kind == app.gumpaper.core.model.SurfaceKind.PAGE })
+                }
+            }
             when (edit.workspace) {
                 notebook?.book?.id -> notebook!!.doc.perform(edit)
                 bible.id -> { doc.perform(edit); scheduleMarginRefresh() }
@@ -756,14 +778,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                 else -> graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
             }
             graph.onSaveThread { graph.saves.flush() }
-            refreshUndo(); refreshBacklinks()
+            refreshUndo(); refreshBacklinks(); page.invalidate()
         }
 
-        override fun throwAway(things: List<app.gumpaper.app.bag.TakenOffThing>) {
-            val (onBag, onPaper) = things.partition { it.onBag != null }
+        override fun throwAway(things: List<app.gumpaper.app.bag.Kept>) {
+            val (onBag, onPaper) = things.filterIsInstance<app.gumpaper.app.bag.TakenOffThing>().partition { it.onBag != null }
+            val pages = things.filterIsInstance<app.gumpaper.app.bag.TakenOffPage>().map { it.binned }
             bagTools.disposeTakenOff(onBag.map { it.onBag!! })
             // SAFE-12: an undo history that knew one of them went with it.
-            val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) }
+            val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) + pages.filter { s.disposePage(it.page.id) }.map { it.book.id } }
             if (bible.id in cleared) history.clear()
             notebook?.let { if (it.book.id in cleared) it.history.clear() }
             refreshUndo()
@@ -2792,6 +2815,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         wireNotebookClips(n)
         n.input.pen = tools.getOrNull(current); n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
         n.input.onEdited = { refreshUndo(); peekPrints() }
+        n.input.onFingerDrag = ::hintStylus
         n.onEdited = { refreshUndo(); peekPrints() }
         useTweezers(tweezers); useTape(tapeRoll); useLetters(letterStyle)
         // After drawing a heading box the pen comes back, ready for the title (NOTE-06).
@@ -2804,7 +2828,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         graph.saveMeta(openNotebookKey, book.id.toString())
         graph.saveMeta(lastNotebookKey, book.id.toString())
         refreshUndo(); refreshReference(); refreshPagePills()
-        prevBook.visibility = if (n.binding.paged) VISIBLE else GONE; nextBook.visibility = prevBook.visibility
+        prevPill.visibility = if (n.binding.paged) VISIBLE else GONE; nextPill.visibility = prevPill.visibility
         takeShared()
     }
 
@@ -2819,19 +2843,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         listOf(page, margin, divider).forEach { it.visibility = VISIBLE }
         newNoteButton.visibility = VISIBLE; pasteButton.visibility = GONE
         refreshBacklinks()
-        prevBook.visibility = VISIBLE; nextBook.visibility = VISIBLE
+        prevPill.visibility = VISIBLE; nextPill.visibility = VISIBLE
         ipv.setOnTouchListener(input)
         graph.saveMeta(openNotebookKey, "")
-        prevBook.alpha = if (index > 0) 1f else 0.3f
-        nextBook.alpha = if (index < scrolls.lastIndex) 1f else 0.3f
         refreshUndo(); refreshNotes(); refreshReference(); page.invalidate()
     }
 
     private fun refreshPagePills() {
         val n = notebook ?: return
         val i = n.view.currentPage
-        prevBook.alpha = if (i > 0) 1f else 0.3f
-        nextBook.alpha = if (i < n.pages.all.lastIndex) 1f else 0.3f
+        prevPill.alpha = if (i > 0) 1f else 0.3f
+        nextPill.alpha = if (i < n.pages.all.lastIndex) 1f else 0.3f
     }
 
     /** The page overview card (NOTE-05), when open. */
@@ -3191,8 +3213,6 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             if (remembered != null) margin.scrollToY(remembered)
             else page.labels.minByOrNull { kotlin.math.abs(it.yMm - (yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
         }
-        prevBook.alpha = if (i > 0) 1f else 0.3f
-        nextBook.alpha = if (i < scrolls.lastIndex) 1f else 0.3f
         refreshReference()
     }
 
@@ -3221,15 +3241,44 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         recordHop()
         if (book != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
         val l = layoutOf(book)
-        val y = (l.chapterTop(chapter) ?: 0.0) - 6.0
+        // The chapter's first line lands just below the controls along the top, never under them.
+        val controls = if (page.pxPerMm > 0f) page.chromeTopPx / page.pxPerMm else 0f
+        val y = (l.chapterTop(chapter) ?: 0.0) - controls - 1.0
         if (book != index) openBook(book, y) else page.jumpTo(y)
+        landed = Landing(scrolls[book].surface.id, page.oy, chapter)
+        refreshReference()
     }
+
+    /** Where the last chapter jump came to rest, until the page moves. */
+    private class Landing(val surface: Id, val yMm: Double, val chapter: Int)
+    private var landed: Landing? = null
 
     internal fun currentChapter(): Int {
         val l = page.layout ?: return 1
-        val probe = page.oy + (page.height / page.pxPerMm) * 0.2
+        // A short chapter at the end of a book cannot scroll up to the probe: the one jumped to counts.
+        landed?.let { if (it.surface == page.surface && it.yMm == page.oy) return it.chapter }
+        val probe = page.oy + maxOf(page.height * 0.2f / page.pxPerMm, page.chromeTopPx / page.pxPerMm + 3f)
         return l.chapters.lastOrNull { it.top <= probe }?.chapter ?: l.chapters.firstOrNull()?.chapter ?: 1
     }
+
+    /** The chapter [by] places along in the whole-book page on screen, or null past the book's ends. */
+    private fun chapterBeside(by: Int): Int? {
+        val chapters = page.layout?.chapters ?: return null
+        val now = currentChapter()
+        return chapters.getOrNull(chapters.indexOfFirst { it.chapter == now } + by)?.chapter
+    }
+
+    /**
+     * BIBLE-03: the pills beside the reference step by chapter. In a whole-book binding they stop at
+     * the book's ends, so a single tap never switches books; bound by chapter they turn the page.
+     */
+    private fun step(by: Int) {
+        val s = scrolls.getOrNull(index) ?: return
+        if (s.chapter == null) chapterBeside(by)?.let { jumpTo(index, it) }
+        else if (index + by in scrolls.indices) changeBook(index + by) { recordHop(); openBook(index + by, 0.0) }
+    }
+
+    private fun canStep(by: Int) = if (scrolls[index].chapter == null) chapterBeside(by) != null else index + by in scrolls.indices
 
     private fun refreshReference() {
         notebook?.let { n ->
@@ -3239,12 +3288,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         if (scrolls.isEmpty()) return
         val s = scrolls[index]
-        val chapters = page.layout?.chapters?.size ?: 0
-        val text = when {
-            s.chapter != null -> "${s.name} ${s.chapter}"
-            chapters > 1 -> "${s.name} ${currentChapter()}"
-            else -> s.name
-        }
+        val text = "${s.name} ${s.chapter ?: currentChapter()}"
+        prevPill.alpha = if (canStep(-1)) 1f else 0.3f
+        nextPill.alpha = if (canStep(1)) 1f else 0.3f
         // Setting a TextView's text, even the same text, lays out the whole screen again: on every
         // scroll frame that was a full measure and layout of the study screen.
         if (!app.gumpaper.ink.PerfFlags.tuned || reference.text.toString() != text) reference.text = text
@@ -3318,7 +3364,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // 2026-12-20); at the top of a book it rests clear of all of it.
             if (withTop) {
                 add("satchel" to satchel); add("new note" to newNoteButton); add("undo" to undoButton); add("redo" to redoButton)
-                add("previous book" to prevBook); add("reference" to reference); add("next book" to nextBook)
+                add("previous" to prevPill); add("reference" to reference); add("next" to nextPill)
             }
         }.mapNotNull { (name, v) -> rectOf(v)?.let { name to it } }
         // The text column's width against the clear part of the panel decides which side counts.

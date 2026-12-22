@@ -39,17 +39,18 @@ object TakenOffPaper {
         val things = store.trashedThings(bag)
         if (things.isEmpty()) return emptyList()
         val books = store.books(bag).associateBy { it.id }
+        val binned = store.trashedPageIds()
         val pages = HashMap<Id, List<Id>>(); val names = HashMap<Id, Map<String, String>>()
         fun nameOf(book: Book, s: Surface?): String? {
             val code = s?.division?.let { DivisionPath.decode(it).parts[0] } ?: return null
             return book.textSource?.let { src -> names.getOrPut(src) { BibleImport.books(store, src).toMap() }[code] } ?: code
         }
         return things.map { t ->
-            val book = books.getValue(t.book); val on = store.surfaceById(t.parent)
+            val book = books.getValue(t.book); val on = store.surfaceById(t.parent)?.takeIf { it.id !in binned }
             if (book.kind == BookKind.NOTEBOOK) {
                 val paged = NotebookShelf.binding(store, book.id)?.paged == true
                 val at = if (!paged || on == null) 0 else pages.getOrPut(book.id) { store.surfaces(book.id).filter { it.kind == SurfaceKind.PAGE }.map { it.id } }.indexOf(on.id) + 1
-                return@map Entry(t, book, at, null, inNote = false, homeless = on == null)
+                return@map Entry(t, book, at, null, inNote = false, homeless = on == null, paperWaits = t.parent in binned)
             }
             val note = if (on?.kind == SurfaceKind.MARGIN_SECTION) store.annotationOf(on.id) else null
             val inNote = on == null || on.kind == SurfaceKind.MARGIN_SECTION
