@@ -29,8 +29,10 @@ object TakenOffPaper {
         val scroll: String?,
         /** It lay in a note in the magic margin. */
         val inNote: Boolean,
-        /** Its page or note is gone, so it needs a new place (SAFE-16). */
+        /** Its page or note is gone, so it can't be put back (SAFE-16). */
         val homeless: Boolean,
+        /** What it lay on is in the wastebasket too: once that is put back, this can be. */
+        val paperWaits: Boolean = false,
     )
 
     fun list(store: Store, bag: Id): List<Entry> {
@@ -51,17 +53,14 @@ object TakenOffPaper {
             }
             val note = if (on?.kind == SurfaceKind.MARGIN_SECTION) store.annotationOf(on.id) else null
             val inNote = on == null || on.kind == SurfaceKind.MARGIN_SECTION
-            Entry(t, book, 0, nameOf(book, if (inNote) note?.let { store.surfaceById(it.scroll) } else on), inNote, homeless = inNote && (note == null || note.trashedAt != null))
+            Entry(t, book, 0, nameOf(book, if (inNote) note?.let { store.surfaceById(it.scroll) } else on), inNote, homeless = inNote && (note == null || note.trashedAt != null), paperWaits = note?.trashedAt != null)
         }
     }
 
     /** Puts [t] back where it lay, its ink with it: one undoable step in its book. */
-    fun putBack(t: Placed): Edit = Edit(Id.new(), t.book, listOf(back(t, t)))
-
-    /** The op that takes [from] out of the wastebasket and lays it down as [to]. */
-    fun back(from: Placed, to: Placed): Op = when (from) {
-        is ScriptureClip -> Op.SetClipping(from, (to as ScriptureClip).copy(trashedAt = null))
-        is PlacedObject -> Op.SetObject(from, (to as PlacedObject).copy(trashedAt = null))
+    fun putBack(t: Placed): Edit = Edit(Id.new(), t.book, listOf(when (t) {
+        is ScriptureClip -> Op.SetClipping(t, t.copy(trashedAt = null))
+        is PlacedObject -> Op.SetObject(t, t.copy(trashedAt = null))
         else -> error("nothing else is laid on paper")
-    }
+    }))
 }

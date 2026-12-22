@@ -35,7 +35,8 @@ class TakenOffList(private val graph: AppGraph, private val bag: Id, private val
                 e.inNote -> (if (e.homeless) "from a deleted note" else "from a note") + (e.scroll?.let { " beside $it" } ?: "")
                 else -> e.scroll?.let { "from a page of $it" } ?: "from a Bible"
             }
-            TakenOffThing(e.thing, e.thing.trashedAt ?: 0L, title, where, argb, homeless = e.homeless)
+            TakenOffThing(e.thing, e.thing.trashedAt ?: 0L, title, where, argb,
+                stays = if (!e.homeless) null else if (e.paperWaits) "Put its note back first" else if (e.inNote) "Its note is gone, so it can't go back" else "Its page is gone, so it can't go back")
         }
     }
 

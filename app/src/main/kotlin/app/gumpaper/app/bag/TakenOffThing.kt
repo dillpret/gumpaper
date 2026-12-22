@@ -28,8 +28,8 @@ class TakenOffThing(
     val paperArgb: Int,
     /** Set when it was taken off part of the bag. */
     val onBag: app.gumpaper.store.Workshop.TakenOff? = null,
-    /** Its page or note is gone, so it is handed back to be laid down anew. */
-    val homeless: Boolean = false,
+    /** Why it can't be put back now, in a few words, or null when it can. */
+    val stays: String? = null,
 ) {
     val id: Id get() = thing.id
 

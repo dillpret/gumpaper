@@ -93,7 +93,7 @@ class LyingLayer(
         byId = all.values.flatten().associateBy { it.id }
         for ((id, p) in byId) { val o = before[id]; if (o != p || (id in flat) != (id in wasFlat)) { redraw(p); if (o != null) redraw(o) } }
         for ((id, o) in before) if (id !in byId) redraw(o)
-        clipPainter?.keepOnly(byId.keys + setOfNotNull(pending?.id))
+        clipPainter?.keepOnly(byId.keys)
         floats?.keepOnly(byId.keys + setOfNotNull(pending?.id))
         view.invalidate()
     }
@@ -156,7 +156,7 @@ class LyingLayer(
     fun toView(paper: Id, xMm: Double, yMm: Double): Pair<Float, Float>? = where(paper, xMm, yMm)
 
     /** Something new to the page still being placed, floating in the fingers (OBJECT-09, NAV-11), or null. */
-    var pending: Placed? = null
+    var pending: PlacedObject? = null
         set(v) { val was = field; field = v; if (v == null && was != null && was.id !in byId) floats?.forget(was.id); view.invalidate() }
 
     private class Landing(val item: Placed, val epoch: Long)
@@ -279,7 +279,7 @@ class LyingLayer(
     }
 
     /** What the finger gestures carry: something still being placed keeps its place itself, as it is not on the paper yet. */
-    fun carry(v: Placed?) { if (pending != null && (v == null || v.id == pending?.id)) { if (v != null) pending = v } else held = v }
+    fun carry(v: Placed?) { if (pending != null && (v == null || v.id == pending?.id)) { if (v != null) pending = v as PlacedObject } else held = v }
 
     /** Everything on [paper] under its point ([x], [y]), topmost first. */
     fun at(paper: Id, x: Double, y: Double): List<Placed> {

@@ -164,10 +164,14 @@ class WastebasketView(
         addView(pictures.view(context, t), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
         addView(TextView(context).apply { typeface = Ui.font(context); text = "${t.title} ${t.where}"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
         addView(TextView(context).apply { typeface = Ui.font(context)
-            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.6f; gravity = Gravity.CENTER
+            // Why it can't go back matters more than when it was taken off.
+            text = t.stays ?: DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(Ui.INK); alpha = if (t.stays == null) 0.72f else 1f; gravity = Gravity.CENTER
         })
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, if (t.homeless) "Place it again" else "Put back") { desk?.putBack(t); refresh() })
+        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Put back") { desk?.putBack(t); refresh() }.apply {
+            // SAFE-16: with its page gone there is no place to go back to.
+            if (t.stays != null) { isEnabled = false; alpha = 0.38f }
+        })
         row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") {
             AlertDialog.Builder(context).setMessage("Throw this ${t.title.replaceFirstChar { it.lowercase() }} away for good? It is lost with anything written on it, and can't be undone.")
                 .setPositiveButton("Throw away") { _, _ -> desk?.throwAway(listOf(t)); refresh() }.setNegativeButton("Keep", null).show()

@@ -216,7 +216,7 @@ class NotebookView(
     /** What a finger is holding, or null. */
     val heldItem: Placed? get() = layer.held
     /** Something new to the page still being placed, floating in the fingers (OBJECT-09, NAV-11), or null. */
-    var pending: app.gumpaper.core.model.Placed? by layer::pending
+    var pending: PlacedObject? by layer::pending
     /** Draws [p] over its page until the page's tiles have caught up with it. */
     fun land(p: Placed) = layer.land(p)
 

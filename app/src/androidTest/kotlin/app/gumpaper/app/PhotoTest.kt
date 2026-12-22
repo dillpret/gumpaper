@@ -170,7 +170,7 @@ class PhotoTest {
             waitFor("study screen") { on(s) { it.study != null } }
             on(s) { a -> a.study!!.openNotebook(book) }
             waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
-            fun pending(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { a -> o = a.study!!.notebook!!.view.pending as PlacedObject? }; return o }
+            fun pending(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { a -> o = a.study!!.notebook!!.view.pending }; return o }
             fun objects(): List<PlacedObject> = on(s) { a -> a.study!!.notebook!!.view.lying.values.flatten().filterIsInstance<PlacedObject>() }
             fun screen(o: PlacedObject): FloatArray = on(s) { a -> val v = a.study!!.notebook!!.view; val c = o.centre
                 val (x, y) = v.pageScreen(v.indexOf(o.parent), c.x, c.y); floatArrayOf(x, y) }
@@ -243,31 +243,26 @@ class PhotoTest {
             assertTrue("with its ink", ink() > 0)
 
             // SAFE-08, SAFE-16: taken off, it also waits in the wastebasket as it looked, and goes back to its place with its ink.
-            fun basket(where: String, button: String, name: String) {
+            fun putBack(where: String, name: String): android.view.View {
                 val w = on(s) { a -> a.study!!.openWorkshop().openWastebasket() }
-                fun mine() = on(s) { _ -> w.things.filter { it.thing.id == laid.id } }
-                assertEquals(listOf("Photo $where"), mine().map { "${it.title} ${it.where}" })
+                assertEquals(listOf("Photo $where"), on(s) { _ -> w.things.filter { it.thing.id == laid.id }.map { "${it.title} ${it.where}" } })
                 waitFor("its picture") { on(s) { _ -> w.settled } }
                 shot(name)
-                on(s) { _ -> find(find(w) { (it as? android.widget.TextView)?.text?.toString() == "Photo $where" }!!.parent as View) { (it as? android.widget.TextView)?.text?.toString() == button }!!.performClick() }
+                return on(s) { _ -> find(find(w) { (it as? android.widget.TextView)?.text?.toString() == "Photo $where" }!!.parent as View) { (it as? android.widget.TextView)?.text?.toString() == "Put back" }!! }
             }
             val before = objects().single()
-            on(s) { a -> a.study!!.notebook!!.doc.perform(Edit(Id.new(), book.id, listOf(Op.SetObject(before, before.copy(trashedAt = System.currentTimeMillis()))))) }
-            basket("from page 1 of a notebook", "Put back", "65e-photo-in-wastebasket")
+            fun takeOff() = on(s) { a -> a.study!!.notebook!!.doc.perform(Edit(Id.new(), book.id, listOf(Op.SetObject(before, before.copy(trashedAt = System.currentTimeMillis()))))) }
+            takeOff()
+            putBack("from page 1 of a notebook", "65e-photo-in-wastebasket").let { b -> on(s) { _ -> assertTrue(b.isEnabled); b.performClick() } }
             on(s) { a -> a.study!!.closeWorkshop() }
             assertEquals("where it lay", before.centre, objects().single().centre)
             assertTrue("with its ink", ink() > 0)
-            // Its page deleted, it is handed back to be laid on another, like something new.
+            // With its page gone there is no place to go back to: greyed out until the page is back.
+            takeOff()
             on(s) { a -> a.study!!.notebook!!.let { n -> NotebookShelf.delete(n.doc, book.id, n.stored, before.parent) } }
-            waitFor("page gone") { objects().isEmpty() }
-            basket("from a deleted notebook page", "Place it again", "65f-photo-without-a-page")
-            waitFor("held over the page") { pending()?.id == laid.id }
-            shot("65g-photo-handed-back")
-            clickDesc(s, { it.study }, "Place it")
-            waitFor("laid on another page") { objects().singleOrNull()?.let { it.id == laid.id && it.parent != before.parent } == true }
-            assertTrue("with its ink", ink() > 0)
-            on(s) { a -> a.study!!.undo(); a.study!!.undo() }
-            waitFor("its own page back, and it on it") { objects().singleOrNull()?.parent == before.parent }
+            putBack("from a deleted notebook page", "65f-photo-without-a-page").let { b -> on(s) { _ -> assertTrue("greyed out", !b.isEnabled) } }
+            on(s) { a -> a.study!!.closeWorkshop(); a.study!!.undo(); a.study!!.undo() }
+            waitFor("page and photo back") { objects().singleOrNull()?.parent == before.parent }
             assertTrue("with its ink", ink() > 0)
 
             // OBJECT-19, OBJECT-20: a frame and a crop from the menu's card, one undo step for all of it.
@@ -370,7 +365,7 @@ class PhotoTest {
             on(s) { a -> a.study!!.openNotebook(book) }
             waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             fun objects(): List<PlacedObject> = on(s) { a -> objects0(a.study!!.notebook!!) }
-            fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { a -> o = a.study!!.notebook!!.view.pending as PlacedObject? }; return o }
+            fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { a -> o = a.study!!.notebook!!.view.pending }; return o }
             fun screen(o: PlacedObject): FloatArray = on(s) { a -> val v = a.study!!.notebook!!.view; val (x, y) = v.pageScreen(v.indexOf(o.parent), o.centre.x, o.centre.y); floatArrayOf(x, y) }
             fun settled() = waitFor("page drawn") { on(s) { a -> a.study!!.notebook!!.view.tiles.busy == 0 } }
             fun take(id: Id) = on(s) { a -> a.study!!.let { it.pickFromBag(it.workshopContents().item(id)!!) } }
@@ -473,7 +468,7 @@ class PhotoTest {
             on(s) { _ -> study.jumpTo(0, 1); study.selectPen(); study.openMargin() }
             waitFor("page drawn") { on(s) { _ -> page.tiles.busy == 0 && page.pxPerMm > 0f } }
             var steps = 0
-            fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { _ -> o = (page.layer.pending ?: margin.layer.pending) as PlacedObject? }; return o }
+            fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { _ -> o = page.layer.pending ?: margin.layer.pending }; return o }
             fun lying(): List<PlacedObject> = on(s) { _ -> (page.layer.lying.values + margin.layer.lying.values).flatten().filterIsInstance<PlacedObject>() }
             fun onPage(o: PlacedObject): FloatArray = on(s) { _ -> floatArrayOf(page.left + ((o.centre.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((o.centre.y - page.oy) * page.pxPerMm).toFloat()) }
             fun settled() { waitFor("drawn") { on(s) { _ -> page.tiles.busy == 0 } }; Thread.sleep(300) }

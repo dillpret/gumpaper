@@ -12,6 +12,8 @@ import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
@@ -106,17 +108,15 @@ class TakenOffTest {
         assertEquals(0L, writer.wastebasketBytes(bag))
     }
 
-    @Test fun `SAFE-16 a thing whose page is gone needs a new place, and takes its ink there`() = World().run {
-        NotebookShelf.duplicate(doc, book.id, doc.surfaces(book.id, SurfaceKind.PAGE), page.id, 50, Id::new)!!; sched.runAll()
-        val other = doc.surfaces(book.id, SurfaceKind.PAGE)[1]
+    @Test fun `SAFE-16 a thing whose page is gone cannot go back until its page does`() = World().run {
         val photo = thing(SurfaceKind.PHOTO); does(Op.AddObject(photo)); write(photo.id); takeOff(photo)
-        TakenOffPaper.list(writer, bag).single().let { assertFalse(it.homeless); assertEquals(1, it.page) }
-        NotebookShelf.delete(doc, book.id, doc.surfaces(book.id, SurfaceKind.PAGE), page.id); sched.runAll()
-        val e = TakenOffPaper.list(writer, bag).single(); assertTrue(e.homeless)
-        val laid = e.thing.withSurface(e.thing.surface.copy(parent = other.id)).placedAt(xMm = 1.0)
-        does(TakenOffPaper.back(e.thing, laid))
-        assertEquals(listOf(photo.id), doc.objectsOn(other.id).map { it.id }); assertEquals(1, doc.inkIn(photo.id, everywhere).size)
-        doc.undo(); assertTrue(TakenOffPaper.list(also { sched.runAll() }.writer, bag).single().homeless)
+        fun entry() = TakenOffPaper.list(also { sched.runAll() }.writer, bag).single()
+        assertFalse(entry().homeless); assertEquals(1, entry().page)
+        NotebookShelf.delete(doc, book.id, doc.surfaces(book.id, SurfaceKind.PAGE), page.id)
+        assertTrue(entry().homeless); assertFalse(entry().paperWaits)
+        doc.undo(); assertFalse(entry().homeless)
+        does(*TakenOffPaper.putBack(entry().thing).ops.toTypedArray())
+        assertEquals(listOf(photo.id), doc.objectsOn(page.id).map { it.id }); assertEquals(1, doc.inkIn(photo.id, everywhere).size)
     }
 
     /** What still lies in a note goes with it; what was taken off it earlier stays in the wastebasket. */
@@ -129,6 +129,18 @@ class TakenOffTest {
         does(Op.TrashAnnotation(note.id, null, 30)); assertEquals(listOf(gone.id), basket().map { it.id }, "the other went with its note")
         writer.disposeNote(note.id)
         assertEquals(listOf(gone.id), basket().map { it.id }); assertNull(writer.objectById(lies.id))
+    }
+
+    @Test fun `SAFE-16 a thing whose note waits in the wastebasket can go back once the note has`() = World().run {
+        val bible = Book(Id.new(), bag, BookKind.BIBLE, null, 1); writer.insertBook(bible)
+        fun surface(kind: SurfaceKind) = Surface(Id.new(), bible.id, kind, orderKey = "z", size = MmSize(50.0, 50.0), createdAt = 1, modifiedAt = 1)
+        val scroll = surface(SurfaceKind.BOUND_SCROLL); val section = surface(SurfaceKind.MARGIN_SECTION); writer.insertSurface(scroll)
+        val note = Annotation(Id.new(), bible.id, scroll.id, section.id, null, 0, 1); writer.insertAnnotation(note, section)
+        val photo = thing(SurfaceKind.PHOTO, on = section.id).let { it.copy(surface = it.surface.copy(book = bible.id), trashedAt = 5) }; writer.insertObject(photo)
+        fun state() = TakenOffPaper.list(writer, bag).single().let { it.homeless to it.paperWaits }
+        assertEquals(false to false, state())
+        writer.setAnnotationTrashed(note.id, 9); assertEquals(true to true, state())
+        writer.disposeNote(note.id); assertEquals(true to false, state())
     }
 
     @Test fun `things taken off a cover wait too, with their ink, until undone, put back or thrown away`() = World().run {
