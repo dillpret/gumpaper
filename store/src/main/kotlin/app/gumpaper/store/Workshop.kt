@@ -303,7 +303,7 @@ class Workshop(
                 ops += Op.RemoveDivider(t.divider)
             }
         }
-        if (t is BagContents.Trashed.Panel) { gone += t.divider.id; gone += app.gumpaper.core.bag.BagInk.faceOf(t.divider.id) }
+        if (t is BagContents.Trashed.Panel) { gone += app.gumpaper.core.bag.BagInk.ofDivider(t.divider.id) }
         for (g in gone) contents.labelBytes(g)?.let { ops += Op.SetLabel(bag, g, it, null) }
         val slots = contents.quickSlotIds
         if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))
@@ -325,6 +325,18 @@ class Workshop(
         val to = if (ink.isEmpty) null else ink.encode()
         if (from == null && to == null || from != null && to != null && from.contentEquals(to)) return
         perform(Op.SetLabel(bag, owner, from, to))
+    }
+
+    /** Puts [letters] (BagLetters bytes; null for none) on [wearer] as one undo step (LETTER-01, LETTER-03). */
+    fun setLetters(wearer: Id, letters: ByteArray?) = setBytes(app.gumpaper.core.bag.BagInk.lettersOf(wearer), letters)
+
+    /** Stands [book] spine out or front out on the book divider (BAG-03). */
+    fun standSpineOut(book: Id, out: Boolean) = setBytes(app.gumpaper.core.bag.BagInk.standOf(book), if (out) byteArrayOf(1) else null)
+
+    private fun setBytes(key: Id, to: ByteArray?) {
+        val from = contents.labelBytes(key)
+        if (from == null && to == null || from != null && to != null && from.contentEquals(to)) return
+        perform(Op.SetLabel(bag, key, from, to))
     }
 
     fun undo(): Boolean = step(history.undo())

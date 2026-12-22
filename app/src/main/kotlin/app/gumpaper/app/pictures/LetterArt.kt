@@ -99,7 +99,7 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
 
     /** Raised ([up]) or pressed in, with no colour but light and shade from the top left. */
     private fun press(c: Canvas, path: android.graphics.Path, d: Float, up: Boolean, behindArgb: Int?, dark: Boolean, p: Paint) {
-        val light = if (dark) 0x66FFFFFF else 0xD0FFFFFF.toInt(); val shade = if (dark) 0xB0000000.toInt() else 0x80301E10.toInt()
+        val light = if (dark) 0x8CFFFFFF.toInt() else 0xD8FFFFFF.toInt(); val shade = if (dark) 0xB0000000.toInt() else if (up) 0xB0301E10.toInt() else 0x80301E10.toInt()
         p.shader = null
         if (behindArgb != null) { p.color = behindArgb or OPAQUE; c.drawPath(path, p) }
         // The slope outside the letters (raised) or the well inside them (pressed in).
@@ -129,18 +129,26 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
         c.restore()
     }
 
-    /** A running stitch round each letter: raised twists of thread that dip through what they hold. */
+    /** Letters cut from felt and sewn down: a running stitch just inside the edge of each. */
     private fun stitch(c: Canvas, path: android.graphics.Path, argb: Int, size: Float, k: Double, p: Paint) {
-        val w = max((size * 0.055f).coerceIn(0.22f, 0.6f), (1.1 / k).toFloat()); val step = w * 2.7f
+        val w = max((size * 0.019f).coerceIn(0.1f, 0.4f), (0.55 / k).toFloat()); val step = w * 6.4f
         p.shader = null
-        // Felt under the thread, so small words still read from across the desk.
-        p.color = (argb and 0xFFFFFF) or 0x59000000; c.drawPath(path, p)
-        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
-        p.pathEffect = DashPathEffect(floatArrayOf(step * 0.72f, step * 0.78f), 0f)
-        p.strokeWidth = w * 1.15f; p.color = 0x66000000; c.save(); c.translate(w * 0.22f, w * 0.38f); c.drawPath(path, p); c.restore()
-        p.strokeWidth = w; p.color = argb or OPAQUE; c.drawPath(path, p)
-        p.strokeWidth = w * 0.32f; p.color = mix(argb, 0xFFFFFF, 0.5f); c.save(); c.translate(-w * 0.16f, -w * 0.2f); c.drawPath(path, p); c.restore()
-        p.pathEffect = null; p.style = Paint.Style.FILL
+        // The felt stands a little off what it is sewn to.
+        p.maskFilter = BlurMaskFilter(size * 0.03f, BlurMaskFilter.Blur.NORMAL)
+        p.color = 0x70000000; c.save(); c.translate(size * 0.012f, size * 0.03f); c.drawPath(path, p); c.restore()
+        p.maskFilter = null
+        p.color = argb or OPAQUE; c.drawPath(path, p)
+        // Only what falls inside the letter shows, so narrow strokes keep one clean row on each side.
+        c.save(); c.clipPath(path)
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.BUTT; p.strokeJoin = Paint.Join.ROUND
+        p.strokeWidth = w * 1.6f; p.color = mix(argb, 0, 0.22f); c.drawPath(path, p)
+        p.pathEffect = DashPathEffect(floatArrayOf(step * 0.62f, step * 0.38f), 0f)
+        p.strokeWidth = w * 3.6f; p.color = mix(argb, 0xFFFFFF, 0.62f)
+        // A band inside the edge: the dashes, less the rim that covers their outer half.
+        c.drawPath(path, p)
+        p.pathEffect = null; p.strokeWidth = w * 1.7f; p.color = argb or OPAQUE; c.drawPath(path, p)
+        c.restore()
+        p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.ROUND
     }
 
     private val samples = HashMap<Pair<LetterStyle, String>, Piece>()

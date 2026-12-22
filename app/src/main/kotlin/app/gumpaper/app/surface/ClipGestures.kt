@@ -35,6 +35,8 @@ class ClipGestures(val host: Host) {
         val view: View
         /** Screen pixels per millimetre of the clippings' parent (the view's zoom). */
         val pxPerMm: Float
+        /** How far the paper is turned in the view (a book's spine lies on its side while it is lettered). */
+        val turnDeg: Float get() = 0f
         /** The topmost clipping under view point ([x], [y]), or null. */
         fun clipAt(x: Float, y: Float): Placed?
         /** Every clipping under view point ([x], [y]), topmost first (OBJECT-09: holding again reaches the one beneath). */
@@ -251,7 +253,10 @@ class ClipGestures(val host: Host) {
                         f.placedAt(xMm = keep.x - moved.x, yMm = keep.y - moved.y, scale = s)
                     }
                 } else {
-                    next = next.placedAt(xMm = next.xMm + (cx - lastCx) / k, yMm = next.yMm + (cy - lastCy) / k)
+                    next = (-Math.toRadians(host.turnDeg.toDouble())).let { t ->
+                        val dx = (cx - lastCx) / k; val dy = (cy - lastCy) / k
+                        next.placedAt(xMm = next.xMm + dx * Math.cos(t) - dy * Math.sin(t), yMm = next.yMm + dx * Math.sin(t) + dy * Math.cos(t))
+                    }
                     if (fingers >= 2 && lastSpan > 0f && span > 0f) {
                         val a = angle(e, -1)
                         var dA = Math.toDegrees(a - lastAngle)

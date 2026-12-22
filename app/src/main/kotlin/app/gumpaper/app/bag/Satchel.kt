@@ -120,7 +120,12 @@ class SatchelView(
 /** A bound book as it shows in the bag: its cover and page edges (CREATE-08); [open] is the one in study. */
 /** A Bible as the bag shows it; [label] is the name written on its cover (BAG-17), empty if none. */
 class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean,
-    val label: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.decode(null))
+    val label: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.decode(null),
+    /** Ink on its spine, lettering on its cover and its spine (BagLetters bytes), and how it stands (BAG-03, BAG-17, LETTER-01). */
+    val spineLabel: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.EMPTY, val letters: ByteArray? = null, val spineLetters: ByteArray? = null, val spineOut: Boolean = false) {
+    constructor(book: app.gumpaper.core.model.Book, coverArgb: Int, pageEdges: String, edgeArgb: Int, open: Boolean, bag: BagContents) : this(book, coverArgb, pageEdges, edgeArgb, open, bag.label(book.id),
+        bag.label(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.lettersOn(book.id), bag.lettersOn(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.spineOut(book.id))
+}
 
 class OpenBagView(
     context: Context,
@@ -250,7 +255,7 @@ class OpenBagView(
         if (cos >= 0f) { canvas.translate(0f, hinge + CoverFlap.H * cos); canvas.scale(1f, cos.coerceAtLeast(0.02f)) }
         else { canvas.translate(0f, hinge); canvas.scale(1f, (-cos).coerceAtLeast(0.02f)) }
         slotRects.clear()
-        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, styleOf, chosen = chosen, label = c.label(c.bag))
+        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, styleOf, chosen = chosen, label = c.label(c.bag), letters = { BagLetterArt.draw(it, c.bag, c.lettersOn(c.bag), look.argb, k) })
         canvas.restore()
         if (t >= 1f) for ((r, it) in drawn) slotRects += RectF(fx + r.left * k, fy + (hinge + r.top) * k, fx + r.right * k, fy + (hinge + r.bottom) * k) to it
         // The tool in hand stands beside the bag, full length, where it hangs on the closed satchel.
@@ -266,8 +271,8 @@ class OpenBagView(
 
     /** Bound Bibles stand on the book divider, covers facing out; the one open in study sits a little raised. */
     private fun drawBooks(canvas: Canvas) {
-        bibles().forEachIndexed { i, b ->
-            val at = BookArt.spot(i, b.open)
+        val all = bibles()
+        all.zip(BookArt.spots(all, raise = true)).forEach { (b, at) ->
             BookArt.draw(canvas, b, at.left, at.top, face)
             bookRects += RectF(fx + at.left * k, fy + at.top * k, fx + at.right * k, fy + at.bottom * k) to b.book
         }

@@ -66,6 +66,12 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     }
     private class Aligned(val align: LetterAlign) : AlignmentSpan { override fun getAlignment() = layoutAlign(align) }
 
+    /** Between stacked words: a space too wide for its line, so each word stands on its own (LETTER-01). */
+    private class Gap : MetricAffectingSpan() {
+        override fun updateMeasureState(p: TextPaint) { p.textScaleX = 60f }
+        override fun updateDrawState(p: TextPaint) = updateMeasureState(p)
+    }
+
     /** Lines as high as the typesetter makes them, however large their letters are. */
     private inner class Lines : LineHeightSpan {
         override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
@@ -162,6 +168,12 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     private fun cover() {
         val e = text; val l = lines ?: Lines().also { lines = it }
         if (e.getSpanStart(l) != 0 || e.getSpanEnd(l) != e.length) e.setSpan(l, 0, e.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+        val gaps = e.getSpans(0, e.length, Gap::class.java)
+        if (!setting.stacked) { gaps.forEach(e::removeSpan); return }
+        // One to each space; typing may have stretched one or split it.
+        val at = gaps.associateBy { e.getSpanStart(it) }
+        for ((i, g) in at) if (e.getSpanEnd(g) != i + 1 || !e[i].isWhitespace() || e[i] == '\n') e.removeSpan(g)
+        for (i in e.indices) if (e[i] == ' ' && e.getSpans(i, i + 1, Gap::class.java).isEmpty()) e.setSpan(Gap(), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     private fun changed() { requestLayout(); onChanged?.invoke() }
@@ -182,6 +194,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     /** How wide its words are when nothing wraps. */
     private fun naturalPx(): Float {
         var w = 0f; var at = 0; val t = text
+        if (setting.stacked) { while (at < t.length) { var to = at; while (to < t.length && !t[to].isWhitespace()) to++; if (to > at) w = maxOf(w, Layout.getDesiredWidth(t, at, to, paint)); at = to + 1 }; return w }
         while (at <= t.length) {
             val to = android.text.TextUtils.indexOf(t, '\n', at).let { if (it < 0) t.length else it }
             if (to > at) w = maxOf(w, Layout.getDesiredWidth(t, at, to, paint))
@@ -191,11 +204,11 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     }
 
     /** The width it wraps at: its own, or the edge of the paper once a line has reached it. */
-    val wrapMm: Double? get() = setting.wrapMm ?: roomMm.takeIf { naturalPx() > it * k }
-    val widthMm: Double get() = wrapMm ?: (naturalPx() / k).toDouble()
+    val wrapMm: Double? get() = setting.wrapMm ?: roomMm.takeIf { !setting.stacked && naturalPx() > it * k }
+    val widthMm: Double get() = wrapMm?.takeIf { !setting.stacked } ?: (naturalPx() / k).toDouble()
 
     override fun onMeasure(w: Int, h: Int) {
-        val px = (wrapMm?.let { it * k } ?: maxOf(naturalPx().toDouble() + 1, setting.style.sizeMm * k * 0.4)).toFloat()
+        val px = (wrapMm?.takeIf { !setting.stacked }?.let { it * k } ?: maxOf(naturalPx().toDouble() + 1, setting.style.sizeMm * k * 0.4)).toFloat()
         super.onMeasure(MeasureSpec.makeMeasureSpec(ceil(px).toInt() + 2 * pad, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
     }
 
@@ -265,7 +278,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     fun restyle(style: LetterStyle) { setting = setting.copy(style = style); look(); text.setSpan(lines ?: return, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE); changed() }
     /** Takes on a style from the type case whole: its size, colour and everything else (LETTER-03). */
     fun takeStyle(style: LetterStyle) { strip<Size>(0, text.length) { it }; strip<Colour>(0, text.length) { it }; restyle(style) }
-    fun stack(on: Boolean) { setting = setting.copy(stacked = on); look(); changed() }
+    fun stack(on: Boolean) { setting = setting.copy(stacked = on); look(); cover(); changed() }
 
     /** What was typed, as structured text (ENG-16). */
     fun typed(): TypedText {

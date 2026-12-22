@@ -64,6 +64,8 @@ class LetterEditor(
         fun at(xMm: Double, yMm: Double): Pair<Float, Float>
         val pxPerMm: Float
         val argb: Int
+        /** How far the paper itself is turned on the screen (a spine lies on its side to be read). */
+        val turnDeg: Float get() = 0f
         /** Slides the paper by [dyPx] (up when negative) to keep the cursor clear of the keyboard. */
         fun slide(dyPx: Float)
     }
@@ -75,8 +77,8 @@ class LetterEditor(
         val fresh: Boolean = false,
     )
 
-    /** What came of it: the lettering as set, and its top-left on the paper. */
-    class Typed(val lettering: Lettering, val xMm: Double, val yMm: Double)
+    /** What came of it: the lettering as set, its top-left on the paper, and how it is turned there. */
+    class Typed(val lettering: Lettering, val xMm: Double, val yMm: Double, val rotDeg: Float)
 
     private val k0 = (paper.pxPerMm * spot.scale).coerceIn(2f, 60f)
     internal val box = LetterBox(context, art, start, setting, k0, spot.roomMm, paper.argb)
@@ -84,7 +86,9 @@ class LetterEditor(
 
     // ---- The point that stays put as the words grow ----
 
-    private val rad = Math.toRadians(spot.rotDeg.toDouble())
+    /** How it is turned on the paper: along a spine or, stacked, across it. */
+    private var turned = spot.rotDeg
+    private val rad get() = Math.toRadians(turned.toDouble())
     /** Its share of the width: 0 at the left end, 0.5 in the middle, 1 at the right end. */
     private var hold = 0.0
     private var holdX = spot.xMm; private var holdY = spot.yMm
@@ -105,6 +109,27 @@ class LetterEditor(
         val w = box.widthMm * h * spot.scale; holdX = x + w * cos(rad); holdY = y + w * sin(rad)
     }
 
+    /** Stacks the words, or runs them along the spine again: they turn a quarter about their middle. */
+    private fun turnStack() {
+        fun set() = box.typed().let { t -> if (t.isEmpty) 0.0 to box.sizeMm.toDouble() else art.set(t, box.setting).let { it.widthMm * spot.scale to it.heightMm * spot.scale } }
+        val (x, y) = origin(); val (w, h) = set()
+        val mx = x + w / 2 * cos(rad) - h / 2 * sin(rad); val my = y + w / 2 * sin(rad) + h / 2 * cos(rad)
+        turned += if (box.setting.stacked) 90f else -90f
+        box.stack(!box.setting.stacked)
+        // Words are longer than a spine is wide, so they are set as small as it takes.
+        val wide = set().first
+        if (box.setting.stacked && wide > acrossMm) box.restyle(box.setting.style.copy(sizeMm = (box.setting.style.sizeMm * acrossMm / wide).toFloat()))
+        val (w2, h2) = set()
+        hold = 0.5; holdX = mx + h2 / 2 * sin(rad); holdY = my - h2 / 2 * cos(rad)
+        if (w2 == 0.0) { holdX = mx; holdY = my }
+        onTurn?.invoke(box.setting.stacked)
+        refresh(); keepInSight()
+    }
+    /** The spine was asked to show its words the other way: true when they are stacked. */
+    var onTurn: ((Boolean) -> Unit)? = null
+    /** The room across a spine for stacked words. */
+    var acrossMm = 12.0
+
     // ---- The bar ----
 
     private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = (Ui.ACCENT and 0xFFFFFF) or 0x70000000 }
@@ -117,7 +142,7 @@ class LetterEditor(
     private val larger = letter("A", "Larger") { step(1) }.apply { textSize = 22f }
     private val colour = ColourDot(context) { offerColours() }
     private val align = flat(Ui.iconPill(context, IconDrawable.Icon.ALIGN_LEFT, "Line up") { box.align(LetterAlign.entries[(box.align.ordinal + 1) % LetterAlign.entries.size]) })
-    private val stack = if (spine) flat(Ui.iconPill(context, IconDrawable.Icon.STACKED, "Stack the words") { box.stack(!box.setting.stacked) }) else null
+    private val stack = if (spine) flat(Ui.iconPill(context, IconDrawable.Icon.STACKED, "Stack the words") { turnStack() }) else null
     internal val bar = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; isClickable = true
         val p = Ui.dp(context, 8f).toInt(); setPadding(p, p, p, p)
@@ -200,16 +225,17 @@ class LetterEditor(
     // ---- Lying on the paper ----
 
     private val lie = Matrix()
+    private val onScreen get() = turned + paper.turnDeg
     private val zoom get() = paper.pxPerMm * spot.scale / k0
 
     /** Lays the box over its place on the paper, wherever the paper now is. */
     private fun settle() {
         val (ox, oy) = origin(); val (x, y) = paper.at(ox, oy); val s = zoom; val pad = box.pad.toFloat()
-        lie.setTranslate(-pad, 0f); lie.postScale(s, s); lie.postRotate(spot.rotDeg); lie.postTranslate(x, y)
+        lie.setTranslate(-pad, 0f); lie.postScale(s, s); lie.postRotate(onScreen); lie.postTranslate(x, y)
         if (box.pivotX != pad || box.pivotY != 0f) { box.pivotX = pad; box.pivotY = 0f }
         val tx = x - pad - box.left; val ty = y - box.top
-        if (box.translationX != tx || box.translationY != ty || box.scaleX != s || box.rotation != spot.rotDeg) {
-            box.translationX = tx; box.translationY = ty; box.scaleX = s; box.scaleY = s; box.rotation = spot.rotDeg; invalidate()
+        if (box.translationX != tx || box.translationY != ty || box.scaleX != s || box.rotation != onScreen) {
+            box.translationX = tx; box.translationY = ty; box.scaleX = s; box.scaleY = s; box.rotation = onScreen; invalidate()
         }
     }
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener { settle(); true }
@@ -302,7 +328,7 @@ class LetterEditor(
         val text = box.typed()
         if (text.isEmpty) { onDone(null); return }
         val (x, y) = origin()
-        onDone(Typed(art.set(text, box.setting.copy(wrapMm = if (box.setting.stacked) box.setting.wrapMm else box.wrapMm)), x, y))
+        onDone(Typed(art.set(text, box.setting.copy(wrapMm = if (box.setting.stacked) box.setting.wrapMm else box.wrapMm)), x, y, turned))
     }
 
     companion object {

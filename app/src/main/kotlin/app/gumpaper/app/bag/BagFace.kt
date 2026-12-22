@@ -24,6 +24,8 @@ import app.gumpaper.core.model.ToolType
 class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInkArt? = null) {
     /** Screen pixels per face millimetre, set by the view before drawing (the ink renderer's detail level). */
     var pxPerMm = 4f
+    /** Draws the face's lettering instead of what is stored, while it is being changed. */
+    var letters: ((Canvas) -> Unit)? = null
     /** A stroke still under the pen, drawn on its wearer: (wearer, stroke, look). */
     var live: Triple<Id, LabelInk.Stroke, BrushStyle>? = null
     /** The wearer's ink while a stroke or rub-out is under way (converted to object ink, or part rubbed out). */
@@ -129,6 +131,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         if (cur != null) {
             canvas.save(); r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.clipRect(r)
             val owner = BagInk.faceOf(cur.id); drawInk(canvas, owner, shown(owner, contents.label(owner)))
+            // Lettering lies over the ink, as on a page (LETTER-04).
+            letters?.invoke(canvas) ?: BagLetterArt.draw(canvas, owner, contents.lettersOn(owner), cur.argb, pxPerMm)
             canvas.restore()
         }
         if (cur != null) tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id), cur.id)
