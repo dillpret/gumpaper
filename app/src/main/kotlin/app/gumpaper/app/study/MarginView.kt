@@ -195,6 +195,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
         private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = app.gumpaper.app.Ui.font(context) }
         private val dst = RectF()
+        private val into = RectF()
 
         fun draw(
             canvas: Canvas, s: Section, k: Float, left: Double, top: Double, widthPx: Float, focused: Boolean,
@@ -219,7 +220,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 val fy = y(tops[i]); val fx = x(s.clipLeft)
                 val pad = (ClipFade.PAD_MM * k).toFloat()
                 dst.set(fx - pad, fy - pad, fx + (f.width * k).toFloat() + pad, fy + (f.height * k).toFloat() + pad)
-                clip(i, f, dst)
+                into.set(dst)
+                clip(i, f, into)
                 dst.inset(pad, pad)
                 // The verse reference line beneath the clipping (MARGIN-07).
                 reference(f)?.let { ref ->
@@ -424,7 +426,13 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val bottom = screenY(s.placed.bottom)
             chrome.draw(canvas, s, pxPerMm, ox, scrollY, width.toFloat(), s.note.id == focused, ruling,
                 reference = { f -> page.layout?.let { l -> Clipping.reference(l, f, bookName) } },
-                clip = { i, f, r -> (if (art != null) clip(s, i, f, art) else null)?.let { canvas.drawBitmap(it, null, r, bmpPaint) } })
+                clip = { i, f, r -> (if (art != null) clip(s, i, f, art) else null)?.let { c ->
+                    // One cut before the note grew or shrank keeps its size, its words where they belong.
+                    val was = c.fragment; val pad = ClipFade.PAD_MM
+                    if (was != f) r.set(r.left + ((was.minX - f.minX) * pxPerMm).toFloat(), r.top + ((was.top - f.top) * pxPerMm).toFloat(),
+                        r.left + ((was.maxX - f.minX + 2 * pad) * pxPerMm).toFloat(), r.top + ((was.bottom - f.top + 2 * pad) * pxPerMm).toFloat())
+                    canvas.drawBitmap(c.bmp, null, r, bmpPaint)
+                } })
             val rx = screenX(s.originX); val ry = screenY(s.originY)
             // The section's writing, clipped to its writable area (MARGIN-06): the section's own
             // tiles, drawn by the same painter and live-ink layer as the Bible page, so loading,
@@ -490,11 +498,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
      * so a section never shows without its clipping; an out-of-date one shows until [clipWorker]
      * has drawn it again.
      */
-    private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Bitmap? {
-        val have = clips[s.note.id to i]
-        if (have != null) return have.bmp
+    private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Clip? {
+        // One of quite another passage (a fragment before it went) is no stand-in.
+        clips[s.note.id to i]?.let { c -> if (c.fragment.top < f.bottom && c.fragment.bottom > f.top && c.fragment.minX < f.maxX && c.fragment.maxX > f.minX) return c }
         val job = clipJob(s, i, f, art) ?: return null
-        return job.draw(renderer).also { clips[job.key] = Clip(it, f, pxPerMm) }
+        return Clip(job.draw(renderer), f, pxPerMm).also { clips[job.key] = it }
     }
 
     /** One clipping to draw, with everything it needs, so any thread can draw it. */
