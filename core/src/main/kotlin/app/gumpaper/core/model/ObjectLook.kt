@@ -1,0 +1,98 @@
+package app.gumpaper.core.model
+
+import app.gumpaper.core.MmRect
+
+/** The shapes a photo, scrap or clipping can be cut to (OBJECT-17). */
+enum class CutShape(override val code: String) : Coded {
+    RECT("rect"), ROUNDED("rounded"), OVAL("oval"),
+    /** Traced with the stylus, or round a picture's own see-through edge: [ObjectLook.cut]. */
+    FREE("free"),
+}
+
+/** How the edge is cut, chosen apart from the shape (OBJECT-18). */
+enum class CutEdge(override val code: String) : Coded {
+    STRAIGHT("straight"), TORN("torn"), DECKLED("deckled"), SCALLOPED("scalloped"), PINKED("pinked"),
+}
+
+/** What surrounds the picture (OBJECT-19). A frame belongs to its object and takes its ink. */
+enum class FrameStyle(override val code: String) : Coded {
+    NONE("none"), PRINT("print"), POLAROID("polaroid"), MAT("mat"),
+}
+
+/** Ruling printed on a sticky note or paper scrap (Section 9.2). */
+enum class SheetRuling(override val code: String) : Coded { BLANK("blank"), LINES("lines"), GRID("grid"), DOTS("dots") }
+
+/** Patterns printed on scraps and tape (Section 9.2): ink on the material, never see-through (OBJECT-23). */
+enum class SheetPattern(override val code: String) : Coded {
+    PLAIN("plain"), STRIPES("stripes"), DOTS("dots"), GINGHAM("gingham"), GRID("grid"), FLORAL("floral"),
+}
+
+/** What a placed thing is made of; each is a preset for how much shows through (OBJECT-24). */
+enum class Material(
+    override val code: String,
+    /** How much of what is beneath gets through, how much that is blurred, and how dark a mark must be to show (OBJECT-22). */
+    val seeThrough: Float, val cloud: Float, val cutOff: Float,
+    /** Plastic tints what is beneath like coloured glass; paper scatters it towards its own colour (OBJECT-23). */
+    val plastic: Boolean,
+) : Coded {
+    PAPER("paper", 0f, 0f, 0f, false),
+    VELLUM("vellum", 0.70f, 0.55f, 0f, false),
+    CLEAR("clear", 0.90f, 0f, 0f, true),
+    FROSTED("frosted", 0.80f, 0.5f, 0f, true),
+}
+
+/**
+ * Everything about how one placed object looks (WU-26). It is copied whole into each placed
+ * piece, so editing the pad or sticker it came from never changes it (TOOL-03, OBJECT-24).
+ * Lengths are the object's own millimetres; [crop] and [cut] are in the whole picture's.
+ */
+data class ObjectLook(
+    /** Content hash of the picture it shows (IMPORT-02), or null for plain paper. */
+    val picture: String? = null,
+    /** Name of a drawn sticker that ships with the app (SCRAP-02), or null. */
+    val art: String? = null,
+    /** The part of the whole picture that shows (OBJECT-20); null is all of it. */
+    val crop: MmRect? = null,
+    val shape: CutShape = CutShape.RECT,
+    val cornerMm: Double = DEFAULT_CORNER_MM,
+    /** The traced cut when [shape] is FREE. */
+    val cut: Outline? = null,
+    val edge: CutEdge = CutEdge.STRAIGHT,
+    val frame: FrameStyle = FrameStyle.NONE,
+    val frameMm: Double = 0.0,
+    val frameArgb: Int = WHITE,
+    val paperArgb: Int = WHITE,
+    /** Paper texture strength, 0 (smooth) to 1. */
+    val texture: Float = 0f,
+    val ruling: SheetRuling = SheetRuling.BLANK,
+    val rulingMm: Double = 7.0,
+    val pattern: SheetPattern = SheetPattern.PLAIN,
+    val patternArgb: Int = 0xFF9FB4C7.toInt(),
+    val material: Material = Material.PAPER,
+    val seeThrough: Float = material.seeThrough,
+    val cloud: Float = material.cloud,
+    val cutOff: Float = material.cutOff,
+    val finish: Finish = Finish.MATTE,
+    /** A sticker's optional white die-cut border (Section 9.2); 0 is none. */
+    val borderMm: Double = 0.0,
+    /** Makes each torn or deckled edge its own, and the same every time it is drawn. */
+    val seed: Int = 0,
+) {
+    init {
+        require(shape != CutShape.FREE || cut != null) { "a freehand shape has its cut" }
+        require(frameMm >= 0 && borderMm >= 0 && cornerMm >= 0 && rulingMm > 0)
+        require(seeThrough in 0f..1f && cloud in 0f..1f && cutOff in 0f..1f && texture in 0f..1f)
+    }
+
+    val opaque: Boolean get() = seeThrough <= 0.004f
+
+    companion object {
+        const val WHITE = 0xFFFDFCF8.toInt()
+        const val DEFAULT_CORNER_MM = 4.0
+        const val PRINT_MM = 3.0
+        const val POLAROID_MM = 5.0
+        const val MAT_MM = 9.0
+        /** The Polaroid's bottom strip, as a multiple of its side width (room for a caption, OBJECT-19). */
+        const val POLAROID_FOOT = 3.4
+    }
+}

@@ -149,6 +149,28 @@ class Document(
         synchronized(lock) { clips[id] }?.let { return it.first }
         return reader.clipById(id)
     }
+
+    /** Placed object id -> its unsaved state: placed or changed (set) or removed (null). */
+    private val objects = HashMap<Id, Pair<app.gumpaper.core.model.PlacedObject?, Long>>()
+
+    /** Photos, stickers, sticky notes and scraps lying on [parent], saved and unsaved, lowest first (WU-26). */
+    fun objectsOn(parent: Id): List<app.gumpaper.core.model.PlacedObject> = withUnsaved(reader.objectsOn(parent)) { it.parent == parent }
+
+    /** Live objects lying in [book] by parent surface, saved and unsaved, lowest first (one read for a notebook). */
+    fun objectsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.PlacedObject>> = withUnsaved(reader.objectsInBook(book)) { it.book == book }.groupBy { it.parent }
+
+    private fun withUnsaved(saved: List<app.gumpaper.core.model.PlacedObject>, here: (app.gumpaper.core.model.PlacedObject) -> Boolean): List<app.gumpaper.core.model.PlacedObject> {
+        val pending = synchronized(lock) { HashMap(objects) }
+        return (saved.filter { it.id !in pending } + pending.values.mapNotNull { it.first }.filter(here))
+            .filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.Placed.STACK)
+    }
+
+    /** An object as it is now, saved or unsaved (null once removed). */
+    fun placedObject(id: Id): app.gumpaper.core.model.PlacedObject? {
+        synchronized(lock) { objects[id] }?.let { return it.first }
+        return reader.objectById(id)
+    }
+
     /** Heading id -> its unsaved state: placed or changed (set) or removed (null). */
     private val headings = HashMap<Id, Pair<app.gumpaper.core.model.Heading?, Long>>()
 
@@ -279,6 +301,9 @@ class Document(
                 is Op.AddClipping -> clips[op.clip.id] = op.clip to v
                 is Op.RemoveClipping -> clips[op.clip.id] = null to v
                 is Op.SetClipping -> clips[op.to.id] = op.to to v
+                is Op.AddObject -> objects[op.item.id] = op.item to v
+                is Op.RemoveObject -> objects[op.item.id] = null to v
+                is Op.SetObject -> objects[op.to.id] = op.to to v
                 is Op.AddSurface -> surfaces[op.surface.id] = op.surface to v
                 is Op.RemoveSurface -> surfaces[op.surface.id] = null to v
                 is Op.SetSurfaceOrder -> {
@@ -313,6 +338,7 @@ class Document(
         markLinks.values.removeIf { it.second <= stamp }
         trashed.values.removeIf { it.second <= stamp }
         clips.values.removeIf { it.second <= stamp }
+        objects.values.removeIf { it.second <= stamp }
         surfaces.values.removeIf { it.second <= stamp }
         headings.values.removeIf { it.second <= stamp }
     }

@@ -157,7 +157,7 @@ object ClipFade {
         val path = scrapPath(f, k)
         val m = Matrix().apply { setTranslate(0.12f * k, 0.3f * k) }
         val s = Path(path).apply { transform(m) }
-        // Paints of its own: clippings are drawn on several threads.
+        // Its own paint: tiles draw scraps on several threads at once.
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
         shadow.color = if (dark(marginPaper)) 0x8C000000.toInt() else 0x3D3A2A18
         shadow.maskFilter = BlurMaskFilter((0.45f * k).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)

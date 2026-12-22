@@ -151,7 +151,7 @@ class PasteTest {
             // Android shows its own "copied" card for a few seconds.
             Thread.sleep(7_000)
             shot("50-paste-button")
-            clickDesc(s, { it.study }, "Paste text")
+            clickDesc(s, { it.study }, "Paste")
             waitPreview(s)
             on(s) { a -> (find(a.study!!.pastePreview) { it is EditText } as EditText).setText("Attributed to Martin Luther") }
             waitPreview(s)

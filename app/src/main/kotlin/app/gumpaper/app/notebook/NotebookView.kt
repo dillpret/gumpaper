@@ -15,6 +15,8 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.tiles.TileGrid
@@ -22,10 +24,12 @@ import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileCache
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileSource
+import app.gumpaper.ink.toPath
 import app.gumpaper.store.Document
 import app.gumpaper.store.Store
 import app.gumpaper.text.layout.NotebookBinding
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -116,13 +120,14 @@ class NotebookView(
      * drawn over writing must not look as if it took that writing for its title, so the area
      * covers what is under it). Shared by tiles, thumbnails, export and the contents (ENG-15).
      */
-    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: app.gumpaper.core.model.Outline? = null): TileContent {
+    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: app.gumpaper.core.model.Outline? = null, lifted: Id? = heldItem?.id): TileContent {
+        val lying = lyingArt(page, region, preview, lifted)
         val heads = headingsOn(page).filter { it.id != skip && it.rect.intersects(region) }
         val ink = doc.inkIn(page, region, withPreview = preview).map { it.portion to style(it.style) }
-        if (heads.isEmpty()) return TileContent(art, ink, outline)
+        if (heads.isEmpty()) return TileContent(art, ink, outline, lying = lying)
         val titles = ArrayList<Pair<InkPortion, BrushStyle>>()
         for (h in heads) doc.inkIn(h.id, region.offset(-h.xMm, -h.yMm), withPreview = preview).mapTo(titles) { onPage(it.portion, h) to style(it.style) }
-        return TileContent(art, ink, outline, above = TileContent(HeadingArt(art, binding, heads, cover = true), titles))
+        return TileContent(art, ink, outline, above = TileContent(HeadingArt(art, binding, heads, cover = true), titles), lying = lying)
     }
 
     /** [h]'s title ink, in its own millimetres (floating, and contents miniatures). */
@@ -183,29 +188,178 @@ class NotebookView(
         post {
             // A heading's title is drawn by its page's tiles.
             val h = headingById[s]
+            // So is the ink on anything lying on the page, wherever it is turned to.
+            val on = lyingById[s]
             if (h != null) { tiles.invalidate(h.page, r.offset(h.xMm, h.yMm)); painter.dropSnap(h.page) }
+            else if (on != null) { tiles.invalidate(on.parent, onParent(on, r)); painter.dropSnap(on.parent); clipPainter?.inkChanged(s); floats.remove(s) }
             else { tiles.invalidate(s, r); painter.dropSnap(s) }
-            if (s in clipIds) clipPainter?.inkChanged(s)
             invalidate()
         }
     }
 
-    // ---- Scripture clippings lying on the pages (WU-23) ----
+    // ---- What lies on the pages: clippings (WU-23), photos, stickers, notes and scraps (WU-26) ----
 
-    /** Draws the clippings; set by the notebook mode. */
+    /** Draws a held clipping; set by the notebook mode. */
     var clipPainter: app.gumpaper.app.study.ClipPainter? = null
-    /** Live clippings by the page they lie on, oldest first (later ones on top). */
-    var clips: Map<Id, List<app.gumpaper.core.model.ScriptureClip>> = emptyMap()
-        set(v) {
-            field = v
-            clipIds = v.values.flatMapTo(HashSet()) { l -> l.map { it.id } }
-            clipPainter?.keepOnly(clipIds); invalidate()
+    /** Draws placed objects; set by the notebook mode, with the bag their pictures are kept in. */
+    var objectArt: app.gumpaper.app.pictures.ObjectArt? = null
+    var bag: Id? = null
+
+    /** Everything lying on each page, lowest first (OBJECT-09). Read by tile threads. */
+    @Volatile var lying: Map<Id, List<Placed>> = emptyMap()
+        private set
+    @Volatile private var lyingById: Map<Id, Placed> = emptyMap()
+
+    fun lyingOn(page: Id): List<Placed> = lying[page].orEmpty()
+    fun lyingItem(id: Id): Placed? = lyingById[id]
+
+    /** The live clippings by the page they lie on, lowest first. */
+    val clips: Map<Id, List<app.gumpaper.core.model.ScriptureClip>>
+        get() = lying.mapValues { (_, l) -> l.filterIsInstance<app.gumpaper.core.model.ScriptureClip>() }.filterValues { it.isNotEmpty() }
+
+    /** Sets what lies on the pages; redraws the tiles where something came, went or changed. */
+    fun setLying(all: Map<Id, List<Placed>>) {
+        val before = lyingById
+        lying = all
+        lyingById = all.values.flatten().associateBy { it.id }
+        for ((id, p) in lyingById) { val o = before[id]; if (o != p) { redraw(p); if (o != null) redraw(o) } }
+        for ((id, o) in before) if (id !in lyingById) redraw(o)
+        clipPainter?.keepOnly(lyingById.keys)
+        floats.keys.retainAll(lyingById.keys + setOfNotNull(pending?.id))
+        invalidate()
+    }
+
+    /** [p]'s place on its page shows something stale: its tiles redraw. */
+    private fun redraw(p: Placed) = tiles.invalidate(p.parent, p.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM))
+
+    /** Rectangle [r] of [p]'s own millimetres as an upright box on its page. */
+    private fun onParent(p: Placed, r: MmRect): MmRect {
+        val pl = p.placement
+        val c = listOf(pl.toView(r.minX, r.minY), pl.toView(r.maxX, r.minY), pl.toView(r.maxX, r.maxY), pl.toView(r.minX, r.maxY))
+        return MmRect(c.minOf { it.x }, c.minOf { it.y }, c.maxOf { it.x }, c.maxOf { it.y })
+    }
+
+    /** What lies on [page] where it meets [region], as the tiles, thumbnails and export draw it. */
+    private fun lyingArt(page: Id, region: MmRect, preview: Boolean, lifted: Id?): List<app.gumpaper.ink.LyingArt> =
+        lyingOn(page).filter { it.id != lifted && it.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM).intersects(region) }.map { p ->
+            val ink = doc.inkIn(p.id, p.placement.viewRectToLocal(region), withPreview = preview).map { it.portion to style(it.style) }
+            app.gumpaper.ink.LyingArt { canvas, local, k, renderer -> drawLying(canvas, p, local, k, ink, renderer) }
         }
-    @Volatile private var clipIds: Set<Id> = emptySet()
-    /** A clipping being held (drawn lifted at its moving place instead of its stored one), or null. */
-    var heldClip: app.gumpaper.core.model.ScriptureClip? = null
-        set(v) { field = v; invalidate() }
-    /** The clipping whose grip shows (its menu is open), or null. */
+
+    /** Draws [p] with its [ink] on [canvas], which is in its page's millimetres. */
+    private fun drawLying(canvas: Canvas, p: Placed, local: MmRect, k: Double, ink: List<Pair<InkPortion, BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer) {
+        canvas.save()
+        when (p) {
+            is app.gumpaper.core.model.ScriptureClip -> {
+                // Clippings are drawn in pixels.
+                canvas.scale((1 / k).toFloat(), (1 / k).toFloat())
+                clipPainter?.art?.drawPlaced(canvas, p, (p.xMm * k).toFloat(), (p.yMm * k).toFloat(), k.toFloat(), binding.paperArgb, ink, renderer)
+            }
+            is app.gumpaper.core.model.PlacedObject -> {
+                canvas.translate(p.xMm.toFloat(), p.yMm.toFloat()); canvas.rotate(p.rotDeg); canvas.scale(p.scale, p.scale)
+                objectArt?.draw(canvas, p, bag ?: return canvas.restore(), k * p.scale, p.placement.viewRectToLocal(local), ink, renderer, binding.night)
+            }
+        }
+        canvas.restore()
+    }
+
+    // ---- Held and landing ----
+
+    /** What a finger is holding, drawn lifted at its moving place instead of in the tiles, or null. */
+    @Volatile var heldItem: Placed? = null
+        set(v) {
+            val was = field
+            field = v
+            if (v != null && was?.id != v.id) lyingById[v.id]?.let { redraw(it); (it as? app.gumpaper.core.model.ScriptureClip)?.let { c -> clipPainter?.art?.layout(c)?.let { l -> clipPainter?.seed(c, l) } } }
+            // Let go: it stays drawn over the page until the tiles show it where it now lies (no blink).
+            if (v == null && was != null) lyingById[was.id]?.let(::land)
+            invalidate()
+        }
+
+    /** Something new to the page still being placed, floating in the fingers (OBJECT-09, NAV-11), or null. */
+    var pending: PlacedObject? = null
+        set(v) { val was = field; field = v; if (v == null && was != null && was.id !in lyingById) floats.remove(was.id); invalidate() }
+
+    private class Landing(val item: Placed, val epoch: Long)
+    private val landing = ArrayList<Landing>()
+
+    /** Draws [p] over its page until the page's tiles have caught up with it. */
+    fun land(p: Placed) {
+        redraw(p)
+        landing.removeAll { it.item.id == p.id }
+        landing += Landing(p, tiles.epochNow)
+        invalidate()
+    }
+
+    /** A placed object drawn once whole, to float over the page while it moves, turns and grows. */
+    private class Drawn(val bmp: android.graphics.Bitmap, val area: MmRect, val look: app.gumpaper.core.model.ObjectLook, val pxPerMm: Float)
+    private val floats = HashMap<Id, Drawn>()
+
+    private fun float(o: PlacedObject, k: Float): Drawn? {
+        val want = k * o.scale
+        floats[o.id]?.let { f -> if (f.look == o.look && (want < f.pxPerMm * 1.6f || heldItem != null)) return f }
+        val art = objectArt ?: return null; val bag = bag ?: return null
+        val area = o.visible.outset(LIFT_MM / o.scale)
+        val px = min(want, FLOAT_PX / max(area.width, area.height).toFloat())
+        val bmp = android.graphics.Bitmap.createBitmap(ceil(area.width * px).toInt().coerceAtLeast(1), ceil(area.height * px).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.scale(px, px); c.translate(-area.minX.toFloat(), -area.minY.toFloat())
+        val path = (o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.widthMm, o.heightMm)).toPath()
+        val lift = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x46000000; maskFilter = android.graphics.BlurMaskFilter(1.5f / o.scale, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+        c.save(); c.translate(0.6f / o.scale, 1.7f / o.scale); c.drawPath(path, lift); c.restore()
+        val ink = doc.inkIn(o.id, NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) }
+        art.draw(c, o, bag, px.toDouble(), area, ink, floatRenderer, binding.night, shadow = false)
+        return Drawn(bmp, area, o.look, px).also { floats[o.id] = it }
+    }
+
+    private val floatPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    /** [p] floating over the page: held, being placed or landing. */
+    private fun drawFloatingItem(canvas: Canvas, p: Placed, k: Float, lifted: Boolean) {
+        val i = indexOf(p.parent).takeIf { it >= 0 } ?: return
+        val (x, y) = pageScreen(i, p.xMm, p.yMm)
+        when (p) {
+            is app.gumpaper.core.model.ScriptureClip -> clipPainter?.draw(canvas, p, x, y, k, binding.paperArgb, lifted = lifted)
+            is PlacedObject -> {
+                val f = float(p, k) ?: return
+                canvas.save()
+                canvas.translate(x, y); canvas.rotate(p.rotDeg); canvas.scale(k * p.scale, k * p.scale)
+                canvas.drawBitmap(f.bmp, null, RectF(f.area.minX.toFloat(), f.area.minY.toFloat(), f.area.maxX.toFloat(), f.area.maxY.toFloat()), floatPaint)
+                canvas.restore()
+            }
+        }
+    }
+
+    /** Fresh ink on what lies on page [i], the glow and the grip, over its tiles. */
+    private fun drawLyingExtras(canvas: Canvas, i: Int, page: Surface, k: Float, ox: Double, oy: Double, covered: List<Pair<MmRect, Long>>) {
+        for (p in lyingOn(page.id)) {
+            if (p.id == heldItem?.id) continue
+            if (live.drawsOn(p.id)) live.drawOn(canvas, p, page.id, k, ox, oy, covered, paperOf(p))
+            if (p.id == glowing) drawGlow(canvas, i, p, k)
+        }
+        val l = landing.iterator()
+        while (l.hasNext()) {
+            val e = l.next()
+            if (e.item.parent != page.id) continue
+            if (tiles.showsSince(page.id, e.item.area(1.0), e.epoch)) { l.remove(); continue }
+            if (e.item.id != heldItem?.id) drawFloatingItem(canvas, e.item, k, lifted = false)
+            postInvalidateOnAnimation()
+        }
+        selected?.let(lyingById::get)?.takeIf { it.parent == page.id && heldItem == null }?.let { p ->
+            val g = app.gumpaper.app.surface.ClipGestures.gripOn(p)
+            val (x, y) = pageScreen(i, g.x, g.y)
+            app.gumpaper.app.surface.ClipGestures.drawGrip(canvas, x, y, context, gripPaint)
+        }
+    }
+
+    /** The paper fresh tints on [p] blend against, or null over a picture. */
+    private fun paperOf(p: Placed): Int? = when (p) {
+        is app.gumpaper.core.model.ScriptureClip -> clipPainter?.art?.look(p.sourceBook)?.binding?.paperArgb
+        is PlacedObject -> if (p.look.picture != null) null else p.look.paperArgb
+        else -> binding.paperArgb
+    }
+
+    /** The one whose grip shows (its menu is open), or null. */
     var selected: Id? = null
         set(v) { if (field != v) { field = v; invalidate() } }
     /** A clipping to glow briefly (arriving from its backlink, CLIP-08), and since when. */
@@ -220,17 +374,16 @@ class NotebookView(
     fun pageScreen(i: Int, xMm: Double, yMm: Double): Pair<Float, Float> =
         ((pageX + xMm - ox) * pxPerMm).toFloat() to ((pageY(i) + yMm - oy) * pxPerMm).toFloat()
 
-    /** The topmost clipping under screen point ([sx], [sy]) and its page index, or null. */
-    fun clipAt(sx: Float, sy: Float, slopPx: Float = 0f): Pair<Int, app.gumpaper.core.model.ScriptureClip>? {
-        val at = pageAt(sx, sy) ?: nearestPage(sx, sy) ?: return null
-        val i = at.first
-        val list = pages.getOrNull(i)?.let { clips[it.id] }.orEmpty()
-        val slop = slopPx / pxPerMm
-        for (c in list.asReversed()) {
-            val p = c.placement.toLocal(at.second, at.third)
-            if (p.x >= -slop && p.x <= c.widthMm + slop && p.y >= -slop && p.y <= c.heightMm + slop) return i to c
+    /** Everything under screen point ([sx], [sy]), topmost first. */
+    fun lyingAt(sx: Float, sy: Float): List<Placed> {
+        val at = pageAt(sx, sy) ?: nearestPage(sx, sy) ?: return emptyList()
+        // Small things are easier to take hold of a little outside their edge.
+        val slop = (Ui.dp(context, 6f) / pxPerMm).toDouble()
+        return pages.getOrNull(at.first)?.let { lyingOn(it.id) }.orEmpty().asReversed().filter { p ->
+            val l = p.placement.toLocal(at.second, at.third)
+            val small = min(p.visible.width, p.visible.height) * p.scale < SMALL_MM
+            p.holds(l.x, l.y, if (small) slop / p.scale else 0.0)
         }
-        return null
     }
 
     /** The page under or nearest to screen point ([sx], [sy]) in page millimetres (in the gap between sheets: the closer one). */
@@ -241,26 +394,22 @@ class NotebookView(
         return Triple(i, x - pageX, y - pageY(i))
     }
 
-    /** This view's clippings for the shared finger gestures (move, twist, resize, menu). */
+    /** What lies on the pages for the shared finger gestures (move, twist, resize, menu). */
     val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
         override val view get() = this@NotebookView
         override val pxPerMm get() = this@NotebookView.pxPerMm
-        override fun clipAt(x: Float, y: Float) = this@NotebookView.clipAt(x, y)?.second
-        override fun clipsAt(x: Float, y: Float): List<app.gumpaper.core.model.ScriptureClip> {
-            val at = pageAt(x, y) ?: nearestPage(x, y) ?: return emptyList()
-            return pages.getOrNull(at.first)?.let { clips[it.id] }.orEmpty().asReversed().filter { c ->
-                val p = c.placement.toLocal(at.second, at.third); p.x >= 0 && p.x <= c.widthMm && p.y >= 0 && p.y <= c.heightMm
-            }
-        }
-        override fun clipById(id: Id) = clips.values.firstNotNullOfOrNull { l -> l.firstOrNull { it.id == id } }
-        override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float): Pair<Double, Double> {
+        override fun clipAt(x: Float, y: Float) = lyingAt(x, y).firstOrNull()
+        override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
+        override fun clipById(id: Id) = lyingById[id]
+        override fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double> {
             val i = indexOf(c.parent).coerceAtLeast(0)
             return (ox + x / pxPerMm - pageX) to (oy + y / pxPerMm - pageY(i))
         }
-        override fun toView(c: app.gumpaper.core.model.ScriptureClip, xMm: Double, yMm: Double) = pageScreen(indexOf(c.parent).coerceAtLeast(0), xMm, yMm)
-        override var held: app.gumpaper.core.model.ScriptureClip?
-            get() = heldClip
-            set(v) { heldClip = v }
+        override fun toView(c: Placed, xMm: Double, yMm: Double) = pageScreen(indexOf(c.parent).coerceAtLeast(0), xMm, yMm)
+        override var held: Placed?
+            get() = heldItem
+            // Something still being placed keeps its place itself: it is not on the page yet.
+            set(v) { if (pending != null && (v == null || v.id == pending?.id)) { if (v != null) pending = v as PlacedObject } else heldItem = v }
         override var selected: Id?
             get() = this@NotebookView.selected
             set(v) { this@NotebookView.selected = v }
@@ -273,48 +422,26 @@ class NotebookView(
     private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-    private fun drawClips(canvas: Canvas, i: Int, page: Surface, k: Float) {
-        val cp = clipPainter ?: return
-        val list = clips[page.id] ?: return
-        val h = heldClip
-        for (c in list) {
-            if (h != null && c.id == h.id) continue
-            val (x, y) = pageScreen(i, c.xMm, c.yMm)
-            cp.draw(canvas, c, x, y, k, binding.paperArgb)
-            // The clipping's own fresh ink, until its bitmap shows it (CLIP-07).
-            canvas.save(); canvas.translate(x, y); canvas.rotate(c.rotDeg); canvas.scale(c.scale, c.scale)
-            live.draw(canvas, c.id, k, 0.0, 0.0, listOf(app.gumpaper.core.MmRect(0.0, 0.0, c.widthMm, c.heightMm) to cp.epochOf(c.id)))
-            if (c.id == glowing) {
-                val t = (android.os.SystemClock.uptimeMillis() - glowSince) / GLOW_MS.toFloat()
-                if (t < 1f) {
-                    // A soft warm lamplight around the scrap that fades, like the lit verse (XREF-10).
-                    glowPaint.strokeWidth = 2.4f * k
-                    glowPaint.maskFilter = android.graphics.BlurMaskFilter(2f * k, android.graphics.BlurMaskFilter.Blur.NORMAL)
-                    val e = 1f - t * t
-                    glowPaint.color = ((e * (if (binding.night) 0x70 else 0x90)).toInt() shl 24) or 0xFFC861
-                    canvas.drawRect(-1.2f * k, -1.2f * k, (c.widthMm + 1.2).toFloat() * k, (c.heightMm + 1.2).toFloat() * k, glowPaint)
-                    postInvalidateOnAnimation()
-                } else glowing = null
-            }
-            canvas.restore()
-            if (c.id == selected) drawGrip(canvas, i, c, k)
-        }
+    /** A soft warm lamplight round [p] that fades, like the lit verse (CLIP-08, XREF-10). */
+    private fun drawGlow(canvas: Canvas, i: Int, p: Placed, k: Float) {
+        val t = (android.os.SystemClock.uptimeMillis() - glowSince) / GLOW_MS.toFloat()
+        if (t >= 1f) { glowing = null; return }
+        val (x, y) = pageScreen(i, p.xMm, p.yMm)
+        canvas.save(); canvas.translate(x, y); canvas.rotate(p.rotDeg); canvas.scale(p.scale, p.scale)
+        glowPaint.strokeWidth = 2.4f * k
+        glowPaint.maskFilter = android.graphics.BlurMaskFilter(2f * k, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        val e = 1f - t * t
+        glowPaint.color = ((e * (if (binding.night) 0x70 else 0x90)).toInt() shl 24) or 0xFFC861
+        val v = p.visible.outset(1.2)
+        canvas.drawRect(v.minX.toFloat() * k, v.minY.toFloat() * k, v.maxX.toFloat() * k, v.maxY.toFloat() * k, glowPaint)
+        canvas.restore()
+        postInvalidateOnAnimation()
     }
 
-    /** A small folded tab at the clipping's right edge: drag it to resize (CLIP-04). */
-    private fun drawGrip(canvas: Canvas, i: Int, c: app.gumpaper.core.model.ScriptureClip, k: Float) {
-        val p = c.placement.toView(c.widthMm, c.heightMm / 2)
-        val (x, y) = pageScreen(i, p.x, p.y)
-        app.gumpaper.app.surface.ClipGestures.drawGrip(canvas, x, y, context, gripPaint)
-    }
-
-    /** The held clipping, raised above everything at its moving place. */
+    /** The held thing, raised above everything at its moving place, and one still being placed. */
     private fun drawHeld(canvas: Canvas, k: Float) {
-        val h = heldClip ?: return
-        val cp = clipPainter ?: return
-        val i = indexOf(h.parent).takeIf { it >= 0 } ?: return
-        val (x, y) = pageScreen(i, h.xMm, h.yMm)
-        cp.draw(canvas, h, x, y, k, binding.paperArgb, lifted = true)
+        heldItem?.let { drawFloatingItem(canvas, it, k, lifted = true) }
+        pending?.let { drawFloatingItem(canvas, it, k, lifted = true) }
     }
 
     init {
@@ -595,7 +722,7 @@ class NotebookView(
                 path?.let { MmRect(it.minX - px, it.minY - py, it.maxX - px, it.maxY - py) })
             missing += frame.missing; blank += frame.blank
             val covered = ArrayList(frame.covered)
-            drawClips(canvas, i, s, k)
+            drawLyingExtras(canvas, i, s, k, ox - px, oy - py, covered)
             live.draw(canvas, s.id, k, ox - px, oy - py, covered)
             // Wet ink begun on the page above or below that has run onto this one.
             if (paged) for (j in intArrayOf(i - 1, i + 1)) if (j in pages.indices) live.drawWet(canvas, pages[j].id, k, ox - pageX, oy - pageY(j))
@@ -675,5 +802,10 @@ class NotebookView(
         const val SIDE_MM = 6.0
         private const val INF = 1e7
         const val GLOW_MS = 1600L
+        /** Room round a floating object's picture for its shadow, and the picture's longest side. */
+        private const val LIFT_MM = 5.0
+        private const val FLOAT_PX = 1800f
+        /** Things narrower than this can be taken hold of a little outside their edge. */
+        private const val SMALL_MM = 14.0
     }
 }

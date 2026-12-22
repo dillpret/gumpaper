@@ -13,8 +13,10 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolType
@@ -74,11 +76,14 @@ class Store(val db: Db) {
         db.exec("DELETE FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         // Clippings lying in the book go with it (their backlinks with them, CLIP-09).
         db.exec("DELETE FROM scripture_clip WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
+        // Photos, stickers, notes and scraps lying in it go too, and stop holding on to their pictures.
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id IN (SELECT id FROM surface WHERE book_id = ?)", PictureUse.PLACED.code, b)
+        db.exec("DELETE FROM placed_object WHERE surface_id IN (SELECT id FROM surface WHERE book_id = ?)", b)
         db.exec("DELETE FROM pasted_text WHERE book_id = ?", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
         db.exec("DELETE FROM label WHERE owner_id = ?", b)
-        db.exec("DELETE FROM history WHERE workspace_id = ?", b)
+        forgetHistory(book)
         db.exec("DELETE FROM book WHERE id = ?", b)
     }
 
@@ -101,7 +106,7 @@ class Store(val db: Db) {
         db.exec("DELETE FROM annotation WHERE id = ?", n)
         db.exec("DELETE FROM layout WHERE surface_id = ?", section)
         db.exec("DELETE FROM surface WHERE id = ?", section)
-        db.exec("DELETE FROM history WHERE workspace_id = ?", book)
+        forgetHistory(Id.fromBytes(book))
     }
 
     /**
@@ -354,6 +359,65 @@ class Store(val db: Db) {
             it.bytesOrNull(24)?.let(Id::fromBytes),
         )
     }
+
+    // Photos, stickers, sticky notes and paper scraps (WU-26): a surface plus its look and place.
+
+    fun insertObject(o: PlacedObject) = db.transaction {
+        insertSurface(o.surface)
+        db.exec(
+            "INSERT INTO placed_object(surface_id, book_id, parent_id, look, x_mm, y_mm, rot_deg, scale, trashed_at, taped) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            o.id.toBytes(), o.book.toBytes(), o.parent.toBytes(), LookCodec.encode(o.look), o.xMm, o.yMm, o.rotDeg, o.scale, o.trashedAt, if (o.taped) 1 else 0,
+        )
+        usePicture(o)
+    }
+
+    /** An object moved, reshaped, restacked, moved to another page or taken off; its ink never changes (OBJECT-20). */
+    fun updateObject(o: PlacedObject) = db.transaction {
+        db.exec(
+            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ?, order_key = ?, outline = ? WHERE id = ?",
+            o.parent.toBytes(), o.widthMm, o.heightMm, o.surface.modifiedAt, o.surface.orderKey, o.surface.outline?.encode(), o.id.toBytes(),
+        )
+        db.exec(
+            "UPDATE placed_object SET parent_id = ?, look = ?, x_mm = ?, y_mm = ?, rot_deg = ?, scale = ?, trashed_at = ?, taped = ? WHERE surface_id = ?",
+            o.parent.toBytes(), LookCodec.encode(o.look), o.xMm, o.yMm, o.rotDeg, o.scale, o.trashedAt, if (o.taped) 1 else 0, o.id.toBytes(),
+        )
+        usePicture(o)
+    }
+
+    /** Removes an object and its surface. Only an undo of placing it does this. */
+    fun deleteObject(id: Id) = db.transaction {
+        db.exec("DELETE FROM placed_object WHERE surface_id = ?", id.toBytes())
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.PLACED.code, id.toBytes())
+        db.exec("DELETE FROM surface WHERE id = ?", id.toBytes())
+    }
+
+    /** Records which picture [o] holds on to (none once taken off: then only the undo history does, IMPORT-04). */
+    private fun usePicture(o: PlacedObject) {
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.PLACED.code, o.id.toBytes())
+        val hash = o.look.picture ?: return
+        if (o.trashedAt == null) bagOf(o.book)?.let { addPictureUse(it, hash, PictureUse.PLACED, o.id) }
+    }
+
+    private val objectColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
+                  o.look, o.x_mm, o.y_mm, o.rot_deg, o.scale, o.trashed_at, o.taped
+           FROM placed_object o JOIN surface s ON s.id = o.surface_id"""
+
+    fun objectsOn(parent: Id): List<PlacedObject> =
+        db.query("$objectColumns WHERE o.parent_id = ? ORDER BY s.created_at, s.id", parent.toBytes(), read = ::objectRow)
+
+    /** Every object lying in [book], in one read. */
+    fun objectsInBook(book: Id): List<PlacedObject> =
+        db.query("$objectColumns WHERE o.book_id = ? ORDER BY s.created_at, s.id", book.toBytes(), read = ::objectRow)
+
+    fun objectById(id: Id): PlacedObject? = db.query("$objectColumns WHERE o.surface_id = ?", id.toBytes(), read = ::objectRow).firstOrNull()
+
+    private fun objectRow(it: Row) = PlacedObject(
+        surfaceRow(it), LookCodec.decode(it.string(12)), it.double(13), it.double(14), it.double(15).toFloat(), it.double(16).toFloat(), it.longOrNull(17), it.long(18) != 0L,
+    )
+
+    /** The bag [book] belongs to. */
+    fun bagOf(book: Id): Id? = db.queryOne("SELECT bag_id FROM book WHERE id = ?", book.toBytes()) { Id.fromBytes(it.bytes(0)) }
+
     // Notebook headings (NOTE-06 to NOTE-09): a surface plus its level and place on its page.
 
     fun insertHeading(h: Heading) = db.transaction {
@@ -409,6 +473,29 @@ class Store(val db: Db) {
 
     fun pictureUses(bag: Id, hash: String): Int =
         db.queryOne("SELECT COUNT(*) FROM picture_use WHERE bag_id = ? AND hash = ?", bag.toBytes(), hash) { it.long(0) }!!.toInt()
+
+    /** Undo step [seq] of [workspace] can bring picture [hash] back into [book] (IMPORT-04). */
+    fun keepForHistory(workspace: Id, seq: Long, book: Id, hash: String) {
+        bagOf(book)?.let { addPictureUse(it, hash, PictureUse.HISTORY, historyUser(workspace, seq)) }
+    }
+
+    /** Drops one undo step for good, with its hold on pictures. */
+    fun forgetHistory(workspace: Id, seq: Long) {
+        db.exec("DELETE FROM history WHERE workspace_id = ? AND seq = ?", workspace.toBytes(), seq)
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.HISTORY.code, historyUser(workspace, seq).toBytes())
+    }
+
+    /** Drops [workspace]'s whole undo history. */
+    fun forgetHistory(workspace: Id) {
+        for (seq in db.query("SELECT seq FROM history WHERE workspace_id = ?", workspace.toBytes()) { it.long(0) }) forgetHistory(workspace, seq)
+    }
+
+    /** An id standing for one undo step in the picture use table. */
+    private fun historyUser(workspace: Id, seq: Long) = Id.of(workspace.hi, workspace.lo xor seq)
+
+    fun picture(bag: Id, hash: String): Picture? = db.queryOne(
+        "SELECT bag_id, hash, mime, width_px, height_px, bytes, added_at FROM picture WHERE bag_id = ? AND hash = ?", bag.toBytes(), hash,
+    ) { Picture(Id.fromBytes(it.bytes(0)), it.string(1), it.string(2), it.long(3).toInt(), it.long(4).toInt(), it.long(5), it.long(6)) }
 
     /** Pictures of [bag] that nothing uses any more: only these may be deleted from disk. */
     fun unusedPictures(bag: Id): List<Picture> = pictures(bag).filter { pictureUses(bag, it.hash) == 0 }

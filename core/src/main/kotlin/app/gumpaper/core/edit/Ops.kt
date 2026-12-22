@@ -6,6 +6,7 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.InkPortion
@@ -80,6 +81,25 @@ sealed interface Op {
     class SetClipping(val from: ScriptureClip, val to: ScriptureClip) : Op {
         init { require(from.id == to.id) { "SetClipping changes one clipping" } }
         override fun inverse() = SetClipping(to, from)
+    }
+
+    /** A photo, sticker, sticky note or paper scrap is placed (WU-26): one undo step. */
+    class AddObject(val item: PlacedObject) : Op {
+        override fun inverse() = RemoveObject(item)
+    }
+
+    class RemoveObject(val item: PlacedObject) : Op {
+        override fun inverse() = AddObject(item)
+    }
+
+    /**
+     * A placed object changes as a whole: moved, turned or scaled (OBJECT-09), given another
+     * shape, edge, frame or crop (OBJECT-20), restacked, moved to another page, or taken off
+     * ([PlacedObject.trashedAt] set: its ink is kept for undo, SAFE-08). Same id, any field.
+     */
+    class SetObject(val from: PlacedObject, val to: PlacedObject) : Op {
+        init { require(from.id == to.id) { "SetObject changes one object" } }
+        override fun inverse() = SetObject(to, from)
     }
 
     // ---- The bag workshop (WU-11). Its history is the bag's own workspace. ----
@@ -220,12 +240,29 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             is Op.AddClipping -> add(op.clip.parent)
             is Op.RemoveClipping -> add(op.clip.parent)
             is Op.SetClipping -> { add(op.from.parent); add(op.to.parent); add(op.to.id) }
+            is Op.AddObject -> add(op.item.parent)
+            is Op.RemoveObject -> add(op.item.parent)
+            is Op.SetObject -> { add(op.from.parent); add(op.to.parent); add(op.to.id) }
             is Op.AddSurface -> add(op.surface.id)
             is Op.RemoveSurface -> add(op.surface.id)
             is Op.SetSurfaceOrder -> add(op.surface)
             is Op.AddHeading -> { add(op.heading.id); add(op.heading.page) }
             is Op.RemoveHeading -> { add(op.heading.id); add(op.heading.page) }
             is Op.SetHeading -> { add(op.to.id); add(op.to.page) }
+            else -> Unit
+        }
+    }
+
+    /**
+     * The pictures this edit places or takes away, by the book they lie in: while it is in the
+     * undo history they must not be cleaned up, since undoing or redoing it can need them (IMPORT-04).
+     */
+    fun pictures(): Set<Pair<Id, String>> = buildSet {
+        fun use(o: PlacedObject) { o.look.picture?.let { add(o.book to it) } }
+        for (op in ops) when (op) {
+            is Op.AddObject -> use(op.item)
+            is Op.RemoveObject -> use(op.item)
+            is Op.SetObject -> { use(op.from); use(op.to) }
             else -> Unit
         }
     }

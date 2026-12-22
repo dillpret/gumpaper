@@ -17,7 +17,6 @@ import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Mark
-import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
 import app.gumpaper.store.Document
 import kotlin.math.abs
@@ -55,8 +54,6 @@ class NotebookInput(
 
     // ---- Scripture clippings (WU-23) ----
 
-    /** The live clippings on a page (set by the notebook mode). */
-    var clipsOn: (Id) -> List<ScriptureClip> = { emptyList() }
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and margin. */
     val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
     /** A finger tap that did nothing else (closes a clipping's menu). */
@@ -65,6 +62,22 @@ class NotebookInput(
     var placing: ((Float, Float) -> Boolean)? = null
     /** No clipping is held or resized. */
     val idle: Boolean get() = !clipGestures.carrying
+
+    /** Lays down what is being placed (a tap beside it, or the pen landing). */
+    var onPlace: (() -> Unit)? = null
+
+    /** A finger landed on something still being placed: it moves at once, no long press (NAV-11). */
+    private fun grabPending(x: Float, y: Float): Boolean {
+        val p = view.pending ?: return false
+        val i = view.indexOf(p.parent).takeIf { it >= 0 } ?: return false
+        val m = view.screenToPage(i); val at = floatArrayOf(x, y); m.mapPoints(at)
+        val l = p.placement.toLocal(at[0].toDouble(), at[1].toDouble())
+        // Generous, so a small sticker can be pinched with two whole fingers.
+        val slop = GRAB_DP * view.resources.displayMetrics.density / view.pxPerMm / p.scale
+        if (!p.holds(l.x, l.y, slop.toDouble())) return false
+        clipGestures.grab(p, x, y)
+        return true
+    }
 
     private var tapX = 0f; private var tapY = 0f; private var tapMoved = false
 
@@ -77,7 +90,7 @@ class NotebookInput(
         mode = if (clipGestures.carrying) Mode.LIFT else Mode.IGNORE
     }
     private val rippleStart = Runnable {
-        if (mode == Mode.PAN && !tapMoved && fingers <= 1 && (view.clipAt(tapX, tapY) != null || holdCandidate != null)) view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS)
+        if (mode == Mode.PAN && !tapMoved && fingers <= 1 && (view.lyingAt(tapX, tapY).isNotEmpty() || holdCandidate != null)) view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS)
     }
     private fun cancelHold() { view.removeCallbacks(clipHold); view.removeCallbacks(rippleStart); view.stopRipple() }
 
@@ -108,6 +121,8 @@ class NotebookInput(
                 penDown = true
                 val rubbing = erasing || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
                 cancelHold()
+                // The pen lands while something is still being placed: it is laid down first.
+                if (view.pending != null) { onPlace?.invoke(); mode = Mode.IGNORE; return true }
                 val at = view.pageAt(e.x, e.y)
                 val t = at?.let { PageTarget(it.first) }
                 if (t == null || !writer.down(v, e, t, pen, rubbing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
@@ -255,13 +270,14 @@ class NotebookInput(
         override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> = Mark(Id.new(), action, styleId) to materialize(surface)
 
         /**
-         * The clippings on [page], placed [dy] below this page's top, topmost first. Every
+         * What lies on [page], placed [dy] below this page's top, topmost first: ink goes to
+         * whatever is on top there, inside its visible shape (OBJECT-01, OBJECT-20). Every
          * clipping takes ink like any slip of paper, taped or not (owner 2026-12-21: having to
          * tape it first did not work in practice); the ink is its own (OBJECT-01), so it moves
          * and scales with it.
          */
-        private fun clipLayers(page: Id, dy: Double): List<SurfaceStack.Layer> = clipsOn(page).asReversed().map { c ->
-            val rect = Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
+        private fun clipLayers(page: Id, dy: Double): List<SurfaceStack.Layer> = view.lyingOn(page).asReversed().map { c ->
+            val rect = c.surface.outline?.let(Region::outline) ?: Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
             val placed = SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), rect)
             SurfaceStack.Layer(placed, covers = rect)
         }
@@ -300,7 +316,7 @@ class NotebookInput(
             MotionEvent.ACTION_DOWN -> {
                 downX = e.x; downY = e.y
                 // A clipping lies over headings: holding it is the clipping's (WU-23).
-                holdCandidate = if (view.clipAt(e.x, e.y) != null) null else view.pageAt(e.x, e.y)?.let { (i, x, y) -> view.headingAt(i, x, y)?.let { i to it } }
+                holdCandidate = if (view.lyingAt(e.x, e.y).isNotEmpty()) null else view.pageAt(e.x, e.y)?.let { (i, x, y) -> view.headingAt(i, x, y)?.let { i to it } }
                 if (holdCandidate != null) view.postDelayed(longPress, HOLD_MS)
             }
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.removeCallbacks(longPress)
@@ -312,6 +328,7 @@ class NotebookInput(
                 tapX = e.x; tapY = e.y; tapMoved = false
                 // The selected clipping's grip resizes it (CLIP-04).
                 if (clipGestures.gripDown(e.x, e.y)) { mode = Mode.RESIZE; return true }
+                if (grabPending(e.x, e.y)) { view.removeCallbacks(longPress); mode = Mode.LIFT; return true }
                 velocity?.recycle(); velocity = VelocityTracker.obtain()
                 mode = Mode.PAN
                 baseline(e, -1)
@@ -338,6 +355,7 @@ class NotebookInput(
                 cancelHold()
                 val tapped = mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved
                 if (tapped && placing?.invoke(e.x, e.y) == true) { /* laid down */ }
+                else if (tapped && view.pending != null) onPlace?.invoke()
                 else if (tapped) onTap?.invoke(e.x, e.y)
                 else if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && fingers <= 1) {
                     velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); view.fling(it.xVelocity, it.yVelocity) }
@@ -379,6 +397,8 @@ class NotebookInput(
         /** Usual sizes of H1 to H3 areas placed by a tap, in millimetres. */
         private val DEFAULT_SIZES = listOf(90.0 to 16.0, 70.0 to 12.0, 50.0 to 9.0)
         const val HOLD_MS = 500L
+        /** How far outside something being placed a finger still takes hold of it. */
+        const val GRAB_DP = 28f
         /** After a hold, how far a finger may wander before it counts as a drag (shared with the page overview). */
         const val HOLD_DRIFT_DP = app.gumpaper.app.notebook.PageOverview.HOLD_DRIFT_DP
         const val RIPPLE_DELAY_MS = 110L

@@ -6,6 +6,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import app.gumpaper.app.data.AndroidDb
+import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.pictures.PictureStore
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.text.AndroidFonts
@@ -57,6 +59,9 @@ class AppGraph(context: Context) {
     )
     val meshes = Strokes.MeshCache(budget)
     val fonts = AndroidFonts(app.assets)
+    /** The bags' picture files and their display copies (IMPORT-01 to IMPORT-03). */
+    val pictures = PictureStore(app, budget)
+    val objectArt = ObjectArt(pictures)
 
     /** Runs [block] on the save thread and waits for its result (only for short, rare writes). */
     fun <T> onSaveThread(block: (Store) -> T): T {
