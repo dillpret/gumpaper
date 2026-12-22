@@ -80,12 +80,13 @@ class XrefTest {
         }
     }
 
-    /** A finger tapped at the middle of [r] on the open slip. */
+    /** A finger tapped at the middle of [r] on the open slip; how many lines of the page are lit right after. */
     private fun tapSlip(s: ActivityScenario<MainActivity>, r: android.graphics.RectF) = on(s) { a ->
         val slip = a.study!!.slip!!
         t0 = SystemClock.uptimeMillis()
         slip.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, r.centerX(), r.centerY(), t0))
         slip.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, r.centerX(), r.centerY(), t0 + 60))
+        a.study!!.page.lit.size
     }
 
     private fun find(root: android.view.View?, test: (android.view.View) -> Boolean): android.view.View? {
@@ -164,7 +165,8 @@ class XrefTest {
             // XREF-05: tapping a row closes the slip and opens the passage; one Back returns to the press.
             val clipsBefore = on(s) { _ -> page.clips.size }
             val from = on(s) { _ -> page.oy }
-            tapSlip(s, on(s) { _ -> study.slip!!.rowBounds(target) })
+            val lines = tapSlip(s, on(s) { _ -> study.slip!!.rowBounds(target) })
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) assertTrue("the passage is lit on arrival", lines > 0)
             assertNull("the slip closes", on(s) { _ -> study.slip })
             assertNull("reading holds no clipping", on(s) { _ -> study.pendingReference })
             val top = on(s) { _ -> page.layout!!.verses.first { it.chapter == 1 && it.verse == 8 }.top }
