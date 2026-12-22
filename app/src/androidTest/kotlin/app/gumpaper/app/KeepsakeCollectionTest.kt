@@ -51,7 +51,6 @@ class KeepsakeCollectionTest {
     }
 
     private fun shot(name: String, settleMs: Long = 600) {
-        Log.i("GumPaperTest", "at $name")
         inst.waitForIdleSync(); Thread.sleep(settleMs)
         val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
         val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
@@ -91,9 +90,7 @@ class KeepsakeCollectionTest {
 
     /** Waits for the open collection to be read and everything on screen in it drawn. */
     private fun settled(s: ActivityScenario<MainActivity>) {
-        Log.i("GumPaperTest", "collection opening")
         waitFor("the clippings read") { on(s) { it.study!!.collection?.loaded == true } }
-        Log.i("GumPaperTest", "collection read")
         waitFor("the clippings drawn") { on(s) { it.study!!.collection!!.grid.settled } }
     }
 
@@ -194,15 +191,6 @@ class KeepsakeCollectionTest {
                 // The Keepsake itself is saved first: its marks refer to it.
                 val uses = graph.onSaveThread { graph.saves.flush(); HeavyDataset.populateKeepsakePages(it, book.id, keepsake, size) }
                 assertEquals(2000, uses)
-                for (step in listOf(0, 1, 5, 517, 1541, 3589, 4095)) {
-                    Log.i("GumPaperTest", "PROBE $step"); Thread.sleep(1500)
-                    app.gumpaper.app.keepsake.Probe.on = step
-                    on(s) { a -> if (a.study!!.collection == null) a.study!!.openCollection(keepsake); fun all(v: android.view.View) { v.invalidate(); (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).forEach { all(g.getChildAt(it)) } } }; a.study!!.collection!!.grid.prints.removeIf { true }; all(a.study!!.collection!!) }
-                    Thread.sleep(2500)
-                    Log.i("GumPaperTest", "PROBE $step ok, read ${on(s) { a -> a.study!!.collection!!.loaded }}")
-                }
-                app.gumpaper.app.keepsake.Probe.on = -1
-                on(s) { a -> a.study!!.closeCollection() }
                 val t0 = SystemClock.uptimeMillis()
                 on(s) { a -> a.study!!.openCollection(keepsake) }
                 settled(s)
