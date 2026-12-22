@@ -47,7 +47,7 @@ class CropGrid(
     private var cardW = 0f; private var cardH = 0f; private var rowH = 0f
     private var photoW = 0; private var photoH = 0
 
-    private val prints = ByteCache<String, Bitmap>(budget, { it.allocationByteCount.toLong() })
+    internal val prints = ByteCache<String, Bitmap>(budget, { it.allocationByteCount.toLong() })
     private val captions = HashMap<String, Crops.Caption>()
     private val workers = Executors.newFixedThreadPool(WORKERS) { r -> Thread(r, "gumpaper-clippings").apply { priority = 4 } }
     private val renderers = ThreadLocal.withInitial { TileRenderer(meshes) }
@@ -198,6 +198,7 @@ class CropGrid(
             workers.execute {
                 val t0 = System.nanoTime()
                 val made = runCatching { crops.caption(res) to crops.draw(res, w, h, renderers.get()!!) }
+                android.util.Log.i("GumPaperTest", "PROBE drawn $w x $h ${made.exceptionOrNull()}")
                 timings += (System.nanoTime() - t0) / 1e6
                 post {
                     drawing -= res.key

@@ -118,6 +118,8 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
     fun draw(r: KeepsakeUses.Result, w: Int, h: Int, renderer: TileRenderer): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
+        if (!Probe.has(512)) return bmp
+        if (!Probe.has(1024)) { c.drawColor(Ui.DESK); return bmp }
         val surface = r.paper ?: run { cover(c, r, w, h); return bmp }
         val p = paper(r)
         val area = region(r, p.size, w.toDouble() / h, r.clip?.xMm ?: p.textLeft); val k = w / area.width
@@ -127,7 +129,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         c.drawColor(Ui.DESK)
         val shown = p.size?.let { (pw, ph) -> MmRect(maxOf(0.0, area.minX), maxOf(0.0, area.minY), minOf(pw, area.maxX), minOf(ph, area.maxY)) }?.takeIf { p.size.first < FAR && p.size.second < FAR } ?: area
         c.translate(((shown.minX - area.minX) * k).toFloat(), ((shown.minY - area.minY) * k).toFloat())
-        val content = if (p.binding != null) pageContent(surface.id, p.art as NotebookArt, p.binding, shown, p.heads, lying, reach, surface.outline, ::ink)
+        val content = if (p.binding != null) pageContent(surface.id, p.art as NotebookArt, p.binding, shown, p.heads, lying, reach, surface.outline) { s, m -> if (Probe.has(2048)) ink(s, m) else emptyList() }
             else TileContent(p.art, ink(surface.id, reach), lying = lying)
         PageDrawing.draw(c, renderer, shown, k, content)
         return bmp
