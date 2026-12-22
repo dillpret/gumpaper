@@ -86,5 +86,27 @@ class TileSchedulingTest {
         assertTrue(near.none { it.key.level == 4 && !it.key.rect.intersects(visible) })
         // Without a path the plan is as before.
         assertTrue(TilePlan.plan(s, visible, canvas, 4, 1, true).none { it.key.level == 0 })
+        // However close in, the path's stand-ins are the ones kept ready ahead of time.
+        assertTrue(TilePlan.plan(s, visible, canvas, 5, 1, true, path).filter { it.rank.toInt() == 1 }.let { f -> f.isNotEmpty() && f.all { it.key.level == TilePlan.FLOOR_LEVEL } })
+    }
+
+    @Test fun standInsAroundTheScreenComeNearestFirstAndStayOnThePaper() {
+        val page = MmRect(0.0, 0.0, 190.0, 20_000.0)
+        val visible = MmRect(0.0, 5000.0, 190.0, 5250.0)
+        val keys = TilePlan.around(s, visible, page, 4000.0)
+        assertTrue(keys.all { it.level == TilePlan.FLOOR_LEVEL && it.rect.intersects(page) })
+        val away = keys.map { kotlin.math.abs((it.rect.minY + it.rect.maxY) / 2 - 5125.0) }
+        assertEquals(away.sorted(), away)
+        assertTrue(keys.minOf { it.rect.minY } <= 1000.0 && keys.maxOf { it.rect.maxY } >= 9250.0)
+        assertTrue(TilePlan.around(s, visible.offset(0.0, -5000.0), page, 4000.0).none { it.rect.maxY <= 0.0 })
+        assertTrue(TilePlan.around(s, visible.offset(0.0, 90_000.0), page, 100.0).isEmpty())
+    }
+
+    @Test fun prefetchingWaitsBehindStandInsDrawnAhead() {
+        val q = TileQueue<String>()
+        q.want("sharp ahead", TilePlan.PREFETCH_RANK + 1, 1, 0); q.want("screen", 2.5, 1, 0)
+        assertEquals("screen", q.next(0, TilePlan.PREFETCH_RANK))
+        assertNull(q.next(0, TilePlan.PREFETCH_RANK))
+        assertEquals("sharp ahead", q.next(0))
     }
 }

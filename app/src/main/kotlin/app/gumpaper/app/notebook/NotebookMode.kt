@@ -22,7 +22,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     val binding: NotebookBinding = NotebookShelf.binding(graph.reader, book.id) ?: NotebookBinding()
     val history = Edits.loadHistory(graph.reader, book.id, HISTORY_DEPTH)
     val doc = Document(graph.reader, graph.saves, history)
-    val view = NotebookView(context, graph.budget, graph.meshes, graph.reader, doc, binding)
+    val view = NotebookView(context, graph.budget, graph.meshes, graph.reader, doc, binding, graph.standIns)
     val input = NotebookInput(view, ipv, doc, book.id)
 
     var pages: NotebookShelf.Pages = NotebookShelf.Pages(emptyList(), null)

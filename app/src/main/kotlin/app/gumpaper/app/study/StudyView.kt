@@ -26,6 +26,7 @@ import app.gumpaper.store.Store
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -41,6 +42,7 @@ class StudyView(
     val meshes: Strokes.MeshCache,
     private val reader: Store,
     private val doc: Document,
+    standIns: CacheBudget = budget,
 ) : View(context) {
     var surface: Id? = null
         private set
@@ -84,7 +86,7 @@ class StudyView(
         val ink = doc.inkIn(key.surface, key.rect).map { it.portion to style(it.style) }
         TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) })
     }
-    val tiles: TileCache = TileCache(budget, source, meshes) { key ->
+    val tiles: TileCache = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> layout?.takeIf { id == surface }?.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) } }) { key ->
         // Only the view showing the tile's surface redraws: a margin tile arriving must not redraw
         // the page mid-scroll, nor a page tile the margin.
         if (!app.gumpaper.ink.PerfFlags.tuned || key.surface == surface) postInvalidateOnAnimation()
@@ -110,6 +112,7 @@ class StudyView(
     private val frame = app.gumpaper.app.surface.TilePainter.Frame()
     /** The sign of the last vertical camera move, so tiles are fetched ahead of a scroll. */
     private var dirY = 0
+    private var aheadOf: Any? = null
     private var lastOy = 0.0
 
     private val scroller = OverScroller(context)
@@ -405,6 +408,9 @@ class StudyView(
         // must not cover the binding's edge and cover (owner 2026-12-19, a wide binding).
         canvas.save()
         canvas.clipRect(page)
+        // Stand-ins kept ready round the screen, so a fling faster than the tiles still finds a blurry page.
+        val cell = Triple(s, l, floor((visible.minY + visible.maxY) / 2 / app.gumpaper.core.tiles.TileGrid.mmSize(app.gumpaper.core.tiles.TilePlan.FLOOR_LEVEL)))
+        if (cell != aheadOf) { aheadOf = cell; tiles.ahead(app.gumpaper.core.tiles.TilePlan.around(s, visible, MmRect(0.0, 0.0, l.widthMm, l.heightMm), 8000.0)) }
         painter.beginFrame()
         painter.draw(canvas, s, MmRect(0.0, 0.0, l.widthMm, l.heightMm), visible, level, k, ox, oy, dirY, frame)
         // Ink committed since its tiles were drawn, and the stroke under the pen.
