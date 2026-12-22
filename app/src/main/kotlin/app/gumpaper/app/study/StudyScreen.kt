@@ -1751,7 +1751,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /**
-     * A clipping's menu on the shared hold menu (UX-14), the same on the Bible page, in the margin
+     * A clipping's menu on the shared hold menu (UX-15), the same on the Bible page, in the margin
      * and in notebooks: tape or untape it (CLIP-05), change its verses, cross references for the
      * verse under the finger (XREF-01), read it in its Bible, send it to the back (OBJECT-09), and
      * take it off (undoable; its ink is kept). While the menu is open a loose clipping shows its
@@ -1816,7 +1816,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /**
      * A held photo, sticker, sticky note or paper scrap: the same menu every held thing opens
-     * (UX-14). While it is open the grip shows, and the thing can still be dragged. Taking it off
+     * (UX-15). While it is open the grip shows, and the thing can still be dragged. Taking it off
      * is an ordinary edit that Undo brings back, with no question asked (SAFE-08).
      */
     private fun showObjectMenu(place: ClipPlace, p: app.gumpaper.core.model.Placed, vx: Float, vy: Float) {
