@@ -231,6 +231,25 @@ class PhotoTest {
             waitFor("back again") { objects().size == 1 }
             assertTrue("with its ink", ink() > 0)
 
+            // OBJECT-19, OBJECT-20: a frame and a crop from the menu's card, one undo step for all of it.
+            val c2 = screen(objects().single())
+            press(s, c2[0], c2[1], 750)
+            waitFor("menu again") { on(s) { a -> a.study!!.clipMenuView != null } }
+            clickDesc(s, { it.study!!.clipMenuView }, "Shape and frame")
+            waitFor("shape and frame card") { on(s) { a -> a.study!!.lookCard != null } }
+            clickDesc(s, { it.study!!.lookCard }, "Polaroid")
+            shot("65b-photo-shape-card")
+            clickDesc(s, { it.study!!.lookCard }, "Crop")
+            on(s) { a -> a.study!!.lookCard!!.change { it.copy(crop = MmRect(10.0, 5.0, 80.0, 60.0)) } }
+            shot("65c-photo-crop")
+            assertEquals("nothing changes on the page yet", null, objects().single().look.crop)
+            clickDesc(s, { it.study!!.lookCard }, "Done")
+            waitFor("framed") { objects().single().look.let { it.frame == FrameStyle.POLAROID && it.crop != null } }
+            assertTrue("its ink stays", ink() > 0)
+            settled(); shot("65d-photo-polaroid")
+            on(s) { a -> a.study!!.undo() }
+            waitFor("one undo takes both off") { objects().single().look.let { it.frame == FrameStyle.NONE && it.crop == null } }
+
             // OBJECT-16 to OBJECT-20: shapes, edges and frames on the page, and a cut-out picture.
             on(s) { a -> a.study!!.takePicture(Uri.fromFile(leaf)) }
             waitFor("leaf held") { pending() != null }

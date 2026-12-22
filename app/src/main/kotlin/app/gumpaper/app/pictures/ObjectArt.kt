@@ -51,7 +51,7 @@ class ObjectArt(private val pictures: PictureStore) {
         look.picture?.let { drawPicture(c, bag, it, MmRect(0.0, 0.0, size.width, size.height), region, k) }
         if (framed || look.borderMm > 0) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
-        if (look.edge == CutEdge.TORN) CutArt.drawTear(c, path)
+        if (look.edge == CutEdge.TORN) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink))
         c.restore()
         CutArt.drawCut(c, path, k)

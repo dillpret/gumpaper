@@ -189,7 +189,7 @@ class ClipArt(private val graph: AppGraph) {
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints))
         inWindow { art.drawPrinted(c, region, k.toDouble()) }
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
-        if (cut.edge == app.gumpaper.core.model.CutEdge.TORN) CutArt.drawTear(c, outline!!)
+        if (cut.edge == app.gumpaper.core.model.CutEdge.TORN) CutArt.drawTear(c, outline!!, ObjectShape.tornFace(size, cut).toPath())
         // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
         if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
         if (outline != null) { c.restore(); CutArt.drawCut(c, outline, k.toDouble()) }

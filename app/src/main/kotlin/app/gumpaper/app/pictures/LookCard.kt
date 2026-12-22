@@ -66,7 +66,7 @@ class LookCard(
 
     private val gap = Ui.dp(context, 8f).toInt()
     private val refreshers = ArrayList<() -> Unit>()
-    private val options = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val options = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, Ui.dp(context, 14f).toInt(), 0) }
     private val hint = TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.85f; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
     internal val stage = Stage(context)
     private val cropPill = Ui.pill(context, "Crop") { enter(if (mode == Mode.CROP) Mode.VIEW else Mode.CROP) }.apply { contentDescription = "Crop"; elevation = 0f }
@@ -175,7 +175,7 @@ class LookCard(
     /** Choices shown as little cards cut that way, each with its name. */
     private fun <T> cells(name: String, values: List<Pair<T, String>>, get: (ObjectLook) -> T, sample: (T) -> ObjectLook, pick: (T) -> Unit) {
         heading(name)
-        val per = 4
+        val per = maxOf(4, values.size)
         values.chunked(per).forEach { some ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (i in 0 until per) {
@@ -223,7 +223,7 @@ class LookCard(
         private val outer: Path; private val window: Path?; private val box: MmRect; private val frame = sample.frameArgb
         init {
             val sheet = MmSize(26.0, 19.0)
-            val o = if (traced) Outline(listOf(DoubleArray(80) { i -> val t = i / 2 * Math.PI * 2 / 40; val r = 1 + 0.16 * Math.sin(3 * t + 0.6) + 0.07 * Math.cos(5 * t); if (i % 2 == 0) 13 + 11.0 * r * Math.cos(t) else 9.5 + 8.2 * r * Math.sin(t) }))
+            val o = if (traced) Outline(listOf(DoubleArray(80) { i -> val t = i / 2 * Math.PI * 2 / 40; val r = 1 + 0.09 * Math.sin(3 * t + 0.6) + 0.05 * Math.cos(2 * t); if (i % 2 == 0) 13 + 11.0 * r * Math.cos(t) else 9.5 + 8.2 * r * Math.sin(t) }))
                 else ObjectShape.outline(sheet, sample) ?: Outline.rect(sheet.width, sheet.height)
             outer = o.toPath(); box = o.bounds
             window = if (sample.frame == FrameStyle.NONE) null else ObjectShape.window(sheet, sample).toPath()

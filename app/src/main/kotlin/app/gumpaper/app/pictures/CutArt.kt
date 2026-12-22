@@ -34,18 +34,25 @@ object CutArt {
     /** The frame's inner edge: the board's own thickness catches a little shade round the opening. */
     fun drawOpening(c: Canvas, look: ObjectLook, window: Path, k: Double) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        c.save(); c.clipPath(window)
         if (look.frame == FrameStyle.MAT) {
-            // A mat is thick card cut on a bevel: a pale lip, shaded along its outside.
-            p.strokeWidth = 1.1f; p.color = 0xFFF7F4EC.toInt(); c.drawPath(window, p)
+            // A mat is thick card cut on a bevel: a pale lip just inside, shading the picture a little.
+            p.strokeWidth = 2.6f; p.color = 0x26000000; c.drawPath(window, p)
+            p.strokeWidth = 1.5f; p.color = 0xFFFBF9F3.toInt(); c.drawPath(window, p)
         }
-        p.strokeWidth = max(0.12f, (1 / k).toFloat()); p.color = 0x30000000; c.drawPath(window, p)
+        c.restore()
+        p.strokeWidth = max(0.12f, (1 / k).toFloat()); p.color = 0x38000000; c.drawPath(window, p)
     }
 
-    /** A torn edge shows the paper's white core along the tear. */
-    fun drawTear(c: Canvas, path: Path) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
-        p.color = 0xB3FBF9F4.toInt(); p.strokeWidth = 2.2f; c.drawPath(path, p)
-        p.color = 0xFFFDFCF9.toInt(); p.strokeWidth = 1.1f; c.drawPath(path, p)
+    /** A torn edge shows the paper's pale core between the tear at [path] and where the printed [face] ends. */
+    fun drawTear(c: Canvas, path: Path, face: Path) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val core = Path(path).apply { fillType = Path.FillType.EVEN_ODD; addPath(face) }
+        p.color = 0xFFFCFAF5.toInt(); c.drawPath(core, p)
+        // The face lifts a little where it parted from the core.
+        p.style = Paint.Style.STROKE; p.strokeJoin = Paint.Join.ROUND
+        p.color = 0x59FCFAF5; p.strokeWidth = 0.7f; c.drawPath(face, p)
+        p.color = 0x1F000000; p.strokeWidth = 0.14f; c.drawPath(face, p)
     }
 
     /** The cut itself: a hairline of light or shade so pale paper still ends somewhere on pale paper. */
