@@ -56,7 +56,7 @@ object BibleSheets {
                     val region = MmRect(0.0, bt, w, bb)
                     val ink = page.inkFor(scroll, region)
                     if (h > bb - bt) c.drawRect(0f, ((bb - bt) * k).toFloat(), (w * k).toFloat(), (h * k).toFloat(), Paint().apply { color = bibleArgb })
-                    PageDrawing.draw(c, renderer, region, k, TileContent(art, ink, lying = page.layer.art(scroll, region, preview = false, lifted = null)))
+                    PageDrawing.draw(c, renderer, region, k, TileContent(art, ink, lying = page.layer.art(scroll, region, preview = false, lifted = emptySet())))
                     if (withNotes) {
                         c.save(); c.translate((w * k).toFloat(), 0f)
                         c.drawRect(0f, 0f, (notesW * k).toFloat(), (h * k).toFloat(), Paint().apply { color = margin.paperArgb or 0xFF000000.toInt() })

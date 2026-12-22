@@ -153,14 +153,14 @@ object ClipFade {
      * Draws the scrap's shadow and cut edge on [c], which is in bitmap pixels with the fragment's
      * top-left at ([PAD_MM], [PAD_MM]) times [k]. Call [clipToScrap] before drawing its content.
      */
-    fun drawShadow(c: Canvas, f: Clipping.Fragment, k: Float, marginPaper: Int) {
+    fun drawShadow(c: Canvas, f: Clipping.Fragment, k: Float, marginPaper: Int, lift: Float = 1f) {
         val path = scrapPath(f, k)
-        val m = Matrix().apply { setTranslate(0.12f * k, 0.3f * k) }
+        val m = Matrix().apply { setTranslate(0.12f * k * lift, 0.3f * k * lift) }
         val s = Path(path).apply { transform(m) }
         // Its own paint: tiles draw scraps on several threads at once.
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
         shadow.color = if (dark(marginPaper)) 0x8C000000.toInt() else 0x3D3A2A18
-        shadow.maskFilter = BlurMaskFilter((0.45f * k).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+        shadow.maskFilter = BlurMaskFilter((0.45f * k * lift).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
         c.drawPath(s, shadow)
     }
 

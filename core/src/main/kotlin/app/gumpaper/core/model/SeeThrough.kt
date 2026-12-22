@@ -12,7 +12,10 @@ import kotlin.math.roundToInt
  */
 object SeeThrough {
     /** How far full cloudiness spreads what is beneath, in millimetres on the page. */
-    const val BLUR_MM = 0.75
+    const val BLUR_MM = 1.8
+
+    /** Nothing further than this from a point can change how it looks through a see-through piece. */
+    const val REACH_MM = 3.0
 
     /** The blur of [look] at [pxPerMm], in pixels each way. */
     fun blurPx(look: ObjectLook, pxPerMm: Double): Int = (look.cloud * BLUR_MM * pxPerMm).roundToInt()

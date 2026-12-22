@@ -18,6 +18,7 @@ import kotlin.math.sqrt
  */
 class Fastening(private val stack: List<Placed>) {
     private val at = stack.withIndex().associate { (i, p) -> p.id to i }
+    private val areas = stack.map { it.area() }
 
     /** What each sticky thing is stuck to: things by id, and null for the paper itself. */
     private val touching: Map<Id, Set<Id?>> by lazy {
@@ -62,7 +63,19 @@ class Fastening(private val stack: List<Placed>) {
     }
 
     /** Everything that tape or stickers hold to the paper: it lies flatter than what is loose. */
-    val held: Set<Id> by lazy { stack.filterTo(ArrayList()) { !peels(it) && (it.taped || stuckOn[it.id] != null) && grip(it.id).fixed }.mapTo(HashSet()) { it.id } }
+    val held: Set<Id> by lazy {
+        val out = HashSet<Id>(); val seen = HashSet<Id>()
+        for (p in stack) {
+            if (p.id !in touching && p.id !in stuckOn) continue
+            // A note's own gum does not hold it, so it is asked by itself.
+            if (peels(p)) { if (!p.isFastener && p.id in stuckOn && grip(p.id).fixed) out += p.id; continue }
+            if (p.id in seen) continue
+            // Everything joined together is held or loose together.
+            val g = grip(p.id)
+            for (m in g.with) { seen += m.id; if (g.fixed && !peels(m)) out += m.id }
+        }
+        out
+    }
 
     /** The tape and stickers lying across [id], lowest first. */
     fun holding(id: Id): List<Placed> = stuckOn[id].orEmpty().mapNotNull { at[it]?.let(stack::get) }.filter { it.isFastener }.sortedWith(Placed.STACK)
@@ -80,8 +93,8 @@ class Fastening(private val stack: List<Placed>) {
 
     /** What the underside of [f] (number [index]) touches, leaving out slivers. */
     private fun contacts(f: Placed, index: Int): Set<Id?> {
-        val b = f.visible; val area = f.area()
-        val under = (index - 1 downTo 0).map { stack[it] }.filter { it.area().intersects(area) }
+        val b = f.visible
+        val under = (index - 1 downTo 0).filter { areas[it].intersects(areas[index]) }.map { stack[it] }
         if (under.isEmpty()) return setOf(null)
         val step = (min(b.width, b.height) / 6).coerceIn(0.4, 2.0).coerceAtLeast(sqrt(b.width * b.height / MAX_SAMPLES))
         val nx = ceil(b.width / step).toInt().coerceAtLeast(1); val ny = ceil(b.height / step).toInt().coerceAtLeast(1)
@@ -109,7 +122,7 @@ class Fastening(private val stack: List<Placed>) {
     }
 
     companion object {
-        private const val MAX_SAMPLES = 6000.0
+        private const val MAX_SAMPLES = 3000.0
         /** Touching this much, or this share of a small sticker, is enough to stick. */
         private const val STICK_MM2 = 6.0
         private const val STICK_SHARE = 0.06

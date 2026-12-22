@@ -81,7 +81,8 @@ class StudyView(
         // Bible pages carry their printed art; margin sections are ink on the margin's own paper.
         val art = arts[key.surface]
         if (art == null && key.surface !in inkOnly) return@TileSource null
-        val ink = doc.inkIn(key.surface, key.rect).map { it.portion to style(it.style) }
+        val seen = otherLayers.fold(layer.reach(key.surface, key.rect)) { r, l -> if (r === key.rect) l.reach(key.surface, key.rect) else r }
+        val ink = doc.inkIn(key.surface, seen).map { it.portion to style(it.style) }
         TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) })
     }
     val tiles: TileCache = TileCache(budget, source, meshes) { key ->
@@ -471,6 +472,7 @@ class StudyView(
         override fun clipAt(x: Float, y: Float) = lyingAt(x, y).firstOrNull()
         override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
         override fun clipById(id: Id) = layer.item(id)
+        override fun fixed(c: app.gumpaper.core.model.Placed) = layer.fixed(c)
         override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float) = toSurface(x, y)
         override fun toView(c: app.gumpaper.core.model.Placed, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
         override var held: app.gumpaper.core.model.Placed?

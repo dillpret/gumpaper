@@ -51,6 +51,8 @@ class NotebookInput(
     var materialize: (Id) -> List<Op> = { emptyList() }
 
     private val writer = PenWriter(ipv, doc, workspace) { view.style(it) }
+    /** Laying tape while a roll is in hand. */
+    val tape = app.gumpaper.app.surface.TapePull(doc, workspace)
 
     // ---- Scripture clippings (WU-23) ----
 
@@ -133,12 +135,13 @@ class NotebookInput(
                 if (view.pending != null) { onPlace?.invoke(); mode = Mode.IGNORE; return true }
                 val at = view.pageAt(e.x, e.y)
                 val t = at?.let { PageTarget(it.first) }
+                if (t != null && !rubbing && tape.roll != null) { onTap?.invoke(e.x, e.y); tape.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
                 if (t == null || !writer.down(v, e, t, pen, rubbing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
                 mode = Mode.PEN
             }
-            MotionEvent.ACTION_MOVE -> if (mode == Mode.PEN) writer.move(e)
+            MotionEvent.ACTION_MOVE -> if (mode == Mode.PEN) { if (tape.pulling) tape.move(view, e.x, e.y) else writer.move(e) }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (mode == Mode.PEN) writer.up(e)
+                if (mode == Mode.PEN) { if (tape.pulling) tape.up(view, e.x, e.y, lay = e.actionMasked == MotionEvent.ACTION_UP) else writer.up(e) }
                 mode = Mode.NONE; penDown = false
             }
         }
@@ -275,6 +278,8 @@ class NotebookInput(
             // Clippings lie on top of every page and heading (topmost first), then headings, then the pages.
             return SurfaceStack(near.flatMap { i -> view.layer.stack(view.pages[i].id, view.pageY(i) - y0) } + near.flatMap { i -> headingLayers(i, view.pageY(i) - y0) } + pagesLayers)
         }
+        override val paper get() = view.binding.let { b -> MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9) }
+        override fun before() = materialize(surface)
         override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> = Mark(Id.new(), action, styleId) to materialize(surface)
 
         /** Writing inside a heading belongs to it (NOTE-06, OBJECT-01); newest on top. */

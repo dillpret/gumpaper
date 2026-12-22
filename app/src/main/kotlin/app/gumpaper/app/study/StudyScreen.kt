@@ -1,5 +1,6 @@
 package app.gumpaper.app.study
 
+import app.gumpaper.core.model.Fastening
 import app.gumpaper.core.nav.back
 import android.content.Context
 import android.view.Gravity
@@ -327,6 +328,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         toolItems = bagTools.contents.inkTools().filter { it.stationery.style != null && graph.reader.style(it.stationery.style!!) != null }.map { it.stationery.id }
         current = tools.indexOfFirst { it.second == keep }.coerceAtLeast(0)
+        // The roll in hand follows its workbench, or is put down when it left the bag.
+        tapeRoll?.let { if (rollOf(it) != null) useTape(it) else choose(input.tool) }
         satchel.requestLayout(); satchel.invalidate()
     }
 
@@ -334,6 +337,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
         if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); closeBag(); return }
+        if (item.stationery.tool == ToolType.TAPE) { pickTape(item.stationery.id); closeBag(); return }
         if (item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) { pickSheet(item); closeBag(); return }
         // BAG-11: picking the eraser again while it is in hand offers its sizes.
         if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && openBagView == null) { offerEraserSizes(); return }
@@ -376,7 +380,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             return
         }
         if (stencil == item.stationery.id && openBagView == null) { offerHeadingLevels(); return }
-        useTweezers(null)
+        useTweezers(null); useTape(null)
         stencil = item.stationery.id
         n.input.stencilLevel = headingLevel; n.input.erasing = false
         satchel.chosen = item.stationery.id
@@ -391,7 +395,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     fun pickTweezers(id: Id) {
         if (tweezers == id && openBagView == null) { choose(input.tool); return }
-        dropStencil(); useTweezers(id)
+        dropStencil(); useTape(null); useTweezers(id)
         satchel.chosen = id
     }
 
@@ -400,6 +404,35 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val on = id != null
         input.arranging = on; notebook?.input?.arranging = on
         for (l in listOfNotNull(page.layer, margin.layer, notebook?.view?.layer)) { l.tweezers = on; if (!on) l.selected = null }
+    }
+
+    /** The roll of tape in hand, if any: the pen pulls strips off it (Section 9.2). */
+    var tapeRoll: Id? = null
+        private set
+
+    /**
+     * Picks a roll of tape: the pen then pulls a strip from where it lands to where it lifts. The
+     * roll stays in hand for the next strip; picking it again, or any other tool, puts it back.
+     */
+    fun pickTape(id: Id) {
+        if (tapeRoll == id && openBagView == null) { choose(input.tool); return }
+        if (rollOf(id) == null) return
+        // The pen's barrel button still rubs out.
+        choose(StudyInput.Tool.PEN); cancelPending()
+        useTape(id)
+        satchel.chosen = id
+    }
+
+    private fun rollOf(id: Id) = bagTools.contents.item(id)?.stationery?.style?.let { graph.reader.look(it) } as? app.gumpaper.core.model.Sheet
+
+    private fun useTape(id: Id?) {
+        tapeRoll = id
+        val roll = id?.let(::rollOf)
+        for (t in listOfNotNull(input.tape, notebook?.input?.tape)) {
+            t.roll = roll
+            t.onLaid = { liveDepth.clear(); refreshUndo() }
+            t.onTooShort = { say("Pull the pen across the paper to lay tape.") }
+        }
     }
 
     private fun dropStencil() { stencil = null; notebook?.input?.stencilLevel = null }
@@ -1267,7 +1300,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun pressNewNote() = notes.newNotePressed()
 
     private fun choose(t: StudyInput.Tool) {
-        dropStencil(); useTweezers(null)
+        dropStencil(); useTweezers(null); useTape(null)
         input.tool = t
         notebook?.input?.erasing = t == StudyInput.Tool.ERASER
         satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
@@ -1563,21 +1596,64 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         val (settled, before) = place.settle(from, to) ?: run { place.host.view.invalidate(); return }
         // OBJECT-09: the last moved clipping lies on top.
-        val top = settled.withSurface(settled.surface.copy(orderKey = app.gumpaper.core.model.Placed.stackKeyOf(System.currentTimeMillis())))
-        commitClip(place, from, top, before)
+        if (settled == from && before.isEmpty()) return
+        // OBJECT-13: all it is joined to comes along, in one step.
+        val fastening = place.layer.fastening(from.parent)
+        val all = fastening.grip(from.id).with.ifEmpty { listOf(from) }
+        val moved = all.map { if (it.id == from.id) settled else Fastening.carried(it, from, settled) }
+        val was = all.associateBy { it.id }
+        commitAll(place, Fastening.restacked(moved, System.currentTimeMillis()).map { was.getValue(it.id) to it }, before)
+        place.layer.item(from.id)?.let { place.layer.tellHeld(it) }
     }
 
     private fun commitClip(place: ClipPlace, from: app.gumpaper.core.model.Placed, to: app.gumpaper.core.model.Placed, before: List<app.gumpaper.core.edit.Op> = emptyList()) {
-        if (from == to) return
+        commitAll(place, listOf(from to to), before)
+    }
+
+    /** Several things on one paper changed at once: one undo step. */
+    private fun commitAll(place: ClipPlace, changes: List<Pair<app.gumpaper.core.model.Placed, app.gumpaper.core.model.Placed>>, before: List<app.gumpaper.core.edit.Op> = emptyList()) {
         val now = System.currentTimeMillis()
-        val next = to.withSurface(to.surface.copy(modifiedAt = now))
-        val op = when {
-            from is app.gumpaper.core.model.ScriptureClip && next is app.gumpaper.core.model.ScriptureClip -> app.gumpaper.core.edit.Op.SetClipping(from, next)
-            from is app.gumpaper.core.model.PlacedObject && next is app.gumpaper.core.model.PlacedObject -> app.gumpaper.core.edit.Op.SetObject(from, next)
-            else -> return
+        val ops = changes.filter { (from, to) -> from != to }.mapNotNull { (from, to) ->
+            val next = to.withSurface(to.surface.copy(modifiedAt = now))
+            when {
+                from is app.gumpaper.core.model.ScriptureClip && next is app.gumpaper.core.model.ScriptureClip -> app.gumpaper.core.edit.Op.SetClipping(from, next)
+                from is app.gumpaper.core.model.PlacedObject && next is app.gumpaper.core.model.PlacedObject -> app.gumpaper.core.edit.Op.SetObject(from, next)
+                else -> null
+            }
         }
-        place.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), place.workspace, before + op))
+        if (ops.isEmpty()) return
+        place.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), place.workspace, before + ops))
         refreshUndo()
+    }
+
+    private fun gone(p: app.gumpaper.core.model.Placed, at: Long): app.gumpaper.core.model.Placed = when (p) {
+        is app.gumpaper.core.model.ScriptureClip -> p.copy(trashedAt = at)
+        is app.gumpaper.core.model.PlacedObject -> p.copy(trashedAt = at)
+        else -> p
+    }
+
+    /** Takes [p] off with everything that lies on it alone; tape that also holds something else stays. */
+    private fun takeOff(place: ClipPlace, p: app.gumpaper.core.model.Placed) {
+        val now = System.currentTimeMillis()
+        commitAll(place, place.layer.fastening(p.parent).withRiders(p.id).ifEmpty { listOf(p) }.map { it to gone(it, now) })
+    }
+
+    /**
+     * OBJECT-14: what frees [p] from the paper, or null when it is loose: the strips and stickers
+     * lying across it and something else come off, and what it was pinned with by its own menu.
+     */
+    private fun peelOff(place: ClipPlace, p: app.gumpaper.core.model.Placed): app.gumpaper.app.surface.HoldMenu.Item? {
+        val f = place.layer.fastening(p.parent)
+        if (!f.grip(p.id).fixed || Fastening.peels(p) && f.holding(p.id).isEmpty() && !p.taped) return null
+        val off = f.holding(p.id).filter { f.stuckTo(it.id).size > 1 }
+        // Something further along may be what is fastened: then nothing on this one frees it.
+        val label = if (off.any { it.surface.kind != app.gumpaper.core.model.SurfaceKind.TAPE }) "Peel it free" else "Peel the tape off"
+        if (off.isEmpty() && !p.taped) return null
+        return app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.UNTAPE, label) {
+            val now = System.currentTimeMillis()
+            val loose = when (p) { is app.gumpaper.core.model.ScriptureClip -> p.copy(taped = false); is app.gumpaper.core.model.PlacedObject -> p.copy(taped = false); else -> p }
+            commitAll(place, off.map { it to gone(it, now) } + (p to loose))
+        }
     }
 
     /**
@@ -1595,8 +1671,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
         fun add(icon: app.gumpaper.app.IconDrawable.Icon, label: String, danger: Boolean = false, act: () -> Unit) { items += app.gumpaper.app.surface.HoldMenu.Item(icon, label, danger, act = act) }
         // Tape pins it in place (it takes ink either way, owner 2026-12-21).
-        if (c.taped) add(app.gumpaper.app.IconDrawable.Icon.UNTAPE, "Peel the tape off") { commitClip(place, c, c.copy(taped = false)) }
-        else add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape it down") { commitClip(place, c, c.copy(taped = true)) }
+        val fixed = place.layer.fixed(c)
+        val peel = peelOff(place, c)
+        if (peel != null) items += peel
+        else if (!fixed) add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape it down") { commitClip(place, c, c.copy(taped = true)) }
         // Its verses change in the range picker until it has writing on it (the ink lies on its words).
         if (!place.gestures.hasInk(c) && clipBibles().any { it.id == c.sourceBook && it.trashedAt == null })
             add(app.gumpaper.app.IconDrawable.Icon.CLIP, "Change verses") { changeClipVerses(place, c) }
@@ -1612,8 +1690,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (c.pasted == null) add(app.gumpaper.app.IconDrawable.Icon.SOURCE, "Read it in its Bible") { showPassage(c) }
         items += shapeAndFrame(place, c)
         sendToBack(place, c)?.let { items += it }
-        add(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { commitClip(place, c, c.copy(trashedAt = System.currentTimeMillis())) }
-        if (!c.taped) place.host.selected = c.id
+        add(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { takeOff(place, c) }
+        if (!fixed) place.host.selected = c.id
         val at = onScreen(place, c)
         val name = scrolls.firstOrNull { it.bookId == c.bookCode }?.name ?: c.bookCode
         val ref = if (c.pasted != null) clipArt.sourceLine(c).let { if (it.isEmpty()) "Pasted text" else if (it.length > 40) it.take(39).trimEnd() + "\u2026" else it }
@@ -1637,7 +1715,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (others.none { it.stackKey < p.stackKey }) return null
         return app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.TO_BACK, "Send to back") {
             val low = others.minOf { app.gumpaper.core.model.Placed.stackValue(it.stackKey) }
-            commitClip(place, p, p.withSurface(p.surface.copy(orderKey = app.gumpaper.core.model.Placed.stackKeyOf(low - 1))))
+            // What lies on it stays on it.
+            val all = place.layer.fastening(p.parent).withRiders(p.id).ifEmpty { listOf(p) }; val was = all.associateBy { it.id }
+            commitAll(place, Fastening.restacked(all, low - all.size).map { was.getValue(it.id) to it })
         }
     }
 
@@ -1652,15 +1732,19 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
         if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO || o.surface.kind == app.gumpaper.core.model.SurfaceKind.SCRAP) items += shapeAndFrame(place, o)
         if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO) items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.STICKER, "Make a sticker of it") { stickerOf(o) }
+        peelOff(place, o)?.let { items.add(0, it) }
         sendToBack(place, o)?.let { items += it }
-        items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { commitClip(place, o, o.copy(trashedAt = System.currentTimeMillis())) }
-        if (!o.taped) place.host.selected = o.id
+        val tape = o.surface.kind == app.gumpaper.core.model.SurfaceKind.TAPE
+        items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, if (tape) "Peel it off" else "Take it off", danger = true) { takeOff(place, o) }
+        val fixed = place.layer.fixed(o)
+        if (!fixed) place.host.selected = o.id
         val name = when (o.surface.kind) {
             app.gumpaper.core.model.SurfaceKind.PHOTO -> "Photo"
             app.gumpaper.core.model.SurfaceKind.STICKER -> "Sticker"
             app.gumpaper.core.model.SurfaceKind.STICKY_NOTE -> "Sticky note"
+            app.gumpaper.core.model.SurfaceKind.TAPE -> "Tape"
             else -> "Paper scrap"
-        }
+        } + if (fixed) ", held down" else ""
         clipMenu = app.gumpaper.app.surface.HoldMenu.show(this, onScreen(place, o), name, items, passThrough = true, top = place.chromeTop(),
             sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.LEFT, app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.ABOVE, app.gumpaper.app.surface.HoldMenu.Side.RIGHT))
     }
@@ -1921,7 +2005,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val add = app.gumpaper.core.edit.Op.AddObject(laid)
         if (n != null) n.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), n.book.id, n.input.materialize(parent) + add))
         else doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), bible.id, listOf(add)))
-        layer.land(laid)
+        layer.land(laid); layer.tellHeld(laid)
         layer.pending = null
         input.placing = null
         hideBar(); refreshUndo()
@@ -2076,7 +2160,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         n.input.pen = tools.getOrNull(current); n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
         n.input.onEdited = { refreshUndo() }
         n.onEdited = { refreshUndo() }
-        useTweezers(tweezers)
+        useTweezers(tweezers); useTape(tapeRoll)
         // After drawing a heading box the pen comes back, ready for the title (NOTE-06).
         n.onHeadingDrawn = { chooseInk(current) }
         n.view.chromeTopPx = (satchel.bottom).toFloat().coerceAtLeast(Ui.dp(context, 72f))

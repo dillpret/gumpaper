@@ -120,10 +120,10 @@ class NotebookView(
      * drawn over writing must not look as if it took that writing for its title, so the area
      * covers what is under it). Shared by tiles, thumbnails, export and the contents (ENG-15).
      */
-    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: app.gumpaper.core.model.Outline? = null, lifted: Id? = layer.held?.id): TileContent {
+    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: app.gumpaper.core.model.Outline? = null, lifted: Set<Id> = layer.lifted): TileContent {
         val lying = layer.art(page, region, preview, lifted)
         val heads = headingsOn(page).filter { it.id != skip && it.rect.intersects(region) }
-        val ink = doc.inkIn(page, region, withPreview = preview).map { it.portion to style(it.style) }
+        val ink = doc.inkIn(page, layer.reach(page, region), withPreview = preview).map { it.portion to style(it.style) }
         if (heads.isEmpty()) return TileContent(art, ink, outline, lying = lying)
         val titles = ArrayList<Pair<InkPortion, BrushStyle>>()
         for (h in heads) doc.inkIn(h.id, region.offset(-h.xMm, -h.yMm), withPreview = preview).mapTo(titles) { onPage(it.portion, h) to style(it.style) }
@@ -253,6 +253,7 @@ class NotebookView(
         override fun clipAt(x: Float, y: Float) = lyingAt(x, y).firstOrNull()
         override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
         override fun clipById(id: Id) = layer.item(id)
+        override fun fixed(c: Placed) = layer.fixed(c)
         override fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double> {
             val i = indexOf(c.parent).coerceAtLeast(0)
             return (ox + x / pxPerMm - pageX) to (oy + y / pxPerMm - pageY(i))

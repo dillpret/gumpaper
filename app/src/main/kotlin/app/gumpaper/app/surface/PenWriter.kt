@@ -61,6 +61,12 @@ abstract class WriteTarget {
      */
     open fun freshOn(portions: List<app.gumpaper.core.model.InkPortion>): List<app.gumpaper.core.model.InkPortion> = portions
 
+    /** The paper itself, in its own millimetres: a strip of tape ends at its edge. */
+    open val paper: app.gumpaper.core.MmRect get() = app.gumpaper.core.MmRect(-1e9, -1e9, 1e9, 1e9)
+
+    /** Any ops that go before something laid on this surface in the same step (the waiting blank page is kept). */
+    open fun before(): List<Op> = emptyList()
+
     /** The pen moved while writing, at ink-view point ([vx], [vy]) (the margin grows a section). */
     open fun moved(vx: Float, vy: Float) {}
     /** A stroke or erase was committed. */

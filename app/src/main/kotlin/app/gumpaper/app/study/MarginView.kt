@@ -139,6 +139,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         override fun clipAt(x: Float, y: Float) = clipsAt(x, y).firstOrNull()
         override fun clipsAt(x: Float, y: Float) = (holdTarget(x, y)?.second as? HoldHit.Placed)?.lying.orEmpty()
         override fun clipById(id: Id) = layer.item(id)
+        override fun fixed(c: app.gumpaper.core.model.Placed) = layer.fixed(c)
         override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float): Pair<Double, Double> {
             val s = sectionOf(c) ?: return (ox + x / pxPerMm) to (scrollY + y / pxPerMm)
             return toSection(s, x, y)
@@ -547,7 +548,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val wx = s.originX; val wy = s.originY - s.placed.top
             c.translate((wx * k).toFloat(), (wy * k).toFloat())
             app.gumpaper.ink.PageDrawing.draw(c, renderer, MmRect(0.0, 0.0, widthMm - wx, depth), k,
-                app.gumpaper.ink.TileContent(null, writing, lying = layer.art(sid, everywhere, preview = false, lifted = null)))
+                app.gumpaper.ink.TileContent(null, writing, lying = layer.art(sid, everywhere, preview = false, lifted = emptySet())))
             c.restore()
         }
     }
