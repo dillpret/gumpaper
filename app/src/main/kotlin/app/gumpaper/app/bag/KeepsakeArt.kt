@@ -78,17 +78,15 @@ object KeepsakeArt {
      * Draws the pocket at [b] in paper [argb] with [prints] peeking out. [drawTool] draws the tool
      * with the canvas at its own centre and top, or is null while it is out in a quick slot.
      */
-    var only = 0
-    private fun on(n: Int) = only == 0 || only == n
     fun draw(canvas: Canvas, b: RectF, argb: Int, tool: ToolType, prints: Int, drawTool: (() -> Unit)?) {
         val s = ToolArt.size(tool)
         val long = s.lengthMm > LONG_MM
         val top = b.top + BODY_TOP
         val dark = ToolArt.mix(argb, INK, 0.2f)
         // The envelope's back, a little taller than its front, with a soft shadow round it all.
-        p.color = 0x33000000; r.set(b.left + 0.9f, top - 4.2f, b.right + 0.9f, b.bottom + 1.4f); if (on(1)) canvas.drawRoundRect(r, 4f, 4f, p)
-        p.color = ToolArt.mix(argb, INK, 0.3f); r.set(b.left, top - 5f, b.right, b.bottom - 6f); if (on(2)) canvas.drawRoundRect(r, 4f, 4f, p)
-        if (on(3)) prints(canvas, if (long) b.left + SIDE + s.widthMm + 1f else b.left + 4f, b.right - 3f, top, prints.coerceIn(0, PEEKING))
+        p.color = 0x33000000; r.set(b.left + 0.9f, top - 4.2f, b.right + 0.9f, b.bottom + 1.4f); canvas.drawRoundRect(r, 4f, 4f, p)
+        p.color = ToolArt.mix(argb, INK, 0.3f); r.set(b.left, top - 5f, b.right, b.bottom - 6f); canvas.drawRoundRect(r, 4f, 4f, p)
+        prints(canvas, if (long) b.left + SIDE + s.widthMm + 1f else b.left + 4f, b.right - 3f, top, prints.coerceIn(0, PEEKING))
         // The front, its opening dipping for a thumb.
         val dipAt = if (long) (b.left + SIDE + s.widthMm + b.right) / 2 else b.centerX()
         path.reset()
@@ -97,17 +95,17 @@ object KeepsakeArt {
         path.lineTo(b.right - 3f, top); path.quadTo(b.right, top, b.right, top + 3f)
         path.lineTo(b.right, b.bottom - 4f); path.quadTo(b.right, b.bottom, b.right - 4f, b.bottom)
         path.lineTo(b.left + 4f, b.bottom); path.quadTo(b.left, b.bottom, b.left, b.bottom - 4f); path.close()
-        canvas.save(); canvas.translate(0f, -0.7f); p.color = 0x2A000000; if (on(4)) canvas.drawPath(path, p); canvas.restore()
-        p.color = argb; if (on(5)) canvas.drawPath(path, p)
-        line.color = ToolArt.mix(argb, WHITE, 0.45f); line.strokeWidth = 0.5f; line.pathEffect = null; if (on(6)) canvas.drawPath(path, line)
+        canvas.save(); canvas.translate(0f, -0.7f); p.color = 0x2A000000; canvas.drawPath(path, p); canvas.restore()
+        p.color = argb; canvas.drawPath(path, p)
+        line.color = ToolArt.mix(argb, WHITE, 0.45f); line.strokeWidth = 0.5f; line.pathEffect = null; canvas.drawPath(path, line)
         // Stitched round the sides and the foot.
         line.color = dark; line.strokeWidth = 0.45f; line.pathEffect = stitches
         path.reset(); path.moveTo(b.left + 2.4f, top + 5f); path.lineTo(b.left + 2.4f, b.bottom - 5f); path.quadTo(b.left + 2.4f, b.bottom - 2.4f, b.left + 5f, b.bottom - 2.4f)
         path.lineTo(b.right - 5f, b.bottom - 2.4f); path.quadTo(b.right - 2.4f, b.bottom - 2.4f, b.right - 2.4f, b.bottom - 5f); path.lineTo(b.right - 2.4f, top + 5f)
-        if (on(7)) canvas.drawPath(path, line); line.pathEffect = null
+        canvas.drawPath(path, line); line.pathEffect = null
         val (tx, ty) = toolAt(b, tool)
-        if (drawTool != null) { canvas.save(); canvas.translate(tx, ty); if (on(8)) drawTool(); canvas.restore() }
-        if (!on(99)) Unit else if (long) clip(canvas, tx, top + 5f, s.widthMm) else if (tool != ToolType.STICKER) clip(canvas, tx - s.widthMm / 5, ty - 2f, 8f)
+        if (drawTool != null) { canvas.save(); canvas.translate(tx, ty); drawTool(); canvas.restore() }
+        if (long) clip(canvas, tx, top + 5f, s.widthMm) else if (tool != ToolType.STICKER) clip(canvas, tx - s.widthMm / 5, ty - 2f, 8f)
     }
 
     /** Little instant prints standing in the envelope, each at its own angle. */

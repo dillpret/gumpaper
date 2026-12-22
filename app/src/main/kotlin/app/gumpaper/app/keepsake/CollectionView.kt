@@ -148,6 +148,7 @@ class CollectionView(
     /** The pocket the clippings came out of. */
     private inner class Pocket : View(context) {
         override fun onDraw(canvas: Canvas) {
+            if (!Probe.has(1)) return
             val (w, h) = KeepsakeArt.size(tool.tool); val k = minOf(width / (w + 2f), height / (h + 2f))
             canvas.translate((width - w * k) / 2, (height - h * k) / 2); canvas.scale(k, k)
             KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), pocketArgb, tool.tool, minOf(all.size, KeepsakeArt.PEEKING)) {

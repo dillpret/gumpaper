@@ -194,6 +194,15 @@ class KeepsakeCollectionTest {
                 // The Keepsake itself is saved first: its marks refer to it.
                 val uses = graph.onSaveThread { graph.saves.flush(); HeavyDataset.populateKeepsakePages(it, book.id, keepsake, size) }
                 assertEquals(2000, uses)
+                for (step in listOf(0, 1, 1 or 4, 5 or 16, 21 or 64, 85 or 128, 213 or 32, 245 or 8, 253 or 256)) {
+                    Log.i("GumPaperTest", "PROBE $step"); Thread.sleep(1500)
+                    app.gumpaper.app.keepsake.Probe.on = step
+                    on(s) { a -> if (a.study!!.collection == null) a.study!!.openCollection(keepsake); fun all(v: android.view.View) { v.invalidate(); (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).forEach { all(g.getChildAt(it)) } } }; all(a.study!!.collection!!) }
+                    Thread.sleep(2500)
+                    Log.i("GumPaperTest", "PROBE $step ok, read ${on(s) { a -> a.study!!.collection!!.loaded }}")
+                }
+                app.gumpaper.app.keepsake.Probe.on = -1
+                on(s) { a -> a.study!!.closeCollection() }
                 val t0 = SystemClock.uptimeMillis()
                 on(s) { a -> a.study!!.openCollection(keepsake) }
                 settled(s)

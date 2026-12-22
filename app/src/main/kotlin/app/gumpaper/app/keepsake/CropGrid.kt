@@ -26,6 +26,8 @@ import kotlin.math.floor
  * the next row either way, are drawn from their pages, on worker threads, into the shared cache
  * budget (PERF-13), so a collection of thousands costs no more memory than one of twenty.
  */
+object Probe { @Volatile var on = -1; fun has(bit: Int) = on and bit != 0 }
+
 class CropGrid(
     context: Context, private val crops: Crops, budget: CacheBudget, meshes: Strokes.MeshCache,
     private val onOpen: (KeepsakeUses.Result) -> Unit,
@@ -164,16 +166,16 @@ class CropGrid(
         val res = results[i]; val at = cardAt(i)
         canvas.save()
         // Laid down by hand: each a little askew, always the same way.
-        canvas.rotate(((res.key.hashCode() ushr 3) % 100) / 100f * 1.6f - 0.8f, at.centerX(), at.centerY())
+        if (Probe.has(256)) canvas.rotate(((res.key.hashCode() ushr 3) % 100) / 100f * 1.6f - 0.8f, at.centerX(), at.centerY())
         if (i == pressed) canvas.scale(0.985f, 0.985f, at.centerX(), at.centerY())
         val d = Ui.dp(context, 1f); val round = 3 * d
-        for (n in 3 downTo 1) { shadow.color = 0x12462D14; r.set(at.left - n * d * 0.4f + d, at.top + d, at.right + n * d + d, at.bottom + n * 1.4f * d); canvas.drawRoundRect(r, round + n * d, round + n * d, shadow) }
-        canvas.drawRoundRect(at, round, round, card)
+        if (Probe.has(8)) for (n in 3 downTo 1) { shadow.color = 0x12462D14; r.set(at.left - n * d * 0.4f + d, at.top + d, at.right + n * d + d, at.bottom + n * 1.4f * d); canvas.drawRoundRect(r, round + n * d, round + n * d, shadow) }
+        if (Probe.has(16)) canvas.drawRoundRect(at, round, round, card)
         r.set(at.left + edge, at.top + edge, at.left + edge + photoW, at.top + edge + photoH)
         val b = prints[res.key]
-        if (b != null) canvas.drawBitmap(b, null, r, picture) else canvas.drawRect(r, blank)
-        canvas.drawRect(r, rim)
-        captions[res.key]?.let { c ->
+        if (b != null && Probe.has(32)) canvas.drawBitmap(b, null, r, picture) else canvas.drawRect(r, blank)
+        if (Probe.has(64)) canvas.drawRect(r, rim)
+        if (Probe.has(128)) captions[res.key]?.let { c ->
             val room = photoW.toFloat(); val x = at.left + edge + d
             val alone = c.where.isEmpty()
             canvas.drawText(fit(c.title, title, room), x, r.bottom + (if (alone) 33 else 24) * d, title)
@@ -186,7 +188,7 @@ class CropGrid(
 
     /** Hands the workers the next clippings that are still wanted; one scrolled past is never drawn. */
     private fun pump() {
-        if (released) return
+        if (released || !Probe.has(4)) return
         for (i in wanted) {
             if (drawing.size >= WORKERS) return
             val res = results.getOrNull(i) ?: continue
