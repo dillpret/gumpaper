@@ -166,7 +166,7 @@ class ClippingTest {
             on(s) { a -> a.study!!.holdPassage("PSA", 2, 1, 2, 2) }
             waitFor("held clipping") { on(s) { a -> a.study!!.pendingReference != null } }
             // XREF-03: its verses change in the same picker, opened on its range.
-            clickDesc(s, { it.study }, "Change verses")
+            clickDesc(s, { it.study!!.pendingView }, "Change verses")
             waitFor("range picker") { on(s) { a -> a.study!!.pickerView != null } }
             shot("31b-clip-change-verses")
             clickText(s, "1"); clickText(s, "3")

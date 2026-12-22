@@ -199,7 +199,7 @@ class PasteTest {
             // and the pen leaves nothing on it.
             grip().let { (x, y) -> press(s, x, y, 40, dx = -160f) }
             waitFor("narrower") { clips(s).single().widthMm < 86 }
-            clips(s).single().let { n -> assertTrue("its words wrap again", n.heightMm > c.heightMm); assertEquals(1.0, n.scale, 1e-9) }
+            clips(s).single().let { n -> assertTrue("its words wrap again", n.heightMm > c.heightMm); assertEquals(1f, n.scale, 1e-6f) }
             drawn(s); shot("54a-paste-narrowed")
             writeOnIt()
             Thread.sleep(400)
