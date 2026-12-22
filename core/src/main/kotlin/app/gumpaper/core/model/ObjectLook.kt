@@ -25,6 +25,8 @@ enum class SheetRuling(override val code: String) : Coded { BLANK("blank"), LINE
 /** Patterns printed on scraps and tape (Section 9.2): ink on the material, never see-through (OBJECT-23). */
 enum class SheetPattern(override val code: String) : Coded {
     PLAIN("plain"), STRIPES("stripes"), DOTS("dots"), GINGHAM("gingham"), GRID("grid"), FLORAL("floral"),
+    /** Tiled from [ObjectLook.picture]. */
+    PICTURE("picture"),
 }
 
 /** What a placed thing is made of; each is a preset for how much shows through (OBJECT-24). */
@@ -68,6 +70,8 @@ data class ObjectLook(
     val rulingMm: Double = 7.0,
     val pattern: SheetPattern = SheetPattern.PLAIN,
     val patternArgb: Int = 0xFF9FB4C7.toInt(),
+    /** How far the pattern goes before it repeats. */
+    val patternMm: Double = 8.0,
     val material: Material = Material.PAPER,
     val seeThrough: Float = material.seeThrough,
     val cloud: Float = material.cloud,
@@ -80,11 +84,23 @@ data class ObjectLook(
 ) {
     init {
         require(shape != CutShape.FREE || cut != null) { "a freehand shape has its cut" }
-        require(frameMm >= 0 && borderMm >= 0 && cornerMm >= 0 && rulingMm > 0)
+        require(frameMm >= 0 && borderMm >= 0 && cornerMm >= 0 && rulingMm > 0 && patternMm > 0)
         require(seeThrough in 0f..1f && cloud in 0f..1f && cutOff in 0f..1f && texture in 0f..1f)
     }
 
     val opaque: Boolean get() = seeThrough <= 0.004f
+
+    /** The picture it shows as itself, rather than one its paper is only patterned with. */
+    val shownPicture: String? get() = picture.takeIf { pattern != SheetPattern.PICTURE }
+
+    /** Made of [m], with that material's preset see-through values (OBJECT-24). */
+    fun madeOf(m: Material) = copy(material = m, seeThrough = m.seeThrough, cloud = m.cloud, cutOff = m.cutOff)
+
+    /** The same look on a sheet [k] times as large: what is measured on its picture grows with it. */
+    fun onSheet(k: Double) = if (k == 1.0) this else copy(
+        crop = crop?.let { MmRect(it.minX * k, it.minY * k, it.maxX * k, it.maxY * k) },
+        cut = cut?.let { c -> Outline(c.rings.map { r -> DoubleArray(r.size) { r[it] * k } }) },
+    )
 
     companion object {
         const val WHITE = 0xFFFDFCF8.toInt()
@@ -95,4 +111,16 @@ data class ObjectLook(
         /** The Polaroid's bottom strip, as a multiple of its side width (room for a caption, OBJECT-19). */
         const val POLAROID_FOOT = 3.4
     }
+}
+
+/**
+ * What a sticky pad, a paper pad or a sticker in the bag gives: pieces that look like [look], cut
+ * from a sheet of [size] (Section 9.2). Placed pieces copy it, so editing it changes only new ones.
+ */
+data class Sheet(val look: ObjectLook, val size: app.gumpaper.core.MmSize) : ToolLook {
+    init { require(size.width in MIN_MM..MAX_MM && size.height in MIN_MM..MAX_MM) { "a sheet is $MIN_MM mm to $MAX_MM mm a side" } }
+    /** The same piece made [k] times as large. */
+    fun times(k: Double) = Sheet(look.onSheet(k), app.gumpaper.core.MmSize(size.width * k, size.height * k))
+
+    companion object { const val MIN_MM = 5.0; const val MAX_MM = 400.0 }
 }

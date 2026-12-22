@@ -91,13 +91,21 @@ object ObjectShape {
         return Outline(o.rings.mapIndexed { i, r -> if (i == outer) edgeRing(r, edge, seed) else r })
     }
 
+    /**
+     * Where the printed face of a torn piece ends, a little inside its [outline]: between the two
+     * shows the paper's pale core, wide here and narrow there as real tears leave it (OBJECT-18).
+     */
+    fun tornFace(size: MmSize, look: ObjectLook): Outline = outline(size, look.copy(edge = CutEdge.STRAIGHT))
+        .let { it ?: Outline.rect(size.width, size.height) }
+        .let { o -> Outline(o.rings.mapIndexed { i, r -> if (i == o.rings.indices.maxByOrNull { k -> abs(area(o.rings[k])) }) edgeRing(r, CutEdge.TORN, look.seed, face = true) else r }) }
+
     private fun area(r: DoubleArray): Double {
         var a = 0.0; val n = r.size / 2
         for (i in 0 until n) { val j = (i + 1) % n; a += r[2 * i] * r[2 * j + 1] - r[2 * j] * r[2 * i + 1] }
         return a / 2
     }
 
-    private fun edgeRing(ring: DoubleArray, edge: CutEdge, seed: Int): DoubleArray {
+    private fun edgeRing(ring: DoubleArray, edge: CutEdge, seed: Int, face: Boolean = false): DoubleArray {
         val n = ring.size / 2
         // Inwards is to the left of travel for a ring that runs clockwise on screen (positive area).
         val inward = if (area(ring) > 0) 1.0 else -1.0
@@ -130,25 +138,34 @@ object ObjectShape {
                 out += px[seg] + (px[seg + 1] - px[seg]) * t - dy * depth * inward
                 out += py[seg] + (py[seg + 1] - py[seg]) * t + dx * depth * inward
             }
+            // Both sides of a corner start as far in as they are cut deep, so they meet in one
+            // point; starting on the corner itself would leave a sliver of paper standing there.
+            fun from(deep: Double) = if (corners.isEmpty()) 0.0 else min(deep, len / 4)
             when (edge) {
                 CutEdge.PINKED -> {
-                    val teeth = teeth(len, PINK_MM, perimeter, 2)
-                    for (i in 0 until teeth) { put(len * i / teeth, 0.0); put(len * (i + 0.5) / teeth, min(PINK_DEEP_MM, len / teeth * 0.6)) }
+                    val m = from(PINK_DEEP_MM); val run = len - 2 * m
+                    val teeth = teeth(run, PINK_MM, perimeter, 2)
+                    val deep = min(PINK_DEEP_MM, run / teeth * 0.6)
+                    for (i in 0 until teeth) { put(m + run * i / teeth, deep); put(m + run * (i + 0.5) / teeth, 0.0) }
+                    if (corners.isNotEmpty()) put(len - m, deep)
                 }
                 CutEdge.SCALLOPED -> {
-                    val teeth = teeth(len, SCALLOP_MM, perimeter, SCALLOP_STEPS)
-                    val deep = min(SCALLOP_DEEP_MM, len / teeth * 0.45)
+                    val m = from(SCALLOP_DEEP_MM); val run = len - 2 * m
+                    val teeth = teeth(run, SCALLOP_MM, perimeter, SCALLOP_STEPS)
+                    val deep = min(SCALLOP_DEEP_MM, run / teeth * 0.45)
                     for (i in 0 until teeth) for (j in 0 until SCALLOP_STEPS) {
                         val t = j / SCALLOP_STEPS.toDouble()
-                        put(len * (i + t) / teeth, deep * (1 - sin(PI * t)))
+                        put(m + run * (i + t) / teeth, deep * (1 - sin(PI * t)))
                     }
+                    if (corners.isNotEmpty()) put(len - m, deep)
                 }
                 CutEdge.DECKLED, CutEdge.TORN -> {
                     val step = maxOf(if (edge == CutEdge.TORN) 0.5 else 0.8, perimeter / MAX_POINTS)
-                    val steps = ceil(len / step).toInt().coerceAtLeast(2)
-                    for (i in 0 until steps) {
-                        val d = len * i / steps; val w = walked + d
-                        put(d, if (edge == CutEdge.TORN) noise.torn(w, perimeter) else noise.deckle(w, perimeter))
+                    val m = from(if (face) 1.9 else if (edge == CutEdge.TORN) 1.1 else 0.6); val run = len - 2 * m
+                    val steps = ceil(run / step).toInt().coerceAtLeast(2)
+                    for (i in 0 until steps + (if (corners.isEmpty()) 0 else 1)) {
+                        val d = m + run * i / steps; val w = walked + d
+                        put(d, (if (edge == CutEdge.TORN) noise.torn(w, perimeter) else noise.deckle(w, perimeter)) + (if (face) noise.core(w, perimeter) else 0.0))
                     }
                 }
                 CutEdge.STRAIGHT -> Unit
@@ -186,5 +203,7 @@ object ObjectShape {
             val bite = at(d, around, 3.4, 4)
             return 1.3 * at(d, around, 11.0, 3) + 0.9 * bite * bite + 0.35 * at(d, around, 1.1, 5)
         }
+        /** How wide a tear's pale core shows. */
+        fun core(d: Double, around: Double): Double { val a = at(d, around, 7.0, 6); return 0.25 + 1.5 * a * a + 0.3 * at(d, around, 0.9, 7) }
     }
 }

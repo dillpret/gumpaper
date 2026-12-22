@@ -18,7 +18,9 @@ import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.InkPortion
@@ -148,14 +150,28 @@ class Store(val db: Db) {
             s.id.toBytes(), s.bag.toBytes(), s.tool.code, s.style?.toBytes(), s.keepsake?.toBytes(), s.createdAt, s.trashedAt,
         )
         setPlace(s.id, place)
+        useStickerPicture(s.id, s.bag, s.style)
     }
 
     fun deleteStationery(id: Id) = db.transaction {
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.STICKER.code, id.toBytes())
         db.exec("DELETE FROM bag_place WHERE item_id = ?", id.toBytes())
         db.exec("DELETE FROM stationery WHERE id = ?", id.toBytes())
     }
 
-    fun setStationeryStyle(id: Id, style: Id?) = db.exec("UPDATE stationery SET style_id = ? WHERE id = ?", style?.toBytes(), id.toBytes())
+    fun setStationeryStyle(id: Id, style: Id?) = db.transaction {
+        db.exec("UPDATE stationery SET style_id = ? WHERE id = ?", style?.toBytes(), id.toBytes())
+        db.queryOne("SELECT bag_id FROM stationery WHERE id = ?", id.toBytes()) { Id.fromBytes(it.bytes(0)) }?.let { useStickerPicture(id, it, style) }
+    }
+
+    /** The picture on a sticker, or tiled on a pad, with [style]. */
+    fun pictureOf(style: Id?): String? = (style?.let(::look) as? Sheet)?.look?.picture
+
+    /** A sticker or pad holds on to its picture for as long as it exists, in the wastebasket too (IMPORT-04). */
+    private fun useStickerPicture(item: Id, bag: Id, style: Id?) {
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.STICKER.code, item.toBytes())
+        pictureOf(style)?.let { addPictureUse(bag, it, PictureUse.STICKER, item) }
+    }
     fun setStationeryTrashed(id: Id, at: Long?) = db.exec("UPDATE stationery SET trashed_at = ? WHERE id = ?", at, id.toBytes())
 
     /** Every stationery item of [bag], trashed ones included, oldest first. */
@@ -293,10 +309,10 @@ class Store(val db: Db) {
     fun insertClip(c: ScriptureClip) = db.transaction {
         insertSurface(c.surface)
         db.exec(
-            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at, taped, pasted_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO scripture_clip(surface_id, parent_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, x_mm, y_mm, rot_deg, scale, trashed_at, taped, pasted_id, look)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             c.id.toBytes(), c.parent.toBytes(), c.sourceBook.toBytes(), c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse,
-            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0, c.pasted?.toBytes(),
+            c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0, c.pasted?.toBytes(), lookOf(c),
         )
     }
 
@@ -312,16 +328,19 @@ class Store(val db: Db) {
     /** A clipping moved, resized, taped, moved to another page or taken off (WU-23): its row and its surface's place and size. */
     fun updateClip(c: ScriptureClip) = db.transaction {
         db.exec(
-            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ?, order_key = ? WHERE id = ?",
-            c.parent.toBytes(), c.surface.size?.width, c.surface.size?.height, c.surface.modifiedAt, c.surface.orderKey, c.id.toBytes(),
+            "UPDATE surface SET parent_id = ?, width_mm = ?, height_mm = ?, modified_at = ?, order_key = ?, outline = ? WHERE id = ?",
+            c.parent.toBytes(), c.surface.size?.width, c.surface.size?.height, c.surface.modifiedAt, c.surface.orderKey, c.surface.outline?.encode(), c.id.toBytes(),
         )
         db.exec(
             """UPDATE scripture_clip SET parent_id = ?, x_mm = ?, y_mm = ?, rot_deg = ?, scale = ?, trashed_at = ?, taped = ?,
-               from_chapter = ?, from_verse = ?, to_chapter = ?, to_verse = ? WHERE surface_id = ?""",
+               from_chapter = ?, from_verse = ?, to_chapter = ?, to_verse = ?, look = ? WHERE surface_id = ?""",
             c.parent.toBytes(), c.xMm, c.yMm, c.rotDeg, c.scale, c.trashedAt, if (c.taped) 1 else 0,
-            c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, c.id.toBytes(),
+            c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, lookOf(c), c.id.toBytes(),
         )
     }
+
+    /** A plain scrap stores no look. */
+    private fun lookOf(c: ScriptureClip): String? = LookCodec.encode(c.look).ifEmpty { null }
 
     /** Removes a clipping and its surface. Only an undo does this (placing is one undoable step). */
     fun deleteClip(id: Id) = db.transaction {
@@ -330,7 +349,7 @@ class Store(val db: Db) {
     }
 
     private val clipColumns = """SELECT s.id, s.book_id, s.kind, s.face, s.parent_id, s.order_key, s.width_mm, s.height_mm, s.created_at, s.modified_at, s.division, s.outline,
-                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at, c.taped, c.pasted_id
+                  c.source_book_id, c.book_code, c.from_chapter, c.from_verse, c.to_chapter, c.to_verse, c.x_mm, c.y_mm, c.rot_deg, c.scale, c.trashed_at, c.taped, c.pasted_id, c.look
            FROM scripture_clip c JOIN surface s ON s.id = c.surface_id"""
 
     /** Clippings lying on [parent], oldest first (later ones lie on top). */
@@ -356,7 +375,7 @@ class Store(val db: Db) {
         return ScriptureClip(
             surface, Id.fromBytes(it.bytes(12)), it.string(13), it.long(14).toInt(), it.long(15).toInt(), it.long(16).toInt(), it.long(17).toInt(),
             it.double(18), it.double(19), it.double(20).toFloat(), it.double(21).toFloat(), it.longOrNull(22), it.long(23) != 0L,
-            it.bytesOrNull(24)?.let(Id::fromBytes),
+            it.bytesOrNull(24)?.let(Id::fromBytes), LookCodec.decode(it.stringOrNull(25).orEmpty()),
         )
     }
 
@@ -404,6 +423,10 @@ class Store(val db: Db) {
 
     fun objectsOn(parent: Id): List<PlacedObject> =
         db.query("$objectColumns WHERE o.parent_id = ? ORDER BY s.created_at, s.id", parent.toBytes(), read = ::objectRow)
+
+    /** Objects in all of [scroll]'s margin sections, in one read (PERF-05: never a query per note). */
+    fun objectsInMargin(scroll: Id): List<PlacedObject> = db.query(
+        "$objectColumns WHERE o.parent_id IN (SELECT section_id FROM annotation WHERE scroll_id = ?) ORDER BY s.created_at, s.id", scroll.toBytes(), read = ::objectRow)
 
     /** Every object lying in [book], in one read. */
     fun objectsInBook(book: Id): List<PlacedObject> =
@@ -479,6 +502,11 @@ class Store(val db: Db) {
         bagOf(book)?.let { addPictureUse(it, hash, PictureUse.HISTORY, historyUser(workspace, seq)) }
     }
 
+    /** The same for a workshop step that can bring back a sticker's old look or a sticker itself. */
+    fun keepStylesForHistory(bag: Id, seq: Long, styles: Collection<Id>) {
+        for (s in styles) pictureOf(s)?.let { addPictureUse(bag, it, PictureUse.HISTORY, historyUser(bag, seq)) }
+    }
+
     /** Drops one undo step for good, with its hold on pictures. */
     fun forgetHistory(workspace: Id, seq: Long) {
         db.exec("DELETE FROM history WHERE workspace_id = ? AND seq = ?", workspace.toBytes(), seq)
@@ -498,7 +526,22 @@ class Store(val db: Db) {
     ) { Picture(Id.fromBytes(it.bytes(0)), it.string(1), it.string(2), it.long(3).toInt(), it.long(4).toInt(), it.long(5), it.long(6)) }
 
     /** Pictures of [bag] that nothing uses any more: only these may be deleted from disk. */
-    fun unusedPictures(bag: Id): List<Picture> = pictures(bag).filter { pictureUses(bag, it.hash) == 0 }
+    fun unusedPictures(bag: Id): List<Picture> {
+        val used = db.query("SELECT DISTINCT hash FROM picture_use WHERE bag_id = ?", bag.toBytes()) { it.string(0) }.toHashSet()
+        return pictures(bag).filter { it.hash !in used }
+    }
+
+    /**
+     * About how much of the database is [bag]'s (IMPORT-04): books, ink and the bag itself share
+     * one file, so with several bags it is split by how many surfaces each one's books have.
+     */
+    fun writingBytes(bag: Id): Long {
+        val file = db.queryOne("PRAGMA page_count") { it.long(0) }!! * db.queryOne("PRAGMA page_size") { it.long(0) }!!
+        if (bags().size <= 1) return file
+        val all = db.queryOne("SELECT COUNT(*) FROM surface") { it.long(0) }!!.coerceAtLeast(1)
+        val mine = db.queryOne("SELECT COUNT(*) FROM surface s JOIN book b ON b.id = s.book_id WHERE b.bag_id = ?", bag.toBytes()) { it.long(0) }!!
+        return file * mine / all
+    }
 
     fun deletePicture(bag: Id, hash: String) = db.transaction {
         require(pictureUses(bag, hash) == 0) { "picture $hash is still in use" }
@@ -511,15 +554,19 @@ class Store(val db: Db) {
     // Brush styles: immutable, stored once per distinct content.
 
     /** Returns the id of the stored snapshot equal to [style], storing it with [newId] if new. */
-    fun internStyle(style: BrushStyle, newId: Id): Id {
-        val text = BrushStyleCodec.encode(style)
+    fun internStyle(style: ToolLook, newId: Id): Id {
+        val text = when (style) { is BrushStyle -> BrushStyleCodec.encode(style); is Sheet -> LookCodec.encode(style) }
         val hash = BrushStyleCodec.hash(text)
         db.queryOne("SELECT id FROM brush_style WHERE hash = ?", hash) { Id.fromBytes(it.bytes(0)) }?.let { return it }
         db.exec("INSERT INTO brush_style(id, hash, data) VALUES (?, ?, ?)", newId.toBytes(), hash, text)
         return newId
     }
 
-    fun style(id: Id): BrushStyle? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { BrushStyleCodec.decode(it.string(0)) }
+    /** The ink of a pen's style, or null for a pad or a sticker. */
+    fun style(id: Id): BrushStyle? = look(id) as? BrushStyle
+
+    /** What a stationery item with style [id] looks like: its ink, or its pieces. */
+    fun look(id: Id): ToolLook? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: BrushStyleCodec.decode(t) }
 
     // Notes (Section 6): each with exactly one margin section surface.
 

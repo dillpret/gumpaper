@@ -1,12 +1,13 @@
 package app.gumpaper.app
 
+import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.core.nav.NavHistory
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import app.gumpaper.app.data.AndroidDb
-import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.PictureStore
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.ink.Strokes
@@ -92,7 +93,10 @@ class AppGraph(context: Context) {
      */
     fun workshop(bag: Id): Workshop = workshopCache?.takeIf { it.bag == bag } ?: run {
         onSaveThread { StarterBag.seedIfEmpty(it, bag, Id::new, System.currentTimeMillis()) }
-        Workshop.load(reader, bag, saves) { style -> onSaveThread { it.internStyle(style, Id.new()) } }.also { workshopCache = it }
+        Workshop.load(reader, bag, saves) { style -> onSaveThread { it.internStyle(style, Id.new()) } }.also {
+            workshopCache = it
+            ToolArt.piece = { c, sheet, tool, k -> objectArt.drawPiece(c, sheet, ObjectArt.kindOf(tool), bag, k) }
+        }
     }
 
     companion object {

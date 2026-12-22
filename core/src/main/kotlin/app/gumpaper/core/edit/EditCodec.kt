@@ -10,6 +10,7 @@ import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.LookCodec
+import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
@@ -32,8 +33,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33). Older edits still decode. */
-    private const val FORMAT = 4
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26). Older edits still decode. */
+    private const val FORMAT = 5
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -181,13 +182,14 @@ object EditCodec {
         surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
         writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
         writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
-        writeBoolean(c.taped); idOrNull(c.pasted)
+        writeBoolean(c.taped); idOrNull(c.pasted); blob(LookCodec.encode(c.look).toByteArray())
     }
-    /** Format 3 and later store whether the clipping is taped (WU-23), 4 its pasted text (WU-33). */
+    /** Format 3 and later store whether the clipping is taped (WU-23), 4 its pasted text (WU-33), 5 its look (WU-26). */
     private fun DataInputStream.clip(format: Int) = ScriptureClip(
         surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
         readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (format >= 3) readBoolean() else false,
         if (format >= 4) idOrNull() else null,
+        if (format >= 5) LookCodec.decode(String(blob()!!)) else ObjectLook(),
     )
     // A look can hold a traced cut, longer than writeUTF allows, so it goes as bytes.
     private fun DataOutputStream.placed(p: PlacedObject) {

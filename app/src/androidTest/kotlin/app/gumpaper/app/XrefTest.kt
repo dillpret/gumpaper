@@ -187,7 +187,7 @@ class XrefTest {
                 floatArrayOf(page.left + ((q.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((q.y - page.oy) * page.pxPerMm).toFloat())
             }
             val c0 = centre()
-            val heldOn = on(s) { _ -> page.clipAt(c0[0] - page.left, c0[1] - page.top)?.id }
+            val heldOn = on(s) { _ -> page.lyingAt(c0[0] - page.left, c0[1] - page.top).firstOrNull()?.id }
             android.util.Log.i("GumPaperTest", "bible clip press at ${c0[0]},${c0[1]} k=${page.pxPerMm} left=${page.left} top=${page.top} on=${heldOn == placed.id}")
             press(s, c0[0], c0[1], 750, dx = 0f, dy = 160f)
             waitFor("moved on the page") { on(s) { _ -> page.clips.last().yMm > placed.yMm + 2 } }

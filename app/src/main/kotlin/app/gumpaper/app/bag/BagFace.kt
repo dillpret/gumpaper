@@ -9,6 +9,7 @@ import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.ToolType
@@ -20,7 +21,7 @@ import app.gumpaper.core.model.ToolType
  * contents in a row. Shared by the workshop and the
  * study bag so both show the same object (BAG-01, BAG-03).
  */
-class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagInkArt? = null) {
+class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInkArt? = null) {
     /** Screen pixels per face millimetre, set by the view before drawing (the ink renderer's detail level). */
     var pxPerMm = 4f
     /** A stroke still under the pen, drawn on its wearer: (wearer, stroke, look). */
@@ -63,8 +64,16 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         const val POCKET_H = 102f
         /** A loop: its band's top and bottom below the held tool's top, and its width. */
         const val LOOP_BAND_TOP = 40f
+        private const val STICKER_ROW = 27f
+        /** How large a page corner is to a fingertip. */
+        private const val LEAF_MM = 13f
         const val LOOP_BAND_BOTTOM = 50f
         const val LOOP_W = 20f
+        /** The sticker book: closed, and open at a pair of pages with stickers in rows. */
+        const val BOOK_W = 50f; const val BOOK_H = 62f
+        const val SPREAD_W = 158f; const val SPREAD_H = 118f
+        const val BOOK_COLS = 3; const val BOOK_ROWS = 4
+        const val PER_SPREAD = 2 * BOOK_COLS * BOOK_ROWS
     }
 
     private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -153,6 +162,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
     private fun closedSize(contents: BagContents, h: BagContents.Holder) = when (h.container.kind) {
         ContainerKind.PEN_ROLL -> 26f to 96f
         ContainerKind.POUCH -> 74f to 36f
+        ContainerKind.STICKER_BOOK -> BOOK_W to BOOK_H
         // Pockets and loops look the same open or closed; a pocket widens with what it holds.
         ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
         // A loop is as wide as the tool it holds, plus a little to wrap round it (owner, 2026-12-20).
@@ -165,6 +175,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
             ContainerKind.PEN_ROLL -> (16f + maxOf(n, 3) * ROLL_PITCH) to 112f
             ContainerKind.POUCH -> maxOf(closedSize(contents, h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
             ContainerKind.POCKET, ContainerKind.LOOP -> closedSize(contents, h)
+            ContainerKind.STICKER_BOOK -> SPREAD_W to SPREAD_H
         }
     }
 
@@ -227,11 +238,101 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
 
     /** Where the [i]th item of an open container stands: its centre x and top y. */
     private fun slot(h: BagContents.Holder, b: RectF, i: Int): Pair<Float, Float> {
+        if (h.container.kind == ContainerKind.STICKER_BOOK) {
+            val on = i % PER_SPREAD; val page = on / (BOOK_COLS * BOOK_ROWS); val at = on % (BOOK_COLS * BOOK_ROWS)
+            val pw = b.width() / 2; val cw = (pw - 14f) / BOOK_COLS
+            return (b.left + page * pw + 7f + cw * (at % BOOK_COLS + 0.5f)) to (b.top + 6f + (at / BOOK_COLS) * STICKER_ROW)
+        }
         if (h.container.kind == ContainerKind.LOOP) return b.centerX() to b.top
         if (h.container.kind == ContainerKind.POCKET) return (b.left + 8f + POUCH_PITCH * i + POUCH_PITCH / 2) to (b.top + 1f)
         val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
         return (b.left + 8f + pitch * i + pitch / 2) to (b.top + 5f)
     }
+
+    /** Which pair of pages each sticker book lies open at (BAG-16: leafed through), for as long as the bag is shown. */
+    private val spreads = HashMap<Id, Int>()
+    private fun spreadCount(contents: BagContents, book: Id) = (contents.itemsIn(book).size + PER_SPREAD - 1).coerceAtLeast(PER_SPREAD) / PER_SPREAD
+    fun spreadOf(contents: BagContents, book: Id): Int = (spreads[book] ?: 0).coerceIn(0, spreadCount(contents, book) - 1)
+
+    /** Turns to the pages that hold [item]. */
+    fun showInBook(contents: BagContents, book: Id, item: Id) { contents.itemsIn(book).indexOfFirst { it.stationery.id == item }.takeIf { it >= 0 }?.let { spreads[book] = it / PER_SPREAD } }
+
+    /** Leafs the open sticker book when ([mx], [my]) is on one of its lower page corners. */
+    fun leafAt(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): Boolean {
+        val h = contents.containersOn(divider ?: return false).firstOrNull { it.container.id == open && it.container.kind == ContainerKind.STICKER_BOOK } ?: return false
+        val b = bounds(contents, h, true, cb)
+        if (my < b.bottom - LEAF_MM || my > b.bottom) return false
+        val now = spreadOf(contents, h.container.id)
+        val to = if (mx in b.right - LEAF_MM..b.right) now + 1 else if (mx in b.left..b.left + LEAF_MM) now - 1 else return false
+        if (to !in 0 until spreadCount(contents, h.container.id)) return false
+        spreads[h.container.id] = to
+        return true
+    }
+
+    /** The covers, and when open the pages with their stickers and turned-up corners. */
+    private fun drawStickerBook(canvas: Canvas, contents: BagContents, h: BagContents.Holder, b: RectF, open: Boolean, inside: List<BagContents.Item>, skip: Id?) {
+        val c = h.container
+        if (!open) {
+            r.set(b.left + 2f, b.top + 1.4f, b.right + 0.9f, b.bottom - 1.4f); page.color = 0xFFF1EADB.toInt(); canvas.drawRoundRect(r, 1f, 1f, page)
+            canvas.drawRoundRect(b, 2.6f, 2.6f, bagPaint)
+            // The spine, and a stitched border.
+            r.set(b.left, b.top, b.left + 6f, b.bottom); canvas.drawRoundRect(r, 2.6f, 2.6f, darker)
+            r.set(b.left + 8.5f, b.top + 2.5f, b.right - 2.5f, b.bottom - 2.5f); canvas.drawRoundRect(r, 1.6f, 1.6f, stitch)
+            // The first few stickers show through a window in the cover, so the book says what it holds.
+            canvas.save(); canvas.translate(b.left + 28f, b.top + 10f)
+            r.set(-15f, 0f, 15f, 40f); page.color = 0xFFFBF7EC.toInt(); canvas.drawRoundRect(r, 2f, 2f, page)
+            canvas.clipRect(r)
+            for ((i, at) in listOf(floatArrayOf(-6.5f, 3f, -9f), floatArrayOf(6.5f, 11f, 8f), floatArrayOf(-5f, 21f, 5f)).withIndex()) inside.getOrNull(i)?.let {
+                canvas.save(); canvas.translate(at[0], at[1]); canvas.rotate(at[2]); canvas.scale(0.68f, 0.68f)
+                ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
+            }
+            canvas.restore()
+            return
+        }
+        canvas.drawRoundRect(b, 3f, 3f, bagPaint)
+        val mid = b.centerX()
+        val now = spreadOf(contents, c.id); val all = spreadCount(contents, c.id)
+        for (side in 0..1) {
+            val l = if (side == 0) b.left + 2.2f else mid; val rt = if (side == 0) mid else b.right - 2.2f
+            // A few pages' edges under the top one.
+            for (e in 2 downTo 1) { page.color = ToolArt.mix(0xFFF8F3E7.toInt(), 0xFF000000.toInt(), 0.05f * e); r.set(l - (if (side == 0) e * 0.5f else 0f), b.top + 2.2f + e * 0.3f, rt + (if (side == 1) e * 0.5f else 0f), b.bottom - 2.2f + e * 0.3f); canvas.drawRoundRect(r, 1.4f, 1.4f, page) }
+            page.color = 0xFFF8F3E7.toInt(); r.set(l, b.top + 2.2f, rt, b.bottom - 2.2f); canvas.drawRoundRect(r, 1.4f, 1.4f, page)
+        }
+        page.shader = android.graphics.LinearGradient(mid - 9f, 0f, mid + 9f, 0f, intArrayOf(0, 0x2A3A2A1A, 0), null, android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(mid - 9f, b.top + 2.2f, mid + 9f, b.bottom - 2.2f, page); page.shader = null
+        if (inside.isEmpty()) hollow(canvas, b)
+        inside.forEachIndexed { i, it ->
+            if (i / PER_SPREAD != now || it.stationery.id == skip) return@forEachIndexed
+            val (x, y) = slot(h, b, i)
+            faded(canvas, it.stationery.id) {
+                canvas.save(); canvas.translate(x, y)
+                val st = it.stationery.style?.let(styleOf)
+                ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.25f, 0.4f); ToolArt.draw(canvas, it.stationery.tool, st)
+                canvas.restore()
+            }
+        }
+        if (now < all - 1) curl(canvas, b.right - 2.2f, b.bottom - 2.2f, -1f)
+        if (now > 0) curl(canvas, b.left + 2.2f, b.bottom - 2.2f, 1f)
+    }
+
+    /** Dotted places waiting for stickers, on the first page of an empty book. */
+    private fun hollow(canvas: Canvas, b: RectF) {
+        stitchDark.color = 0x55806A50
+        for (i in 0 until 4) { val cw = (b.width() / 2 - 14f) / BOOK_COLS; val x = b.left + 7f + cw * (i % BOOK_COLS + 0.5f); val y = b.top + 8f + (i / BOOK_COLS) * STICKER_ROW; r.set(x - 8f, y, x + 8f, y + 18f); canvas.drawRoundRect(r, 3f, 3f, stitchDark) }
+    }
+
+    /** A page corner turned up at ([x], [y]): tapping it leafs on. */
+    private fun curl(canvas: Canvas, x: Float, y: Float, dir: Float) {
+        val s = LEAF_MM * 0.72f
+        leafPath.reset(); leafPath.moveTo(x, y); leafPath.lineTo(x + dir * s, y); leafPath.lineTo(x, y - s); leafPath.close()
+        page.color = 0xFFDCCFB4.toInt(); canvas.drawPath(leafPath, page)
+        leafPath.reset(); leafPath.moveTo(x + dir * s, y); leafPath.quadTo(x + dir * s * 0.9f, y - s * 0.75f, x + dir * s * 0.82f, y - s * 0.82f); leafPath.quadTo(x + dir * s * 0.7f, y - s * 0.9f, x, y - s); leafPath.close()
+        page.color = 0x30000000; canvas.save(); canvas.translate(dir * 0.5f, -0.5f); canvas.drawPath(leafPath, page); canvas.restore()
+        page.color = 0xFFFFFDF6.toInt(); canvas.drawPath(leafPath, page)
+    }
+
+    private val page = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val leafPath = android.graphics.Path()
 
     private val cb = RectF()
     private val darker = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -244,6 +345,7 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
         darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.22f)
         if (!c.kind.alwaysOpen) { r.set(b.left + 0.8f, b.top + 1.2f, b.right + 0.8f, b.bottom + 1.2f); canvas.drawRoundRect(r, 3f, 3f, shadow) }
         when (c.kind) {
+            ContainerKind.STICKER_BOOK -> drawStickerBook(canvas, contents, h, b, open, inside, skip)
             ContainerKind.PEN_ROLL -> if (!open) {
                 // Rolled up and tied: a fat leather bundle with the pens' ends peeking out of the top.
                 inside.take(4).forEachIndexed { i, it ->
@@ -400,6 +502,14 @@ class BagFace(private val styleOf: (Id) -> BrushStyle?, private val inkArt: BagI
             if (!b.contains(mx, my)) continue
             val inside = contents.itemsIn(h.container.id)
             if (h.container.kind == ContainerKind.LOOP) return inside.firstOrNull()
+            if (h.container.kind == ContainerKind.STICKER_BOOK) {
+                val now = spreadOf(contents, h.container.id); val s = ToolArt.size(ToolType.STICKER)
+                for (i in now * PER_SPREAD until minOf(inside.size, (now + 1) * PER_SPREAD)) {
+                    val (x, y) = slot(h, b, i)
+                    if (mx in x - s.widthMm / 2 - 1.5f..x + s.widthMm / 2 + 1.5f && my in y - 1f..y + s.lengthMm + 1f) return inside[i]
+                }
+                continue
+            }
             val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
             if (mx < b.left + 8f) continue
             // In a pocket only the tops above the lip are the tools; the panel is the pocket.

@@ -1,9 +1,8 @@
 package app.gumpaper.app.pictures
 
-import android.graphics.BlurMaskFilter
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import app.gumpaper.core.Id
@@ -16,7 +15,10 @@ import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.PictureSizes
 import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.SeeThrough
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.ink.Beneath
+import app.gumpaper.ink.PhotoDetail
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.toPath
@@ -39,31 +41,116 @@ class ObjectArt(private val pictures: PictureStore) {
     fun draw(
         c: Canvas, o: PlacedObject, bag: Id, k: Double, region: MmRect,
         ink: List<Pair<InkPortion, BrushStyle>>, renderer: TileRenderer, darkBehind: Boolean, shadow: Boolean = true,
+        /** What lies beneath it on its page, for a see-through piece; without it (held in the hand) it is only thinner. */
+        beneath: Beneath? = null,
     ) {
         val size = o.surface.size!!; val look = o.look
         val outline = o.surface.outline ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)
         val path = outline.toPath()
-        if (shadow) drawShadow(c, o, path, k, darkBehind)
+        val cutOut = cutOut(o, bag)
+        if (shadow) {
+            val lift = if (o.surface.kind == SurfaceKind.STICKER) 0.5f else 1f
+            if (cutOut == null) CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg)
+            else CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg) { p, blur -> CutArt.drawPictureShadow(c, cutOut, size, p.color, blur) }
+        }
         c.save()
         c.clipPath(path)
         val framed = look.frame != FrameStyle.NONE && look.frameMm > 0
-        val base = if (framed) look.frameArgb else if (look.picture != null && look.borderMm <= 0) 0 else if (look.borderMm > 0) ObjectLook.WHITE else look.paperArgb
-        if (base != 0) c.drawColor(base or 0xFF000000.toInt())
+        val sheet = MmRect(0.0, 0.0, size.width, size.height)
+        if (framed) c.drawColor(look.frameArgb or OPAQUE) else if (look.borderMm > 0) c.drawColor(ObjectLook.WHITE)
         if (framed || look.borderMm > 0) { c.save(); c.clipPath(ObjectShape.window(size, look).toPath()) }
-        look.picture?.let { drawPicture(c, bag, it, MmRect(0.0, 0.0, size.width, size.height), region, k) }
+        // The paper or film first; a photo has none of its own, so what is clear in it stays clear.
+        if (!look.opaque) film(c, o, look, beneath)
+        else if (o.surface.kind != SurfaceKind.PHOTO && look.shownPicture == null) c.drawColor(look.paperArgb or OPAQUE)
+        if (look.shownPicture == null) SheetArt.draw(c, look, outline.bounds, region, k) { hash, wide -> tile(bag, hash, wide * k) }
+        look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) }) }
+        look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
+        if (!look.opaque) SheetArt.film(c, look, path, k)
+        if (look.finish == app.gumpaper.core.model.Finish.GLOSSY) SheetArt.gloss(c, outline.bounds)
         if (framed || look.borderMm > 0) c.restore()
-        if (framed && k > 2) drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
-        if (look.edge == CutEdge.TORN) drawTear(c, path)
+        if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
+        if (look.edge == CutEdge.TORN && look.opaque) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink))
         c.restore()
-        drawCut(c, path, look, k)
+        if (cutOut == null) CutArt.drawCut(c, path, k)
     }
 
+    /** A small copy of [o]'s picture when parts of it are clear and nothing lies behind it, so its own shape is what one sees; else null. */
+    private fun cutOut(o: PlacedObject, bag: Id): Bitmap? {
+        val look = o.look; val hash = look.shownPicture ?: return null
+        if (!look.opaque || look.borderMm > 0 || (look.frame != FrameStyle.NONE && look.frameMm > 0)) return null
+        val (w, _) = pictures.size(bag, hash) ?: return null
+        return pictures.copy(bag, hash, PictureSizes.halving(w, SHADOW_PX))?.takeIf { it.hasAlpha() }
+    }
+
+    /** The deeper shadow of [o] held in the hand, in its own millimetres. */
+    fun drawLift(c: Canvas, o: PlacedObject, bag: Id, argb: Int, blurMm: Float) {
+        val b = cutOut(o, bag)
+        if (b != null) { CutArt.drawPictureShadow(c, b, o.surface.size!!, argb, blurMm); return }
+        val path = (o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.widthMm, o.heightMm)).toPath()
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb; maskFilter = android.graphics.BlurMaskFilter(blurMm, android.graphics.BlurMaskFilter.Blur.NORMAL) })
+    }
+
+    /** One piece as it comes off its pad or sheet, for the bag and the bench. */
+    fun drawPiece(
+        c: Canvas, sheet: app.gumpaper.core.model.Sheet, kind: SurfaceKind, bag: Id, k: Double,
+        /** Where it lies on [beneath], when it is shown over something. */
+        xMm: Double = 0.0, yMm: Double = 0.0, beneath: Beneath? = null,
+    ) {
+        val s = app.gumpaper.core.model.Surface(PIECE, PIECE, kind, parent = PIECE, orderKey = "", size = sheet.size, createdAt = 0, modifiedAt = 0)
+        val o = PlacedObject(s, sheet.look, xMm, yMm).looking(sheet.look)
+        c.save(); c.translate(xMm.toFloat(), yMm.toFloat())
+        draw(c, o, bag, k, o.visible, emptyList(), noInk, darkBehind = false, shadow = false, beneath = beneath)
+        c.restore()
+    }
+    private val noInk by lazy { TileRenderer(app.gumpaper.ink.Strokes.MeshCache(app.gumpaper.core.cache.CacheBudget(1))) }
+
+    /**
+     * The see-through body of a piece: what is beneath, filtered by its material (OBJECT-22 to
+     * OBJECT-24). [c] is clipped to the piece and in its own millimetres.
+     */
+    private fun film(c: Canvas, o: PlacedObject, look: ObjectLook, beneath: Beneath?) {
+        if (beneath == null) {
+            // Held in the hand: thinner, without the cloud, until it is laid down (OBJECT-26).
+            val a = ((1 - look.seeThrough * (1 - look.cloud * 0.4f)) * 255).toInt().coerceIn(0, 255)
+            c.drawColor((a shl 24) or (look.paperArgb and 0xFFFFFF))
+            if (look.material.plastic) c.drawColor(((255 - a) * 0.35f * tint(look.paperArgb)).toInt() shl 24 or (look.paperArgb and 0xFFFFFF))
+            return
+        }
+        // Only the part of the picture under this piece is worked on.
+        val r = o.area(SeeThrough.BLUR_MM * 2)
+        val b = beneath.picture; val k = beneath.pxPerMm
+        val x0 = floor((r.minX - beneath.area.minX) * k).toInt().coerceIn(0, b.width - 1); val y0 = floor((r.minY - beneath.area.minY) * k).toInt().coerceIn(0, b.height - 1)
+        val w = (ceil((r.maxX - beneath.area.minX) * k).toInt().coerceIn(x0 + 1, b.width)) - x0; val h = (ceil((r.maxY - beneath.area.minY) * k).toInt().coerceIn(y0 + 1, b.height)) - y0
+        val px = IntArray(w * h); b.getPixels(px, 0, w, x0, y0, w, h)
+        SeeThrough.filter(px, w, h, look, k, look.paperArgb)
+        val out = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+        // Back from the piece's own millimetres to its page's, where the picture was taken.
+        c.save()
+        c.scale(1 / o.scale, 1 / o.scale); c.rotate(-o.rotDeg); c.translate(-o.xMm.toFloat(), -o.yMm.toFloat())
+        val l = (beneath.area.minX + x0 / k).toFloat(); val t = (beneath.area.minY + y0 / k).toFloat()
+        c.drawBitmap(out, null, RectF(l, t, l + (w / k).toFloat(), t + (h / k).toFloat()), smooth())
+        c.restore()
+    }
+
+    private fun tint(argb: Int): Float { val r = argb shr 16 and 255; val g = argb shr 8 and 255; val b = argb and 255; return (max(r, max(g, b)) - min(r, min(g, b))) / 255f }
+
+    /** One tile of a pattern made from a picture, about [px] pixels wide. */
+    private fun tile(bag: Id, hash: String, px: Double): Bitmap? = pictures.size(bag, hash)?.let { (w, _) -> pictures.copy(bag, hash, PictureSizes.halving(w, px)) }
+
     /** The picture filling [at] (the whole of it, IMPORT-02 keeps one original), from the copy that suits [k]. */
-    private fun drawPicture(c: Canvas, bag: Id, hash: String, at: MmRect, region: MmRect, k: Double) {
+    private fun drawPicture(c: Canvas, bag: Id, hash: String, at: MmRect, region: MmRect, k: Double, detail: PhotoDetail? = null) {
         val (w, h) = pictures.size(bag, hash) ?: return drawMissing(c, at)
-        val halving = PictureSizes.halving(w, at.width * k)
         val dst = RectF(at.minX.toFloat(), at.minY.toFloat(), at.maxX.toFloat(), at.maxY.toFloat())
+        if (detail != null) {
+            // Export: the whole picture at the detail asked for, read past the cache when it is large.
+            val s = PictureSizes.halving(w, h, at.width * detail.pxPerMm, detail.maxPixels)
+            val bmp = (if (s == 1 && w.toLong() * h > WHOLE_PIXELS) pictures.part(bag, hash, Rect(0, 0, w, h)) else null)
+                ?: pictures.copy(bag, hash, if (w.toLong() * h > WHOLE_PIXELS) max(s, 2) else s) ?: return drawMissing(c, at)
+            c.drawBitmap(bmp, null, dst, smooth())
+            return
+        }
+        val halving = PictureSizes.halving(w, at.width * k)
         if (halving == 1 && w.toLong() * h > WHOLE_PIXELS) {
             // Deep zoom: only the part on this tile, at full detail.
             val sx = w / at.width; val sy = h / at.height
@@ -93,48 +180,17 @@ class ObjectArt(private val pictures: PictureStore) {
         c.drawLine(r.left, r.top, r.right, r.bottom, p); c.drawLine(r.right, r.top, r.left, r.bottom, p)
     }
 
-    /** The frame's inner edge: the board's own thickness catches a little shade round the opening. */
-    private fun drawOpening(c: Canvas, look: ObjectLook, window: Path, k: Double) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        if (look.frame == FrameStyle.MAT) {
-            // A mat is thick card cut on a bevel: a pale lip, shaded along its outside.
-            p.strokeWidth = 1.1f; p.color = 0xFFF7F4EC.toInt(); c.drawPath(window, p)
-        }
-        p.strokeWidth = max(0.12f, (1 / k).toFloat()); p.color = 0x30000000; c.drawPath(window, p)
-    }
-
-    /** A torn edge shows the paper's white core along the tear. */
-    private fun drawTear(c: Canvas, path: Path) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
-        p.color = 0xB3FBF9F4.toInt(); p.strokeWidth = 2.2f; c.drawPath(path, p)
-        p.color = 0xFFFDFCF9.toInt(); p.strokeWidth = 1.1f; c.drawPath(path, p)
-    }
-
-    /** The cut itself: a hairline of light or shade so pale paper still ends somewhere on pale paper. */
-    private fun drawCut(c: Canvas, path: Path, look: ObjectLook, k: Double) {
-        if (k < 1.5) return
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = max(0.08f, (0.9 / k).toFloat()); color = 0x22000000 }
-        c.drawPath(path, p)
-    }
-
-    private fun drawShadow(c: Canvas, o: PlacedObject, path: Path, k: Double, dark: Boolean) {
-        if (k < 0.8) return
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // A sticker lies flat; a sheet lifts a little.
-        val lift = if (o.surface.kind == SurfaceKind.STICKER) 0.5f else 1f
-        p.color = if (dark) 0x80000000.toInt() else 0x40322515
-        // In the object's millimetres, but a big enlarged photo does not float higher off the page.
-        val mm = lift / o.scale
-        p.maskFilter = BlurMaskFilter((0.6f * mm).coerceAtLeast((0.7 / k).toFloat()), BlurMaskFilter.Blur.NORMAL)
-        c.save()
-        // The light stays at the top of the page however the object is turned.
-        val a = Math.toRadians(-o.rotDeg.toDouble()); val dx = 0.15f * mm; val dy = 0.42f * mm
-        c.translate((dx * Math.cos(a) - dy * Math.sin(a)).toFloat(), (dx * Math.sin(a) + dy * Math.cos(a)).toFloat())
-        c.drawPath(path, p)
-        c.restore()
-    }
-
     companion object {
+        /** Wide enough for a soft shadow's shape. */
+        private const val SHADOW_PX = 240.0
+        private val PIECE = Id.new()
+        /** What a piece from each kind of pad is once it is laid down. */
+        fun kindOf(tool: app.gumpaper.core.model.ToolType): SurfaceKind = when (tool) {
+            app.gumpaper.core.model.ToolType.STICKY_NOTE -> SurfaceKind.STICKY_NOTE
+            app.gumpaper.core.model.ToolType.STICKER -> SurfaceKind.STICKER
+            else -> SurfaceKind.SCRAP
+        }
+        private const val OPAQUE = 0xFF000000.toInt()
         /** Up to this many pixels a picture is decoded whole even at full detail. */
         const val WHOLE_PIXELS = 3_200_000L
         /** Millimetres past an object's outline its shadow (or a clipping's tape) can reach. */

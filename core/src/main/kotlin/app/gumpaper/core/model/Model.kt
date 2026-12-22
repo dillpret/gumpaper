@@ -109,7 +109,20 @@ enum class ToolType(override val code: String) : Coded {
     LETTERING("lettering"),
     /** A heading stencil: draws heading areas on notebook pages (NOTE-07). Takes no ink. */
     HEADING("heading"),
+    /** A pad of loose paper pieces (Section 9.2, SCRAP-01). Takes no ink itself: its pieces do. */
+    SCRAP("scrap"),
+    /** Tweezers: the arrange tool (OBJECT-06). The stylus picks up, moves, sizes and turns what lies on the paper. Takes no ink. */
+    TWEEZERS("tweezers"),
 }
+
+/** The tools that lay a piece of paper or a sticker down instead of leaving ink (WU-26). */
+val SHEET_TOOLS = setOf(ToolType.STICKY_NOTE, ToolType.SCRAP, ToolType.STICKER)
+
+/**
+ * What a stationery item looks like and gives (TOOL-03): the ink of a pen ([BrushStyle]), or the
+ * pieces of a pad or sticker ([Sheet]). An immutable snapshot, stored once per distinct content.
+ */
+sealed interface ToolLook
 
 enum class Finish(override val code: String) : Coded {
     MATTE("matte"), GLOSSY("glossy"), METALLIC("metallic"), GLITTER("glitter"),
@@ -174,7 +187,7 @@ data class BrushStyle(
     val body: Body = Body.SOFT,
     /** Pens and highlighters: how their [grain] looks at the edges. */
     val texture: InkTexture = InkTexture.TOOTH,
-) {
+) : ToolLook {
     init {
         require(tool in INK_TOOLS) { "${tool.code} does not leave ink" }
         require(sizeMm > 0) { "size must be positive" }
@@ -234,6 +247,12 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
     POCKET("pocket", alwaysOpen = true),
     /** One elastic loop stitched to the face, holding a single tool upright (owner, 2026-12-20). */
     LOOP("loop", capacity = 1, alwaysOpen = true),
+    /** A little book of stickers, leafed through (BAG-16). It holds nothing else. */
+    STICKER_BOOK("stickerbook"),
+    ;
+
+    /** Whether [tool] fits in here: stickers go in books, and pads are too wide for pen holders. */
+    fun holds(tool: ToolType): Boolean = if (this == STICKER_BOOK) tool == ToolType.STICKER else tool !in SHEET_TOOLS
 }
 
 /**
@@ -341,6 +360,8 @@ data class ScriptureClip(
     override val trashedAt: Long? = null,
     override val taped: Boolean = false,
     val pasted: Id? = null,
+    /** Its shape, edge and frame (OBJECT-17: rectangle or rounded corners); plain is the scissor-cut scrap. */
+    val look: ObjectLook = ObjectLook(),
 ) : Placed {
     init {
         val kind = if (pasted != null) SurfaceKind.TEXT_CLIPPING else SurfaceKind.SCRIPTURE_CLIPPING
@@ -349,6 +370,11 @@ data class ScriptureClip(
     }
     override fun placedAt(xMm: Double, yMm: Double, rotDeg: Float, scale: Float) = copy(xMm = xMm, yMm = yMm, rotDeg = rotDeg, scale = scale)
     override fun withSurface(surface: Surface) = copy(surface = surface)
+
+    /** The same clipping looking like [look]: only its outline changes, never its words or ink (OBJECT-20). */
+    fun looking(look: ObjectLook) = copy(look = look, surface = surface.copy(outline = surface.size?.let { ObjectShape.outline(it, look) }))
+    /** The same clipping at another size (its text was set again), still in its shape and frame. */
+    fun sized(size: MmSize) = copy(surface = surface.copy(size = size)).looking(look)
 
     companion object {
         /** A pasted text clipping showing [text], lying on [surface]'s parent (PASTE-01). */

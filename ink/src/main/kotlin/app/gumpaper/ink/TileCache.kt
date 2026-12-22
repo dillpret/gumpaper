@@ -43,7 +43,7 @@ interface TileOverlay {
 class TileCache(
     budget: CacheBudget,
     private val source: TileSource,
-    private val meshes: Strokes.MeshCache,
+    val meshes: Strokes.MeshCache,
     private val overlay: TileOverlay? = null,
     /** A tile of [TileKey]'s surface is ready (or failed): only views showing that surface redraw. */
     private val onReady: (TileKey) -> Unit,

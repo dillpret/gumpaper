@@ -4,7 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import app.gumpaper.app.AppGraph
 import app.gumpaper.core.Id
+import app.gumpaper.app.pictures.CutArt
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.ObjectShape
+import app.gumpaper.ink.toPath
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.ink.text.BibleArt
 import app.gumpaper.ink.text.PaintMeasurer
@@ -96,19 +100,26 @@ class ClipArt(private val graph: AppGraph) {
     fun render(
         layout: FrozenLayout, look: BibleBinding, k0: Float, behindArgb: Int,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
-        renderer: app.gumpaper.ink.TileRenderer? = null,
+        renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN,
     ): Bitmap {
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
-        val pad = ClipFade.PAD_MM
-        val k = minOf(k0, sharpest(layout))
+        val pad = padOf(cut)
+        val k = minOf(k0, sharpest(layout, cut))
         val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        drawScrap(Canvas(bmp), layout, look, k, behindArgb, ink, renderer)
+        drawScrap(Canvas(bmp), layout, look, k, behindArgb, ink, renderer, cut)
         return bmp
     }
 
     /** The most pixels per millimetre one whole bitmap of [layout] can have; a long paste needs [renderBand] beyond it. */
-    fun sharpest(layout: FrozenLayout): Float = (4096 / (maxOf(layout.widthMm, layout.heightMm) + 2 * ClipFade.PAD_MM)).toFloat()
+    fun sharpest(layout: FrozenLayout, cut: ObjectLook = PLAIN): Float = (4096 / (maxOf(layout.widthMm, layout.heightMm) + 2 * padOf(cut))).toFloat()
+
+    /** Room round a clipping's text on every side: its shadow, and its frame when it has one (OBJECT-19). */
+    fun padOf(cut: ObjectLook): Double = ClipFade.PAD_MM + when (cut.frame) {
+        app.gumpaper.core.model.FrameStyle.NONE -> 0.0
+        app.gumpaper.core.model.FrameStyle.POLAROID -> cut.frameMm * ObjectLook.POLAROID_FOOT
+        else -> cut.frameMm
+    }
 
     /**
      * The scrap between [topMm] and [bottomMm] (from its padded top) at the full [k], for the part
@@ -116,12 +127,12 @@ class ClipArt(private val graph: AppGraph) {
      */
     fun renderBand(
         layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, topMm: Double, bottomMm: Double,
-        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer,
+        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer, cut: ObjectLook = PLAIN,
     ): Bitmap {
-        val w = ((layout.widthMm + 2 * ClipFade.PAD_MM) * k).toInt().coerceIn(1, 4096); val h = ((bottomMm - topMm) * k).toInt().coerceIn(1, 4096)
+        val w = ((layout.widthMm + 2 * padOf(cut)) * k).toInt().coerceIn(1, 4096); val h = ((bottomMm - topMm) * k).toInt().coerceIn(1, 4096)
         return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
             val c = Canvas(b); c.translate(0f, -(topMm * k).toFloat())
-            drawScrap(c, layout, look, k, behindArgb, ink, renderer)
+            drawScrap(c, layout, look, k, behindArgb, ink, renderer, cut)
         }
     }
 
@@ -134,40 +145,56 @@ class ClipArt(private val graph: AppGraph) {
 
     /**
      * The clipping's scrap on [c] in canvas pixels at [k] per millimetre, its padded top-left
-     * ([ClipFade.PAD_MM] of shadow room) at the origin: the screen's bitmaps and export
-     * (EXPORT-01) draw it the same way.
+     * ([padOf] of shadow and frame room) at the origin: the screen's bitmaps and export
+     * (EXPORT-01) draw it the same way. [cut] is its shape, edge and frame (OBJECT-17).
      */
     fun drawScrap(
         c: Canvas, layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
-        renderer: app.gumpaper.ink.TileRenderer? = null,
+        renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN,
     ) {
         val clip = android.graphics.Rect()
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
-        val pad = ClipFade.PAD_MM
-        ClipFade.drawShadow(c, f, k, behindArgb)
+        val pad = padOf(cut)
+        val size = app.gumpaper.core.MmSize(layout.widthMm, layout.heightMm)
+        val plain = cut == PLAIN
+        val framed = cut.frame != app.gumpaper.core.model.FrameStyle.NONE && cut.frameMm > 0
+        // A plain scrap keeps its uneven scissor cut; a chosen shape, edge or frame is drawn as chosen, in millimetres.
+        val outline = if (plain) null else (ObjectShape.outline(size, cut) ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)).toPath()
+        val dark = app.gumpaper.text.layout.BibleBinding.dark(look.paperArgb)
+        if (outline == null) ClipFade.drawShadow(c, f, k, behindArgb)
         c.save()
-        c.clipPath(ClipFade.scrapPath(f, k))
+        if (outline == null) c.clipPath(ClipFade.scrapPath(f, k))
         c.translate((pad * k).toFloat(), (pad * k).toFloat())
         c.scale(k, k)
+        if (outline != null) {
+            CutArt.drawShadow(c, outline, k.toDouble(), app.gumpaper.text.layout.BibleBinding.dark(behindArgb), 1f, 1f, 0f)
+            c.save(); c.clipPath(outline)
+        }
         val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
         val art = BibleArt(PrintedText(layout, graph.fonts, colours), look.paperArgb, look.paperTexture)
         var region = MmRect(-pad, -pad, f.width + pad, f.height + pad)
         // A scrap metres long is drawn only where [c] shows it.
         if (f.height > TALL_MM && c.getClipBounds(clip)) region = MmRect(region.minX, maxOf(region.minY, clip.top - 2.0), region.maxX, maxOf(clip.top - 1.0, minOf(region.maxY, clip.bottom + 2.0)))
-        art.drawPaper(c, region, k.toDouble())
-        // A scrap lifted off paper like its own catches a little more light, so it reads as a
-        // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
-        c.drawColor(if (app.gumpaper.text.layout.BibleBinding.dark(look.paperArgb)) 0x14FFFFFF else 0x0AFFFFFF)
-        if (ink.isEmpty() || renderer == null) art.drawPrinted(c, region, k.toDouble())
-        else {
-            val (tints, inks) = ink.partition { it.second.isTint }
-            if (tints.isNotEmpty()) renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints))
-            art.drawPrinted(c, region, k.toDouble())
-            if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
+        val window = if (framed) ObjectShape.window(size, cut).toPath() else null
+        fun inWindow(draw: () -> Unit) { if (window == null) draw() else { c.save(); c.clipPath(window); draw(); c.restore() } }
+        if (window != null) c.drawColor(cut.frameArgb or 0xFF000000.toInt())
+        inWindow {
+            art.drawPaper(c, region, k.toDouble())
+            // A scrap lifted off paper like its own catches a little more light, so it reads as a
+            // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
+            c.drawColor(if (dark) 0x14FFFFFF else 0x0AFFFFFF)
         }
+        val (tints, inks) = if (renderer == null) emptyList<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
+        if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints))
+        inWindow { art.drawPrinted(c, region, k.toDouble()) }
+        if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
+        if (cut.edge == app.gumpaper.core.model.CutEdge.TORN) CutArt.drawTear(c, outline!!, ObjectShape.tornFace(size, cut).toPath())
+        // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
+        if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
+        if (outline != null) { c.restore(); CutArt.drawCut(c, outline, k.toDouble()) }
         c.restore()
-        ClipFade.drawEdge(c, f, k, look.paperArgb)
+        if (outline == null) ClipFade.drawEdge(c, f, k, look.paperArgb)
     }
 
     /**
@@ -181,13 +208,13 @@ class ClipArt(private val graph: AppGraph) {
         renderer: app.gumpaper.ink.TileRenderer? = null,
     ) {
         val l = layout(clip) ?: return
-        val pad = (ClipFade.PAD_MM * k).toFloat()
+        val pad = (padOf(clip.look) * k).toFloat()
         c.save()
         c.translate(x, y)
         if (clip.rotDeg != 0f) c.rotate(clip.rotDeg)
         if (clip.scale != 1f) c.scale(clip.scale, clip.scale)
         c.save(); c.translate(-pad, -pad)
-        drawScrap(c, l, binding(clip), k, behindArgb, ink, renderer)
+        drawScrap(c, l, binding(clip), k, behindArgb, ink, renderer, clip.look)
         c.restore()
         if (clip.taped) ClipPainter.drawTape(c, (l.widthMm * k).toFloat(), k)
         c.restore()
@@ -197,6 +224,7 @@ class ClipArt(private val graph: AppGraph) {
     fun forget(book: Id) { looks.remove(book) }
 
     private companion object {
+        val PLAIN = ObjectLook()
         /** Taller than this, only the part of a clipping on the canvas is drawn. */
         const val TALL_MM = 300.0
     }

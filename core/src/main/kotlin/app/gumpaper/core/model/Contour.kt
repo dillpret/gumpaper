@@ -64,6 +64,13 @@ object Contour {
         return rings.map { r -> DoubleArray(r.size) { i -> r[i] - m + 0.5 } }
     }
 
+    /**
+     * [rings] without holes, and without the pieces inside those holes: a drawn face is one
+     * sticker with paper behind it, not a ring with two loose eyes.
+     */
+    fun outside(rings: List<DoubleArray>): List<DoubleArray> =
+        rings.filter { r -> rings.none { it !== r && Outline(listOf(it)).contains(r[0], r[1]) } }
+
     /** Rings at [reach] cells outside the filled cells. */
     private fun around(inside: BooleanArray, w: Int, h: Int, reach: Float): List<DoubleArray> {
         val d = distance(inside, w, h)

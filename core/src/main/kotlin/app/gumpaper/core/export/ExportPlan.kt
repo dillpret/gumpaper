@@ -17,6 +17,23 @@ object ExportPlan {
         PNG("png", "image/png"),
     }
 
+    /**
+     * How sharp photos are in an export (EXPORT-03). Ink, text and lines stay vector in a PDF
+     * either way. PRINT keeps what is stored, up to 600 dots an inch at the size it lies on the
+     * page (finer than any printer shows); SHARE makes photos about 150 dots an inch, and PNGs
+     * half the size, so the file is small to send.
+     */
+    enum class Quality(val dpi: Double) { PRINT(600.0), SHARE(150.0) }
+
+    /**
+     * The most pixels one photo may take in a PDF holding [photos] of them: Android keeps every
+     * picture of a PDF in memory until the file is written, so a notebook with hundreds of photos
+     * shares [PHOTO_PIXELS] between them, never less than sharing quality needs.
+     */
+    fun photoPixels(photos: Int): Long = (PHOTO_PIXELS / photos.coerceAtLeast(1)).coerceIn(MIN_PHOTO_PIXELS, app.gumpaper.core.model.PictureSizes.MAX_PIXELS)
+    private const val PHOTO_PIXELS = 75_000_000L
+    private const val MIN_PHOTO_PIXELS = 100_000L
+
     /** Points per millimetre in a PDF (1 pt = 1/72 inch). */
     const val PT_PER_MM = 72.0 / 25.4
 

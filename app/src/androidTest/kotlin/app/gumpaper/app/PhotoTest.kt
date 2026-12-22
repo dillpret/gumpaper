@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: IMPORT-01, IMPORT-02, IMPORT-03, OBJECT-05, OBJECT-09, OBJECT-16, SAFE-08, NAV-11
+// Spec: IMPORT-01, IMPORT-02, IMPORT-03, OBJECT-05, OBJECT-09, OBJECT-16, SAFE-08, NAV-11, OBJECT-06, OBJECT-22, SCRAP-01, SCRAP-02, TOOL-02, BAG-16
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -24,7 +24,10 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.FrameStyle
+import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
 import org.junit.Assert.assertEquals
@@ -118,7 +121,7 @@ class PhotoTest {
     }
 
     private fun clickDesc(s: ActivityScenario<MainActivity>, root: (MainActivity) -> View?, desc: String) = on(s) { a ->
-        val v = find(root(a)) { it.contentDescription?.toString() == desc } ?: throw AssertionError("no '$desc'")
+        val v = find(root(a)) { (it.contentDescription ?: (it as? android.widget.TextView)?.text)?.toString() == desc } ?: throw AssertionError("no '$desc'")
         v.performClick()
     }
 
@@ -132,6 +135,12 @@ class PhotoTest {
         p.color = 0xFF3F6650.toInt(); c.drawOval(w * 0.25f, h * 0.6f, w * 1.4f, h * 1.8f, p)
         p.color = 0xFFD8C49A.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.03f
         c.drawArc(w * 0.2f, h * 0.62f, w * 0.7f, h * 1.3f, 200f, 90f, false, p)
+        // Grass and leaves: fine detail like a real photo's, so file sizes mean something.
+        val rnd = java.util.Random(4); p.strokeWidth = h * 0.0015f
+        repeat(9000) {
+            val x = rnd.nextFloat() * w; val y = h * (0.62f + rnd.nextFloat() * 0.38f)
+            p.color = android.graphics.Color.rgb(50 + rnd.nextInt(70), 90 + rnd.nextInt(80), 60 + rnd.nextInt(60)); c.drawLine(x, y, x + h * 0.006f * (rnd.nextFloat() - 0.5f), y - h * 0.018f, p)
+        }
         return b
     }
 
@@ -155,6 +164,8 @@ class PhotoTest {
         }
         val notPicture = File(inst.targetContext.cacheDir, "not-a-picture.png").apply { writeText("hello") }
 
+        // Tidied up even when a step fails, or the tests after this one open in its notebook.
+        try {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
             on(s) { a -> a.study!!.openNotebook(book) }
@@ -231,6 +242,25 @@ class PhotoTest {
             waitFor("back again") { objects().size == 1 }
             assertTrue("with its ink", ink() > 0)
 
+            // OBJECT-19, OBJECT-20: a frame and a crop from the menu's card, one undo step for all of it.
+            val c2 = screen(objects().single())
+            press(s, c2[0], c2[1], 750)
+            waitFor("menu again") { on(s) { a -> a.study!!.clipMenuView != null } }
+            clickDesc(s, { it.study!!.clipMenuView }, "Shape and frame")
+            waitFor("shape and frame card") { on(s) { a -> a.study!!.lookCard != null } }
+            clickDesc(s, { it.study!!.lookCard }, "Polaroid")
+            shot("65b-photo-shape-card")
+            clickDesc(s, { it.study!!.lookCard }, "Crop")
+            on(s) { a -> a.study!!.lookCard!!.change { it.copy(crop = MmRect(10.0, 5.0, 80.0, 60.0)) } }
+            shot("65c-photo-crop")
+            assertEquals("nothing changes on the page yet", null, objects().single().look.crop)
+            clickDesc(s, { it.study!!.lookCard }, "Done")
+            waitFor("framed") { objects().single().look.let { it.frame == FrameStyle.POLAROID && it.crop != null } }
+            assertTrue("its ink stays", ink() > 0)
+            settled(); shot("65d-photo-polaroid")
+            on(s) { a -> a.study!!.undo() }
+            waitFor("one undo takes both off") { objects().single().look.let { it.frame == FrameStyle.NONE && it.crop == null } }
+
             // OBJECT-16 to OBJECT-20: shapes, edges and frames on the page, and a cut-out picture.
             on(s) { a -> a.study!!.takePicture(Uri.fromFile(leaf)) }
             waitFor("leaf held") { pending() != null }
@@ -249,7 +279,7 @@ class PhotoTest {
                 )
                 looks.forEachIndexed { i, (shape, edge, frame) ->
                     val o = laid.withSurface(laid.surface.copy(id = Id.new(now + i), orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now + i))).placedAt(rotDeg = 0f, scale = 0.42f) as PlacedObject
-                    val l = o.looking(o.look.copy(shape = shape, edge = edge, frame = frame))
+                    val l = o.looking(o.look.copy(shape = shape, edge = edge, frame = frame, frameMm = if (frame == FrameStyle.NONE) 0.0 else 4.0))
                     ops += Op.AddObject(l.placedAt(xMm = 12.0 + (i % 2) * 58, yMm = 14.0 + (i / 2) * 42) as PlacedObject)
                 }
                 n.doc.perform(Edit(Id.new(now), book.id, ops))
@@ -257,8 +287,25 @@ class PhotoTest {
             waitFor("all laid") { objects().size == 7 }
             settled(); shot("66-photo-looks")
 
+            // EXPORT-03, WU-26 6: the PDF shows them as the page does, and the small one is much smaller.
+            val quality = app.gumpaper.core.export.ExportPlan.Quality.entries
+            val pdfs = on(s) { a -> app.gumpaper.app.notebook.NotebookSheets.pages(a.study!!.notebook!!, 1..1) }.let { sheets ->
+                val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots")
+                quality.map { q ->
+                    val pdf = app.gumpaper.app.export.Exporter.write(inst.targetContext, graph.meshes, sheets, app.gumpaper.core.export.ExportPlan.Format.PDF, listOf("photos", q.name), "page 1", quality = q, photos = 7).single()
+                    val r = ExportChecks.comparePdf(pdf, sheets, graph.meshes, dir, "67-photos-${q.name.lowercase()}")
+                    assertTrue("the ${q.name} PDF looks like the page: ${r.meanDiff}", r.meanDiff.single() < 8.0)
+                    pdf
+                }
+            }
+            assertTrue("sharing is smaller: ${pdfs.map { it.length() }}", pdfs[quality.indexOf(app.gumpaper.core.export.ExportPlan.Quality.SHARE)].length() * 2 < pdfs[0].length())
+            on(s) { a -> a.study!!.openNotebookExport() }
+            shot("68-share-card-photos")
+            on(s) { a -> assertNotNull(find(a.study!!) { (it as? android.widget.TextView)?.text?.toString() == "For sending" && it.isShown }); a.study!!.closeExport() }
+
             waitFor("looks saved") { graph.reader.objectsInBook(book.id).count { it.trashedAt == null } == 7 }
         }
+        } finally {
         Thread.sleep(1800)
         graph.onSaveThread { s ->
             graph.saves.flush()
@@ -268,6 +315,212 @@ class PhotoTest {
         }
         listOf(file, leaf, notPicture).forEach { it.delete() }
         assertNotNull(BibleSetup.firstBible(graph))
+        }
+    }
+
+    /** A stylus line across [v] through [pts], in its own pixels. */
+    private fun drawOn(s: ActivityScenario<MainActivity>, v: (MainActivity) -> View, pts: List<FloatArray>) {
+        t0 = SystemClock.uptimeMillis()
+        on(s) { a -> val view = v(a)
+            pts.forEachIndexed { i, p -> view.dispatchTouchEvent(ev(when (i) { 0 -> MotionEvent.ACTION_DOWN; pts.lastIndex -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }, p[0], p[1], t0 + i * 8L, stylus = true)) } }
+    }
+
+    @Test fun notesPapersAndStickersFromTheBag() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        val bible = BibleSetup.firstBible(graph)!!
+        val book = graph.onSaveThread { store ->
+            val d = NotebookShelf.newDraft(store, bible.bag, NotebookBinding(), System.currentTimeMillis(), Id::new)
+            NotebookShelf.bind(store, d.id, System.currentTimeMillis(), Id::new); d
+        }
+        val made = ArrayList<Id>()
+        // Tidied up even when a step fails, or the tests after this one open in its notebook.
+        try {
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null } }
+            on(s) { a -> a.study!!.openNotebook(book) }
+            waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
+            fun objects(): List<PlacedObject> = on(s) { a -> objects0(a.study!!.notebook!!) }
+            fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { a -> o = a.study!!.notebook!!.view.pending }; return o }
+            fun screen(o: PlacedObject): FloatArray = on(s) { a -> val v = a.study!!.notebook!!.view; val (x, y) = v.pageScreen(v.indexOf(o.parent), o.centre.x, o.centre.y); floatArrayOf(x, y) }
+            fun settled() = waitFor("page drawn") { on(s) { a -> a.study!!.notebook!!.view.tiles.busy == 0 } }
+            fun take(id: Id) = on(s) { a -> a.study!!.let { it.pickFromBag(it.workshopContents().item(id)!!) } }
+            fun first(tool: ToolType) = on(s) { a -> a.study!!.workshopContents().items.first { it.stationery.tool == tool && it.stationery.trashedAt == null }.stationery.id }
+
+            // A sticky note off the pad: held, laid, and written on at once with the pen in hand.
+            take(first(ToolType.STICKY_NOTE))
+            waitFor("note held") { held() != null }
+            shot("70-note-held")
+            clickDesc(s, { it.study }, "Place it")
+            waitFor("note laid") { objects().size == 1 }
+            val note = objects().single()
+            assertEquals(SurfaceKind.STICKY_NOTE, note.surface.kind); assertEquals(76.0, note.surface.size!!.width, 0.01)
+            settled()
+            val c = screen(note)
+            stroke(s, (0..40).map { i -> floatArrayOf(c[0] - 160f + i * 8f, c[1] + 18f * kotlin.math.sin(i / 3f)) })
+            waitFor("ink on the note") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(note.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size } > 0 }
+            settled(); shot("71-note-written")
+
+            // The bench for a paper pad (TOOL-02): vellum, torn, and its piece on the scratch sheet.
+            on(s) { a -> a.study!!.openWorkshop().let { w -> w.showDivider(w.workshop.contents.liveDividers.first { it.icon == "tape" }.id) } }
+            Thread.sleep(500); shot("72-workshop-paper")
+            on(s) { a -> a.study!!.workshop!!.openMakeCard() }
+            shot("73-make-new")
+            clickDesc(s, { it.study!!.workshop }, "New paper pad")
+            waitFor("pad bench") { on(s) { a -> a.study!!.workshop!!.padBench != null } }
+            made += on(s) { a -> a.study!!.workshopContents().items.filter { it.stationery.tool == ToolType.SCRAP }.maxBy { it.stationery.createdAt }.stationery.id }
+            clickDesc(s, { it.study!!.workshop!!.padBench }, "Vellum")
+            assertEquals(Material.VELLUM, on(s) { a -> a.study!!.workshop!!.padBench!!.made.look.material })
+            shot("74-paper-bench")
+            on(s) { a -> a.study!!.workshop!!.padBench!!.let { b -> b.commit(b.made.copy(look = b.made.look.copy(edge = CutEdge.TORN, seeThrough = 0.85f), size = app.gumpaper.core.MmSize(80.0, 50.0))) } }
+            clickDesc(s, { it.study!!.workshop!!.padBench }, "Undo")
+            assertEquals("one undo takes the last change back", CutEdge.STRAIGHT, on(s) { a -> a.study!!.workshop!!.padBench!!.made.look.edge })
+            on(s) { a -> a.study!!.workshop!!.padBench!!.let { b -> b.scrollControls(0.7f) } }
+            shot("75-paper-bench-more")
+            on(s) { a -> a.study!!.workshop!!.closeBench() }
+
+            // A sticker drawn with the bag's own pens, cut out round the drawing.
+            on(s) { a -> a.study!!.workshop!!.drawSticker() }
+            Thread.sleep(400)
+            val (w, h) = on(s) { a -> a.study!!.workshop!!.stickerDesk!!.scratch.let { it.width to it.height } }
+            drawOn(s, { it.study!!.workshop!!.stickerDesk!!.scratch }, (0..60).map { i -> val t = i / 60.0 * 2 * Math.PI; floatArrayOf((w / 2 + h * 0.25 * Math.cos(t)).toFloat(), (h / 2 + h * 0.2 * Math.sin(t)).toFloat()) })
+            drawOn(s, { it.study!!.workshop!!.stickerDesk!!.scratch }, (0..20).map { i -> floatArrayOf(w / 2f - 60 + i * 6, h / 2f + 40f * kotlin.math.sin(i / 20f * 3.14f)) })
+            shot("76-sticker-desk")
+            clickDesc(s, { it.study!!.workshop!!.stickerDesk }, "Make the sticker")
+            waitFor("sticker made") { on(s) { a -> a.study!!.workshop!!.padBench != null } }
+            shot("77-sticker-bench")
+            val drawn = on(s) { a -> a.study!!.workshopContents().items.filter { it.stationery.tool == ToolType.STICKER }.maxBy { it.stationery.createdAt } }
+            made += drawn.stationery.id
+            assertNotNull("it went into the sticker book", drawn.place.container)
+            val sheet = on(s) { a -> a.study!!.workshop!!.padBench!!.made }
+            assertEquals("one piece, with paper behind it", 1, sheet.look.cut!!.rings.size)
+            assertTrue("cut round the drawing", sheet.look.shape == CutShape.FREE && sheet.look.picture != null && sheet.look.borderMm > 0)
+            on(s) { a -> a.study!!.workshop!!.closeBench() }
+            Thread.sleep(600); shot("78-sticker-book")
+            on(s) { a -> a.study!!.backToBag() }
+            Thread.sleep(400); shot("79-bag-paper")
+
+            // Vellum over the note and its ink: both show through, softened (OBJECT-22).
+            take(made[0]); waitFor("vellum held") { held()?.surface?.kind == SurfaceKind.SCRAP }
+            clickDesc(s, { it.study }, "Place it"); waitFor("vellum laid") { objects().size == 2 }
+            take(drawn.stationery.id); waitFor("sticker held") { held()?.surface?.kind == SurfaceKind.STICKER }
+            val p = screen(held()!!); press(s, p[0], p[1], 30, dx = 260f, dy = 120f)
+            clickDesc(s, { it.study }, "Place it"); waitFor("sticker laid") { objects().size == 3 }
+            settled(); shot("80-paper-on-paper")
+            waitFor("saved") { graph.reader.objectsInBook(book.id).size == 3 }
+        }
+        } finally {
+        Thread.sleep(1800)
+        inst.runOnMainSync { graph.workshop(bible.bag).let { w -> made.forEach { w.trash(it); w.dispose(it) } } }
+        graph.onSaveThread { s ->
+            graph.saves.flush()
+            s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'")
+            s.setMeta("study.notebook.${bible.id}", "")
+            s.disposeBook(book.id)
+        }
+        }
+    }
+
+    /** The same on the Bible: a photo on the page, a sticky note brought over into a note's margin (WU-26). */
+    @Test fun onTheBibleAndInItsMargin() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        val file = File(inst.targetContext.cacheDir, "landscape-bible-test.jpg")
+        landscape(1800, 1200).let { b -> FileOutputStream(file).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }; b.recycle() }
+        // Tidied up even when a step fails, or the tests after this one open in its notebook.
+        try {
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
+            val study = on(s) { a -> a.study!! }
+            val page = study.page; val margin = study.margin
+            on(s) { _ -> study.jumpTo(0, 1); study.selectPen(); study.openMargin() }
+            waitFor("page drawn") { on(s) { _ -> page.tiles.busy == 0 && page.pxPerMm > 0f } }
+            var steps = 0
+            fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { _ -> o = page.layer.pending ?: margin.layer.pending }; return o }
+            fun lying(): List<PlacedObject> = on(s) { _ -> (page.layer.lying.values + margin.layer.lying.values).flatten().filterIsInstance<PlacedObject>() }
+            fun onPage(o: PlacedObject): FloatArray = on(s) { _ -> floatArrayOf(page.left + ((o.centre.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((o.centre.y - page.oy) * page.pxPerMm).toFloat()) }
+            fun settled() { waitFor("drawn") { on(s) { _ -> page.tiles.busy == 0 } }; Thread.sleep(300) }
+            val before = lying().size
+
+            // A photo: held over the page, pinched while still in the hand, laid down.
+            on(s) { _ -> study.takePicture(Uri.fromFile(file)) }
+            waitFor("photo held") { held() != null }
+            val h = held()!!; val hp = onPage(h)
+            shot("81-bible-photo-held")
+            pinch(s, hp[0], hp[1], 0.8f, 6f)
+            assertTrue("pinched while held", held()!!.scale < h.scale * 0.95f)
+            clickDesc(s, { it.study }, "Place it"); steps++
+            waitFor("photo on the page") { lying().size == before + 1 }
+            val photo = lying().maxBy { it.surface.createdAt }
+            assertEquals(on(s) { _ -> page.surface }, photo.parent)
+            settled(); shot("82-bible-photo")
+
+            // Held and dragged; its menu; and written on, the ink its own.
+            val p0 = onPage(photo)
+            press(s, p0[0], p0[1], 750, dy = 150f); steps++
+            waitFor("moved") { lying().single { it.id == photo.id }.yMm > photo.yMm + 3 }
+            val p1 = onPage(lying().single { it.id == photo.id })
+            press(s, p1[0], p1[1], 750)
+            waitFor("menu") { on(s) { _ -> study.clipMenuView != null } }
+            shot("83-bible-photo-menu")
+            on(s) { _ -> assertNotNull(find(study.clipMenuView) { it.contentDescription?.toString() == "Shape and frame" }) }
+            press(s, page.left + 30f, page.height - 60f, 50) // a tap elsewhere closes it
+            Thread.sleep(400)
+            stroke(s, (0..30).map { i -> floatArrayOf(p1[0] - 90f + i * 6f, p1[1] + 14f * kotlin.math.sin(i / 3f)) }); steps++
+            waitFor("ink on the photo") { on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
+            settled(); shot("84-bible-photo-written")
+
+            // The tweezers: the pen moves it at once, its corner handle turns and sizes it, and no ink is left (OBJECT-06).
+            val inkBefore = on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
+            on(s) { _ -> study.pickFromBag(study.workshopContents().items.first { it.stationery.tool == ToolType.TWEEZERS && it.stationery.trashedAt == null }) }
+            val a0 = lying().single { it.id == photo.id }; val q0 = onPage(a0)
+            stroke(s, (0..20).map { i -> floatArrayOf(q0[0], q0[1] - i * 6f) }); steps++
+            waitFor("moved by the tweezers") { lying().single { it.id == photo.id }.yMm < a0.yMm - 3 }
+            val a1 = lying().single { it.id == photo.id }
+            fun handle(): FloatArray = on(s) { _ -> val t = app.gumpaper.app.surface.ClipGestures.turnOn(page.layer.item(photo.id)!!); floatArrayOf(page.left + ((t.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((t.y - page.oy) * page.pxPerMm).toFloat()) }
+            shot("84a-tweezers")
+            val t0 = handle()
+            stroke(s, (0..20).map { i -> floatArrayOf(t0[0] - i * 2f, t0[1] + i * 5f) }); steps++
+            waitFor("turned by its handle") { lying().single { it.id == photo.id }.rotDeg > a1.rotDeg + 5 }
+            assertEquals("no ink", inkBefore, on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size })
+            shot("84b-tweezers-turned")
+            assertEquals(app.gumpaper.core.nav.BackPriority.Action.RESTORE_DRAWING_TOOL, on(s) { _ -> study.back() })
+            on(s) { _ -> assertTrue(study.tweezers == null) }
+
+            // A note for the margin, then a sticky note tapped over into it, still in the hand, and laid.
+            on(s) { _ -> study.pressNewNote() }
+            val y = page.height * 0.3f
+            stroke(s, (0..30).map { i -> floatArrayOf(page.left + page.width * 0.4f + i * 5f, y) }); steps++
+            waitFor("a section") { on(s) { _ -> margin.sections.any { it.note.id == study.notes.focused } } }
+            Thread.sleep(900)
+            on(s) { _ -> study.pickFromBag(study.workshopContents().items.first { it.stationery.tool == ToolType.STICKY_NOTE && it.stationery.trashedAt == null }) }
+            waitFor("note held") { held() != null }
+            shot("85-note-over-bible")
+            val spot = on(s) { _ -> val sec = margin.sections.first { it.note.id == study.notes.focused }; floatArrayOf(margin.left + margin.width * 0.5f, margin.top + margin.screenY(sec.originY + 4.0)) }
+            press(s, spot[0], spot[1], 50)
+            waitFor("over in the margin") { on(s) { _ -> margin.layer.pending != null && page.layer.pending == null } }
+            shot("86-note-over-margin")
+            clickDesc(s, { it.study }, "Place it"); steps++
+            waitFor("in the section") { on(s) { _ -> margin.layer.lying.values.flatten().size == 1 } }
+            val note = on(s) { _ -> margin.layer.lying.values.flatten().single() }
+            waitFor("the section makes room") { on(s) { _ -> margin.sections.single { it.note.section == note.parent }.let { it.placed.bottom - it.originY } >= note.corners.maxOf { it.y } } }
+            settled()
+            val c = on(s) { _ -> val sec = margin.sectionOf(note)!!; floatArrayOf(margin.left + margin.screenX(sec.originX + note.centre.x), margin.top + margin.screenY(sec.originY + note.centre.y)) }
+            stroke(s, (0..30).map { i -> floatArrayOf(c[0] - 60f + i * 4f, c[1] + 10f * kotlin.math.sin(i / 3f)) }); steps++
+            waitFor("ink on the note") { on(s) { _ -> study.doc.inkIn(note.id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
+            settled(); shot("87-margin-note-written")
+            waitFor("saved") { graph.reader.objectById(note.id) != null }
+
+            // Everything comes off again, one step at a time.
+            repeat(steps) { on(s) { _ -> study.undo() }; Thread.sleep(200) }
+            waitFor("all undone") { lying().size == before }
+        }
+        } finally {
+        Thread.sleep(1500)
+        graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%'") }
+        }
     }
 
     private fun objects0(n: app.gumpaper.app.notebook.NotebookMode) = n.view.lying.values.flatten().filterIsInstance<PlacedObject>()

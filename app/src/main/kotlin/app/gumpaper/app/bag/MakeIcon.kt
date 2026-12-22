@@ -16,6 +16,11 @@ import app.gumpaper.core.model.ToolType
 class MakeIcon(private val what: What, private val widthPx: Int, private val heightPx: Int) : Drawable() {
     sealed interface What
     class Tool(val tool: ToolType) : What
+    object StickerBook : What
+    /** A pad or a sticker made that way. */
+    class Piece(val tool: ToolType, val sheet: app.gumpaper.core.model.Sheet) : What
+    object DrawSticker : What
+    object PictureSticker : What
     object Pouch : What
     object PenRoll : What
     object Pocket : What
@@ -40,6 +45,35 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 canvas.save()
                 canvas.translate(w * 0.06f, h / 2); canvas.scale(k, k); canvas.rotate(-90f)
                 ToolArt.draw(canvas, t.tool, SAMPLE[t.tool])
+                canvas.restore()
+            }
+            is Piece -> {
+                val s = ToolArt.size(t.tool); val k = minOf(w * 0.8f / s.widthMm, h * 0.96f / s.lengthMm)
+                canvas.save(); canvas.translate(w * 0.44f, (h - s.lengthMm * k) / 2); canvas.scale(k, k)
+                ToolArt.draw(canvas, t.tool, t.sheet); canvas.restore()
+            }
+            StickerBook -> {
+                p.color = 0xFFF4EEDF.toInt(); r.set(w * 0.3f, h * 0.08f, w * 0.7f, h * 0.96f); canvas.drawRect(r, p)
+                p.color = 0xFFB4637A.toInt(); r.set(w * 0.26f, h * 0.04f, w * 0.66f, h * 0.94f); canvas.drawRoundRect(r, 3f, 3f, p)
+                p.color = 0xFFFBF7EC.toInt(); r.set(w * 0.36f, h * 0.22f, w * 0.58f, h * 0.72f); canvas.drawRoundRect(r, 3f, 3f, p)
+                p.color = 0xFFE0607E.toInt(); canvas.drawCircle(w * 0.47f, h * 0.47f, h * 0.14f, p)
+            }
+            DrawSticker -> {
+                // A blank with a pen line begun on it.
+                p.color = 0xFFFDFCF8.toInt(); r.set(w * 0.24f, h * 0.06f, w * 0.64f, h * 0.94f); canvas.drawRoundRect(r, h * 0.14f, h * 0.14f, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.02f; p.color = 0x33000000; canvas.drawRoundRect(r, h * 0.14f, h * 0.14f, p)
+                p.strokeWidth = h * 0.08f; p.strokeCap = Paint.Cap.ROUND; p.color = 0xFF2F6B6B.toInt()
+                canvas.drawPath(android.graphics.Path().apply { moveTo(w * 0.32f, h * 0.62f); cubicTo(w * 0.36f, h * 0.2f, w * 0.46f, h * 0.24f, w * 0.44f, h * 0.5f); cubicTo(w * 0.42f, h * 0.8f, w * 0.52f, h * 0.76f, w * 0.56f, h * 0.42f) }, p)
+                p.style = Paint.Style.FILL
+            }
+            PictureSticker -> {
+                // A little landscape with a white cut round it.
+                p.color = 0xFFFDFCF8.toInt(); r.set(w * 0.2f, h * 0.08f, w * 0.7f, h * 0.92f); canvas.drawOval(r, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.02f; p.color = 0x33000000; canvas.drawOval(r, p); p.style = Paint.Style.FILL
+                canvas.save(); canvas.clipPath(android.graphics.Path().apply { addOval(w * 0.24f, h * 0.15f, w * 0.66f, h * 0.85f, android.graphics.Path.Direction.CW) })
+                p.color = 0xFF9CC3D9.toInt(); canvas.drawRect(0f, 0f, w, h, p)
+                p.color = 0xFFF7D774.toInt(); canvas.drawCircle(w * 0.54f, h * 0.36f, h * 0.09f, p)
+                p.color = 0xFF6F8F6A.toInt(); canvas.drawCircle(w * 0.36f, h * 1.02f, h * 0.44f, p); p.color = 0xFF4E7059.toInt(); canvas.drawCircle(w * 0.6f, h * 1.08f, h * 0.44f, p)
                 canvas.restore()
             }
             Pouch -> {

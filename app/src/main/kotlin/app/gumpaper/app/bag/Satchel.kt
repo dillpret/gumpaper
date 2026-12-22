@@ -10,7 +10,7 @@ import android.view.View
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
-import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ToolLook
 import kotlin.math.min
 
 /**
@@ -24,7 +24,7 @@ import kotlin.math.min
 class SatchelView(
     context: Context,
     private val contents: () -> BagContents,
-    private val styleOf: (Id) -> BrushStyle?,
+    private val styleOf: (Id) -> ToolLook?,
     private val onPick: (BagContents.Item) -> Unit,
     private val onOpen: () -> Unit,
 ) : View(context) {
@@ -125,7 +125,7 @@ class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val 
 class OpenBagView(
     context: Context,
     private val contents: () -> BagContents,
-    private val styleOf: (Id) -> BrushStyle?,
+    private val styleOf: (Id) -> ToolLook?,
     var divider: Id?,
     /** The pouch or pen roll left open in place (BAG-05); it stays open between visits. */
     var openContainer: Id?,
@@ -295,6 +295,7 @@ class OpenBagView(
         when (val t = face.tabAt(c, mx, my, addTab = false)) {
             is app.gumpaper.core.model.Divider -> { divider = t.id; onDivider(t.id); setOpen(null); return true }
         }
+        if (face.leafAt(c, divider, openContainer, mx, my)) { invalidate(); return true }
         face.itemInOpen(c, divider, openContainer, mx, my)?.let { onPick(it); return true }
         face.containerAt(c, divider, openContainer, mx, my)?.let { h ->
             // Tapping an open container's body closes it; a closed one opens in place. Pockets and loops stay as they are.

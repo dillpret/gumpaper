@@ -16,6 +16,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
+import app.gumpaper.app.HelpDot
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
@@ -321,10 +322,7 @@ class BindingWorkshop(
         row.addView(TextView(context).apply { typeface = Ui.font(context); textSize = 15.5f; setTextColor(Ui.INK); text = name },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
         val helpText = explain(help).apply { visibility = View.GONE }
-        row.addView(HelpDot().apply {
-            contentDescription = "What is $name?"
-            setOnClickListener { helpText.visibility = if (helpText.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-        }, LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), Ui.dp(context, 48f).toInt()))
+        row.addView(HelpDot(context, name) { helpText.visibility = if (helpText.visibility == View.VISIBLE) View.GONE else View.VISIBLE }, LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), Ui.dp(context, 48f).toInt()))
         if (value != null) row.addView(value, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         if (end != null) {
             row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
@@ -333,19 +331,6 @@ class BindingWorkshop(
         options.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
         options.addView(helpText)
         return row
-    }
-
-    /** A faint pencilled "?" in a soft ring. */
-    inner class HelpDot : View(context) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Ui.font(context) }
-        init { isClickable = true; tooltipText = "What this does" }
-        override fun onDraw(canvas: Canvas) {
-            val r = Ui.dp(context, 10f); val cx = width / 2f; val cy = height / 2f
-            p.style = Paint.Style.STROKE; p.strokeWidth = Ui.dp(context, 1.2f); p.color = Ui.INK; p.alpha = 90
-            canvas.drawCircle(cx, cy, r, p)
-            p.style = Paint.Style.FILL; p.textSize = Ui.dp(context, 13f)
-            canvas.drawText("?", cx, cy - (p.descent() + p.ascent()) / 2, p)
-        }
     }
 
     /** A drawn option sample (BindSample). */

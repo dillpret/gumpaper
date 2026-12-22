@@ -1,0 +1,63 @@
+package app.gumpaper.app.bag
+
+import android.content.Context
+import android.content.res.Configuration
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import app.gumpaper.app.IconDrawable.Icon
+import app.gumpaper.app.Ui
+
+/**
+ * How every bench over the workshop is laid out (TOOL-02): what is being made and its controls on
+ * about 40% of the screen, the sheet to try it on in the rest; in portrait the sheet is on top.
+ */
+object BenchLayout {
+    fun lay(
+        context: Context, title: String, note: String, preview: View?, controls: View, sheet: ScratchSheet,
+        /** Undoes the last change made with the controls; null when there is nothing to undo there. */
+        onUndo: (() -> Unit)?, doneLabel: String, extra: List<View> = emptyList(), onDone: () -> Unit,
+    ): View {
+        val gap = Ui.dp(context, 12f).toInt()
+        val fill = LinearLayout.LayoutParams.MATCH_PARENT; val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        fun space() = View(context).apply { layoutParams = LinearLayout.LayoutParams(gap, 1) }
+        val left = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(gap * 3 / 2, gap, gap * 3 / 2, gap)
+            // F9: a title names what is on the bench, and one line says how changes apply (TOOL-03).
+            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 24f; setTextColor(Ui.INK); text = title })
+            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.72f; text = note })
+            if (preview != null) addView(preview, LinearLayout.LayoutParams(fill, Ui.dp(context, 64f).toInt()).apply { topMargin = gap / 2; bottomMargin = gap / 2 })
+            addView(controls, LinearLayout.LayoutParams(fill, 0, 1f).apply { if (preview == null) topMargin = gap })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, gap, 0, 0)
+                if (onUndo != null) { addView(Ui.iconPill(context, Icon.UNDO, "Undo") { onUndo() }); addView(space()) }
+                addView(Ui.iconTextPill(context, Icon.DONE, doneLabel) { onDone() })
+                extra.forEach { addView(space()); addView(it) }
+            })
+        }
+        val sheetSide = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(sheet, LinearLayout.LayoutParams(fill, 0, 1f))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)
+                addView(Ui.iconPill(context, Icon.UNDO, "Undo on sheet") { sheet.undo() })
+                addView(space())
+                addView(Ui.iconTextPill(context, Icon.SPONGE, "Wipe the sheet") { sheet.sponge() })
+            }, LinearLayout.LayoutParams(fill, wrap))
+        }
+        return LinearLayout(context).apply {
+            if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
+                orientation = LinearLayout.VERTICAL
+                addView(sheetSide, LinearLayout.LayoutParams(fill, 0, 0.55f))
+                addView(left, LinearLayout.LayoutParams(fill, 0, 0.45f))
+            } else {
+                orientation = LinearLayout.HORIZONTAL
+                addView(left, LinearLayout.LayoutParams(0, fill, 0.4f))
+                addView(sheetSide, LinearLayout.LayoutParams(0, fill, 0.6f))
+            }
+        }
+    }
+}

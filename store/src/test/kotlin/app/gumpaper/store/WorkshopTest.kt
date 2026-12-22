@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: SAFE-09, SAFE-10, SAFE-11, SAFE-12, SAFE-13, TOOL-01, BAG-11, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14
+// Spec: SAFE-09, SAFE-10, SAFE-11, SAFE-12, SAFE-13, TOOL-01, BAG-11, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14, SCRAP-01, SCRAP-02, IMPORT-04
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
@@ -58,7 +58,7 @@ class WorkshopTest {
         assertEquals(3, tools[ToolType.HIGHLIGHTER]); assertEquals(3, tools[ToolType.WAX]); assertEquals(1, tools[ToolType.ERASER])
         assertEquals(StarterBag.SWATCHES.size, w.contents.swatches.size)
         assertEquals(15, w.contents.inkTools().size)
-        val roll = w.contents.containers.single()
+        val roll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }
         assertEquals(3, w.contents.itemsIn(roll.container.id).size, "the starter pen roll holds three pens")
         assertTrue(!StarterBag.seedIfEmpty(s.writer, s.bag, Id::new, t), "seeding twice does nothing")
         val slots = w.contents.quickSlots.map { it.stationery.tool }
@@ -89,7 +89,7 @@ class WorkshopTest {
         val w = s.workshop()
         val pens = w.contents.liveDividers[2].id
         val notebook = w.contents.liveDividers[1].id
-        val starterRoll = w.contents.containers.single().container.id
+        val starterRoll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }.container.id
         w.trashContainer(starterRoll)
         val roll = w.addContainer(ContainerKind.PEN_ROLL, "leather", 0xFF8B5A2B.toInt(), Place(pens, 20.0, 100.0))
         val pouch = w.addContainer(ContainerKind.POUCH, "canvas", 0xFF6A8CAF.toInt(), Place(pens, 120.0, 100.0))
@@ -127,6 +127,54 @@ class WorkshopTest {
         assertTrue(ops.canUndo)
     }
 
+    @Test fun theStarterBagHasPadsAndAFilledStickerBook() {
+        val s = setup(); val w = s.workshop()
+        val book = w.contents.containers.single { it.container.kind == ContainerKind.STICKER_BOOK }.container.id
+        assertEquals(StarterBag.STICKERS.size, w.contents.itemsIn(book).size)
+        assertEquals(StarterBag.STICKERS, w.contents.itemsIn(book).map { s.writer.look(it.stationery.style!!) })
+        val loose = w.contents.items.filter { it.place.container == null }.map { it.stationery.tool }
+        assertEquals(1, loose.count { it == ToolType.STICKY_NOTE }); assertEquals(1, loose.count { it == ToolType.SCRAP })
+        // A bag from before Phase 3 is given them once; one emptied on purpose stays empty.
+        for (i in w.contents.items.filter { it.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS }) w.trash(i.stationery.id)
+        s.sched.runAll()
+        assertTrue(!StarterBag.seedIfEmpty(s.writer, s.bag, Id::new, t)); StarterBag.seedPaperOnce(s.writer, s.bag, Id::new, t)
+        assertEquals(0, s.reload().contents.itemsIn(book).size)
+    }
+
+    @Test fun stickersGoInStickerBooksAndPensDoNot() {
+        val s = setup(); val w = s.workshop()
+        val book = w.contents.containers.single { it.container.kind == ContainerKind.STICKER_BOOK }.container.id
+        val roll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }.container.id
+        val pen = w.contents.items.first { it.stationery.tool == ToolType.PEN && it.place.container == null }.stationery.id
+        val pad = w.contents.items.first { it.stationery.tool == ToolType.STICKY_NOTE }.stationery.id
+        assertTrue(!w.putIn(pen, book)); assertTrue(!w.putIn(pad, book)); assertTrue(!w.putIn(w.contents.itemsIn(book)[0].stationery.id, roll))
+        // A new sticker is stuck in at the end, and one undo takes it out again.
+        val heart = app.gumpaper.core.model.StickerCuts.sheet(app.gumpaper.core.model.StickerCuts.HEART, -1)
+        val spot = Place(w.contents.liveDividers[0].id, 30.0, 30.0)
+        val id = w.keepSticker(heart, spot)
+        assertEquals(id, w.contents.itemsIn(book).last().stationery.id)
+        assertEquals(heart, s.reload().contents.itemsIn(book).last().stationery.style?.let { s.writer.look(it) })
+        w.undo(); assertEquals(StarterBag.STICKERS.size, w.contents.itemsIn(book).size)
+        w.trashContainer(book)
+        assertNull(w.contents.item(w.keepSticker(heart, spot))!!.place.container, "with no book it lies loose")
+    }
+
+    @Test fun aStickersPictureIsKeptWhileAnythingCanBringItBack() {
+        val s = setup(); val w = s.workshop()
+        fun pic(hash: String) = app.gumpaper.core.model.Picture(s.bag, hash, "image/png", 100, 80, 1000, t).also { s.writer.insertPicture(it) }
+        fun unused() = s.sched.runAll().let { s.writer.unusedPictures(s.bag).map { it.hash } }
+        pic("aa"); pic("bb")
+        val of = { hash: String -> app.gumpaper.core.model.Sheet(app.gumpaper.core.model.ObjectLook(picture = hash), app.gumpaper.core.MmSize(40.0, 32.0)) }
+        val id = w.keepSticker(of("aa"), Place(w.contents.liveDividers[0].id, 30.0, 30.0))
+        assertEquals(listOf("bb"), unused())
+        // Its look changes to the other picture: undo can still bring the first back.
+        w.setStyle(id, of("bb")); assertEquals(emptyList(), unused())
+        w.undo(); assertEquals(of("aa"), s.writer.look(s.reload().contents.item(id)!!.stationery.style!!)); w.redo()
+        w.trash(id); assertEquals(emptyList(), unused())
+        // Thrown away for good, with the bag's undo history, nothing holds them.
+        w.dispose(id); assertEquals(setOf("aa", "bb"), unused().toSet())
+    }
+
     /** SAFE-09 to SAFE-13: the wastebasket keeps things until restored or thrown away. */
     @Test fun wastebasketRestoresAndThrowsAway() {
         val s = setup()
@@ -137,7 +185,7 @@ class WorkshopTest {
         val wax = w.contents.inkTools().first { it.stationery.tool == ToolType.WAX }.stationery.id
         w.trash(pen); Thread.sleep(3)
         w.trashDivider(tints.id); Thread.sleep(3)
-        val roll = w.contents.containers.single().container.id
+        val roll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }.container.id
         w.trashContainer(roll)
         assertEquals(listOf(roll, tints.id, pen), w.contents.trashed().map { it.id }, "newest first, contents go with their divider or container")
         assertEquals(6, (w.contents.trashed()[1] as app.gumpaper.core.bag.BagContents.Trashed.Panel).items.size)

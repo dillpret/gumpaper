@@ -82,9 +82,9 @@ class StudyView(
         val art = arts[key.surface]
         if (art == null && key.surface !in inkOnly) return@TileSource null
         val ink = doc.inkIn(key.surface, key.rect).map { it.portion to style(it.style) }
-        TileContent(art, ink)
+        TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) })
     }
-    val tiles = TileCache(budget, source, meshes) { key ->
+    val tiles: TileCache = TileCache(budget, source, meshes) { key ->
         // Only the view showing the tile's surface redraws: a margin tile arriving must not redraw
         // the page mid-scroll, nor a page tile the margin.
         if (!app.gumpaper.ink.PerfFlags.tuned || key.surface == surface) postInvalidateOnAnimation()
@@ -101,6 +101,12 @@ class StudyView(
     val painter = app.gumpaper.app.surface.TilePainter(tiles, budget)
     /** Wet and fresh ink on the page, drawn the same way as in the margin. */
     val live = app.gumpaper.app.surface.LiveInk(this, meshes, painter)
+    /** Clippings, photos, stickers, notes and scraps lying on the page (OBJECT-09), as in notebooks. */
+    val layer: app.gumpaper.app.surface.LyingLayer = app.gumpaper.app.surface.LyingLayer(this, tiles, painter, live, doc, { style(it) }, { paper, x, y ->
+        if (paper == surface) ((x - ox) * pxPerMm).toFloat() to ((y - oy) * pxPerMm).toFloat() else null
+    })
+    /** What lies on paper that other views draw from [tiles] (the margin's sections). */
+    val otherLayers = java.util.concurrent.CopyOnWriteArrayList<app.gumpaper.app.surface.LyingLayer>()
     private val frame = app.gumpaper.app.surface.TilePainter.Frame()
     /** The sign of the last vertical camera move, so tiles are fetched ahead of a scroll. */
     private var dirY = 0
@@ -111,7 +117,7 @@ class StudyView(
     private val shadowPaint = Paint().apply { color = 0x22000000 }
 
     init {
-        doc.addListener { s, r -> post { tiles.invalidate(s, r); painter.dropSnap(s); if (clips.any { it.id == s }) clipPainter?.inkChanged(s); invalidate() } }
+        doc.addListener { s, r -> post { tiles.invalidate(s, r); painter.dropSnap(s); layer.inkChanged(s, r); otherLayers.forEach { it.inkChanged(s, r) }; invalidate() } }
     }
 
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
@@ -405,29 +411,12 @@ class StudyView(
         live.draw(canvas, s, k, ox, oy, frame.covered)
         // XREF-10: the pressed verse softly lit while its slip is open.
         drawLit(canvas)
-        // Scripture clippings lying on the page (XREF-05, CLIP-01), on top of the ink beneath them.
-        clipPainter?.let { cp ->
-            cp.beginFrame()
-            for (c in clips) {
-                if (c.id == heldClip?.id) continue
-                // Turned or scaled, a clipping can reach past its own box: a generous margin.
-                val r = maxOf(c.widthMm, c.heightMm) * maxOf(1f, c.scale)
-                if (c.yMm - r > oy + height / k || c.yMm + r < oy || c.xMm - r > ox + width / k || c.xMm + r < ox) continue
-                val x = ((c.xMm - ox) * k).toFloat(); val y = ((c.yMm - oy) * k).toFloat()
-                cp.draw(canvas, c, x, y, k, paperPaint.color)
-                // The clipping's own fresh ink, until its bitmap shows it (CLIP-07).
-                canvas.save(); canvas.translate(x, y); canvas.rotate(c.rotDeg); canvas.scale(c.scale, c.scale)
-                live.draw(canvas, c.id, k, 0.0, 0.0, listOf(MmRect(0.0, 0.0, c.widthMm, c.heightMm) to cp.epochOf(c.id)))
-                canvas.restore()
-            }
-        }
+        // What lies on the page is in its tiles; here only its fresh ink, what has just landed and a glow.
+        clipPainter?.beginFrame()
+        layer.drawExtras(canvas, s, k, ox, oy, frame.covered)
         canvas.restore()
-        // The selected clipping's grip and the carried one, over everything on the page.
-        clips.firstOrNull { it.id == selectedClip }?.takeIf { heldClip == null }?.let { c ->
-            val p = c.placement.toView(c.widthMm, c.heightMm / 2)
-            app.gumpaper.app.surface.ClipGestures.drawGrip(canvas, ((p.x - ox) * k).toFloat(), ((p.y - oy) * k).toFloat(), context, gripPaint)
-        }
-        heldClip?.let { h -> clipPainter?.draw(canvas, h, ((h.xMm - ox) * k).toFloat(), ((h.yMm - oy) * k).toFloat(), k, paperPaint.color, lifted = true) }
+        // The selected thing's grip, the carried one and one still being placed, over everything on the page.
+        layer.drawHeld(canvas, k)
 
         // Note labels, stuck to the paper, and backlinks to clippings cut from it (CLIP-08).
         drawLabels(canvas)
@@ -452,7 +441,7 @@ class StudyView(
     /** The Bible paper's colour: wet and fresh tints are matched to it so they look as they will dry. */
     var paperArgb: Int
         get() = live.paperArgb
-        set(v) { live.paperArgb = v }
+        set(v) { live.paperArgb = v; layer.paperArgb = v }
     /** True on dark paper (night bindings): the hold ripple and the lit verse adapt. */
     private val paperDark: Boolean get() = app.gumpaper.text.layout.BibleBinding.dark(paperArgb)
 
@@ -472,44 +461,32 @@ class StudyView(
 
     // ---- Cross references (XREF-01, XREF-10) and placed clippings ----
 
-    /** Draws the scripture clippings lying on this page; set by the study screen. */
-    var clipPainter: ClipPainter? = null
-    /** Clippings on the scroll on screen, oldest first (later ones lie on top). */
-    var clips: List<app.gumpaper.core.model.ScriptureClip> = emptyList()
-        set(v) { field = v; clipPainter?.keepOnly(v.mapTo(HashSet()) { it.id }); invalidate() }
+    /** Draws a held clipping; set by the study screen. */
+    var clipPainter: ClipPainter? by layer::clipPainter
+    /** The clippings on the scroll on screen, lowest first. */
+    val clips: List<app.gumpaper.core.model.ScriptureClip> get() = surface?.let { s -> layer.on(s).filterIsInstance<app.gumpaper.core.model.ScriptureClip>() }.orEmpty()
 
-    /** The clipping lying under view point ([x], [y]), topmost first, or null (turned and scaled as it lies). */
-    fun clipAt(x: Float, y: Float): app.gumpaper.core.model.ScriptureClip? {
+    /** Everything lying under view point ([x], [y]), topmost first (turned and scaled as it lies). */
+    fun lyingAt(x: Float, y: Float): List<app.gumpaper.core.model.Placed> {
         val (mx, my) = toSurface(x, y)
-        return clips.lastOrNull { app.gumpaper.app.surface.ClipGestures.contains(it, mx, my) }
+        return surface?.let { layer.at(it, mx, my) }.orEmpty()
     }
-
-    /** A clipping being carried (drawn raised at its moving place instead of where it lies), or null. */
-    var heldClip: app.gumpaper.core.model.ScriptureClip? = null
-        set(v) { field = v; invalidate() }
-    /** The clipping whose grip shows (its menu is open), or null. */
-    var selectedClip: Id? = null
-        set(v) { if (field != v) { field = v; invalidate() } }
-    private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** The page's clippings for the shared finger gestures (move, twist, resize, menu). */
     val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
         override val view get() = this@StudyView
         override val pxPerMm get() = this@StudyView.pxPerMm
-        override fun clipAt(x: Float, y: Float) = this@StudyView.clipAt(x, y)
-        override fun clipsAt(x: Float, y: Float): List<app.gumpaper.core.model.ScriptureClip> {
-            val (mx, my) = toSurface(x, y)
-            return clips.asReversed().filter { app.gumpaper.app.surface.ClipGestures.contains(it, mx, my) }
-        }
-        override fun clipById(id: Id) = clips.firstOrNull { it.id == id }
+        override fun clipAt(x: Float, y: Float) = lyingAt(x, y).firstOrNull()
+        override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
+        override fun clipById(id: Id) = layer.item(id)
         override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float) = toSurface(x, y)
         override fun toView(c: app.gumpaper.core.model.Placed, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
         override var held: app.gumpaper.core.model.Placed?
-            get() = heldClip
-            set(v) { heldClip = v as app.gumpaper.core.model.ScriptureClip? }
+            get() = layer.held
+            set(v) { layer.carry(v) }
         override var selected: Id?
-            get() = selectedClip
-            set(v) { selectedClip = v }
+            get() = layer.selected
+            set(v) { layer.selected = v }
     }
 
     private val ripple = PressRipple(this)
@@ -533,6 +510,8 @@ class StudyView(
     private fun drawLit(canvas: Canvas) {
         if (lit.isEmpty() || litLevel <= 0f) return
         val k = pxPerMm
+        canvas.save()
+        surface?.let { layer.clipOut(canvas, it, k) }
         // Warm lamplight on the paper: multiplied on light paper, added on dark, so print stays crisp.
         litPaint.color = if (paperDark) ((0x30 * litLevel).toInt() shl 24) or 0xFFE7B0 else ((0x55 * litLevel).toInt() shl 24) or 0xFFD36E
         litPaint.blendMode = if (paperDark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
@@ -541,6 +520,7 @@ class StudyView(
             litRect.set(((b.left - 0.8 - ox) * k).toFloat(), ((b.top - oy) * k).toFloat(), ((b.right + 0.8 - ox) * k).toFloat(), ((b.bottom - oy) * k).toFloat())
             canvas.drawRoundRect(litRect, 0.8f * k, 0.8f * k, litPaint)
         }
+        canvas.restore()
     }
 
     /** View rectangle around the lit verse (for placing the slip beside or below it), or null. */

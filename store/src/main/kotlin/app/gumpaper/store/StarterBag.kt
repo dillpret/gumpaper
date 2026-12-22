@@ -3,18 +3,24 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
+import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Nib
+import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.SheetPattern
+import app.gumpaper.core.model.SheetRuling
 import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.StickerCuts
 import app.gumpaper.core.model.ToolType
 
 /**
- * The arranged starter bag (BAG-18), Phase 1 tools only: whimsy beside the practical. Tape,
- * stickers and sticky notes join when those tools arrive. Seeding is not an undoable step.
+ * The arranged starter bag (BAG-18): whimsy beside the practical. Tape joins when it arrives. Seeding is not an undoable step.
  */
 object StarterBag {
     /** The swatch box's first colours (UX-14): about 24, inks first, then tints, then light inks. */
@@ -92,7 +98,7 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); seedPaperOnce(store, bag, newId, now) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
@@ -136,6 +142,47 @@ object StarterBag {
         val d = store.dividers(bag).firstOrNull { it.icon == "notebook" && it.trashedAt == null } ?: store.dividers(bag).firstOrNull { it.trashedAt == null } ?: return@transaction
         store.insertStationery(Stationery(newId(), bag, ToolType.HEADING, null, createdAt = now), Place(d.id, 24.0, 30.0))
     }
+
+    /**
+     * Sticky notes, a paper pad, a sticker book and tweezers on the tape divider (BAG-18, SCRAP-02), once per
+     * bag, so bags made before Phase 3 get them too.
+     */
+    fun seedPaperOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
+        val key = "bag.paper.seeded.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        val d = store.dividers(bag).firstOrNull { it.icon == "tape" && it.trashedAt == null } ?: store.dividers(bag).lastOrNull { it.trashedAt == null } ?: return@transaction
+        fun add(tool: ToolType, sheet: Sheet, at: Place, i: Int) = store.insertStationery(Stationery(newId(), bag, tool, store.internStyle(sheet, newId()), createdAt = now + i), at)
+        add(ToolType.STICKY_NOTE, STICKY, Place(d.id, 26.0, 12.0), 0)
+        add(ToolType.SCRAP, PAPERS, Place(d.id, 27.0, 74.0), 1)
+        val book = Container(newId(), bag, ContainerKind.STICKER_BOOK, "cloth", 0xFFB4637A.toInt(), now)
+        store.insertContainer(book, Place(d.id, 58.0, 14.0))
+        store.insertStationery(Stationery(newId(), bag, ToolType.TWEEZERS, null, createdAt = now + 2 + STICKERS.size), Place(d.id, 120.0, 14.0))
+        STICKERS.forEachIndexed { i, s -> add(ToolType.STICKER, s, Place(d.id, i.toDouble(), 0.0, 0f, book.id), 2 + i) }
+    }
+
+    /** The first sticky pad: canary yellow, 76 mm square, matte and blank. */
+    val STICKY = Sheet(ObjectLook(paperArgb = 0xFFFBE58A.toInt()), MmSize(76.0, 76.0))
+    /** The first paper pad: soft gingham pieces, about a playing card in size. */
+    val PAPERS = Sheet(ObjectLook(paperArgb = 0xFFF7F1E3.toInt(), texture = 0.35f, pattern = SheetPattern.GINGHAM, patternArgb = 0xFF9DB7C9.toInt(), patternMm = 9.0), MmSize(70.0, 95.0))
+
+    /** Ephemera first, then photo corners and a few cheerful shapes. */
+    val STICKERS: List<Sheet> = listOf(
+        StickerCuts.sheet(StickerCuts.TICKET, 0xFFEBCF9B.toInt()),
+        StickerCuts.sheet(StickerCuts.TAG, 0xFFC79A63.toInt()),
+        // Torn pieces: kraft paper, and a corner of an old ledger.
+        Sheet(ObjectLook(paperArgb = 0xFFC9A06C.toInt(), texture = 0.8f, edge = CutEdge.TORN, seed = 41), MmSize(46.0, 30.0)),
+        Sheet(ObjectLook(paperArgb = 0xFFF3E9CF.toInt(), texture = 0.5f, ruling = SheetRuling.GRID, rulingMm = 4.0, edge = CutEdge.TORN, seed = 12), MmSize(40.0, 44.0)),
+        StickerCuts.sheet(StickerCuts.STAMP, 0xFF4F7C8A.toInt()),
+        StickerCuts.sheet(StickerCuts.STAMP, 0xFFB5523C.toInt()),
+        StickerCuts.sheet(StickerCuts.CORNER, 0xFF2B2A2C.toInt()),
+        StickerCuts.sheet(StickerCuts.CORNER, 0xFFB98A56.toInt()),
+        StickerCuts.sheet(StickerCuts.HEART, 0xFFE0607E.toInt(), 1.2),
+        StickerCuts.sheet(StickerCuts.STAR, 0xFFF4C542.toInt(), 1.2),
+        StickerCuts.sheet(StickerCuts.FLOWER, 0xFFF3EDE2.toInt()),
+        StickerCuts.sheet(StickerCuts.FLOWER, 0xFFE79AB0.toInt()),
+        StickerCuts.sheet(StickerCuts.LEAF, 0xFF7E9B6F.toInt()),
+    )
 
     private val ROLL_PENS = listOf(
         BrushStyle(ToolType.PEN, 0xFF6B4F2A.toInt(), 0.3f),

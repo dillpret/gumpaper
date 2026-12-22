@@ -116,6 +116,22 @@ class PictureStore(context: Context, budget: CacheBudget) {
         return px.any { (it ushr 24) < 250 }
     }
 
+    /**
+     * The edge of the solid part of a picture with clear parts, as rings in shares of its width
+     * and height, for cutting a sticker round it; empty when it is solid all over.
+     */
+    fun outline(bag: Id, hash: String): List<DoubleArray> {
+        val (w, _) = size(bag, hash) ?: return emptyList()
+        val b = copy(bag, hash, PictureSizes.halving(w, 400.0)) ?: return emptyList()
+        if (!b.hasAlpha()) return emptyList()
+        val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        for (i in px.indices) px[i] = px[i] ushr 24
+        if (px.none { it < 128 }) return emptyList()
+        return app.gumpaper.core.model.Contour.ofAlpha(px, b.width, b.height, 0f)
+            .map { r -> app.gumpaper.core.model.Contour.simplify(r, 0.5) }.filter { it.size >= 6 }
+            .map { r -> DoubleArray(r.size) { i -> (r[i] / if (i % 2 == 0) b.width else b.height).coerceIn(0.0, 1.0) } }
+    }
+
     /** A stored picture's size in pixels, or null when its file is missing. */
     fun size(bag: Id, hash: String): Pair<Int, Int>? = sizes[bag to hash] ?: run {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
