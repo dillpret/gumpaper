@@ -203,7 +203,7 @@ class LetteringTest {
                 val e = a.study!!.letterEditor!!; val box = e.box
                 android.widget.EditText(a).apply {
                     typeface = box.typeface; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, box.textSize); inputType = box.inputType
-                    breakStrategy = box.breakStrategy; hyphenationFrequency = box.hyphenationFrequency; background = null; visibility = android.view.View.INVISIBLE
+                    breakStrategy = box.breakStrategy; hyphenationFrequency = box.hyphenationFrequency; background = null
                     setText(box.text.toString()); setSelection(text.length); e.addView(this, box.width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
                 }
             }
@@ -215,8 +215,12 @@ class LetteringTest {
                 System.nanoTime() - t
             }.also { Thread.sleep(20) }
             val ours = LongArray(45); val theirs = LongArray(45)
-            for (i in ours.indices) { ours[i] = letter(i) { it.study!!.letterEditor!!.box }; theirs[i] = letter(i) { plain } }
-            on(s) { it.study!!.letterEditor!!.removeView(plain) }
+            // Turn and turn about, fifteen letters at a time. Each has the cursor while it is typed in: Android does more for the box that has it.
+            for (from in ours.indices step 15) for ((times, of) in listOf<Pair<LongArray, (MainActivity) -> android.widget.EditText>>(ours to { it.study!!.letterEditor!!.box }, theirs to { plain })) {
+                on(s) { assertTrue("cursor", of(it).requestFocus()) }; Thread.sleep(300)
+                for (i in from until from + 15) times[i] = letter(i, of)
+            }
+            on(s) { val e = it.study!!.letterEditor!!; e.box.requestFocus(); e.removeView(plain) }
             val mine = ours.sorted()[22] / 1e6; val android = theirs.sorted()[22] / 1e6
             Log.i("GumPaperTest", "LETTER-05 typing at the end of 1000 words: median $mine ms, a plain text box $android ms, slowest ${ours.max() / 1e6} ms")
             assertTrue("median $mine ms, a plain text box $android ms", mine < android * 1.5)
