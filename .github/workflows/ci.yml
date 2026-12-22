@@ -163,7 +163,14 @@ jobs:
           rm -rf ./* || true
           cp -r /tmp/pub/emu-out results || mkdir -p results
           echo "${{ github.sha }} ${{ github.head_ref || github.ref_name }}" > results/commit.txt
-          git add results && git commit -qm "Emulator results for ${{ github.sha }}" && git push -f origin ci-results-new:ci-results
+          git add results && git commit -qm "Emulator results for ${{ github.sha }}"
+          # Two runs finishing together can lock each other out of the branch: try again, and never
+          # turn the tests red over pictures that could not be published.
+          for i in 1 2 3 4 5; do
+            git push -f origin ci-results-new:ci-results && exit 0
+            sleep $((RANDOM % 10 + i * 3))
+          done
+          echo "::warning::The screenshots could not be published to ci-results; they are in the run's artifact."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
