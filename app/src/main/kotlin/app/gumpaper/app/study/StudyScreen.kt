@@ -53,6 +53,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** The magic margin and the divider between it and the Bible (MARGIN-02). */
     internal val margin = MarginView(context, page, app.gumpaper.ink.TileRenderer(graph.meshes), doc)
     private val divider = Divider(context)
+    /** The margin divider and its handle, for tests. */
+    internal val marginHandle: Divider get() = divider
     private var split = 1.0 / 3
     var marginCollapsed = true
         private set
@@ -79,6 +81,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val reference = Ui.pill(context, "") { if (notebook != null) openContents() else openPicker() }
     /** The reference pill with its previous and next pills, kept centred over the Bible panel. */
     private val navPills = LinearLayout(context)
+    /** The reference pill with its previous and next pills, for tests. */
+    internal val navView: View get() = navPills
 
     /** What the reference pill shows, e.g. "Psalms 23". */
     val referenceText: String get() = reference.text.toString()
@@ -812,32 +816,57 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /**
-     * All the chrome is along the top edge now (owner, 2026-12-20), so the Bible panel keeps its
-     * whole width: the satchel on the non-writing-hand side, New note, Undo and Redo at the
-     * panel's writing-hand edge (never over the magic margin), and the reference pills centred
-     * between them over the Bible. When the panel is too narrow for all three in one row, the
-     * reference pills drop just below. The book's first line rests clear of all of it.
+     * All the chrome is along the top edge (owner, 2026-12-20), so the Bible panel keeps its whole
+     * width: the satchel on the non-writing-hand side, New note, Undo and Redo at the panel's
+     * writing-hand edge, and the reference pills between them. When the panel is too narrow for
+     * one row, they drop to rows below the satchel, so nothing ever covers a button
+     * ([app.gumpaper.core.nav.TopChrome]). The book's first line rests clear of all of it.
+     * An open notebook covers the whole screen, so its controls spread over the whole width.
      */
     private fun placeTopChrome() {
         val w = width
         if (w == 0) return
         page.chromeLeftPx = 0f; page.chromeRightPx = 0f
         val cl = clusterView ?: return
-        // The cluster's outer edge sits at the Bible panel's writing-hand edge.
-        cl.translationX = if (leftHanded) page.left.toFloat() else (page.right - w).toFloat()
-        val gap = Ui.dp(context, 12f)
-        val satchelInner = if (satchel.width == 0) page.left.toFloat() else if (leftHanded) satchel.left.toFloat() else satchel.right.toFloat()
-        val clusterInner = if (cl.width == 0) page.right.toFloat() else if (leftHanded) cl.right + cl.translationX else cl.left + cl.translationX
-        val l = if (leftHanded) clusterInner + gap else max(satchelInner, page.left.toFloat()) + gap
-        val r = if (leftHanded) kotlin.math.min(satchelInner, page.right.toFloat()) - gap else clusterInner - gap
-        val nw = navPills.width.toFloat()
-        val fits = r - l >= nw
-        val centre = if (fits) (l + r) / 2f else (page.left + page.right) / 2f
-        navPills.translationX = (centre - w / 2f).coerceIn(-w / 2f + nw / 2f, w / 2f - nw / 2f)
-        navPills.translationY = if (fits || navPills.height == 0) 0f else (satchel.bottom + Ui.dp(context, 4f) - navPills.top).coerceAtLeast(0f)
-        val bottoms = listOf(satchel.bottom.toFloat(), cl.bottom.toFloat(), if (navPills.height > 0) navPills.bottom + navPills.translationY else 0f)
-        page.chromeTopPx = bottoms.max()
+        val open = notebook
+        val panelStart = if (open != null) 0 else if (leftHanded) w - page.right else page.left
+        val panelEnd = if (open != null) w else if (leftHanded) w - page.left else page.right
+        val clusterMargin = (cl.layoutParams as LayoutParams).rightMargin.toFloat()
+        // Room is kept for the focused note's swatch even while it is hidden, so the buttons
+        // never change rows when it comes and goes.
+        val swatch = focusSwatch.layoutParams as LinearLayout.LayoutParams
+        val hidden = if (open == null && focusSwatch.visibility == GONE) swatch.width + swatch.leftMargin + swatch.rightMargin else 0
+        val clusterW = (cl.width + hidden).toFloat()
+        val p = app.gumpaper.core.nav.TopChrome.place(
+            screenWidth = w.toFloat(), panelLeft = panelStart.toFloat(), panelRight = panelEnd.toFloat(),
+            satchelRight = if (satchel.width == 0) 0f else (if (leftHanded) w - satchel.left else satchel.right).toFloat(),
+            satchelBottom = satchel.bottom.toFloat(),
+            clusterWidth = clusterW, clusterHeight = cl.height.toFloat(),
+            navWidth = navPills.width.toFloat(), navHeight = navPills.height.toFloat(),
+            restTop = cl.top.toFloat(), edge = clusterMargin, gap = Ui.dp(context, 12f), rowGap = Ui.dp(context, 4f),
+        )
+        // The swatch is on the inner end, so the cluster's outer edge is the one that stays put.
+        val outer = p.clusterLeft + clusterW
+        cl.translationX = if (leftHanded) w - outer - cl.left else outer - cl.right
+        cl.translationY = p.clusterTop - cl.top
+        navPills.translationX = (if (leftHanded) w - p.navLeft - navPills.width else p.navLeft) - navPills.left
+        navPills.translationY = p.navTop - navPills.top
+        if (open != null) open.view.chromeTopPx = p.bottom.coerceAtLeast(Ui.dp(context, 72f)) else page.chromeTopPx = p.bottom
     }
+
+    /**
+     * The collapsed margin handle keeps Android's edge swipe off itself (see [Divider]), but only
+     * while it can be reached: under the workshop, the bag or a card, the whole edge is Back's.
+     */
+    private fun refreshHandleGuard() {
+        divider.reachable = (0 until childCount).map(::getChildAt).none { v ->
+            v !== page && v !== margin && v !== divider && v !== ipv &&
+                v.layoutParams.width == LayoutParams.MATCH_PARENT && v.layoutParams.height == LayoutParams.MATCH_PARENT
+        }
+    }
+
+    override fun onViewAdded(child: View) { super.onViewAdded(child); refreshHandleGuard() }
+    override fun onViewRemoved(child: View) { super.onViewRemoved(child); refreshHandleGuard() }
 
     // ---- Cross references (XREF-01 to XREF-10) and laying down clippings (XREF-05) ----
 
@@ -2085,7 +2114,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         useTweezers(tweezers)
         // After drawing a heading box the pen comes back, ready for the title (NOTE-06).
         n.onHeadingDrawn = { chooseInk(current) }
-        n.view.chromeTopPx = (satchel.bottom).toFloat().coerceAtLeast(Ui.dp(context, 72f))
+        placeTopChrome()
         n.view.onCameraChanged = { refreshReference(); refreshPagePills(); scheduleRemember() }
         n.onPagesChanged = { refreshReference(); refreshPagePills() }
         ipv.setOnTouchListener(n.input)
