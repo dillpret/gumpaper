@@ -43,7 +43,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     /** Edits from heading moves and menus, for Undo's state. */
     var onEdited: (() -> Unit)? = null
 
-    /** Something about the clippings changed (placed, moved, taped, taken off, undone). */
+    /** Something about the clippings, photos, stickers, notes or scraps changed (placed, moved, taped, taken off, undone). */
     var onClipsChanged: (() -> Unit)? = null
 
     init {
@@ -51,10 +51,11 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
             inkOf = { id, r -> doc.inkIn(id, r).map { it.portion to view.style(it.style) } }
             epochNow = { view.tiles.epochNow }
         }
-        input.clipsOn = { page -> view.clips[page].orEmpty() }
+        view.objectArt = graph.objectArt
+        view.bag = book.bag
         doc.onApplied = { e ->
             // At once, not posted: a moved clipping is let go in the same frame (no flicker back).
-            if (e.ops.any { it is Op.AddClipping || it is Op.RemoveClipping || it is Op.SetClipping }) refreshClips()
+            if (e.ops.any { it is Op.AddClipping || it is Op.RemoveClipping || it is Op.SetClipping || it is Op.AddObject || it is Op.RemoveObject || it is Op.SetObject }) refreshClips()
         }
         refreshClips()
         doc.addSurfaceListener(surfacesChanged)
@@ -75,7 +76,8 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     }
 
     fun refreshClips() {
-        view.clips = doc.clipsInBook(book.id)
+        val clips = doc.clipsInBook(book.id); val objects = doc.objectsInBook(book.id)
+        view.setLying((clips.keys + objects.keys).associateWith { page -> (clips[page].orEmpty() + objects[page].orEmpty()).sortedWith(app.gumpaper.core.model.Placed.STACK) })
         onClipsChanged?.invoke()
     }
 

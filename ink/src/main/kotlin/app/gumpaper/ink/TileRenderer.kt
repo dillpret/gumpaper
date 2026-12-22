@@ -23,6 +23,18 @@ interface SurfaceArt {
     val opaque: Boolean get() = false
 }
 
+/**
+ * Something lying on a surface that is drawn into the surface's own tiles: a clipping, a photo, a
+ * sticker. It draws itself whole (shadow, paper, print, its own ink) on top of what is beneath it.
+ */
+fun interface LyingArt {
+    /**
+     * Draws it on [canvas], whose units are the millimetres of the surface it lies on, where it
+     * meets [local], at [pxPerMm] device pixels per millimetre.
+     */
+    fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: TileRenderer)
+}
+
 /** Everything a tile needs, gathered off the UI thread. */
 class TileContent(
     val art: SurfaceArt?,
@@ -34,6 +46,8 @@ class TileContent(
      * the surface that cover what is under them, such as a notebook's heading areas.
      */
     val above: TileContent? = null,
+    /** What lies on the surface (OBJECT-09), lowest first, drawn over everything else. */
+    val lying: List<LyingArt> = emptyList(),
 )
 
 /**
@@ -77,6 +91,7 @@ class TileRenderer(
         if (shaped != null) { canvas.save(); canvas.clipPath(shaped.toPath()) }
         drawLayers(canvas, local, pxPerMm, content)
         content.above?.let { drawLayers(canvas, local, pxPerMm, it) }
+        for (item in content.lying) item.draw(canvas, local, pxPerMm, this)
         if (shaped != null) canvas.restore()
     }
 

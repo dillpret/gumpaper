@@ -5,13 +5,15 @@ import android.view.MotionEvent
 import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.ScriptureClip
 import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * One way to handle scripture clippings by finger wherever they lie (owner 2026-12-21: Bible
- * page, margin and notebook clippings behave the same, so a fix to one fixes all). A finger held
+ * One way to handle everything laid on paper by finger, wherever it lies (owner 2026-12-21: Bible
+ * page, margin and notebook clippings behave the same, so a fix to one fixes all; photos,
+ * stickers, notes and scraps are [Placed] too, so they behave the same again). A finger held
  * on a clipping takes hold of it like every held thing (UX-14): a loose (untaped) one lifts and
  * follows the finger once it really moves (OBJECT-09): one finger drags it, two also pinch to
  * scale and twist to turn it about their centre, with a gentle snap to square. Let go without
@@ -31,29 +33,29 @@ class ClipGestures(val host: Host) {
         /** Screen pixels per millimetre of the clippings' parent (the view's zoom). */
         val pxPerMm: Float
         /** The topmost clipping under view point ([x], [y]), or null. */
-        fun clipAt(x: Float, y: Float): ScriptureClip?
+        fun clipAt(x: Float, y: Float): Placed?
         /** Every clipping under view point ([x], [y]), topmost first (OBJECT-09: holding again reaches the one beneath). */
-        fun clipsAt(x: Float, y: Float): List<ScriptureClip> = listOfNotNull(clipAt(x, y))
+        fun clipsAt(x: Float, y: Float): List<Placed> = listOfNotNull(clipAt(x, y))
         /** A live clipping shown in this view, by id. */
-        fun clipById(id: Id): ScriptureClip?
+        fun clipById(id: Id): Placed?
         /** View point to [c]'s parent's millimetres (where c.xMm, c.yMm are). */
-        fun toParent(c: ScriptureClip, x: Float, y: Float): Pair<Double, Double>
+        fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double>
         /** [c]'s parent's millimetres to view pixels. */
-        fun toView(c: ScriptureClip, xMm: Double, yMm: Double): Pair<Float, Float>
+        fun toView(c: Placed, xMm: Double, yMm: Double): Pair<Float, Float>
         /** The clipping being carried (drawn raised at its moving place) or null. */
-        var held: ScriptureClip?
+        var held: Placed?
         /** The clipping whose grip shows (its menu is open), or null. */
         var selected: Id?
     }
 
     /** A clipping held and let go without dragging, at view ([x], [y]): its menu. */
-    var onHeld: ((ScriptureClip, Float, Float) -> Unit)? = null
+    var onHeld: ((Placed, Float, Float) -> Unit)? = null
     /** A carried clipping started to move: its menu goes. */
     var onDragStart: (() -> Unit)? = null
     /** A carried or resized clipping was let go at [to] (same id, in its old parent's millimetres). */
-    var onDropped: ((from: ScriptureClip, to: ScriptureClip) -> Unit)? = null
+    var onDropped: ((from: Placed, to: Placed) -> Unit)? = null
     /** Whether [c] has handwriting (then the grip scales instead of rewrapping, CLIP-07). */
-    var hasInk: (ScriptureClip) -> Boolean = { false }
+    var hasInk: (Placed) -> Boolean = { false }
 
     /** LIFT: a loose clipping held, ready to drag; PRESS: a taped one held, waiting to be let go; RESIZE: its grip. */
     private enum class Mode { NONE, LIFT, PRESS, RESIZE }
@@ -61,8 +63,8 @@ class ClipGestures(val host: Host) {
     /** A clipping is being carried or resized: send every finger event to [touch]. */
     val carrying: Boolean get() = mode != Mode.NONE
 
-    private var from: ScriptureClip? = null
-    private var now: ScriptureClip? = null
+    private var from: Placed? = null
+    private var now: Placed? = null
     private var dragStarted = false
     private var downX = 0f; private var downY = 0f
     private var lastCx = 0f; private var lastCy = 0f; private var lastSpan = 0f
@@ -76,7 +78,7 @@ class ClipGestures(val host: Host) {
     /** Where the selected clipping's grip is in view pixels (its right edge, half way down), or null. */
     fun gripAt(): Pair<Float, Float>? {
         val c = host.selected?.let(host::clipById) ?: return null
-        val p = c.placement.toView(c.widthMm, c.heightMm / 2)
+        val p = gripOn(c)
         return host.toView(c, p.x, p.y)
     }
 
@@ -100,7 +102,7 @@ class ClipGestures(val host: Host) {
      * hold of (a loose one lifts). Its menu opens when the finger lets go without dragging.
      * Returns the clipping, or null when there is none.
      */
-    fun hold(x: Float, y: Float): ScriptureClip? {
+    fun hold(x: Float, y: Float): Placed? {
         val under = host.clipsAt(x, y)
         if (under.isEmpty()) return null
         // OBJECT-09: holding the same spot again soon after reaches the clipping beneath.
@@ -117,8 +119,18 @@ class ClipGestures(val host: Host) {
         return c
     }
 
+    /**
+     * Takes [p] straight into the fingers at ([x], [y]) with no long press: something still being
+     * placed follows, pinches and twists from the first touch (OBJECT-09, NAV-11). Follow with [touch].
+     */
+    fun grab(p: Placed, x: Float, y: Float) {
+        from = p; now = p; dragStarted = false; mode = Mode.LIFT
+        downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+        host.held = p
+    }
+
     /** Lets go of a held clipping without moving it: its menu opens (UX-14). */
-    private fun letGo(c: ScriptureClip) {
+    private fun letGo(c: Placed) {
         lastHoldAt = android.os.SystemClock.uptimeMillis()
         onHeld?.invoke(c, downX, downY)
     }
@@ -148,22 +160,30 @@ class ClipGestures(val host: Host) {
                     val f = from!!
                     val (px, py) = host.toParent(f, cx, cy)
                     val local = f.placement.toLocal(px, py)
-                    next = if (hasInk(f)) f.copy(scale = (f.scale * local.x / f.widthMm).toFloat().coerceIn(MIN_SCALE, MAX_SCALE))
-                    else f.copy(surface = f.surface.copy(size = MmSize((Math.round(local.x / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm)))
+                    next = if (f is ScriptureClip && !hasInk(f))
+                        f.copy(surface = f.surface.copy(size = MmSize((Math.round(local.x / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm)))
+                    else {
+                        // Scales about the top left of what shows, so that corner stays put.
+                        val b = f.visible
+                        val s = (f.scale * ((local.x - b.minX) / b.width).coerceAtLeast(0.01)).toFloat().coerceIn(scales(f))
+                        val keep = f.placement.toView(b.minX, b.minY)
+                        val moved = f.placedAt(xMm = 0.0, yMm = 0.0, scale = s).placement.toView(b.minX, b.minY)
+                        f.placedAt(xMm = keep.x - moved.x, yMm = keep.y - moved.y, scale = s)
+                    }
                 } else {
-                    next = next.copy(xMm = next.xMm + (cx - lastCx) / k, yMm = next.yMm + (cy - lastCy) / k)
+                    next = next.placedAt(xMm = next.xMm + (cx - lastCx) / k, yMm = next.yMm + (cy - lastCy) / k)
                     if (fingers >= 2 && lastSpan > 0f && span > 0f) {
                         val a = angle(e, -1)
                         var dA = Math.toDegrees(a - lastAngle)
                         if (dA > 180) dA -= 360; if (dA < -180) dA += 360
                         val s0 = next.scale
-                        val s = (s0 * span / lastSpan).coerceIn(MIN_SCALE, MAX_SCALE)
+                        val s = (s0 * span / lastSpan).coerceIn(scales(next))
                         val ratio = s / s0
                         // About the fingers' centre, in the clipping's parent millimetres.
                         val (pcx, pcy) = host.toParent(next, cx, cy)
                         val r = Math.toRadians(dA)
                         val vx = (next.xMm - pcx) * ratio; val vy = (next.yMm - pcy) * ratio
-                        next = next.copy(
+                        next = next.placedAt(
                             xMm = pcx + vx * Math.cos(r) - vy * Math.sin(r), yMm = pcy + vx * Math.sin(r) + vy * Math.cos(r),
                             rotDeg = (next.rotDeg + dA.toFloat()) % 360f, scale = s,
                         )
@@ -224,25 +244,33 @@ class ClipGestures(val host: Host) {
         const val MIN_SCALE = 0.4f
         const val MAX_SCALE = 3f
         const val MIN_WIDTH_MM = 30.0
+        /** The longest side of a picture or sticker scaled as small as it goes. */
+        const val MIN_SIDE_MM = 6.0
         const val MAX_WIDTH_MM = 400.0
         const val SNAP_DEG = 3f
 
         /** OBJECT-09 (owner 2026-12-20, bag items): a turn within a few degrees of square snaps square. */
-        fun gentleSnap(c: ScriptureClip): ScriptureClip {
+        fun gentleSnap(c: Placed): Placed {
             val r = ((c.rotDeg % 360f) + 360f) % 360f
             val nearest = Math.round(r / 90f) * 90f
-            return if (abs(r - nearest) < SNAP_DEG) c.copy(rotDeg = (nearest % 360f).let { if (it > 180f) it - 360f else it }) else c
+            return if (abs(r - nearest) < SNAP_DEG) c.placedAt(rotDeg = (nearest % 360f).let { if (it > 180f) it - 360f else it }) else c
         }
 
-        /** The clipping's four corners in its parent's millimetres (it may be turned and scaled). */
-        fun corners(c: ScriptureClip): List<Pair<Double, Double>> =
-            listOf(0.0 to 0.0, c.widthMm to 0.0, 0.0 to c.heightMm, c.widthMm to c.heightMm).map { (x, y) -> c.placement.toView(x, y).let { it.x to it.y } }
+        /** Where [p]'s grip sits on its parent: its right edge, half way down. */
+        fun gripOn(p: Placed): app.gumpaper.core.MmPoint = p.visible.let { p.placement.toView(it.maxX, (it.minY + it.maxY) / 2) }
+
+        /** How small and large [p] may be scaled: words stay readable, a picture stays findable and on the page. */
+        fun scales(p: Placed): ClosedFloatingPointRange<Float> {
+            if (p is ScriptureClip) return MIN_SCALE..MAX_SCALE
+            val b = p.visible; val side = maxOf(b.width, b.height).coerceAtLeast(1.0)
+            return (MIN_SIDE_MM / side).toFloat().coerceAtMost(1f)..(MAX_WIDTH_MM / side).toFloat().coerceAtLeast(1f)
+        }
+
+        /** Its four corners in its parent's millimetres (it may be turned and scaled). */
+        fun corners(c: Placed): List<Pair<Double, Double>> = c.corners.map { it.x to it.y }
 
         /** Whether parent point ([x], [y]) lies on [c] (within [slopMm]), turned and scaled as it lies. */
-        fun contains(c: ScriptureClip, x: Double, y: Double, slopMm: Double = 0.0): Boolean {
-            val p = c.placement.toLocal(x, y)
-            return p.x >= -slopMm && p.x <= c.widthMm + slopMm && p.y >= -slopMm && p.y <= c.heightMm + slopMm
-        }
+        fun contains(c: Placed, x: Double, y: Double, slopMm: Double = 0.0): Boolean = c.placement.toLocal(x, y).let { c.holds(it.x, it.y, slopMm) }
 
         /** The selected clipping's grip: a small folded tab at its right edge, centred at view ([x], [y]). */
         fun drawGrip(canvas: android.graphics.Canvas, x: Float, y: Float, context: android.content.Context, paint: android.graphics.Paint) {

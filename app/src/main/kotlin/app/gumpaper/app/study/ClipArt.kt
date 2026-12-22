@@ -49,7 +49,9 @@ class ClipArt(private val graph: AppGraph) {
     /** The clipping's frozen text at [widthMm] (null when its Bible's text is gone). */
     fun layout(c: ScriptureClip, widthMm: Double = c.widthMm): FrozenLayout? {
         val key = c.id to widthMm
-        return layouts[key] ?: typeset(c.sourceBook, c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, widthMm)?.also { layouts[key] = it }
+        layouts[key]?.let { return it }
+        // One at a time: neighbouring tiles all want the same clipping, and the measurer is shared.
+        return synchronized(layouts) { layouts[key] ?: typeset(c.sourceBook, c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, widthMm)?.also { layouts[key] = it } }
     }
 
     /** Typesets verses for a clipping or its preview (safe off the main thread). */

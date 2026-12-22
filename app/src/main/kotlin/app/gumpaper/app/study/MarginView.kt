@@ -133,7 +133,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** A finger held on a margin clipping: section, fragment, the Bible point under it (scroll mm), view point. */
     var onClippingHold: ((Section, Int, Double, Double, Float, Float) -> Boolean)? = null
     /** The section a clipping lies in, or null. */
-    fun sectionOf(c: app.gumpaper.core.model.ScriptureClip): Section? = sections.firstOrNull { it.note.section == c.parent }
+    fun sectionOf(c: app.gumpaper.core.model.Placed): Section? = sections.firstOrNull { it.note.section == c.parent }
 
     /** A clipping being carried (drawn raised at its moving place), or null. */
     var heldClip: app.gumpaper.core.model.ScriptureClip? = null
@@ -149,17 +149,17 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         override val pxPerMm get() = this@MarginView.pxPerMm
         override fun clipAt(x: Float, y: Float) = (holdTarget(x, y)?.second as? HoldHit.Placed)?.clip
         override fun clipById(id: Id) = sections.firstNotNullOfOrNull { s -> s.clips.firstOrNull { it.id == id } }
-        override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float): Pair<Double, Double> {
+        override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float): Pair<Double, Double> {
             val s = sectionOf(c) ?: return (ox + x / pxPerMm) to (scrollY + y / pxPerMm)
             return toSection(s, x, y)
         }
-        override fun toView(c: app.gumpaper.core.model.ScriptureClip, xMm: Double, yMm: Double): Pair<Float, Float> {
+        override fun toView(c: app.gumpaper.core.model.Placed, xMm: Double, yMm: Double): Pair<Float, Float> {
             val s = sectionOf(c) ?: return screenX(xMm) to screenY(yMm)
             return screenX(s.originX + xMm) to screenY(s.originY + yMm)
         }
-        override var held: app.gumpaper.core.model.ScriptureClip?
+        override var held: app.gumpaper.core.model.Placed?
             get() = heldClip
-            set(v) { heldClip = v }
+            set(v) { heldClip = v as app.gumpaper.core.model.ScriptureClip? }
         override var selected: Id?
             get() = selectedClip
             set(v) { selectedClip = v }

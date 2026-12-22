@@ -13,6 +13,7 @@ import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.toPath
 import java.util.concurrent.Executors
 
 /**
@@ -120,6 +121,55 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         for (w in wets(surface)) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas) }
         for (w in wets(surface)) if (!w.under && !w.isEmpty) w.draw(canvas)
         canvas.restore()
+    }
+
+    /**
+     * Draws the fresh ink of [item], which lies on [page] and is drawn by that page's tiles
+     * (OBJECT-01: ink on a turned or scaled photo stays with it). The canvas is in screen pixels;
+     * the page's millimetres map by screen = (mm - [ox], [oy]) * [k]; [covered] is the painter's
+     * frame for the page. Tints blend against [paperArgb], the item's own paper, or go on plainly
+     * over a picture (null).
+     */
+    fun drawOn(canvas: Canvas, item: app.gumpaper.core.model.Placed, page: Id, k: Float, ox: Double, oy: Double, covered: List<Pair<MmRect, Long>>, itemPaper: Int?) {
+        val it = fresh.iterator()
+        while (it.hasNext()) {
+            val f = it.next()
+            if (f.surface != item.id) continue
+            // Where the ink lies on the page (an upright box round it when the item is turned).
+            val r = f.region; val pl = item.placement
+            val at = listOf(pl.toView(r.minX, r.minY), pl.toView(r.maxX, r.minY), pl.toView(r.maxX, r.maxY), pl.toView(r.minX, r.maxY))
+            val area = MmRect(at.minOf { p -> p.x }, at.minOf { p -> p.y }, at.maxOf { p -> p.x }, at.maxOf { p -> p.y })
+            clip.reset()
+            var any = false
+            for ((c, e) in covered) if (e < f.epoch && c.intersects(area)) {
+                clip.addRect(c.minX.toFloat(), c.minY.toFloat(), c.maxX.toFloat(), c.maxY.toFloat(), Path.Direction.CW); any = true
+            }
+            if (!any) {
+                val painter = painter ?: run { it.remove(); continue }
+                val snap = painter.snapEpoch(page)
+                if (painter.tiles.showsSince(page, area, f.epoch) && (snap == TilePainter.NOTHING || snap >= f.epoch)) it.remove()
+                continue
+            }
+            canvas.save()
+            canvas.scale(k, k)
+            canvas.translate(-ox.toFloat(), -oy.toFloat())
+            canvas.clipPath(clip)
+            canvas.translate(item.xMm.toFloat(), item.yMm.toFloat())
+            canvas.rotate(item.rotDeg); canvas.scale(item.scale, item.scale)
+            item.surface.outline?.let { o -> canvas.clipPath(o.toPath()) }
+            val px = (k * item.scale).toDouble()
+            val (tints, inks) = f.ink.partition { p -> p.second.isTint }
+            if (tints.isNotEmpty()) {
+                if (itemPaper == null) renderer.draw(canvas, r, px, TileContent(null, tints))
+                else {
+                    val was = paperArgb; paperArgb = itemPaper
+                    tinted(canvas) { renderer.draw(canvas, r, px, TileContent(null, tints)) }
+                    paperArgb = was
+                }
+            }
+            if (inks.isNotEmpty()) renderer.draw(canvas, r, px, TileContent(null, inks))
+            canvas.restore()
+        }
     }
 
     /**

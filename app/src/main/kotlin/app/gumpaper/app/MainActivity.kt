@@ -63,6 +63,7 @@ class MainActivity : Activity() {
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
             s.onNewNotebook = { showNotebookBinding(s.bible) }
+            s.onPickPicture = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
             // Back into another Bible lands on the history place, after any notebook it reopens.
             s.onOpenBibleAt = { b, at -> openStudy(b); study?.let { n -> n.post { n.arrive(at) } } }
@@ -123,6 +124,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
+        if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) study?.takePicture(uri); return }
         if (requestCode != REQUEST_PACKAGE || resultCode != RESULT_OK || uri == null) return
         val status = (window.decorView.findViewById<View>(android.R.id.content) as android.view.ViewGroup).getChildAt(0).tag as? TextView
         // SAVE-06: while storage is full, new imports are refused first.
@@ -188,5 +190,5 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private companion object { const val REQUEST_PACKAGE = 1 }
+    private companion object { const val REQUEST_PACKAGE = 1; const val REQUEST_PICTURE = 2 }
 }
