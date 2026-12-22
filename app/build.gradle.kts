@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import java.util.Base64
 import javax.inject.Inject
 
@@ -101,7 +102,7 @@ abstract class RefreshGuidePictures @Inject constructor(private val exec: ExecOp
     @get:Internal abstract val assets: DirectoryProperty
 
     private fun adb(vararg args: String): String {
-        val out = java.io.ByteArrayOutputStream()
+        val out = ByteArrayOutputStream()
         exec.exec { commandLine(listOf(adb.get().asFile.path) + args); standardOutput = out; errorOutput = out }
         return out.toString().trim()
     }
