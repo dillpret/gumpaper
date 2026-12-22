@@ -147,8 +147,9 @@ class GuidePicturesTest {
 
     /** An upright piece of the screen [wide] dp across with [at] at ([fx], [fy]) of it, kept on the screen: the shape of every step. */
     private fun step(at: RectF, wide: Float = 380f, fx: Float = 0.5f, fy: Float = 0.45f, aspect: Float = STEP_ASPECT): RectF = on { a ->
-        val w = wide * dp; val h = w * aspect; val all = rect(a.window.decorView)
+        val w = wide * dp; val all = rect(a.window.decorView)
         val top = rect(a.study ?: a.window.decorView.findViewById(android.R.id.content)).top + insetTop(a)
+        val h = minOf(w * aspect, all.height() - insetBottom(a) - top)
         val l = (at.centerX() - w * fx).coerceIn(0f, maxOf(0f, all.width() - w)); val t = (at.centerY() - h * fy).coerceIn(top, maxOf(top, all.height() - insetBottom(a) - h))
         RectF(l, t, l + w, t + h)
     }
@@ -156,8 +157,8 @@ class GuidePicturesTest {
     @Suppress("DEPRECATION") private fun insetTop(a: MainActivity) = (a.window.decorView.rootWindowInsets?.systemWindowInsetTop ?: 0).toFloat()
     @Suppress("DEPRECATION") private fun insetBottom(a: MainActivity) = (a.window.decorView.rootWindowInsets?.systemWindowInsetBottom ?: 0).toFloat()
 
-    /** The whole screen between Android's own bars. */
-    private fun whole(): RectF = on { a -> rect(a.window.decorView).apply { top += insetTop(a); bottom -= insetBottom(a) } }
+    /** The whole screen below Android's status bar; what the bag hangs down to is behind the thin bar at the bottom. */
+    private fun whole(): RectF = on { a -> rect(a.window.decorView).apply { top += insetTop(a) } }
 
     private fun settle() { waitFor("the page drawn") { on { a -> a.study!!.let { st -> (st.notebook?.view?.tiles ?: st.page.tiles).busy == 0 } } }; Thread.sleep(400) }
 
@@ -276,7 +277,7 @@ class GuidePicturesTest {
         quickPen()
         fun page(x: Double, y: Double) = on { a -> a.study!!.notebook!!.view.let { v -> v.pageScreen(0, x, y).let { (px, py) -> floatArrayOf(px, py) } } }
         val k = on { a -> a.study!!.notebook!!.view.pxPerMm }
-        page(16.0, 22.0).let { write("Sunday", it[0], it[1], 3.2f * k) }
+        page(16.0, 22.0).let { write("Sunday", maxOf(it[0], on { a -> rect(a.study!!.satchel).right } + 14 * dp), it[1], 3.2f * k) } // clear of the bag
         settle()
         take("clipping-1", step(buttons.getValue("passage"), fx = 0.75f, aspect = SHORT), mapOf("passage" to buttons.getValue("passage")))
         on { a -> a.study!!.openClipPicker() }
@@ -285,7 +286,7 @@ class GuidePicturesTest {
         val (from, to) = on { a -> listOf("1", "4").map { n -> rect(find(a.study!!.pickerView) { it is TextView && it.text.toString() == n && it.contentDescription?.startsWith("Verse") == true }!!) } }
         fun sweep(action: Int, share: Float) = on { a -> a.study!!.pickerView!!.let { c -> val o = rect(c); c.dispatchTouchEvent(ev(action, from.centerX() + (to.centerX() - from.centerX()) * share - o.left, from.centerY() + (to.centerY() - from.centerY()) * share - o.top, SystemClock.uptimeMillis(), false)) } }
         t0 = SystemClock.uptimeMillis(); sweep(MotionEvent.ACTION_DOWN, 0f); for (i in 1..10) sweep(MotionEvent.ACTION_MOVE, i / 10f)
-        take("clipping-2", step(RectF(from.left, from.top, from.left, to.bottom), wide = 500f, fx = 0.05f, aspect = SHORT), mapOf("verses" to around(from, to)))
+        take("clipping-2", step(RectF(from.left, from.top, from.left, to.bottom), wide = 720f, fx = 0.04f, aspect = SHORT), mapOf("verses" to around(from, to)))
         sweep(MotionEvent.ACTION_UP, 1f)
         waitFor("the clipping") { on { a -> a.study!!.pickerView == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
         waitFor("it drawn") { on { a -> !a.study!!.notebook!!.view.clipPainter!!.behind } }

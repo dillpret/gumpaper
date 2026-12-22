@@ -110,18 +110,26 @@ abstract class RefreshGuidePictures @Inject constructor(private val exec: ExecOp
     @TaskAction fun refresh() {
         check(adb("shell", "getprop", "ro.kernel.qemu") == "1" || adb("shell", "getprop", "ro.boot.qemu") == "1") { "this empties the debug app, so it only runs on an emulator" }
         val taken = temporaryDir.resolve("taken").apply { deleteRecursively(); mkdirs() }
-        for (look in listOf("light", "dark")) {
-            adb("shell", "pm", "clear", "app.gumpaper.debug")
-            val said = adb("shell", "am", "instrument", "-w", "-e", "class", "app.gumpaper.app.GuidePicturesTest", "-e", "guideLook", look, "app.gumpaper.debug.test/androidx.test.runner.AndroidJUnitRunner")
-            check("OK (1 test)" in said) { "the $look pictures were not taken:\n$said" }
-            adb("pull", "/sdcard/Android/data/app.gumpaper.debug/files/guide/.", taken.path)
-        }
+        // Swipe navigation, so that no row of Android's own buttons and apps lies over the pictures.
+        val bars = "com.android.internal.systemui.navbar"
+        val swipes = adb("shell", "settings", "get", "secure", "navigation_mode") == "2"
+        if (!swipes) { adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "$bars.gestural"); Thread.sleep(5_000) }
+        try { take(taken) } finally { if (!swipes) adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "$bars.threebutton") }
         for (look in listOf("light", "dark")) check(taken.resolve("$look.json").isFile && !taken.resolve(look).listFiles().isNullOrEmpty()) { "no $look pictures came off the emulator" }
         val into = assets.get().asFile
         into.deleteRecursively()
         taken.copyRecursively(into)
         adb("shell", "pm", "clear", "app.gumpaper.debug")
         logger.lifecycle("The guide's pictures are in $into. Look at them in the guide before committing.")
+    }
+
+    private fun take(taken: File) {
+        for (look in listOf("light", "dark")) {
+            adb("shell", "pm", "clear", "app.gumpaper.debug")
+            val said = adb("shell", "am", "instrument", "-w", "-e", "class", "app.gumpaper.app.GuidePicturesTest", "-e", "guideLook", look, "app.gumpaper.debug.test/androidx.test.runner.AndroidJUnitRunner")
+            check("OK (1 test)" in said) { "the $look pictures were not taken:\n$said" }
+            adb("pull", "/sdcard/Android/data/app.gumpaper.debug/files/guide/.", taken.path)
+        }
     }
 }
 
