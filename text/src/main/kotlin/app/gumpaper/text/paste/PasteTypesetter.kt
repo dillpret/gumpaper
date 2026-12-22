@@ -10,7 +10,6 @@ import app.gumpaper.text.layout.StyledMeasurer
 import app.gumpaper.text.layout.TextMeasurer
 import app.gumpaper.text.layout.TextStyle
 import app.gumpaper.text.paste.TypedText.Kind
-import java.text.Bidi
 
 /**
  * Typesets [TypedText] into a [FrozenLayout] as wide as its scrap (PASTE-01, ENG-16): ragged
@@ -20,6 +19,7 @@ import java.text.Bidi
  */
 class PasteTypesetter(measurer: TextMeasurer) {
     private val m = StyledMeasurer(measurer)
+    private val words = Words(m)
 
     fun typeset(text: TypedText, style: PasteStyle): FrozenLayout = Job(style).run(text)
 
@@ -97,9 +97,9 @@ class PasteTypesetter(measurer: TextMeasurer) {
             fun word(t: String, st: TextStyle) {
                 if (space && items.isNotEmpty()) items += LineBreaker.Glue(m.width(" ", st), 0.0, 0.0)
                 space = false
-                val pieces = pieces(t, st, column - indent)
+                val pieces = words.pieces(t, st, column - indent)
                 pieces.forEachIndexed { i, piece ->
-                    if (i > 0) items += LineBreaker.Penalty(0.0, if (joins(pieces[i - 1])) 50.0 else 200.0, false)
+                    if (i > 0) items += LineBreaker.Penalty(0.0, if (Words.joins(pieces[i - 1])) 50.0 else 200.0, false)
                     items += LineBreaker.Box(m.width(piece, st), Bit(piece, st, at)); at += piece.length
                 }
             }
@@ -138,7 +138,7 @@ class PasteTypesetter(measurer: TextMeasurer) {
                     is LineBreaker.Glue -> placed += it
                     is LineBreaker.Penalty -> Unit
                 }
-                val order = visual(placed)
+                val order = Words.visual(placed) { (it as? Bit)?.text ?: " " }
                 fun widthOf(p: Any) = if (p is Bit) m.width(p.text, p.style) else (p as LineBreaker.Glue).width
                 var x = left + indent
                 if (order.rtl) x += width - placed.sumOf(::widthOf)
@@ -157,61 +157,6 @@ class PasteTypesetter(measurer: TextMeasurer) {
 
     /** A word or part of one, [at] characters into the text. */
     private class Bit(var text: String, val style: TextStyle, val at: Int)
-
-    private class Order(val items: List<Any>, val rtl: Boolean)
-
-    /** A line's words in the order they stand on the paper: Hebrew and Arabic read from the right. */
-    private fun visual(placed: List<Any>): Order {
-        val sb = StringBuilder(); val starts = IntArray(placed.size)
-        placed.forEachIndexed { i, p -> starts[i] = sb.length; sb.append((p as? Bit)?.text ?: " ") }
-        val chars = sb.toString().toCharArray()
-        if (!Bidi.requiresBidi(chars, 0, chars.size)) return Order(placed, false)
-        val bidi = Bidi(sb.toString(), Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT)
-        val levels = ByteArray(placed.size) { bidi.getLevelAt(starts[it]).toByte() }
-        val items = arrayOfNulls<Any>(placed.size)
-        placed.forEachIndexed { i, p -> items[i] = p }
-        Bidi.reorderVisually(levels, 0, items, 0, items.size)
-        return Order(items.map { it!! }, !bidi.baseIsLeftToRight())
-    }
-
-    /** A piece after which a break is natural: a dash, a slash in a link. */
-    private fun joins(piece: String): Boolean = piece.last() in "-–—/"
-
-    /**
-     * Where a word may break: after dashes, between ideographs, and, when it is wider than the
-     * line (a long link), anywhere between whole characters.
-     */
-    private fun pieces(word: String, st: TextStyle, width: Double): List<String> {
-        val out = ArrayList<String>()
-        var from = 0
-        for (i in 1 until word.length) {
-            val before = word[i - 1]
-            val dash = (before == '—' || before == '–' || (before == '-' && i > 1)) && word[i].isLetterOrDigit()
-            if (dash || (ideograph(before) && word[i].isLetterOrDigit()) || (ideograph(word[i]) && before.isLetterOrDigit())) { out += word.substring(from, i); from = i }
-        }
-        out += word.substring(from)
-        return out.flatMap { if (m.width(it, st) <= width) listOf(it) else chop(it, st, width) }
-    }
-
-    private fun ideograph(c: Char) = c in '\u3040'..'\u30FF' || c in '\u3400'..'\u9FFF' || c in '\uAC00'..'\uD7AF' || c in '\uF900'..'\uFAFF'
-
-    private fun chop(word: String, st: TextStyle, width: Double): List<String> {
-        val it = java.text.BreakIterator.getCharacterInstance().apply { setText(word) }
-        val out = ArrayList<String>()
-        var from = 0; var last = 0
-        var next = it.next()
-        while (next != java.text.BreakIterator.DONE) {
-            // Links break after a slash when one is near the edge, else where the line is full.
-            if (next - from > 1 && m.width(word.substring(from, next), st) > width * 0.98) {
-                val slash = word.lastIndexOf('/', last - 1).takeIf { k -> k >= from + (last - from) * 2 / 3 }?.plus(1)
-                val cut = slash ?: last
-                out += word.substring(from, cut); from = cut
-            }
-            last = next; next = it.next()
-        }
-        out += word.substring(from)
-        return out
-    }
 
     companion object {
         /** Line height over type size, as bound scripture has. */

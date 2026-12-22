@@ -13,6 +13,7 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Place
@@ -84,7 +85,8 @@ class Store(val db: Db) {
         db.exec("DELETE FROM pasted_text WHERE book_id = ?", b)
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
-        db.exec("DELETE FROM label WHERE owner_id = ?", b)
+        // Its cover's and spine's ink and lettering, and how it stood in the bag.
+        app.gumpaper.core.bag.BagInk.ofBook(book).forEach { db.exec("DELETE FROM label WHERE owner_id = ?", it.toBytes()) }
         forgetHistory(book)
         db.exec("DELETE FROM book WHERE id = ?", b)
     }
@@ -555,7 +557,7 @@ class Store(val db: Db) {
 
     /** Returns the id of the stored snapshot equal to [style], storing it with [newId] if new. */
     fun internStyle(style: ToolLook, newId: Id): Id {
-        val text = when (style) { is BrushStyle -> BrushStyleCodec.encode(style); is Sheet -> LookCodec.encode(style) }
+        val text = when (style) { is BrushStyle -> BrushStyleCodec.encode(style); is Sheet -> LookCodec.encode(style); is LetterStyle -> style.encode() }
         val hash = BrushStyleCodec.hash(text)
         db.queryOne("SELECT id FROM brush_style WHERE hash = ?", hash) { Id.fromBytes(it.bytes(0)) }?.let { return it }
         db.exec("INSERT INTO brush_style(id, hash, data) VALUES (?, ?, ?)", newId.toBytes(), hash, text)
@@ -566,7 +568,7 @@ class Store(val db: Db) {
     fun style(id: Id): BrushStyle? = look(id) as? BrushStyle
 
     /** What a stationery item with style [id] looks like: its ink, or its pieces. */
-    fun look(id: Id): ToolLook? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: BrushStyleCodec.decode(t) }
+    fun look(id: Id): ToolLook? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: LetterStyle.decode(t) ?: BrushStyleCodec.decode(t) }
 
     // Notes (Section 6): each with exactly one margin section surface.
 

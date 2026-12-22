@@ -251,13 +251,16 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
     STICKER_BOOK("stickerbook"),
     /** Rolls of tape on a ring, fanned out when it is tapped (BAG-16). It holds nothing else. */
     TAPE_RING("tapering"),
+    /** A printer's tray of lettering styles (LETTER-02, BAG-16). It holds nothing else. */
+    TYPE_CASE("typecase"),
     ;
 
     /** Whether [tool] fits in here: stickers go in books, tape on rings, and pads are too wide for pen holders. */
     fun holds(tool: ToolType): Boolean = when (this) {
         STICKER_BOOK -> tool == ToolType.STICKER
         TAPE_RING -> tool == ToolType.TAPE
-        else -> tool !in SHEET_TOOLS
+        TYPE_CASE -> tool == ToolType.LETTERING
+        else -> tool !in SHEET_TOOLS && tool != ToolType.LETTERING
     }
 }
 

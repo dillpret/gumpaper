@@ -63,8 +63,50 @@ object BookArt {
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
     private val r = RectF()
 
-    /** Draws [b] with its top-left corner at ([x], [y]) in face millimetres. */
-    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null) {
+    /** A book's thickness: what shows of it standing spine out (BAG-03). */
+    const val SPINE_W = 15f
+
+    fun width(b: BookCover) = if (b.spineOut) SPINE_W else W
+
+    /** Draws [b] as it stands, with its top-left corner at ([x], [y]) in face millimetres. */
+    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null) =
+        if (b.spineOut) spine(canvas, b, x, y, face) else front(canvas, b, x, y, face)
+
+    private fun letters(b: BookCover, wearer: app.gumpaper.core.Id, bytes: ByteArray?, face: BagFace?): (Canvas) -> Unit =
+        { c -> BagLetterArt.draw(c, wearer, bytes, b.coverArgb, face?.pxPerMm ?: 4f) }
+
+    /** [b]'s spine: its cover's colour rounding away at both sides, with raised bands, its label, ink and lettering. */
+    fun spine(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, letters: (Canvas) -> Unit = letters(b, app.gumpaper.core.bag.BagInk.spineOf(b.book.id), b.spineLetters, face)) {
+        r.set(x + 1.2f, y + 1.6f, x + SPINE_W + 1.6f, y + H + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
+        p.color = b.coverArgb; r.set(x, y, x + SPINE_W, y + H); canvas.drawRoundRect(r, 2.2f, 2.2f, p)
+        val dark = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.42f) and 0xFFFFFF; val light = 0xFFFFFF
+        p.shader = android.graphics.LinearGradient(x, 0f, x + SPINE_W, 0f, intArrayOf(dark or 0xB0000000.toInt(), dark or 0x20000000, light or 0x26000000, dark or 0x10000000, dark or 0xC0000000.toInt()),
+            floatArrayOf(0f, 0.22f, 0.4f, 0.7f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(r, 2.2f, 2.2f, p); p.shader = null
+        for (at in BANDS) {
+            p.color = 0x40000000; canvas.drawRect(x, y + at + 0.7f, x + SPINE_W, y + at + 1.3f, p)
+            p.color = 0x2EFFFFFF; canvas.drawRect(x, y + at - 0.7f, x + SPINE_W, y + at - 0.1f, p)
+        }
+        val owner = app.gumpaper.core.bag.BagInk.spineOf(b.book.id); val ink = face?.shown(owner, b.spineLabel) ?: b.spineLabel
+        // The name written for the cover goes on the spine too, until the spine has something of its own.
+        if (!b.label.isEmpty && b.label.space == LabelInk.Space.STRIP && !ink.hasInk && b.spineLetters == null) {
+            canvas.save(); canvas.translate(x + SPINE_W / 2, y + H / 2); canvas.rotate(90f)
+            val half = 25f; val high = half * 2 * LabelInk.H / LabelInk.W / 2
+            val hh = high.coerceAtMost(SPINE_W / 2 - 2f)
+            p.color = PLATE; r.set(-half, -hh, half, hh); canvas.drawRoundRect(r, 1.2f, 1.2f, p)
+            r.inset(1f, 0.6f); LabelArt.draw(canvas, b.label, RectF(r))
+            canvas.restore()
+        }
+        canvas.save(); r.set(x, y, x + SPINE_W, y + H); canvas.clipRect(r); canvas.translate(x, y)
+        if (ink.hasInk || face?.live?.first == owner) face?.drawInk(canvas, owner, ink) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) }
+        letters(canvas)
+        canvas.restore()
+    }
+    /** Where a spine's raised bands cross it, clear of the title between them. */
+    private val BANDS = floatArrayOf(7f, 12f, H - 12f, H - 7f)
+
+    /** [b] standing front out. */
+    fun front(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, letters: (Canvas) -> Unit = letters(b, b.book.id, b.letters, face)) {
         r.set(x + 1.2f, y + 1.6f, x + W + 2.2f, y + H + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
         p.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
         r.set(x + 2f, y + 2f, x + W + 2.5f, y + H - 2f); canvas.drawRect(r, p)
@@ -79,6 +121,7 @@ object BookArt {
             face?.drawInk(canvas, b.book.id, label) ?: label.strokes.forEach { LabelArt.stroke(canvas, it) }
             canvas.restore()
         } else if (!b.label.isEmpty) bookplate(canvas, b, x, y)
+        canvas.save(); r.set(x, y, x + W, y + H); canvas.clipRect(r); canvas.translate(x, y); letters(canvas); canvas.restore()
     }
 
     /** Paper for the name plate on a cover: a cream label pasted on, so any ink reads on any cover. */
@@ -99,9 +142,14 @@ object BookArt {
         r.inset(0.6f, 0.6f); LabelArt.draw(canvas, b.label, r)
     }
 
-    /** Where the [i]th Bible stands on the book divider, in face millimetres. */
-    fun spot(i: Int, raised: Boolean): RectF {
-        val x = 18f + i * 46f; val y = if (raised) 16f else 22f
-        return RectF(x, y, x + W + 1f, y + H)
+    /** Where each of [books] stands on the book divider, in face millimetres; the one open in study a little raised. */
+    fun spots(books: List<BookCover>, raise: Boolean): List<RectF> {
+        var x = 18f
+        return books.mapIndexed { i, b ->
+            // Spines stand close together, covers with room round them.
+            if (i > 0) x += if (b.spineOut && books[i - 1].spineOut) 2f else 9f
+            val y = if (raise && b.open) 16f else 22f
+            RectF(x, y, x + width(b) + 1f, y + H).also { x += width(b) }
+        }
     }
 }

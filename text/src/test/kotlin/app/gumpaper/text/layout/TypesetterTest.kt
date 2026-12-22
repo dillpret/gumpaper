@@ -136,9 +136,11 @@ class TypesetterTest {
 
     @Test fun bundledFontFilesMatchTheirRecordedHashes() {
         fun sha(f: java.io.File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
-        for (face in BundledFonts.all) {
+        for (face in BundledFonts.lettering) {
             assertEquals(face.regularSha256, sha(java.io.File(repoRoot, FONT_DIR + face.regularFile)), face.id)
             assertEquals(face.italicSha256, sha(java.io.File(repoRoot, FONT_DIR + face.italicFile)), face.id)
+            face.boldFile?.let { assertEquals(face.boldSha256, sha(java.io.File(repoRoot, FONT_DIR + it)), face.id) }
+            face.boldItalicFile?.let { assertEquals(face.boldItalicSha256, sha(java.io.File(repoRoot, FONT_DIR + it)), face.id) }
             assertTrue(java.io.File(repoRoot, FONT_DIR + face.licenceFile).exists())
         }
     }

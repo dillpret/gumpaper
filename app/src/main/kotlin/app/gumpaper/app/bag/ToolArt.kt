@@ -10,6 +10,7 @@ import android.graphics.Shader
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
+import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolLook
@@ -40,6 +41,7 @@ object ToolArt {
         ToolType.SCRAP -> Size(38f, 50f)
         ToolType.STICKER -> Size(20f, 24f)
         ToolType.TAPE -> Size(30f, 26f)
+        ToolType.LETTERING -> Size(22f, 25f)
         else -> Size(12f, 60f)
     }
 
@@ -93,6 +95,9 @@ object ToolArt {
      */
     var piece: ((Canvas, Sheet, ToolType, Double) -> Unit)? = null
 
+    /** Draws a sample of a lettering style in the box given, over the paper colour given: set by the app like [piece]. */
+    var letters: ((Canvas, LetterStyle, RectF, Int) -> Unit)? = null
+
     private val shadowCache = object : android.util.LruCache<String, Pair<android.graphics.Bitmap, IntArray>>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Pair<android.graphics.Bitmap, IntArray>) = value.first.allocationByteCount
     }
@@ -121,6 +126,7 @@ object ToolArt {
     /** The vector drawing, for software canvases only (see [draw]). */
     private fun drawVector(canvas: Canvas, tool: ToolType, look: ToolLook?) {
         if (look is Sheet) { if (tool == ToolType.TAPE) roll(canvas, look) else sheet(canvas, tool, look); return }
+        if (look is LetterStyle) { proof(canvas, look); return }
         val style = look as? BrushStyle
         val ink = (style?.argb ?: 0xFF888888.toInt()) or BLACK
         val body = style?.body ?: Body.SOFT
@@ -174,6 +180,19 @@ object ToolArt {
             paint.color = 0xFFC7A97E.toInt(); r.set(x - 0.5f, t, x + w + 1.7f, b); canvas.drawRoundRect(r, 0.4f, 0.4f, paint)
             paint.color = 0xFF9E7F55.toInt(); canvas.drawRect(x - 0.5f, b - 0.7f, x + w + 1.7f, b - 0.35f, paint); canvas.drawRect(x - 0.5f, t + 0.35f, x + w + 1.7f, t + 0.7f, paint)
         }
+    }
+
+    // ---- lettering ----
+
+    /** A printer's proof of one lettering style: its letters on a small card, on leather for foil. */
+    private fun proof(cv: Canvas, st: LetterStyle) {
+        val s = size(ToolType.LETTERING); val paper = app.gumpaper.app.letters.StyleSample.paperFor(st)
+        paint.shader = null; paint.pathEffect = null; paint.color = mix(paper, BLACK, 0.18f)
+        r.set(-s.widthMm / 2, 0.35f, s.widthMm / 2, s.lengthMm); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
+        paint.color = paper; r.set(-s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm - 0.45f); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
+        edgePaint.strokeWidth = 0.25f; edgePaint.color = 0x40FFFFFF; cv.drawLine(-s.widthMm / 2 + 1.2f, 0.25f, s.widthMm / 2 - 1.2f, 0.25f, edgePaint); edgePaint.strokeWidth = 0.3f
+        r.set(-s.widthMm / 2 + 2.6f, 3f, s.widthMm / 2 - 2.6f, s.lengthMm - 3.4f)
+        letters?.invoke(cv, st, RectF(r), paper)
     }
 
     // ---- tape ----

@@ -53,6 +53,10 @@ class NotebookInput(
     private val writer = PenWriter(ipv, doc, workspace) { view.style(it) }
     /** Laying tape while a roll is in hand. */
     val tape = app.gumpaper.app.surface.TapePull(doc, workspace)
+    /** Beginning lettering while a style is in hand. */
+    val letters = app.gumpaper.app.surface.LetterPen()
+    /** A finger tapped with a lettering style in hand; true when typing began there. */
+    var fingerLetters: ((Float, Float) -> Boolean)? = null
 
     // ---- Scripture clippings (WU-23) ----
 
@@ -136,12 +140,13 @@ class NotebookInput(
                 val at = view.pageAt(e.x, e.y)
                 val t = at?.let { PageTarget(it.first) }
                 if (t != null && !rubbing && tape.roll != null) { onTap?.invoke(e.x, e.y); tape.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
+                if (t != null && !rubbing && letters.style != null) { onTap?.invoke(e.x, e.y); letters.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
                 if (t == null || !writer.down(v, e, t, pen, rubbing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
                 mode = Mode.PEN
             }
-            MotionEvent.ACTION_MOVE -> if (mode == Mode.PEN) { if (tape.pulling) tape.move(view, e.x, e.y) else writer.move(e) }
+            MotionEvent.ACTION_MOVE -> if (mode == Mode.PEN) { if (tape.pulling) tape.move(view, e.x, e.y) else if (letters.busy) letters.move(e.x, e.y, slop) else writer.move(e) }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (mode == Mode.PEN) { if (tape.pulling) tape.up(view, e.x, e.y, lay = e.actionMasked == MotionEvent.ACTION_UP) else writer.up(e) }
+                if (mode == Mode.PEN) { if (tape.pulling) tape.up(view, e.x, e.y, lay = e.actionMasked == MotionEvent.ACTION_UP) else if (letters.busy) letters.up(e.x, e.y, slop, begin = e.actionMasked == MotionEvent.ACTION_UP) else writer.up(e) }
                 mode = Mode.NONE; penDown = false
             }
         }
@@ -258,11 +263,11 @@ class NotebookInput(
         override val live get() = view.live
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToPage(index)
-        override fun stack(): SurfaceStack {
+        override fun stack(erasing: Boolean): SurfaceStack {
             if (!view.paged) {
                 val b = view.binding
                 val r = MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9)
-                return SurfaceStack(view.layer.stack(surface) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(r))))
+                return SurfaceStack(view.layer.stack(surface, erasing = erasing) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(r))))
             }
             // This page and its neighbours, placed relative to this page (its millimetres are the stroke's).
             val y0 = view.pageY(index)
@@ -276,7 +281,7 @@ class NotebookInput(
                 SurfaceStack.Layer(SurfacePlacement(p.id, Placement2D.at(0.0, view.pageY(i) - y0), Region.rect(MmRect(0.0, 0.0, size.width, size.height))))
             }
             // Clippings lie on top of every page and heading (topmost first), then headings, then the pages.
-            return SurfaceStack(near.flatMap { i -> view.layer.stack(view.pages[i].id, view.pageY(i) - y0) } + near.flatMap { i -> headingLayers(i, view.pageY(i) - y0) } + pagesLayers)
+            return SurfaceStack(near.flatMap { i -> view.layer.stack(view.pages[i].id, view.pageY(i) - y0, erasing) } + near.flatMap { i -> headingLayers(i, view.pageY(i) - y0) } + pagesLayers)
         }
         override val paper get() = view.binding.let { b -> MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9) }
         override fun before() = materialize(surface)
@@ -357,6 +362,7 @@ class NotebookInput(
                 val tapped = mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved
                 if (tapped && placing?.invoke(e.x, e.y) == true) { /* laid down */ }
                 else if (tapped && view.pending != null) onPlace?.invoke()
+                else if (tapped && fingerLetters?.invoke(e.x, e.y) == true) { /* typing began */ }
                 else if (tapped) onTap?.invoke(e.x, e.y)
                 else if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && fingers <= 1) {
                     velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); view.fling(it.xVelocity, it.yVelocity) }

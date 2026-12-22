@@ -24,17 +24,27 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
         background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.CARD); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         elevation = Ui.dp(context, 12f)
         addView(TextView(context).apply { typeface = Ui.font(context); text = "Make new"; textSize = 20f; setTextColor(Ui.INK); isAccessibilityHeading = true })
+        val rows = LinearLayout(context).apply { orientation = VERTICAL }
+        var room = 0; var line: LinearLayout? = null
         for (g in groups) {
-            addView(TextView(context).apply { typeface = Ui.font(context); text = g.heading; textSize = 14f; setTextColor(Ui.INK); alpha = 0.72f; isAccessibilityHeading = true },
+            // Short groups share a row, so the card stays shorter than the table it opens over.
+            val need = g.entries.size.coerceAtMost(COLUMNS)
+            val into = line?.takeIf { need <= room } ?: LinearLayout(context).apply { orientation = HORIZONTAL }.also { line = it; room = COLUMNS; rows.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
+            val block = LinearLayout(context).apply { orientation = VERTICAL }
+            into.addView(block, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { if (room < COLUMNS) leftMargin = pad })
+            room -= need
+            block.addView(TextView(context).apply { typeface = Ui.font(context); text = g.heading; textSize = 14f; setTextColor(Ui.INK); alpha = 0.72f; isAccessibilityHeading = true },
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad * 2 / 3; bottomMargin = pad / 4 })
             // Rows of up to [COLUMNS] fixed-width cells (a GridLayout collapsed to one column in a popup).
-            for (chunk in g.entries.chunked(COLUMNS)) addView(LinearLayout(context).apply {
+            for (chunk in g.entries.chunked(COLUMNS)) block.addView(LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 for (e in chunk) addView(cell(e), LayoutParams(Ui.dp(context, CELL_W).toInt(), LayoutParams.WRAP_CONTENT).apply {
                     val m = Ui.dp(context, 4f).toInt(); setMargins(m, m, m, m)
                 })
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) // A vertical parent's default is match_parent, which squeezed the rows to the title's width.
         }
+        // On a low screen the rest scrolls.
+        addView(android.widget.ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; addView(rows) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 
     private fun cell(e: Entry): View = LinearLayout(context).apply {
@@ -54,7 +64,7 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
     }
 
     companion object {
-        const val COLUMNS = 6
+        const val COLUMNS = 7
         const val CELL_W = 96f
     }
 }

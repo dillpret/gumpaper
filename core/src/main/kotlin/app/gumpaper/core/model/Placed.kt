@@ -109,8 +109,11 @@ data class PlacedObject(
     /** The same object looking like [look]: its outline follows, its ink and place stay (OBJECT-20). */
     fun looking(look: ObjectLook) = copy(look = look, surface = surface.copy(outline = ObjectShape.outline(surface.size!!, look)))
 
+    /** Its words' id when it is lettering (LETTER-04), else null. */
+    val letters: Id? get() = look.letters
+
     companion object {
         /** Tape is placed by its own rules (WU-27) but is the same kind of thing. */
-        val KINDS = setOf(SurfaceKind.PHOTO, SurfaceKind.STICKER, SurfaceKind.STICKY_NOTE, SurfaceKind.SCRAP, SurfaceKind.TAPE)
+        val KINDS = setOf(SurfaceKind.PHOTO, SurfaceKind.STICKER, SurfaceKind.STICKY_NOTE, SurfaceKind.SCRAP, SurfaceKind.TAPE, SurfaceKind.LETTERING)
     }
 }

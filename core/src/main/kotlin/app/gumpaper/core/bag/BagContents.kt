@@ -64,6 +64,10 @@ class BagContents(
     /** The drawn label on a divider, a tool or the bag's own flap (TOOL-05, BAG-02, BAG-17), as LabelInk bytes. */
     fun labelBytes(owner: Id): ByteArray? = labelMap[owner]
     fun label(owner: Id): LabelInk = LabelInk.decode(labelMap[owner])
+    /** The lettering on [wearer], as the text module's BagLetters bytes, or null (LETTER-01). */
+    fun lettersOn(wearer: Id): ByteArray? = labelMap[BagInk.lettersOf(wearer)]
+    /** Whether [book] stands spine out on the book divider (BAG-03). */
+    fun spineOut(book: Id): Boolean = BagInk.standOf(book) in labelMap
 
     /**
      * Quick slots in order (BAG-06), skipping items now in the wastebasket. They are physical
@@ -97,6 +101,13 @@ class BagContents(
         val order = liveDividers.withIndex().associate { (i, d) -> d.id to i }
         return items.filter { it.stationery.tool in app.gumpaper.core.model.BrushStyle.INK_TOOLS && it.stationery.style != null }
             .sortedWith(compareBy({ order[it.place.divider] ?: Int.MAX_VALUE }, { it.place.yMm }, { it.place.xMm }))
+    }
+
+    /** Lettering styles in bag order, those in one type case as they lie in it (LETTER-02). */
+    fun lettering(): List<Item> {
+        val order = liveDividers.withIndex().associate { (i, d) -> d.id to i }
+        return items.filter { it.stationery.tool == ToolType.LETTERING && it.stationery.style != null }
+            .sortedWith(compareBy({ order[it.place.divider] ?: Int.MAX_VALUE }, { it.place.container?.toString() ?: "" }, { it.place.xMm }))
     }
 
     /** Something in the wastebasket (SAFE-09): a tool, a container with its contents, or a divider with everything on it. */

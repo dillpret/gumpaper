@@ -9,6 +9,9 @@ import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Finish
+import app.gumpaper.core.model.LetterAlign
+import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.LetterTreatment
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.TapeEnd
@@ -100,7 +103,7 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); seedPaperOnce(store, bag, newId, now); seedTapeOnce(store, bag, newId, now) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); seedPaperOnce(store, bag, newId, now); seedTapeOnce(store, bag, newId, now); seedLettersOnce(store, bag, newId, now) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
@@ -176,6 +179,34 @@ object StarterBag {
         store.insertContainer(ring, Place(d.id, 142.0, 16.0))
         TAPES.forEachIndexed { i, s -> store.insertStationery(Stationery(newId(), bag, ToolType.TAPE, store.internStyle(s, newId()), createdAt = now + i), Place(d.id, i.toDouble(), 0.0, 0f, ring.id)) }
     }
+
+    /**
+     * A type case of lettering styles on the tape divider (LETTER-02, BAG-16, BAG-18). Once per
+     * bag, so bags made before lettering get it too.
+     */
+    fun seedLettersOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
+        val key = "bag.letters.seeded.$bag"
+        if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        val d = store.dividers(bag).firstOrNull { it.icon == "tape" && it.trashedAt == null } ?: store.dividers(bag).lastOrNull { it.trashedAt == null } ?: return@transaction
+        val case = Container(newId(), bag, ContainerKind.TYPE_CASE, "wood", 0xFF9A6B42.toInt(), now)
+        store.insertContainer(case, Place(d.id, 184.0, 104.0))
+        LETTERS.forEachIndexed { i, s -> store.insertStationery(Stationery(newId(), bag, ToolType.LETTERING, store.internStyle(s, newId()), createdAt = now + i), Place(d.id, i.toDouble(), 0.0, 0f, case.id)) }
+    }
+
+    /** The first lettering styles: titles for covers and labels, then ones for pages, then a plain body for longer text (LETTER-05). */
+    val LETTERS: List<LetterStyle> = listOf(
+        LetterStyle("eb-garamond", 9f, LetterStyle.GOLD, 600, spacing = 0.04f, align = LetterAlign.CENTRE, treatment = LetterTreatment.FOIL),
+        LetterStyle("eb-garamond", 9f, LetterStyle.SILVER, 500, italic = true, align = LetterAlign.CENTRE, treatment = LetterTreatment.FOIL),
+        LetterStyle("eb-garamond", 10f, weight = 600, spacing = 0.05f, align = LetterAlign.CENTRE, treatment = LetterTreatment.EMBOSSED),
+        LetterStyle("lexend", 9f, weight = 600, align = LetterAlign.CENTRE, treatment = LetterTreatment.DEBOSSED),
+        LetterStyle("nunito", 10f, 0xFFB5523C.toInt(), 800, spacing = 0.04f, align = LetterAlign.CENTRE, treatment = LetterTreatment.STITCHED),
+        LetterStyle("literata", 8f, LetterStyle.INK, 700),
+        LetterStyle("eb-garamond", 7f, 0xFF7A2E2A.toInt(), 500, italic = true),
+        LetterStyle("nunito", 7f, 0xFF2D5D8A.toInt(), 700),
+        LetterStyle("courier-prime", 4.2f, LetterStyle.INK),
+        LetterStyle("literata", 3.9f, LetterStyle.INK),
+    )
 
     private fun tape(m: Material, argb: Long, widthMm: Double, end: TapeEnd = TapeEnd.JAGGED, pattern: SheetPattern = SheetPattern.PLAIN, patternArgb: Long = 0xFFFDFCF8, patternMm: Double = 6.0, finish: Finish = Finish.MATTE) =
         Sheet(ObjectLook(paperArgb = argb.toInt(), pattern = pattern, patternArgb = patternArgb.toInt(), patternMm = patternMm, finish = finish, tapeEnd = end).madeOf(m), MmSize(TAPE_PIECE_MM, widthMm))

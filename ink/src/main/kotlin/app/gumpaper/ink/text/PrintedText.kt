@@ -40,7 +40,7 @@ class PrintedText(private val layout: FrozenLayout, private val fonts: AndroidFo
      */
     private fun paint(style: Int): Paint = paints.get()!!.getOrPut(style) {
         val st = layout.styles[style]
-        fonts.paint(st.font, PaintMeasurer.REF_SIZE).apply { color = colours.of(st.role) }
+        fonts.paint(st.font, PaintMeasurer.REF_SIZE).apply { color = st.argb ?: colours.of(st.role); letterSpacing = st.spacing }
     }
 
     fun draw(canvas: Canvas, local: MmRect) {

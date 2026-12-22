@@ -5,11 +5,32 @@ import app.gumpaper.core.Id
 /**
  * Who wears ink written on the bag (owner, 2026-12-19). Ink is kept in the label table keyed by
  * its wearer: a tab by its divider's id, a name tape by its tool's id, a cover by its book's id,
- * the flap by the bag's id, and a divider's face by [faceOf] that divider.
+ * the flap by the bag's id, a divider's face by [faceOf] that divider and a book's spine by
+ * [spineOf] that book. The table holds more than ink: the lettering on a wearer is kept under
+ * [lettersOf] it, and whether a book stands spine out under [standOf] the book. Only the wearers'
+ * own ids name ink.
  */
 object BagInk {
     private const val FACE_SALT = 0x0FAC_E000_0000_0000L
+    private const val SPINE_SALT = 0x0591_7E00_0000_0000L
+    private const val LETTERS_SALT = 0x1E77_E400_0000_0000L
+    private const val STAND_SALT = 0x57A7_D000_0000_0000L
 
     /** The wearer id of [divider]'s face, distinct from its tab's. */
     fun faceOf(divider: Id): Id = Id.of(divider.hi xor FACE_SALT, divider.lo)
+
+    /** The wearer id of [book]'s spine, distinct from its cover's (BAG-17). */
+    fun spineOf(book: Id): Id = Id.of(book.hi xor SPINE_SALT, book.lo)
+
+    /** Where the lettering on [wearer] is kept (LETTER-01). */
+    fun lettersOf(wearer: Id): Id = Id.of(wearer.hi xor LETTERS_SALT, wearer.lo)
+
+    /** Where it is kept that [book] stands spine out (BAG-03). */
+    fun standOf(book: Id): Id = Id.of(book.hi xor STAND_SALT, book.lo)
+
+    /** Every key a book has in the table: they go when it does. */
+    fun ofBook(book: Id): List<Id> = spineOf(book).let { listOf(book, it, lettersOf(book), lettersOf(it), standOf(book)) }
+
+    /** Every key a divider has in the table. */
+    fun ofDivider(divider: Id): List<Id> = faceOf(divider).let { listOf(divider, it, lettersOf(it)) }
 }
