@@ -29,6 +29,14 @@ class StuckTestWatch : RunListener() {
             Log.e(TAG, "STUCK ${t.name} (${t.state})\n" + stack.take(40).joinToString("\n") { "  at $it" })
         repeat(12) {
             Log.e(TAG, "SAMPLE " + android.os.Looper.getMainLooper().thread.stackTrace.take(14).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName })
+            // user and system ticks, state and wait of the drawing threads: spinning, or blocked?
+            for (d in java.io.File("/proc/self/task").listFiles().orEmpty()) runCatching {
+                val name = java.io.File(d, "comm").readText().trim()
+                if (name.startsWith("RenderThread") || name.startsWith("hwui") || name.startsWith("mali") || d.name == android.os.Process.myPid().toString()) {
+                    val st = java.io.File(d, "stat").readText().substringAfterLast(") ").split(" ")
+                    Log.e(TAG, "SAMPLE $name ${d.name} state=${st[0]} user=${st[11]} sys=${st[12]} wait=${runCatching { java.io.File(d, "wchan").readText() }.getOrDefault("?")}")
+                }
+            }
             Thread.sleep(400)
         }
         Thread.sleep(2_000) // the log is streamed off the device
