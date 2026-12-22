@@ -24,6 +24,8 @@ object TapeShape {
     const val SNAP_DEG = 4.0
     private const val TOOTH_MM = 1.7
     private const val TOOTH_DEEP_MM = 1.0
+    /** One tooth of the blade: how far along it, and how far out. */
+    private val TOOTH = listOf(0.0 to 0.08, 0.1 to 0.2, 0.4 to 0.8, 0.5 to 0.92, 0.6 to 0.8, 0.9 to 0.2)
 
     /** The strip's outline, or null when it is exactly its [size] rectangle. */
     fun outline(size: MmSize, end: TapeEnd): Outline? {
@@ -41,10 +43,11 @@ object TapeShape {
             TapeEnd.JAGGED -> {
                 val teeth = (w / TOOTH_MM).roundToInt().coerceAtLeast(2); val d = min(TOOTH_DEEP_MM, l / 4)
                 // Both ends come off the same blade, so one end's points face the other's notches.
-                for (i in 0 until teeth) { put(l - d, w * i / teeth); put(l, w * (i + 0.5) / teeth) }
-                put(l - d, w)
-                for (i in teeth downTo 1) { put(0.0, w * i / teeth); put(d, w * (i - 0.5) / teeth) }
-                put(0.0, 0.0)
+                // Points and notches are a little blunt, as torn tape is (DESIGN.md: no perfect points).
+                for (i in 0 until teeth) for ((at, out) in TOOTH) put(l - d + d * out, w * (i + at) / teeth)
+                put(l - d + d * TOOTH[0].second, w)
+                for (i in teeth downTo 1) for ((at, out) in TOOTH) put(d * out, w * (i - at) / teeth)
+                put(d * TOOTH[0].second, 0.0)
             }
         }
         return Outline(listOf(pts.toDoubleArray()))
