@@ -13,6 +13,7 @@ import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.letter.LetterSetting
 import app.gumpaper.text.paste.PasteStyle
 import app.gumpaper.text.paste.TypedText
+import org.junit.Ignore
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.GZIPInputStream
@@ -28,8 +29,9 @@ import kotlin.test.assertTrue
  * written by the code of that time. Each is upgraded as at launch, compared with what it held, read
  * back in full, and every undo step in it is taken and redone.
  *
- * A build that changes what is saved has to add its own (see [thisBuildsOwnDataIsKept]).
+ * Once this is on, a build that changes what is saved has to add its own (see [thisBuildsOwnDataIsKept]).
  */
+@Ignore("Off until 1.0: nothing saved before then has to be kept. See the README.")
 class OlderDataTest {
     private val dir = Files.createTempDirectory("gp-older").toFile()
 

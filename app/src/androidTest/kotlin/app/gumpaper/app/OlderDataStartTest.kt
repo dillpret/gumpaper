@@ -14,6 +14,7 @@ import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Schema
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -26,6 +27,7 @@ import java.util.zip.GZIPInputStream
  * tries every kept database without a device; this one needs only the two that differ most.
  */
 @RunWith(AndroidJUnit4::class)
+@Ignore("Off until 1.0: nothing saved before then has to be kept. See the README.")
 class OlderDataStartTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
 
