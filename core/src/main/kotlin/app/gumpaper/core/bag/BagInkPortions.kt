@@ -49,7 +49,7 @@ class BagInkPortions(val owner: Id, val ink: LabelInk) {
         if (pts.size < 1) return null
         val ox = p.origin.x.toFloat(); val oy = p.origin.y.toFloat()
         val xy = FloatArray(pts.size * 2) { i -> if (i % 2 == 0) pts.xs[i / 2] + ox else pts.ys[i / 2] + oy }
-        return LabelInk.Stroke(like.argb, like.widthMm, xy, like.style, if (like.pressure != null) pts.pressure else null, if (like.timeMs != null) pts.timeMs else null)
+        return LabelInk.Stroke(like.argb, like.widthMm, xy, like.style, if (like.pressure != null) pts.pressure else null, if (like.timeMs != null) pts.timeMs else null, like.keepsake)
     }
 
     private companion object { const val SALT = 0x6261_6749_6E6BL }

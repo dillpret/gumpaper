@@ -3,6 +3,7 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.Annotation
@@ -21,7 +22,7 @@ import kotlin.math.sin
 /**
  * The heavy test dataset (PERF-11), Bible part: ten years of marks on about half the verses of a
  * bound Bible, and 3,000 notes whose margin sections hold handwriting (most about one screen
- * long, a few ten screens or more). The notebook, photo and Keepsake parts come with Phase 2 and 3.
+ * long, a few ten screens or more). The long canvas and the Keepsake part are separate functions below.
  *
  * Rows are written directly in a few large transactions, with no undo history, because the data
  * stands for years of past study. Deterministic for a given [Spec.seed].
@@ -159,6 +160,51 @@ object HeavyDataset {
             }
         }
         return strokes
+    }
+
+    /**
+     * The Keepsake part (PERF-11): [uses] of [book]'s marks, spread evenly through it, become marks
+     * of [keepsake], as if years of them had been made with it. Returns how many there were to take.
+     */
+    fun populateKeepsake(store: Store, book: Id, keepsake: Id, uses: Int = 2000): Int {
+        val marks = store.db.query(
+            """SELECT DISTINCT p.mark_id FROM ink_portion p JOIN surface s ON s.seq = p.surface_seq JOIN mark m ON m.id = p.mark_id
+               WHERE s.book_id = ? AND s.kind <> ? AND m.keepsake_id IS NULL ORDER BY p.seq""", book.toBytes(), SurfaceKind.MARGIN_SECTION.code) { it.bytes(0) }
+        val n = min(uses, marks.size)
+        store.db.transaction { for (i in 0 until n) store.db.exec("UPDATE mark SET keepsake_id = ? WHERE id = ?", keepsake.toBytes(), marks[(i.toLong() * marks.size / n).toInt()]) }
+        return n
+    }
+
+    /**
+     * The same in a notebook: [pages] new pages after the last of [book], each with eight lines
+     * of handwriting and four of them highlighted with [keepsake], far enough apart to be a
+     * clipping each. Returns how many highlights there are.
+     */
+    fun populateKeepsakePages(store: Store, book: Id, keepsake: Id, size: MmSize, pages: Int = 500, seed: Long = 31, now: Long = 1L, newId: () -> Id = Id::new): Int {
+        val rnd = Random(seed)
+        val pen = BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true)
+        val hi = BrushStyle(ToolType.HIGHLIGHTER, 0xFFF9E27A.toInt(), 3.6f)
+        val ids = listOf(pen, hi).associateWith { store.internStyle(it, newId()) }
+        val last = store.surfaces(book).filter { it.kind == SurfaceKind.PAGE }.maxOfOrNull { it.orderKey } ?: "a"
+        val pitch = (size.height - 20.0) / 4
+        store.db.transaction {
+            for (n in 0 until pages) {
+                val page = Surface(newId(), book, SurfaceKind.PAGE, orderKey = last + "k" + "%05d".format(n), size = size, createdAt = now, modifiedAt = now)
+                store.insertSurface(page)
+                fun add(style: BrushStyle, by: Id?, pts: List<Pair<Double, Double>>) {
+                    val m = Mark(newId(), newId(), ids.getValue(style), keepsake = by)
+                    store.insertMark(m); store.insertPortion(portion(newId(), m.id, page.id, pts, style))
+                }
+                for (k in 0 until 4) {
+                    val y = 18.0 + k * pitch
+                    // Left and right by turns, so neighbours never fall into one group.
+                    val x = if (k % 2 == 0) 10.0 else size.width - 50.0
+                    add(hi, keepsake, line(rnd, x, x + 34.0, y - 1.6))
+                    for (row in 0..1) { var wx = x; while (wx < x + 34.0) { val w = 4.0 + rnd.nextDouble() * 6.0; add(pen, null, word(rnd, wx, y + row * 7.0, w)); wx += w + 2.5 } }
+                }
+            }
+        }
+        return pages * 4
     }
 
     /** A slightly wavering line from [x0] to [x1] at [y], sampled every half millimetre. */

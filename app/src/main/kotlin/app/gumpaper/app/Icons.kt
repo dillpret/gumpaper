@@ -51,6 +51,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         FRAME,
         // Paste text as a clipping (PASTE-01): a clipboard with printed lines.
         PASTE,
+        // A Keepsake's collection (TAG-05): an envelope with a print peeking out.
+        KEEPSAKE,
         // Lettering (Section 9.4): a capital with its serifs; lines of type to the left, middle and
         // right; words down a spine one above the other, or running along it; a book on its spine.
         LETTERS, ALIGN_LEFT, ALIGN_CENTRE, ALIGN_RIGHT, STACKED, ALONG, SPINE,
@@ -232,6 +234,13 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     canvas.drawPath(path, stroke)
                 }
                 canvas.restore()
+            }
+            Icon.KEEPSAKE -> {
+                stroke.strokeWidth = 1.7f
+                canvas.save(); canvas.rotate(-7f, 12f, 8f); r.set(7f, 2.8f, 16.5f, 14f); canvas.drawRoundRect(r, 1.2f, 1.2f, stroke); canvas.restore()
+                solid.color = if (fill != 0) fill else Ui.CARD
+                path.moveTo(3.5f, 10.5f); path.lineTo(8.5f, 10.5f); path.quadTo(12f, 15f, 15.5f, 10.5f); path.lineTo(20.5f, 10.5f); path.lineTo(20.5f, 21f); path.lineTo(3.5f, 21f); path.close()
+                canvas.drawPath(path, solid); canvas.drawPath(path, stroke)
             }
             Icon.PASTE -> {
                 stroke.strokeWidth = 1.7f

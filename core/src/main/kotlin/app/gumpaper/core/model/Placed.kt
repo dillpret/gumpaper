@@ -98,6 +98,8 @@ data class PlacedObject(
     override val scale: Float = 1f,
     override val trashedAt: Long? = null,
     override val taped: Boolean = false,
+    /** The Keepsake it came from (TAG-04), or null: a sticker, a strip of tape or a sticky note can be a use too. */
+    val keepsake: Id? = null,
 ) : Placed {
     init {
         require(surface.kind in KINDS && surface.parent != null && surface.size != null) { "a placed object is a sized object surface on a parent" }

@@ -38,7 +38,7 @@ class StudyInput(
 
     var tool = Tool.PEN
     /** The pen's brush and its stored style id. */
-    var pen: Pair<BrushStyle, Id>? = null
+    var pen: app.gumpaper.app.surface.Pen? = null
     /** Eraser radius in screen pixels (the prototype's fine eraser). */
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
@@ -252,13 +252,13 @@ class StudyInput(
             return SurfaceStack(view.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))))
         }
         override val paper get() = view.layout!!.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) }
-        override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> {
-            if (onClip) return Mark(Id.new(), action, styleId) to emptyList()
+        override fun newMark(action: Id, pen: app.gumpaper.app.surface.Pen): Pair<Mark, List<Op>> {
+            if (onClip) return Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to emptyList()
             // ANNO-05, ANNO-11: the mark joins the focused note, or creates the armed one.
             val target = notes?.targetForNewMark() ?: app.gumpaper.core.notes.NoteFocus.Target.Standalone
-            val newNote = if (target == app.gumpaper.core.notes.NoteFocus.Target.CreateNote) newNote(Brushes.argb(style)) else null
+            val newNote = if (target == app.gumpaper.core.notes.NoteFocus.Target.CreateNote) newNote(Brushes.argb(pen.style)) else null
             val noteId = newNote?.first?.id ?: (target as? app.gumpaper.core.notes.NoteFocus.Target.Join)?.note
-            return Mark(Id.new(), action, styleId, annotation = noteId) to listOfNotNull(newNote?.let { (a, sec) -> Op.AddAnnotation(a, sec) })
+            return Mark(Id.new(), action, pen.styleId, annotation = noteId, keepsake = pen.keepsake) to listOfNotNull(newNote?.let { (a, sec) -> Op.AddAnnotation(a, sec) })
         }
         override fun edited() { statsFromWriter(); onEdited?.invoke() }
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { view.eraser = at?.let { Triple(it.first - view.left, it.second, it.third) }; statsFromWriter(); view.invalidate() }

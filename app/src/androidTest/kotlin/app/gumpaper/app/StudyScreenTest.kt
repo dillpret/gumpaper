@@ -434,14 +434,15 @@ class StudyScreenTest {
             assertEquals(3, on(s) { _ -> w.workshop.contents.itemsIn(roll).size })
             // WU-18: deleting a tool and the new pouch puts them in the wastebasket; the bin opens it.
             val gone = on(s) { _ -> w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.WAX }.stationery.id }
+            val binnedBefore = on(s) { _ -> w.workshop.contents.trashed().size } // what other tests threw away
             on(s) { _ -> w.workshop.trash(gone); w.workshop.trashContainer(pouch) }
             on(s) { _ -> w.openWastebasket() }
-            assertEquals(2, on(s) { _ -> w.wastebasket!!.entries.size })
+            assertEquals(binnedBefore + 2, on(s) { _ -> w.wastebasket!!.entries.size })
             // SAFE-10: the wastebasket says how much storage it holds.
             assertTrue(on(s) { _ -> w.wastebasket!!.size.text.toString() }.startsWith("holds "))
             shot("03q-wastebasket")
             on(s) { _ -> w.workshop.restore(gone) }
-            assertEquals(1, on(s) { _ -> w.wastebasket!!.entries.size })
+            assertEquals(binnedBefore + 1, on(s) { _ -> w.wastebasket!!.entries.size })
             assertTrue("Back closes the wastebasket first", on(s) { a -> a.study!!.back() == app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY && w.wastebasket == null })
             // BAG-06 (owner, 2026-12-20): quick slots are loops on the cover flap. Drag a pen off the
             // face into the flap, and a slotted one out onto the face; pockets and loops hold tools.

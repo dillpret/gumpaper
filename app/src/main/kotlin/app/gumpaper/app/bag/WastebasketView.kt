@@ -176,16 +176,31 @@ class WastebasketView(
     }
 
     private fun describe(t: BagContents.Trashed): String = when (t) {
-        is BagContents.Trashed.Tool -> when (t.item.stationery.tool) { ToolType.STICKY_NOTE -> "Sticky notes"; ToolType.SCRAP -> "Paper pad"; ToolType.TAPE -> "Roll of tape"; ToolType.LETTERING -> "Lettering style"; else -> t.item.stationery.tool.code.replaceFirstChar { it.uppercase() } }
-        is BagContents.Trashed.Box -> (when (t.holder.container.kind) { ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"; ContainerKind.STICKER_BOOK -> "Sticker book"; ContainerKind.TAPE_RING -> "Tape ring"; ContainerKind.TYPE_CASE -> "Type case"; ContainerKind.POUCH -> "Pouch" }) + count(t.contents.size)
+        is BagContents.Trashed.Tool -> t.item.stationery.tool.title()
+        // SAFE-14: a Keepsake and its pocket are one entry and come back together.
+        is BagContents.Trashed.Box -> if (t.holder.container.kind == ContainerKind.KEEPSAKE) (t.contents.firstOrNull()?.stationery?.tool?.keepsakeTitle() ?: "Keepsake") + " and its clipping pocket" else (when (t.holder.container.kind) { ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"; ContainerKind.STICKER_BOOK -> "Sticker book"; ContainerKind.TAPE_RING -> "Tape ring"; ContainerKind.TYPE_CASE -> "Type case"; ContainerKind.POUCH -> "Pouch"; ContainerKind.KEEPSAKE -> "Clipping pocket" }) + count(t.contents.size)
         is BagContents.Trashed.Panel -> "Divider \u201c${t.divider.icon}\u201d" + count(t.items.size + t.boxes.size)
     }
 
     private fun count(n: Int) = if (n == 0) "" else " and $n ${if (n == 1) "thing" else "things"} with it"
 
     private fun confirmDispose(t: BagContents.Trashed) {
-        AlertDialog.Builder(context).setMessage("Throw away ${describe(t).replaceFirstChar { it.lowercase() }} for good? This can't be undone. Ink you drew with it stays.")
+        AlertDialog.Builder(context).setMessage("Throw away ${describe(t).replaceFirstChar { it.lowercase() }} for good? This can't be undone. " + collectionsLost(keepsakesIn(t)) + "Ink you drew with it stays.")
             .setPositiveButton("Throw away") { _, _ -> workshop.dispose(t.id) }.setNegativeButton("Keep", null).show()
+    }
+
+    /** How many Keepsakes go with [t]. */
+    private fun keepsakesIn(t: BagContents.Trashed): Int = when (t) {
+        is BagContents.Trashed.Tool -> 0
+        is BagContents.Trashed.Box -> if (t.holder.container.kind == ContainerKind.KEEPSAKE) 1 else 0
+        is BagContents.Trashed.Panel -> t.boxes.count { it.container.kind == ContainerKind.KEEPSAKE }
+    }
+
+    /** SAFE-14: a thrown-away Keepsake's collection is gone, though nothing on the pages is. */
+    private fun collectionsLost(n: Int) = when (n) {
+        0 -> ""
+        1 -> "Its collection goes with it: you can no longer look up where that Keepsake was used. "
+        else -> "The collections of its $n Keepsakes go too: you can no longer look up where they were used. "
     }
 
     private fun confirmEmpty() {
@@ -195,7 +210,8 @@ class WastebasketView(
         if (n + books.size == 0) return
         val bibles = books.count { !it.isNotebook }; val notebooks = books.size - bibles
         val lost = (if (bibles == 0) "" else " ${if (bibles == 1) "The Bible" else "The $bibles Bibles"} in it will lose every note, highlight and all their ink.") +
-            (if (notebooks == 0) "" else " ${if (notebooks == 1) "The notebook" else "The $notebooks notebooks"} in it will lose every page and all their ink.")
+            (if (notebooks == 0) "" else " ${if (notebooks == 1) "The notebook" else "The $notebooks notebooks"} in it will lose every page and all their ink.") +
+            entries.sumOf(::keepsakesIn).let { k -> if (k == 0) "" else " The ${if (k == 1) "Keepsake" else "$k Keepsakes"} in it will lose ${if (k == 1) "its collection" else "their collections"}, but the ink on your pages stays." }
         AlertDialog.Builder(context).setMessage("Throw away all ${n + books.size} things in the wastebasket for good?$lost This can't be undone.")
             .setPositiveButton("Empty it") { _, _ -> workshop.emptyWastebasket(); notes.forEach { desk?.disposeNote(it) }; books.forEach { desk?.dispose(it.book) }; refresh() }.setNegativeButton("Keep", null).show()
     }
@@ -211,7 +227,12 @@ class WastebasketView(
                 is BagContents.Trashed.Tool -> { canvas.rotate(20f, 0f, 50f); ToolArt.draw(canvas, t.item.stationery.tool, t.item.stationery.style?.let(styleOf)) }
                 is BagContents.Trashed.Box -> {
                     p.color = t.holder.container.argb
-                    if (t.holder.container.kind == ContainerKind.PEN_ROLL) { r.set(-14f, 10f, 14f, 106f); canvas.drawRoundRect(r, 8f, 8f, p) }
+                    val kept = t.contents.firstOrNull()?.stationery?.takeIf { t.holder.container.kind == ContainerKind.KEEPSAKE }
+                    if (kept != null) {
+                        val (w, h) = KeepsakeArt.size(kept.tool); r.set(-w / 2, 0f, w / 2, h)
+                        KeepsakeArt.draw(canvas, RectF(r), t.holder.container.argb, kept.tool, 2) { ToolArt.draw(canvas, kept.tool, kept.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, kept.tool) }
+                    }
+                    else if (t.holder.container.kind == ContainerKind.PEN_ROLL) { r.set(-14f, 10f, 14f, 106f); canvas.drawRoundRect(r, 8f, 8f, p) }
                     else { r.set(-40f, 40f, 40f, 80f); canvas.drawRoundRect(r, 7f, 7f, p) }
                 }
                 is BagContents.Trashed.Panel -> {

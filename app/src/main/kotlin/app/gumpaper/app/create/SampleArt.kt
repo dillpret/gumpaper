@@ -29,6 +29,9 @@ import app.gumpaper.text.layout.Markers
 import kotlin.math.max
 import kotlin.math.min
 
+/** The ink colours of a Bible's printed text. */
+fun BibleBinding.textColours() = TextColours(bodyArgb, verseNumberArgb, headingArgb, christArgb, chapterNumberArgb)
+
 /**
  * The binding workshop's sample (CREATE-04) and how it is drawn, shared by the sample beside the
  * options and the full-screen try-out. Owner, 2026-12-19: show following chapters of one book
@@ -204,7 +207,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
 
     // ---- Drawing ----
 
-    fun colours(b: BibleBinding) = TextColours(b.bodyArgb, b.verseNumberArgb, b.headingArgb, b.christArgb, b.chapterNumberArgb)
+    fun colours(b: BibleBinding) = b.textColours()
 
     private fun edge(b: BibleBinding) = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFE7DFCF.toInt() }
 

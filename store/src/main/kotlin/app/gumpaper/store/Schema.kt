@@ -25,6 +25,7 @@ object Schema {
         Migration(12, "Pasted text clippings") { db -> V12.forEach { db.exec(it) } },
         Migration(13, "Placed objects") { db -> V13.forEach { db.exec(it) } },
         Migration(14, "Shaped and framed clippings") { db -> V14.forEach { db.exec(it) } },
+        Migration(15, "Placed objects remember their Keepsake") { db -> V15.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -224,5 +225,12 @@ object Schema {
     private val V14 = listOf(
         // OBJECT-17 to OBJECT-20: a clipping's shape, edge and frame (LookCodec text), null for the plain scrap.
         """ALTER TABLE scripture_clip ADD COLUMN look TEXT""",
+    )
+
+    private val V15 = listOf(
+        // TAG-04: a sticker, strip of tape or sticky note made with a Keepsake is a use of it, like a
+        // mark (mark.keepsake_id, from version 1).
+        """ALTER TABLE placed_object ADD COLUMN keepsake_id BLOB REFERENCES keepsake(id)""",
+        """CREATE INDEX placed_object_keepsake ON placed_object(keepsake_id) WHERE keepsake_id IS NOT NULL""",
     )
 }

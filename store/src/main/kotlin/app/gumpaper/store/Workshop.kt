@@ -10,6 +10,7 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.KEEPSAKE_TOOLS
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolLook
@@ -59,8 +60,49 @@ class Workshop(
         val src = contents.item(id) ?: return null
         if (src.stationery.tool == ToolType.ERASER) return null
         val item = src.stationery.copy(id = newId(), keepsake = null, createdAt = clock(), trashedAt = null)
-        perform(Op.AddStationery(item, src.place.copy(xMm = src.place.xMm + DUPLICATE_STEP_MM, yMm = src.place.yMm + DUPLICATE_STEP_MM)))
+        // TOOL-07: a Keepsake's copy is ordinary, so it lies beside the pocket, not in it.
+        val place = pocketOf(src)?.let { besidePocket(it) } ?: src.place.copy(xMm = src.place.xMm + DUPLICATE_STEP_MM, yMm = src.place.yMm + DUPLICATE_STEP_MM)
+        perform(Op.AddStationery(item, place))
         return item.id
+    }
+
+    // ---- Keepsakes (TOOL-06, TAG-05) ----
+
+    private fun pocketOf(i: BagContents.Item): BagContents.Holder? = i.stationery.keepsake?.let(contents::container)
+
+    /** The clipping pocket [item] is clipped to, or null for an ordinary tool. */
+    fun pocketOf(item: Id): BagContents.Holder? = contents.item(item)?.let { pocketOf(it) }
+
+    /** Loose on the panel next to [pocket]: to its right where there is room, else to its left. */
+    private fun besidePocket(pocket: BagContents.Holder): Place = pocket.place.let {
+        Place(it.divider, if (it.xMm < POCKET_TURN_MM) it.xMm + POCKET_STEP_MM else it.xMm - POCKET_STEP_MM / 2, it.yMm)
+    }
+
+    /**
+     * Makes [id] a Keepsake (TOOL-06; the caller confirms first): it is locked as it is now, and a
+     * clipping pocket at [pocket] on the panel holds it from here on. It is permanent, so like
+     * throwing something away it clears the bag's undo history: an older step could otherwise
+     * change the look that is now locked. Returns the Keepsake's id, or null when it can't be one.
+     */
+    fun makeKeepsake(id: Id, pocket: Place, argb: Int): Id? {
+        val item = contents.item(id) ?: return null
+        if (item.stationery.keepsake != null || item.stationery.trashedAt != null || item.stationery.tool !in KEEPSAKE_TOOLS) return null
+        val k = newId()
+        val at = pocket.copy(container = null, rotDeg = 0f)
+        permanently(listOf(
+            Op.SetKeepsake(bag, id, null, k),
+            Op.AddContainer(Container(k, bag, ContainerKind.KEEPSAKE, "paper", argb, clock()), at),
+            Op.MoveItem(id, item.place, Place(at.divider, 0.0, 0.0, 0f, k)),
+        ))
+        return k
+    }
+
+    /** Applies [ops] for good: nothing is recorded and the bag's undo history starts afresh. */
+    private fun permanently(ops: List<Op>) {
+        contents.apply(Edit(newId(), bag, ops))
+        history.clear()
+        saves.submit(Edits.disposeWrite(bag, ops, clock()))
+        listeners.forEach { it() }
     }
 
     /** Changes the tool's look for future ink only (TOOL-03). */
@@ -78,6 +120,11 @@ class Workshop(
     fun move(id: Id, to: Place) {
         contents.item(id)?.let { item ->
             if (item.stationery.tool == ToolType.ERASER) return
+            pocketOf(item)?.let { p ->
+                // A Keepsake never leaves its pocket: it goes along (TAG-05), and out of a quick slot it goes home.
+                if (contents.inQuickSlot(id)) takeOutOfQuickSlot(id, to) else if (to.container == null) move(p.container.id, to)
+                return
+            }
             val into = to.container
             val fixed = if (into == null) to else {
                 val holder = contents.container(into) ?: return
@@ -93,7 +140,8 @@ class Workshop(
         val ops = ArrayList<Op>()
         ops += Op.MoveItem(id, holder.place, dest)
         if (dest.divider != holder.place.divider) {
-            contents.itemsIn(id).forEach { ops += Op.MoveItem(it.stationery.id, it.place, it.place.copy(divider = dest.divider)) }
+            // One that is out in a quick slot still belongs here.
+            contents.trashedOrLiveIn(id).forEach { ops += Op.MoveItem(it.stationery.id, it.place, it.place.copy(divider = dest.divider)) }
         }
         perform(*ops.toTypedArray())
     }
@@ -103,7 +151,8 @@ class Workshop(
         val c = contents.container(container) ?: return false
         val i = contents.item(item) ?: return false
         if (i.place.container == container && !contents.inQuickSlot(item) || i.stationery.tool == ToolType.ERASER) return false
-        if (!hasRoom(container) || !c.container.kind.holds(i.stationery.tool)) return false
+        pocketOf(i)?.let { return it.container.id == container && takeOutOfQuickSlot(item, it.place) }
+        if (c.container.kind == ContainerKind.KEEPSAKE || !hasRoom(container) || !c.container.kind.holds(i.stationery.tool)) return false
         val to = Place(c.place.divider, nextSlot(container), 0.0, 0f, container)
         // Out of a quick slot and into the holder is one step.
         if (contents.inQuickSlot(item)) return takeOutOfQuickSlot(item, to)
@@ -123,6 +172,7 @@ class Workshop(
         val i = contents.item(item) ?: return
         if (contents.inQuickSlot(item)) { takeOutOfQuickSlot(item, out.copy(container = null)); return }
         if (i.place.container == null) return
+        if (pocketOf(i) != null) { move(item, out); return }
         perform(Op.MoveItem(item, i.place, out.copy(container = null)))
     }
 
@@ -148,6 +198,8 @@ class Workshop(
     fun trash(id: Id) {
         val it = contents.item(id) ?: return
         if (it.stationery.tool == ToolType.ERASER || it.stationery.trashedAt != null) return
+        // SAFE-14: a Keepsake and its pocket go, and come back, together.
+        pocketOf(it)?.let { p -> trashContainer(p.container.id); return }
         perform(Op.TrashStationery(id, null, clock()))
     }
 
@@ -221,7 +273,10 @@ class Workshop(
         val outItem = contents.item(out) ?: return false
         if (outItem.stationery.tool == ToolType.ERASER) return false
         val next = now.map { if (it == out) id else it }
-        perform(Op.SetQuickSlots(bag, stored, next), Op.MoveItem(out, outItem.place, item.place))
+        val swap = Op.SetQuickSlots(bag, stored, next)
+        // A Keepsake goes back to its own pocket, and nothing else goes into one.
+        val home = pocketOf(item)?.let { besidePocket(it) } ?: item.place
+        if (pocketOf(outItem) != null) perform(swap) else perform(swap, Op.MoveItem(out, outItem.place, home))
         return true
     }
 
@@ -233,6 +288,8 @@ class Workshop(
         val item = contents.item(id) ?: return false
         if (item.stationery.tool == ToolType.ERASER || !contents.inQuickSlot(id)) return false
         val stored = contents.quickSlotIds
+        // A Keepsake goes home to its pocket, wherever it is let go.
+        if (pocketOf(item) != null) { perform(Op.SetQuickSlots(bag, stored, stored - id)); return true }
         val fixed = to.container?.let { c ->
             val h = contents.container(c) ?: return false
             if (!hasRoom(c)) return false
@@ -260,7 +317,7 @@ class Workshop(
             ops += Op.SetContainer(h.container, h.container.copy(trashedAt = null))
             if (h.place.divider !in liveIds) {
                 ops += Op.MoveItem(id, h.place, h.place.copy(divider = first.id))
-                contents.itemsIn(id).forEach { ops += Op.MoveItem(it.stationery.id, it.place, it.place.copy(divider = first.id)) }
+                contents.trashedOrLiveIn(id).forEach { ops += Op.MoveItem(it.stationery.id, it.place, it.place.copy(divider = first.id)) }
             }
         }
         contents.item(id)?.let { i ->
@@ -307,10 +364,7 @@ class Workshop(
         for (g in gone) contents.labelBytes(g)?.let { ops += Op.SetLabel(bag, g, it, null) }
         val slots = contents.quickSlotIds
         if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))
-        contents.apply(Edit(newId(), bag, ops))
-        history.clear()
-        saves.submit(Edits.disposeWrite(bag, ops, clock()))
-        listeners.forEach { it() }
+        permanently(ops)
     }
 
     /** Empties the wastebasket (SAFE-10, SAFE-12; the caller confirms first). */
@@ -360,6 +414,9 @@ class Workshop(
 
     companion object {
         const val DUPLICATE_STEP_MM = 8.0
+        /** A pocket's width and a little: how far beside it something loose is laid, and where that turns to its left. */
+        const val POCKET_STEP_MM = 50.0
+        private const val POCKET_TURN_MM = 170.0
         const val HISTORY_DEPTH = 200
 
         /** Loads a bag's contents and its workshop history. */

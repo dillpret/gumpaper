@@ -27,6 +27,10 @@ class SatchelView(
     private val styleOf: (Id) -> ToolLook?,
     private val onPick: (BagContents.Item) -> Unit,
     private val onOpen: () -> Unit,
+    /** Opens the collection of the Keepsake in hand (TAG-06). */
+    private val onCollection: (Id) -> Unit = {},
+    /** How many places a Keepsake was used, up to the few its pocket shows (TAG-05). */
+    private val prints: (Id) -> Int = { 0 },
 ) : View(context) {
     /** The tool in hand (pen, pencil, ... or the eraser). */
     var chosen: Id? = null
@@ -55,6 +59,24 @@ class SatchelView(
         return c.items.firstOrNull { it.stationery.id == id }
     }
 
+    /** The Keepsake in hand: its clipping pocket hangs at the end, a target of its own beside the tool (TAG-06). */
+    private fun keepsake(): BagContents.Item? = chosen?.let { id -> contents().items.firstOrNull { it.stationery.id == id && it.stationery.keepsake != null } }
+
+    /** Where the tools end, in flap millimetres. */
+    private fun toolsEnd(): Float {
+        val n = slots().size
+        val a = active()
+        return if (a != null) CoverFlap.activeX(n, a) + ToolArt.size(a.stationery.tool).widthMm / 2 + 3f
+            else (CoverFlap.slotX(n - 1) + CoverFlap.PITCH / 2 + 4f).coerceAtLeast(CoverFlap.STAR_W + 10f)
+    }
+
+    /** The little pocket's place in this view's pixels, or null with no Keepsake in hand. */
+    fun pocketRect(): RectF? {
+        keepsake() ?: return null
+        val left = pad + toolsEnd() * k
+        return RectF(left, topInset.toFloat(), left + POCKET_MM * k, height.toFloat())
+    }
+
     /** The flap's lower edge, in this view's pixels. */
     val flapBottom get() = topInset + VISIBLE_MM * k
 
@@ -69,10 +91,7 @@ class SatchelView(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val n = slots().size
-        val a = active()
-        val right = if (a != null) CoverFlap.activeX(n, a) + ToolArt.size(a.stationery.tool).widthMm / 2 + 3f
-            else (CoverFlap.slotX(n - 1) + CoverFlap.PITCH / 2 + 4f).coerceAtLeast(CoverFlap.STAR_W + 10f)
+        val right = toolsEnd() + if (keepsake() != null) POCKET_MM else 0f
         setMeasuredDimension((pad + right * k).toInt(), (flapBottom + (CoverFlap.POKE + CoverFlap.RAISE + 4f) * k).toInt())
     }
 
@@ -88,10 +107,24 @@ class SatchelView(
             letters = { if (!mirrored) BagLetterArt.draw(it, c.bag, c.lettersOn(c.bag), look.argb, k) })
         active()?.let { a -> CoverFlap.drawActive(canvas, a, styleOf, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
         canvas.restore()
+        drawPocket(canvas, c)
+    }
+
+    private fun drawPocket(canvas: Canvas, c: BagContents) {
+        val at = pocketRect() ?: return
+        val it = keepsake()!!; val id = it.stationery.keepsake!!
+        val (w, h) = KeepsakeArt.size(it.stationery.tool)
+        val s = min((at.width() - 4 * k) / w, (at.height() - 3 * k) / h)
+        canvas.save(); canvas.translate(at.centerX() - w * s / 2, at.top + 1.5f * k); canvas.scale(s, s)
+        KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), c.container(id)?.container?.argb ?: KeepsakeArt.paperFor(it.stationery.style?.let(styleOf)), it.stationery.tool, prints(id)) {
+            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, it.stationery.tool)
+        }
+        canvas.restore()
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
+        if (pocketRect()?.contains(e.x, e.y) == true) { onCollection(keepsake()!!.stationery.keepsake!!); return true }
         val mx = (e.x - pad) / k; val my = (e.y - flapBottom) / k
         val items = slots()
         if (!CoverFlap.onBuckle(mx, my)) {
@@ -109,6 +142,8 @@ class SatchelView(
         const val PX_PER_MM_DP = 1.6f
         /** How much of the flap shows above its lower edge, in millimetres. */
         const val VISIBLE_MM = 24f
+        /** The width of the little clipping pocket beside a Keepsake in hand: a full 48 dp to touch. */
+        const val POCKET_MM = 31f
     }
 }
 
@@ -156,11 +191,15 @@ class OpenBagView(
     private val chosen: Id? = null,
     /** Left-handed, the tool in hand stands beside the bag's left edge, as on the closed satchel. */
     private val activeLeft: Boolean = false,
+    /** Opens a Keepsake's collection from its clipping pocket (TAG-05). */
+    private val onCollection: (Id) -> Unit = {},
+    /** How many places a Keepsake was used, up to the few its pocket shows (TAG-05). */
+    prints: (Id) -> Int = { 0 },
 ) : View(context) {
     /** Where the closed satchel's flap is on screen, to open out of and close back into. */
     class SatchelOrigin(val x: Float, val y: Float, val pxPerMm: Float)
 
-    private val face = BagFace(styleOf, inkArt)
+    private val face = BagFace(styleOf, inkArt).also { it.prints = prints }
     private val scrim = Paint().apply { color = 0x66000000 }
     private var k = 1f; private var fx = 0f; private var fy = 0f
     /** 0 = still the closed satchel at the top edge, 1 = open in the middle. */
@@ -304,6 +343,8 @@ class OpenBagView(
         if (face.leafAt(c, divider, openContainer, mx, my)) { invalidate(); return true }
         face.itemInOpen(c, divider, openContainer, mx, my)?.let { onPick(it); return true }
         face.containerAt(c, divider, openContainer, mx, my)?.let { h ->
+            // The tool in its pocket was tried first, so this is the envelope: its clippings come out (TAG-06).
+            if (h.container.kind == app.gumpaper.core.model.ContainerKind.KEEPSAKE) { onCollection(h.container.id); return true }
             // Tapping an open container's body closes it; a closed one opens in place. Pockets and loops stay as they are.
             if (!h.container.kind.alwaysOpen) setOpen(if (h.container.id == openContainer) null else h.container.id)
             return true

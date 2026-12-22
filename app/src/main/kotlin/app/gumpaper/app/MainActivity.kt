@@ -65,8 +65,8 @@ class MainActivity : Activity() {
             s.onNewNotebook = { showNotebookBinding(s.bible) }
             s.onPickPicture = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
-            // Back into another Bible lands on the history place, after any notebook it reopens.
-            s.onOpenBibleAt = { b, at -> openStudy(b); study?.let { n -> n.post { n.arrive(at) } } }
+            // A place in another Bible (a history place, a clipping of a Keepsake) is gone to after any notebook it reopens.
+            s.onOpenBibleThen = { b, go -> openStudy(b); study?.let { n -> n.post { go(n) } } }
             show(s)
             s.takeShared()
         }

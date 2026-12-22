@@ -118,6 +118,14 @@ sealed interface Op {
         override fun inverse() = SetStationeryStyle(item, to, from)
     }
 
+    /**
+     * A tool becomes the Keepsake [to] (TOOL-06): it locks and is its own category (TAG-01). It is
+     * permanent, so it is never recorded in a history; the inverse exists only for completeness.
+     */
+    class SetKeepsake(val bag: Id, val item: Id, val from: Id?, val to: Id?) : Op {
+        override fun inverse() = SetKeepsake(bag, item, to, from)
+    }
+
     /** To the wastebasket ([to] set) or back (SAFE-09). */
     class TrashStationery(val item: Id, val from: Long?, val to: Long?) : Op {
         override fun inverse() = TrashStationery(item, to, from)

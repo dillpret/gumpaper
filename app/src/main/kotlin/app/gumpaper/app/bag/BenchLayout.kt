@@ -14,6 +14,9 @@ import app.gumpaper.app.Ui
  * about 40% of the screen, the sheet to try it on in the rest; in portrait the sheet is on top.
  */
 object BenchLayout {
+    /** "Make it a Keepsake" beside Done, in words because it is for good (UX-13), or null without [onKeepsake]. */
+    fun keepsakeButton(context: Context, onKeepsake: (() -> Unit)?): View? = onKeepsake?.let { Ui.iconTextPill(context, Icon.KEEPSAKE, "Make it a Keepsake", it) }
+
     fun lay(
         context: Context, title: String, note: String, preview: View?, controls: View, sheet: ScratchSheet,
         /** Undoes the last change made with the controls; null when there is nothing to undo there. */

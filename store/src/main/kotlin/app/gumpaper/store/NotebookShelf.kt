@@ -146,8 +146,8 @@ object NotebookShelf {
         }
         // One new mark per old one, so a stroke that ran onto a heading is still one stroke.
         val byMark = surfaceOf.keys.flatMap { doc.inkIn(it, EVERYWHERE, withPreview = false) }.groupBy { it.portion.mark }
-        for ((_, ink) in byMark) {
-            val mark = Mark(newId(), action, ink.first().style)
+        for ((old, ink) in byMark) {
+            val mark = Mark(newId(), action, ink.first().style, keepsake = doc.keepsakeOf(old))
             ops += Op.AddMark(mark, ink.map { InkPortion(newId(), mark.id, surfaceOf.getValue(it.portion.surface), it.portion.origin, it.portion.bounds, it.portion.points) })
         }
         return Edit(action, workspace, ops).also(doc::perform)

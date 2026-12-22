@@ -33,8 +33,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26). Older edits still decode. */
-    private const val FORMAT = 5
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28). Older edits still decode. */
+    private const val FORMAT = 6
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -70,6 +70,7 @@ object EditCodec {
     private const val ADD_OBJECT = 35
     private const val REMOVE_OBJECT = 36
     private const val SET_OBJECT = 37
+    private const val SET_KEEPSAKE = 38
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -88,6 +89,7 @@ object EditCodec {
                 is Op.AddStationery -> { o.writeByte(ADD_STATIONERY); o.stationery(op.item); o.place(op.place) }
                 is Op.RemoveStationery -> { o.writeByte(REMOVE_STATIONERY); o.stationery(op.item); o.place(op.place) }
                 is Op.SetStationeryStyle -> { o.writeByte(SET_STATIONERY_STYLE); o.id(op.item); o.idOrNull(op.from); o.idOrNull(op.to) }
+                is Op.SetKeepsake -> { o.writeByte(SET_KEEPSAKE); o.id(op.bag); o.id(op.item); o.idOrNull(op.from); o.idOrNull(op.to) }
                 is Op.TrashStationery -> { o.writeByte(TRASH_STATIONERY); o.id(op.item); o.longOrNull(op.from); o.longOrNull(op.to) }
                 is Op.MoveItem -> { o.writeByte(MOVE_ITEM); o.id(op.item); o.place(op.from); o.place(op.to) }
                 is Op.AddDivider -> { o.writeByte(ADD_DIVIDER); o.divider(op.divider) }
@@ -135,6 +137,7 @@ object EditCodec {
                 ADD_STATIONERY -> Op.AddStationery(i.stationery(), i.place())
                 REMOVE_STATIONERY -> Op.RemoveStationery(i.stationery(), i.place())
                 SET_STATIONERY_STYLE -> Op.SetStationeryStyle(i.id(), i.idOrNull(), i.idOrNull())
+                SET_KEEPSAKE -> Op.SetKeepsake(i.id(), i.id(), i.idOrNull(), i.idOrNull())
                 TRASH_STATIONERY -> Op.TrashStationery(i.id(), i.longOrNull(), i.longOrNull())
                 MOVE_ITEM -> Op.MoveItem(i.id(), i.place(), i.place())
                 ADD_DIVIDER -> Op.AddDivider(i.divider())
@@ -150,9 +153,9 @@ object EditCodec {
                 ADD_CLIPPING -> Op.AddClipping(i.clip(format))
                 REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(format))
                 SET_CLIPPING -> Op.SetClipping(i.clip(format), i.clip(format))
-                ADD_OBJECT -> Op.AddObject(i.placed())
-                REMOVE_OBJECT -> Op.RemoveObject(i.placed())
-                SET_OBJECT -> Op.SetObject(i.placed(), i.placed())
+                ADD_OBJECT -> Op.AddObject(i.placed(format))
+                REMOVE_OBJECT -> Op.RemoveObject(i.placed(format))
+                SET_OBJECT -> Op.SetObject(i.placed(format), i.placed(format))
                 ADD_SURFACE -> Op.AddSurface(i.surface(outlines))
                 REMOVE_SURFACE -> Op.RemoveSurface(i.surface(outlines))
                 SET_SURFACE_ORDER -> Op.SetSurfaceOrder(i.id(), i.readUTF(), i.readUTF())
@@ -194,10 +197,12 @@ object EditCodec {
     // A look can hold a traced cut, longer than writeUTF allows, so it goes as bytes.
     private fun DataOutputStream.placed(p: PlacedObject) {
         surface(p.surface); blob(LookCodec.encode(p.look).toByteArray())
-        writeDouble(p.xMm); writeDouble(p.yMm); writeFloat(p.rotDeg); writeFloat(p.scale); longOrNull(p.trashedAt); writeBoolean(p.taped)
+        writeDouble(p.xMm); writeDouble(p.yMm); writeFloat(p.rotDeg); writeFloat(p.scale); longOrNull(p.trashedAt); writeBoolean(p.taped); idOrNull(p.keepsake)
     }
-    private fun DataInputStream.placed() = PlacedObject(
+    /** Format 6 and later store which Keepsake it came from (WU-28). */
+    private fun DataInputStream.placed(format: Int) = PlacedObject(
         surface(true), LookCodec.decode(String(blob()!!)), readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), readBoolean(),
+        if (format >= 6) idOrNull() else null,
     )
 
     private fun DataOutputStream.heading(h: Heading) { surface(h.surface); writeByte(h.level); writeDouble(h.xMm); writeDouble(h.yMm); longOrNull(h.trashedAt) }

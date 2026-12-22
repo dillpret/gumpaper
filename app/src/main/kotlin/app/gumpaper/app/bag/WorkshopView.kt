@@ -59,6 +59,10 @@ class WorkshopView(
     private val onSatchelLook: (app.gumpaper.core.bag.SatchelLook) -> Unit = {},
     /** Making pads and stickers, some of them from pictures (Section 9.2). */
     private val pictures: PictureDesk? = null,
+    /** Opens a Keepsake's collection (TAG-06). */
+    private val onCollection: (Id) -> Unit = {},
+    /** How many places a Keepsake was used, up to the few its pocket shows (TAG-05). */
+    private val prints: (Id) -> Int = { 0 },
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -362,6 +366,7 @@ class WorkshopView(
     fun openBench(item: Id) {
         val it = contents.item(item) ?: return
         val style = it.stationery.style ?: return
+        if (it.stationery.keepsake != null) return // locked for good (TOOL-06)
         val desk = pictures
         if (it.stationery.tool == ToolType.LETTERING) {
             if (desk == null || styleOf(style) !is LetterStyle) return
@@ -372,12 +377,70 @@ class WorkshopView(
         if (it.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) {
             if (desk == null || styleOf(style) !is Sheet) return
             closeBench()
-            padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen()) { closeBench() })
+            padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen(), keepsakeOffer(item)) { closeBench() })
             return
         }
         closeBench()
-        bench = show(BenchView(context, workshop, item, meshes, { styleOf(it) as? BrushStyle }) { closeBench() })
+        bench = show(BenchView(context, workshop, item, meshes, { styleOf(it) as? BrushStyle }, keepsakeOffer(item)) { closeBench() })
     }
+
+    // ---- Keepsakes (TOOL-06, TAG-05) ----
+
+    private fun keepsakeOffer(id: Id): (() -> Unit)? =
+        if (contents.item(id)?.stationery?.tool in app.gumpaper.core.model.KEEPSAKE_TOOLS) ({ confirmKeepsake(id) }) else null
+
+    /** TOOL-06: says what a Keepsake is and that it is for good, then makes it one. */
+    internal fun confirmKeepsake(id: Id): AlertDialog? {
+        val tool = contents.item(id)?.stationery?.tool ?: return null
+        val many = tool == ToolType.STICKY_NOTE
+        val it = if (many) "them" else "it"
+        return AlertDialog.Builder(context).setTitle("Make ${if (many) "these sticky notes" else "this " + tool.title().replaceFirstChar { c -> c.lowercase() }} a Keepsake?")
+            .setMessage("A Keepsake collects every place you use $it. ${if (many) "They get" else "It gets"} a clipping pocket in your bag, and tapping the pocket shows all those places together, whichever book they are in.\n\n" +
+                "This is permanent. ${if (many) "They stay" else "It stays"} exactly as ${if (many) "they are" else "it is"} now and can't be changed again. Only what you add from now on is collected, not marks you have already made.\n\n" +
+                "To try another look later, duplicate $it: the copy is an ordinary one you can edit.")
+            .setPositiveButton("Make it a Keepsake") { _, _ -> makeKeepsake(id) }.setNegativeButton("Not yet", null).show()
+    }
+
+    /** Locks [id] and shows it in its new pocket. Returns the Keepsake's id. */
+    internal fun makeKeepsake(id: Id): Id? {
+        val item = contents.item(id) ?: return null
+        closeBench()
+        val made = workshop.makeKeepsake(id, pocketSpot(item), KeepsakeArt.paperFor(item.stationery.style?.let(styleOf))) ?: return null
+        openContainer = null
+        divider = contents.container(made)?.place?.divider ?: divider
+        note("It has its own clipping pocket now. Tap the pocket to see where you used it.")
+        return made
+    }
+
+    /** The clearest place for [item]'s pocket on its divider, as near the tool as it can be. */
+    private fun pocketSpot(item: BagContents.Item): Place {
+        val d = item.place.divider
+        val (w, h) = KeepsakeArt.size(item.stationery.tool)
+        val taken = contents.containersOn(d).map { face0.bounds(contents, it, false) } + contents.itemsOn(d).filter { it.stationery.id != item.stationery.id }.map { o ->
+            val s = ToolArt.size(o.stationery.tool)
+            val b = Arrange.turnedBox(o.place.xMm, o.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), o.place.rotDeg)
+            RectF(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat())
+        }
+        val home = item.place.container?.let(contents::container)?.let { face0.bounds(contents, it, false) }
+        val x0 = (home?.left ?: item.place.xMm.toFloat()) - w / 2; val y0 = home?.top ?: item.place.yMm.toFloat()
+        fun covered(x: Float, y: Float) = taken.sumOf { b -> (maxOf(0f, minOf(x + w + 2f, b.right) - maxOf(x - 2f, b.left)) * maxOf(0f, minOf(y + h, b.bottom) - maxOf(y, b.top))).toDouble() }
+        var best = x0.coerceIn(BagFace.EDGE, FACE_W.toFloat() - BagFace.EDGE - w) to y0.coerceIn(BagFace.EDGE, FACE_H.toFloat() - BagFace.EDGE - h); var cost = Double.MAX_VALUE
+        var y = BagFace.EDGE + 4f
+        while (y <= FACE_H - BagFace.EDGE - h) {
+            var x = BagFace.EDGE + 2f
+            while (x <= FACE_W - BagFace.EDGE - w) {
+                // Covering nothing matters most, then staying close to where the tool was.
+                val c = covered(x, y) * 1000 + kotlin.math.hypot((x - x0).toDouble(), (y - y0).toDouble())
+                if (c < cost) { cost = c; best = x to y }
+                x += 4f
+            }
+            y += 4f
+        }
+        return Place(d, best.first.toDouble(), best.second.toDouble())
+    }
+
+    /** What the pockets show changed (their clippings were counted). */
+    fun refreshPrints() = table.refresh()
 
     private fun <V : View> show(v: V): V { v.elevation = Ui.dp(context, 24f); addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); v.requestApplyInsets(); return v }
 
@@ -532,6 +595,7 @@ class WorkshopView(
             ContainerKind.POUCH -> "canvas" to 0xFF6E8FA8.toInt()
             ContainerKind.STICKER_BOOK -> "cloth" to 0xFFB4637A.toInt()
             ContainerKind.TAPE_RING -> "leather" to 0xFF8A5B3C.toInt()
+            ContainerKind.KEEPSAKE -> return null // only made with its Keepsake
             ContainerKind.TYPE_CASE -> "wood" to 0xFF9A6B42.toInt()
         }
         val taken = contents.containersOn(d).size
@@ -559,7 +623,7 @@ class WorkshopView(
     private val face0 = BagFace(styleOf)
 
     companion object {
-        fun ContainerKind.label() = when (this) { ContainerKind.PEN_ROLL -> "pen roll"; ContainerKind.STICKER_BOOK -> "sticker book"; ContainerKind.TAPE_RING -> "tape ring"; ContainerKind.TYPE_CASE -> "type case"; ContainerKind.POCKET -> "pocket"; ContainerKind.LOOP -> "loop"; ContainerKind.POUCH -> "pouch" }
+        fun ContainerKind.label() = when (this) { ContainerKind.PEN_ROLL -> "pen roll"; ContainerKind.STICKER_BOOK -> "sticker book"; ContainerKind.TAPE_RING -> "tape ring"; ContainerKind.TYPE_CASE -> "type case"; ContainerKind.POCKET -> "pocket"; ContainerKind.LOOP -> "loop"; ContainerKind.POUCH -> "pouch"; ContainerKind.KEEPSAKE -> "clipping pocket" }
         const val FACE_W = BagFace.FACE_W
         const val FACE_H = BagFace.FACE_H
         const val TAB_H = BagFace.TAB_H
@@ -581,13 +645,15 @@ class WorkshopView(
     private inner class TableView : View(context) {
         private val wood = Paint().apply { color = Ui.palette.table }
         private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }).apply { editPills = true }
+        val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }).apply { editPills = true; prints = this@WorkshopView.prints }
         private var k = 1f; private var fx = 0f; private var fy = 0f
         private var bin = RectF()
         private var dragging: Id? = null
         private var dragDx = 0f; private var dragDy = 0f; private var dragX = 0f; private var dragY = 0f
         private var downX = 0f; private var downY = 0f; private var moved = false
         private var overBin = false
+        /** The Keepsake pressed in its pocket: dragging takes the whole pocket along, a tap is on the tool. */
+        private var pressedKeepsake: Id? = null
         /** A divider tab held to slide it along the top edge (owner, 2026-12-18: hold and drag). */
         private var tabDrag: app.gumpaper.core.model.Divider? = null
         private val books = ArrayList<Pair<RectF, BookCover>>()
@@ -771,7 +837,7 @@ class WorkshopView(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y; moved = false; dragX = e.x; dragY = e.y
-                    snapDx = 0.0; snapDy = 0.0; guides = emptyList(); dragRot = 0f; pillTap = null
+                    snapDx = 0.0; snapDy = 0.0; guides = emptyList(); dragRot = 0f; pillTap = null; pressedKeepsake = null
                     // Every move is delivered as it happens rather than batched per frame, so the
                     // lifted thing keeps up with the finger.
                     requestUnbufferedDispatch(e)
@@ -787,6 +853,10 @@ class WorkshopView(
                             dragging = it.stationery.id; dragDx = mx - CoverFlap.slotX(slot); dragDy = my - (HINGE + CoverFlap.toolTop(it))
                         }
                         slot != null -> {}
+                        inOpen != null && workshop.pocketOf(inOpen.stationery.id) != null -> {
+                            val h = workshop.pocketOf(inOpen.stationery.id)!!; val b = face.bounds(contents, h, true)
+                            pressedKeepsake = inOpen.stationery.id; dragging = h.container.id; dragDx = mx - b.left; dragDy = my - b.top
+                        }
                         inOpen != null -> {
                             val (sx, sy) = face.slotOf(contents, face.holderOf(contents, inOpen)!!, inOpen.stationery.id)!!
                             dragging = inOpen.stationery.id; dragDx = mx - sx; dragDy = my - sy
@@ -800,7 +870,7 @@ class WorkshopView(
                 MotionEvent.ACTION_MOVE -> if (dragging != null) {
                     if (abs(e.x - downX) + abs(e.y - downY) > 12) moved = true
                     dragX = e.x; dragY = e.y; overBin = moved && bin.contains(e.x, e.y)
-                    val slotNow = if (moved && contents.item(dragging!!) != null) flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1 else -1
+                    val slotNow = if (moved && (contents.item(dragging!!) ?: contents.keepsake(dragging!!)) != null) flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1 else -1
                     // Dragging a tool or pouch up onto another divider's tab moves it to that divider.
                     val tabNow = if (moved) (tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider)?.id?.takeIf { it != divider } else null
                     if (tabNow != face.hoverTab) { face.hoverTab = tabNow; still.invalidate() }
@@ -827,6 +897,7 @@ class WorkshopView(
                         // A tap opens or closes a pouch or roll in place (its menu is on the edit pill,
                         // owner 2026-12-20); pockets and loops never close, so a tap gives their menu.
                         when {
+                            pressedKeepsake != null -> itemMenu(pressedKeepsake!!, e.x, e.y)
                             contents.container(id)!!.container.kind.alwaysOpen -> containerMenu(id, e.x, e.y)
                             id == openContainer && face.leafAt(contents, divider, openContainer, mx, my) -> refresh()
                             id == openContainer -> openContainer = null
@@ -1069,9 +1140,11 @@ class WorkshopView(
                 if (op != null) workshop.setLabel(w.owner, bag.replaced(op.removed, op.added))
                 endWriting()
             }
-            override fun commitStroke(input: app.gumpaper.core.ink.StrokeInput, style: BrushStyle, styleId: Id) {
-                if (input.size >= 2) workshop.setLabel(w.owner, w.base.plus(LabelInk.Stroke(style.argb, style.sizeMm,
-                    FloatArray(input.size * 2) { i -> (if (i % 2 == 0) input.xs[i / 2] else input.ys[i / 2]).toFloat() }, styleId, input.pressure, input.timeMs)))
+            override fun commitStroke(input: app.gumpaper.core.ink.StrokeInput, pen: app.gumpaper.app.surface.Pen) {
+                if (input.size >= 2) workshop.setLabel(w.owner, w.base.plus(LabelInk.Stroke(pen.style.argb, pen.style.sizeMm,
+                    FloatArray(input.size * 2) { i -> (if (i % 2 == 0) input.xs[i / 2] else input.ys[i / 2]).toFloat() }, pen.styleId, input.pressure, input.timeMs,
+                    // Only writing on a book's cover counts for a Keepsake; the bag itself never does (TAG-14, TAG-15).
+                    keepsake = pen.keepsake.takeIf { books.any { it.second.book.id == w.owner } })))
                 endWriting()
             }
         }
@@ -1113,7 +1186,7 @@ class WorkshopView(
                     val w = wearerAt(mx, my) ?: return
                     penDownX = e.x; penDownY = e.y; writeT0 = e.eventTime
                     val rubbing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || heldTool()?.stationery?.tool == ToolType.ERASER
-                    val pen = heldTool()?.stationery?.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { it to id } }
+                    val pen = heldTool()?.stationery?.let { s -> s.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { app.gumpaper.app.surface.Pen(it, id, s.keepsake) } } }
                     if (!writer.down(this, e, BagTarget(w), pen, rubbing, 9f)) return
                     writing = w
                     parent?.requestDisallowInterceptTouchEvent(true)
@@ -1147,23 +1220,31 @@ class WorkshopView(
 
         private fun drop(id: Id, x: Float, y: Float, mx: Float, my: Float) {
             val holder = contents.container(id)
+            // Pulled up to the cover flap, a pocket stays where it is and its Keepsake is clipped in (BAG-06).
+            val kept = if (holder?.container?.kind == ContainerKind.KEEPSAKE) contents.keepsake(id) else null
             val dragged = contents.item(id)
             // Onto the cover flap: clipped into the quick slot there, or moved along it (BAG-06).
             val slot = flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1
-            if (dragged != null && slot >= 0) {
-                if (!workshop.putInQuickSlot(id, slot) && !contents.inQuickSlot(id)) note("The quick slots are full, and the eraser always keeps its own.")
+            if ((dragged ?: kept) != null && slot >= 0) {
+                if (!workshop.putInQuickSlot((dragged ?: kept)!!.stationery.id, slot) && !contents.inQuickSlot(id)) note("The quick slots are full, and the eraser always keeps its own.")
                 return
             }
             // The eraser always keeps a quick slot (owner, 2026-12-20): anywhere else, it springs back.
             if (dragged?.stationery?.tool == ToolType.ERASER) { note("The eraser always stays in a quick slot."); return }
             if (bin.contains(x, y)) {
-                if (holder == null) workshop.trash(id)
+                if (holder == null || kept != null) workshop.trash(kept?.stationery?.id ?: id)
                 else {
                     val n = contents.itemsIn(id).size
                     if (n == 0) workshop.trashContainer(id)
                     else AlertDialog.Builder(context).setMessage("Move this ${holder.container.kind.label()} and the $n things in it to the wastebasket?")
                         .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
                 }
+                return
+            }
+            // A Keepsake out of its quick slot always goes home to its pocket (TAG-05).
+            if (dragged != null && workshop.pocketOf(id) != null) {
+                workshop.takeOutOfQuickSlot(id, dragged.place)
+                if (dragged.place.divider != divider) note("It went back to its pocket on its own divider.")
                 return
             }
             face.hoverTab?.let { to ->
@@ -1185,6 +1266,7 @@ class WorkshopView(
             val slotted = contents.inQuickSlot(id)
             if (target != null && (target.container.id != item.place.container || slotted)) {
                 if (!workshop.putIn(id, target.container.id)) note(when {
+                    target.container.kind == ContainerKind.KEEPSAKE -> "A clipping pocket only holds its own Keepsake."
                     target.container.kind == ContainerKind.STICKER_BOOK -> "The sticker book only holds stickers."
                     target.container.kind == ContainerKind.TYPE_CASE -> "The type case only holds lettering styles."
                     item.stationery.tool == ToolType.LETTERING -> "Lettering styles go in a type case. They can also lie on the divider or go in a quick slot."
@@ -1226,8 +1308,10 @@ class WorkshopView(
 
         private fun containerMenu(id: Id, x: Float, y: Float) {
             val h = contents.container(id) ?: return
-            val colours = if (h.container.kind == ContainerKind.PEN_ROLL || h.container.kind == ContainerKind.LOOP || h.container.kind == ContainerKind.TAPE_RING) ROLL_COLOURS else if (h.container.kind == ContainerKind.TYPE_CASE) WOOD_COLOURS else if (h.container.kind == ContainerKind.STICKER_BOOK) BOOK_COLOURS else POUCH_COLOURS
+            val kept = h.container.kind == ContainerKind.KEEPSAKE
+            val colours = if (kept) POCKET_COLOURS else if (h.container.kind == ContainerKind.PEN_ROLL || h.container.kind == ContainerKind.LOOP || h.container.kind == ContainerKind.TAPE_RING) ROLL_COLOURS else if (h.container.kind == ContainerKind.TYPE_CASE) WOOD_COLOURS else if (h.container.kind == ContainerKind.STICKER_BOOK) BOOK_COLOURS else POUCH_COLOURS
             val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
+            if (kept) items += item(app.gumpaper.app.IconDrawable.Icon.KEEPSAKE, "See its clippings") { onCollection(id) }
             if (!h.container.kind.alwaysOpen) items += item(app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close it") { openContainer = null }
             items += item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Colour") { pickStyle(x, y, colours, h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } } }
             if (h.container.kind == ContainerKind.POUCH) items += item(app.gumpaper.app.IconDrawable.Icon.FINISH, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh") {
@@ -1235,11 +1319,11 @@ class WorkshopView(
             }
             items += item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) {
                 val n = contents.itemsIn(id).size
-                if (n == 0) workshop.trashContainer(id)
+                if (n == 0 || kept) workshop.trashContainer(id)
                 else AlertDialog.Builder(context).setMessage("Move this ${h.container.kind.label()} and the $n things in it to the wastebasket?")
                     .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
             }
-            menu(x, y, h.container.kind.label().replaceFirstChar { it.uppercase() }, items)
+            menu(x, y, (if (kept) contents.keepsake(id)?.stationery?.tool?.keepsakeTitle() else null) ?: h.container.kind.label().replaceFirstChar { it.uppercase() }, items)
         }
 
         internal fun itemMenu(id: Id, x: Float, y: Float) {
@@ -1247,7 +1331,9 @@ class WorkshopView(
             val eraser = item.stationery.tool == ToolType.ERASER
             val inSlots = id in contents.quickSlotIds
             val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
-            if (!eraser && item.stationery.style != null) items += item(app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit") { openBench(id) }
+            val keepsake = item.stationery.keepsake
+            if (keepsake != null) items += item(app.gumpaper.app.IconDrawable.Icon.KEEPSAKE, "See its clippings") { onCollection(keepsake) }
+            if (!eraser && item.stationery.style != null && keepsake == null) items += item(app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit") { openBench(id) }
             if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.COPY, "Duplicate") { workshop.duplicate(id) }
             items += item(app.gumpaper.app.IconDrawable.Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots",
                 enabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS) { workshop.toggleQuickSlot(id) }
@@ -1260,7 +1346,7 @@ class WorkshopView(
             if (loose) items += item(app.gumpaper.app.IconDrawable.Icon.REDO, "Turn a quarter") { turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)) }
             if (loose && item.place.rotDeg != 0f) items += item(app.gumpaper.app.IconDrawable.Icon.UNDO, "Stand upright") { turn(id, 0f) }
             if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) { workshop.trash(id) }
-            menu(x, y, if (eraser) "Eraser" else if (item.stationery.tool == ToolType.STICKY_NOTE) "Sticky notes" else if (item.stationery.tool == ToolType.SCRAP) "Paper pad" else if (item.stationery.tool == ToolType.TAPE) "Roll of tape" else if (item.stationery.tool == ToolType.LETTERING) "Lettering style" else item.stationery.tool.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, items)
+            menu(x, y, if (keepsake != null) item.stationery.tool.keepsakeTitle() else item.stationery.tool.title(), items)
         }
 
         /** Turns a loose tool to [deg] about its middle, kept on the face. */
@@ -1393,6 +1479,7 @@ class WorkshopView(
     private val ROLL_COLOURS = listOf(0xFF8B5A2B, 0xFF5A3A22, 0xFF2F2A26, 0xFFA0522D, 0xFF6B4E3D).map { it.toInt() }
     private val WOOD_COLOURS = listOf(0xFF9A6B42, 0xFF6E472B, 0xFFC49A6C, 0xFF4A3527, 0xFFB5764F).map { it.toInt() }
     private val BOOK_COLOURS = listOf(0xFFB4637A, 0xFF5F7F6B, 0xFF4F6D8C, 0xFFC99A3F, 0xFF7A5A86, 0xFF3B3A3C).map { it.toInt() }
+    private val POCKET_COLOURS = listOf(0xFFE9D9BC, 0xFFE8C9C4, 0xFFF0DDA0, 0xFFC5D8C2, 0xFFBFD2DE, 0xFFD3C8E0).map { it.toInt() }
     private val POUCH_COLOURS = listOf(0xFF6E8FA8, 0xFFD9A5B3, 0xFF9DB89A, 0xFFE3C27A, 0xFF8E7CC3, 0xFF4A4A4A).map { it.toInt() }
 
     private val DIVIDER_COLOURS = listOf(0xFF7A5C3E, 0xFF8C6A4F, 0xFF3F5E7A, 0xFFB8860B, 0xFF5E7A4F, 0xFF7A3F5E, 0xFF4F4F7A).map { it.toInt() }

@@ -36,7 +36,7 @@ class NotebookInput(
     workspace: Id,
 ) : View.OnTouchListener {
     var erasing = false
-    var pen: Pair<BrushStyle, Id>? = null
+    var pen: app.gumpaper.app.surface.Pen? = null
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
     /** Set while the heading stencil is in hand: the stylus draws heading areas of this level (NOTE-07). */
@@ -285,7 +285,7 @@ class NotebookInput(
         }
         override val paper get() = view.binding.let { b -> MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9) }
         override fun before() = materialize(surface)
-        override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> = Mark(Id.new(), action, styleId) to materialize(surface)
+        override fun newMark(action: Id, pen: app.gumpaper.app.surface.Pen): Pair<Mark, List<Op>> = Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to materialize(surface)
 
         /** Writing inside a heading belongs to it (NOTE-06, OBJECT-01); newest on top. */
         private fun headingLayers(i: Int, dy: Double): List<SurfaceStack.Layer> {
