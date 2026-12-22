@@ -133,9 +133,13 @@ object Ui {
         minWidth = maxOf(minWidth, kotlin.math.ceil(paint.measureText(label) + paddingLeft + paddingRight + dp(ctx, 24f) + compoundDrawablePadding).toInt() + 2)
     }
 
+    /** A chosen pill or the card's main button: lit, with a strong outline. Its words stay in full ink, as the accent on it is too pale to read. */
     fun selected(v: TextView, on: Boolean) {
-        (v.background as? GradientDrawable)?.setColor(if (on) palette.cellOn else PILL)
-        v.setTextColor(if (on) ACCENT else INK)
+        (v.background as? GradientDrawable)?.run {
+            setColor(if (on) palette.cellOn else PILL)
+            setStroke(dp(v.context, if (on) 2f else 1f).toInt(), if (on) ACCENT else palette.line)
+        }
+        v.setTextColor(INK)
     }
 
     fun title(ctx: Context, text: String, sizeSp: Float = 22f) = TextView(ctx).apply { typeface = app.gumpaper.app.Ui.font(context);

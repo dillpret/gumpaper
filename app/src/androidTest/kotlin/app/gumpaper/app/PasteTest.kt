@@ -217,6 +217,21 @@ class PasteTest {
             waitFor("ink on it") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(c.id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
             drawn(s); shot("56-paste-scaled-written")
             assertTrue("its stored layout never changes", stored.contentEquals(graph.reader.pastedText(c.pasted!!)!!.layout))
+
+            // PASTE-01: printed on one of the bag's papers, which it keeps, pattern and all.
+            clickDesc(s, { it.study }, "Paste")
+            waitPreview(s)
+            on(s) { a -> find(a.study!!.pastePreview) { it is app.gumpaper.app.pictures.SheetCell }!!.performClick() }
+            val paper = on(s) { a -> a.study!!.pastePreview!!.paper }!!
+            assertEquals(paper.paperArgb, on(s) { a -> a.study!!.pastePreview!!.style.paperArgb })
+            shot("57-paste-on-bag-paper")
+            clickDesc(s, { it.study!!.pastePreview }, "Place it")
+            press(s, w * 0.5f, h * 0.7f, 40)
+            waitFor("second one laid") { clips(s).size == 2 }
+            val d = clips(s).first { it.id != c.id }
+            assertEquals(paper, d.look); assertTrue(paper.pattern != app.gumpaper.core.model.SheetPattern.PLAIN)
+            drawn(s); shot("58-paste-laid-on-bag-paper")
+            waitFor("its paper is saved") { graph.reader.clipById(d.id)?.look == paper }
         }
     }
 

@@ -23,7 +23,17 @@ import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.SwatchGrid
 import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
+import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.pictures.SheetCell
+import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.CutEdge
+import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.SheetPattern
+import app.gumpaper.core.model.SheetRuling
+import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.ink.text.AndroidFonts
 import app.gumpaper.ink.text.BibleArt
 import app.gumpaper.ink.text.PaperTexture
@@ -59,7 +69,12 @@ class PastePreview(
     private val page: NotebookBinding,
     /** The bag's swatch box, offered for the text colour. */
     swatches: List<Int>,
-    private val onPlace: (TypedText, PasteStyle, FrozenLayout) -> Unit,
+    /** The bag's paper scraps, offered beside plain clipping paper. */
+    papers: List<Sheet>,
+    paper: ObjectLook?,
+    private val objects: ObjectArt,
+    private val bag: Id,
+    private val onPlace: (TypedText, PasteStyle, FrozenLayout, ObjectLook?) -> Unit,
     private val onClose: () -> Unit,
 ) : FrameLayout(context) {
     private val text = text.limited(PasteReader.MAX_CHARS)
@@ -71,6 +86,9 @@ class PastePreview(
     private val widest = (page.widthMm?.let { it - 4.0 } ?: PasteStyle.MAX_WIDTH_MM).coerceIn(PasteStyle.MIN_WIDTH_MM, PasteStyle.MAX_WIDTH_MM)
 
     internal var style = style.copy(widthMm = style.widthMm.coerceAtMost(widest))
+        private set
+    /** The bag's paper it is printed on, or null for plain clipping paper. */
+    internal var paper: ObjectLook? = paper
         private set
     /** The set text for [style], or null while it is being set. */
     internal var layout: FrozenLayout? = null
@@ -113,7 +131,7 @@ class PastePreview(
             override fun afterTextChanged(s: android.text.Editable?) { change { it.copy(source = s?.toString().orEmpty().trim()) } }
         })
     }
-    private val place = Ui.pill(context, "Place it") { layout?.let { onPlace(this.text, this.style, it) } ?: run { placeWhenSet = true } }.apply { contentDescription = "Place it"; Ui.selected(this, true) }
+    private val place = Ui.pill(context, "Place it") { layout?.let { onPlace(this.text, this.style, it, this.paper) } ?: run { placeWhenSet = true } }.apply { contentDescription = "Place it"; Ui.selected(this, true) }
 
     init {
         setBackgroundColor(if (Ui.palette.dark) 0x88000000.toInt() else 0x55000000)
@@ -159,7 +177,8 @@ class PastePreview(
         typefaces()
         slider("Text size", PasteStyle.MIN_SIZE_MM.toDouble(), PasteStyle.MAX_SIZE_MM.toDouble(), 0.1, { it.sizeMm.toDouble() }, { "%.0f pt".format(it / 0.3528) }) { s, v -> s.copy(sizeMm = v.toFloat()) }
         slider("Width", PasteStyle.MIN_WIDTH_MM, widest, 2.0, { it.widthMm }, { "${it.roundToInt()} mm" }) { s, v -> s.copy(widthMm = v) }
-        colours("Paper", NotebookWorkshop.PAPERS, { it.paperArgb }) { s, c -> readable(s.copy(paperArgb = c)) }
+        colours("Paper", NotebookWorkshop.PAPERS, { it.paperArgb }) { s, c -> this.paper = null; readable(s.copy(paperArgb = c)) }
+        if (papers.isNotEmpty()) scraps(papers)
         pills("Paper texture", PaperTexture.KINDS.map { Triple(it.first, it.second, null) }, { it.paperTexture }) { s, v -> s.copy(paperTexture = v) }
         colours("Text colour", (BindingWorkshop.TEXT_COLOURS.take(5) + BindingWorkshop.TEXT_COLOURS.drop(6).take(2) + swatches.map { it or 0xFF000000.toInt() }).distinct(), { it.inkArgb }) { s, c -> s.copy(inkArgb = c) }
         set()
@@ -168,8 +187,9 @@ class PastePreview(
     // ---- Setting the text ----
 
     internal fun change(f: (PasteStyle) -> PasteStyle) {
+        val had = paper
         val next = f(style)
-        if (next == style) return
+        if (next == style && had == paper) return
         val again = next.copy(inkArgb = style.inkArgb, paperArgb = style.paperArgb, paperTexture = style.paperTexture) != style
         style = next
         refreshers.forEach { it() }
@@ -183,7 +203,7 @@ class PastePreview(
         worker.execute {
             if (mine != asked) return@execute // a newer choice is already waiting
             val l = art.typesetPaste(text, s)
-            post { if (mine == asked) { layout = l; show(l); if (placeWhenSet) onPlace(text, style, l) } }
+            post { if (mine == asked) { layout = l; show(l); if (placeWhenSet) onPlace(text, style, l, this.paper) } }
         }
     }
 
@@ -225,6 +245,38 @@ class PastePreview(
         // The chosen one may be past the edge.
         scroll.post { pills.firstOrNull { it.first == get(style) }?.let { (_, p) -> if (p.right > scroll.width) scroll.scrollTo(p.left - gap * 3, 0) } }
     }
+
+    /** The papers in the bag, each a small piece of itself; tapping the chosen one goes back to plain paper. */
+    private fun scraps(papers: List<Sheet>) {
+        heading("Paper from your bag")
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val cells = papers.map { sheet ->
+            val on = printable(sheet.look)
+            on to SheetCell(context, nameOf(on), objects, bag, SurfaceKind.SCRAP, { sheet }) {
+                change { s -> if (isOn(on)) { paper = null; s } else { paper = on; readable(s.copy(paperArgb = on.paperArgb)) } }
+            }
+        }
+        cells.forEach { (_, c) -> row.addView(c, LinearLayout.LayoutParams(Ui.dp(context, 96f).toInt(), Ui.dp(context, 104f).toInt()).apply { rightMargin = gap }) }
+        options.addView(FrameLayout(context).apply { addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(gap * 3); addView(row) }) })
+        val refresh = { cells.forEach { (p, c) -> c.on(isOn(p)) } }
+        refreshers += refresh; refresh()
+    }
+
+    private fun isOn(p: ObjectLook) = paper?.copy(seed = 0) == p.copy(seed = 0)
+
+    private fun nameOf(p: ObjectLook) = when {
+        p.pattern != SheetPattern.PLAIN -> p.pattern.name
+        p.ruling != SheetRuling.BLANK -> p.ruling.name
+        p.edge != CutEdge.STRAIGHT -> p.edge.name
+        else -> "PLAIN"
+    }.lowercase().replaceFirstChar { it.uppercase() }
+
+    /** A pad's paper with words on it: it keeps its paper and edge, but no shape or frame that would cut into them. */
+    private fun printable(look: ObjectLook) = ObjectLook(
+        shape = if (look.shape == CutShape.ROUNDED) CutShape.ROUNDED else CutShape.RECT, cornerMm = look.cornerMm, edge = look.edge,
+        paperArgb = look.paperArgb, texture = look.texture, ruling = look.ruling, rulingMm = look.rulingMm,
+        pattern = look.pattern, patternArgb = look.patternArgb, patternMm = look.patternMm, seed = 1 + kotlin.random.Random.nextInt(1_000_000),
+    )
 
     private fun slider(name: String, min: Double, max: Double, step: Double, get: (PasteStyle) -> Double, show: (Double) -> String, set: (PasteStyle, Double) -> PasteStyle) {
         val value = TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.8f }
@@ -294,6 +346,14 @@ class PastePreview(
             val l = layout ?: return; val art = printed ?: return
             val k = k(width, l)
             if (!getLocalVisibleRect(seen)) return
+            val on = paper
+            if (on != null) {
+                canvas.save(); canvas.clipRect(seen)
+                canvas.translate((width - (l.widthMm * k).toFloat()) / 2f - (this@PastePreview.art.padOf(on) * k).toFloat(), side)
+                this@PastePreview.art.drawScrap(canvas, l, look, k, Ui.palette.desk, cut = on)
+                canvas.restore()
+                return
+            }
             val pad = ClipFade.PAD_MM.toFloat() * k
             val left = (width - (l.widthMm * k).toFloat()) / 2f
             val f = Clipping.Fragment(0, (l.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, l.widthMm, l.heightMm)
