@@ -1,4 +1,5 @@
 import java.util.Base64
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -88,4 +89,45 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)
+}
+
+/**
+ * Takes the help guide's pictures again after a screen has changed: with one emulator running
+ * (the tablet CI uses, a Pixel Tablet with API 34), `./gradlew :app:refreshGuidePictures`.
+ * It empties the debug app first, so it refuses to run on a real tablet.
+ */
+abstract class RefreshGuidePictures @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:Internal abstract val adb: RegularFileProperty
+    @get:Internal abstract val assets: DirectoryProperty
+
+    private fun adb(vararg args: String): String {
+        val out = java.io.ByteArrayOutputStream()
+        exec.exec { commandLine(listOf(adb.get().asFile.path) + args); standardOutput = out; errorOutput = out }
+        return out.toString().trim()
+    }
+
+    @TaskAction fun refresh() {
+        check(adb("shell", "getprop", "ro.kernel.qemu") == "1" || adb("shell", "getprop", "ro.boot.qemu") == "1") { "this empties the debug app, so it only runs on an emulator" }
+        val taken = temporaryDir.resolve("taken").apply { deleteRecursively(); mkdirs() }
+        for (look in listOf("light", "dark")) {
+            adb("shell", "pm", "clear", "app.gumpaper.debug")
+            val said = adb("shell", "am", "instrument", "-w", "-e", "class", "app.gumpaper.app.GuidePicturesTest", "-e", "guideLook", look, "app.gumpaper.debug.test/androidx.test.runner.AndroidJUnitRunner")
+            check("OK (1 test)" in said) { "the $look pictures were not taken:\n$said" }
+            adb("pull", "/sdcard/Android/data/app.gumpaper.debug/files/guide/.", taken.path)
+        }
+        for (look in listOf("light", "dark")) check(taken.resolve("$look.json").isFile && !taken.resolve(look).listFiles().isNullOrEmpty()) { "no $look pictures came off the emulator" }
+        val into = assets.get().asFile
+        into.deleteRecursively()
+        taken.copyRecursively(into)
+        adb("shell", "pm", "clear", "app.gumpaper.debug")
+        logger.lifecycle("The guide's pictures are in $into. Look at them in the guide before committing.")
+    }
+}
+
+tasks.register<RefreshGuidePictures>("refreshGuidePictures") {
+    group = "help guide"
+    description = "Takes the help guide's pictures again on a running emulator."
+    dependsOn("installDebug", "installDebugAndroidTest")
+    adb.set(androidComponents.sdkComponents.adb)
+    assets.set(layout.projectDirectory.dir("src/main/assets/guide"))
 }

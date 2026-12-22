@@ -131,6 +131,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var clusterView: View? = null
     private val undoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { redo() }
+    /** SCOPE-12: the help guide, always in reach at the end of the row. */
+    private val helpButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.HELP, "Help guide") { openGuide("top") }
     private val debug = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
@@ -157,7 +159,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         satchelLook = { satchel.look },
         onSatchelLook = { l -> satchel.look = l; graph.saveMeta(app.gumpaper.core.bag.SatchelLook.key(bible.bag.toString()), l.encode()) },
         pictures = pictureDesk,
-        onCollection = { openCollection(it) }, prints = { prints[it] ?: 0 },
+        onCollection = { openCollection(it) }, prints = { prints[it] ?: 0 }, onHelp = { openGuide("workshop") },
     ).also { w ->
         workshop = w
         countPrints()
@@ -180,6 +182,25 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (Ui.clipBeside(context) == stacked) refreshMargin()
         loadTools(); if (input.tool == StudyInput.Tool.PEN) chooseInk(current.coerceAtMost((tools.size - 1).coerceAtLeast(0)))
     }
+
+    /** The open help guide (SCOPE-12), or null. */
+    internal var guide: app.gumpaper.app.guide.GuideView? = null
+        private set
+
+    /**
+     * Opens the help guide over whatever is open here, which stays exactly as it is. It opens at
+     * the page last read since GumPaper started, so a step can be tried and the guide taken up
+     * again where it was; otherwise at [page], which suits where it was asked for.
+     */
+    internal fun openGuide(page: String) {
+        if (guide != null) return
+        eraserPopup?.dismiss(); clipMenu?.dismiss()
+        val g = app.gumpaper.app.guide.GuideView(context, app.gumpaper.app.guide.GuideView.lastPage ?: page) { closeGuide() }
+        guide = g
+        addView(g, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); g.requestApplyInsets()
+    }
+
+    internal fun closeGuide(): Boolean { removeView(guide ?: return false); guide = null; return true }
 
     /** Back inside the workshop: the bench first, then back to the open bag. */
     fun backInWorkshop(): Boolean {
@@ -236,7 +257,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val swatchFirst = !leftHanded
             fun lp(l: Int = gap / 2, r: Int = gap / 2) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(l, 0, r, 0) }
             if (swatchFirst) addView(focusSwatch, LinearLayout.LayoutParams(sw, sw).apply { rightMargin = gap / 2 })
-            addView(newNoteButton, lp()); addView(pasteButton, lp()); addView(clipButton, lp()); addView(pictureButton, lp()); addView(undoButton, lp()); addView(redoButton, lp())
+            addView(newNoteButton, lp()); addView(pasteButton, lp()); addView(clipButton, lp()); addView(pictureButton, lp()); addView(undoButton, lp()); addView(redoButton, lp()); addView(helpButton, lp())
             if (!swatchFirst) addView(focusSwatch, LinearLayout.LayoutParams(sw, sw).apply { leftMargin = gap / 2 })
         }
         clusterView = cluster
@@ -3149,7 +3170,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** The state the Back priority list decides on. */
     fun backState() = app.gumpaper.core.nav.BackPriority.State(
-        overlay = collection != null || letterEditor != null || picker != null || lookCard != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
+        overlay = guide != null || collection != null || letterEditor != null || picker != null || lookCard != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
             xrefSlip != null || clipMenu?.isShowing == true,
         placement = pending != null || placeBar != null,
         arrangeTool = tweezers != null,
@@ -3162,6 +3183,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Android Back (NAV-11). Always consumed: GumPaper never exits on Back (NAV-03). */
     fun back(): app.gumpaper.core.nav.BackPriority.Action {
         val state = backState()
+        if (closeGuide()) return app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY // it lies over everything else
         if (state.arrangeTool && !state.overlay && !state.placement && !state.workshop) { choose(input.tool); return app.gumpaper.core.nav.BackPriority.Action.RESTORE_DRAWING_TOOL }
         // From a notebook, Back returns to the Bible it was opened over (NAV-04: one hop).
         if (notebook != null && !state.overlay && !state.workshop && !state.placement) {
