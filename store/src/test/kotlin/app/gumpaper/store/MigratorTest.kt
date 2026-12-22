@@ -1,6 +1,6 @@
 package app.gumpaper.store
 
-// Spec: ENG-05
+// Spec: ENG-05, CLIP-13
 
 import java.io.File
 import java.nio.file.Files
@@ -55,6 +55,21 @@ class MigratorTest {
             assertEquals(2, db.userVersion)
             val cols = db.query("PRAGMA table_info(note)") { it.string(1) }
             assertTrue("extra" !in cols, "half-applied step must roll back")
+        }
+    }
+
+    @Test fun placedScriptureGrowsAStripForItsReference() {
+        val path = File(dir, "e.db").path
+        JdbcDb(path).use { db ->
+            Migrator(Schema.migrations.filter { it.to <= 15 }).migrate(db) { error("unused") }
+            db.exec("PRAGMA foreign_keys = OFF")
+            for ((n, kind) in listOf("clipping", "text-clipping", "photo").withIndex())
+                db.exec("INSERT INTO surface(id, book_id, kind, face, order_key, width_mm, height_mm, created_at, modified_at) VALUES (?, ?, ?, 'front', '', 90.0, 30.0, 1, 1)",
+                    byteArrayOf(n.toByte()), byteArrayOf(9), kind)
+        }
+        JdbcDb(path).use { db ->
+            Schema.migrator.migrate(db) { File(dir, "snap-e.db").path }
+            assertEquals(listOf("clipping" to 34.0, "text-clipping" to 30.0, "photo" to 30.0), db.query("SELECT kind, height_mm FROM surface ORDER BY seq") { it.string(0) to it.double(1) })
         }
     }
 

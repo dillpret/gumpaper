@@ -26,7 +26,8 @@ object Schema {
         Migration(13, "Placed objects") { db -> V13.forEach { db.exec(it) } },
         Migration(14, "Shaped and framed clippings") { db -> V14.forEach { db.exec(it) } },
         Migration(15, "Placed objects remember their Keepsake") { db -> V15.forEach { db.exec(it) } },
-        Migration(16, "Notebook pages in the wastebasket") { db -> V16.forEach { db.exec(it) } },
+        Migration(16, "Scripture clippings show their reference") { db -> V16.forEach { db.exec(it) } },
+        Migration(17, "Notebook pages in the wastebasket") { db -> V17.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -236,6 +237,12 @@ object Schema {
     )
 
     private val V16 = listOf(
+        // CLIP-13: scripture clippings grew a 4 mm strip under their text for the reference
+        // (ClipText.REFERENCE_MM); those already placed get it too. Nothing on them moves.
+        """UPDATE surface SET height_mm = height_mm + 4.0 WHERE kind = 'clipping' AND height_mm IS NOT NULL""",
+    )
+
+    private val V17 = listOf(
         // SAFE-18: when a notebook page was deleted. Everything on it stays as it is.
         """ALTER TABLE surface ADD COLUMN trashed_at INTEGER""",
         """CREATE INDEX surface_trashed ON surface(trashed_at) WHERE trashed_at IS NOT NULL""",
