@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: NOTE-06, NOTE-07, NOTE-08, NOTE-09, AC-19, NOTE-01, NOTE-02, NOTE-03, NOTE-04, NOTE-05, CREATE-02, CREATE-05, SAFE-02, NAV-02
+// Spec: NOTE-06, NOTE-07, NOTE-08, NOTE-09, AC-19, NOTE-01, NOTE-02, NOTE-03, NOTE-04, NOTE-05, CREATE-02, CREATE-05, CREATE-11, SAFE-02, NAV-02
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -118,6 +118,23 @@ class NotebookTest {
             waitFor("notebook open after binding") { on(s) { it.study?.notebook != null } }
             val book = on(s) { it.study!!.notebook!!.book }
             assertEquals("dots", NotebookShelf.binding(graph.reader, book.id)!!.ruling)
+            // CREATE-11: it ends with its cover, ready to write its name on; what is written is on the book in the bag.
+            waitFor("its cover") { on(s) { a -> a.study!!.workshop?.decorBoard?.let { it.width > 0 } == true } }
+            shot("20c-notebook-cover")
+            on(s) { a ->
+                val b = a.study!!.workshop!!.decorBoard!!; val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
+                val from = SystemClock.uptimeMillis()
+                for (i in 0..40) {
+                    val (px, py) = b.onScreen(9.0 + i * 0.55, 32.0 + 3 * kotlin.math.sin(i / 2.0))
+                    val c = arrayOf(MotionEvent.PointerCoords().apply { x = px; y = py; pressure = 0.6f; size = 0.01f })
+                    val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; 40 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                    MotionEvent.obtain(from, from + i * 8L, action, 1, props, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0).let { e -> b.dispatchTouchEvent(e); e.recycle() }
+                }
+            }
+            assertEquals("the name on its cover", 1, on(s) { a -> a.study!!.workshopContents().label(book.id).strokes.size })
+            shot("20d-notebook-cover-named")
+            on(s) { a -> val v = ArrayList<android.view.View>(); a.study!!.workshop!!.findViewsWithText(v, "Done", android.view.View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
+            assertTrue("open to write in", on(s) { a -> a.study!!.workshop == null && a.study!!.notebook?.book?.id == book.id })
             waitFor("tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             shot("21-notebook-open")
 

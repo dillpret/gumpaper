@@ -131,10 +131,29 @@ class WorkshopView(
         val h = BookArt.H; val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle })
         // As it is now: its colour or ink may have changed since it was drawn.
         return if (spine) DecorBoard.Wearer(app.gumpaper.core.bag.BagInk.spineOf(b.book.id), DecorBoard.Kind.SPINE, BookArt.SPINE_W, h, RectF(0f, 14f, BookArt.SPINE_W, h - 14f), b.coverArgb) { c, k, d -> face.pxPerMm = k; BookArt.spine(c, b, 0f, 0f, face, d) }
-            else DecorBoard.Wearer(b.book.id, DecorBoard.Kind.COVER, BookArt.W, h, RectF(6.5f, 3f, BookArt.W - 1.5f, h - 3f), b.coverArgb) { c, k, d -> face.pxPerMm = k; BookArt.front(c, b, 0f, 0f, face, d) }
+            else {
+                // Written on up close, its ink changes while it is shown.
+                var bytes = contents.labelBytes(b.book.id); var now = b.label
+                fun label(): LabelInk { contents.labelBytes(b.book.id).let { if (it !== bytes) { bytes = it; now = LabelInk.decode(it) } }; return now }
+                var working = false
+                DecorBoard.Wearer(b.book.id, DecorBoard.Kind.COVER, BookArt.W, h, RectF(6.5f, 3f, BookArt.W - 1.5f, h - 3f), b.coverArgb,
+                    ink = DecorBoard.Ink(meshes, { BookArt.inkOn(label()) }) { base, stroke, decor -> working = base != null; face.setWorking(if (working) b.book.id else null, base, stroke, decor) }) { c, k, d ->
+                    face.pxPerMm = k; BookArt.front(c, b.wearing(label(), contents.decorOn(b.book.id)), 0f, 0f, face, if (working) null else d)
+                }
+            }
     }
 
     fun decorateBook(b: BookCover, spine: Boolean) = openDecorBoard(boardFor(b, spine))
+
+    /**
+     * CREATE-11: [b], just bound, closed and up close with a pen in hand to write its name.
+     * [onLeft] runs when its board goes, whether anything was put on it or not.
+     */
+    fun finishBook(b: BookCover, onLeft: () -> Unit) {
+        val board = openDecorBoard(boardFor(b, spine = false), finishing = if (b.book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) "notebook" else "Bible")
+        if (board == null) onLeft() else afterBoard = onLeft
+    }
+    private var afterBoard: (() -> Unit)? = null
 
     fun decorateFlap(): DecorBoard? {
         satchelPicker?.dismiss()
@@ -164,10 +183,10 @@ class WorkshopView(
     }
 
     /** Brings a part of the bag up close to decorate it. */
-    private fun openDecorBoard(on: DecorBoard.Wearer): DecorBoard? {
+    private fun openDecorBoard(on: DecorBoard.Wearer, finishing: String? = null): DecorBoard? {
         val kit = DecorArt.kit ?: return null
         closeDecorBoard()
-        return DecorBoard(context, kit, workshop, on, styleOf, pictures) { closeDecorBoard() }.also { v ->
+        return DecorBoard(context, kit, workshop, on, styleOf, pictures, finishing) { closeDecorBoard() }.also { v ->
             decorBoard = v; v.elevation = Ui.dp(context, 30f)
             // The worktable's own padding keeps clear of the bars; the board covers all of it.
             clipToPadding = false
@@ -176,7 +195,7 @@ class WorkshopView(
         }
     }
 
-    fun closeDecorBoard() { decorBoard?.let { it.finishTyping(); removeView(it) }; decorBoard = null; table.refresh() }
+    fun closeDecorBoard() { decorBoard?.let { it.finishTyping(); removeView(it) }; decorBoard = null; table.refresh(); afterBoard?.let { afterBoard = null; it() } }
 
     /** A short note over the worktable, for a drop that can't happen (a full loop, the eraser's slot). */
     private fun note(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
@@ -295,7 +314,7 @@ class WorkshopView(
         satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook, onDecorateFlap = if (pictures == null) null else ({ decorateFlap(); Unit })) { openLabelPad(workshop.bag, satchelLook().argb) }
     }
 
-    fun release() { workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
+    fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
     /** The open label writing pad (TOOL-05, BAG-02, BAG-17), if any. */
     var labelPad: LabelPad? = null
@@ -1060,8 +1079,7 @@ class WorkshopView(
             }
             books.firstOrNull { it.first.contains(mx, my) }?.let { (at, b) ->
                 if (b.spineOut) return Wearer(app.gumpaper.core.bag.BagInk.spineOf(b.book.id), b.spineLabel.toObject(1f, 1f, 2f, 2f)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
-                val plateW = BookArt.W - 12f
-                return Wearer(b.book.id, b.label.toObject(10f, 21.5f, BookArt.W - 5f, 21.5f + plateW * LabelInk.H / LabelInk.W)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
+                return Wearer(b.book.id, BookArt.inkOn(b.label)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
             }
             val open = face.itemInOpen(contents, divider, openContainer, mx, my)
             val item = open ?: face.itemAt(contents, divider, mx, my)
@@ -1125,14 +1143,8 @@ class WorkshopView(
         private val bagLive = app.gumpaper.app.surface.LiveInk(this, meshes, null)
         private val writer = app.gumpaper.app.surface.PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") }
 
-        private inner class BagTarget(val w: Wearer) : app.gumpaper.app.surface.WriteTarget(), app.gumpaper.app.surface.OwnInk {
-            /** What lies there: ink goes on it, and the eraser reaches only what it leaves bare. */
-            private val on = app.gumpaper.text.decor.DecorInk(w.owner, w.base, DecorArt.decor(w.owner, contents.decorOn(w.owner)), DecorArt::onLetters)
-            override val surface = w.owner
-            override val live get() = bagLive
+        private inner class BagTarget(val w: Wearer, pen: app.gumpaper.app.surface.Pen?) : BagInkTarget(workshop, w.owner, w.base, bagLive, pen, cover = books.any { it.second.book.id == w.owner }) {
             override val pxPerMm get() = k
-            override val wetLayer get() = false
-            override val own get() = this
             // The wearer's own millimetres may be turned (a tool's name tape): three points fix the map.
             private val toLocal = android.graphics.Matrix().apply {
                 val src = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
@@ -1141,31 +1153,9 @@ class WorkshopView(
                 setPolyToPoly(src, 0, dst, 0, 3)
             }
             override fun viewToSurface() = android.graphics.Matrix(toLocal)
-            override fun stack(erasing: Boolean) = on.stack(erasing)
-            override fun moved(vx: Float, vy: Float) { face.setWorking(w.owner, w.base, liveStroke()); invalidate() }
             override fun eraserCursor(at: Triple<Float, Float, Float>?) { invalidate() }
-
-            override fun eraser(radiusMm: Double) = app.gumpaper.core.ink.EraseSession(on.stack(erasing = true), radiusMm, on.source, on::halfWidth, Id::new)
-            override fun previewErase(removed: Collection<app.gumpaper.core.model.InkPortion>, added: Collection<app.gumpaper.core.model.InkPortion>) {
-                on.erased(removed, added).let { face.setWorking(w.owner, it.base, null, it.decor) }; invalidate()
-            }
-            override fun commitErase(op: app.gumpaper.core.edit.Op.ReplacePortions?) {
-                if (op != null) save(on.erased(op.removed, op.added))
-                endWriting()
-            }
-            override fun commitStroke(input: app.gumpaper.core.ink.StrokeInput, pen: app.gumpaper.app.surface.Pen) {
-                if (input.size >= 2) {
-                    val stroke = LabelInk.Stroke(pen.style.argb, pen.style.sizeMm,
-                        FloatArray(input.size * 2) { i -> (if (i % 2 == 0) input.xs[i / 2] else input.ys[i / 2]).toFloat() }, pen.styleId, input.pressure, input.timeMs,
-                        // Only writing on a book's cover counts for a Keepsake; the bag itself never does (TAG-14, TAG-15).
-                        keepsake = pen.keepsake.takeIf { books.any { it.second.book.id == w.owner } })
-                    if (DecorArt.takesInk(on.decor)) save(on.written(input, stroke)) else workshop.setLabel(w.owner, w.base.plus(stroke))
-                }
-                endWriting()
-            }
-            private fun save(to: app.gumpaper.text.decor.DecorInk.Written) {
-                if (on.decor.pieces.isEmpty()) workshop.setLabel(w.owner, to.base) else workshop.setDecor(w.owner, to.decor, to.base)
-            }
+            override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: app.gumpaper.text.decor.Decor?) { face.setWorking(w.owner, base, stroke, decor); invalidate() }
+            override fun ended() = endWriting()
         }
 
         private fun replayTap(x0: Float, y0: Float, x1: Float, y1: Float) {
@@ -1206,7 +1196,7 @@ class WorkshopView(
                     penDownX = e.x; penDownY = e.y; writeT0 = e.eventTime
                     val rubbing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || heldTool()?.stationery?.tool == ToolType.ERASER
                     val pen = heldTool()?.stationery?.let { s -> s.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { app.gumpaper.app.surface.Pen(it, id, s.keepsake) } } }
-                    if (!writer.down(this, e, BagTarget(w), pen, rubbing, 9f)) return
+                    if (!writer.down(this, e, BagTarget(w, pen), pen, rubbing, 9f)) return
                     writing = w
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
@@ -1223,16 +1213,6 @@ class WorkshopView(
         }
 
         private fun endWriting() { writing = null; face.setWorking(null, null, null); invalidate() }
-
-        /** The stroke under the pen as bag ink with the tool's look, for the face to draw like dry ink. */
-        private fun liveStroke(): Pair<LabelInk.Stroke, BrushStyle>? {
-            val wet = bagLive.wet ?: return null
-            val styleId = heldTool()?.stationery?.style ?: return null
-            val input = wet.input()
-            if (input.size < 2) return null
-            val xy = FloatArray(input.size * 2) { i -> (if (i % 2 == 0) input.xs[i / 2] else input.ys[i / 2]).toFloat() }
-            return LabelInk.Stroke(wet.style.argb, wet.style.sizeMm, xy, styleId, input.pressure, input.timeMs) to wet.style
-        }
 
         /** A face point in this view's pixels. */
         fun toView(mx: Float, my: Float): FloatArray { layoutFace(); return floatArrayOf(fx + mx * k, fy + my * k) }
