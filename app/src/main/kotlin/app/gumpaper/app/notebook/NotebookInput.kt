@@ -39,6 +39,8 @@ class NotebookInput(
     var pen: app.gumpaper.app.surface.Pen? = null
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
+    /** One finger has begun to pan the paper (CTRL-05). */
+    var onFingerDrag: (() -> Unit)? = null
     /** Set while the heading stencil is in hand: the stylus draws heading areas of this level (NOTE-07). */
     var stencilLevel: Int? = null
     /** A heading area was drawn on page [Int] at the rect (page millimetres). */
@@ -361,7 +363,7 @@ class NotebookInput(
             }
             MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {
-                if (!tapMoved && abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP_DP * view.resources.displayMetrics.density) { tapMoved = true; cancelHold() }
+                if (!tapMoved && abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP_DP * view.resources.displayMetrics.density) { tapMoved = true; cancelHold(); onFingerDrag?.invoke() }
                 velocity?.addMovement(e)
                 val (cx, cy, span) = centroid(e, -1)
                 view.panBy(cx - lastCx, cy - lastCy)

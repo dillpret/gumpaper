@@ -582,6 +582,9 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var lastY = 0f
     private var lastSpan = 0f; private var moved = false; private var multi = false
 
+    /** One finger has begun to pan the paper (CTRL-05). */
+    var onFingerDrag: (() -> Unit)? = null
+
     fun touch(e: MotionEvent): Boolean {
         if (clipGestures.carrying) {
             removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop()
@@ -598,7 +601,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             MotionEvent.ACTION_POINTER_UP -> { lastSpan = 0f; centre(e, e.actionIndex).let { (x, y) -> lastX = x; lastY = y } }
             MotionEvent.ACTION_MOVE -> {
                 val (x, y) = centre(e)
-                if (abs(e.x - downX) + abs(e.y - downY) > TAP_SLOP) { moved = true; ripple.stop() }
+                if (abs(e.x - downX) + abs(e.y - downY) > TAP_SLOP) { if (!moved && !multi && !longPressed) onFingerDrag?.invoke(); moved = true; ripple.stop() }
                 panBy(x - lastX, y - lastY)
                 if (e.pointerCount >= 2) { val sp = span(e); if (lastSpan > 0f && sp > 0f) zoomBy(sp / lastSpan, x, y); lastSpan = sp }
                 lastX = x; lastY = y

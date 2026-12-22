@@ -42,6 +42,8 @@ class StudyInput(
     /** Eraser radius in screen pixels (the prototype's fine eraser). */
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
+    /** One finger has begun to pan the paper (CTRL-05). */
+    var onFingerDrag: (() -> Unit)? = null
     /** The magic margin right of the divider; gestures that start there go to it. */
     var margin: MarginView? = null
     /** Screen x (in this view) where the margin starts. */
@@ -359,6 +361,7 @@ class StudyInput(
             }
             MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {
+                if (!tapMoved && !held && e.pointerCount == 1 && abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP) onFingerDrag?.invoke()
                 if (abs(e.x - tapX) + abs(e.y - tapY) > TAP_SLOP || e.pointerCount > 1) { tapMoved = true; view.removeCallbacks(hold); view.removeCallbacks(rippleStart); view.stopRipple() }
                 // A held marker's slip is showing: the page stays put under it.
                 if (held) return true

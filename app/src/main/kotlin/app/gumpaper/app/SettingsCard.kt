@@ -32,24 +32,23 @@ class SettingsCard(
         background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
         elevation = Ui.dp(context, 12f)
         addView(heading("Settings", 20f))
-        section("Light or dark", "The colour of the controls around your pages. Pages, paper and ink never change.")
+        section("Light or dark controls", "The colour of the buttons and cards around your pages. Pages, paper and ink never change.")
         choices(listOf("Follow the system" to Ui.ThemeChoice.SYSTEM, "Light" to Ui.ThemeChoice.LIGHT, "Dark" to Ui.ThemeChoice.DARK), theme) { onTheme(it) }
         section("Writing hand", "The magic margin sits on your writing side, and the bag and controls on the other side, clear of your hand.")
         choices(listOf("Right hand" to false, "Left hand" to true), leftHanded) { onHand(it) }
         section("Margin clippings", "Where each note's clipping of the verses sits: above your writing, so you can write across the whole margin, or beside it.")
         choices(listOf("Above my notes" to false, "Beside my notes" to true), Ui.clipBeside(context)) { Ui.setClipBeside(context, it) }
         storage?.let { storageSection(it) }
-        section("Crash logs", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share.")
-        addView(Ui.pill(context, "Open crash logs") { onCrashLogs() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
-        onTestBible?.let { make ->
-            // Found from the bag, not buried in a Bible's menu (owner, 2026-12-19).
-            section("Testing", "Makes a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.")
-            addView(Ui.pill(context, "Make a test copy with heavy data") { make() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 3 })
-        }
         // XREF-09: the cross-reference provider and the snapshot bundled with this release.
         section("About", "GumPaper ${appVersion(context)}.\n" +
             "Cross references from OpenBible.info (CC BY), snapshot of ${app.gumpaper.app.study.Xrefs.SNAPSHOT_LABEL}, bundled with the app: " +
             "looking one up never uses the internet. Verse text always comes from your own Bible.")
+        // UX-17: what is only for finding faults sits together, below everything used day to day.
+        section("Crash logs and testing", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share." +
+            if (onTestBible == null) "" else " The test copy is a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.")
+        fun tool(label: String, act: () -> Unit) = addView(Ui.pill(context, label) { act() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
+        tool("Open crash logs") { onCrashLogs() }
+        onTestBible?.let { make -> tool("Make a test copy with heavy data") { make() } }
     }
 
     /**

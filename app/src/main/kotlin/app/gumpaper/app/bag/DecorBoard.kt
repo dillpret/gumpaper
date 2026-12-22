@@ -570,12 +570,14 @@ class DecorBoard(
     private val gap = Ui.dp(context, 10f).toInt()
     private val undo = Ui.iconPill(context, IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redo = Ui.iconPill(context, IconDrawable.Icon.REDO, "Redo") { redo() }
-    private val done = Ui.iconPill(context, IconDrawable.Icon.DONE, "Done") { onClose() }
+    private val done = Ui.donePill(context) { onClose() }
     private val hint = TextView(context).apply {
         typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
         val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p)
         text = HINT
+        // Clear of Done in the corner, on an upright screen too.
+        maxWidth = resources.displayMetrics.widthPixels - 2 * Ui.dp(context, 130f).toInt()
     }
     private val tape = Ui.iconTextPill(context, IconDrawable.Icon.TAPE, "Tape") { if (rolling != null) stopRolling() else openTapes() }
     private val tools = LinearLayout(context).apply {

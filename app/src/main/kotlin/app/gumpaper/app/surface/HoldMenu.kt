@@ -147,7 +147,7 @@ object HoldMenu {
 
     private fun row(ctx: Context, item: Item, close: () -> Unit): TextView = TextView(ctx).apply {
         typeface = Ui.font(ctx); textSize = 16f
-        val red = if (Ui.palette.dark) 0xFFF38BA8.toInt() else 0xFFB4304A.toInt()
+        val red = Ui.palette.danger
         val ink = if (item.danger) red else Ui.INK
         setTextColor(ink)
         text = item.label

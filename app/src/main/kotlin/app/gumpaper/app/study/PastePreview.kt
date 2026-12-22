@@ -151,7 +151,7 @@ class PastePreview(
         }
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT; val fill = LinearLayout.LayoutParams.MATCH_PARENT
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLOSE, if (editing) "Leave it as it was" else "Don't paste") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
+        head.addView(Ui.cancelPill(context, if (editing) "leave it as it was" else "paste nothing") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
         head.addView(Ui.title(context, if (editing) "Edit words" else "Paste text", 20f), LinearLayout.LayoutParams(0, wrap, 1f))
         head.addView(place, LinearLayout.LayoutParams(wrap, wrap))
         card.addView(head)

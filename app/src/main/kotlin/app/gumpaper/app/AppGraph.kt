@@ -4,6 +4,7 @@ import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.core.input.StylusHint
 import app.gumpaper.core.nav.NavHistory
 import android.app.ActivityManager
 import android.content.Context
@@ -77,6 +78,13 @@ class AppGraph(context: Context) {
         saveHandler.post { result = runCatching { block(writer) }; done.countDown() }
         done.await()
         return result!!.getOrThrow()
+    }
+
+    /** CTRL-05: the one-time word that writing needs a stylus. Kept for the tablet, not in a bag. */
+    val stylusHint: StylusHint = app.getSharedPreferences("hints", Context.MODE_PRIVATE).let { p ->
+        StylusHint(p.getBoolean("stylus.used", false), p.getBoolean("stylus.hint.shown", false)) { used, shown ->
+            p.edit().putBoolean("stylus.used", used).putBoolean("stylus.hint.shown", shown).apply()
+        }
     }
 
     /** Saves a small setting behind, on the save thread. */

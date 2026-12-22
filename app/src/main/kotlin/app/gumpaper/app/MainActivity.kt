@@ -72,6 +72,15 @@ class MainActivity : Activity() {
         }
     }
 
+    // CTRL-05: a stylus touching or hovering anywhere in the app means the hint is never needed.
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { noteStylus(e); return super.dispatchTouchEvent(e) }
+    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean { noteStylus(e); return super.dispatchGenericMotionEvent(e) }
+
+    private fun noteStylus(e: android.view.MotionEvent) {
+        if (!::graph.isInitialized || graph.stylusHint.stylusUsed) return
+        if (e.getToolType(0).let { it == android.view.MotionEvent.TOOL_TYPE_STYLUS || it == android.view.MotionEvent.TOOL_TYPE_ERASER }) graph.stylusHint.usedStylus()
+    }
+
     override fun onResume() {
         super.onResume()
         study?.takeShared()

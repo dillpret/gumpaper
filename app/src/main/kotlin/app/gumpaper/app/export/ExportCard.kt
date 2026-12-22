@@ -30,7 +30,7 @@ class ExportCard(
     private val onClose: () -> Unit,
     /** What is counted: "page", or "chapter" for a Bible (EXPORT-04). */
     private val unit: String = "page",
-    /** An extra choice shown as an on/off pill (a Bible's "With margin notes"), or null. */
+    /** An extra choice shown as an on/off pill, on to begin with (a Bible's "With margin notes"), or null. */
     private val option: String? = null,
     /** Whether the pages chosen hold photos: then their quality is a choice (EXPORT-03). */
     private val hasPhotos: (IntRange, Boolean) -> Boolean = { _, _ -> false },
@@ -45,7 +45,8 @@ class ExportCard(
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-export").apply { priority = 4 } }
     @Volatile private var closed = false
 
-    private var optionOn = false
+    /** EXPORT-04 (owner, 2026-12-22): a chapter brings its margin notes unless they are turned off. */
+    private var optionOn = option != null
     private var quality = ExportPlan.Quality.PRINT
     private val thisPill = Ui.pill(context, "This $unit ($current)") { which = Which.THIS; refresh() }
     private val rangePill = Ui.pill(context, "Choose ${unit}s") { which = Which.RANGE; refresh() }
@@ -94,7 +95,7 @@ class ExportCard(
         card.addView(about, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         val foot = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         foot.addView(status, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        foot.addView(Ui.pill(context, "Cancel") { close() })
+        foot.addView(Ui.closePill(context) { close() })
         foot.addView(share, lp(left = gap))
         card.addView(foot, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 })
         addView(card, LayoutParams(Ui.dp(context, 520f).toInt(), LayoutParams.WRAP_CONTENT, Gravity.CENTER))

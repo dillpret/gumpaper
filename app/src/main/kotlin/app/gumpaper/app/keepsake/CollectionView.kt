@@ -76,7 +76,7 @@ class CollectionView(
                 addView(TextView(context).apply { typeface = Ui.font(context); textSize = 24f; setTextColor(Ui.INK); text = tool.tool.keepsakeTitle() })
                 addView(count)
             }, LinearLayout.LayoutParams(0, wrap, 1f))
-            addView(Ui.iconPill(context, Icon.CLOSE, "Close") { onClose() })
+            addView(Ui.closePill(context) { onClose() })
         }
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

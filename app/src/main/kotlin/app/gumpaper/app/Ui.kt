@@ -15,7 +15,10 @@ object Ui {
      */
     class Palette(val desk: Int, val pill: Int, val ink: Int, val accent: Int, val card: Int, val cell: Int, val cellOn: Int, val line: Int, val dark: Boolean,
         /** The workshop's worktable and the stationery bench behind its cards (owner, 2026-12-19: workshops follow light or dark too). */
-        val table: Int = desk, val bench: Int = desk)
+        val table: Int = desk, val bench: Int = desk) {
+        /** The warm red of whatever removes something (UX-15). */
+        val danger: Int get() = if (dark) 0xFFF38BA8.toInt() else 0xFFB4304A.toInt()
+    }
 
     // Light: Catppuccin Latte text and lavender on warm cream and kraft, as in the approved mockups
     // (desk kraft, pill and card cream, cells parchment, selected lavender wash, warm brown hairline).
@@ -131,6 +134,39 @@ object Ui {
         // A short name never breaks over two lines inside its button: ask for its whole width.
         // (Not isSingleLine: that resets minHeight below the 48 dp touch size, ACC-01.)
         minWidth = maxOf(minWidth, kotlin.math.ceil(paint.measureText(label) + paddingLeft + paddingRight + dp(ctx, 24f) + compoundDrawablePadding).toInt() + 2)
+    }
+
+    /**
+     * UX-16: leaving a screen where things were made or changed. The words for leaving are these
+     * four everywhere, always shown, never only a tick or a cross.
+     */
+    fun donePill(ctx: Context, onClick: () -> Unit): TextView =
+        iconTextPill(ctx, IconDrawable.Icon.DONE, "Done", onClick).apply { contentDescription = "Done" }
+
+    /** UX-16: leaving a screen that was only looked at. */
+    fun closePill(ctx: Context, onClick: () -> Unit): TextView =
+        iconTextPill(ctx, IconDrawable.Icon.CLOSE, "Close", onClick).apply { contentDescription = "Close" }
+
+    /**
+     * UX-16: leaving without keeping what was changed, where another button keeps it; [keeps]
+     * says what that means here ("leave the label as it was") on a long press and to TalkBack.
+     */
+    fun cancelPill(ctx: Context, keeps: String, onClick: () -> Unit): TextView =
+        iconTextPill(ctx, IconDrawable.Icon.CLOSE, "Cancel", onClick).apply { contentDescription = "Cancel and $keeps"; tooltipText = contentDescription }
+
+    /** UX-16: leaving an unfinished book to come back to. */
+    fun notNowPill(ctx: Context, onClick: () -> Unit): TextView = pill(ctx, "Not now", onClick).apply { contentDescription = "Not now" }
+
+    /**
+     * A quiet button that removes something for good (SAFE-17, UX-15): words in the warm red of
+     * the hold menus' last row, flat on its card so it never looks like the main choice.
+     */
+    fun quietDangerPill(ctx: Context, icon: IconDrawable.Icon, label: String, onClick: () -> Unit): TextView = iconTextPill(ctx, icon, label, onClick).apply {
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((palette.danger and 0x00FFFFFF) or 0x33000000), null,
+            GradientDrawable().apply { cornerRadius = dp(ctx, 16f); setColor(0xFFFFFFFF.toInt()) })
+        elevation = 0f
+        setTextColor(palette.danger)
+        (compoundDrawablesRelative[0] as? IconDrawable)?.ink = palette.danger
     }
 
     /** A chosen pill or the card's main button: lit, with a strong outline. Its words stay in full ink, as the accent on it is too pale to read. */
