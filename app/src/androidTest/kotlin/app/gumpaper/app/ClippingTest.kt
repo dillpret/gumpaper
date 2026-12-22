@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-07, CLIP-08, CLIP-10, OBJECT-09, XREF-03, AC-08, AC-09
+// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, OBJECT-09, XREF-03, AC-08, AC-09
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -94,6 +94,20 @@ class ClippingTest {
         v.performClick()
     }
 
+    /** A finger slid across the picker from verse [from] to verse [to]. */
+    private fun sweep(s: ActivityScenario<MainActivity>, from: String, to: String) = on(s) { a ->
+        val card = a.study!!.pickerView!!
+        fun at(text: String): Pair<Float, Float> {
+            val v = find(card) { it is TextView && it.text.toString() == text && it.contentDescription?.startsWith("Verse") == true }!!
+            val p = IntArray(2); v.getLocationInWindow(p); val o = IntArray(2); card.getLocationInWindow(o)
+            return (p[0] - o[0] + v.width / 2f) to (p[1] - o[1] + v.height / 2f)
+        }
+        val (x0, y0) = at(from); val (x1, y1) = at(to)
+        t0 = SystemClock.uptimeMillis()
+        for (i in 0..10) card.dispatchTouchEvent(ev(if (i == 0) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10, t0 + i * 16L))
+        card.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x1, y1, t0 + 176))
+    }
+
     private fun clickDesc(s: ActivityScenario<MainActivity>, root: (MainActivity) -> View?, desc: String) = on(s) { a ->
         val v = find(root(a)) { it.contentDescription?.toString() == desc } ?: throw AssertionError("no '$desc'")
         v.performClick()
@@ -118,19 +132,45 @@ class ClippingTest {
             on(s) { a -> a.study!!.openClipPicker() }
             waitFor("picker") { on(s) { a -> a.study!!.pickerView != null } }
             shot("30-clip-picker-books")
+            // CLIP-12: the second verse finishes it. The passage lies down by itself under the writing.
+            stroke(s, (0..30).map { i -> on(s) { a -> a.study!!.notebook!!.view.pageScreen(0, 20.0 + i * 2, 30.0) }.let { (x, y) -> floatArrayOf(x, y + 10f * kotlin.math.sin(i / 3f)) } })
+            fun writing() = on(s) { a -> a.study!!.notebook!!.let { n -> n.doc.inkIn(n.view.pages[0].id, MmRect(-1e5, -1e5, 1e5, 1e5)).map { it.portion.bounds } } }
+            waitFor("a line of notes") { writing().isNotEmpty() }
             clickText(s, "Psalms"); clickText(s, "2")
-            clickText(s, "1"); clickText(s, "2")
+            clickText(s, "1")
             shot("31-clip-picker-verses")
-            clickDesc(s, { it.study!!.pickerView }, "Place it")
+            clickText(s, "2")
+            waitFor("laid by itself") { on(s) { a -> a.study!!.pickerView == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
+            assertTrue("nothing left in the hand", on(s) { a -> a.study!!.pendingReference == null })
+            shot("31a-clip-landed")
+            on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }.let { c ->
+                assertEquals(listOf(2, 1, 2, 2), listOf(c.fromChapter, c.fromVerse, c.toChapter, c.toVerse))
+                assertTrue("under the writing", c.yMm > writing().maxOf { it.maxY })
+                assertTrue("in line with it", kotlin.math.abs(c.xMm - writing().minOf { it.minX }) < 0.5)
+            }
+            on(s) { a -> a.study!!.undo() }
+            waitFor("one undo takes it back") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().isEmpty() } }
+            assertTrue("the writing stays", writing().isNotEmpty())
+
+            // CLIP-06: a finger slid from the first verse to the last picks the range in one go.
+            on(s) { a -> a.study!!.openClipPicker() }
+            clickText(s, "Psalms"); clickText(s, "2")
+            inst.waitForIdleSync()
+            sweep(s, "1", "3")
+            waitFor("swept passage laid") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
+            assertEquals(1 to 3, on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }.let { it.fromVerse to it.toVerse })
+            on(s) { a -> a.study!!.undo() }
+            waitFor("undone again") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().isEmpty() } }
+
+            // XREF-05: a passage picked from the cross references is held, and a tap lays it down.
+            on(s) { a -> a.study!!.holdPassage("PSA", 2, 1, 2, 2) }
             waitFor("held clipping") { on(s) { a -> a.study!!.pendingReference != null } }
-            assertTrue(on(s) { a -> a.study!!.pendingReference!!.endsWith(" 2:1-2") })
             // XREF-03: its verses change in the same picker, opened on its range.
             clickDesc(s, { it.study }, "Change verses")
             waitFor("range picker") { on(s) { a -> a.study!!.pickerView != null } }
-            clickText(s, "1"); clickText(s, "3")
             shot("31b-clip-change-verses")
-            clickDesc(s, { it.study!!.pickerView }, "Done")
-            waitFor("range changed") { on(s) { a -> a.study!!.pendingReference?.endsWith(" 2:1-3") == true } }
+            clickText(s, "1"); clickText(s, "3")
+            waitFor("range changed") { on(s) { a -> a.study!!.pickerView == null } }
             shot("32-clip-held")
 
             // CLIP-01: a tap on the page lays it down, one undo step.

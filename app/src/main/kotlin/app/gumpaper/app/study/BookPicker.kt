@@ -3,6 +3,7 @@ package app.gumpaper.app.study
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -59,7 +60,9 @@ class BookPicker(
     private val title = Ui.title(context, "Books", 20f).apply { minHeight = Ui.dp(context, 48f).toInt() }
     /** In the chapter grid: back to all the books, named (critique 2026-12-19: tapping the title was hidden). */
     private val back = Ui.pill(context, "All books") { showBooks() }
-    private val grid = GridLayout(context)
+    private val grid = SweepGrid()
+    private val hasHeader = header != null
+    private val takeLabel = takeText
 
     private val prevChapter = Ui.pill(context, "‹") { stepChapter(-1) }.apply { contentDescription = "Previous chapter" }
     private val nextChapter = Ui.pill(context, "›") { stepChapter(+1) }.apply { contentDescription = "Next chapter" }
@@ -75,14 +78,75 @@ class BookPicker(
     private var capped = false
     private var shownBook = -1
     private var shownChapter = -1
+    /** The verse cells on screen, in order, while a chapter's verses show (else empty). */
+    private var verseCells: List<TextView> = emptyList()
+    private var shownVerses: List<Int> = emptyList()
+    private var verseColumns = 10
+    /** Wide enough for more columns, so a whole testament or a long psalm shows without scrolling. */
+    private val wide = resources.configuration.screenWidthDp > 900
 
+    /** The height there is for all of it. */
+    private var roomPx = resources.displayMetrics.heightPixels
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        MeasureSpec.getSize(heightMeasureSpec).takeIf { it > 0 }?.let { roomPx = it }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
 
     /** A scroll that grows with its grid up to most of the screen, so a short list is a short card. */
     private inner class Scroll : ScrollView(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val max = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+            // CLIP-12: as tall as the screen allows round the card's other rows; hunting for a book
+            // or a verse by scrolling costs more time than anything else here.
+            val others = TOP_DP + 16f + 36f + 48f + (if (hasHeader) 54f else 0f) + (if (footer.visibility == VISIBLE) 58f else 0f)
+            val max = (roomPx - Ui.dp(context, others)).toInt().coerceAtLeast(Ui.dp(context, 160f).toInt())
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
         }
+    }
+
+    /**
+     * The grid of books, chapters or verses. Over verses a finger or pen may slide from the first
+     * verse to the last in one go, as days are swept in a calendar; lifting ends the range.
+     */
+    private inner class SweepGrid : GridLayout(context) {
+        private var from = -1
+        private var sweeping = false
+        private var downX = 0f
+        private var downY = 0f
+        private var before: Triple<Int, Pair<Int, Int>?, Pair<Int, Int>?>? = null
+        private var beforeAwaiting = false
+
+        /** The verse cell under or nearest to a point, or -1 when no verses show. */
+        private fun cellAt(x: Float, y: Float): Int = verseCells.indices.minByOrNull { i ->
+            val c = verseCells[i]
+            val dx = maxOf(c.left - x, x - c.right, 0f); val dy = maxOf(c.top - y, y - c.bottom, 0f)
+            dx * dx + dy * dy
+        } ?: -1
+
+        private fun follow(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; from = cellAt(e.x, e.y); sweeping = false }
+                MotionEvent.ACTION_MOVE -> if (from >= 0) {
+                    val at = cellAt(e.x, e.y)
+                    // A tap that slips a little over a cell's edge is still a tap.
+                    if (!sweeping && at != from && kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 24f)) {
+                        sweeping = true
+                        before = Triple(rangeBook, start, end); beforeAwaiting = awaitingEnd
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (sweeping) sweepTo(from, at)
+                }
+                MotionEvent.ACTION_UP -> { if (sweeping) { sweeping = false; from = -1; finishRange() }; from = -1 }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (sweeping) before?.let { (b, s, e0) -> rangeBook = b; start = s; end = e0; awaitingEnd = beforeAwaiting; capped = false; paintVerses() }
+                    sweeping = false; from = -1
+                }
+            }
+            return sweeping
+        }
+
+        override fun onInterceptTouchEvent(e: MotionEvent): Boolean = follow(e)
+        @android.annotation.SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean { val mine = from >= 0; follow(e); return mine || from >= 0 }
     }
 
     init {
@@ -105,7 +169,7 @@ class BookPicker(
         card.addView(footer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 10f).toInt() })
         val m = Ui.dp(context, 32f).toInt()
         // Hangs from just under the reference pill, as wide as it needs, never a full-screen sheet.
-        addView(card, LayoutParams(kotlin.math.min(Ui.dp(context, 860f).toInt(), resources.displayMetrics.widthPixels - 2 * m), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(context, 84f).toInt() })
+        addView(card, LayoutParams(kotlin.math.min(Ui.dp(context, 1040f).toInt(), resources.displayMetrics.widthPixels - 2 * m), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(context, TOP_DP).toInt() })
         prevChapter.visibility = GONE; nextChapter.visibility = GONE; footer.visibility = GONE
         if (initial != null && verses != null && initial.book in books.indices) {
             rangeBook = initial.book; start = initial.fc to initial.fv; end = initial.tc to initial.tv; awaitingEnd = false
@@ -146,8 +210,25 @@ class BookPicker(
             end = if (run.size > maxVerses) { capped = true; run[maxVerses - 1] } else here
             awaitingEnd = false
         }
-        showVerses(book, chapter)
+        if (awaitingEnd) paintVerses() else finishRange()
     }
+
+    /** The passage under a finger that slid from verse cell [a] to [b], in either direction. */
+    private fun sweepTo(a: Int, b: Int) {
+        val i = minOf(a, b); val j = maxOf(a, b)
+        capped = j - i + 1 > maxVerses
+        rangeBook = shownBook
+        start = shownChapter to shownVerses[i]
+        end = shownChapter to shownVerses[if (capped) i + maxVerses - 1 else j]
+        awaitingEnd = false
+        paintVerses()
+    }
+
+    /**
+     * CLIP-12: both ends are chosen, so the passage is taken at once, with no button to find.
+     * Only a range cut short at the most verses waits for the button, so that is noticed.
+     */
+    private fun finishRange() { if (capped) paintVerses() else takeRange() }
 
     private fun stepChapter(dir: Int) {
         val list = chapters(shownBook)
@@ -162,7 +243,7 @@ class BookPicker(
     }
 
     private fun rangeText(): String {
-        val s0 = start ?: return "Tap the first verse, then the last"
+        val s0 = start ?: return HOW
         val e0 = end ?: s0
         val name = books.getOrElse(rangeBook) { "" }
         val ref = when {
@@ -184,8 +265,8 @@ class BookPicker(
         textSize = 16f
         setTextColor(if (highlighted) Ui.ACCENT else Ui.INK)
         gravity = Gravity.CENTER
-        val p = Ui.dp(context, 10f).toInt()
-        setPadding(p, p, p, p)
+        val p = Ui.dp(context, if (label.all { it.isDigit() }) 3f else 7f).toInt(); val v = Ui.dp(context, 4f).toInt()
+        setPadding(p, v, p, v)
         minHeight = Ui.dp(context, 48f).toInt() // ACC-01
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 10f); setColor(if (highlighted) Ui.palette.cellOn else Ui.palette.cell) }
         setOnClickListener { onTap() }
@@ -194,25 +275,31 @@ class BookPicker(
     private fun fill(columns: Int, cells: List<TextView>, joined: Boolean = false) {
         grid.removeAllViews()
         grid.columnCount = columns
-        val gap = Ui.dp(context, 4f).toInt()
+        val gap = Ui.dp(context, 4f).toInt(); val rowGap = Ui.dp(context, 2f).toInt()
         // A range reads as one band across the days of a row, as in a date picker.
         val side = if (joined) 0 else gap
         for (c in cells) grid.addView(c, GridLayout.LayoutParams().apply {
-            width = 0; setMargins(side, gap, side, gap)
+            width = 0; setMargins(side, rowGap, side, rowGap)
+            // Cells of a row are as tall as its tallest name, not hung from their first lines.
+            rowSpec = GridLayout.spec(GridLayout.UNDEFINED, GridLayout.FILL)
             columnSpec = if (c.tag == HEADING) GridLayout.spec(0, columns, 1f) else GridLayout.spec(GridLayout.UNDEFINED, 1f)
         })
     }
 
     private fun heading(text: String) = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
         this.text = text; tag = HEADING; textSize = 14f; setTextColor(Ui.ACCENT)
-        setPadding(Ui.dp(context, 4f).toInt(), Ui.dp(context, 10f).toInt(), 0, Ui.dp(context, 2f).toInt())
+        setPadding(Ui.dp(context, 4f).toInt(), Ui.dp(context, 4f).toInt(), 0, Ui.dp(context, 2f).toInt())
     }
 
+    /** Columns for [n] numbers: tens, so a number is found where it is expected; twenties when tens would not fit. */
+    private fun numberColumns(n: Int) = if (wide && n > 90) 20 else 10
+
     private fun showBooks() {
+        verseCells = emptyList()
         title.text = booksTitle
         back.visibility = INVISIBLE
         prevChapter.visibility = GONE; nextChapter.visibility = GONE; footer.visibility = GONE
-        val cols = if (resources.configuration.screenWidthDp > 900) 6 else 4
+        val cols = if (wide) 8 else if (resources.configuration.screenWidthDp >= 700) 6 else 4
         val (old, new) = BookGroups.testaments(books.indices.toList()) { codes.getOrElse(it) { "" } }
         val cells = ArrayList<TextView>()
         for ((name, group) in listOf("Old Testament" to old, "New Testament" to new)) {
@@ -243,12 +330,16 @@ class BookPicker(
 
     private companion object {
         const val HEADING = "heading"
+        const val HOW = "Tap the first verse and the last, or slide across them"
+        /** Hangs from just under the reference pill. */
+        const val TOP_DP = 84f
         /** Catppuccin accents, one per genre in canonical order. */
         val GENRE_COLOURS = intArrayOf(0xFFDC8A78.toInt(), 0xFFDF8E1D.toInt(), 0xFF40A02B.toInt(), 0xFF8839EF.toInt(), 0xFFEA76CB.toInt(),
             0xFFD20F39.toInt(), 0xFFFE640B.toInt(), 0xFF1E66F5.toInt(), 0xFF179299.toInt(), 0xFF7287FD.toInt())
     }
 
     private fun showChapters(book: Int) {
+        verseCells = emptyList()
         val list = chapters(book)
         if (list.size <= 1 && verses == null) { onPick(book, list.firstOrNull() ?: 1); return }
         if (list.size <= 1) { showVerses(book, list.firstOrNull() ?: 1); return }
@@ -256,7 +347,7 @@ class BookPicker(
         back.text = "All books"; back.setOnClickListener { showBooks() }
         back.visibility = VISIBLE
         prevChapter.visibility = GONE; nextChapter.visibility = GONE; footer.visibility = GONE
-        val cols = if (resources.configuration.screenWidthDp > 900) 10 else 6
+        val cols = if (resources.configuration.screenWidthDp >= 600) numberColumns(list.size) else 6
         // Chapters the chosen range touches stand out, like months holding chosen days.
         fun inRange(n: Int) = verses != null && rangeBook == book && start != null && n in start!!.first..(end ?: start!!).first
         fill(cols, list.map { n -> cell(n.toString(), inRange(n)) { if (verses != null) showVerses(book, n) else onPick(book, n) } })
@@ -265,8 +356,9 @@ class BookPicker(
     /**
      * CLIP-02: the chapter's verses, laid out like the days of a month (ten to a row), with
      * arrows to the chapters either side. The first tap chooses where the passage starts, the
-     * next where it ends, in this chapter or a later one; the range shows as one band, as in a
-     * good date range picker, and the button takes it.
+     * next where it ends, in this chapter or a later one, and the passage is taken; sliding from
+     * one to the other does both. The range shows as one band, as in a good date range picker.
+     * The button takes a single verse, or a range that was already chosen.
      */
     private fun showVerses(book: Int, chapter: Int) {
         shownBook = book; shownChapter = chapter
@@ -279,24 +371,32 @@ class BookPicker(
         prevChapter.visibility = if (chs.size > 1) VISIBLE else GONE; nextChapter.visibility = prevChapter.visibility
         prevChapter.alpha = if (i > 0) 1f else 0.3f; nextChapter.alpha = if (i in 0 until chs.lastIndex) 1f else 0.3f
         footer.visibility = VISIBLE
-        val s0 = start.takeIf { rangeBook == book }; val e0 = (end ?: s0).takeIf { rangeBook == book }
-        summary.text = if (rangeBook == book || start == null) rangeText() else "Tap the first verse, then the last"
-        take.isEnabled = rangeBook == book && s0 != null
+        verseColumns = numberColumns(list.size)
+        shownVerses = list
+        verseCells = list.map { n -> cell(n.toString(), false) { tapVerse(book, chapter, n) } }
+        paintVerses()
+        fill(verseColumns, verseCells, joined = true)
+    }
+
+    /** Shows the chosen range on the verses on screen and in the line below, without rebuilding the grid. */
+    private fun paintVerses() {
+        val mine = rangeBook == shownBook
+        val s0 = start.takeIf { mine }; val e0 = (end ?: s0).takeIf { mine }
+        summary.text = if (mine || start == null) rangeText() else HOW
+        take.isEnabled = s0 != null
         take.alpha = if (take.isEnabled) 1f else 0.4f
-        val cols = 10
-        val cells = list.mapIndexed { idx, n ->
-            val here = chapter to n
-            val first = s0 != null && here == s0
-            val last = e0 != null && here == e0
+        take.text = if (awaitingEnd && mine) "Just this verse" else takeLabel
+        take.contentDescription = take.text
+        verseCells.forEachIndexed { idx, c ->
+            val here = shownChapter to shownVerses[idx]
             val inside = s0 != null && e0 != null && !before(here, s0) && !before(e0, here)
-            verseCell(n, first, last, inside, rowStart = idx % cols == 0, rowEnd = idx % cols == cols - 1 || idx == list.lastIndex) { tapVerse(book, chapter, n) }
+            paintVerse(c, shownVerses[idx], here == s0, here == e0, inside, rowStart = idx % verseColumns == 0,
+                rowEnd = idx % verseColumns == verseColumns - 1 || idx == verseCells.lastIndex)
         }
-        fill(cols, cells, joined = true)
     }
 
     /** A verse "day": the range's ends solid, the verses between them a soft band joined across the row. */
-    private fun verseCell(n: Int, first: Boolean, last: Boolean, inside: Boolean, rowStart: Boolean, rowEnd: Boolean, onTap: () -> Unit): TextView {
-        val c = cell(n.toString(), false, onTap)
+    private fun paintVerse(c: TextView, n: Int, first: Boolean, last: Boolean, inside: Boolean, rowStart: Boolean, rowEnd: Boolean) {
         val r = Ui.dp(context, 10f)
         val end = first || last
         val bg = c.background as GradientDrawable
@@ -307,6 +407,10 @@ class BookPicker(
             bg.cornerRadii = floatArrayOf(l, l, rr, rr, rr, rr, l, l)
             bg.setColor(if (end) Ui.ACCENT else Ui.palette.cellOn)
             c.setTextColor(if (end) Ui.palette.card or 0xFF000000.toInt() else Ui.ACCENT)
+        } else {
+            bg.cornerRadius = r // also clears the band's own corners
+            bg.setColor(Ui.palette.cell)
+            c.setTextColor(Ui.INK)
         }
         c.contentDescription = "Verse $n" + when {
             first && last -> ", chosen"
@@ -315,7 +419,6 @@ class BookPicker(
             inside -> ", in the passage"
             else -> ""
         }
-        return c
     }
 }
 

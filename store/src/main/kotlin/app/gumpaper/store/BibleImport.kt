@@ -41,6 +41,14 @@ object BibleImport {
     fun chapterItems(store: Store, source: Id, book: String, chapter: Int): String? =
         store.db.queryOne("SELECT body FROM text_division WHERE source_id = ? AND path = ?", source.toBytes(), DivisionPath.bible(book, chapter).encode()) { it.stringOrNull(0) }
 
+    /** The chapter numbers of [book], in order, without reading their text. */
+    fun chapterNumbers(store: Store, source: Id, book: String): List<Int> {
+        val prefix = DivisionPath.bible(book).encode() + "/"
+        // '0' follows '/', so this is every path that starts with the prefix, straight from the index.
+        return store.db.query("SELECT path FROM text_division WHERE source_id = ? AND path > ? AND path < ? ORDER BY ord",
+            source.toBytes(), prefix, prefix.dropLast(1) + "0") { it.string(0).removePrefix(prefix).toInt() }
+    }
+
     /** Book ids and names in canonical order. */
     fun books(store: Store, source: Id): List<Pair<String, String>> = store.db.query(
         "SELECT path, title FROM text_division WHERE source_id = ? AND title IS NOT NULL ORDER BY ord", source.toBytes(),
