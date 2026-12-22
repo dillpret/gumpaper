@@ -137,10 +137,10 @@ class ClipArt(private val graph: AppGraph) {
     }
 
     /** The top of a clipping, at most [maxMm] of it, to show in the hand (a pasted one may be metres long). */
-    fun renderTop(layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, maxMm: Double): Bitmap {
-        val pad = 2 * ClipFade.PAD_MM
+    fun renderTop(layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, maxMm: Double, cut: ObjectLook = PLAIN): Bitmap {
+        val pad = 2 * padOf(cut)
         val w = ((layout.widthMm + pad) * k).toInt().coerceIn(1, 4096); val h = (minOf(layout.heightMm + pad, maxMm) * k).toInt().coerceIn(1, 4096)
-        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { drawScrap(Canvas(it), layout, look, k, behindArgb) }
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { drawScrap(Canvas(it), layout, look, k, behindArgb, cut = cut) }
     }
 
     /**
@@ -159,7 +159,8 @@ class ClipArt(private val graph: AppGraph) {
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = padOf(cut)
         val size = app.gumpaper.core.MmSize(layout.widthMm, layout.heightMm)
-        val plain = cut == PLAIN
+        // What is printed on its paper leaves its cut alone.
+        val plain = cut.copy(paperArgb = PLAIN.paperArgb, texture = 0f, ruling = PLAIN.ruling, rulingMm = PLAIN.rulingMm, pattern = PLAIN.pattern, patternArgb = PLAIN.patternArgb, patternMm = PLAIN.patternMm, seed = 0) == PLAIN
         val framed = cut.frame != app.gumpaper.core.model.FrameStyle.NONE && cut.frameMm > 0
         // A plain scrap keeps its uneven scissor cut; a chosen shape, edge or frame is drawn as chosen, in millimetres.
         val outline = if (plain) null else (ObjectShape.outline(size, cut) ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)).toPath()
@@ -186,6 +187,8 @@ class ClipArt(private val graph: AppGraph) {
             // A scrap lifted off paper like its own catches a little more light, so it reads as a
             // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
             c.drawColor(if (dark) 0x14FFFFFF else 0x0AFFFFFF)
+            // Printed on one of the bag's papers: its pattern, ruling and fibres lie under the words (PASTE-01).
+            app.gumpaper.app.pictures.SheetArt.draw(c, cut, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble()) { _, _ -> null }
         }
         val (tints, inks) = if (renderer == null) emptyList<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints))

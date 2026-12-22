@@ -58,7 +58,7 @@ class PageOverview(
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(Ui.title(context, "Pages", 22f), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         head.addView(TextView(context).apply {
-            typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.7f
+            typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.9f
             text = "Tap a page to open it. Hold a page to drag it somewhere else, or let go for more."
         })
         head.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { onShare(mode.view.currentPage) },

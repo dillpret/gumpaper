@@ -218,4 +218,64 @@ class ClippingTest {
         }
         assertNotNull(BibleSetup.firstBible(graph))
     }
+
+    /** Links between clippings and passages in other books and other Bibles, each one Back away. */
+    // Spec: CLIP-08, NAV-11, ANNO-17, AC-28, AC-29
+    @Test fun linksLeadAcrossBooksAndBibles() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        // All of it happens in a Bible of its own, thrown away after, so the first one stays as the other tests expect.
+        val other = BibleSetup.firstBible(graph)!!
+        val bible = graph.onSaveThread { s -> BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> }.also { s.setMeta(BibleSetup.LAST_KEY, it.id.toString()) } }
+        val laid = ArrayList<app.gumpaper.core.model.ScriptureClip>()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { s ->
+                waitFor("study screen") { on(s) { it.study != null && it.study!!.bible.id == bible.id && it.study!!.page.pxPerMm > 0f } }
+                on(s) { a -> a.study!!.jumpTo(0, 1) }
+                val home = on(s) { a -> a.study!!.page.surface!! }
+                val now = System.currentTimeMillis()
+                fun clip(source: Id, parent: Id, y: Double) = app.gumpaper.core.model.ScriptureClip(
+                    app.gumpaper.core.model.Surface(Id.new(), bible.id, app.gumpaper.core.model.SurfaceKind.SCRIPTURE_CLIPPING, parent = parent, orderKey = "",
+                        size = app.gumpaper.core.MmSize(50.0, 20.0), createdAt = now, modifiedAt = now, division = "bible:PSA"), source, "PSA", 2, 1, 2, 2, 5.0, y)
+                on(s) { a -> a.study!!.selectPen(); a.study!!.pressNewNote() }
+                val (x, y) = on(s) { a -> a.study!!.page.let { it.left + it.width * 0.4f to it.height * 0.5f } }
+                stroke(s, (0..20).map { i -> floatArrayOf(x + i * 6f, y) })
+                waitFor("a note") { on(s) { a -> a.study!!.doc.annotations(home).isNotEmpty() } }
+                val note = on(s) { a -> a.study!!.doc.annotations(home).last() }
+                laid += clip(bible.id, home, 60.0); laid += clip(bible.id, note.section, 5.0); laid += clip(other.id, home, 90.0)
+                on(s) { a -> laid.forEach { a.study!!.doc.perform(app.gumpaper.core.edit.Edit(Id.new(), bible.id, listOf(app.gumpaper.core.edit.Op.AddClipping(it)))) } }
+                waitFor("saved") { laid.all { graph.reader.clipById(it.id) != null } && graph.reader.annotationOf(note.section) != null }
+
+                // From Psalms to a clipping on Genesis's page, then to one in a note there; Back returns each time.
+                val psalms = on(s) { a -> a.study!!.let { it.jumpTo(it.bookIndex("PSA"), 2); it.page.surface!! } }
+                for (c in laid.take(2)) {
+                    on(s) { a -> a.study!!.goToClip(c.id) }
+                    assertEquals("the book it lies in", home, on(s) { a -> a.study!!.page.surface })
+                    Thread.sleep(900)
+                    assertTrue("arriving by a link takes up no note", on(s) { a -> a.study!!.page.focusedNote == null })
+                    on(s) { a -> a.study!!.back() }
+                    assertEquals("one Back returns", psalms, on(s) { a -> a.study!!.page.surface })
+                }
+
+                // A passage cut from another Bible opens in that Bible; Back returns to this one.
+                on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.showPassage(laid[2]) }
+                waitFor("the other Bible") { on(s) { a -> a.study!!.bible.id == other.id && a.study!!.page.surface != null } }
+                waitFor("at the passage") { on(s) { a -> a.study!!.let { it.page.surface == app.gumpaper.store.BibleShelf.scrolls(graph.reader, other)[it.bookIndex("PSA")].surface.id } } }
+                shot("39b-passage-in-other-bible")
+                on(s) { a -> a.study!!.back() }
+                waitFor("back in the first Bible") { on(s) { a -> a.study!!.bible.id == bible.id } }
+                waitFor("where it was left") { on(s) { a -> a.study!!.page.surface == home } }
+            }
+        } finally {
+            Thread.sleep(1800)
+            graph.onSaveThread { s ->
+                graph.saves.flush()
+                // Its note opened the margin, which is remembered; the next tests start with it shut.
+                s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.nav.%'")
+                s.setMeta(BibleSetup.LAST_KEY, other.id.toString())
+                s.disposeBook(bible.id)
+            }
+        }
+    }
 }

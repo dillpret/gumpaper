@@ -408,6 +408,13 @@ class PhotoTest {
             val p = screen(held()!!); press(s, p[0], p[1], 30, dx = 260f, dy = 120f)
             clickDesc(s, { it.study }, "Place it"); waitFor("sticker laid") { objects().size == 3 }
             settled(); shot("80-paper-on-paper")
+
+            // Something still in the hand is laid down when another thing is picked up, never lost (OBJECT-16).
+            take(first(ToolType.STICKY_NOTE)); waitFor("another note held") { held()?.surface?.kind == SurfaceKind.STICKY_NOTE }
+            take(first(ToolType.TAPE)); waitFor("the held note is laid") { held() == null && objects().size == 4 }
+            take(first(ToolType.STICKY_NOTE)); waitFor("a third note held") { held() != null }
+            take(first(ToolType.LETTERING)); waitFor("it is laid too") { held() == null && objects().size == 5 }
+            on(s) { a -> a.study!!.undo(); a.study!!.undo() }; waitFor("each is one undo") { objects().size == 3 }
             waitFor("saved") { graph.reader.objectsInBook(book.id).size == 3 }
         }
         } finally {

@@ -62,15 +62,21 @@ object SheetArt {
         Bitmap.createBitmap(px, GRAIN_PX, GRAIN_PX, Bitmap.Config.ARGB_8888)
     }
 
-    /** Smooth noise from -1 to 1 that repeats every [GRAIN_PX], with [nx] by [ny] bumps in that length. */
+    /**
+     * Smooth noise from about -1 to 1 that repeats every [GRAIN_PX], with [nx] by [ny] slopes in
+     * that length. Slopes at the corners, not heights: heights line up in rows and columns, which
+     * reads as square pixels when tape is seen up close.
+     */
     private fun noise(seed: Int, nx: Int, ny: Int): (Int, Int) -> Float {
-        val rnd = java.util.Random(seed.toLong()); val g = FloatArray(nx * ny) { rnd.nextFloat() * 2 - 1 }
-        fun soft(t: Float) = t * t * (3 - 2 * t)
+        val rnd = java.util.Random(seed.toLong()); val g = FloatArray(nx * ny) { rnd.nextFloat() * 6.2832f }
+        fun soft(t: Float) = t * t * t * (t * (t * 6 - 15) + 10)
+        fun at(ix: Int, iy: Int, dx: Float, dy: Float): Float { val a = g[iy % ny * nx + ix % nx]; return kotlin.math.cos(a) * dx + kotlin.math.sin(a) * dy }
         return { x, y ->
             val fx = x.toFloat() * nx / GRAIN_PX; val fy = y.toFloat() * ny / GRAIN_PX
             val ix = fx.toInt(); val iy = fy.toInt(); val u = soft(fx - ix); val v = soft(fy - iy)
-            val a = g[iy % ny * nx + ix % nx]; val b = g[iy % ny * nx + (ix + 1) % nx]; val c = g[(iy + 1) % ny * nx + ix % nx]; val d = g[(iy + 1) % ny * nx + (ix + 1) % nx]
-            (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+            val dx = fx - ix; val dy = fy - iy
+            val a = at(ix, iy, dx, dy); val b = at(ix + 1, iy, dx - 1, dy); val c = at(ix, iy + 1, dx, dy - 1); val d = at(ix + 1, iy + 1, dx - 1, dy - 1)
+            ((a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v) * 1.5f
         }
     }
 
