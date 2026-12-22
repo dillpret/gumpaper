@@ -24,6 +24,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- PASTE-01: text shared from another app, handed to the open GumPaper and pasted there. -->
+        <activity
+            android:name="app.gumpaper.app.ShareInActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/html" />
+            </intent-filter>
+        </activity>
         <!-- EXPORT-01: finished PDF and PNG exports, read only, for the share sheet. -->
         <provider
             android:name="app.gumpaper.app.export.ExportProvider"

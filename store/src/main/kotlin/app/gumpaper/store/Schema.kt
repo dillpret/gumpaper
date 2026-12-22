@@ -22,7 +22,8 @@ object Schema {
         Migration(9, "Scripture clippings") { db -> V9.forEach { db.exec(it) } },
         Migration(10, "Notebook headings") { db -> V10.forEach { db.exec(it) } },
         Migration(11, "Taped clippings") { db -> V11.forEach { db.exec(it) } },
-        Migration(12, "Placed objects") { db -> V12.forEach { db.exec(it) } },
+        Migration(12, "Pasted text clippings") { db -> V12.forEach { db.exec(it) } },
+        Migration(13, "Placed objects") { db -> V13.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -195,6 +196,18 @@ object Schema {
     )
 
     private val V12 = listOf(
+        // PASTE-01, PASTE-05: the words of a pasted text clipping, never changed once placed:
+        // content (TypedText format 1), its frozen layout (ENG-16) and the look it was set with
+        // (PasteStyle JSON). Copies of a clipping share the row; the notebook owns it.
+        """CREATE TABLE pasted_text(
+            id BLOB PRIMARY KEY, book_id BLOB NOT NULL REFERENCES book(id),
+            content BLOB NOT NULL, layout BLOB NOT NULL, look TEXT NOT NULL)""",
+        """CREATE INDEX pasted_text_book ON pasted_text(book_id)""",
+        // Set for a pasted clipping (surface kind "text-clipping"), null for scripture.
+        """ALTER TABLE scripture_clip ADD COLUMN pasted_id BLOB REFERENCES pasted_text(id)""",
+    )
+
+    private val V13 = listOf(
         // WU-26: a photo, sticker, sticky note or paper scrap is a surface (its size is the whole
         // picture or sheet, its outline what shows) plus this row: how it looks (LookCodec text,
         // which names its picture by content hash) and where it lies on its parent. Its ink is in

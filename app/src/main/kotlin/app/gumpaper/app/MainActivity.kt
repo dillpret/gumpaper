@@ -68,7 +68,13 @@ class MainActivity : Activity() {
             // Back into another Bible lands on the history place, after any notebook it reopens.
             s.onOpenBibleAt = { b, at -> openStudy(b); study?.let { n -> n.post { n.arrive(at) } } }
             show(s)
+            s.takeShared()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        study?.takeShared()
     }
 
     /** The book-creation workshop for a Bible draft (WU-17). */

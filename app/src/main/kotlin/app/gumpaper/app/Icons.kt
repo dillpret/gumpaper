@@ -43,8 +43,10 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         // Hold menus (2026-12-21): duplicate = two sheets, one lying over the other; send to back
         // = a sheet sliding under another.
         COPY, TO_BACK,
-        // Pictures (WU-26): a print with hills and a sun; paste = a clipboard.
-        PICTURE, PASTE,
+        // Pictures (WU-26): a print with hills and a sun.
+        PICTURE,
+        // Paste text as a clipping (PASTE-01): a clipboard with printed lines.
+        PASTE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -195,13 +197,6 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.moveTo(4f, 16f); path.lineTo(9f, 11f); path.lineTo(13f, 15f); path.lineTo(15.5f, 12.8f); path.lineTo(20f, 16.5f); canvas.drawPath(path, stroke)
                 canvas.drawCircle(15.8f, 8.9f, 1.3f, stroke)
             }
-            Icon.PASTE -> {
-                stroke.strokeWidth = 1.8f
-                r.set(5f, 5f, 19f, 21f); canvas.drawRoundRect(r, 2f, 2f, stroke)
-                r.set(9f, 3f, 15f, 7f); solid.color = ink; canvas.drawRoundRect(r, 1.4f, 1.4f, solid)
-                stroke.strokeWidth = 1.5f
-                canvas.drawLine(8.5f, 11.5f, 15.5f, 11.5f, stroke); canvas.drawLine(8.5f, 15.5f, 13f, 15.5f, stroke)
-            }
             Icon.TAPE, Icon.UNTAPE -> {
                 // A scrap with a strip of tape across its corner (untape: the strip's end curls up).
                 stroke.strokeWidth = 1.6f
@@ -216,6 +211,14 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     canvas.drawPath(path, stroke)
                 }
                 canvas.restore()
+            }
+            Icon.PASTE -> {
+                stroke.strokeWidth = 1.7f
+                r.set(4.5f, 4.5f, 19.5f, 21f); canvas.drawRoundRect(r, 2.4f, 2.4f, stroke)
+                solid.color = if (fill != 0) fill else Ui.CARD
+                r.set(8.5f, 2.5f, 15.5f, 6.8f); canvas.drawRoundRect(r, 1.8f, 1.8f, solid); canvas.drawRoundRect(r, 1.8f, 1.8f, stroke)
+                stroke.strokeWidth = 1.5f
+                canvas.drawLine(8f, 11f, 16f, 11f, stroke); canvas.drawLine(8f, 14.2f, 16f, 14.2f, stroke); canvas.drawLine(8f, 17.4f, 13f, 17.4f, stroke)
             }
             Icon.COPY -> {
                 stroke.strokeWidth = 1.8f

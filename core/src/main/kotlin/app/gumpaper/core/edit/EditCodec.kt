@@ -32,8 +32,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23). Older edits still decode. */
-    private const val FORMAT = 3
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33). Older edits still decode. */
+    private const val FORMAT = 4
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -120,7 +120,6 @@ object EditCodec {
         val format = i.readUnsignedByte()
         require(format in 1..FORMAT) { "unknown edit format $format" }
         val outlines = format >= 2
-        val taping = format >= 3
         val action = i.id(); val workspace = i.id()
         val n = i.readInt()
         val ops = List(n) {
@@ -147,9 +146,9 @@ object EditCodec {
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
                 SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
-                ADD_CLIPPING -> Op.AddClipping(i.clip(taping))
-                REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(taping))
-                SET_CLIPPING -> Op.SetClipping(i.clip(taping), i.clip(taping))
+                ADD_CLIPPING -> Op.AddClipping(i.clip(format))
+                REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(format))
+                SET_CLIPPING -> Op.SetClipping(i.clip(format), i.clip(format))
                 ADD_OBJECT -> Op.AddObject(i.placed())
                 REMOVE_OBJECT -> Op.RemoveObject(i.placed())
                 SET_OBJECT -> Op.SetObject(i.placed(), i.placed())
@@ -182,12 +181,13 @@ object EditCodec {
         surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
         writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
         writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
-        writeBoolean(c.taped)
+        writeBoolean(c.taped); idOrNull(c.pasted)
     }
-    /** [taping]: format 3 and later store whether the clipping is taped (WU-23). */
-    private fun DataInputStream.clip(taping: Boolean) = ScriptureClip(
+    /** Format 3 and later store whether the clipping is taped (WU-23), 4 its pasted text (WU-33). */
+    private fun DataInputStream.clip(format: Int) = ScriptureClip(
         surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
-        readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (taping) readBoolean() else false,
+        readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (format >= 3) readBoolean() else false,
+        if (format >= 4) idOrNull() else null,
     )
     // A look can hold a traced cut, longer than writeUTF allows, so it goes as bytes.
     private fun DataOutputStream.placed(p: PlacedObject) {
