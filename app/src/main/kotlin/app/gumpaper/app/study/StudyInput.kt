@@ -75,11 +75,11 @@ class StudyInput(
     /** Holding, carrying, twisting and resizing clippings on the page: the same gestures as in the margin and notebooks. */
     val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
     /**
-     * The pen lands on study paper. True when it landed on an unfinished clipping, which takes no
+     * The pen lands on study paper. [onLoose] when it landed on an unfinished clipping, which takes no
      * ink; anywhere else that clipping is finished first, and the stroke goes on (CLIP-14).
      */
     var onPenLands: ((onLoose: Boolean) -> Unit)? = null
-    /** A finger tapped the page beside any unfinished clipping, whatever else the tap does. */
+    /** A finger tapped or held the page beside any unfinished clipping, whatever else the tap does. */
     var onTapElsewhere: (() -> Unit)? = null
     /** A finger tap that did nothing else on the page (closes a clipping's menu). */
     var onTap: (() -> Unit)? = null
@@ -92,6 +92,7 @@ class StudyInput(
             if (clipGestures.carrying) { mode = Mode.CARRY; velocity?.recycle(); velocity = null } else held = true
             return@Runnable
         }
+        if (canHold?.invoke(tapX, tapY) == true) onTapElsewhere?.invoke()
         if (onHold?.invoke(tapX, tapY) == true) {
             held = true
             view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)

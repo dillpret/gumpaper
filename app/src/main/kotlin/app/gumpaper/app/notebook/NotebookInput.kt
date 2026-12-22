@@ -64,7 +64,7 @@ class NotebookInput(
     val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
     /** The pen lands, on an unfinished clipping (which takes no ink) or elsewhere (which finishes it first, CLIP-14, PASTE-03). */
     var onPenLands: ((onLoose: Boolean) -> Unit)? = null
-    /** A finger tapped the page beside any unfinished clipping, whatever else the tap does. */
+    /** A finger tapped or held the page beside any unfinished clipping, whatever else the tap does. */
     var onTapElsewhere: (() -> Unit)? = null
     /** A finger tap that did nothing else (closes a clipping's menu). */
     var onTap: ((Float, Float) -> Unit)? = null
@@ -218,6 +218,7 @@ class NotebookInput(
     private val longPress = Runnable {
         val (i, h) = holdCandidate ?: return@Runnable
         if (mode != Mode.PAN) return@Runnable
+        onTapElsewhere?.invoke()
         mode = Mode.HOLD; holdMoved = false
         view.stopFling()
         val m = view.screenToPage(i); val p = floatArrayOf(downX, downY); m.mapPoints(p)
