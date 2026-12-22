@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: IMPORT-01, IMPORT-02, IMPORT-03, OBJECT-05, OBJECT-09, OBJECT-16, SAFE-08, NAV-11, OBJECT-06, OBJECT-22, SCRAP-01, SCRAP-02, TOOL-02, BAG-16
+// Spec: IMPORT-01, IMPORT-02, IMPORT-03, OBJECT-05, OBJECT-09, OBJECT-16, SAFE-08, SAFE-16, AC-43, NAV-11, OBJECT-06, OBJECT-22, SCRAP-01, SCRAP-02, TOOL-02, BAG-16
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -231,7 +231,7 @@ class PhotoTest {
             waitFor("moved") { objects().single().centre.y > laid.centre.y + 5 }
             settled(); shot("64-photo-moved")
 
-            // UX-14, SAFE-08: held and let go, its menu opens; taking it off is only an undo away.
+            // UX-15, SAFE-08: held and let go, its menu opens; taking it off is only an undo away.
             val c1 = screen(objects().single())
             press(s, c1[0], c1[1], 750)
             waitFor("photo menu") { on(s) { a -> a.study!!.clipMenuView != null } }
@@ -240,6 +240,29 @@ class PhotoTest {
             waitFor("taken off") { objects().isEmpty() }
             on(s) { a -> a.study!!.undo() }
             waitFor("back again") { objects().size == 1 }
+            assertTrue("with its ink", ink() > 0)
+
+            // SAFE-08, SAFE-16: taken off, it also waits in the wastebasket as it looked, and goes back to its place with its ink.
+            fun putBack(where: String, name: String): android.view.View {
+                val w = on(s) { a -> a.study!!.openWorkshop().openWastebasket() }
+                assertEquals(listOf("Photo $where"), on(s) { _ -> w.things.filter { it.thing.id == laid.id }.map { "${it.title} ${it.where}" } })
+                waitFor("its picture") { on(s) { _ -> w.settled } }
+                shot(name)
+                return on(s) { _ -> find(find(w) { (it as? android.widget.TextView)?.text?.toString() == "Photo $where" }!!.parent as View) { (it as? android.widget.TextView)?.text?.toString() == "Put back" }!! }
+            }
+            val before = objects().single()
+            fun takeOff() = on(s) { a -> a.study!!.notebook!!.doc.perform(Edit(Id.new(), book.id, listOf(Op.SetObject(before, before.copy(trashedAt = System.currentTimeMillis()))))) }
+            takeOff()
+            putBack("from page 1 of a notebook", "65e-photo-in-wastebasket").let { b -> on(s) { _ -> assertTrue(b.isEnabled); b.performClick() } }
+            on(s) { a -> a.study!!.closeWorkshop() }
+            assertEquals("where it lay", before.centre, objects().single().centre)
+            assertTrue("with its ink", ink() > 0)
+            // With its page gone there is no place to go back to: greyed out until the page is back.
+            takeOff()
+            on(s) { a -> a.study!!.notebook!!.let { n -> NotebookShelf.delete(n.doc, book.id, n.stored, before.parent) } }
+            putBack("from a deleted notebook page", "65f-photo-without-a-page").let { b -> on(s) { _ -> assertTrue("greyed out", !b.isEnabled) } }
+            on(s) { a -> a.study!!.closeWorkshop(); a.study!!.undo(); a.study!!.undo() }
+            waitFor("page and photo back") { objects().singleOrNull()?.parent == before.parent }
             assertTrue("with its ink", ink() > 0)
 
             // OBJECT-19, OBJECT-20: a frame and a crop from the menu's card, one undo step for all of it.

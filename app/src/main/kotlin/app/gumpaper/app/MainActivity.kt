@@ -115,9 +115,15 @@ class MainActivity : Activity() {
         ).also { show(it); it.requestApplyInsets() }
     }
 
-    private fun showSetup(message: String?) {
-        val status = Ui.title(this, message ?: "Choose the Bible text package (esv-2016.zip) to set up your Bible.", 18f)
-        val button = Ui.pill(this, "Choose package") {
+    /** What the first screen is doing or why a file was refused, under the sentence that always stays (TEXT-06). */
+    internal var setupNotice: TextView? = null
+        private set
+
+    /** First launch (TEXT-06): what GumPaper is and the file it needs; [refusal] says why the last file was not used. */
+    internal fun showSetup(refusal: String?) {
+        val notice = Ui.title(this, "", 18f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        setupNotice = notice
+        val button = Ui.pill(this, "Choose file") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_PACKAGE)
         }
         val version = TextView(this).apply { typeface = app.gumpaper.app.Ui.font(context);
@@ -128,11 +134,16 @@ class MainActivity : Activity() {
             val gap = Ui.dp(context, 16f).toInt()
             setPadding(gap * 3, gap, gap * 3, gap)
             addView(Ui.title(context, "Welcome to GumPaper", 28f))
-            addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+            addView(Ui.title(context, BibleSetup.WELCOME, 18f), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+            addView(notice, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
             addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 })
             addView(version, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 3 })
-            tag = status
         })
+        setupSays(refusal)
+    }
+
+    private fun setupSays(text: String?) {
+        setupNotice?.let { it.text = text.orEmpty(); it.visibility = if (text == null) View.GONE else View.VISIBLE }
     }
 
     @Deprecated("Activity result API without AndroidX")
@@ -141,17 +152,24 @@ class MainActivity : Activity() {
         val uri = data?.data
         if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) study?.takePicture(uri); return }
         if (requestCode != REQUEST_PACKAGE || resultCode != RESULT_OK || uri == null) return
-        val status = (window.decorView.findViewById<View>(android.R.id.content) as android.view.ViewGroup).getChildAt(0).tag as? TextView
+        importBible(uri)
+    }
+
+    /** Reads the chosen file, whatever its name (TEXT-06), and goes on to the binding workshop or says why not. */
+    internal fun importBible(uri: android.net.Uri) {
         // SAVE-06: while storage is full, new imports are refused first.
-        if (graph.saves.refuseImports) { status?.text = "Storage is full, so nothing new can be imported until space is freed. Your writing is safe in memory and keeps retrying."; return }
-        status?.text = "Reading the package…"
+        if (graph.saves.refuseImports) { setupSays("Storage is full, so nothing new can be imported until space is freed. Your writing is safe in memory and keeps retrying."); return }
+        setupSays("Reading your Bible text file…")
         graph.saveHandler.post {
             val result = runCatching {
                 val files = BibleSetup.readZip(contentResolver, uri)
                 BibleSetup.importAndDraft(graph, files)
             }
             runOnUiThread {
-                result.onSuccess { showBinding(it, firstLaunch = true) }.onFailure { showSetup("That package could not be used: ${it.message}") }
+                result.onSuccess { showBinding(it, firstLaunch = true) }.onFailure {
+                    android.util.Log.w("GumPaper", "Bible text file refused", it)
+                    showSetup(BibleSetup.refusal(it))
+                }
             }
         }
     }

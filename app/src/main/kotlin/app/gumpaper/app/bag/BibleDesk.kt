@@ -31,13 +31,23 @@ interface BibleDesk {
     /** Brings the note back with the links on its marks that still exist. */
     fun restoreNote(note: NoteEntry)
     fun disposeNote(note: NoteEntry)
+
+    // ---- Things taken off pages, notes, covers and dividers (SAFE-08, SAFE-16) ----
+
+    /** Those that mean something or carry writing, newest first. */
+    fun takenOff(): List<TakenOffThing> = emptyList()
+    /** Draws one for its card, on the wastebasket's worker. */
+    fun drawTakenOff(t: TakenOffThing, w: Int, h: Int, lifePx: Float): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+    /** Lays it back in its place; nothing when its page is gone ([TakenOffThing.stays]). */
+    fun putBack(t: TakenOffThing) {}
+    fun throwAway(things: List<TakenOffThing>) {}
     /** CREATE-07: a bound Bible's cover can still change colour and material. */
     fun restyleCover(book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {}
     /** About how many bytes the bag's wastebasket holds (SAFE-10). */
     fun wastebasketBytes(): Long = 0
     /**
      * WU-20, PERF-11: binds a separate copy of [like] and fills it with the heavy test dataset
-     * (years of marks and 3,000 notes) for the field trial; real Bibles are never touched.
+     * (years of marks and 3,000 notes) for checking speed on heavy data; real Bibles are never touched.
      * Runs in the background and calls [done] on the main thread with the new Bible, or null.
      */
     fun makeTestBible(like: Book, done: (Book?) -> Unit) { done(null) }

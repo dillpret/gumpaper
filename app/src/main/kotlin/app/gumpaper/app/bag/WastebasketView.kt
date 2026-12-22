@@ -42,6 +42,12 @@ class WastebasketView(
     /** "Holds 1.2 MB" beside the title (SAFE-10). */
     internal val size = android.widget.TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.palette.ink); alpha = 0.7f }
 
+    private val pictures = TakenOffPictures { t, w, h, life -> desk!!.drawTakenOff(t, w, h, life) }
+
+    /** Photos, clippings, lettering and written-on things taken off their paper (SAFE-08), as last shown. */
+    var things: List<TakenOffThing> = emptyList()
+        private set
+
     init {
         isClickable = true
         setBackgroundColor(Ui.DESK and 0x00FFFFFF or 0xF2000000.toInt())
@@ -55,14 +61,17 @@ class WastebasketView(
         col.addView(top)
         col.addView(empty, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 4 })
         grid.columnCount = 4
-        col.addView(ScrollView(context).apply { addView(grid) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap * 2 })
+        col.addView(ScrollView(context).apply { addView(grid); setOnScrollChangeListener { _, _, _, _, _ -> grid.invalidateChildren() } }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap * 2 })
         addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         workshop.addListener(listener)
         refresh()
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }
 
-    fun release() { workshop.removeListener(listener) }
+    /** Whether the cards on screen show their things (for tests). */
+    internal val settled: Boolean get() = pictures.settled
+
+    fun release() { workshop.removeListener(listener); pictures.release() }
 
     val entries: List<BagContents.Trashed> get() = workshop.contents.trashed()
 
@@ -73,11 +82,12 @@ class WastebasketView(
     val notes: List<NoteEntry> get() = desk?.trashedNotes() ?: emptyList()
 
     fun refresh() {
+        things = desk?.takenOff() ?: emptyList()
         grid.removeAllViews()
         val tools = entries
         val books = bibles
         val notes = notes
-        empty.visibility = if (tools.isEmpty() && books.isEmpty() && notes.isEmpty()) View.VISIBLE else View.GONE
+        empty.visibility = if (tools.isEmpty() && books.isEmpty() && notes.isEmpty() && things.isEmpty()) View.VISIBLE else View.GONE
         val bytes = desk?.wastebasketBytes() ?: 0L
         size.text = if (empty.visibility == View.VISIBLE) "" else "holds " + android.text.format.Formatter.formatShortFileSize(context, bytes.coerceAtLeast(1024))
         // Each card fits "Put back" and "Throw away" side by side on one line (2026-12-21: the button
@@ -86,17 +96,23 @@ class WastebasketView(
         val cols = (avail / Ui.dp(context, 340f)).toInt().coerceIn(2, 4)
         grid.columnCount = cols
         val w = avail / cols
-        val cards = books.map { (it.book.trashedAt ?: 0L) to bibleCard(it) } + tools.map { it.at to card(it) } + notes.map { it.at to noteCard(it) }
+        val cards = books.map { (it.book.trashedAt ?: 0L) to bibleCard(it) } + tools.map { it.at to card(it) } + notes.map { it.at to noteCard(it) } + things.map { it.at to thingCard(it) }
         for ((_, v) in cards.sortedByDescending { it.first }) grid.addView(v, GridLayout.LayoutParams().apply { width = w; setMargins(gap / 2, gap / 2, gap / 2, gap / 2) })
     }
 
     /** SAFE-17: "Put back" is the card's main button; "Throw away" is quieter, warm and set apart. */
-    private fun choices(putBack: String = "Put back", onPutBack: () -> Unit, onThrowAway: () -> Unit): View = LinearLayout(context).apply {
+    private fun choices(canPutBack: Boolean = true, onPutBack: () -> Unit, onThrowAway: () -> Unit): View = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-        addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, putBack, onPutBack).apply { Ui.selected(this, true) })
+        addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.RESTORE, "Put back", onPutBack).apply {
+            // SAFE-16: with its page gone there is no place to go back to.
+            if (canPutBack) Ui.selected(this, true) else { isEnabled = false; alpha = 0.38f }
+        })
         addView(Ui.quietDangerPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away", onThrowAway),
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap * 2 })
     }
+
+    /** Cards that scroll into view draw their pictures then. */
+    private fun GridLayout.invalidateChildren() { for (i in 0 until childCount) (getChildAt(i) as? LinearLayout)?.getChildAt(0)?.invalidate() }
 
     private fun bibleCard(b: BookCover): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
@@ -142,6 +158,23 @@ class WastebasketView(
         addView(choices(onPutBack = { desk?.restoreNote(n); refresh() }) {
             AlertDialog.Builder(context).setMessage("Throw this note away for good? Its writing is lost and can't be undone. The marks on the Bible stay as plain marks.")
                 .setPositiveButton("Throw away") { _, _ -> desk?.disposeNote(n); refresh() }.setNegativeButton("Keep", null).show()
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
+    }
+
+    /** SAFE-16: a thing as it looked, with its ink, and where it lay. */
+    private fun thingCard(t: TakenOffThing): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(gap, gap, gap, gap)
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
+        addView(pictures.view(context, t), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
+        addView(TextView(context).apply { typeface = Ui.font(context); text = "${t.title} ${t.where}"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
+        addView(TextView(context).apply { typeface = Ui.font(context)
+            // Why it can't go back matters more than when it was taken off.
+            text = t.stays ?: DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(Ui.INK); alpha = if (t.stays == null) 0.72f else 1f; gravity = Gravity.CENTER
+        })
+        addView(choices(canPutBack = t.stays == null, onPutBack = { desk?.putBack(t); refresh() }) {
+            AlertDialog.Builder(context).setMessage("Throw this ${t.title.replaceFirstChar { it.lowercase() }} away for good? It is lost with anything written on it, and can't be undone.")
+                .setPositiveButton("Throw away") { _, _ -> desk?.throwAway(listOf(t)); refresh() }.setNegativeButton("Keep", null).show()
         }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
 
@@ -205,14 +238,15 @@ class WastebasketView(
     private fun confirmEmpty() {
         val books = bibles
         val notes = notes
-        val n = entries.size + notes.size
+        val things = things
+        val n = entries.size + notes.size + things.size
         if (n + books.size == 0) return
         val bibles = books.count { !it.isNotebook }; val notebooks = books.size - bibles
         val lost = (if (bibles == 0) "" else " ${if (bibles == 1) "The Bible" else "The $bibles Bibles"} in it will lose every note, highlight and all their ink.") +
             (if (notebooks == 0) "" else " ${if (notebooks == 1) "The notebook" else "The $notebooks notebooks"} in it will lose every page and all their ink.") +
             entries.sumOf(::keepsakesIn).let { k -> if (k == 0) "" else " The ${if (k == 1) "Keepsake" else "$k Keepsakes"} in it will lose ${if (k == 1) "its collection" else "their collections"}, but the ink on your pages stays." }
         AlertDialog.Builder(context).setMessage("Throw away all ${n + books.size} things in the wastebasket for good?$lost This can't be undone.")
-            .setPositiveButton("Empty it") { _, _ -> workshop.emptyWastebasket(); notes.forEach { desk?.disposeNote(it) }; books.forEach { desk?.dispose(it.book) }; refresh() }.setNegativeButton("Keep", null).show()
+            .setPositiveButton("Empty it") { _, _ -> workshop.emptyWastebasket(); notes.forEach { desk?.disposeNote(it) }; desk?.throwAway(things); books.forEach { desk?.dispose(it.book) }; refresh() }.setNegativeButton("Keep", null).show()
     }
 
     /** A small drawing of the entry, in the bag's own art. */

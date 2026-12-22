@@ -81,6 +81,20 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         onClipsChanged?.invoke()
     }
 
+    /**
+     * The boxes of everything on page [i] from the top of [seen] down, for finding a clear place
+     * (CLIP-12): ink, headings and whatever lies there. On an endless page only as far down as a
+     * thing [height] tall could need.
+     */
+    fun boxesOn(i: Int, seen: app.gumpaper.core.MmRect, height: Double): List<app.gumpaper.core.MmRect> {
+        val page = view.pages.getOrNull(i) ?: return emptyList()
+        val area = view.areaOf(i)
+        val r = app.gumpaper.core.MmRect(maxOf(seen.minX, area.minX), maxOf(seen.minY, area.minY), if (binding.widthMm != null) area.maxX else seen.maxX,
+            minOf(seen.maxY + seen.height + 3 * height, area.maxY))
+        return (doc.inkIn(page.id, r).map { it.portion.bounds } + view.headingsOn(page.id).map { it.rect } + view.lyingOn(page.id).filter { it.trashedAt == null }.map { it.area() })
+            .filter { it.intersects(r) }
+    }
+
     fun refreshPages() {
         pages = NotebookShelf.pages(doc, book.id, binding, pages.waiting, System.currentTimeMillis(), Id::new)
         view.setPages(pages.all)

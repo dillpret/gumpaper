@@ -1,6 +1,6 @@
 package app.gumpaper.text
 
-// Spec: TEXT-02, TEXT-03
+// Spec: TEXT-02, TEXT-03, TEXT-06
 
 import java.io.File
 import kotlin.test.Test
@@ -28,6 +28,15 @@ class BiblePackageTest {
         assertFailsWith<PackageException> { BiblePackage.read(TinyPackage.reader(mapOf("PSA.json" to null))) }
         assertFailsWith<PackageException> { BiblePackage.read(TinyPackage.reader(mapOf("GEN.json" to "{nope"))) }
         assertFailsWith<PackageException> { BiblePackage.read(TinyPackage.reader(mapOf("GEN.json" to TinyPackage.files.getValue("PSA.json")))) }
+    }
+
+    /** TEXT-06: a file is known by its contents; one that is no Bible package is told apart from a broken one. */
+    @Test fun tellsOtherFilesFromBrokenPackages() {
+        assertFailsWith<NotABiblePackageException>("not a zip, or a zip of other things") { BiblePackage.read { null } }
+        for (manifest in listOf("{nope", "[]", "{}", """{"schema":"something-else/1"}""", """{"schema":{}}"""))
+            assertFailsWith<NotABiblePackageException>(manifest) { BiblePackage.read(TinyPackage.reader(mapOf("manifest.json" to manifest))) }
+        val broken = assertFailsWith<PackageException> { BiblePackage.read(TinyPackage.reader(mapOf("PSA.json" to null))) }
+        assertTrue(broken !is NotABiblePackageException, "a package with a book missing is broken, not another kind of file")
     }
 
     /**

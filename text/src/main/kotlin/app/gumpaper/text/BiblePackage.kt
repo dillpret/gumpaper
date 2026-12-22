@@ -3,6 +3,7 @@ package app.gumpaper.text
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -41,10 +42,11 @@ class BiblePackage(
         /** [read] returns a package file's bytes by name, or null if it is missing. */
         fun read(read: (String) -> ByteArray?): BiblePackage {
             val digest = MessageDigest.getInstance("SHA-256")
-            val manifestBytes = read("manifest.json") ?: throw PackageException("manifest.json is missing")
+            // TEXT-06: the manifest's own schema is what tells a Bible package from any other file.
+            val manifestBytes = read("manifest.json") ?: throw NotABiblePackageException("manifest.json is missing")
             digest.update(manifestBytes)
-            val manifest = parse(manifestBytes, "manifest.json")
-            if (manifest.str("schema") != MANIFEST_SCHEMA) throw PackageException("manifest.json is not $MANIFEST_SCHEMA")
+            val manifest = try { parse(manifestBytes, "manifest.json") } catch (e: PackageException) { throw NotABiblePackageException(e.message!!) }
+            if ((manifest["schema"] as? JsonPrimitive)?.content != MANIFEST_SCHEMA) throw NotABiblePackageException("manifest.json is not $MANIFEST_SCHEMA")
             val books = manifest.arr("books").map { entry ->
                 val bookId = entry.jsonObject.str("id")
                 val bytes = read("$bookId.json") ?: throw PackageException("$bookId.json is missing")
@@ -79,4 +81,8 @@ class BiblePackage(
     }
 }
 
-class PackageException(message: String) : Exception(message)
+/** A Bible package that is broken: a book is missing, unreadable or not what it says it is. */
+open class PackageException(message: String) : Exception(message)
+
+/** The chosen file is not a Bible package at all (TEXT-06), as opposed to a broken one. */
+class NotABiblePackageException(message: String) : PackageException(message)

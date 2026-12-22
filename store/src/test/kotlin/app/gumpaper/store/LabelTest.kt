@@ -56,7 +56,7 @@ class LabelTest {
         sched.runAll()
         val again = Workshop.load(Store(JdbcDb(path)), bag.id, saves) { error("read only") }.contents
         assertTrue(again.spineOut(book)); assertContentEquals(onCover.encode(), again.decorOn(book)); assertContentEquals(onSpine.encode(), again.decorOn(spine))
-        assertEquals(7, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every key its own")
+        assertEquals(10, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every key its own")
         // A stroke or the eraser over the cover and a sticker on it is one step.
         w.setDecor(book, Decor.NONE, LabelInk.BLANK); assertNull(w.contents.decorOn(book)); assertTrue(!w.contents.label(book).hasInk)
         w.undo(); assertContentEquals(onCover.encode(), w.contents.decorOn(book)); assertEquals(1, w.contents.label(book).strokes.size)

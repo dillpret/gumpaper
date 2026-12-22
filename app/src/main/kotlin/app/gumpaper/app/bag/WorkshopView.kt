@@ -241,7 +241,7 @@ class WorkshopView(
 
     /** The open settings card, if any. */
     internal var settings: android.widget.PopupWindow? = null
-    /** The open menu of a tool, holder, book or divider (UX-14; tests). */
+    /** The open menu of a tool, holder, book or divider (UX-15; tests). */
     internal var menuShown: android.widget.PopupWindow? = null
         private set
 
@@ -1324,7 +1324,7 @@ class WorkshopView(
                 StylePicker(context, colours, current, icons, icon, onColour = { c -> onColour(c); invalidate() }, onIcon = onIcon?.let { f -> { i: String -> f(i); invalidate() } }))
         }
 
-        /** The shared menu (UX-14) beside the finger at ([x], [y]) on the worktable. */
+        /** The shared menu (UX-15) beside the finger at ([x], [y]) on the worktable. */
         private fun menu(x: Float, y: Float, title: String, items: List<app.gumpaper.app.surface.HoldMenu.Item>) {
             val r = Ui.dp(context, 26f)
             menuShown = app.gumpaper.app.surface.HoldMenu.show(this@WorkshopView, android.graphics.RectF(x - r, y - r, x + r, y + r), title, items)
@@ -1398,7 +1398,7 @@ class WorkshopView(
                 // CREATE-07: covers stay decoratable after binding.
                 item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) } },
                 *standing(b),
-                // WU-20: a separate Bible full of test notes for the field trial (PERF-11).
+                // WU-20: a separate Bible full of test notes, for checking speed on heavy data (PERF-11).
                 item(app.gumpaper.app.IconDrawable.Icon.COPY, "Make a test copy with heavy data") { confirmTestBible(b.book) },
                 item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete Bible", danger = true) { confirmTrashBible(b.book) },
             ))
