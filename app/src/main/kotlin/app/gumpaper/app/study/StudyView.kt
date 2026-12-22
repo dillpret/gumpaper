@@ -502,11 +502,11 @@ class StudyView(
             return clips.asReversed().filter { app.gumpaper.app.surface.ClipGestures.contains(it, mx, my) }
         }
         override fun clipById(id: Id) = clips.firstOrNull { it.id == id }
-        override fun toParent(c: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float) = toSurface(x, y)
-        override fun toView(c: app.gumpaper.core.model.ScriptureClip, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
-        override var held: app.gumpaper.core.model.ScriptureClip?
+        override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float) = toSurface(x, y)
+        override fun toView(c: app.gumpaper.core.model.Placed, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
+        override var held: app.gumpaper.core.model.Placed?
             get() = heldClip
-            set(v) { heldClip = v }
+            set(v) { heldClip = v as app.gumpaper.core.model.ScriptureClip? }
         override var selected: Id?
             get() = selectedClip
             set(v) { selectedClip = v }

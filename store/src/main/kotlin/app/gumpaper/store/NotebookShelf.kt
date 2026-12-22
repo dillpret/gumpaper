@@ -136,7 +136,13 @@ object NotebookShelf {
         for (c in doc.clipsOn(src.id)) {
             val id = newId()
             surfaceOf[c.id] = id
-            ops += Op.AddClipping(c.copy(surface = c.surface.copy(id = id, parent = copy.id, createdAt = now, modifiedAt = now)))
+            ops += Op.AddClipping(c.copy(surface = c.surface.copy(id = id, parent = copy.id, orderKey = c.stackKey, createdAt = now, modifiedAt = now)))
+        }
+        // Photos, stickers, notes and scraps come too; a copied photo still uses the one stored picture (IMPORT-02).
+        for (o in doc.objectsOn(src.id)) {
+            val id = newId()
+            surfaceOf[o.id] = id
+            ops += Op.AddObject(o.copy(surface = o.surface.copy(id = id, parent = copy.id, orderKey = o.stackKey, createdAt = now, modifiedAt = now)))
         }
         // One new mark per old one, so a stroke that ran onto a heading is still one stroke.
         val byMark = surfaceOf.keys.flatMap { doc.inkIn(it, EVERYWHERE, withPreview = false) }.groupBy { it.portion.mark }
@@ -152,7 +158,7 @@ object NotebookShelf {
 
     /** Whether [page] holds any ink: deleting it then asks first (NOTE-05). */
     fun hasInk(doc: Document, book: Id, page: Id): Boolean =
-        doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty() || doc.headings(book).any { it.page == page } || doc.clipsOn(page).isNotEmpty()
+        doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty() || doc.headings(book).any { it.page == page } || doc.clipsOn(page).isNotEmpty() || doc.objectsOn(page).isNotEmpty()
 
     /**
      * NOTE-05 delete: the page's ink goes first, then the page, as one undoable step. Marks that
@@ -169,6 +175,7 @@ object NotebookShelf {
         // Its clippings are taken off with it (their backlinks hide, CLIP-09); undo puts them back.
         val now = System.currentTimeMillis()
         doc.clipsOn(page).forEach { c -> ops += Op.SetClipping(c, c.copy(trashedAt = now)) }
+        doc.objectsOn(page).forEach { o -> ops += Op.SetObject(o, o.copy(trashedAt = now)) }
         ops += Op.RemoveSurface(s)
         return Edit(Id.new(), workspace, ops).also(doc::perform)
     }

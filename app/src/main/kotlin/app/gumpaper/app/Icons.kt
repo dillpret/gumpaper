@@ -43,6 +43,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         // Hold menus (2026-12-21): duplicate = two sheets, one lying over the other; send to back
         // = a sheet sliding under another.
         COPY, TO_BACK,
+        // Pictures (WU-26): a print with hills and a sun.
+        PICTURE,
         // Paste text as a clipping (PASTE-01): a clipboard with printed lines.
         PASTE,
     }
@@ -187,6 +189,13 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 canvas.drawPath(path, stroke)
                 stroke.strokeWidth = 1.5f
                 canvas.drawLine(7f, 8.5f, 17f, 8.5f, stroke); canvas.drawLine(7f, 12f, 15f, 12f, stroke)
+            }
+            Icon.PICTURE -> {
+                stroke.strokeWidth = 1.8f
+                r.set(3.5f, 5f, 20.5f, 19f); canvas.drawRoundRect(r, 2.2f, 2.2f, stroke)
+                stroke.strokeWidth = 1.6f
+                path.moveTo(4f, 16f); path.lineTo(9f, 11f); path.lineTo(13f, 15f); path.lineTo(15.5f, 12.8f); path.lineTo(20f, 16.5f); canvas.drawPath(path, stroke)
+                canvas.drawCircle(15.8f, 8.9f, 1.3f, stroke)
             }
             Icon.TAPE, Icon.UNTAPE -> {
                 // A scrap with a strip of tape across its corner (untape: the strip's end curls up).

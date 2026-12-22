@@ -1,0 +1,274 @@
+package app.gumpaper.app
+
+// Spec: IMPORT-01, IMPORT-02, IMPORT-03, OBJECT-05, OBJECT-09, OBJECT-16, SAFE-08, NAV-11
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.net.Uri
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.CutEdge
+import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.FrameStyle
+import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.NotebookBinding
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Photos in a notebook end to end (WU-26): brought in from a file, held over the page and moved,
+ * pinched and twisted before it is laid down, lifted again by a hold, written on, taken off and
+ * undone, and drawn with every shape, edge and frame.
+ */
+@RunWith(AndroidJUnit4::class)
+class PhotoTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+
+    private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T {
+        var r: T? = null
+        s.onActivity { r = f(it) }
+        return r!!
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) { if (cond()) return; Thread.sleep(50) }
+        throw AssertionError("timed out waiting for $what")
+    }
+
+    private fun shot(name: String) {
+        inst.waitForIdleSync(); Thread.sleep(700)
+        val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    private var t0 = 0L
+    private fun ev(action: Int, x: Float, y: Float, t: Long, stylus: Boolean = false): MotionEvent {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (stylus) MotionEvent.TOOL_TYPE_STYLUS else MotionEvent.TOOL_TYPE_FINGER })
+        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 0.5f; size = 0.01f; touchMajor = 12f; touchMinor = 12f }
+        return MotionEvent.obtain(t0, t, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, if (stylus) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_TOUCHSCREEN, 0)
+    }
+
+    /** A finger pressed at ([x], [y]), held [holdMs], moved by ([dx], [dy]) in steps, then lifted. */
+    private fun press(s: ActivityScenario<MainActivity>, x: Float, y: Float, holdMs: Long, dx: Float = 0f, dy: Float = 0f) {
+        t0 = SystemClock.uptimeMillis()
+        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, x, y, t0)) }
+        Thread.sleep(holdMs)
+        if (dx != 0f || dy != 0f) for (i in 1..12) {
+            on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, x + dx * i / 12, y + dy * i / 12, SystemClock.uptimeMillis())) }
+            Thread.sleep(16)
+        }
+        on(s) { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, x + dx, y + dy, SystemClock.uptimeMillis())) }
+    }
+
+    private fun stroke(s: ActivityScenario<MainActivity>, pts: List<FloatArray>) {
+        t0 = SystemClock.uptimeMillis()
+        on(s) { a ->
+            val v = a.study!!.ipv
+            pts.forEachIndexed { i, p ->
+                val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; pts.lastIndex -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                v.dispatchTouchEvent(ev(action, p[0], p[1], t0 + i * 8L, stylus = true))
+            }
+        }
+    }
+
+    private fun find(root: View?, test: (View) -> Boolean): View? {
+        if (root == null) return null
+        if (test(root)) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) find(root.getChildAt(i), test)?.let { return it }
+        return null
+    }
+
+    /** Two fingers down around ([x], [y]), spread by [spread] and turned by [turnDeg], then lifted. */
+    private fun pinch(s: ActivityScenario<MainActivity>, x: Float, y: Float, spread: Float, turnDeg: Float) {
+        val t = SystemClock.uptimeMillis()
+        val props = Array(2) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        fun send(action: Int, k: Float, n: Int = 2) {
+            val a = Math.toRadians((turnDeg * k).toDouble()); val r = 90f * (1f + (spread - 1f) * k)
+            val co = Array(2) { i -> val d = if (i == 0) -r else r
+                MotionEvent.PointerCoords().apply { this.x = x + d * Math.cos(a).toFloat(); this.y = y + d * Math.sin(a).toFloat(); pressure = 0.5f; size = 0.01f } }
+            on(s) { m -> m.study!!.ipv.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), action, n, props.copyOf(n), co.copyOf(n), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)) }
+            Thread.sleep(16)
+        }
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        send(MotionEvent.ACTION_DOWN, 0f, 1); send(MotionEvent.ACTION_POINTER_DOWN or second, 0f)
+        for (i in 1..12) send(MotionEvent.ACTION_MOVE, i / 12f)
+        send(MotionEvent.ACTION_POINTER_UP or second, 1f); send(MotionEvent.ACTION_UP, 1f, 1)
+    }
+
+    private fun clickDesc(s: ActivityScenario<MainActivity>, root: (MainActivity) -> View?, desc: String) = on(s) { a ->
+        val v = find(root(a)) { it.contentDescription?.toString() == desc } ?: throw AssertionError("no '$desc'")
+        v.performClick()
+    }
+
+    /** A made-up landscape: sky, sun, two hills and a path. Nothing in it is a real photo. */
+    private fun landscape(w: Int, h: Int): Bitmap {
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(b); val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 0f, h * 0.7f, 0xFF7FB4DA.toInt(), 0xFFF7D9B0.toInt(), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p); p.shader = null
+        p.color = 0xFFFFF1C4.toInt(); c.drawCircle(w * 0.7f, h * 0.32f, h * 0.09f, p)
+        p.color = 0xFF6E8F7B.toInt(); c.drawOval(-w * 0.3f, h * 0.48f, w * 0.75f, h * 1.6f, p)
+        p.color = 0xFF3F6650.toInt(); c.drawOval(w * 0.25f, h * 0.6f, w * 1.4f, h * 1.8f, p)
+        p.color = 0xFFD8C49A.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.03f
+        c.drawArc(w * 0.2f, h * 0.62f, w * 0.7f, h * 1.3f, 200f, 90f, false, p)
+        return b
+    }
+
+    @Test fun bringInHoldPlaceMoveWriteAndTakeOff() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        val bible = BibleSetup.firstBible(graph)!!
+        val book = graph.onSaveThread { store ->
+            val d = NotebookShelf.newDraft(store, bible.bag, NotebookBinding(), System.currentTimeMillis(), Id::new)
+            NotebookShelf.bind(store, d.id, System.currentTimeMillis(), Id::new); d
+        }
+        // Larger than the stored maximum, so bringing it in scales it down (IMPORT-02).
+        val file = File(inst.targetContext.cacheDir, "landscape-test.jpg")
+        landscape(4800, 3200).let { b -> FileOutputStream(file).use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }; b.recycle() }
+        // A leaf cut out of nothing: its see-through parts must stay see-through.
+        val leaf = File(inst.targetContext.cacheDir, "leaf-test.png")
+        Bitmap.createBitmap(600, 900, Bitmap.Config.ARGB_8888).let { b ->
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB5562E.toInt() }
+            Canvas(b).drawOval(100f, 60f, 500f, 840f, p); FileOutputStream(leaf).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; b.recycle()
+        }
+        val notPicture = File(inst.targetContext.cacheDir, "not-a-picture.png").apply { writeText("hello") }
+
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null } }
+            on(s) { a -> a.study!!.openNotebook(book) }
+            waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
+            fun pending(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { a -> o = a.study!!.notebook!!.view.pending }; return o }
+            fun objects(): List<PlacedObject> = on(s) { a -> a.study!!.notebook!!.view.lying.values.flatten().filterIsInstance<PlacedObject>() }
+            fun screen(o: PlacedObject): FloatArray = on(s) { a -> val v = a.study!!.notebook!!.view; val c = o.centre
+                val (x, y) = v.pageScreen(v.indexOf(o.parent), c.x, c.y); floatArrayOf(x, y) }
+            fun settled() = waitFor("page drawn") { on(s) { a -> a.study!!.notebook!!.view.tiles.busy == 0 } }
+
+            // IMPORT-01: something that is no picture says so, and lays nothing down.
+            on(s) { a -> a.study!!.takePicture(Uri.fromFile(notPicture)) }
+            waitFor("told it is no picture") { on(s) { a -> a.study!!.placeBarText?.contains("could not be read") == true } }
+            on(s) { a -> a.study!!.back() }
+            assertTrue("the card is gone", on(s) { a -> a.study!!.placeBarText == null })
+
+            // NAV-11: Back puts away what is being placed; nothing is created.
+            on(s) { a -> a.study!!.takePicture(Uri.fromFile(file)) }
+            waitFor("photo held") { pending() != null }
+            on(s) { a -> a.study!!.back() }
+            assertTrue(pending() == null && on(s) { a -> a.study!!.notebook != null } && objects().isEmpty())
+
+            // OBJECT-09: held over the page, it moves, pinches and twists before it is laid down.
+            on(s) { a -> a.study!!.takePicture(Uri.fromFile(file)) }
+            waitFor("photo held again") { pending() != null }
+            shot("60-photo-held")
+            val h0 = pending()!!; val p0 = screen(h0)
+            press(s, p0[0], p0[1], 30, dx = 40f, dy = -90f)
+            assertTrue("dragged with no long press", pending()!!.centre.y < h0.centre.y - 3)
+            val p1 = screen(pending()!!)
+            pinch(s, p1[0], p1[1], spread = 1.3f, turnDeg = 12f)
+            val held = pending()!!
+            assertEquals("pinched", h0.scale * 1.3f, held.scale, 0.12f)
+            assertEquals("twisted", 12f, held.rotDeg, 2.5f)
+            shot("61-photo-turned")
+
+            clickDesc(s, { it.study }, "Place it")
+            waitFor("photo laid") { objects().size == 1 && pending() == null }
+            settled(); shot("62-photo-laid")
+            val laid = objects().single()
+            assertEquals("no jump when laid", held.centre.x, laid.centre.x, 0.01)
+            assertEquals(held.rotDeg, laid.rotDeg, 0.01f)
+            // IMPORT-02, IMPORT-03: stored once, under the maximum, though it was brought in twice.
+            waitFor("saved") { graph.reader.objectById(laid.id) != null }
+            val pic = graph.reader.picture(bible.bag, laid.look.picture!!)!!
+            assertTrue("scaled down", pic.widthPx.toLong() * pic.heightPx <= app.gumpaper.core.model.PictureSizes.MAX_PIXELS)
+            assertEquals("stored once", 1, File(inst.targetContext.filesDir, "pictures/${bible.bag}").list()!!.count { !it.endsWith(".tmp") && it == laid.look.picture })
+
+            // The page shows it: a pixel in the middle of the sky is sky, not paper.
+            fun pixel(x: Float, y: Float): Int { val b = inst.uiAutomation.takeScreenshot(); val c = b.getPixel(x.toInt(), y.toInt()); b.recycle(); return c }
+            val c0 = screen(laid)
+            val seen = pixel(c0[0], c0[1])
+            assertTrue("photo pixels at its middle, was ${Integer.toHexString(seen)}", Color.red(seen) < 235 || Color.blue(seen) < 200)
+
+            // OBJECT-05: the pen writes on it, and the ink belongs to it.
+            stroke(s, (0..30).map { i -> floatArrayOf(c0[0] - 120f + i * 8f, c0[1] + 12f * kotlin.math.sin(i / 3f)) })
+            fun ink() = on(s) { a -> a.study!!.notebook!!.doc.inkIn(laid.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
+            waitFor("ink on the photo") { ink() > 0 }
+            settled(); shot("63-photo-written")
+
+            // Held, it lifts with its ink; dropped, it lies where it was let go.
+            press(s, c0[0], c0[1], 750, dx = -60f, dy = 160f)
+            waitFor("moved") { objects().single().centre.y > laid.centre.y + 5 }
+            settled(); shot("64-photo-moved")
+
+            // UX-14, SAFE-08: held and let go, its menu opens; taking it off is only an undo away.
+            val c1 = screen(objects().single())
+            press(s, c1[0], c1[1], 750)
+            waitFor("photo menu") { on(s) { a -> a.study!!.clipMenuView != null } }
+            shot("65-photo-menu")
+            clickDesc(s, { it.study!!.clipMenuView }, "Take it off")
+            waitFor("taken off") { objects().isEmpty() }
+            on(s) { a -> a.study!!.undo() }
+            waitFor("back again") { objects().size == 1 }
+            assertTrue("with its ink", ink() > 0)
+
+            // OBJECT-16 to OBJECT-20: shapes, edges and frames on the page, and a cut-out picture.
+            on(s) { a -> a.study!!.takePicture(Uri.fromFile(leaf)) }
+            waitFor("leaf held") { pending() != null }
+            clickDesc(s, { it.study }, "Place it")
+            waitFor("leaf laid") { objects().size == 2 }
+            on(s) { a ->
+                val n = a.study!!.notebook!!; val now = System.currentTimeMillis()
+                val first = objects0(n).first { it.id == laid.id }; val cut = objects0(n).first { it.id != laid.id }
+                val ops = ArrayList<Op>()
+                ops += Op.SetObject(cut, cut.placedAt(xMm = 104.0, yMm = 120.0, rotDeg = 0f, scale = 0.6f) as PlacedObject)
+                ops += Op.SetObject(first, first.copy(trashedAt = now))
+                val looks = listOf(
+                    Triple(CutShape.RECT, CutEdge.TORN, FrameStyle.NONE), Triple(CutShape.OVAL, CutEdge.SCALLOPED, FrameStyle.NONE),
+                    Triple(CutShape.RECT, CutEdge.STRAIGHT, FrameStyle.POLAROID), Triple(CutShape.ROUNDED, CutEdge.STRAIGHT, FrameStyle.MAT),
+                    Triple(CutShape.RECT, CutEdge.DECKLED, FrameStyle.PRINT), Triple(CutShape.RECT, CutEdge.PINKED, FrameStyle.NONE),
+                )
+                looks.forEachIndexed { i, (shape, edge, frame) ->
+                    val o = laid.withSurface(laid.surface.copy(id = Id.new(now + i), orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now + i))).placedAt(rotDeg = 0f, scale = 0.42f) as PlacedObject
+                    val l = o.looking(o.look.copy(shape = shape, edge = edge, frame = frame))
+                    ops += Op.AddObject(l.placedAt(xMm = 12.0 + (i % 2) * 58, yMm = 14.0 + (i / 2) * 42) as PlacedObject)
+                }
+                n.doc.perform(Edit(Id.new(now), book.id, ops))
+            }
+            waitFor("all laid") { objects().size == 7 }
+            settled(); shot("66-photo-looks")
+
+            waitFor("looks saved") { graph.reader.objectsInBook(book.id).count { it.trashedAt == null } == 7 }
+        }
+        Thread.sleep(1800)
+        graph.onSaveThread { s ->
+            graph.saves.flush()
+            s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'")
+            s.setMeta("study.notebook.${bible.id}", "")
+            s.disposeBook(book.id)
+        }
+        listOf(file, leaf, notPicture).forEach { it.delete() }
+        assertNotNull(BibleSetup.firstBible(graph))
+    }
+
+    private fun objects0(n: app.gumpaper.app.notebook.NotebookMode) = n.view.lying.values.flatten().filterIsInstance<PlacedObject>()
+}

@@ -9,7 +9,9 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolType
@@ -64,6 +66,9 @@ object EditCodec {
     private const val ADD_HEADING = 32
     private const val REMOVE_HEADING = 33
     private const val SET_HEADING = 34
+    private const val ADD_OBJECT = 35
+    private const val REMOVE_OBJECT = 36
+    private const val SET_OBJECT = 37
 
     fun encode(e: Edit): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -97,6 +102,9 @@ object EditCodec {
                 is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
                 is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
                 is Op.SetClipping -> { o.writeByte(SET_CLIPPING); o.clip(op.from); o.clip(op.to) }
+                is Op.AddObject -> { o.writeByte(ADD_OBJECT); o.placed(op.item) }
+                is Op.RemoveObject -> { o.writeByte(REMOVE_OBJECT); o.placed(op.item) }
+                is Op.SetObject -> { o.writeByte(SET_OBJECT); o.placed(op.from); o.placed(op.to) }
                 is Op.AddSurface -> { o.writeByte(ADD_SURFACE); o.surface(op.surface) }
                 is Op.RemoveSurface -> { o.writeByte(REMOVE_SURFACE); o.surface(op.surface) }
                 is Op.SetSurfaceOrder -> { o.writeByte(SET_SURFACE_ORDER); o.id(op.surface); o.writeUTF(op.from); o.writeUTF(op.to) }
@@ -141,6 +149,9 @@ object EditCodec {
                 ADD_CLIPPING -> Op.AddClipping(i.clip(format))
                 REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(format))
                 SET_CLIPPING -> Op.SetClipping(i.clip(format), i.clip(format))
+                ADD_OBJECT -> Op.AddObject(i.placed())
+                REMOVE_OBJECT -> Op.RemoveObject(i.placed())
+                SET_OBJECT -> Op.SetObject(i.placed(), i.placed())
                 ADD_SURFACE -> Op.AddSurface(i.surface(outlines))
                 REMOVE_SURFACE -> Op.RemoveSurface(i.surface(outlines))
                 SET_SURFACE_ORDER -> Op.SetSurfaceOrder(i.id(), i.readUTF(), i.readUTF())
@@ -178,6 +189,15 @@ object EditCodec {
         readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (format >= 3) readBoolean() else false,
         if (format >= 4) idOrNull() else null,
     )
+    // A look can hold a traced cut, longer than writeUTF allows, so it goes as bytes.
+    private fun DataOutputStream.placed(p: PlacedObject) {
+        surface(p.surface); blob(LookCodec.encode(p.look).toByteArray())
+        writeDouble(p.xMm); writeDouble(p.yMm); writeFloat(p.rotDeg); writeFloat(p.scale); longOrNull(p.trashedAt); writeBoolean(p.taped)
+    }
+    private fun DataInputStream.placed() = PlacedObject(
+        surface(true), LookCodec.decode(String(blob()!!)), readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), readBoolean(),
+    )
+
     private fun DataOutputStream.heading(h: Heading) { surface(h.surface); writeByte(h.level); writeDouble(h.xMm); writeDouble(h.yMm); longOrNull(h.trashedAt) }
     private fun DataInputStream.heading(outlines: Boolean) = Heading(surface(outlines), readUnsignedByte(), readDouble(), readDouble(), longOrNull())
 

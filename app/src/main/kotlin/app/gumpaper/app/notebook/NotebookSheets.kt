@@ -23,9 +23,8 @@ object NotebookSheets {
             val s = stored[n - 1]
             Sheet(w, h, "page $n") { canvas, renderer, k ->
                 val region = MmRect(0.0, 0.0, w, h)
-                // The page as its tiles show it, heading areas and titles included.
-                PageDrawing.draw(canvas, renderer, region, k, mode.view.pageContent(s.id, region, preview = false, skip = null, outline = s.outline))
-                drawClips(mode, s.id, canvas, renderer, k, region)
+                // The page as its tiles show it: headings, clippings, photos and everything else on it.
+                PageDrawing.draw(canvas, renderer, region, k, mode.view.pageContent(s.id, region, preview = false, skip = null, outline = s.outline, lifted = null))
                 if (b.pageNumbers) {
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         textAlign = Paint.Align.CENTER; color = NotebookArt.numberArgb(b); textSize = (NotebookArt.NUMBER_SIZE_MM * k).toFloat()
@@ -44,25 +43,12 @@ object NotebookSheets {
         val s = mode.pages.all.firstOrNull() ?: return emptyList()
         val b = mode.binding
         val inkBounds = mode.doc.inkIn(s.id, EVERYWHERE, withPreview = false).fold(MmRect.EMPTY) { acc, i -> acc.union(i.portion.bounds) }
+            .let { ink -> mode.view.lyingOn(s.id).fold(ink) { acc, p -> acc.union(p.area(1.0)) } }
         val rects = ExportPlan.canvasSheets(inkBounds, b.widthMm, b.heightMm)
         return rects.mapIndexed { i, r ->
             Sheet(r.width, r.height, if (rects.size == 1) "canvas" else "part ${i + 1}") { canvas, renderer, k ->
-                PageDrawing.draw(canvas, renderer, r, k, mode.view.pageContent(s.id, r, preview = false, skip = null, outline = s.outline))
-                drawClips(mode, s.id, canvas, renderer, k, r)
+                PageDrawing.draw(canvas, renderer, r, k, mode.view.pageContent(s.id, r, preview = false, skip = null, outline = s.outline, lifted = null))
             }
-        }
-    }
-
-    /**
-     * The scripture clippings lying on [page] (CLIP-01), with their own ink and tape, turned and
-     * scaled as on screen; [region] is the page area at the canvas origin.
-     */
-    private fun drawClips(mode: NotebookMode, page: app.gumpaper.core.Id, canvas: android.graphics.Canvas, renderer: app.gumpaper.ink.TileRenderer, k: Double, region: MmRect) {
-        val clips = mode.doc.clipsInBook(mode.book.id)[page] ?: return
-        val art = mode.clipArt
-        for (c in clips) {
-            val ink = mode.doc.inkIn(c.id, EVERYWHERE, withPreview = false).map { it.portion to mode.view.style(it.style) }
-            art.drawPlaced(canvas, c, ((c.xMm - region.minX) * k).toFloat(), ((c.yMm - region.minY) * k).toFloat(), k.toFloat(), mode.binding.paperArgb, ink, renderer)
         }
     }
 }

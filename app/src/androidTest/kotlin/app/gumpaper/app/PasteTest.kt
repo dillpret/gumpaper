@@ -138,7 +138,7 @@ class PasteTest {
     private fun drawn(s: ActivityScenario<MainActivity>) = waitFor("clipping drawn") { on(s) { a -> !a.study!!.notebook!!.view.clipPainter!!.behind } }
 
     private val html = """<html><body><h2>On prayer</h2>
-        <p>Prayer is not <i>overcoming</i> God\u2019s reluctance, but <b>laying hold</b> of His willingness, and it is learned slowly, as a child learns to speak.</p>
+        <p>Prayer is not <i>overcoming</i> God’s reluctance, but <b>laying hold</b> of His willingness, and it is learned slowly, as a child learns to speak.</p>
         <ul><li>Begin with silence, and let the noise of the day settle</li><li>Then ask <i>plainly</i></li></ul>
         <blockquote>Tyger Tyger, burning bright,<br>In the forests of the night;</blockquote></body></html>"""
 
@@ -151,15 +151,26 @@ class PasteTest {
             // Android shows its own "copied" card for a few seconds.
             Thread.sleep(7_000)
             shot("50-paste-button")
-            clickDesc(s, { it.study }, "Paste text")
+            clickDesc(s, { it.study }, "Paste")
             waitPreview(s)
             on(s) { a -> (find(a.study!!.pastePreview) { it is EditText } as EditText).setText("Attributed to Martin Luther") }
             waitPreview(s)
             shot("51-paste-preview")
-            // Dark paper turns the letters light, so they stay readable.
             on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { it.copy(family = "lexend", sizeMm = 5f) } } }
             waitPreview(s); shot("52-paste-preview-larger")
-            on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { it.copy(family = "eb-garamond", sizeMm = 3.9f, widthMm = 90.0) } } }
+            // Dark paper turns the letters light, so they stay readable.
+            val dark = app.gumpaper.app.create.NotebookWorkshop.PAPERS.first { app.gumpaper.text.layout.BibleBinding.dark(it) }
+            val chart = on(s) { a -> find(a.study!!.pastePreview) { it.contentDescription?.toString() == "Paper" }!! }
+            on(s) { _ ->
+                val i = app.gumpaper.app.create.NotebookWorkshop.PAPERS.indexOf(dark)
+                val step = Ui.dp(chart.context, 38f); val per = ((chart.width + Ui.dp(chart.context, 8f)) / step).toInt()
+                t0 = SystemClock.uptimeMillis()
+                for (act in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) chart.dispatchTouchEvent(ev(act, (i % per) * step + step / 3, (i / per) * step + step / 3, t0))
+            }
+            assertEquals(dark, on(s) { a -> a.study!!.pastePreview!!.style.paperArgb })
+            assertTrue(on(s) { a -> !app.gumpaper.text.layout.BibleBinding.dark(a.study!!.pastePreview!!.style.inkArgb) })
+            shot("52b-paste-preview-dark-paper")
+            on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { app.gumpaper.text.paste.PasteStyle(source = it.source) } } }
             waitPreview(s)
             clickDesc(s, { it.study!!.pastePreview }, "Place it")
             waitFor("held") { on(s) { a -> a.study!!.pendingReference == "Attributed to Martin Luther" } }

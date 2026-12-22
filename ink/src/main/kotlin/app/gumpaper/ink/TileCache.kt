@@ -159,7 +159,7 @@ class TileCache(
         val content = source.content(key) ?: return null
         val t1 = System.nanoTime()
         // A tile with nothing on it (most of a margin section) costs no memory: one shared pixel.
-        if (content.art == null && content.ink.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
+        if (content.art == null && content.ink.isEmpty() && content.lying.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
         val bmp = scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
         // Opaque paper: the tile is drawn without blending (scratch bitmaps are reused, so set both ways).
         bmp.setHasAlpha(!(PerfFlags.tuned && content.art?.opaque == true && (content.outline == null || content.outline.isRectangle)))
