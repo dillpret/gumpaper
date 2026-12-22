@@ -75,6 +75,8 @@ object CoverFlap {
         canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> ToolLook?,
         visibleTop: Float = -H, chosen: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true, label: app.gumpaper.core.bag.LabelInk? = null,
+        /** Draws the lettering on the flap, in its own millimetres from its top left corner (LETTER-01). */
+        letters: ((Canvas) -> Unit)? = null,
     ): List<Pair<RectF, BagContents.Item>> {
         leather.color = look.argb
         darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
@@ -90,6 +92,8 @@ object CoverFlap {
         buckle(canvas)
         // The bag's handwritten name sits on the flap above the star, where there is room.
         if (label != null && !label.isEmpty && top < -26f) LabelArt.draw(canvas, label, RectF(3f, -H + 2f, STAR_W - 2f, -16f))
+        // Lettering lies on the leather: the tools in their loops hang over it.
+        if (letters != null) { canvas.save(); canvas.clipRect(0f, top, right, 0f); canvas.translate(0f, -H); letters(canvas); canvas.restore() }
         val out = ArrayList<Pair<RectF, BagContents.Item>>()
         canvas.save(); canvas.clipRect(0f, top, W + 40f, 40f)
         for (i in 0 until SLOTS) {

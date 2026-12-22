@@ -18,6 +18,7 @@ fun ToolType.title(): String = when (this) {
     ToolType.STICKY_NOTE -> "Sticky notes"
     ToolType.SCRAP -> "Paper pad"
     ToolType.TAPE -> "Roll of tape"
+    ToolType.LETTERING -> "Lettering style"
     ToolType.HEADING -> "Heading stencil"
     else -> code.replaceFirstChar { it.uppercase() }
 }

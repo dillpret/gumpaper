@@ -67,6 +67,14 @@ class LyingLayer(
         if (on.size > 1) view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
+    /** Lettering being typed: the typing box shows it instead of its page (LETTER-03). */
+    var typing: Id? = null
+        set(v) { val was = field; field = v; if (was != v) for (id in listOfNotNull(was, v)) byId[id]?.let(::redraw); view.invalidate() }
+
+    /** The letters of [p] when it is lettering, or null. */
+    private fun lettersOf(p: Placed) = (p as? PlacedObject)?.look?.letters?.let { objectArt?.letters?.of(it)?.shapes }
+    private fun isLettering(p: Placed) = p.surface.kind == SurfaceKind.LETTERING
+
     /** Whether tape or stickers hold [p] to the paper, so it cannot be dragged (OBJECT-12). */
     fun fixed(p: Placed): Boolean = if (p.id in byId) fastening(p.parent).grip(p.id).fixed else p.taped
 
@@ -108,7 +116,7 @@ class LyingLayer(
     /** What lies on [page] where it meets [region], as the tiles, thumbnails and export draw it. */
     fun art(page: Id, region: MmRect, preview: Boolean = true, lifted: Set<Id> = this.lifted): List<app.gumpaper.ink.LyingArt> =
         LyingArtist(clipPainter?.art, objectArt, bag, paperArgb) { id, r -> doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) } }
-            .art(on(page).filter { it.id !in lifted }, fastening(page), region)
+            .art(on(page).filter { it.id !in lifted && it.id != typing }, fastening(page), region)
 
     // ---- Held and landing ----
 
@@ -144,6 +152,14 @@ class LyingLayer(
     var pulling: PlacedObject? = null
         set(v) { val was = field; field = v; if (v == null && was != null && was.id !in byId) floats.remove(was.id); view.invalidate() }
 
+    /** How wide lettering about to be typed may run, as the pen pulls it out on a paper, or null. */
+    var room: Pair<Id, MmRect>? = null
+        set(v) { field = v; view.invalidate() }
+    private val roomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = (app.gumpaper.app.Ui.ACCENT and 0xFFFFFF) or 0x90000000.toInt(); strokeWidth = app.gumpaper.app.Ui.dp(view.context, 1.5f) }
+
+    /** A point of [paper] in the view's pixels, or null when it is not shown. */
+    fun toView(paper: Id, xMm: Double, yMm: Double): Pair<Float, Float>? = where(paper, xMm, yMm)
+
     /** Something new to the page still being placed, floating in the fingers (OBJECT-09, NAV-11), or null. */
     var pending: PlacedObject? = null
         set(v) { val was = field; field = v; if (v == null && was != null && was.id !in byId) floats.remove(was.id); view.invalidate() }
@@ -178,8 +194,8 @@ class LyingLayer(
         val c = Canvas(bmp)
         c.scale(px, px); c.translate(-area.minX.toFloat(), -area.minY.toFloat())
         if (!tape) { c.save(); c.translate(0.6f / o.scale, 1.7f / o.scale); art.drawLift(c, o, bag, 0x46000000, 1.5f / o.scale); c.restore() }
-        val ink = doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) }
-        art.draw(c, piece, bag, px.toDouble(), area, ink, floatRenderer, dark, shadow = false)
+        val ink = if (isLettering(o)) emptyList() else doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) }
+        art.draw(c, piece, bag, px.toDouble(), area, ink, floatRenderer, dark, shadow = false, pageArgb = if (isLettering(o)) paperArgb else o.look.paperArgb)
         return Drawn(bmp, area, size, o.look, px).also { floats[o.id] = it }
     }
 
@@ -272,9 +288,8 @@ class LyingLayer(
     /** The selected thing's grip, and what is held or still being placed, raised above everything at its moving place. */
     fun drawHeld(canvas: Canvas, k: Float) {
         selected?.let(byId::get)?.takeIf { held == null }?.let { p ->
-            val g = ClipGestures.gripOn(p)
-            val (x, y) = where(p.parent, g.x, g.y) ?: return@let
-            ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint)
+            // Lettering rewraps from either side (LETTER-03).
+            for (g in ClipGestures.gripsOn(p)) { val (x, y) = where(p.parent, g.x, g.y) ?: continue; ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint) }
         }
         held?.let { h ->
             val from = heldFrom
@@ -283,6 +298,10 @@ class LyingLayer(
             else riding.forEachIndexed { i, m -> drawFloatingItem(canvas, if (m.id == h.id) h else Fastening.carried(m, from, h), k, lifted = i == 0) }
         }
         pulling?.let { drawFloatingItem(canvas, it, k, lifted = true) }
+        room?.let { (paper, b) ->
+            val (l, t) = where(paper, b.minX, b.minY) ?: return@let; val (r, m) = where(paper, b.maxX, b.maxY) ?: return@let
+            val c = app.gumpaper.app.Ui.dp(view.context, 5f); canvas.drawRoundRect(l, t, r, m, c, c, roomPaint)
+        }
         pending?.let { drawFloatingItem(canvas, it, k, lifted = true) }
         if (tweezers) (pending ?: selected?.let(byId::get)?.takeIf { held == null && !fixed(it) })?.let { p ->
             val t = ClipGestures.turnOn(p)
@@ -308,21 +327,27 @@ class LyingLayer(
         val slop = (app.gumpaper.app.Ui.dp(view.context, 6f) / k).toDouble()
         return on(paper).asReversed().filter { p ->
             val l = p.placement.toLocal(x, y)
+            // Lettering is taken by its letters, never by the empty room in its box (LETTER-04).
+            lettersOf(p)?.let { return@filter it.near(l.x, l.y, slop / p.scale) }
             val small = min(p.visible.width, p.visible.height) * p.scale < SMALL_MM
             p.holds(l.x, l.y, if (small) slop / p.scale else 0.0)
         }
     }
 
     /** Whether point ([x], [y]) of [paper] is on something lying there (ink begun there is that thing's own, OBJECT-01). */
-    fun covers(paper: Id, x: Double, y: Double): Boolean = on(paper).any { p -> p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }
+    fun covers(paper: Id, x: Double, y: Double): Boolean = on(paper).any { p -> !isLettering(p) && p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }
 
     /**
      * What lies on [paper], placed [dy] below the stroke's own paper, topmost first: ink goes to
      * whatever is on top there, inside its visible shape (OBJECT-01, OBJECT-20). Everything takes
      * ink like any slip of paper, taped or not (owner 2026-12-21: having to tape a clipping first
      * did not work in practice); the ink is its own, so it moves and scales with it.
+     *
+     * Lettering takes no ink: a stroke goes through it onto what lies beneath and shows round its
+     * letters. Only when [erasing] are its letters in the way (LETTER-04, OBJECT-07).
      */
-    fun stack(paper: Id, dy: Double = 0.0): List<SurfaceStack.Layer> = on(paper).asReversed().map { c ->
+    fun stack(paper: Id, dy: Double = 0.0, erasing: Boolean = false): List<SurfaceStack.Layer> = on(paper).asReversed().filter { erasing || !isLettering(it) }.map { c ->
+        if (isLettering(c)) { val letters = lettersOf(c); return@map SurfaceStack.Layer(SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), NOWHERE), covers = Region { x, y -> letters?.on(x, y) == true }) }
         val shape = c.surface.outline?.let(Region::outline) ?: Region.rect(MmRect(0.0, 0.0, c.widthMm, c.heightMm))
         SurfaceStack.Layer(SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), shape), covers = shape)
     }
@@ -330,6 +355,7 @@ class LyingLayer(
     /** Leaves what lies on [paper] out of the canvas's clip, so light on the paper does not fall over it. */
     fun clipOut(canvas: Canvas, paper: Id, k: Float) {
         for (p in on(paper)) {
+            if (isLettering(p)) continue // light falls on the paper all round its letters
             val (x, y) = where(paper, p.xMm, p.yMm) ?: return
             val m = android.graphics.Matrix().apply { setScale(k * p.scale, k * p.scale); postRotate(p.rotDeg); postTranslate(x, y) }
             canvas.clipOutPath((p.surface.outline ?: app.gumpaper.core.model.Outline.rect(p.widthMm, p.heightMm)).toPath().apply { transform(m) })
@@ -337,6 +363,7 @@ class LyingLayer(
     }
 
     private companion object {
+        val NOWHERE = Region { _, _ -> false }
         const val GLOW_MS = 1600L
         /** Room round a floating object's picture for its shadow, and the picture's longest side. */
         const val LIFT_MM = 5.0

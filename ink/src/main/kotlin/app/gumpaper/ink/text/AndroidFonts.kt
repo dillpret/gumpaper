@@ -17,11 +17,11 @@ class AndroidFonts(private val assets: AssetManager) {
 
     fun typeface(ref: FontRef): Typeface = cache.getOrPut(ref) {
         val face = BundledFonts.face(ref.family)
-        Typeface.Builder(assets, "fonts/" + face.file(ref.italic))
-            .setFontVariationSettings("'wght' ${ref.weight}")
+        Typeface.Builder(assets, "fonts/" + face.file(ref.italic, ref.weight))
+            .apply { if (face.variable) setFontVariationSettings("'wght' ${ref.weight}") }
             .setWeight(ref.weight)
             .setItalic(ref.italic)
-            .build() ?: error("could not load font ${face.file(ref.italic)}")
+            .build() ?: error("could not load font ${face.file(ref.italic, ref.weight)}")
     }
 
     /** A paint set up for scalable text: no hinting, linear metrics, subpixel positions. */

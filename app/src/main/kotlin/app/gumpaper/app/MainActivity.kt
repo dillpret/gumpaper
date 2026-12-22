@@ -154,6 +154,9 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        // Words still being typed are laid down, in case Android ends the app in the background.
+        study?.finishLetters()
+        study?.workshop?.letterBoard?.finishTyping()
         // ANNO-16: backgrounding or locking, even briefly, ends the annotation.
         study?.notes?.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACKGROUND)
     }

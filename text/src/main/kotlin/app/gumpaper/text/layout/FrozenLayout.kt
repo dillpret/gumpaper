@@ -55,7 +55,8 @@ class FrozenLayout(
     fun encode(): ByteArray = Codec.encode(this)
 
     companion object {
-        const val FORMAT = 1
+        /** Format 2 adds colours and letter spacing to styles; written only when some style has them, so bound books keep format 1. */
+        const val FORMAT = 2
         fun decode(bytes: ByteArray): FrozenLayout = Codec.decode(bytes)
     }
 
@@ -65,7 +66,8 @@ class FrozenLayout(
 
         fun encode(l: FrozenLayout): ByteArray {
             val s = ByteSink(64 + l.runs.size * 16)
-            s.byte(FORMAT)
+            val own = l.styles.any { it.argb != null || it.spacing != 0f }
+            s.byte(if (own) FORMAT else 1)
             s.zigzag(q(l.widthMm)); s.zigzag(q(l.heightMm))
             s.varint(l.fonts.size.toLong())
             for ((k, v) in l.fonts.toSortedMap()) { s.str(k); s.str(v) }
@@ -74,6 +76,7 @@ class FrozenLayout(
                 s.str(st.font.family); s.varint(st.font.weight.toLong())
                 s.byte((if (st.font.italic) 1 else 0) or (if (st.smallCaps) 2 else 0) or (if (st.superscript) 4 else 0))
                 s.zigzag(q(st.sizeMm.toDouble())); s.str(st.role.code)
+                if (own) { s.byte(if (st.argb != null) 1 else 0); s.varint((st.argb ?: 0).toUInt().toLong()); s.zigzag(q(st.spacing.toDouble())) }
             }
             s.varint(l.runs.size.toLong())
             var pb = 0; var pc = 0; var pv = 0
@@ -100,13 +103,14 @@ class FrozenLayout(
         fun decode(bytes: ByteArray): FrozenLayout {
             val s = ByteSource(bytes)
             val format = s.byte()
-            require(format == FORMAT) { "unknown layout format $format" }
+            require(format in 1..FORMAT) { "unknown layout format $format" }
             val w = mm(s.zigzag()); val h = mm(s.zigzag())
             val fonts = LinkedHashMap<String, String>()
             repeat(s.count()) { fonts[s.str()] = s.str() }
             val styles = List(s.count()) {
                 val fam = s.str(); val weight = s.varint().toInt(); val flags = s.byte(); val size = mm(s.zigzag()).toFloat(); val role = ColorRole.of(s.str())
-                TextStyle(FontRef(fam, weight, flags and 1 != 0), size, role, flags and 2 != 0, flags and 4 != 0)
+                val base = TextStyle(FontRef(fam, weight, flags and 1 != 0), size, role, flags and 2 != 0, flags and 4 != 0)
+                if (format < 2) base else { val coloured = s.byte() != 0; val argb = s.varint().toInt(); base.copy(argb = argb.takeIf { coloured }, spacing = mm(s.zigzag()).toFloat()) }
             }
             var pb = 0; var pc = 0; var pv = 0
             val runs = List(s.count()) {

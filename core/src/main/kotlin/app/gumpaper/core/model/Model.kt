@@ -260,6 +260,8 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
      * good, so nothing else goes in; tapping it opens the collection.
      */
     KEEPSAKE("keepsake", capacity = 1, alwaysOpen = true),
+    /** A printer's tray of lettering styles (LETTER-02, BAG-16). It holds nothing else. */
+    TYPE_CASE("typecase"),
     ;
 
     /** Whether [tool] fits in here: stickers go in books, tape on rings, and pads are too wide for pen holders. */
@@ -267,7 +269,8 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
         STICKER_BOOK -> tool == ToolType.STICKER
         TAPE_RING -> tool == ToolType.TAPE
         KEEPSAKE -> tool in KEEPSAKE_TOOLS
-        else -> tool !in SHEET_TOOLS
+        TYPE_CASE -> tool == ToolType.LETTERING
+        else -> tool !in SHEET_TOOLS && tool != ToolType.LETTERING
     }
 }
 

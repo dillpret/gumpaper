@@ -178,7 +178,7 @@ class WastebasketView(
     private fun describe(t: BagContents.Trashed): String = when (t) {
         is BagContents.Trashed.Tool -> t.item.stationery.tool.title()
         // SAFE-14: a Keepsake and its pocket are one entry and come back together.
-        is BagContents.Trashed.Box -> if (t.holder.container.kind == ContainerKind.KEEPSAKE) (t.contents.firstOrNull()?.stationery?.tool?.keepsakeTitle() ?: "Keepsake") + " and its clipping pocket" else (when (t.holder.container.kind) { ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"; ContainerKind.STICKER_BOOK -> "Sticker book"; ContainerKind.TAPE_RING -> "Tape ring"; ContainerKind.POUCH -> "Pouch"; ContainerKind.KEEPSAKE -> "Clipping pocket" }) + count(t.contents.size)
+        is BagContents.Trashed.Box -> if (t.holder.container.kind == ContainerKind.KEEPSAKE) (t.contents.firstOrNull()?.stationery?.tool?.keepsakeTitle() ?: "Keepsake") + " and its clipping pocket" else (when (t.holder.container.kind) { ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"; ContainerKind.STICKER_BOOK -> "Sticker book"; ContainerKind.TAPE_RING -> "Tape ring"; ContainerKind.TYPE_CASE -> "Type case"; ContainerKind.POUCH -> "Pouch"; ContainerKind.KEEPSAKE -> "Clipping pocket" }) + count(t.contents.size)
         is BagContents.Trashed.Panel -> "Divider \u201c${t.divider.icon}\u201d" + count(t.items.size + t.boxes.size)
     }
 

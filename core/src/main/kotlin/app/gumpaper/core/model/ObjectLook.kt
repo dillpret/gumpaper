@@ -99,6 +99,11 @@ data class ObjectLook(
     val seed: Int = 0,
     /** Set on tape only: how a strip's ends are cut. It then takes no other shape, edge or frame. */
     val tapeEnd: TapeEnd? = null,
+    /**
+     * Set on lettering only (LETTER-04): the id of its words and their stored layout. It has no
+     * paper, takes no ink and covers only its letters.
+     */
+    val letters: app.gumpaper.core.Id? = null,
 ) {
     init {
         require(shape != CutShape.FREE || cut != null) { "a freehand shape has its cut" }

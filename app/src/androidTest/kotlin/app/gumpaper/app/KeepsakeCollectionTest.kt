@@ -17,6 +17,7 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.nav.BackPriority
+import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.store.HeavyDataset
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
@@ -171,6 +172,10 @@ class KeepsakeCollectionTest {
                 assertNotNull(on(s) { a -> a.study!!.workshopContents().keepsake(keepsake) })
                 assertEquals(3, places())
                 on(s) { a -> a.study!!.openWorkshop().workshop.trash(tool); a.study!!.closeWorkshop(); a.study!!.closeNotebook(); a.study!!.jumpTo(0, 1); a.study!!.selectPen() }
+                // Its marks on the Bible go too: the other tests count what is on these pages. The notebook goes whole.
+                fun left() = on(s) { _ -> graph.saves.flush(); KeepsakeUses.results(graph.reader, bible.bag, keepsake).count { it.book.id == bible.id } }
+                repeat(2) { if (left() > 0) on(s) { a -> a.study!!.undo() } }
+                assertEquals("nothing left on the Bible's pages", 0, left())
             }
         } finally {
             graph.onSaveThread { st -> graph.saves.flush(); st.setMeta("study.notebook.${bible.id}", ""); st.disposeBook(book.id) }

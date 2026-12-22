@@ -33,7 +33,7 @@ import kotlin.math.min
  * tiles, a held object, thumbnails and export all draw it here, on any thread; nothing is
  * animated, so it costs a scroll nothing (FINISH-02).
  */
-class ObjectArt(private val pictures: PictureStore) {
+class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
     /**
      * Draws [o] on [c], whose units are the object's own millimetres at [k] device pixels each,
      * where it meets [region]. [ink] is its own ink; [darkBehind] deepens the shadow on dark paper.
@@ -48,6 +48,7 @@ class ObjectArt(private val pictures: PictureStore) {
         /** The colour of the paper it lies on, which thin materials hide first; without it, its own. */
         pageArgb: Int = o.look.paperArgb,
     ) {
+        o.look.letters?.let { id -> letters.of(id)?.let { letters.draw(c, it, k, region, pageArgb.takeIf { a -> a ushr 24 != 0 }, darkBehind) }; return }
         val size = o.surface.size!!; val look = o.look
         val outline = o.surface.outline ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)
         val path = outline.toPath()
@@ -93,6 +94,7 @@ class ObjectArt(private val pictures: PictureStore) {
 
     /** The deeper shadow of [o] held in the hand, in its own millimetres. */
     fun drawLift(c: Canvas, o: PlacedObject, bag: Id, argb: Int, blurMm: Float) {
+        o.look.letters?.let { id -> letters.of(id)?.let { letters.drawLift(c, it, argb, blurMm) }; return }
         val b = cutOut(o, bag)
         if (b != null) { CutArt.drawPictureShadow(c, b, o.surface.size!!, argb, blurMm); return }
         val path = (o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.widthMm, o.heightMm)).toPath()

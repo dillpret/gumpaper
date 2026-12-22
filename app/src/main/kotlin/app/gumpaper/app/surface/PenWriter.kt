@@ -39,7 +39,7 @@ abstract class WriteTarget {
     /** Ink-view pixels to surface millimetres (Ink's wet-stroke transform). */
     abstract fun viewToSurface(): Matrix
     /** Where ink may go on the surface, for splitting strokes and erasing. */
-    abstract fun stack(): SurfaceStack
+    abstract fun stack(erasing: Boolean = false): SurfaceStack
 
     fun toSurface(vx: Float, vy: Float): Pair<Double, Double> {
         val p = floatArrayOf(vx, vy); viewToSurface().mapPoints(p); return p[0].toDouble() to p[1].toDouble()
@@ -155,7 +155,7 @@ class PenWriter(
             t.live.clearFresh()
             // The eraser is a fixed size on screen, like a real one held over the page.
             val radiusMm = (eraserRadiusPx / t.pxPerMm).toDouble()
-            erase = t.own?.eraser(radiusMm) ?: EraseSession(t.stack(), radiusMm,
+            erase = t.own?.eraser(radiusMm) ?: EraseSession(t.stack(erasing = true), radiusMm,
                 { s, r -> doc!!.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
                 { Brushes.reachMm(styleOf(markStyles.getValue(it.mark))) }, Id::new)
             val (x, y) = t.toSurface(e.x, e.y); lastEx = x; lastEy = y

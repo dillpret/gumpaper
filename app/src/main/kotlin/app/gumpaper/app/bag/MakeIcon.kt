@@ -23,6 +23,8 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
     object PictureSticker : What
     object Pouch : What
     object TapeRing : What
+    object TypeCase : What
+    class Letters(val style: app.gumpaper.core.model.LetterStyle) : What
     object PenRoll : What
     object Pocket : What
     object Loop : What
@@ -83,6 +85,20 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.05f; p.color = 0xFFB98F3C.toInt(); canvas.drawCircle(w * 0.44f, h * 0.11f, h * 0.08f, p); p.style = Paint.Style.FILL
                 val k = h * 0.026f; var y = h * 0.86f
                 for (t2 in listOf(tapes[5], tapes[1], tapes[0])) { y -= ToolArt.rollHeight(t2) * k * 0.72f; canvas.save(); canvas.translate(w * 0.44f, y); canvas.scale(k, k); ToolArt.drawRollBody(canvas, t2); canvas.restore() }
+            }
+            TypeCase -> {
+                // A tray of small compartments, a few with something in them.
+                p.color = 0xFF9A6B42.toInt(); r.set(w * 0.1f, h * 0.12f, w * 0.84f, h * 0.9f); canvas.drawRoundRect(r, h * 0.06f, h * 0.06f, p)
+                val cw = w * 0.66f / 4; val ch = h * 0.66f / 2
+                for (i in 0 until 8) {
+                    val x = w * 0.14f + (i % 4) * cw; val y = h * 0.18f + (i / 4) * ch
+                    p.color = 0xFF5E3F25.toInt(); r.set(x + 1.5f, y + 1.5f, x + cw - 1.5f, y + ch - 1.5f); canvas.drawRect(r, p)
+                    if (i !in setOf(2, 5)) { p.color = 0xFFF6F0E2.toInt(); r.inset(cw * 0.14f, ch * 0.12f); canvas.drawRoundRect(r, 2f, 2f, p) }
+                }
+            }
+            is Letters -> {
+                val s = ToolArt.size(ToolType.LETTERING); val k = h * 0.9f / s.lengthMm
+                canvas.save(); canvas.translate(w * 0.47f, h * 0.05f); canvas.scale(k, k); ToolArt.draw(canvas, ToolType.LETTERING, t.style); canvas.restore()
             }
             Pouch -> {
                 p.color = 0xFF6E8FA8.toInt(); r.set(w * 0.08f, h * 0.22f, w * 0.86f, h * 0.84f); canvas.drawRoundRect(r, h * 0.16f, h * 0.16f, p)
