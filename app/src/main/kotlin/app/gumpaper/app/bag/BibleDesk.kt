@@ -31,6 +31,16 @@ interface BibleDesk {
     /** Brings the note back with the links on its marks that still exist. */
     fun restoreNote(note: NoteEntry)
     fun disposeNote(note: NoteEntry)
+
+    // ---- Things taken off pages, notes, covers and dividers (SAFE-08, SAFE-16) ----
+
+    /** Those that mean something or carry writing, newest first. */
+    fun takenOff(): List<TakenOffThing> = emptyList()
+    /** Draws one for its card, on the wastebasket's worker. */
+    fun drawTakenOff(t: TakenOffThing, w: Int, h: Int, lifePx: Float): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+    /** Lays it back in its place, or hands it back to be placed when its page is gone. */
+    fun putBack(t: TakenOffThing) {}
+    fun throwAway(things: List<TakenOffThing>) {}
     /** CREATE-07: a bound Bible's cover can still change colour and material. */
     fun restyleCover(book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {}
     /** About how many bytes the bag's wastebasket holds (SAFE-10). */

@@ -725,6 +725,38 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // SAFE-12: the Bible's undo history went with it.
             if (note.book == bible.id) { history.clear(); refreshUndo(); scheduleMarginRefresh() }
         }
+
+        private val art by lazy { app.gumpaper.app.bag.TakenOffArt(graph, bible.bag, clipArt) }
+        override fun drawTakenOff(t: app.gumpaper.app.bag.TakenOffThing, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
+
+        override fun takenOff(): List<app.gumpaper.app.bag.TakenOffThing> {
+            graph.onSaveThread { graph.saves.flush() }
+            return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
+        }
+
+        override fun putBack(t: app.gumpaper.app.bag.TakenOffThing) {
+            t.onBag?.let { bagTools.putBack(it); return }
+            if (t.homeless) { handBack(t.thing); return }
+            val edit = app.gumpaper.store.TakenOffPaper.putBack(t.thing)
+            when (edit.workspace) {
+                notebook?.book?.id -> notebook!!.doc.perform(edit)
+                bible.id -> { doc.perform(edit); scheduleMarginRefresh() }
+                // Like a note of another Bible: no undo step there, as its history isn't loaded.
+                else -> graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
+            }
+            graph.onSaveThread { graph.saves.flush() }
+            refreshUndo(); refreshBacklinks()
+        }
+
+        override fun throwAway(things: List<app.gumpaper.app.bag.TakenOffThing>) {
+            val (onBag, onPaper) = things.partition { it.onBag != null }
+            bagTools.disposeTakenOff(onBag.map { it.onBag!! })
+            // SAFE-12: an undo history that knew one of them went with it.
+            val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) }
+            if (bible.id in cleared) history.clear()
+            notebook?.let { if (it.book.id in cleared) it.history.clear() }
+            refreshUndo()
+        }
     }
 
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
@@ -1157,6 +1189,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             for (l in listOfNotNull(notebook?.view?.layer, page.layer, margin.layer)) if (l.pending != null) l.pending = null
             input.placing = null
             hideBar()
+            if (handedBack != null) { handedBack = null; say("It is still in the wastebasket.") }
             if (pending == null && heldPaste == null) return true
         }
         if (pending == null && heldPaste == null) return false
@@ -1754,7 +1787,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * A clipping's menu on the shared hold menu (UX-14), the same on the Bible page, in the margin
      * and in notebooks: tape or untape it (CLIP-05), change its verses, cross references for the
      * verse under the finger (XREF-01), read it in its Bible, send it to the back (OBJECT-09), and
-     * take it off (undoable; its ink is kept). While the menu is open a loose clipping shows its
+     * take it off (Undo or the wastebasket brings it back with its ink, SAFE-08). While the menu is open a loose clipping shows its
      * resize grip (CLIP-04), and the menu lets touches through so it can still be dragged.
      * ([vx], [vy]) is the finger in the place's view.
      */
@@ -1817,7 +1850,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /**
      * A held photo, sticker, sticky note or paper scrap: the same menu every held thing opens
      * (UX-14). While it is open the grip shows, and the thing can still be dragged. Taking it off
-     * is an ordinary edit that Undo brings back, with no question asked (SAFE-08).
+     * is an ordinary edit that Undo brings back, with no question asked, and so does the wastebasket
+     * when it means something or has writing on it (SAFE-08).
      */
     private fun showObjectMenu(place: ClipPlace, p: app.gumpaper.core.model.Placed, vx: Float, vy: Float) {
         clipMenu?.dismiss()
@@ -2077,7 +2111,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val bagStorage by lazy {
         app.gumpaper.app.pictures.BagStorage(graph, bible.bag) {
             // Still in the hand: not on a page yet, so nothing in the store says it is used.
-            listOfNotNull(page.layer, margin.layer, notebook?.view?.layer).mapNotNullTo(HashSet()) { it.pending?.look?.picture }
+            listOfNotNull(page.layer, margin.layer, notebook?.view?.layer).mapNotNullTo(HashSet()) { (it.pending as? app.gumpaper.core.model.PlacedObject)?.look?.picture }
         }
     }
 
@@ -2138,9 +2172,42 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * (OBJECT-09). It is laid down by "Place it", a tap beside it, or the pen landing; Back or the
      * cross puts it away with nothing created (NAV-11).
      */
-    internal fun holdNew(kind: app.gumpaper.core.model.SurfaceKind, look: app.gumpaper.core.model.ObjectLook, size: app.gumpaper.core.MmSize, keepsake: Id? = null) {
-        val n = notebook
+    internal fun holdNew(kind: app.gumpaper.core.model.SurfaceKind, look: app.gumpaper.core.model.ObjectLook, size: app.gumpaper.core.MmSize, keepsake: Id? = null) = hold { parent, x, y ->
         val now = System.currentTimeMillis()
+        val surface = app.gumpaper.core.model.Surface(Id.new(now), notebook?.book?.id ?: bible.id, kind, parent = parent, orderKey = "", size = size, createdAt = now, modifiedAt = now)
+        app.gumpaper.core.model.PlacedObject(surface, look, x - size.width / 2, y - size.height / 2, keepsake = keepsake).looking(look)
+    }
+
+    /** What is being placed as it waits in the wastebasket, while its page is gone and it looks for a new place (SAFE-16), or null. */
+    private var handedBack: app.gumpaper.core.model.Placed? = null
+
+    /** SAFE-16: holds [t], whose page or note is gone, over its own book with its ink on it, to be laid down like something new. Put away, it stays in the wastebasket. */
+    internal fun handBack(t: app.gumpaper.core.model.Placed) {
+        closeWorkshop()
+        if (t.book != (notebook?.book?.id ?: bible.id)) {
+            if (t.book == bible.id) closeNotebook()
+            else {
+                val b = graph.reader.books(bible.bag).firstOrNull { it.id == t.book } ?: return
+                if (b.kind != app.gumpaper.core.model.BookKind.NOTEBOOK) { recordHop(); onOpenBibleThen?.invoke(b) { it.handBack(t) }; return }
+                openNotebook(b)
+            }
+        }
+        settleHeld()
+        // A book just opened has no size on screen until it is laid out.
+        post {
+            if (placingLayer() != null || t.book != (notebook?.book?.id ?: bible.id)) return@post
+            hold { parent, x, y ->
+                val loose = when (t) { is app.gumpaper.core.model.ScriptureClip -> t.copy(trashedAt = null, taped = false); is app.gumpaper.core.model.PlacedObject -> t.copy(trashedAt = null, taped = false); else -> t }
+                val c = loose.centre
+                loose.withSurface(t.surface.copy(parent = parent)).placedAt(xMm = t.xMm + x - c.x, yMm = t.yMm + y - c.y)
+            }
+            if (placingLayer() != null) handedBack = t
+        }
+    }
+
+    /** Holds what [make] gives for the middle of the paper on screen. */
+    private fun hold(make: (parent: Id, x: Double, y: Double) -> app.gumpaper.core.model.Placed) {
+        val n = notebook
         val layer: app.gumpaper.app.surface.LyingLayer; val parent: Id; val x: Double; val y: Double
         if (n != null) {
             val v = n.view; val i = v.currentPage
@@ -2152,8 +2219,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             layer = page.layer
             val (cx, cy) = page.toSurface(page.width / 2f, page.chromeTopPx + (page.height - page.chromeTopPx) / 2f); x = cx; y = cy
         }
-        val surface = app.gumpaper.core.model.Surface(Id.new(now), n?.book?.id ?: bible.id, kind, parent = parent, orderKey = "", size = size, createdAt = now, modifiedAt = now)
-        layer.pending = app.gumpaper.core.model.PlacedObject(surface, look, x - size.width / 2, y - size.height / 2, keepsake = keepsake).looking(look)
+        handedBack = null
+        layer.pending = make(parent, x, y)
         if (n != null) n.input.onPlace = { placeNew() }
         else {
             input.onPlace = { placeNew() }
@@ -2194,7 +2261,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val moved = o.withSurface(o.surface.copy(parent = parent)).placedAt(scale = scale)
         val c = moved.centre
         from.pending = null
-        to.pending = moved.placedAt(xMm = moved.xMm + cx - c.x, yMm = moved.yMm + cy - c.y) as app.gumpaper.core.model.PlacedObject
+        to.pending = moved.placedAt(xMm = moved.xMm + cx - c.x, yMm = moved.yMm + cy - c.y)
         performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         return true
     }
@@ -2221,9 +2288,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             else { x = c.x.coerceAtLeast(0.0); y = c.y.coerceAtLeast(0.0) }
         }
         val now = System.currentTimeMillis()
-        val laid = o.withSurface(o.surface.copy(parent = parent, orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now), createdAt = now, modifiedAt = now))
-            .placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y).let { app.gumpaper.app.surface.ClipGestures.gentleSnap(it) } as app.gumpaper.core.model.PlacedObject
-        val add = app.gumpaper.core.edit.Op.AddObject(laid)
+        val back = handedBack; handedBack = null
+        val laid = o.withSurface(o.surface.copy(parent = parent, orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now), createdAt = back?.surface?.createdAt ?: now, modifiedAt = now))
+            .placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y).let { app.gumpaper.app.surface.ClipGestures.gentleSnap(it) }
+        val add = if (back != null) app.gumpaper.store.TakenOffPaper.back(back, laid) else app.gumpaper.core.edit.Op.AddObject(laid as app.gumpaper.core.model.PlacedObject)
         if (n != null) n.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), n.book.id, n.input.materialize(parent) + add))
         else doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), bible.id, listOf(add)))
         layer.land(laid); layer.tellHeld(laid)
@@ -2241,7 +2309,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val o = l.pending!!
         val (x, y) = page.toSurface(page.width / 2f, page.height / 2f); val c = o.centre
         l.pending = null
-        page.layer.pending = o.withSurface(o.surface.copy(parent = s)).placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y) as app.gumpaper.core.model.PlacedObject
+        page.layer.pending = o.withSurface(o.surface.copy(parent = s)).placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y)
     }
 
     private fun showBar(): app.gumpaper.app.pictures.PlaceBar {
