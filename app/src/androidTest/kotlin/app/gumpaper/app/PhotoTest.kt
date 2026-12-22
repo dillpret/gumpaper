@@ -394,6 +394,7 @@ class PhotoTest {
             made += drawn.stationery.id
             assertNotNull("it went into the sticker book", drawn.place.container)
             val sheet = on(s) { a -> a.study!!.workshop!!.padBench!!.made }
+            assertEquals("one piece, with paper behind it", 1, sheet.look.cut!!.rings.size)
             assertTrue("cut round the drawing", sheet.look.shape == CutShape.FREE && sheet.look.picture != null && sheet.look.borderMm > 0)
             on(s) { a -> a.study!!.workshop!!.closeBench() }
             Thread.sleep(600); shot("78-sticker-book")

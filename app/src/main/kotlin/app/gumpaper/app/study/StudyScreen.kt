@@ -358,7 +358,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val sheet = item.stationery.style?.let { graph.reader.look(it) } as? app.gumpaper.core.model.Sheet ?: return
         cancelPending()
         // Every torn or deckled piece tears its own way.
-        holdNew(app.gumpaper.app.pictures.ObjectArt.kindOf(item.stationery.tool), sheet.look.copy(seed = 1 + kotlin.random.Random.nextInt(1_000_000)), sheet.size)
+        // Over the Bible a big piece is a smaller one of its kind, not a shrunken one, so the pen writes on it at its own width.
+        val k = if (notebook != null) 1.0 else minOf(1.0, bibleRoom() / maxOf(sheet.size.width, sheet.size.height)).coerceAtLeast(app.gumpaper.core.model.Sheet.MIN_MM / minOf(sheet.size.width, sheet.size.height))
+        val piece = if (k == 1.0) sheet else sheet.times(k)
+        holdNew(app.gumpaper.app.pictures.ObjectArt.kindOf(item.stationery.tool), piece.look.copy(seed = 1 + kotlin.random.Random.nextInt(1_000_000)), piece.size)
     }
 
     var eraserPopup: android.widget.PopupWindow? = null
@@ -1963,8 +1966,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val (cx, cy) = page.toSurface(page.width / 2f, page.chromeTopPx + (page.height - page.chromeTopPx) / 2f); x = cx; y = cy
         }
         val surface = app.gumpaper.core.model.Surface(Id.new(now), n?.book?.id ?: bible.id, kind, parent = parent, orderKey = "", size = size, createdAt = now, modifiedAt = now)
-        val scale = if (n != null) 1f else minOf(1.0, bibleRoom() / maxOf(size.width, size.height)).toFloat()
-        layer.pending = app.gumpaper.core.model.PlacedObject(surface, look, x - size.width * scale / 2, y - size.height * scale / 2, scale = scale).looking(look)
+        layer.pending = app.gumpaper.core.model.PlacedObject(surface, look, x - size.width / 2, y - size.height / 2).looking(look)
         if (n != null) n.input.onPlace = { placeNew() }
         else {
             input.onPlace = { placeNew() }
