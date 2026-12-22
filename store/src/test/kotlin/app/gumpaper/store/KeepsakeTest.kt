@@ -27,6 +27,7 @@ import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.BiblePackage
+import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.FontRef
 import app.gumpaper.text.layout.NotebookBinding
@@ -243,6 +244,21 @@ class KeepsakeTest {
         assertTrue(results(k).isEmpty())
         // The label codec keeps which stroke it was.
         assertEquals(listOf(k, null), LabelInk.decode(line(k).plus(line(null).strokes[0]).encode()).strokes.map { it.keepsake })
+    }
+
+    @Test fun `a Keepsake sticker or tape on a cover marks the whole book`() = World().run { // TAG-14, TAG-15
+        val k = keep(tool(ToolType.STICKER).id)
+        fun thing(on: Id, kind: SurfaceKind, ink: LabelInk = LabelInk.BLANK, keepsake: Id? = k) = Decor.Piece(Decor.item(Id.new(), on, kind, ObjectLook(), MmSize(10.0, 6.0), 12.0, 30.0, keepsake = keepsake), ink)
+        workshop.setDecor(bible.id, Decor.NONE.plus(thing(bible.id, SurfaceKind.STICKER)).plus(thing(bible.id, SurfaceKind.TAPE, keepsake = null))); sched.runAll()
+        val r = results(k).single()
+        assertEquals(bible.id, r.book.id); assertNull(r.paper); assertEquals(MmRect(12.0, 30.0, 22.0, 36.0), r.box)
+        assertEquals(1, KeepsakeUses.count(store, bag, k, 5))
+        // Its ink on something else laid there counts too, where that thing lies.
+        val ink = LabelInk.BLANK.plus(LabelInk.Stroke(0, 0.5f, floatArrayOf(1f, 1f, 4f, 2f), keepsake = k))
+        workshop.setDecor(notebook.id, Decor.NONE.plus(thing(notebook.id, SurfaceKind.PHOTO, ink, keepsake = null))); sched.runAll()
+        assertEquals(MmRect(13.0, 31.0, 16.0, 32.0), results(k).last().box); assertEquals(2, KeepsakeUses.count(store, bag, k, 5))
+        workshop.undo(); workshop.undo(); sched.runAll()
+        assertTrue(results(k).isEmpty()); assertEquals(0, KeepsakeUses.count(store, bag, k, 5))
     }
 
     @Test fun `ink on a scripture clipping belongs to that placed copy`() = World().run {

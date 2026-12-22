@@ -15,6 +15,8 @@ import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.core.bag.BagInk
+import app.gumpaper.text.decor.Decor
 
 /**
  * The bag workshop's edits (WU-11, BAG-15, Section 12.2). Every change applies at once to
@@ -360,7 +362,7 @@ class Workshop(
                 ops += Op.RemoveDivider(t.divider)
             }
         }
-        if (t is BagContents.Trashed.Panel) { gone += app.gumpaper.core.bag.BagInk.ofDivider(t.divider.id) }
+        if (t is BagContents.Trashed.Panel) { gone += BagInk.ofDivider(t.divider.id) }
         for (g in gone) contents.labelBytes(g)?.let { ops += Op.SetLabel(bag, g, it, null) }
         val slots = contents.quickSlotIds
         if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))
@@ -374,23 +376,27 @@ class Workshop(
      * Writes or wipes the drawn label on [owner] (TOOL-05, BAG-02, BAG-17) as one undo step.
      * An empty label is no label.
      */
-    fun setLabel(owner: Id, ink: LabelInk) {
-        val from = contents.labelBytes(owner)
-        val to = if (ink.isEmpty) null else ink.encode()
-        if (from == null && to == null || from != null && to != null && from.contentEquals(to)) return
-        perform(Op.SetLabel(bag, owner, from, to))
+    fun setLabel(owner: Id, ink: LabelInk) { change(owner, if (ink.isEmpty) null else ink.encode())?.let { perform(it) } }
+
+    /**
+     * Lays [decor] on [wearer] as one undo step (BAG-14, BAG-17, LETTER-01), together with the ink
+     * written on the wearer itself when a stroke or the eraser went over both.
+     */
+    fun setDecor(wearer: Id, decor: Decor, ink: LabelInk? = null) {
+        val ops = listOfNotNull(
+            ink?.let { change(wearer, if (it.isEmpty) null else it.encode()) },
+            change(BagInk.decorOf(wearer), decor.encode()),
+        )
+        if (ops.isNotEmpty()) perform(*ops.toTypedArray())
     }
 
-    /** Puts [letters] (BagLetters bytes; null for none) on [wearer] as one undo step (LETTER-01, LETTER-03). */
-    fun setLetters(wearer: Id, letters: ByteArray?) = setBytes(app.gumpaper.core.bag.BagInk.lettersOf(wearer), letters)
-
     /** Stands [book] spine out or front out on the book divider (BAG-03). */
-    fun standSpineOut(book: Id, out: Boolean) = setBytes(app.gumpaper.core.bag.BagInk.standOf(book), if (out) byteArrayOf(1) else null)
+    fun standSpineOut(book: Id, out: Boolean) { change(BagInk.standOf(book), if (out) byteArrayOf(1) else null)?.let { perform(it) } }
 
-    private fun setBytes(key: Id, to: ByteArray?) {
+    /** Keeping [to] under [key], or null when that is what is kept already. */
+    private fun change(key: Id, to: ByteArray?): Op.SetLabel? {
         val from = contents.labelBytes(key)
-        if (from == null && to == null || from != null && to != null && from.contentEquals(to)) return
-        perform(Op.SetLabel(bag, key, from, to))
+        return if (from == null && to == null || from != null && to != null && from.contentEquals(to)) null else Op.SetLabel(bag, key, from, to)
     }
 
     fun undo(): Boolean = step(history.undo())
