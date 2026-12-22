@@ -80,7 +80,11 @@ class PastePreview(
 
     private val gap = Ui.dp(context, 8f).toInt()
     private val refreshers = ArrayList<() -> Unit>()
-    private val options = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val options = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        // Room for the scroll bar beside the values, and for the ring round the first swatch.
+        setPadding(Ui.dp(context, 4f).toInt(), 0, Ui.dp(context, 14f).toInt(), Ui.dp(context, 8f).toInt()); clipToPadding = false; clipChildren = false
+    }
     private val note = TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.8f }
     private val print = PrintView(context)
     internal val scroller = ScrollView(context).apply {
@@ -155,9 +159,9 @@ class PastePreview(
         typefaces()
         slider("Text size", PasteStyle.MIN_SIZE_MM.toDouble(), PasteStyle.MAX_SIZE_MM.toDouble(), 0.1, { it.sizeMm.toDouble() }, { "%.0f pt".format(it / 0.3528) }) { s, v -> s.copy(sizeMm = v.toFloat()) }
         slider("Width", PasteStyle.MIN_WIDTH_MM, widest, 2.0, { it.widthMm }, { "${it.roundToInt()} mm" }) { s, v -> s.copy(widthMm = v) }
-        colours("Text colour", (BindingWorkshop.TEXT_COLOURS.take(5) + BindingWorkshop.TEXT_COLOURS.drop(6).take(2) + swatches.map { it or 0xFF000000.toInt() }).distinct(), { it.inkArgb }) { s, c -> s.copy(inkArgb = c) }
         colours("Paper", NotebookWorkshop.PAPERS, { it.paperArgb }) { s, c -> readable(s.copy(paperArgb = c)) }
         pills("Paper texture", PaperTexture.KINDS.map { Triple(it.first, it.second, null) }, { it.paperTexture }) { s, v -> s.copy(paperTexture = v) }
+        colours("Text colour", (BindingWorkshop.TEXT_COLOURS.take(5) + BindingWorkshop.TEXT_COLOURS.drop(6).take(2) + swatches.map { it or 0xFF000000.toInt() }).distinct(), { it.inkArgb }) { s, c -> s.copy(inkArgb = c) }
         set()
     }
 
@@ -210,7 +214,7 @@ class PastePreview(
 
     private fun pills(name: String, values: List<Triple<String, String, android.graphics.Typeface?>>, get: (PasteStyle) -> String, set: (PasteStyle, String) -> PasteStyle) {
         heading(name)
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, gap, gap / 2) }
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, gap / 4, gap, gap / 2); isBaselineAligned = false }
         val pills = values.map { (v, caption, face) -> v to Ui.pill(context, caption) { change { set(it, v) } }.apply { contentDescription = caption; elevation = 0f; face?.let { typeface = it } } }
         pills.forEach { (_, p) -> row.addView(p, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap }) }
         val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(gap * 3); addView(row) }
