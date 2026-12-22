@@ -36,11 +36,27 @@ enum class Material(
     val seeThrough: Float, val cloud: Float, val cutOff: Float,
     /** Plastic tints what is beneath like coloured glass; paper scatters it towards its own colour (OBJECT-23). */
     val plastic: Boolean,
+    /** How much of its own fibres or weave it starts with; null keeps the texture already set. */
+    val grain: Float? = null,
 ) : Coded {
     PAPER("paper", 0f, 0f, 0f, false),
     VELLUM("vellum", 0.70f, 0.55f, 0f, false),
-    CLEAR("clear", 0.90f, 0f, 0f, true),
-    FROSTED("frosted", 0.80f, 0.5f, 0f, true),
+    CLEAR("clear", 0.90f, 0f, 0f, true, grain = 0f),
+    FROSTED("frosted", 0.80f, 0.5f, 0f, true, grain = 0f),
+    // What only tape is made of (Section 9.2).
+    WASHI("washi", 0.55f, 0.16f, 0.30f, false, grain = 0.7f),
+    MASKING("masking", 0.40f, 0.14f, 0.45f, false, grain = 0.6f),
+    FABRIC("fabric", 0f, 0f, 0f, false, grain = 0.7f),
+    VINYL("vinyl", 0f, 0f, 0f, true, grain = 0f),
+}
+
+/** How both ends of a strip of tape are cut (Section 9.2). */
+enum class TapeEnd(override val code: String) : Coded {
+    ROUND("round"),
+    /** The little teeth of a tape dispenser. */
+    JAGGED("jagged"),
+    SQUARE("square"),
+    SKEW("skew"),
 }
 
 /**
@@ -81,6 +97,8 @@ data class ObjectLook(
     val borderMm: Double = 0.0,
     /** Makes each torn or deckled edge its own, and the same every time it is drawn. */
     val seed: Int = 0,
+    /** Set on tape only: how a strip's ends are cut. It then takes no other shape, edge or frame. */
+    val tapeEnd: TapeEnd? = null,
 ) {
     init {
         require(shape != CutShape.FREE || cut != null) { "a freehand shape has its cut" }
@@ -94,7 +112,7 @@ data class ObjectLook(
     val shownPicture: String? get() = picture.takeIf { pattern != SheetPattern.PICTURE }
 
     /** Made of [m], with that material's preset see-through values (OBJECT-24). */
-    fun madeOf(m: Material) = copy(material = m, seeThrough = m.seeThrough, cloud = m.cloud, cutOff = m.cutOff)
+    fun madeOf(m: Material) = copy(material = m, seeThrough = m.seeThrough, cloud = m.cloud, cutOff = m.cutOff, texture = m.grain ?: texture)
 
     /** The same look on a sheet [k] times as large: what is measured on its picture grows with it. */
     fun onSheet(k: Double) = if (k == 1.0) this else copy(

@@ -19,16 +19,18 @@ object SeeThrough {
 
     /**
      * Filters [px] ([w] by [h], ARGB, what is beneath over [backdrop] where nothing is) in place
-     * into what is seen through [look].
+     * into what is seen through [look]. How strong a mark is, is how far it stands out from
+     * [page], the paper everything lies on: dark washi over a white page hides the page as well as
+     * pale washi does.
      */
-    fun filter(px: IntArray, w: Int, h: Int, look: ObjectLook, pxPerMm: Double, backdrop: Int) {
+    fun filter(px: IntArray, w: Int, h: Int, look: ObjectLook, pxPerMm: Double, backdrop: Int, page: Int = look.paperArgb) {
         for (i in px.indices) if (px[i] ushr 24 != 255) px[i] = over(px[i], backdrop)
         val r = blurPx(look, pxPerMm)
         // Three box blurs are as good as a round one.
         if (r > 0) { val t = IntArray(px.size); val each = max(1, (r + 1) / 2); repeat(if (r < 2) 1 else 3) { box(px, t, w, h, each); box(t, px, h, w, each) } }
         val c = look.paperArgb; val cr = c shr 16 and 255; val cg = c shr 8 and 255; val cb = c and 255
         val s = look.seeThrough
-        val own = light(cr, cg, cb)
+        val own = light(page shr 16 and 255, page shr 8 and 255, page and 255)
         for (i in px.indices) {
             val p = px[i]; val pr = p shr 16 and 255; val pg = p shr 8 and 255; val pb = p and 255
             // Thinness: only marks that stand out from the paper show, fading in just past the cut-off.

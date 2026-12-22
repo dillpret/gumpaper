@@ -29,6 +29,7 @@ object ObjectShape {
      * plain [size] rectangle (which needs no stored outline, ENG-15).
      */
     fun outline(size: MmSize, look: ObjectLook): Outline? {
+        look.tapeEnd?.let { return TapeShape.outline(size, it) }
         val plain = look.crop == null && look.shape == CutShape.RECT && look.edge == CutEdge.STRAIGHT &&
             (look.frame == FrameStyle.NONE || look.frameMm == 0.0) && look.borderMm == 0.0
         if (plain) return null
