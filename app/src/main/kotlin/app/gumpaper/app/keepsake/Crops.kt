@@ -108,7 +108,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         }
         val open = r.paper?.kind == SurfaceKind.PAGE
         var x = start(r.box.minX, r.box.maxX, w, size?.first); var y = start(r.box.minY, r.box.maxY, h, size?.second)
-        // The lines of a Bible page read from their start where the uses leave room for it.
+        // The lines of a Bible page or a clipping read from their start where the uses leave room for it.
         textLeft?.let { l -> val text = l - TEXT_EDGE_MM; if (x > text && r.box.maxX + ROUND_MM / 3 < text + w) x = text.coerceAtLeast(0.0) }
         if (size == null && !open) { x = x.coerceAtLeast(minOf(0.0, r.box.minX)); y = y.coerceAtLeast(minOf(0.0, r.box.minY)) }
         return MmRect(x, y, x + w, y + h)
@@ -120,7 +120,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         val c = Canvas(bmp)
         val surface = r.paper ?: run { cover(c, r, w, h); return bmp }
         val p = paper(r)
-        val area = region(r, p.size, w.toDouble() / h, p.textLeft); val k = w / area.width
+        val area = region(r, p.size, w.toDouble() / h, r.clip?.xMm ?: p.textLeft); val k = w / area.width
         val reach = LyingArtist.reach(p.lying, area)
         val lying = LyingArtist(clipArt, graph.objectArt, bag, p.argb, ::ink).art(p.lying, p.fastening, area)
         // Beyond the edge of a small page is the desk, not more page.

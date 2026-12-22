@@ -1,6 +1,6 @@
 package app.gumpaper.store.bench
 
-// Spec: PERF-11, ENG-11
+// Spec: PERF-11, ENG-11, TAG-07
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -11,6 +11,7 @@ import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.Document
 import app.gumpaper.store.HeavyDataset
 import app.gumpaper.store.JdbcDb
+import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.Scheduler
 import app.gumpaper.store.Schema
@@ -135,6 +136,13 @@ class HeavyBench {
         // Book jump: the layout of the biggest book decoded from its frozen bytes.
         val biggest = scrolls.maxBy { BibleShelf.layout(reader, it.surface)!!.lines.size }
         rows += Row("Decode the biggest book's frozen layout", times(10) { BibleShelf.layout(reader, biggest.surface) }, 100.0, biggest.name)
+
+        // Fifty Keepsakes, the largest with 2,000 uses (PERF-11): what opening a collection reads.
+        val keepsakes = (0 until 50).map { Id.new() }
+        val used = keepsakes.mapIndexed { i, k -> HeavyDataset.populateKeepsake(writer, bible.id, k, if (i == 0) 2_000 else 40) }
+        var places = 0
+        rows += Row("Read the biggest Keepsake's collection", times(10) { places = KeepsakeUses.results(reader, bible.bag, keepsakes[0]).size }, 1_500.0, "${used[0]} uses in $places places")
+        rows += Row("Count what peeks out of 50 clipping pockets", times(5) { keepsakes.forEach { KeepsakeUses.count(reader, bible.bag, it, 3) } }, 1_500.0)
 
         writeReport(rows, report)
         val slow = rows.filter { !it.ok }

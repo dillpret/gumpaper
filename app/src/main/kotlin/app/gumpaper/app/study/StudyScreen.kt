@@ -104,6 +104,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private val bagTools = graph.workshop(bible.bag)
     private var tools = emptyList<app.gumpaper.app.surface.Pen>()
     private var current = 0
+    /** The ink tool in hand, for tests. */
+    internal val held: app.gumpaper.app.surface.Pen? get() = input.pen
     private var toolItems = emptyList<Id>()
     internal val satchel = app.gumpaper.app.bag.SatchelView(context, { bagTools.contents }, { graph.reader.look(it) }, { pickFromBag(it) }, { openBag() }, { openCollection(it) }, { prints[it] ?: 0 })
     val bibleBag: Id get() = bible.bag
