@@ -57,6 +57,13 @@ class ObjectShapeTest {
         for (i in g.rings[0].indices step 2) assertEquals(23.0, hypot(g.rings[0][i] - 30, g.rings[0][i + 1] - 30), 0.25)
     }
 
+    @Test fun `a drawn face is one sticker with paper behind it`() {
+        fun box(a: Double, b: Double) = doubleArrayOf(a, a, b, a, b, b, a, b)
+        // Its outline has an outside and an inside, a mouth inside that, and a separate dot beside it.
+        val dot = doubleArrayOf(50.0, 0.0, 52.0, 0.0, 52.0, 2.0)
+        assertEquals(listOf(box(0.0, 40.0).toList(), dot.toList()), Contour.outside(listOf(box(2.0, 38.0), box(0.0, 40.0), box(18.0, 22.0), dot)).map { it.toList() })
+    }
+
     @Test fun `a clear picture's edge is found round its solid part, holes kept`() {
         val w = 60; val h = 50
         val a = IntArray(w * h) { i -> val d = hypot(i % w - 30.0, i / w - 25.0); if (d < 18 && d > 7) 255 else 0 }

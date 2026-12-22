@@ -359,7 +359,7 @@ class WorkshopView(
         val desk = pictures ?: return
         closeBench()
         stickerDesk = show(StickerDesk(context, contents.inkTools(), { styleOf(it) as? BrushStyle }, meshes, onMade = { drawn, size ->
-            desk.keep(drawn) { p -> desk.outline(p) { rings -> closeBench(); keepSticker(Sheet(cutTo(p, rings, size).copy(borderMm = 1.5), size)) } }
+            desk.keep(drawn) { p -> desk.outline(p) { rings -> closeBench(); keepSticker(Sheet(cutTo(p, app.gumpaper.core.model.Contour.outside(rings), size).copy(borderMm = 1.5), size)) } }
         }, onCancel = { closeBench() }))
     }
 
