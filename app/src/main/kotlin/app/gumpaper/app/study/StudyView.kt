@@ -300,9 +300,17 @@ class StudyView(
         set(v) { if (field != v) { val first = field == 0f && chromeRightPx == 0f; field = v; chromeChanged(first) } }
     var chromeRightPx = 0f
         set(v) { if (field != v) { val first = field == 0f && chromeLeftPx == 0f; field = v; chromeChanged(first) } }
-    /** Screen pixels from the top covered by the reference pills. */
+    /** Screen pixels from the top covered by the satchel, buttons and reference pills. */
     var chromeTopPx = 0f
-        set(v) { if (field != v) { field = v; chromeChanged(false) } }
+        set(v) {
+            if (field == v) return
+            field = v
+            autoZoom = false
+            // The controls change rows while the divider moves, and that must not pull the page
+            // sideways (MARGIN-03): only the first line's resting place depends on them.
+            layout?.takeIf { width > 0 && pxPerMm > 0f && atTop }?.let { oy = restOy(it) }
+            if (width > 0) { clamp(); invalidate(); onCameraChanged?.invoke() }
+        }
 
     /** The satchel is measured after the page's first layout, so the page rests again once it is known. */
     private fun chromeChanged(first: Boolean) {
