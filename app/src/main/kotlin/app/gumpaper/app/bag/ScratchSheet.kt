@@ -21,6 +21,7 @@ import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.toPath
 
 /**
  * The stationery bench's scratch sheet (TOOL-02): real drawing behaviour at actual size, cut into
@@ -28,7 +29,12 @@ import app.gumpaper.ink.TileRenderer
  * seen going beneath ink). Pinch to zoom; Undo and the sponge work on the sheet; nothing on it
  * is ever saved.
  */
-class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, private val styleNow: () -> BrushStyle) : View(context) {
+class ScratchSheet(
+    context: Context, private val meshes: Strokes.MeshCache,
+    /** A blank card this size instead of the test strips: drawing on it makes something (a sticker). */
+    private val card: app.gumpaper.core.MmSize? = null,
+    private val styleNow: () -> BrushStyle,
+) : View(context) {
     private val renderer = TileRenderer(meshes)
     private val ink = ArrayList<Pair<InkPortion, BrushStyle>>()
     private val mark = Id.new()
@@ -37,13 +43,48 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
     /** Physical pixels per millimetre at actual size. */
     private val actual = context.resources.displayMetrics.xdpi / 25.4f
     private var zoom = 1f
-    private val k get() = actual * zoom
+    private val k get() = actual * zoom * fit
     private var ox = 0f; private var oy = 0f
 
     private val strips = listOf("Plain", "Ruled", "Scripture", "Photo edge", "Over ink")
     private val stripH = 20.0
-    private val widthMm get() = (width / actual).toDouble().coerceAtLeast(60.0)
-    private val sheetH get() = stripH * strips.size
+    private val widthMm get() = card?.width ?: (width / actual).toDouble().coerceAtLeast(60.0)
+    private val sheetH get() = card?.height ?: (stripH * strips.size)
+
+    /** A piece off a pad, or a sticker, lying on the strips: fingers drag it, the pen writes on it. */
+    class Piece(val art: app.gumpaper.app.pictures.ObjectArt, val bag: Id, val kind: app.gumpaper.core.model.SurfaceKind, val sheet: () -> app.gumpaper.core.model.Sheet)
+    var piece: Piece? = null
+        set(v) { field = v; invalidate() }
+    private var pieceX = Double.NaN; private var pieceY = Double.NaN
+    private val pieceInk = ArrayList<Pair<InkPortion, BrushStyle>>()
+    /** Strokes in the order they were drawn: true for one on the piece. */
+    private val order = ArrayList<Boolean>()
+    private var onPiece = false
+    private var dragging = false
+    private var lastX = 0f; private var lastY = 0f
+
+    private fun placed(): app.gumpaper.core.model.PlacedObject? {
+        val p = piece ?: return null; val s = p.sheet()
+        // Half over the scripture strip and half over the photo to begin with.
+        if (pieceX.isNaN()) { pieceX = (widthMm - s.size.width) / 2; pieceY = (sheetH * 0.62 - s.size.height / 2).coerceAtLeast(3.0) }
+        val on = app.gumpaper.core.model.Surface(surface, surface, p.kind, parent = surface, orderKey = "", size = s.size, createdAt = 0, modifiedAt = 0)
+        return app.gumpaper.core.model.PlacedObject(on, s.look, pieceX, pieceY).looking(s.look)
+    }
+
+    /** What was drawn on the card, by itself on clear paper at [pxPerMm], or null when it is blank. */
+    fun drawing(pxPerMm: Double): android.graphics.Bitmap? {
+        if (ink.isEmpty()) return null
+        val out = android.graphics.Bitmap.createBitmap((widthMm * pxPerMm).toInt(), (sheetH * pxPerMm).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(out); c.scale(pxPerMm.toFloat(), pxPerMm.toFloat())
+        renderer.draw(c, MmRect(0.0, 0.0, widthMm, sheetH), pxPerMm, TileContent(null, ink))
+        return out
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        // A card fills the space it has, in the middle.
+        card?.let { zoom = 1f; fit = minOf(w * 0.9f / (it.width * actual), h * 0.9f / (it.height * actual)).toFloat(); ox = ((w - widthMm * k) / 2).toFloat(); oy = ((h - sheetH * k) / 2).toFloat() }
+    }
+    private var fit = 1f
 
     private val preInk = Pair(
         portion(StrokePoints(FloatArray(40) { it * 4f }, FloatArray(40) { (Math.sin(it / 4.0) * 1.5).toFloat() }, null, null), 12.0, stripH * 4 + stripH / 2),
@@ -56,7 +97,8 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
         private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt(); textSize = 26f }
         override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             val w = widthMm.toFloat(); val h = stripH.toFloat()
-            p.shader = null; p.color = 0xFFFBF7EC.toInt(); canvas.drawRect(0f, 0f, w, h * strips.size, p)
+            p.shader = null; p.color = 0xFFFBF7EC.toInt(); canvas.drawRect(0f, 0f, w, sheetH.toFloat(), p)
+            if (card != null) return
             p.color = 0xFF9CB8D8.toInt(); p.strokeWidth = 0.2f
             var y = h + 7f; while (y < 2 * h) { canvas.drawLine(0f, y, w, y, p); y += 7f }
             p.shader = LinearGradient(w * 0.45f, 0f, w, 0f, 0xFF6F8F6A.toInt(), 0xFFB79B72.toInt(), Shader.TileMode.CLAMP)
@@ -66,6 +108,7 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
             // No words on the strips (UX-13): each strip shows what it is.
         }
         override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {
+            if (card != null) return
             // Public-domain wording (KJV), never ESV text (TEXT-04).
             canvas.save(); canvas.scale(0.1f, 0.1f)
             canvas.drawText("In the beginning God created the heaven and the earth.", 60f, (stripH.toFloat() * 2 + 9f) * 10, text)
@@ -82,15 +125,19 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
             val before = zoom
             zoom = (zoom * d.scaleFactor).coerceIn(1f, 6f)
             val f = zoom / before
-            ox = (d.focusX - (d.focusX - ox) * f).coerceAtMost(0f); oy = (d.focusY - (d.focusY - oy) * f).coerceAtMost(0f)
+            ox = d.focusX - (d.focusX - ox) * f; oy = d.focusY - (d.focusY - oy) * f
+            if (card == null) { ox = ox.coerceAtMost(0f); oy = oy.coerceAtMost(0f) }
             invalidate(); return true
         }
     })
 
-    val strokes get() = ink.size
+    val strokes get() = order.size
+    /** Told whenever the finished ink changes. */
+    var onInk: () -> Unit = {}
 
-    fun undo() { ink.removeLastOrNull()?.let { meshes.drop(it.first.id) }; version++; invalidate() }
-    fun sponge() { ink.forEach { meshes.drop(it.first.id) }; ink.clear(); version++; invalidate() }
+    fun undo() { val on = order.removeLastOrNull() ?: return; (if (on) pieceInk else ink).removeLastOrNull()?.let { meshes.drop(it.first.id) }; changed() }
+    fun sponge() { (ink + pieceInk).forEach { meshes.drop(it.first.id) }; ink.clear(); pieceInk.clear(); order.clear(); changed() }
+    private fun changed() { version++; invalidate(); onInk() }
 
     // The sheet with its finished ink, rendered once into a bitmap and only again when the ink,
     // pan or zoom changes: before, every pen move re-rendered every stroke and the printed strip,
@@ -113,14 +160,24 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
             c.translate(ox, oy); c.scale(k, k)
             c.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
             val all = ArrayList<Pair<InkPortion, BrushStyle>>(ink.size + 1)
-            all += preInk; all += ink
+            if (card == null) all += preInk; all += ink
             renderer.draw(c, MmRect(0.0, 0.0, widthMm, sheetH), k.toDouble(), TileContent(art, all))
             c.restore()
             baseKey = key
         }
         canvas.drawBitmap(b, 0f, 0f, null)
+        val o = placed()
+        if (o != null) drawPiece(canvas, o, b)
         val lp = livePortion ?: return
         val st = styleNow()
+        if (o != null && onPiece) {
+            canvas.save()
+            canvas.translate(ox, oy); canvas.scale(k, k); canvas.translate(o.xMm.toFloat(), o.yMm.toFloat())
+            canvas.clipPath((o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.surface.size!!.width, o.surface.size!!.height)).toPath())
+            renderer.draw(canvas, lp.bounds, k.toDouble(), TileContent(null, listOf(lp to st)))
+            canvas.restore()
+            return
+        }
         canvas.save()
         canvas.translate(ox, oy); canvas.scale(k, k)
         canvas.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
@@ -131,22 +188,63 @@ class ScratchSheet(context: Context, private val meshes: Strokes.MeshCache, priv
         canvas.restore()
     }
 
+    // The piece as it last looked, drawn once: dragging it only draws it again where something
+    // shows through it.
+    private var pieceBmp: android.graphics.Bitmap? = null
+    private var pieceKey: List<Any>? = null
+
+    private fun drawPiece(canvas: Canvas, o: app.gumpaper.core.model.PlacedObject, base: android.graphics.Bitmap) {
+        val p = piece!!; val r = o.area(3.0)
+        val key = listOf(o.look, o.surface.size!!, k, version, if (o.look.opaque) 0 else baseKey!!, if (o.look.opaque) 0 else o.xMm, if (o.look.opaque) 0 else o.yMm)
+        var b = pieceBmp
+        if (b == null || key != pieceKey) {
+            b = android.graphics.Bitmap.createBitmap((r.width * k).toInt().coerceIn(1, 4096), (r.height * k).toInt().coerceIn(1, 4096), android.graphics.Bitmap.Config.ARGB_8888)
+            val c = Canvas(b); c.scale(k, k); c.translate((o.xMm - r.minX).toFloat(), (o.yMm - r.minY).toFloat())
+            val beneath = app.gumpaper.ink.Beneath(base, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (base.width - ox) / k.toDouble(), (base.height - oy) / k.toDouble()), k.toDouble())
+            p.art.draw(c, o, p.bag, k.toDouble(), o.visible, pieceInk, renderer, darkBehind = false, beneath = if (o.look.opaque) null else beneath)
+            pieceBmp = b; pieceKey = key
+        }
+        canvas.drawBitmap(b, ((r.minX * k) + ox).toFloat(), ((r.minY * k) + oy).toFloat(), null)
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         scaler.onTouchEvent(e)
-        if (e.pointerCount > 1) { cancelLive(); return true }
-        val x = (e.x - ox) / k; val y = (e.y - oy) / k
+        if (e.pointerCount > 1) { cancelLive(); dragging = false; return true }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            val o = placed()
+            val inside = o != null && (e.x - ox) / k in o.xMm..o.xMm + o.surface.size!!.width && (e.y - oy) / k in o.yMm..o.yMm + o.surface.size!!.height
+            onPiece = inside
+            if (o != null && e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) {
+                dragging = inside; lastX = e.x; lastY = e.y; parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
+        }
+        if (dragging || piece != null && live == null && e.actionMasked != MotionEvent.ACTION_DOWN) {
+            if (dragging && e.actionMasked == MotionEvent.ACTION_MOVE) {
+                val s = placed()!!.surface.size!!
+                pieceX = (pieceX + (e.x - lastX) / k).coerceIn(-s.width / 2, widthMm - s.width / 2); pieceY = (pieceY + (e.y - lastY) / k).coerceIn(-s.height / 2, sheetH - s.height / 2)
+                lastX = e.x; lastY = e.y; invalidate()
+            }
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) dragging = false
+            return true
+        }
+        val px = if (onPiece) pieceX.toFloat() else 0f; val py = if (onPiece) pieceY.toFloat() else 0f
+        fun mmX(v: Float) = (v - ox) / k - px
+        fun mmY(v: Float) = (v - oy) / k - py
+        val x = mmX(e.x); val y = mmY(e.y)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; parent?.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_MOVE -> live?.let { l ->
-                for (h in 0 until e.historySize) l += floatArrayOf((e.getHistoricalX(h) - ox) / k, (e.getHistoricalY(h) - oy) / k, e.getHistoricalPressure(h), (e.getHistoricalEventTime(h) - liveT0).toFloat())
+                for (h in 0 until e.historySize) l += floatArrayOf(mmX(e.getHistoricalX(h)), mmY(e.getHistoricalY(h)), e.getHistoricalPressure(h), (e.getHistoricalEventTime(h) - liveT0).toFloat())
                 l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
                 rebuildLive(); invalidate()
             }
             MotionEvent.ACTION_UP -> live?.let { l ->
                 l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
                 rebuildLive()
-                livePortion?.let { ink += it to styleNow(); version++ }
-                livePortion = null; live = null; invalidate()
+                val done = livePortion
+                livePortion = null; live = null
+                if (done != null) { (if (onPiece) pieceInk else ink) += done to styleNow(); order += onPiece; changed() } else invalidate()
             }
             MotionEvent.ACTION_CANCEL -> cancelLive()
         }

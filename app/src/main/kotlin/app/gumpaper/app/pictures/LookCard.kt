@@ -395,9 +395,9 @@ class LookCard(
         private const val LEFT = 1; private const val RIGHT = 2; private const val TOP = 4; private const val BOTTOM = 8; private const val MOVE = 16
         private const val MIN_CROP_MM = 5.0
         private const val SAMPLE = 0xFF8FA9BF.toInt()
-        private val SHAPE_NAMES = mapOf(CutShape.RECT to "Rectangle", CutShape.ROUNDED to "Rounded", CutShape.OVAL to "Oval", CutShape.FREE to "Traced")
-        private val EDGE_NAMES = mapOf(CutEdge.STRAIGHT to "Straight", CutEdge.TORN to "Torn", CutEdge.DECKLED to "Deckled", CutEdge.SCALLOPED to "Scalloped", CutEdge.PINKED to "Pinked")
-        private val FRAME_NAMES = mapOf(FrameStyle.NONE to "None", FrameStyle.PRINT to "White border", FrameStyle.POLAROID to "Polaroid", FrameStyle.MAT to "Mat")
+        internal val SHAPE_NAMES = mapOf(CutShape.RECT to "Rectangle", CutShape.ROUNDED to "Rounded", CutShape.OVAL to "Oval", CutShape.FREE to "Traced")
+        internal val EDGE_NAMES = mapOf(CutEdge.STRAIGHT to "Straight", CutEdge.TORN to "Torn", CutEdge.DECKLED to "Deckled", CutEdge.SCALLOPED to "Scalloped", CutEdge.PINKED to "Pinked")
+        internal val FRAME_NAMES = mapOf(FrameStyle.NONE to "None", FrameStyle.PRINT to "White border", FrameStyle.POLAROID to "Polaroid", FrameStyle.MAT to "Mat")
         /** Mat board colours: cream, black, and muted card colours. */
         private val MATS = listOf(0xFFF1EADB, 0xFF2B2A28, 0xFF8A9A7B, 0xFF7D8FA3, 0xFFB98B73, 0xFF7A4B50, 0xFFC9A95B, 0xFFD8B9B5).map { it.toInt() }
     }

@@ -54,7 +54,7 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
     }
 
     companion object {
-        const val COLUMNS = 4
+        const val COLUMNS = 5
         const val CELL_W = 96f
     }
 }

@@ -13,6 +13,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
+import app.gumpaper.store.StarterBag
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.Picture
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.LabelInk
@@ -52,12 +56,23 @@ class WorkshopView(
     /** BAG-17: the satchel's material and colour. */
     private val satchelLook: () -> app.gumpaper.core.bag.SatchelLook = { app.gumpaper.core.bag.SatchelLook() },
     private val onSatchelLook: (app.gumpaper.core.bag.SatchelLook) -> Unit = {},
+    /** Making pads and stickers, some of them from pictures (Section 9.2). */
+    private val pictures: PictureDesk? = null,
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
         private set
     var bench: BenchView? = null
         private set
+    /** The open bench for a pad or a sticker, and the desk for drawing one (test hooks). */
+    internal var padBench: PadBench? = null
+        private set
+    internal var stickerDesk: StickerDesk? = null
+        private set
+    /** Cutting a sticker out of a picture (test hook). */
+    internal var cutting: app.gumpaper.app.pictures.LookCard? = null
+        private set
+    private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: bench
 
     /** The pouch or pen roll lying open in place on this divider (BAG-16), if any. */
     var openContainer: Id? = null
@@ -246,13 +261,14 @@ class WorkshopView(
         if (table.zoom > 1f) { table.resetZoom(); return true }
         if (decorating) { setDecorating(false); return true }
         if (labelPad != null) { closeLabelPad(); return true }
-        if (bench != null) { closeBench(); return true }
+        cutting?.let { if (!it.back()) closeBench(); return true }
+        if (onBench != null) { closeBench(); return true }
         if (wastebasket != null) { closeWastebasket(); return true }
         return false
     }
 
     /** Something drawn over the worktable that Back closes first. */
-    val overlayOpen get() = makeCard != null || table.zoom > 1f || decorating || labelPad != null || bench != null || wastebasket != null
+    val overlayOpen get() = makeCard != null || table.zoom > 1f || decorating || labelPad != null || onBench != null || wastebasket != null
 
     var wastebasket: WastebasketView? = null
         private set
@@ -288,12 +304,80 @@ class WorkshopView(
 
     fun openBench(item: Id) {
         val it = contents.item(item) ?: return
-        if (it.stationery.style == null) return
+        val style = it.stationery.style ?: return
+        val desk = pictures
+        if (it.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) {
+            if (desk == null || styleOf(style) !is Sheet) return
+            closeBench()
+            padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen()) { closeBench() })
+            return
+        }
         closeBench()
-        bench = BenchView(context, workshop, item, meshes, { styleOf(it) as? BrushStyle }) { closeBench() }.also { it.elevation = Ui.dp(context, 24f); addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets() }
+        bench = show(BenchView(context, workshop, item, meshes, { styleOf(it) as? BrushStyle }) { closeBench() })
     }
 
-    fun closeBench() { bench?.let { removeView(it) }; bench = null; table.invalidate() }
+    private fun <V : View> show(v: V): V { v.elevation = Ui.dp(context, 24f); addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); v.requestApplyInsets(); return v }
+
+    /** What writes on the bench's scratch sheet when it is a pad that is being made. */
+    private fun firstPen(): BrushStyle = contents.inkTools().firstOrNull { it.stationery.tool == ToolType.PEN }?.stationery?.style?.let(styleOf) as? BrushStyle ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
+
+    fun closeBench() {
+        listOfNotNull(bench, padBench, stickerDesk, cutting).forEach { removeView(it) }
+        bench = null; padBench = null; stickerDesk = null; cutting = null
+        table.invalidate()
+    }
+
+    // ---- Paper and stickers (Section 9.2) ----
+
+    /** A new pad, a copy of the first of its kind, on the bench ready to change. */
+    internal fun makePad(tool: ToolType): Id? {
+        val d = divider ?: return null
+        val base = contents.items.firstOrNull { it.stationery.tool == tool && it.stationery.trashedAt == null }?.stationery?.style?.let(styleOf) as? Sheet
+            ?: if (tool == ToolType.STICKY_NOTE) StarterBag.STICKY else StarterBag.PAPERS
+        return workshop.create(tool, base, freeSpot(d, tool)).also { openBench(it) }
+    }
+
+    /** Puts a new sticker in the open sticker book, or the bag's first, shows it there, and opens its bench. */
+    private fun keepSticker(sheet: Sheet) {
+        val d = divider ?: return
+        val id = workshop.keepSticker(sheet, freeSpot(d, ToolType.STICKER), openContainer)
+        contents.item(id)?.place?.let { p ->
+            if (p.divider != divider) divider = p.divider
+            p.container?.let { openContainer = it; table.face.showInBook(contents, it, id) }
+        }
+        openBench(id)
+    }
+
+    /** Draws a sticker with the bag's own pens. */
+    internal fun drawSticker() {
+        val desk = pictures ?: return
+        closeBench()
+        stickerDesk = show(StickerDesk(context, contents.inkTools(), { styleOf(it) as? BrushStyle }, meshes, onMade = { drawn, size ->
+            desk.keep(drawn) { p -> desk.outline(p) { rings -> closeBench(); keepSticker(Sheet(cutTo(p, rings, size).copy(borderMm = 1.5), size)) } }
+        }, onCancel = { closeBench() }))
+    }
+
+    /** Makes a sticker of a picture: one with clear parts is cut round what is solid, any can be cropped, shaped or traced. */
+    internal fun makePictureSticker() {
+        val desk = pictures ?: return
+        desk.pick { p -> desk.outline(p) { rings -> cutSticker(p, rings) } }
+    }
+
+    private fun cutSticker(p: Picture, rings: List<DoubleArray>) {
+        val desk = pictures ?: return
+        val k = STICKER_MM / maxOf(p.widthPx, p.heightPx); val size = MmSize(maxOf(Sheet.MIN_MM, p.widthPx * k), maxOf(Sheet.MIN_MM, p.heightPx * k))
+        closeBench()
+        cutting = show(app.gumpaper.app.pictures.LookCard(context, "Cut your sticker", size, cutTo(p, rings, size), 1f, app.gumpaper.core.model.CutShape.entries, canCrop = true, contents.swatches,
+            draw = { c, look, px, _ -> desk.art.drawPiece(c, Sheet(look, size), app.gumpaper.core.model.SurfaceKind.STICKER, desk.bag, px) },
+            onDone = { look -> closeBench(); keepSticker(Sheet(look, size)) }, onClose = { closeBench() }))
+    }
+
+    /** Picture [p] at [size], cut along [rings] (in shares of it) when it has clear parts. */
+    private fun cutTo(p: Picture, rings: List<DoubleArray>, size: MmSize): app.gumpaper.core.model.ObjectLook {
+        val cut = rings.map { r -> DoubleArray(r.size) { i -> r[i] * if (i % 2 == 0) size.width else size.height } }
+        return if (cut.isEmpty()) app.gumpaper.core.model.ObjectLook(picture = p.hash)
+        else app.gumpaper.core.model.ObjectLook(picture = p.hash, shape = app.gumpaper.core.model.CutShape.FREE, cut = app.gumpaper.core.model.Outline(cut))
+    }
 
     /** The open "Make new" card, if any: laid over the worktable above the button, closed by tapping outside it. */
     internal var makeCard: Shown? = null
@@ -303,7 +387,7 @@ class WorkshopView(
 
     fun openMakeCard() {
         makeCard?.dismiss()
-        val groups = listOf(
+        val groups = listOfNotNull(
             MakeCard.Group("Writing tools", listOf(
                 MakeCard.Entry(MakeIcon.Tool(ToolType.PEN), "Pen") { makeTool(ToolType.PEN) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.PENCIL), "Pencil") { makeTool(ToolType.PENCIL) },
@@ -311,6 +395,13 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Tool(ToolType.WAX), "Wax pencil") { makeTool(ToolType.WAX) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.HEADING), "Heading stencil") { makeStencil() },
             )),
+            MakeCard.Group("Paper and stickers", listOf(
+                MakeCard.Entry(MakeIcon.Piece(ToolType.STICKY_NOTE, StarterBag.STICKY), "Sticky notes") { makePad(ToolType.STICKY_NOTE) },
+                MakeCard.Entry(MakeIcon.Piece(ToolType.SCRAP, StarterBag.PAPERS), "Paper pad") { makePad(ToolType.SCRAP) },
+                MakeCard.Entry(MakeIcon.StickerBook, "Sticker book") { makeContainer(ContainerKind.STICKER_BOOK) },
+                MakeCard.Entry(MakeIcon.DrawSticker, "Drawn sticker") { drawSticker() },
+                MakeCard.Entry(MakeIcon.PictureSticker, "Picture sticker") { makePictureSticker() },
+            )).takeIf { pictures != null },
             MakeCard.Group("Holders", listOf(
                 MakeCard.Entry(MakeIcon.Pouch, "Pouch") { makeContainer(ContainerKind.POUCH) },
                 MakeCard.Entry(MakeIcon.PenRoll, "Pen roll") { makeContainer(ContainerKind.PEN_ROLL) },
@@ -373,7 +464,9 @@ class WorkshopView(
         for (row in 0 until 3) for (col in 0 until 20) {
             val x = 20.0 + col * 20.0; val y = 20.0 + row * 112.0
             if (x + w.widthMm > FACE_W) break
-            if (taken.none { abs(it.place.xMm - x) < 16 && abs(it.place.yMm - y) < 60 } &&
+            if (x - w.widthMm / 2 < 6) continue
+            // Pads are wider than pens, so each keeps its own room.
+            if (taken.none { val o = ToolArt.size(it.stationery.tool); abs(it.place.xMm - x) < maxOf(16f, (w.widthMm + o.widthMm) / 2 + 2f) && it.place.yMm < y + maxOf(60f, w.lengthMm) && y < it.place.yMm + maxOf(60f, o.lengthMm) } &&
                 boxes.none { x + w.widthMm / 2 > it.left && x - w.widthMm / 2 < it.right && y + w.lengthMm > it.top && y < it.bottom }) return Place(d, x, y)
         }
         return Place(d, FACE_W / 2, FACE_H / 3)
@@ -392,6 +485,8 @@ class WorkshopView(
         val HINGE = -TAB_H.toFloat() - GAP
         /** Room beside the bag for the tool in hand while decorating, in face millimetres. */
         const val SIDE_MM = OpenBagView.SIDE_MM
+        /** The longest side of a sticker as it is first cut from a picture. */
+        const val STICKER_MM = 45.0
         /** How far the worktable zooms in. */
         const val MAX_ZOOM = 4f
         /** How near, in dp on screen, a dragged thing must come to line up with another. */

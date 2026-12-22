@@ -29,6 +29,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         SETTINGS,
         // Edit the bag (BAG-15): a pencil laid across, its tip rounded.
         EDIT,
+        // Something to stick down (WU-26).
+        STICKER,
         // Make something new: a plus in a soft square.
         MAKE,
         // Share or export (EXPORT-01): a soft tray with an arrow lifting out of it.
@@ -197,6 +199,13 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 r.set(3f, 3f, 21f, 21f); canvas.drawRoundRect(r, 1.6f, 1.6f, stroke)
                 stroke.strokeWidth = 1.5f
                 canvas.drawOval(7f, 7f, 17f, 17f, stroke)
+            }
+            Icon.STICKER -> {
+                // A round-cornered sticker with one corner peeling up.
+                stroke.strokeWidth = 1.8f
+                path.moveTo(14f, 20.5f); path.lineTo(6.5f, 20.5f); path.quadTo(3.5f, 20.5f, 3.5f, 17.5f); path.lineTo(3.5f, 6.5f); path.quadTo(3.5f, 3.5f, 6.5f, 3.5f)
+                path.lineTo(17.5f, 3.5f); path.quadTo(20.5f, 3.5f, 20.5f, 6.5f); path.lineTo(20.5f, 14f); path.lineTo(14f, 20.5f)
+                path.lineTo(14f, 16.5f); path.quadTo(14f, 14f, 16.5f, 14f); path.lineTo(20.5f, 14f); canvas.drawPath(path, stroke)
             }
             Icon.PICTURE -> {
                 stroke.strokeWidth = 1.8f

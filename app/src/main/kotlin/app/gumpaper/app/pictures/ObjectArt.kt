@@ -70,10 +70,16 @@ class ObjectArt(private val pictures: PictureStore) {
     }
 
     /** One piece as it comes off its pad or sheet, for the bag and the bench. */
-    fun drawPiece(c: Canvas, sheet: app.gumpaper.core.model.Sheet, kind: SurfaceKind, bag: Id, k: Double) {
+    fun drawPiece(
+        c: Canvas, sheet: app.gumpaper.core.model.Sheet, kind: SurfaceKind, bag: Id, k: Double,
+        /** Where it lies on [beneath], when it is shown over something. */
+        xMm: Double = 0.0, yMm: Double = 0.0, beneath: Beneath? = null,
+    ) {
         val s = app.gumpaper.core.model.Surface(PIECE, PIECE, kind, parent = PIECE, orderKey = "", size = sheet.size, createdAt = 0, modifiedAt = 0)
-        val o = PlacedObject(s, sheet.look, 0.0, 0.0).looking(sheet.look)
-        draw(c, o, bag, k, o.visible, emptyList(), noInk, darkBehind = false, shadow = false)
+        val o = PlacedObject(s, sheet.look, xMm, yMm).looking(sheet.look)
+        c.save(); c.translate(xMm.toFloat(), yMm.toFloat())
+        draw(c, o, bag, k, o.visible, emptyList(), noInk, darkBehind = false, shadow = false, beneath = beneath)
+        c.restore()
     }
     private val noInk by lazy { TileRenderer(app.gumpaper.ink.Strokes.MeshCache(app.gumpaper.core.cache.CacheBudget(1))) }
 

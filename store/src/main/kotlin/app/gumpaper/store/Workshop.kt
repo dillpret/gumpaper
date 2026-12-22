@@ -44,6 +44,16 @@ class Workshop(
         return item.id
     }
 
+    /**
+     * Sticks a new sticker in at the end of a sticker book: [book] if it is one, otherwise the
+     * bag's first; loose at [spot] when the bag has none.
+     */
+    fun keepSticker(sheet: app.gumpaper.core.model.Sheet, spot: Place, book: Id? = null): Id {
+        val books = contents.liveDividers.flatMap { contents.containersOn(it.id) }.filter { it.container.kind == ContainerKind.STICKER_BOOK && hasRoom(it.container.id) }
+        val into = books.firstOrNull { it.container.id == book } ?: books.firstOrNull() ?: return create(ToolType.STICKER, sheet, spot)
+        return create(ToolType.STICKER, sheet, Place(into.place.divider, nextSlot(into.container.id), 0.0, 0f, into.container.id))
+    }
+
     /** A copy beside the original (TOOL-01); the copy shares the style snapshot. */
     fun duplicate(id: Id): Id? {
         val src = contents.item(id) ?: return null

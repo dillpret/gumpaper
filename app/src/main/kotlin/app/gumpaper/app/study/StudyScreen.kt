@@ -141,6 +141,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         onHandChoice = { left -> Ui.setLeftHanded(context, left); (context as? android.app.Activity)?.recreate() },
         satchelLook = { satchel.look },
         onSatchelLook = { l -> satchel.look = l; graph.saveMeta(app.gumpaper.core.bag.SatchelLook.key(bible.bag.toString()), l.encode()) },
+        pictures = pictureDesk,
     ).also { w ->
         workshop = w
         // Above every study control (they are elevated too).
@@ -326,11 +327,28 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
+        if (item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) { pickSheet(item); closeBag(); return }
         // BAG-11: picking the eraser again while it is in hand offers its sizes.
         if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && openBagView == null) { offerEraserSizes(); return }
         if (item.stationery.tool == ToolType.ERASER) choose(StudyInput.Tool.ERASER)
         else toolItems.indexOf(item.stationery.id).takeIf { it >= 0 }?.let { chooseInk(it) }
         closeBag()
+    }
+
+    /**
+     * A sticky note, a piece of paper or a sticker off its pad or sheet: held over the page to be
+     * placed (OBJECT-16), with the tool in hand unchanged, so it can be written on straight after.
+     */
+    private fun pickSheet(item: app.gumpaper.core.bag.BagContents.Item) {
+        val sheet = item.stationery.style?.let { graph.reader.look(it) } as? app.gumpaper.core.model.Sheet ?: return
+        val n = notebook
+        if (n == null) {
+            android.widget.Toast.makeText(context, "Notes, papers and stickers go in notebooks for now. Open one from the bag's book divider.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        cancelPending()
+        // Every torn or deckled piece tears its own way.
+        holdNew(n, app.gumpaper.app.pictures.ObjectArt.kindOf(item.stationery.tool), sheet.look.copy(seed = 1 + kotlin.random.Random.nextInt(1_000_000)), sheet.size)
     }
 
     var eraserPopup: android.widget.PopupWindow? = null
@@ -1602,6 +1620,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val o = p as? app.gumpaper.core.model.PlacedObject ?: return
         val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
         if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO || o.surface.kind == app.gumpaper.core.model.SurfaceKind.SCRAP) items += shapeAndFrame(place, o)
+        if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO) items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.STICKER, "Make a sticker of it") { stickerOf(o) }
         sendToBack(place, o)?.let { items += it }
         items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { commitClip(place, o, o.copy(trashedAt = System.currentTimeMillis())) }
         if (!o.taped) place.host.selected = o.id
@@ -1617,6 +1636,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private fun shapeAndFrame(place: ClipPlace, p: app.gumpaper.core.model.Placed) =
         app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.FRAME, "Shape and frame") { openLookCard(place, p) }
+
+    /** A sticker cut and framed like photo [o], kept in the bag's sticker book (Section 9.2). */
+    private fun stickerOf(o: app.gumpaper.core.model.PlacedObject) {
+        val size = o.surface.size!!
+        val k = (o.scale.toDouble()).coerceIn(app.gumpaper.core.model.Sheet.MIN_MM / minOf(size.width, size.height), app.gumpaper.core.model.Sheet.MAX_MM / maxOf(size.width, size.height))
+        val d = bagTools.contents.liveDividers.firstOrNull() ?: return
+        bagTools.keepSticker(app.gumpaper.core.model.Sheet(o.look.copy(cornerMm = o.look.cornerMm * k, frameMm = o.look.frameMm * k, borderMm = o.look.borderMm * k), size).times(k), app.gumpaper.core.model.Place(d.id, 40.0, 40.0))
+        android.widget.Toast.makeText(context, "The sticker is in your sticker book, in the bag.", android.widget.Toast.LENGTH_SHORT).show()
+    }
 
     /** The open shape and frame card (test hook), or null. */
     internal var lookCard: app.gumpaper.app.pictures.LookCard? = null
@@ -1682,7 +1710,34 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** The picture button: straight to the tablet's files. A copied picture comes in with Paste. */
-    private fun addPicture() { if (notebook != null) onPickPicture?.invoke() }
+    private fun addPicture() { if (notebook != null) { pictureWanted = null; onPickPicture?.invoke() } }
+
+    /** Who asked for the picture being picked; null means it goes on the page. */
+    private var pictureWanted: ((app.gumpaper.core.model.Picture) -> Unit)? = null
+
+    /** Makes a stored picture off the UI thread and lists it in the bag. */
+    private fun bringPicture(make: () -> app.gumpaper.core.model.Picture, got: (app.gumpaper.core.model.Picture) -> Unit) {
+        fun say(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+        if (graph.saves.refuseImports) { say("Storage is full, so no pictures can be added until space is freed."); return }
+        importer.execute {
+            val made = runCatching(make)
+            post {
+                made.onSuccess { p -> graph.saves.submit(app.gumpaper.store.PendingWrite("picture") { it.insertPicture(p) }); got(p) }
+                    .onFailure { e -> android.util.Log.w("GumPaper", "picture not imported", e); say("That file could not be read as a picture.") }
+            }
+        }
+    }
+
+    /** Pictures for the workshop: patterns and stickers made from them (Section 9.2). */
+    internal val pictureDesk = object : app.gumpaper.app.bag.PictureDesk {
+        override val bag: Id get() = bible.bag
+        override val art get() = graph.objectArt
+        override fun pick(got: (app.gumpaper.core.model.Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
+        override fun keep(drawn: android.graphics.Bitmap, got: (app.gumpaper.core.model.Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
+        override fun outline(picture: app.gumpaper.core.model.Picture, got: (List<DoubleArray>) -> Unit) {
+            importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.getOrDefault(emptyList()); post { got(rings) } }
+        }
+    }
 
     private val importer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-import").apply { isDaemon = true } }
     /** The import running now; a newer one, or cancelling, makes it lay nothing down. */
@@ -1691,6 +1746,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Reads the picture at [uri] into the bag off the UI thread, then holds it over the page to be placed. */
     fun takePicture(uri: android.net.Uri) {
+        pictureWanted?.let { got -> pictureWanted = null; bringPicture({ graph.pictures.import(bible.bag, uri, System.currentTimeMillis()) }, got); return }
         val n = notebook ?: return
         cancelPending()
         // SAVE-06: while storage is full, new imports are refused first.

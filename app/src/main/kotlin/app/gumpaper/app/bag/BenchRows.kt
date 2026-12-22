@@ -47,23 +47,28 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
      * A row's heading: a small drawn icon and a short name (UX-13: the bench has room, and names
      * like "Strongest colour" aren't simple enough for an icon alone), with the value at the end.
      */
-    fun heading(icon: app.gumpaper.app.IconDrawable.Icon, name: String, value: TextView? = null) = target.addView(LinearLayout(context).apply {
+    fun heading(icon: app.gumpaper.app.IconDrawable.Icon?, name: String, value: TextView? = null, help: String? = null) {
+        val more = help?.let { TextView(context).apply { typeface = Ui.font(context); textSize = 13.5f; setTextColor(Ui.INK); alpha = 0.8f; text = it; visibility = GONE } }
+        target.addView(LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(0, Ui.dp(context, 12f).toInt(), 0, Ui.dp(context, 4f).toInt())
         val s = Ui.dp(context, 20f).toInt()
-        addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
+        if (icon != null) addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
         addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.85f; text = name },
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Ui.dp(context, 8f).toInt() })
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (icon != null) leftMargin = Ui.dp(context, 8f).toInt() })
         if (value != null) addView(value, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-    })
+        if (more != null) addView(app.gumpaper.app.HelpDot(context, name) { more.visibility = if (more.visibility == VISIBLE) GONE else VISIBLE }, LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), Ui.dp(context, 40f).toInt()))
+        })
+        more?.let { target.addView(it) }
+    }
 
-    fun slider(icon: app.gumpaper.app.IconDrawable.Icon, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
+    fun slider(icon: app.gumpaper.app.IconDrawable.Icon?, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, help: String? = null, change: (Float, Boolean) -> Unit) {
         // Only the number shows, beside the drawn heading.
         val label = TextView(context).apply { typeface = Ui.font(context); setTextColor(Ui.INK); textSize = 14f }
         fun v(p: Int) = lo + (hi - lo) * p / 1000f
         fun show(x: Float) { label.text = fmt.format(x * scale) }
         show(value)
-        heading(icon, name, label)
+        heading(icon, name, label, help)
         target.addView(SeekBar(context).apply {
             contentDescription = name
             max = 1000; progress = (((value - lo) / (hi - lo)) * 1000).toInt().coerceIn(0, 1000)
@@ -73,6 +78,20 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
                 override fun onStopTrackingTouch(sb: SeekBar) { change(v(sb.progress), true) }
             })
         })
+    }
+
+    /** Choices shown as little pieces with their names, [per] to a row, the chosen one marked. */
+    fun <T> cells(options: List<Pair<T, View>>, per: Int, chosen: () -> T, mark: (View, Boolean) -> Unit): () -> Unit {
+        val g = Ui.dp(context, 8f).toInt()
+        options.chunked(per).forEach { some ->
+            target.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                for (i in 0 until per) addView(some.getOrNull(i)?.second ?: View(context), LinearLayout.LayoutParams(0, Ui.dp(context, 78f).toInt(), 1f).apply { if (i < per - 1) rightMargin = g })
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = g })
+        }
+        val show = { options.forEach { (v, cell) -> mark(cell, v == chosen()) } }
+        show()
+        return show
     }
 
     /** A precise colour mixer (UX-14): hue, strength and lightness; a mixed colour joins the swatch box. */

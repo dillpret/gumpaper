@@ -96,6 +96,12 @@ data class ObjectLook(
     /** Made of [m], with that material's preset see-through values (OBJECT-24). */
     fun madeOf(m: Material) = copy(material = m, seeThrough = m.seeThrough, cloud = m.cloud, cutOff = m.cutOff)
 
+    /** The same look on a sheet [k] times as large: what is measured on its picture grows with it. */
+    fun onSheet(k: Double) = if (k == 1.0) this else copy(
+        crop = crop?.let { MmRect(it.minX * k, it.minY * k, it.maxX * k, it.maxY * k) },
+        cut = cut?.let { c -> Outline(c.rings.map { r -> DoubleArray(r.size) { r[it] * k } }) },
+    )
+
     companion object {
         const val WHITE = 0xFFFDFCF8.toInt()
         const val DEFAULT_CORNER_MM = 4.0
@@ -112,6 +118,9 @@ data class ObjectLook(
  * from a sheet of [size] (Section 9.2). Placed pieces copy it, so editing it changes only new ones.
  */
 data class Sheet(val look: ObjectLook, val size: app.gumpaper.core.MmSize) : ToolLook {
-    init { require(size.width in 5.0..MAX_MM && size.height in 5.0..MAX_MM) { "a sheet is 5 mm to $MAX_MM mm a side" } }
-    companion object { const val MAX_MM = 400.0 }
+    init { require(size.width in MIN_MM..MAX_MM && size.height in MIN_MM..MAX_MM) { "a sheet is $MIN_MM mm to $MAX_MM mm a side" } }
+    /** The same piece made [k] times as large. */
+    fun times(k: Double) = Sheet(look.onSheet(k), app.gumpaper.core.MmSize(size.width * k, size.height * k))
+
+    companion object { const val MIN_MM = 5.0; const val MAX_MM = 400.0 }
 }

@@ -15,6 +15,7 @@ import kotlin.math.sin
 object StickerCuts {
     const val TICKET = "ticket"; const val TAG = "tag"; const val CORNER = "corner"; const val STAMP = "stamp"
     const val HEART = "heart"; const val STAR = "star"; const val FLOWER = "flower"; const val LEAF = "leaf"
+    val ALL = listOf(TICKET, TAG, CORNER, STAMP, HEART, STAR, FLOWER, LEAF)
 
     fun size(art: String): MmSize = when (art) {
         TICKET -> MmSize(54.0, 25.0); TAG -> MmSize(30.0, 54.0); CORNER -> MmSize(16.0, 16.0); STAMP -> MmSize(24.0, 29.0)

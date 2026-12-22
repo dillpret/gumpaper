@@ -4,13 +4,11 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import app.gumpaper.app.Ui
 import app.gumpaper.app.IconDrawable.Icon as I
@@ -66,51 +64,9 @@ class BenchView(
     init {
         setBackgroundColor(Ui.palette.bench)
         isClickable = true
-        val gap = Ui.dp(context, 12f).toInt()
-        val left = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(gap * 3 / 2, gap, gap * 3 / 2, gap)
-            // F9: a title names what is on the bench, and one line says how changes apply (TOOL-03).
-            addView(TextView(context).apply {
-                typeface = Ui.font(context); textSize = 24f; setTextColor(Ui.INK)
-                text = toolName(draft.tool)
-            })
-            addView(TextView(context).apply {
-                typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.72f
-                text = "Changes apply at once. Ink already on your pages keeps its old look."
-            })
-            addView(preview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 64f).toInt()).apply { topMargin = gap / 2; bottomMargin = gap / 2 })
-            addView(controlsScroll.apply { addView(controls) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, gap, 0, 0)
-                addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { if (workshop.undo()) reload() }))
-                addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onDone() }))
-            })
-        }
-        val sheetSide = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(scratch, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)
-                addView(paper(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo on sheet") { scratch.undo() }))
-                addView(View(context), LinearLayout.LayoutParams(gap, 1))
-                addView(paper(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SPONGE, "Wipe the sheet") { scratch.sponge() }))
-            })
-        }
-        val row = LinearLayout(context).apply {
-            orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        }
-        if (row.orientation == LinearLayout.HORIZONTAL) {
-            row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.4f))
-            row.addView(sheetSide, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.6f))
-        } else {
-            // Portrait: the sheet on top, the controls below (TOOL-02).
-            row.addView(sheetSide, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.55f))
-            row.addView(left, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.45f))
-        }
-        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        controlsScroll.addView(controls)
+        addView(BenchLayout.lay(context, toolName(draft.tool), "Changes apply at once. Ink already on your pages keeps its old look.", preview, controlsScroll, scratch,
+            onUndo = { if (workshop.undo()) reload() }, doneLabel = "Done") { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             insets
@@ -173,9 +129,6 @@ class BenchView(
             if (s.tool == ToolType.PEN) choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
         }
     }
-
-    /** Bench buttons wear the chrome theme like every other workshop control (owner, 2026-12-19). */
-    private fun paper(v: TextView): TextView = v
 
     private fun toolName(t: ToolType) = when (t) {
         ToolType.PEN -> "Pen"; ToolType.PENCIL -> "Pencil"; ToolType.HIGHLIGHTER -> "Highlighter"; ToolType.WAX -> "Wax pencil"
@@ -290,22 +243,24 @@ class BenchView(
 /** The bag's swatch box (UX-14) as rows of colour dots; the chosen colour is ringed. */
 class SwatchGrid(context: Context, private val colours: () -> List<Int>, private val chosen: () -> Int, private val pick: (Int) -> Unit) : View(context) {
     private val dot = Ui.dp(context, 30f); private val gap = Ui.dp(context, 8f)
+    /** Room for the ring round a colour at the edge. */
+    private val edgeGap = Ui.dp(context, 3f)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(context, 2.5f); color = Ui.ACCENT }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(context, 1f); color = Ui.palette.line or 0x22000000 }
-    private fun perRow() = ((width + gap) / (dot + gap)).toInt().coerceAtLeast(1)
+    private fun perRow() = ((width - 2 * edgeGap + gap) / (dot + gap)).toInt().coerceAtLeast(1)
 
     override fun onMeasure(w: Int, h: Int) {
         val width = MeasureSpec.getSize(w)
-        val per = ((width + gap) / (dot + gap)).toInt().coerceAtLeast(1)
+        val per = ((width - 2 * edgeGap + gap) / (dot + gap)).toInt().coerceAtLeast(1)
         val rows = (colours().size + per - 1) / per
-        setMeasuredDimension(width, (rows * (dot + gap)).toInt())
+        setMeasuredDimension(width, (rows * (dot + gap) - gap + 2 * edgeGap).toInt())
     }
 
     override fun onDraw(canvas: Canvas) {
         val per = perRow(); val now = chosen() and 0xFFFFFF
         colours().forEachIndexed { i, c ->
-            val cx = (i % per) * (dot + gap) + dot / 2; val cy = (i / per) * (dot + gap) + dot / 2
+            val cx = edgeGap + (i % per) * (dot + gap) + dot / 2; val cy = edgeGap + (i / per) * (dot + gap) + dot / 2
             fill.color = c or 0xFF000000.toInt(); canvas.drawCircle(cx, cy, dot / 2 - 2, fill); canvas.drawCircle(cx, cy, dot / 2 - 2, edge)
             if ((c and 0xFFFFFF) == now) canvas.drawCircle(cx, cy, dot / 2 + 1, ring)
         }
@@ -313,7 +268,7 @@ class SwatchGrid(context: Context, private val colours: () -> List<Int>, private
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_UP) {
-            val i = (e.y / (dot + gap)).toInt() * perRow() + (e.x / (dot + gap)).toInt()
+            val i = (e.y / (dot + gap)).toInt() * perRow() + (e.x / (dot + gap)).toInt().coerceAtMost(perRow() - 1)
             colours().getOrNull(i)?.let { pick(it); invalidate() }
         }
         return true
