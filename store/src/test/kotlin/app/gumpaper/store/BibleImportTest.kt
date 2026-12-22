@@ -31,6 +31,8 @@ class BibleImportTest {
         assertEquals(listOf("GEN" to "Genesis", "EXO" to "Exodus"), BibleImport.books(s, id))
         assertTrue("\"red\":1" in BibleImport.chapterItems(s, id, "GEN", 1)!!)
         assertNull(BibleImport.chapterItems(s, id, "GEN", 3))
+        assertEquals(listOf(1, 2), BibleImport.chapterNumbers(s, id, "GEN"))
+        assertEquals(emptyList(), BibleImport.chapterNumbers(s, id, "REV"))
     }
 
     @Test fun realPackageImports() {
@@ -42,6 +44,8 @@ class BibleImportTest {
         println("ESV import: ${(System.nanoTime() - started) / 1_000_000} ms")
         assertEquals(66, BibleImport.books(s, id).size)
         assertEquals(1189L, s.db.queryOne("SELECT COUNT(*) FROM text_division WHERE source_id = ? AND body IS NOT NULL", id.toBytes()) { it.long(0) })
+        assertEquals((1..150).toList(), BibleImport.chapterNumbers(s, id, "PSA"))
+        assertEquals(listOf(1), BibleImport.chapterNumbers(s, id, "JUD"))
         val ps23 = BibleImport.chapterItems(s, id, "PSA", 23)!!
         assertTrue("\"kind\":\"superscription\"" in ps23 && "\"sc\":1" in ps23)
     }
