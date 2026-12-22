@@ -45,7 +45,7 @@ class WastebasketView(
     private val pictures = TakenOffPictures { t, w, h, life -> desk!!.drawTakenOff(t, w, h, life) }
 
     /** Photos, clippings, lettering and written-on things taken off their paper (SAFE-08), as last shown. */
-    var things: List<TakenOffThing> = emptyList()
+    var things: List<Kept> = emptyList()
         private set
 
     init {
@@ -157,7 +157,7 @@ class WastebasketView(
     }
 
     /** SAFE-16: a thing as it looked, with its ink, and where it lay. */
-    private fun thingCard(t: TakenOffThing): View = LinearLayout(context).apply {
+    private fun thingCard(t: Kept): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(gap, gap, gap, gap)
         background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
@@ -173,7 +173,7 @@ class WastebasketView(
             if (t.stays != null) { isEnabled = false; alpha = 0.38f }
         })
         row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Throw away") {
-            AlertDialog.Builder(context).setMessage("Throw this ${t.title.replaceFirstChar { it.lowercase() }} away for good? It is lost with anything written on it, and can't be undone.")
+            AlertDialog.Builder(context).setMessage("Throw this ${t.name} away for good? It is lost with ${if (t is TakenOffPage) "everything" else "anything written"} on it, and can't be undone.")
                 .setPositiveButton("Throw away") { _, _ -> desk?.throwAway(listOf(t)); refresh() }.setNegativeButton("Keep", null).show()
         }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap / 2 })
         addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
@@ -182,10 +182,17 @@ class WastebasketView(
     /** BIBLE-09: the second, stronger warning before a Bible and everything in it is gone. */
     private val BookCover.isNotebook get() = book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK
 
+    /** SAFE-18: a notebook's own deleted pages are thrown away with it. */
+    private fun pagesToo(b: BookCover): String = when (val n = things.count { it is TakenOffPage && it.binned.book.id == b.book.id }) {
+        0 -> ""
+        1 -> ", and so will its deleted page in this wastebasket"
+        else -> ", and so will its $n deleted pages in this wastebasket"
+    }
+
     private fun confirmDisposeBible(b: BookCover) {
         if (b.isNotebook) {
             AlertDialog.Builder(context).setTitle("Throw this notebook away for good?")
-                .setMessage("Every page, heading, clipping and all the ink in it will be permanently lost. This can't be undone.")
+                .setMessage("Every page, heading, clipping and all the ink in it will be permanently lost${pagesToo(b)}. This can't be undone.")
                 .setPositiveButton("Throw it all away") { _, _ -> desk?.dispose(b.book); refresh() }.setNegativeButton("Keep", null).show()
             return
         }

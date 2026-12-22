@@ -114,6 +114,25 @@ class Store(val db: Db) {
         forgetHistory(Id.fromBytes(book))
     }
 
+    /**
+     * Throws a page in the wastebasket away for good (SAFE-12, SAFE-18) with its ink, headings and
+     * what lies on it. What was taken off it before waits in the wastebasket on its own. True when
+     * its notebook's undo history had to go too, because a step in it still knew the page.
+     */
+    fun disposePage(page: Id): Boolean = db.transaction {
+        val p = page.toBytes()
+        val book = db.queryOne("SELECT book_id FROM surface WHERE id = ? AND trashed_at IS NOT NULL", p) { it.bytes(0) } ?: return@transaction false
+        val heads = db.query("SELECT surface_id FROM heading WHERE page_id = ?", p) { Id.fromBytes(it.bytes(0)) }
+        val things = (clipsOn(page) + objectsOn(page)).filter { it.trashedAt == null }.map { it.id }
+        val gone = (heads + things + page).toHashSet()
+        val known = db.query("SELECT data FROM history WHERE workspace_id = ?", book) { EditCodec.decode(it.bytes(0)).touches(gone) }.any { it }
+        if (known) forgetHistory(Id.fromBytes(book))
+        things.forEach(::dropThing)
+        heads.forEach { dropInkOn(it.toBytes()); deleteHeading(it) }
+        dropInkOn(p); deleteSurface(page)
+        known
+    }
+
     /** Removes the ink on surface [id], and the marks that had no other. */
     private fun dropInkOn(id: ByteArray) {
         val seq = "SELECT seq FROM surface WHERE id = ?"
@@ -176,8 +195,13 @@ class Store(val db: Db) {
         val trashedBooks = "SELECT id FROM book WHERE bag_id = ? AND trashed_at IS NOT NULL"
         val noteSections = """SELECT a.section_id FROM annotation a JOIN book k ON k.id = a.book_id
             WHERE k.bag_id = ? AND k.trashed_at IS NULL AND a.trashed_at IS NOT NULL"""
-        val surfaces = "SELECT seq FROM surface WHERE book_id IN ($trashedBooks) OR id IN ($noteSections)"
-        val ink = db.queryOne("SELECT COALESCE(SUM(LENGTH(points) + 64), 0) FROM ink_portion WHERE surface_seq IN ($surfaces)", b, b) { it.long(0) } ?: 0L
+        // Deleted pages (SAFE-18) and what lies on them; live headings and things name their page as parent.
+        val pages = "SELECT id FROM surface WHERE trashed_at IS NOT NULL AND book_id IN (SELECT id FROM book WHERE bag_id = ?)"
+        val liesOnPages = """SELECT surface_id FROM heading WHERE page_id IN ($pages)
+            UNION SELECT surface_id FROM placed_object WHERE parent_id IN ($pages) AND trashed_at IS NULL
+            UNION SELECT surface_id FROM scripture_clip WHERE parent_id IN ($pages) AND trashed_at IS NULL"""
+        val surfaces = "SELECT seq FROM surface WHERE book_id IN ($trashedBooks) OR id IN ($noteSections) OR id IN ($pages) OR id IN ($liesOnPages)"
+        val ink = db.queryOne("SELECT COALESCE(SUM(LENGTH(points) + 64), 0) FROM ink_portion WHERE surface_seq IN ($surfaces)", b, b, b, b, b, b) { it.long(0) } ?: 0L
         val layouts = db.queryOne(
             "SELECT COALESCE(SUM(LENGTH(data)), 0) FROM layout WHERE surface_id IN (SELECT id FROM surface WHERE book_id IN ($trashedBooks) OR id IN ($noteSections))", b, b,
         ) { it.long(0) } ?: 0L
@@ -189,13 +213,13 @@ class Store(val db: Db) {
         val onThings = things.sumOf { t -> db.queryOne("SELECT COALESCE(SUM(LENGTH(points) + 64), 0) FROM ink_portion WHERE surface_seq = (SELECT seq FROM surface WHERE id = ?)", t.id.toBytes()) { it.long(0) } ?: 0L }
         val bins = "SELECT owner_id FROM label WHERE bag_id = ? AND substr(ink, 1, 1) = x'${"%02x".format(DecorBin.MAGIC)}'"
         val binned = db.queryOne("SELECT COALESCE(SUM(LENGTH(ink)), 0) FROM label WHERE bag_id = ? AND owner_id IN ($bins)", b, b) { it.long(0) } ?: 0L
-        val inBin = "(u.kind = '${PictureUse.WASTEBASKET.code}' OR u.user_id IN ($bins))"
+        val inBin = "(u.kind = '${PictureUse.WASTEBASKET.code}' OR u.user_id IN ($bins) OR u.user_id IN (SELECT surface_id FROM placed_object WHERE parent_id IN ($pages)))"
         val pictures = db.queryOne(
             """SELECT COALESCE(SUM(p.bytes), 0) FROM picture p WHERE p.bag_id = ?
                AND EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND $inBin)
-               AND NOT EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND u.kind <> '${PictureUse.HISTORY.code}' AND NOT $inBin)""", b, b, b,
+               AND NOT EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND u.kind <> '${PictureUse.HISTORY.code}' AND NOT $inBin)""", b, b, b, b, b,
         ) { it.long(0) } ?: 0L
-        return ink + layouts + pasted + onThings + binned + pictures + (items + things.size) * 256
+        return ink + layouts + pasted + onThings + binned + pictures + (items + things.size + trashedPages(bag).size) * 256
     }
 
     /** Notes in the wastebasket on live books of [bag]: id, book, scroll division, colour, deleted at. */
@@ -375,9 +399,22 @@ class Store(val db: Db) {
     fun setOutline(surface: Id, outline: Outline?) =
         db.exec("UPDATE surface SET outline = ? WHERE id = ?", outline?.encode(), surface.toBytes())
 
+    /** Moves a notebook page to the wastebasket or back, with everything on it (SAFE-18). */
+    fun setSurfaceTrashed(id: Id, at: Long?) = db.exec("UPDATE surface SET trashed_at = ? WHERE id = ?", at, id.toBytes())
+
+    /** Every notebook page in the wastebasket. */
+    fun trashedPageIds(): Set<Id> = db.query("SELECT id FROM surface WHERE trashed_at IS NOT NULL") { Id.fromBytes(it.bytes(0)) }.toHashSet()
+
+    /** The pages in [bag]'s wastebasket and when they went there, newest first; those of a deleted notebook too. */
+    fun trashedPages(bag: Id): List<Pair<Surface, Long>> = db.query(
+        """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline, trashed_at
+           FROM surface WHERE trashed_at IS NOT NULL AND book_id IN (SELECT id FROM book WHERE bag_id = ?) ORDER BY trashed_at DESC, id""", bag.toBytes(),
+    ) { surfaceRow(it) to it.long(12) }
+
+    /** The surfaces of [book], without its pages in the wastebasket. */
     fun surfaces(book: Id): List<Surface> = db.query(
         """SELECT id, book_id, kind, face, parent_id, order_key, width_mm, height_mm, created_at, modified_at, division, outline
-           FROM surface WHERE book_id = ? ORDER BY order_key, id""", book.toBytes(),
+           FROM surface WHERE book_id = ? AND trashed_at IS NULL ORDER BY order_key, id""", book.toBytes(),
     ) { surfaceRow(it) }
 
     private fun surfaceRow(it: Row): Surface {

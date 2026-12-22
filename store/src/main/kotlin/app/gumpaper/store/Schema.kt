@@ -26,6 +26,7 @@ object Schema {
         Migration(13, "Placed objects") { db -> V13.forEach { db.exec(it) } },
         Migration(14, "Shaped and framed clippings") { db -> V14.forEach { db.exec(it) } },
         Migration(15, "Placed objects remember their Keepsake") { db -> V15.forEach { db.exec(it) } },
+        Migration(16, "Notebook pages in the wastebasket") { db -> V16.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -232,5 +233,11 @@ object Schema {
         // mark (mark.keepsake_id, from version 1).
         """ALTER TABLE placed_object ADD COLUMN keepsake_id BLOB REFERENCES keepsake(id)""",
         """CREATE INDEX placed_object_keepsake ON placed_object(keepsake_id) WHERE keepsake_id IS NOT NULL""",
+    )
+
+    private val V16 = listOf(
+        // SAFE-18: when a notebook page was deleted. Everything on it stays as it is.
+        """ALTER TABLE surface ADD COLUMN trashed_at INTEGER""",
+        """CREATE INDEX surface_trashed ON surface(trashed_at) WHERE trashed_at IS NOT NULL""",
     )
 }

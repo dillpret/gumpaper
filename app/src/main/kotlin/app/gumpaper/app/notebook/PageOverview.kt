@@ -225,12 +225,12 @@ class PageOverview(
         }
     }
 
-    /** NOTE-05: a page with writing on it asks first; a blank one goes straight away. Both undo. */
+    /** NOTE-05: a page with something on it asks first and goes to the wastebasket (SAFE-18); a blank one goes straight away. Both undo. */
     private fun delete(s: Surface, i: Int) {
         val go = { NotebookShelf.delete(mode.doc, mode.book.id, mode.stored, s.id) }
         if (!NotebookShelf.hasInk(mode.doc, mode.book.id, s.id)) { go(); return }
         AlertDialog.Builder(context).setTitle("Delete page ${i + 1}?")
-            .setMessage("Its writing goes with it. Undo brings the page back.")
+            .setMessage("It goes to the wastebasket with everything on it. Undo brings it back too.")
             .setPositiveButton("Delete") { _, _ -> go() }.setNegativeButton("Keep", null).show()
     }
 

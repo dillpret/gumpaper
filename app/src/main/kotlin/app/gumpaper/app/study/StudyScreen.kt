@@ -727,17 +727,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
 
         private val art by lazy { app.gumpaper.app.bag.TakenOffArt(graph, bible.bag, clipArt) }
-        override fun drawTakenOff(t: app.gumpaper.app.bag.TakenOffThing, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
+        override fun drawTakenOff(t: app.gumpaper.app.bag.Kept, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
 
-        override fun takenOff(): List<app.gumpaper.app.bag.TakenOffThing> {
+        override fun takenOff(): List<app.gumpaper.app.bag.Kept> {
             graph.onSaveThread { graph.saves.flush() }
             return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
         }
 
-        override fun putBack(t: app.gumpaper.app.bag.TakenOffThing) {
-            t.onBag?.let { bagTools.putBack(it); return }
+        override fun putBack(t: app.gumpaper.app.bag.Kept) {
             if (t.stays != null) return
-            val edit = app.gumpaper.store.TakenOffPaper.putBack(t.thing)
+            val edit = when (t) {
+                is app.gumpaper.app.bag.TakenOffThing -> { t.onBag?.let { bagTools.putBack(it); return }; app.gumpaper.store.TakenOffPaper.putBack(t.thing) }
+                is app.gumpaper.app.bag.TakenOffPage -> {
+                    val book = t.binned.book
+                    if (book.trashedAt != null) restore(book.id)
+                    app.gumpaper.store.NotebookShelf.putBack(t.binned, graph.reader.surfaces(book.id).filter { it.kind == app.gumpaper.core.model.SurfaceKind.PAGE })
+                }
+            }
             when (edit.workspace) {
                 notebook?.book?.id -> notebook!!.doc.perform(edit)
                 bible.id -> { doc.perform(edit); scheduleMarginRefresh() }
@@ -745,14 +751,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                 else -> graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
             }
             graph.onSaveThread { graph.saves.flush() }
-            refreshUndo(); refreshBacklinks()
+            refreshUndo(); refreshBacklinks(); page.invalidate()
         }
 
-        override fun throwAway(things: List<app.gumpaper.app.bag.TakenOffThing>) {
-            val (onBag, onPaper) = things.partition { it.onBag != null }
+        override fun throwAway(things: List<app.gumpaper.app.bag.Kept>) {
+            val (onBag, onPaper) = things.filterIsInstance<app.gumpaper.app.bag.TakenOffThing>().partition { it.onBag != null }
+            val pages = things.filterIsInstance<app.gumpaper.app.bag.TakenOffPage>().map { it.binned }
             bagTools.disposeTakenOff(onBag.map { it.onBag!! })
             // SAFE-12: an undo history that knew one of them went with it.
-            val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) }
+            val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) + pages.filter { s.disposePage(it.page.id) }.map { it.book.id } }
             if (bible.id in cleared) history.clear()
             notebook?.let { if (it.book.id in cleared) it.history.clear() }
             refreshUndo()

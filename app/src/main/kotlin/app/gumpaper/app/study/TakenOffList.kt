@@ -1,6 +1,8 @@
 package app.gumpaper.app.study
 
 import app.gumpaper.app.AppGraph
+import app.gumpaper.app.bag.Kept
+import app.gumpaper.app.bag.TakenOffPage
 import app.gumpaper.app.bag.TakenOffThing
 import app.gumpaper.app.keepsake.reference
 import app.gumpaper.core.Id
@@ -17,7 +19,7 @@ import app.gumpaper.text.layout.NotebookBinding
 
 /** Everything in [bag]'s wastebasket that was taken off paper or off the bag, with its words (SAFE-16). Reads what is saved. */
 class TakenOffList(private val graph: AppGraph, private val bag: Id, private val workshop: Workshop, private val flapArgb: Int) {
-    fun all(): List<TakenOffThing> = (onPaper() + onBag()).sortedByDescending { it.at }
+    fun all(): List<Kept> = (onPaper() + onBag() + NotebookShelf.binnedPages(graph.reader, bag).map(::TakenOffPage)).sortedByDescending { it.at }
 
     private fun onPaper(): List<TakenOffThing> {
         val db = graph.reader
@@ -36,7 +38,7 @@ class TakenOffList(private val graph: AppGraph, private val bag: Id, private val
                 else -> e.scroll?.let { "from a page of $it" } ?: "from a Bible"
             }
             TakenOffThing(e.thing, e.thing.trashedAt ?: 0L, title, where, argb,
-                stays = if (!e.homeless) null else if (e.paperWaits) "Put its note back first" else if (e.inNote) "Its note is gone, so it can't go back" else "Its page is gone, so it can't go back")
+                stays = if (!e.homeless) null else if (e.paperWaits) "Put its ${if (e.inNote) "note" else "page"} back first" else if (e.inNote) "Its note is gone, so it can't go back" else "Its page is gone, so it can't go back")
         }
     }
 

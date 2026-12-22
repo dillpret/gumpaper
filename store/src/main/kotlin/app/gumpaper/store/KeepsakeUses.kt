@@ -109,13 +109,15 @@ object KeepsakeUses {
     /** Finds each surface's [Spot] once; null for anything taken off, so its uses don't show (TAG-13). */
     private class Finder(private val store: Store) {
         private val spots = HashMap<Id, Spot?>()
+        private val binned by lazy { store.trashedPageIds() }
 
         fun spot(id: Id): Spot? = if (id in spots) spots[id] else locate(id).also { spots[id] = it }
 
         private fun locate(id: Id): Spot? {
             val s = store.surfaceById(id) ?: return null
             return when (s.kind) {
-                SurfaceKind.BOUND_SCROLL, SurfaceKind.PAGE, SurfaceKind.MARGIN_SECTION -> Spot(s, emptyList(), null)
+                SurfaceKind.PAGE -> if (id in binned) null else Spot(s, emptyList(), null)
+                SurfaceKind.BOUND_SCROLL, SurfaceKind.MARGIN_SECTION -> Spot(s, emptyList(), null)
                 SurfaceKind.HEADING -> store.headingById(id)?.takeIf { it.trashedAt == null }?.let { on(it.page, Placement2D.at(it.xMm, it.yMm), null) }
                 else -> {
                     val clip = store.clipById(id)
