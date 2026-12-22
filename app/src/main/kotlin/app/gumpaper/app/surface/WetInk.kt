@@ -35,7 +35,6 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     private var t0 = -1L
     private var minX = Float.MAX_VALUE; private var minY = Float.MAX_VALUE
     private var maxX = -Float.MAX_VALUE; private var maxY = -Float.MAX_VALUE
-    private var finished = false
 
     /** Counts changes, so what was built from the points is built once for each. */
     private var version = 0
@@ -68,7 +67,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     }
 
     /** The pen lifted: no more points come, so the stroke takes the shape it dries in. */
-    fun finish() { finished = true; tail = 0; version++ }
+    fun finish() { tail = 0; version++ }
 
     private fun put(i: Int, x: Float, y: Float, pressure: Float, timeMs: Long) {
         if (i == xs.size) { xs = xs.copyOf(2 * i); ys = ys.copyOf(2 * i); ps = ps.copyOf(2 * i); ts = ts.copyOf(2 * i) }
@@ -109,46 +108,13 @@ class WetInk(val surface: Id, val style: BrushStyle) {
             }
             ToolType.PENCIL -> grain.drawPencil(canvas, style, points(0, n + tail), 0f, 0f)
             else -> {
-                // Once the pen is up it is built exactly as the dry stroke is: Ink's growing shape can
-                // be a fraction of a pixel off along the edge.
-                val growing = if (style.texturedEdges || finished) null else grown(style)
-                if (growing != null) { strokes.draw(canvas, growing, canvas.matrix); return }
                 val pts = points(0, n + tail)
-                // Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
+                // Built whole, as the dry stroke is: Ink's own growing stroke (InProgressStroke) came out
+                // a different shape. Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
                 val stroke = built?.takeIf { builtVersion == version && builtArgb == style.argb } ?: Strokes.build(style, pts).also { built = it; builtVersion = version; builtArgb = style.argb }
                 if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { st -> strokes.draw(canvas, st, canvas.matrix) }
                 else strokes.draw(canvas, stroke, canvas.matrix)
             }
-        }
-    }
-
-    // Ink's own growing stroke: only the end of it is worked out again for each new point, so a
-    // long highlight costs no more a frame than a short one.
-    private var ink: androidx.ink.strokes.InProgressStroke? = null
-    private var inkN = 0
-    private var inkVersion = -1
-    private var inkArgb = 0
-    private var inkFailed = false
-
-    /** The stroke so far as Ink grows it, or null when Ink would not take the points (it is then built whole). */
-    private fun grown(style: BrushStyle): androidx.ink.strokes.InProgressStroke? {
-        if (inkFailed) return null
-        var s = ink
-        if (s != null && inkVersion == version && inkArgb == style.argb) return s
-        try {
-            if (s == null || inkArgb != style.argb || s.isInputFinished()) {
-                s = (s ?: androidx.ink.strokes.InProgressStroke()).also { it.start(app.gumpaper.ink.Brushes.brush(style)) }
-                ink = s; inkN = 0; inkArgb = style.argb
-            }
-            s.enqueueInputs(Strokes.inputs(points(inkN, n)), Strokes.inputs(points(n, n + tail)))
-            inkN = n
-            s.updateShape(Long.MAX_VALUE)
-            inkVersion = version
-            return s
-        } catch (e: RuntimeException) {
-            android.util.Log.w("GumPaper", "growing stroke failed, built whole instead", e)
-            inkFailed = true; ink = null
-            return null
         }
     }
 

@@ -16,7 +16,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.abs
 import kotlin.math.sin
 
 /** The stroke under the pen when the page draws it itself: predicted points show, but never stay. */
@@ -51,36 +50,19 @@ class WetInkTest {
         for (i in 0 until 600) { assertEquals(x(i).toDouble(), kept.xs[i], 1e-4); assertEquals(y(i).toDouble(), kept.ys[i], 1e-4) }
     }
 
-    /** WU-10: a highlight stays within a pixel of its dry stroke while it grows, and lifts as exactly that stroke. */
-    @Test fun aGrownHighlightDriesToTheSameShape() {
+    /** WU-10: a wet highlight is exactly the stroke it dries to, whatever was predicted on the way. */
+    @Test fun aWetHighlightIsTheStrokeItDriesTo() {
         val renderer = CanvasStrokeRenderer.create()
         for (nib in listOf(Nib.ROUND, Nib.RECTANGLE)) {
             val style = style(ToolType.HIGHLIGHTER, nib)
             val n = 110
-            val wet = written(style, n, drawEach = true)
+            val wet = written(style, n, drawEach = true).also { it.finish() }
             val pts = StrokePoints(FloatArray(n, ::x), FloatArray(n, ::y), FloatArray(n) { 0.5f }, IntArray(n) { it * 4 })
-            val dry = picture { renderer.draw(it, Strokes.build(style, pts), it.matrix) }
-            assertTrue("$nib: something was drawn", dry.count { it != Color.WHITE } > 5_000)
-
-            // The last point again, now with nothing predicted after it.
-            wet.add(x(n - 1), y(n - 1), 0.5f, 1000L + n * 4)
-            val growing = picture { wet.draw(it, Color.WHITE) }
-            val off = growing.indices.count { i -> differs(growing[i], dry[i]) && !onEdge(dry, i) }
-            assertEquals("$nib: pixels off by more than one, of ${growing.indices.count { differs(growing[it], dry[it]) }} that differ", 0, off)
-
-            wet.finish()
-            val lifted = picture { wet.draw(it, Color.WHITE) }
-            assertEquals("$nib: pixels that change as it dries", 0, lifted.indices.count { lifted[it] != dry[it] })
+            val a = picture { wet.draw(it, Color.WHITE) }
+            val b = picture { renderer.draw(it, Strokes.build(style, pts), it.matrix) }
+            assertTrue("$nib: something was drawn", b.count { it != Color.WHITE } > 5_000)
+            assertEquals("$nib: pixels that change as it dries", 0, a.indices.count { a[it] != b[it] })
         }
-    }
-
-    private fun differs(a: Int, b: Int) = (0..16 step 8).any { s -> abs(((a shr s) and 255) - ((b shr s) and 255)) > 24 }
-
-    /** Whether the edge of what [p] shows runs through pixel [i] or one beside it. */
-    private fun onEdge(p: IntArray, i: Int): Boolean {
-        val x = i % W; val y = i / W
-        val around = (-1..1).flatMap { dy -> (-1..1).map { dx -> p[(y + dy).coerceIn(0, H - 1) * W + (x + dx).coerceIn(0, W - 1)] } }
-        return around.any { differs(it, around[0]) }
     }
 
     private fun style(tool: ToolType, nib: Nib) = BrushStyle(tool, 0xFFF5D547.toInt(), if (tool == ToolType.PENCIL) 0.5f else 4f, opacity = 0.5f, nib = nib)
