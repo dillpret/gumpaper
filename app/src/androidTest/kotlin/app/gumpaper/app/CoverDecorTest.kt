@@ -154,6 +154,7 @@ class CoverDecorTest {
                 // Bare again for the tests that follow.
                 w { closeDecorBoard(); setDecorating(false)
                     for (o in listOf(bible.id, spine, face, flap)) workshop.setDecor(o, Decor.NONE)
+                    workshop.disposeTakenOff(workshop.takenOff(listOf(bible.id)))
                     workshop.setLabel(bible.id, inkBefore); workshop.trash(tool) }
                 on(s) { a -> a.study!!.closeWorkshop() }
             }

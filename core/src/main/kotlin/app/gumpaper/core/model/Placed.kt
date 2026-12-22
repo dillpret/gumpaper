@@ -20,7 +20,7 @@ interface Placed {
     val yMm: Double
     val rotDeg: Float
     val scale: Float
-    /** Set once it was taken off (SAFE-08): only undo brings it back; its ink is kept for that. */
+    /** Set once it was taken off: undo brings it back with its ink, and so does the wastebasket if it is [worthKeeping] (SAFE-08). */
     val trashedAt: Long?
     /** Fixed to its paper, so a finger no longer lifts it (OBJECT-10). */
     val taped: Boolean
@@ -60,6 +60,16 @@ interface Placed {
         val m = marginMm * scale
         val c = corners
         return MmRect(c.minOf { it.x } - m, c.minOf { it.y } - m, c.maxOf { it.x } + m, c.maxOf { it.y } + m)
+    }
+
+    /**
+     * SAFE-08: whether it goes to the wastebasket when it is deleted, being something that means
+     * something in itself or that has writing on it ([written]) or is a Keepsake's. A blank sticky
+     * note or a plain strip of tape comes back only by Undo.
+     */
+    fun worthKeeping(written: Boolean): Boolean = when (surface.kind) {
+        SurfaceKind.PHOTO, SurfaceKind.SCRIPTURE_CLIPPING, SurfaceKind.TEXT_CLIPPING, SurfaceKind.LETTERING -> true
+        else -> written || (this as? PlacedObject)?.keepsake != null
     }
 
     /** The middle of what shows of it, on its parent. */

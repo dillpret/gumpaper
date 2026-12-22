@@ -725,6 +725,38 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // SAFE-12: the Bible's undo history went with it.
             if (note.book == bible.id) { history.clear(); refreshUndo(); scheduleMarginRefresh() }
         }
+
+        private val art by lazy { app.gumpaper.app.bag.TakenOffArt(graph, bible.bag, clipArt) }
+        override fun drawTakenOff(t: app.gumpaper.app.bag.TakenOffThing, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
+
+        override fun takenOff(): List<app.gumpaper.app.bag.TakenOffThing> {
+            graph.onSaveThread { graph.saves.flush() }
+            return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
+        }
+
+        override fun putBack(t: app.gumpaper.app.bag.TakenOffThing) {
+            t.onBag?.let { bagTools.putBack(it); return }
+            if (t.stays != null) return
+            val edit = app.gumpaper.store.TakenOffPaper.putBack(t.thing)
+            when (edit.workspace) {
+                notebook?.book?.id -> notebook!!.doc.perform(edit)
+                bible.id -> { doc.perform(edit); scheduleMarginRefresh() }
+                // Like a note of another Bible: no undo step there, as its history isn't loaded.
+                else -> graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
+            }
+            graph.onSaveThread { graph.saves.flush() }
+            refreshUndo(); refreshBacklinks()
+        }
+
+        override fun throwAway(things: List<app.gumpaper.app.bag.TakenOffThing>) {
+            val (onBag, onPaper) = things.partition { it.onBag != null }
+            bagTools.disposeTakenOff(onBag.map { it.onBag!! })
+            // SAFE-12: an undo history that knew one of them went with it.
+            val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) }
+            if (bible.id in cleared) history.clear()
+            notebook?.let { if (it.book.id in cleared) it.history.clear() }
+            refreshUndo()
+        }
     }
 
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
@@ -1820,7 +1852,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * A clipping's menu on the shared hold menu (UX-15), the same on the Bible page, in the margin
      * and in notebooks: tape or untape it (CLIP-05), change its verses, cross references for the
      * verse under the finger (XREF-01), read it in its Bible, send it to the back (OBJECT-09), and
-     * take it off (undoable; its ink is kept). While the menu is open a loose clipping shows its
+     * take it off (Undo or the wastebasket brings it back with its ink, SAFE-08). While the menu is open a loose clipping shows its
      * resize grip (CLIP-04), and the menu lets touches through so it can still be dragged.
      * ([vx], [vy]) is the finger in the place's view.
      */
@@ -1883,7 +1915,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /**
      * A held photo, sticker, sticky note or paper scrap: the same menu every held thing opens
      * (UX-15). While it is open the grip shows, and the thing can still be dragged. Taking it off
-     * is an ordinary edit that Undo brings back, with no question asked (SAFE-08).
+     * is an ordinary edit that Undo brings back, with no question asked, and so does the wastebasket
+     * when it means something or has writing on it (SAFE-08).
      */
     private fun showObjectMenu(place: ClipPlace, p: app.gumpaper.core.model.Placed, vx: Float, vy: Float) {
         clipMenu?.dismiss()
