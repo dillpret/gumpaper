@@ -241,19 +241,20 @@ class TapeOnPaperTest {
             val before = strips().map { it.id }.toSet(); var steps = 0
             val x = page.left + page.width * 0.35f; val y = page.top + page.height * 0.42f; val k = on(s) { _ -> page.pxPerMm }
             val was = width(paper)
-            pen(s, x, y, x + 45 * k, y); steps++
+            pen(s, x, y, x + 50 * k, y); steps++
             waitFor("ink on the page") { width(paper) > was + 40 }
             roll(s, Material.CLEAR)
-            pen(s, x + 15 * k, y, x + 35 * k, y); steps++
+            // Well past the eraser's sweep each way: ink beside the tape is rubbed out, as it should be.
+            pen(s, x + 8 * k, y, x + 42 * k, y); steps++
             waitFor("tape on the page") { strips().size == before.size + 1 }
             val tape = strips().single { it.id !in before }
             tool(s, ToolType.PEN)
-            pen(s, x + 17 * k, y + 1.5f * k, x + 33 * k, y + 1.5f * k); steps++
-            waitFor("ink on the tape") { width(tape.id) > 14 }
+            pen(s, x + 18 * k, y + 1.5f * k, x + 32 * k, y + 1.5f * k); steps++
+            waitFor("ink on the tape") { width(tape.id) > 12 }
             val under = width(paper)
             waitFor("drawn") { on(s) { _ -> page.tiles.busy == 0 } }; shot("106-tape-scripture")
             tool(s, ToolType.ERASER)
-            pen(s, x + 16 * k, y + 1 * k, x + 34 * k, y + 1 * k, 60); steps++
+            pen(s, x + 17 * k, y + 1 * k, x + 33 * k, y + 1 * k, 60); steps++
             waitFor("rubbed off the tape") { width(tape.id) < 3 }
             assertEquals("the line beneath is still there", under, width(paper), 0.2)
             // The rest of the starter rolls, one under the other.

@@ -163,6 +163,7 @@ object SheetArt {
         val a = (look.texture * 62).toInt()
         val shade = (a shl 24) or (if (dark) 0 else 0x4A3826); val light = ((a * 1.5f).toInt().coerceAtMost(120) shl 24) or 0xFFFFFF
         val n = if (k < 4) 10 else 26
+        val path = Path()
         for (cy in floor((r.minY - 3) / 10).toInt()..floor((r.maxY + 3) / 10).toInt()) for (cx in floor((r.minX - 3) / 10).toInt()..floor((r.maxX + 3) / 10).toInt()) {
             val rnd = java.util.Random(cx * 73_856_093L xor cy * 19_349_663L xor 0x5DEECE66DL); rnd.nextInt()
             for (i in 0 until n) {
@@ -171,8 +172,10 @@ object SheetArt {
                 p.color = if (i % 2 == 0) shade else light; p.strokeWidth = 0.09f + rnd.nextFloat() * 0.1f
                 val dx = Math.cos(ang.toDouble()).toFloat() * len / 2; val dy = Math.sin(ang.toDouble()).toFloat() * len / 2
                 val bend = (rnd.nextFloat() - 0.5f) * len * 0.5f
+                // Off this tile: its numbers are still drawn from the sequence, so the rest stay where they are.
+                if (x + len < r.minX || x - len > r.maxX || y + len < r.minY || y - len > r.maxY) continue
                 if (k < 6) c.drawLine(x - dx, y - dy, x + dx, y + dy, p)
-                else c.drawPath(Path().apply { moveTo(x - dx, y - dy); quadTo(x - dy / len * bend * 2, y + dx / len * bend * 2, x + dx, y + dy) }, p)
+                else c.drawPath(path.apply { rewind(); moveTo(x - dx, y - dy); quadTo(x - dy / len * bend * 2, y + dx / len * bend * 2, x + dx, y + dy) }, p)
             }
         }
     }
