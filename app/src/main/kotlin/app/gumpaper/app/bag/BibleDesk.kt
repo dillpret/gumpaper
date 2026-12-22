@@ -37,7 +37,7 @@ interface BibleDesk {
     fun wastebasketBytes(): Long = 0
     /**
      * WU-20, PERF-11: binds a separate copy of [like] and fills it with the heavy test dataset
-     * (years of marks and 3,000 notes) for the field trial; real Bibles are never touched.
+     * (years of marks and 3,000 notes) for checking speed on heavy data; real Bibles are never touched.
      * Runs in the background and calls [done] on the main thread with the new Bible, or null.
      */
     fun makeTestBible(like: Book, done: (Book?) -> Unit) { done(null) }
