@@ -79,8 +79,15 @@ class WalkthroughChecksTest {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null && it.study!!.page.width > 0 } }
             on(s) { a -> if (a.study!!.notebook != null) a.study!!.closeNotebook() }
+            // Earlier tests may have left a Bible bound by chapter open: this is about whole books.
+            fun byChapter() = on(s) { a -> a.study!!.scrollIndex("${a.study!!.bible.id}:PSA/1") >= 0 }
+            val opened = on(s) { a -> a.study!!.bible.id }
+            if (byChapter()) {
+                on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bibleCovers().first { !it.open }.book) }
+                waitFor("the other Bible") { on(s) { a -> a.study != null && a.study!!.bible.id != opened && a.study!!.page.width > 0 } }
+            }
+            assertTrue("a whole-book binding", !byChapter())
             val psalms = on(s) { a -> a.study!!.bookIndex("PSA") }
-            assertTrue("a whole-book binding", psalms >= 0)
             on(s) { a -> a.study!!.jumpTo(psalms, 1) }
             Thread.sleep(500)
             fun names(pill: (app.gumpaper.app.study.StudyScreen) -> android.view.View) = (1..6).map {
@@ -101,6 +108,7 @@ class WalkthroughChecksTest {
             on(s) { a -> val p = a.study!!.page; assertTrue((p.layout!!.chapterTop(2)!! - p.oy) * p.pxPerMm >= p.chromeTopPx) }
             // One step is one place in the history: Back returns to the chapter left.
             on(s) { a -> a.study!!.nextPill.performClick(); assertTrue(a.study!!.goBack()); assertEquals("Psalms 2", a.study!!.referenceText) }
+            on(s) { a -> val st = a.study!!; if (st.bible.id != opened) st.onOpenBible!!.invoke(st.bibleCovers().first { it.book.id == opened }.book) }
         }
     }
 
