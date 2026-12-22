@@ -321,6 +321,34 @@ class NotebookView(
         return (w == null || x in 0.0..w) && (h == null || y in 0.0..h)
     }
 
+    /** All of page [i], in its own millimetres (an endless side reaches as far as a page can). */
+    fun areaOf(i: Int): MmRect = pageRect(i).offset(-pageX, -pageY(i))
+
+    /** The part of page [i] on screen below the controls, in its own millimetres. */
+    fun seenOf(i: Int): MmRect {
+        val k = pxPerMm.toDouble(); val x = ox - pageX; val y = oy - pageY(i)
+        return MmRect(x, y + chromeTopPx / k, x + width / k, y + height / k)
+    }
+
+    /**
+     * Glides up just enough that something from [topMm] to [bottomMm] on page [i] shows with room to
+     * write under it, never so far that its top goes under the controls. Stays still if it already does.
+     */
+    fun makeRoom(i: Int, topMm: Double, bottomMm: Double) {
+        if (i !in pages.indices || pxPerMm <= 0f) return
+        val seen = seenOf(i)
+        val dy = minOf(bottomMm + ROOM_MM - seen.maxY, topMm - GAP_MM - seen.minY)
+        if (dy <= 0.0) return
+        stopFling()
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { oy += dy; clamp(); invalidate(); onCameraChanged?.invoke(); return }
+        val from = oy
+        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 320; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { oy = from + dy * (it.animatedValue as Float); clamp(); invalidate(); onCameraChanged?.invoke() }
+            start()
+        }
+    }
+
     /** The page a reader is mostly looking at: the one under the middle of the screen. */
     val currentPage: Int get() = if (pxPerMm <= 0f) 0 else pageIndexAt(oy + (chromeTopPx + (height - chromeTopPx) / 2) / pxPerMm)
 
@@ -645,6 +673,8 @@ class NotebookView(
         const val AHEAD_PAGES = 60
         const val AHEAD_MM = 4000.0
         const val SIDE_MM = 6.0
+        /** Paper kept in view under a clipping that just lay down, to write on. */
+        const val ROOM_MM = 25.0
         private const val INF = 1e7
     }
 }

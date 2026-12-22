@@ -79,7 +79,8 @@ class PlacedObjectTest {
         // Two later edits push both steps out of a history two deep.
         val b = photo().let { it.copy(look = ObjectLook()) }
         does(Op.AddObject(b)); does(Op.SetObject(b, b.copy(xMm = 1.0))); sched.runAll()
-        assertEquals(listOf(hash), unused())
+        assertTrue(unused().isEmpty(), "the wastebasket can still bring it back")
+        writer.disposeThings(writer.trashedThings(bag)); assertEquals(listOf(hash), unused())
         // In a notebook in the wastebasket it is kept; throwing the notebook away frees it.
         does(Op.AddObject(photo())); sched.runAll()
         NotebookShelf.trash(writer, book.id, 10)

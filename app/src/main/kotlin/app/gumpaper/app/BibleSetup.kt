@@ -8,6 +8,8 @@ import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.text.BiblePackage
+import app.gumpaper.text.NotABiblePackageException
+import app.gumpaper.text.PackageException
 import app.gumpaper.text.layout.BibleBinding
 import java.util.zip.ZipInputStream
 
@@ -29,6 +31,17 @@ object BibleSetup {
             }
         }
         return files
+    }
+
+    /** TEXT-06: the first screen's sentence, always in view: what GumPaper is and what it needs. */
+    const val WELCOME = "GumPaper is a Bible you can write in, with notebooks and a bag of stationery beside it. " +
+        "To begin, it needs your Bible text file: a zip file with the text of the Bible, prepared for GumPaper."
+
+    /** TEXT-06: why a chosen file was not used, in plain words and without naming any file. */
+    fun refusal(e: Throwable): String = when (e) {
+        is NotABiblePackageException -> "The file you chose is not a Bible text file GumPaper can read. Nothing was changed."
+        is PackageException -> "The Bible text file you chose is damaged or incomplete, so it was not used. Try another copy of it."
+        else -> "The file you chose could not be read. Try choosing it again."
     }
 
     /** Imports and binds. Runs on the save thread; [progress] gets (books typeset, total). */
