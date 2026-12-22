@@ -72,7 +72,19 @@ class Document(
             val s = p.first
             if (s == null) out.remove(id) else if (s.book == book) out[id] = s
         }
+        // Read after the saved ones: a page in the wastebasket shows nowhere.
+        out.keys -= binnedPages()
         return out.values.filter { kind == null || it.kind == kind }.sortedWith(compareBy({ it.orderKey }, { it.id.toString() }))
+    }
+
+    /** Page id -> whether it is in the wastebasket (SAFE-18), where that is not saved yet. */
+    private val pageTrash = HashMap<Id, Pair<Boolean, Long>>()
+
+    /** The notebook pages in the wastebasket, saved and unsaved: what is on them shows nowhere (CLIP-09). */
+    private fun binnedPages(): Set<Id> {
+        val pending = synchronized(lock) { HashMap(pageTrash) }
+        val saved = reader.trashedPageIds()
+        return if (pending.isEmpty()) saved else saved.filterTo(HashSet()) { it !in pending } + pending.filterValues { it.first }.keys
     }
 
     /** Note id -> its unsaved state: added (set) or removed (null). */
@@ -135,7 +147,8 @@ class Document(
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsFrom(source).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.sourceBook == source }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK)
+        val binned = binnedPages()
+        return (saved + added).filter { it.trashedAt == null && it.parent !in binned }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK)
     }
 
     /** Live clippings lying in [book] by parent surface, saved and unsaved, oldest first (one read for a notebook). */
@@ -143,7 +156,8 @@ class Document(
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsInBook(book).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.book == book }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK).groupBy { it.parent }
+        val binned = binnedPages()
+        return (saved + added).filter { it.trashedAt == null && it.parent !in binned }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK).groupBy { it.parent }
     }
 
     /** A clipping as it is now, saved or unsaved (null once removed). */
@@ -159,7 +173,7 @@ class Document(
     fun objectsOn(parent: Id): List<app.gumpaper.core.model.PlacedObject> = withUnsaved(reader.objectsOn(parent)) { it.parent == parent }
 
     /** Live objects lying in [book] by parent surface, saved and unsaved, lowest first (one read for a notebook). */
-    fun objectsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.PlacedObject>> = withUnsaved(reader.objectsInBook(book)) { it.book == book }.groupBy { it.parent }
+    fun objectsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.PlacedObject>> = withUnsaved(reader.objectsInBook(book)) { it.book == book }.groupBy { it.parent } - binnedPages()
 
     private fun withUnsaved(saved: List<app.gumpaper.core.model.PlacedObject>, here: (app.gumpaper.core.model.PlacedObject) -> Boolean): List<app.gumpaper.core.model.PlacedObject> {
         val pending = synchronized(lock) { HashMap(objects) }
@@ -189,7 +203,8 @@ class Document(
             val h = p.first
             if (h == null) out.remove(id) else if (h.surface.book == book) out[id] = h
         }
-        return out.values.filter { it.trashedAt == null }
+        val binned = binnedPages()
+        return out.values.filter { it.trashedAt == null && it.page !in binned }
     }
 
     private val headingListeners = CopyOnWriteArrayList<() -> Unit>()
@@ -313,6 +328,8 @@ class Document(
                 is Op.SetObject -> objects[op.to.id] = op.to to v
                 is Op.AddSurface -> surfaces[op.surface.id] = op.surface to v
                 is Op.RemoveSurface -> surfaces[op.surface.id] = null to v
+                // Its row is set too: a page put back shows before that is saved.
+                is Op.TrashSurface -> { pageTrash[op.surface.id] = (op.to != null) to v; surfaces[op.surface.id] = op.surface to v }
                 is Op.SetSurfaceOrder -> {
                     val cur = surfaces[op.surface]?.first ?: reader.surfaceById(op.surface)
                     if (cur != null) surfaces[op.surface] = cur.copy(orderKey = op.to) to v
@@ -328,6 +345,7 @@ class Document(
         for ((page, r) in areas) listeners.forEach { it.changed(page, r) }
         for (op in edit.ops) when (op) {
             is Op.AddSurface, is Op.RemoveSurface, is Op.SetSurfaceOrder -> surfaceListeners.forEach { it() }
+            is Op.TrashSurface -> { surfaceListeners.forEach { it() }; headingListeners.forEach { it() } }
             else -> Unit
         }
         if (areas.isNotEmpty()) headingListeners.forEach { it() }
@@ -350,6 +368,7 @@ class Document(
         clips.values.removeIf { it.second <= stamp }
         objects.values.removeIf { it.second <= stamp }
         surfaces.values.removeIf { it.second <= stamp }
+        pageTrash.values.removeIf { it.second <= stamp }
         headings.values.removeIf { it.second <= stamp }
     }
 

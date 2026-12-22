@@ -148,13 +148,13 @@ class NotebookShelfTest {
         assertTrue(NotebookShelf.hasInk(doc, book.id, dup))
         assertFalse(doc.inkIn(dup, NotebookShelf.EVERYWHERE).single().portion.mark == doc.inkIn(p2, NotebookShelf.EVERYWHERE).single().portion.mark, "copies are new marks")
 
-        // Delete takes the ink and the page as one step; undo brings both back.
+        // Delete takes the page with its ink as one step (SAFE-18: to the wastebasket); undo brings both back.
         assertTrue(NotebookShelf.hasInk(doc, book.id, p2))
         NotebookShelf.delete(doc, book.id, stored(), p2)
         assertEquals(listOf(p1.id, dup, p3), stored().map { it.id })
-        assertFalse(NotebookShelf.hasInk(doc, book.id, p2))
         s.sched.runAll()
-        assertNull(s.reader.surfaceById(p2), "deleted on disk")
+        assertEquals(listOf(p2), NotebookShelf.binnedPages(s.reader, s.bag.id).map { it.page.id }, "in the wastebasket on disk")
+        assertTrue(s.reader.surfaces(book.id).none { it.id == p2 })
         doc.undo()
         assertEquals(listOf(p1.id, p2, dup, p3), stored().map { it.id })
         assertTrue(NotebookShelf.hasInk(doc, book.id, p2))
@@ -239,7 +239,7 @@ class NotebookShelfTest {
         NotebookShelf.delete(doc, book.id, stored(), copy.id)
         assertEquals(listOf(h.id), doc.headings(book.id).map { it.id })
         s.sched.runAll()
-        assertNull(s.reader.surfaceById(copied.id))
+        assertEquals(listOf(h.id), doc.headings(book.id).map { it.id }, "saved")
         doc.undo()
         assertEquals(2, doc.headings(book.id).size)
         // Disposing the notebook leaves no heading behind.

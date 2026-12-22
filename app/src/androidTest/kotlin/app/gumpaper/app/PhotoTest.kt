@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: IMPORT-01, IMPORT-02, IMPORT-03, OBJECT-05, OBJECT-09, OBJECT-16, SAFE-08, SAFE-16, AC-43, NAV-11, OBJECT-06, OBJECT-22, SCRAP-01, SCRAP-02, TOOL-02, BAG-16
+// Spec: IMPORT-01, IMPORT-02, IMPORT-03, OBJECT-05, OBJECT-09, OBJECT-16, SAFE-08, SAFE-16, SAFE-18, AC-43, AC-44, NAV-11, OBJECT-06, OBJECT-22, SCRAP-01, SCRAP-02, TOOL-02, BAG-16
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -245,7 +245,7 @@ class PhotoTest {
             // SAFE-08, SAFE-16: taken off, it also waits in the wastebasket as it looked, and goes back to its place with its ink.
             fun putBack(where: String, name: String): android.view.View {
                 val w = on(s) { a -> a.study!!.openWorkshop().openWastebasket() }
-                assertEquals(listOf("Photo $where"), on(s) { _ -> w.things.filter { it.thing.id == laid.id }.map { "${it.title} ${it.where}" } })
+                assertEquals(listOf("Photo $where"), on(s) { _ -> w.things.filter { it.id == laid.id }.map { "${it.title} ${it.where}" } })
                 waitFor("its picture") { on(s) { _ -> w.settled } }
                 shot(name)
                 return on(s) { _ -> find(find(w) { (it as? android.widget.TextView)?.text?.toString() == "Photo $where" }!!.parent as View) { (it as? android.widget.TextView)?.text?.toString() == "Put back" }!! }
@@ -263,6 +263,18 @@ class PhotoTest {
             putBack("from a deleted notebook page", "65f-photo-without-a-page").let { b -> on(s) { _ -> assertTrue("greyed out", !b.isEnabled) } }
             on(s) { a -> a.study!!.closeWorkshop(); a.study!!.undo(); a.study!!.undo() }
             waitFor("page and photo back") { objects().singleOrNull()?.parent == before.parent }
+            assertTrue("with its ink", ink() > 0)
+
+            // SAFE-18, AC-44: the page deleted with the photo on it waits whole, and goes back with everything.
+            on(s) { a -> a.study!!.notebook!!.let { n -> NotebookShelf.delete(n.doc, book.id, n.stored, before.parent) } }
+            waitFor("page gone") { objects().isEmpty() }
+            val w = on(s) { a -> a.study!!.openWorkshop().openWastebasket() }
+            assertEquals(listOf("Page 1 of a notebook"), on(s) { _ -> w.things.filter { it.at > 0 && it.id == before.parent }.map { "${it.title} ${it.where}" } })
+            assertTrue("the photo goes with it", on(s) { _ -> w.things.none { it.id == laid.id } })
+            waitFor("its picture") { on(s) { _ -> w.settled } }
+            shot("65g-page-in-wastebasket")
+            on(s) { a -> a.study!!.desk.putBack(w.things.first { it.id == before.parent }); a.study!!.closeWorkshop() }
+            waitFor("page back with the photo") { objects().singleOrNull()?.parent == before.parent }
             assertTrue("with its ink", ink() > 0)
 
             // OBJECT-19, OBJECT-20: a frame and a crop from the menu's card, one undo step for all of it.

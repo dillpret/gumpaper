@@ -161,23 +161,38 @@ object NotebookShelf {
         doc.inkIn(page, EVERYWHERE, withPreview = false).isNotEmpty() || doc.headings(book).any { it.page == page } || doc.clipsOn(page).isNotEmpty() || doc.objectsOn(page).isNotEmpty()
 
     /**
-     * NOTE-05 delete: the page's ink goes first, then the page, as one undoable step. Marks that
-     * also reach other pages keep their ink there. The last stored page can be deleted too; the
-     * waiting blank page then stands alone.
+     * NOTE-05 delete, one undoable step: a page with anything on it goes to the wastebasket whole
+     * (SAFE-18), a blank one is just gone. The last stored page can be deleted too; the waiting
+     * blank page then stands alone.
      */
-    fun delete(doc: Document, workspace: Id, stored: List<Surface>, page: Id): Edit? {
+    fun delete(doc: Document, workspace: Id, stored: List<Surface>, page: Id, now: Long = System.currentTimeMillis()): Edit? {
         val s = stored.firstOrNull { it.id == page } ?: return null
-        val heads = headingsOn(doc, s)
-        val ink = (listOf(page) + heads.map { it.id }).flatMap { doc.inkIn(it, EVERYWHERE, withPreview = false) }.map { it.portion }
-        val ops = ArrayList<Op>()
-        if (ink.isNotEmpty()) ops += Op.ReplacePortions(ink, emptyList())
-        heads.forEach { ops += Op.RemoveHeading(it) }
-        // Its clippings are taken off with it (their backlinks hide, CLIP-09); undo puts them back.
-        val now = System.currentTimeMillis()
-        doc.clipsOn(page).forEach { c -> ops += Op.SetClipping(c, c.copy(trashedAt = now)) }
-        doc.objectsOn(page).forEach { o -> ops += Op.SetObject(o, o.copy(trashedAt = now)) }
-        ops += Op.RemoveSurface(s)
-        return Edit(Id.new(), workspace, ops).also(doc::perform)
+        val op = if (hasInk(doc, workspace, page)) Op.TrashSurface(s, null, now) else Op.RemoveSurface(s)
+        return Edit(Id.new(), workspace, listOf(op)).also(doc::perform)
+    }
+
+    /** A page in the wastebasket: [number] is where it would stand in its notebook again, 0 when the notebook has only one canvas. */
+    class BinnedPage(val page: Surface, val book: Book, val at: Long, val number: Int)
+
+    /** The pages in [bag]'s wastebasket, newest first (SAFE-18). */
+    fun binnedPages(store: Store, bag: Id): List<BinnedPage> {
+        val binned = store.trashedPages(bag)
+        if (binned.isEmpty()) return emptyList()
+        val books = store.books(bag).associateBy { it.id }
+        val live = binned.map { it.first.book }.distinct().associateWith { b -> store.surfaces(b).filter { it.kind == SurfaceKind.PAGE } }
+        return binned.map { (p, at) -> BinnedPage(p, books.getValue(p.book), at, live.getValue(p.book).count { it.orderKey <= p.orderKey } + 1) }
+    }
+
+    /**
+     * Puts [p] back where it was among [live], its notebook's pages now, with everything on it: one
+     * undoable step. When a page made since took its very place, it comes right after that one.
+     */
+    fun putBack(p: BinnedPage, live: List<Surface>): Edit {
+        val back = Op.TrashSurface(p.page, p.at, null)
+        val same = live.indexOfFirst { it.orderKey == p.page.orderKey }
+        if (same < 0) return Edit(Id.new(), p.page.book, listOf(back))
+        val key = OrderKeys.between(p.page.orderKey, live.drop(same + 1).firstOrNull { it.orderKey > p.page.orderKey }?.orderKey)
+        return Edit(Id.new(), p.page.book, listOf(back, Op.SetSurfaceOrder(p.page.id, p.page.orderKey, key)))
     }
 
     // ---- The wastebasket (SAFE-09 to SAFE-12) ----

@@ -28,6 +28,7 @@ object Schema {
         Migration(15, "Placed objects remember their Keepsake") { db -> V15.forEach { db.exec(it) } },
         Migration(16, "Scripture clippings show their reference") { db -> V16.forEach { db.exec(it) } },
         Migration(17, "Clippings are shaped, then finished") { db -> V17.forEach { db.exec(it) } },
+        Migration(18, "Notebook pages in the wastebasket") { db -> V18.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -245,5 +246,11 @@ object Schema {
     private val V17 = listOf(
         // CLIP-14, PASTE-03: set while a clipping is still being shaped. Those already on a page are finished.
         """ALTER TABLE scripture_clip ADD COLUMN unfinished INTEGER NOT NULL DEFAULT 0""",
+    )
+
+    private val V18 = listOf(
+        // SAFE-18: when a notebook page was deleted. Everything on it stays as it is.
+        """ALTER TABLE surface ADD COLUMN trashed_at INTEGER""",
+        """CREATE INDEX surface_trashed ON surface(trashed_at) WHERE trashed_at IS NOT NULL""",
     )
 }
