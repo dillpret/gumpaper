@@ -111,6 +111,10 @@ data class ObjectLook(
         require(seeThrough in 0f..1f && cloud in 0f..1f && cutOff in 0f..1f && texture in 0f..1f)
     }
 
+    /** The same cut and frame on the paper [p] is made of (PASTE-02). */
+    fun onPaper(p: ObjectLook) = copy(paperArgb = p.paperArgb, texture = p.texture, ruling = p.ruling, rulingMm = p.rulingMm,
+        pattern = p.pattern, patternArgb = p.patternArgb, patternMm = p.patternMm, seed = p.seed)
+
     val opaque: Boolean get() = seeThrough <= 0.004f
 
     /** The picture it shows as itself, rather than one its paper is only patterned with. */

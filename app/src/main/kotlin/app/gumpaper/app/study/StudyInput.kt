@@ -74,6 +74,13 @@ class StudyInput(
 
     /** Holding, carrying, twisting and resizing clippings on the page: the same gestures as in the margin and notebooks. */
     val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
+    /**
+     * The pen lands on study paper. [onLoose] when it landed on an unfinished clipping, which takes no
+     * ink; anywhere else that clipping is finished first, and the stroke goes on (CLIP-14).
+     */
+    var onPenLands: ((onLoose: Boolean) -> Unit)? = null
+    /** A finger tapped or held the page beside any unfinished clipping, whatever else the tap does. */
+    var onTapElsewhere: (() -> Unit)? = null
     /** A finger tap that did nothing else on the page (closes a clipping's menu). */
     var onTap: (() -> Unit)? = null
 
@@ -85,6 +92,7 @@ class StudyInput(
             if (clipGestures.carrying) { mode = Mode.CARRY; velocity?.recycle(); velocity = null } else held = true
             return@Runnable
         }
+        if (canHold?.invoke(tapX, tapY) == true) onTapElsewhere?.invoke()
         if (onHold?.invoke(tapX, tapY) == true) {
             held = true
             view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
@@ -186,6 +194,7 @@ class StudyInput(
                 val here = if (g === clipGestures) view.layer else m!!.layer
                 if (g.penDown(here.pending, e.x, e.y)) mode = Mode.ARRANGE
                 else {
+                    onTapElsewhere?.invoke()
                     // Bare paper: lays down or brings over what is being placed, or lets go of what is selected.
                     if (placing?.invoke(e.x, e.y, here !== view.layer) != true) onTap?.invoke()
                     mode = Mode.IGNORE
@@ -212,6 +221,9 @@ class StudyInput(
                     (e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
                 val m = margin
                 val inMarginPen = m != null && e.x >= marginLeft && e.x < marginRight
+                val loose = (if (inMarginPen) m!!.clipGestures.looseAt(e.x - marginLeft, e.y) else clipGestures.looseAt(e.x - view.left, e.y)) != null
+                onPenLands?.invoke(loose)
+                if (loose) { mode = Mode.IGNORE; return true }
                 val t: WriteTarget? = if (inMarginPen) {
                     // Ruled lines and the clipping take no ink; only a section's writing area does.
                     m!!.writableAt(e.x - marginLeft, e.y)?.let { SectionTarget(m, it) }
@@ -326,7 +338,7 @@ class StudyInput(
         // The selected clipping's grip resizes it (CLIP-04).
         if (action == MotionEvent.ACTION_DOWN && placing == null && clipGestures.gripDown(e.x, e.y)) { view.stopFling(); mode = Mode.CARRY; return true }
         // Something new still being placed moves at once, with no long press (NAV-11).
-        if (action == MotionEvent.ACTION_DOWN && clipGestures.grabPending(view.layer.pending, e.x, e.y)) { view.stopFling(); mode = Mode.CARRY; return true }
+        if (action == MotionEvent.ACTION_DOWN && (clipGestures.grabPending(view.layer.pending, e.x, e.y) || (placing == null && clipGestures.grabLoose(e.x, e.y)))) { view.stopFling(); mode = Mode.CARRY; return true }
         when (action) {
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()
@@ -359,6 +371,10 @@ class StudyInput(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 view.removeCallbacks(hold); view.removeCallbacks(rippleStart); view.stopRipple()
                 if (held) { held = false; mode = Mode.NONE; velocity?.recycle(); velocity = null; return true }
+                if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved && placing == null) {
+                    if (clipGestures.tapLoose(e.x, e.y)) { mode = Mode.NONE; velocity?.recycle(); velocity = null; return true }
+                    onTapElsewhere?.invoke()
+                }
                 if (mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved && (placing ?: fingerLetters)?.invoke(e.x, e.y, false) == true) {
                     mode = Mode.NONE; velocity?.recycle(); velocity = null; return true
                 }

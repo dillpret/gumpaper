@@ -23,10 +23,14 @@ import java.util.concurrent.Executors
  * scaled about its top-left (OBJECT-09), with tape across its top corners when taped (CLIP-05).
  */
 class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper.ink.Strokes.MeshCache) {
-    private class Cached(val bmp: Bitmap, val zoom: Float, val widthMm: Double, val look: app.gumpaper.core.model.ObjectLook, val epoch: Long, var stale: Boolean = false)
+    private class Cached(val bmp: Bitmap, val zoom: Float, val layout: FrozenLayout, val look: app.gumpaper.core.model.ObjectLook, val epoch: Long, var stale: Boolean = false)
     private val bitmaps = HashMap<Id, Cached>()
-    private val layouts = ConcurrentHashMap<Pair<Id, Double>, FrozenLayout>()
-    private val asked = ConcurrentHashMap.newKeySet<Pair<Id, Double>>()
+    /** What a clipping says and how wide it is set. */
+    private data class Setting(val clip: Id, val words: Any, val widthMm: Double)
+    private val layouts = ConcurrentHashMap<Setting, FrozenLayout>()
+    private val asked = ConcurrentHashMap.newKeySet<Setting>()
+    /** The width each clipping was last drawn at: while a grip is dragged, the ones in between are skipped. */
+    private val wanted = ConcurrentHashMap<Id, Setting>()
     /** Each clipping's most recently typeset layout, shown while a new width is typeset (resizing). */
     private val latest = ConcurrentHashMap<Id, FrozenLayout>()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -47,17 +51,26 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
 
     /** The clipping's layout at its width if typeset, else null (and typesetting starts). */
     fun layout(c: ScriptureClip): FrozenLayout? {
-        val key = c.id to c.widthMm
+        val key = Setting(c.id, c.words, c.widthMm)
+        wanted[c.id] = key
         layouts[key]?.let { return it }
         if (asked.add(key)) worker.execute {
-            art.layout(c)?.let { layouts[key] = it; latest[c.id] = it }
+            if (wanted[c.id] != key) { asked -= key; return@execute }
+            art.layout(c)?.let {
+                // Widths passed on the way are not needed again.
+                if (c.unfinished) for (k in layouts.keys) if (k.clip == c.id) { layouts -= k; asked -= k }
+                layouts[key] = it; latest[c.id] = it
+            }
             view.postInvalidateOnAnimation()
         }
         return null
     }
 
+    /** [c]'s text at its width if it is already typeset. */
+    fun ready(c: ScriptureClip): FrozenLayout? = layouts[Setting(c.id, c.words, c.widthMm)]
+
     /** Hands over a layout already typeset (the pending or resized clipping's), so it never flashes. */
-    fun seed(c: ScriptureClip, l: FrozenLayout) { val key = c.id to c.widthMm; layouts[key] = l; asked += key; latest[c.id] = l }
+    fun seed(c: ScriptureClip, l: FrozenLayout) { val key = Setting(c.id, c.words, c.widthMm); layouts[key] = l; asked += key; latest[c.id] = l }
 
     /** [clip]'s ink changed: redraw its bitmap soon (the stale one shows until then). */
     fun inkChanged(clip: Id) { bitmaps[clip]?.stale = true }
@@ -74,14 +87,14 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val l = layout(c) ?: latest[c.id]?.also { behind = true } ?: run { behind = true; return }
         val zoom = k * c.scale
         val have = bitmaps[c.id]
-        val usable = have != null && have.widthMm == l.widthMm && have.look == c.look
+        val usable = have != null && have.layout === l && have.look == c.look
         // A long paste is as sharp as one bitmap gets; the part on screen is drawn sharper over it.
         val sharp = minOf(zoom, art.sharpest(l, c.look))
         val bmp = if (usable && ((have!!.zoom == sharp && !have.stale) || renders <= 0)) { if (have.zoom != sharp || have.stale) behind = true; have.bmp } else {
             renders--
             val epoch = epochNow()
             val ink = inkOf?.invoke(c.id, c.visible).orEmpty()
-            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer, c.look, art.referenceLine(c)).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l.widthMm, c.look, epoch) }
+            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer, c.look, art.referenceLine(c)).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l, c.look, epoch) }
         }
         canvas.save()
         canvas.translate(x, y)
@@ -101,7 +114,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
     }
 
     /** The sharp part of a clipping too long for one bitmap: [top] to [bottom] mm from its padded top. */
-    private class Band(val bmp: Bitmap, val zoom: Float, val top: Double, val bottom: Double, val epoch: Long, val look: app.gumpaper.core.model.ObjectLook)
+    private class Band(val bmp: Bitmap, val layout: FrozenLayout, val zoom: Float, val top: Double, val bottom: Double, val epoch: Long, val look: app.gumpaper.core.model.ObjectLook)
     private val bands = HashMap<Id, Band>()
     /** The clippings whose band is being drawn on the worker. */
     private val banding = HashSet<Id>()
@@ -117,7 +130,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val whole = l.heightMm + 2 * art.padOf(c.look)
         val top = ((seen.top + pad) / zoom).toDouble().coerceIn(0.0, whole); val bottom = ((seen.bottom + pad) / zoom).toDouble().coerceIn(0.0, whole)
         if (bottom <= top || (bottom - top) * zoom > 4096) return
-        val have = bands[c.id]?.takeIf { it.look == c.look }
+        val have = bands[c.id]?.takeIf { it.layout === l && it.look == c.look }
         val epoch = bitmaps[c.id]?.epoch ?: -1L
         // After a zoom or some writing the old band shows until the new one is ready, so the print
         // never flickers softer; fresh ink stays drawn over it meanwhile ([epochOf]).
@@ -135,7 +148,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
             val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer, c.look, reference) }.getOrNull()
             view.post {
                 banding -= c.id
-                if (b != null) { if (released) b.recycle() else { bands.put(c.id, Band(b, zoom, from, to, epoch, c.look))?.bmp?.recycle(); view.invalidate() } }
+                if (b != null) { if (released) b.recycle() else { bands.put(c.id, Band(b, l, zoom, from, to, epoch, c.look))?.bmp?.recycle(); view.invalidate() } }
             }
         }
     }
@@ -155,7 +168,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val it = bitmaps.entries.iterator()
         while (it.hasNext()) { val e = it.next(); if (e.key !in ids) { e.value.bmp.recycle(); it.remove() } }
         bands.keys.filter { it !in ids }.forEach { bands.remove(it)?.bmp?.recycle() }
-        latest.keys.retainAll(ids)
+        latest.keys.retainAll(ids); wanted.keys.retainAll(ids)
     }
 
     fun release() { bitmaps.values.forEach { it.bmp.recycle() }; bitmaps.clear(); bands.values.forEach { it.bmp.recycle() }; bands.clear(); released = true }

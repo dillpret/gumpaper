@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, OBJECT-09, XREF-03, AC-08, AC-09
+// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, CLIP-14, OBJECT-09, XREF-03, AC-08, AC-09
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -27,7 +27,7 @@ import java.io.FileOutputStream
 /**
  * Scripture clippings in a notebook end to end (WU-23): the picker over the page, laying a
  * passage down, the backlink in the Bible that leads back to it (and Back), holding to lift and
- * move it, taping it from its menu, and writing on it.
+ * move it, narrowing it, finishing it with Done, writing on it and taping it from its menu.
  */
 @RunWith(AndroidJUnit4::class)
 class ClippingTest {
@@ -166,7 +166,7 @@ class ClippingTest {
             on(s) { a -> a.study!!.holdPassage("PSA", 2, 1, 2, 2) }
             waitFor("held clipping") { on(s) { a -> a.study!!.pendingReference != null } }
             // XREF-03: its verses change in the same picker, opened on its range.
-            clickDesc(s, { it.study }, "Change verses")
+            clickDesc(s, { it.study!!.pendingView }, "Change verses")
             waitFor("range picker") { on(s) { a -> a.study!!.pickerView != null } }
             shot("31b-clip-change-verses")
             clickText(s, "1"); clickText(s, "3")
@@ -216,12 +216,21 @@ class ClippingTest {
             waitFor("rewrapped clipping drawn") { on(s) { a -> a.study!!.notebook!!.view.clipPainter!!.behind.not() } }
             shot("35b-clip-narrowed")
 
-            // CLIP-05, CLIP-07, OBJECT-01: the pen writes on a clipping like any slip of paper,
-            // without taping it first (owner 2026-12-21); the ink is its own.
-            val c2 = centre()
-            stroke(s, (0..30).map { i -> floatArrayOf(c2[0] - 120f + i * 8f, c2[1] + 10f * kotlin.math.sin(i / 3f)) })
+            // CLIP-14, AC-09: until it is finished the pen leaves nothing on it; after Done it
+            // takes ink like any slip of paper, taped or not, and the ink is its own.
             val id = clip.id
-            waitFor("ink on the clipping") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(id, MmRect(-1e5, -1e5, 1e5, 1e5)).isNotEmpty() } }
+            fun ink() = on(s) { a -> a.study!!.notebook!!.doc.inkIn(id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
+            fun writeOnIt() { val c = centre(); stroke(s, (0..30).map { i -> floatArrayOf(c[0] - 120f + i * 8f, c[1] + 10f * kotlin.math.sin(i / 3f)) }) }
+            on(s) { a -> a.study!!.clipMenuView?.let { a.study!!.back() } ?: Unit }
+            writeOnIt(); Thread.sleep(400)
+            assertEquals("no ink on an unfinished clipping", 0, ink())
+            assertTrue(current().unfinished)
+            shot("35c-clip-done-asks")
+            clickDesc(s, { it.study!!.looseBar }, "Done")
+            waitFor("finished") { !current().unfinished }
+            val finished = current()
+            writeOnIt()
+            waitFor("ink on the clipping") { ink() > 0 }
             shot("36-clip-written")
 
             // Tape pins it in place.
@@ -230,6 +239,7 @@ class ClippingTest {
             waitFor("clip menu again") { on(s) { a -> a.study!!.clipMenuView != null } }
             clickDesc(s, { it.study!!.clipMenuView }, "Tape it down")
             waitFor("taped") { current().taped }
+            assertEquals("its words never wrap again", finished.surface.size, current().surface.size)
             shot("37-clip-taped")
 
             // CLIP-08: its backlink in the Bible leads to it, and Back returns to the Bible.

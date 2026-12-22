@@ -509,6 +509,7 @@ class StudyView(
         override var selected: Id?
             get() = layer.selected
             set(v) { layer.selected = v }
+        override val loose get() = layer.loose
     }
 
     private val ripple = PressRipple(this)

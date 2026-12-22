@@ -51,6 +51,9 @@ class LyingLayer(
     @Volatile var lying: Map<Id, List<Placed>> = emptyMap()
         private set
     @Volatile private var byId: Map<Id, Placed> = emptyMap()
+    /** What lies here and is not finished yet (CLIP-14, PASTE-03). */
+    var loose: List<app.gumpaper.core.model.ScriptureClip> = emptyList()
+        private set
 
     /** What holds what on each page (OBJECT-10), worked out once for each change. Read by tile threads. */
     @Volatile private var fastenings: Map<Id, Fastening> = emptyMap()
@@ -91,6 +94,7 @@ class LyingLayer(
         val flat = fastenings.values.flatMapTo(HashSet()) { it.held }; val wasFlat = held.values.flatMapTo(HashSet()) { it.held }
         lying = all
         byId = all.values.flatten().associateBy { it.id }
+        loose = byId.values.filterIsInstance<app.gumpaper.core.model.ScriptureClip>().filter { it.unfinished }
         for ((id, p) in byId) { val o = before[id]; if (o != p || (id in flat) != (id in wasFlat)) { redraw(p); if (o != null) redraw(o) } }
         for ((id, o) in before) if (id !in byId) redraw(o)
         clipPainter?.keepOnly(byId.keys)
@@ -248,9 +252,9 @@ class LyingLayer(
 
     /** The selected thing's grip, and what is held or still being placed, raised above everything at its moving place. */
     fun drawHeld(canvas: Canvas, k: Float) {
-        selected?.let(byId::get)?.takeIf { held == null }?.let { p ->
+        if (held == null) for (p in (listOfNotNull(selected?.let(byId::get)) + loose).distinctBy { it.id }) {
             // Lettering rewraps from either side (LETTER-03).
-            for (g in ClipGestures.gripsOn(p)) { val (x, y) = where(p.parent, g.x, g.y) ?: continue; ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint) }
+            for ((x, y) in ClipGestures.gripsIn(p, view.height) { x, y -> where(p.parent, x, y) }) ClipGestures.drawGrip(canvas, x, y, view.context, gripPaint)
         }
         held?.let { h ->
             val from = heldFrom

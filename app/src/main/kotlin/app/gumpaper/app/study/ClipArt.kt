@@ -28,6 +28,7 @@ import app.gumpaper.text.layout.ClipText
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 /**
  * How a placed clipping looks (CLIP-03, XREF-05, XREF-06): its verses typeset in the
@@ -36,14 +37,14 @@ import java.util.concurrent.ConcurrentHashMap
  * no fade: every word of a scripture clipping is the point of it. Pasted text (PASTE-03) is
  * printed the same way, from its own stored layout and look instead of a Bible's.
  *
- * Layouts are typeset once per clipping and width; bitmaps are drawn by the views that show them
+ * Layouts are typeset once per clipping, wording and width; bitmaps are drawn by the views that show them
  * (StudyView on the Bible, MarginView in sections), cached per zoom like margin clippings.
  */
 class ClipArt(private val graph: AppGraph) {
     class Look(val binding: BibleBinding, val source: Id?)
 
     private val looks = ConcurrentHashMap<Id, Look>()
-    private val layouts = ConcurrentHashMap<Pair<Id, Double>, FrozenLayout>()
+    private val layouts = ConcurrentHashMap<Any, FrozenLayout>()
     private val measurer by lazy { PaintMeasurer(graph.fonts) }
 
     fun look(book: Id): Look = looks.getOrPut(book) {
@@ -55,15 +56,18 @@ class ClipArt(private val graph: AppGraph) {
 
     private fun bookSource(book: Id): Id? = graph.reader.bags().asSequence().flatMap { graph.reader.books(it.id) }.firstOrNull { it.id == book }?.textSource
 
-    /** A pasted clipping's stored words: [layout] is drawn as it was frozen, never set again (ENG-16). */
-    private class Pasted(val layout: FrozenLayout, val style: PasteStyle) { val look = style.look() }
+    /** A pasted clipping's stored words: once finished, [layout] is drawn as it was frozen, never set again (ENG-16). */
+    private class Pasted(val layout: FrozenLayout, val style: PasteStyle, val text: Lazy<TypedText>) { val look = style.look() }
     private val pasted = ConcurrentHashMap<Id, Pasted>()
 
     private fun pasted(text: Id): Pasted? = pasted[text] ?: graph.reader.pastedText(text)
-        ?.let { Pasted(FrozenLayout.decode(it.layout), PasteStyle.decode(it.look)) }?.also { pasted[text] = it }
+        ?.let { Pasted(FrozenLayout.decode(it.layout), PasteStyle.decode(it.look), lazy { TypedText.decode(it.content) }) }?.also { pasted[text] = it }
 
     /** Hands over pasted text just placed, so it draws before it is saved. */
-    fun keep(text: Id, layout: FrozenLayout, style: PasteStyle) { pasted[text] = Pasted(layout, style) }
+    fun keep(text: Id, words: TypedText, layout: FrozenLayout, style: PasteStyle) { pasted[text] = Pasted(layout, style, lazyOf(words)) }
+
+    /** What pasted clipping [c] says and how it is set, to change it before it is finished (PASTE-02). */
+    fun words(c: ScriptureClip): Pair<TypedText, PasteStyle>? = c.pasted?.let(::pasted)?.let { it.text.value to it.style }
 
     /** The source line under a pasted clipping (PASTE-01), empty when it has none. */
     fun sourceLine(c: ScriptureClip): String = c.pasted?.let(::pasted)?.style?.source.orEmpty()
@@ -74,10 +78,16 @@ class ClipArt(private val graph: AppGraph) {
     /** The paper and colours [c] is printed with: its own when pasted, else its Bible's. */
     fun binding(c: ScriptureClip): BibleBinding = c.pasted?.let { pasted(it)?.look ?: PasteStyle().look() } ?: look(c.sourceBook).binding
 
-    /** The clipping's frozen text at [widthMm] (null when its Bible's text is gone). Pasted text has one width for good (PASTE-02). */
+    /**
+     * The clipping's text at [widthMm] (null when its Bible's text is gone). Pasted text keeps its
+     * stored layout; only while it is unfinished, at a width it was not stored at, is it set again.
+     */
     fun layout(c: ScriptureClip, widthMm: Double = c.widthMm): FrozenLayout? {
-        c.pasted?.let { return pasted(it)?.layout }
-        val key = c.id to widthMm
+        c.pasted?.let { id ->
+            val p = pasted(id) ?: return null
+            return if (!c.unfinished || abs(p.layout.widthMm - widthMm) < 0.01) p.layout else typesetPaste(p.text.value, p.style.copy(widthMm = widthMm))
+        }
+        val key = Triple(c.id, c.words, widthMm)
         layouts[key]?.let { return it }
         // One at a time: neighbouring tiles all want the same clipping, and the measurer is shared.
         return synchronized(layouts) { layouts[key] ?: typeset(c.sourceBook, c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, widthMm)?.also { layouts[key] = it } }
@@ -136,13 +146,6 @@ class ClipArt(private val graph: AppGraph) {
             val c = Canvas(b); c.translate(0f, -(topMm * k).toFloat())
             drawScrap(c, layout, look, k, behindArgb, ink, renderer, cut, reference = reference)
         }
-    }
-
-    /** The top of a clipping, at most [maxMm] of it, to show in the hand (a pasted one may be metres long). */
-    fun renderTop(layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, maxMm: Double, cut: ObjectLook = PLAIN): Bitmap {
-        val pad = 2 * padOf(cut)
-        val w = ((layout.widthMm + pad) * k).toInt().coerceIn(1, 4096); val h = (minOf(layout.heightMm + pad, maxMm) * k).toInt().coerceIn(1, 4096)
-        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { drawScrap(Canvas(it), layout, look, k, behindArgb, cut = cut) }
     }
 
     /**

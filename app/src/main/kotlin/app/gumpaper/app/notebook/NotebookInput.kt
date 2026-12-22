@@ -62,6 +62,10 @@ class NotebookInput(
 
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and margin. */
     val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
+    /** The pen lands, on an unfinished clipping (which takes no ink) or elsewhere (which finishes it first, CLIP-14, PASTE-03). */
+    var onPenLands: ((onLoose: Boolean) -> Unit)? = null
+    /** A finger tapped or held the page beside any unfinished clipping, whatever else the tap does. */
+    var onTapElsewhere: (() -> Unit)? = null
     /** A finger tap that did nothing else (closes a clipping's menu). */
     var onTap: ((Float, Float) -> Unit)? = null
     /** A pending clipping waits to be laid down: a finger tap places it (true when placed). */
@@ -120,12 +124,16 @@ class NotebookInput(
         view.stopFling(); cancelHold(); penDown = true
         if (clipGestures.penDown(view.pending, e.x, e.y)) { mode = Mode.ARRANGE; return true }
         if (view.pending != null) { onPlace?.invoke(); mode = Mode.IGNORE; return true }
+        onTapElsewhere?.invoke()
         onTap?.invoke(e.x, e.y)
         // A heading is taken the same way (NOTE-07).
         holdCandidate = view.pageAt(e.x, e.y)?.let { (i, x, y) -> view.headingAt(i, x, y)?.let { i to it } }
         if (holdCandidate != null) { downX = e.x; downY = e.y; mode = Mode.PAN; longPress.run() } else mode = Mode.IGNORE
         return true
     }
+
+    /** The pen landed: tells the screen, and whether it landed on an unfinished clipping. */
+    private fun landsOnLoose(e: MotionEvent): Boolean { val on = clipGestures.looseAt(e.x, e.y) != null; onPenLands?.invoke(on); return on }
 
     private fun stylus(v: View, e: MotionEvent): Boolean {
         lastStylusAt = SystemClock.uptimeMillis()
@@ -137,6 +145,7 @@ class NotebookInput(
                 cancelHold()
                 // The pen lands while something is still being placed: it is laid down first.
                 if (view.pending != null) { onPlace?.invoke(); mode = Mode.IGNORE; return true }
+                if (landsOnLoose(e)) { mode = Mode.IGNORE; return true }
                 val at = view.pageAt(e.x, e.y)
                 val t = at?.let { PageTarget(it.first) }
                 if (t != null && !rubbing && tape.roll != null) { onTap?.invoke(e.x, e.y); tape.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
@@ -163,6 +172,7 @@ class NotebookInput(
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 view.stopFling()
+                if (landsOnLoose(e)) { mode = Mode.IGNORE; penDown = true; return true }
                 val at = view.pageAt(e.x, e.y) ?: run { mode = Mode.IGNORE; penDown = true; return true }
                 mode = Mode.STENCIL; penDown = true
                 stencilPage = at.first; stencilX = at.second; stencilY = at.third
@@ -208,6 +218,7 @@ class NotebookInput(
     private val longPress = Runnable {
         val (i, h) = holdCandidate ?: return@Runnable
         if (mode != Mode.PAN) return@Runnable
+        onTapElsewhere?.invoke()
         mode = Mode.HOLD; holdMoved = false
         view.stopFling()
         val m = view.screenToPage(i); val p = floatArrayOf(downX, downY); m.mapPoints(p)
@@ -334,7 +345,7 @@ class NotebookInput(
                 tapX = e.x; tapY = e.y; tapMoved = false
                 // The selected clipping's grip resizes it (CLIP-04).
                 if (clipGestures.gripDown(e.x, e.y)) { mode = Mode.RESIZE; return true }
-                if (clipGestures.grabPending(view.pending, e.x, e.y)) { view.removeCallbacks(longPress); mode = Mode.LIFT; return true }
+                if (clipGestures.grabPending(view.pending, e.x, e.y) || (placing == null && clipGestures.grabLoose(e.x, e.y))) { view.removeCallbacks(longPress); mode = Mode.LIFT; return true }
                 velocity?.recycle(); velocity = VelocityTracker.obtain()
                 mode = Mode.PAN
                 baseline(e, -1)
@@ -360,7 +371,10 @@ class NotebookInput(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 cancelHold()
                 val tapped = mode == Mode.PAN && action == MotionEvent.ACTION_UP && !tapMoved
-                if (tapped && placing?.invoke(e.x, e.y) == true) { /* laid down */ }
+                val onLoose = tapped && placing == null && clipGestures.tapLoose(e.x, e.y)
+                if (tapped && !onLoose && placing == null) onTapElsewhere?.invoke()
+                if (onLoose) { /* its menu opened */ }
+                else if (tapped && placing?.invoke(e.x, e.y) == true) { /* laid down */ }
                 else if (tapped && view.pending != null) onPlace?.invoke()
                 else if (tapped && fingerLetters?.invoke(e.x, e.y) == true) { /* typing began */ }
                 else if (tapped) onTap?.invoke(e.x, e.y)
