@@ -75,8 +75,8 @@ sealed interface Op {
 
     /**
      * A placed clipping changes as a whole (WU-23): moved, turned or scaled (OBJECT-09), resized
-     * and so rewrapped (CLIP-04), taped or untaped (CLIP-05), moved to another page (CLIP-10), or
-     * taken off ([ScriptureClip.trashedAt] set: its ink is kept for undo). Same id, any field.
+     * and so rewrapped (CLIP-04), given other words or verses, finished (CLIP-14, PASTE-03), taped
+     * or untaped (CLIP-05), moved to another page (CLIP-10), or taken off ([ScriptureClip.trashedAt] set: its ink is kept for undo). Same id, any field.
      */
     class SetClipping(val from: ScriptureClip, val to: ScriptureClip) : Op {
         init { require(from.id == to.id) { "SetClipping changes one clipping" } }
