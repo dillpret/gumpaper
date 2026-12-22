@@ -43,6 +43,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         // Hold menus (2026-12-21): duplicate = two sheets, one lying over the other; send to back
         // = a sheet sliding under another.
         COPY, TO_BACK,
+        // Paste text as a clipping (PASTE-01): a clipboard with printed lines.
+        PASTE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -200,6 +202,14 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     canvas.drawPath(path, stroke)
                 }
                 canvas.restore()
+            }
+            Icon.PASTE -> {
+                stroke.strokeWidth = 1.7f
+                r.set(4.5f, 4.5f, 19.5f, 21f); canvas.drawRoundRect(r, 2.4f, 2.4f, stroke)
+                solid.color = if (fill != 0) fill else Ui.CARD
+                r.set(8.5f, 2.5f, 15.5f, 6.8f); canvas.drawRoundRect(r, 1.8f, 1.8f, solid); canvas.drawRoundRect(r, 1.8f, 1.8f, stroke)
+                stroke.strokeWidth = 1.5f
+                canvas.drawLine(8f, 11f, 16f, 11f, stroke); canvas.drawLine(8f, 14.2f, 16f, 14.2f, stroke); canvas.drawLine(8f, 17.4f, 13f, 17.4f, stroke)
             }
             Icon.COPY -> {
                 stroke.strokeWidth = 1.8f

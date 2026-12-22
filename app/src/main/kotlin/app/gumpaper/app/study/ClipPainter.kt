@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
- * Draws placed scripture clippings for one view (the Bible page, the margin, a notebook), the
+ * Draws placed clippings (scripture and pasted text) for one view (the Bible page, the margin, a notebook), the
  * same way in all. Text is typeset on a worker the first time a clipping shows at a width; the
  * scrap bitmap (with the clipping's own ink, CLIP-07) is drawn at the view's zoom and kept, a few
  * re-rendered per frame after a zoom or an ink change, the stale one shown meanwhile, so a zoom
@@ -63,7 +63,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
     fun inkChanged(clip: Id) { bitmaps[clip]?.stale = true }
 
     /** The tile epoch [c]'s bitmap was drawn at, or -1 when it has none. */
-    fun epochOf(c: Id): Long = bitmaps[c]?.epoch ?: -1L
+    fun epochOf(c: Id): Long = (bitmaps[c]?.epoch ?: -1L).let { e -> bands[c]?.let { minOf(e, it.epoch) } ?: e }
 
     /**
      * Draws [c] with its top-left at view ([x], [y]) at [k] px/mm, turned and scaled as placed,
@@ -75,11 +75,13 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val zoom = k * c.scale
         val have = bitmaps[c.id]
         val usable = have != null && have.widthMm == l.widthMm
-        val bmp = if (usable && ((have!!.zoom == zoom && !have.stale) || renders <= 0)) { if (have.zoom != zoom || have.stale) behind = true; have.bmp } else {
+        // A long paste is as sharp as one bitmap gets; the part on screen is drawn sharper over it.
+        val sharp = minOf(zoom, art.sharpest(l))
+        val bmp = if (usable && ((have!!.zoom == sharp && !have.stale) || renders <= 0)) { if (have.zoom != sharp || have.stale) behind = true; have.bmp } else {
             renders--
             val epoch = epochNow()
             val ink = inkOf?.invoke(c.id, MmRect(0.0, 0.0, l.widthMm, l.heightMm)).orEmpty()
-            art.render(l, c.sourceBook, zoom, behindArgb, ink, renderer).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, zoom, l.widthMm, epoch) }
+            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l.widthMm, epoch) }
         }
         canvas.save()
         canvas.translate(x, y)
@@ -92,9 +94,52 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val pad = (ClipFade.PAD_MM * zoom).toFloat()
         dst.set(-pad, -pad, (l.widthMm * zoom).toFloat() + pad, (l.heightMm * zoom).toFloat() + pad)
         canvas.drawBitmap(bmp, null, dst, paint)
+        if (sharp < zoom && (l.widthMm + 2 * ClipFade.PAD_MM) * zoom <= 4096) drawBand(canvas, c, l, zoom, pad, behindArgb)
         if (c.taped) drawTape(canvas, (l.widthMm * zoom).toFloat(), zoom)
         canvas.restore()
     }
+
+    /** The sharp part of a clipping too long for one bitmap: [top] to [bottom] mm from its padded top. */
+    private class Band(val bmp: Bitmap, val zoom: Float, val top: Double, val bottom: Double, val epoch: Long)
+    private val bands = HashMap<Id, Band>()
+    /** The clippings whose band is being drawn on the worker. */
+    private val banding = HashSet<Id>()
+    private val seen = android.graphics.Rect()
+
+    /**
+     * Draws the sharp band of [c] around what the canvas shows, over its softer whole bitmap. A
+     * new band is drawn on a worker when the view nears the end of this one, so scrolling along
+     * metres of text never waits (PASTE-04).
+     */
+    private fun drawBand(canvas: Canvas, c: ScriptureClip, l: FrozenLayout, zoom: Float, pad: Float, behindArgb: Int) {
+        if (!canvas.getClipBounds(seen)) return
+        val whole = l.heightMm + 2 * ClipFade.PAD_MM
+        val top = ((seen.top + pad) / zoom).toDouble().coerceIn(0.0, whole); val bottom = ((seen.bottom + pad) / zoom).toDouble().coerceIn(0.0, whole)
+        if (bottom <= top || (bottom - top) * zoom > 4096) return
+        val have = bands[c.id]
+        val epoch = bitmaps[c.id]?.epoch ?: -1L
+        // After a zoom or some writing the old band shows until the new one is ready, so the print
+        // never flickers softer; fresh ink stays drawn over it meanwhile ([epochOf]).
+        if (have != null) { dst.set(-pad, (have.top * zoom).toFloat() - pad, dst.right, (have.bottom * zoom).toFloat() - pad); canvas.drawBitmap(have.bmp, null, dst, paint) }
+        val current = have != null && have.zoom == zoom && have.epoch == epoch
+        val covered = current && have!!.top <= top && have.bottom >= bottom
+        if (covered && !(have!!.top > 0 && top - have.top < (bottom - top) * 0.2) && !(have.bottom < whole && have.bottom - bottom < (bottom - top) * 0.2)) return
+        if (!covered) behind = true
+        if (!banding.add(c.id)) return
+        val room = ((4096 / zoom - (bottom - top)) / 2).coerceIn(0.0, (bottom - top) * 0.6)
+        val from = (top - room).coerceAtLeast(0.0); val to = (bottom + room).coerceAtMost(whole)
+        val ink = inkOf?.invoke(c.id, MmRect(0.0, from - ClipFade.PAD_MM, l.widthMm, to)).orEmpty()
+        val look = art.binding(c)
+        worker.execute {
+            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer) }.getOrNull()
+            view.post {
+                banding -= c.id
+                if (b != null) { if (released) b.recycle() else { bands.put(c.id, Band(b, zoom, from, to, epoch))?.bmp?.recycle(); view.invalidate() } }
+            }
+        }
+    }
+    private val bandRenderer = app.gumpaper.ink.TileRenderer(meshes)
+    private var released = false
 
     private val liftShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
     private var blurFor = -1f
@@ -108,10 +153,11 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
     fun keepOnly(ids: Set<Id>) {
         val it = bitmaps.entries.iterator()
         while (it.hasNext()) { val e = it.next(); if (e.key !in ids) { e.value.bmp.recycle(); it.remove() } }
+        bands.keys.filter { it !in ids }.forEach { bands.remove(it)?.bmp?.recycle() }
         latest.keys.retainAll(ids)
     }
 
-    fun release() { bitmaps.values.forEach { it.bmp.recycle() }; bitmaps.clear() }
+    fun release() { bitmaps.values.forEach { it.bmp.recycle() }; bitmaps.clear(); bands.values.forEach { it.bmp.recycle() }; bands.clear(); released = true }
 
     companion object {
         const val RENDERS_PER_FRAME = 2

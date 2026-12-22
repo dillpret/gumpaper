@@ -12,6 +12,9 @@ import app.gumpaper.ink.text.PrintedText
 import app.gumpaper.ink.text.TextColours
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
+import app.gumpaper.text.paste.PasteStyle
+import app.gumpaper.text.paste.PasteTypesetter
+import app.gumpaper.text.paste.TypedText
 import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BibleTypesetter
@@ -22,10 +25,11 @@ import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * How a placed scripture clipping looks (CLIP-03, XREF-05, XREF-06): its verses typeset in the
+ * How a placed clipping looks (CLIP-03, XREF-05, XREF-06): its verses typeset in the
  * source Bible's type at the clipping's width, printed on the source Bible's paper, and cut out
  * with scissors like the margin clippings (ClipFade: uneven straight cuts, a soft shadow), with
- * no fade: every word of a scripture clipping is the point of it.
+ * no fade: every word of a scripture clipping is the point of it. Pasted text (PASTE-03) is
+ * printed the same way, from its own stored layout and look instead of a Bible's.
  *
  * Layouts are typeset once per clipping and width; bitmaps are drawn by the views that show them
  * (StudyView on the Bible, MarginView in sections), cached per zoom like margin clippings.
@@ -46,8 +50,28 @@ class ClipArt(private val graph: AppGraph) {
 
     private fun bookSource(book: Id): Id? = graph.reader.bags().asSequence().flatMap { graph.reader.books(it.id) }.firstOrNull { it.id == book }?.textSource
 
-    /** The clipping's frozen text at [widthMm] (null when its Bible's text is gone). */
+    /** A pasted clipping's stored words: [layout] is drawn as it was frozen, never set again (ENG-16). */
+    private class Pasted(val layout: FrozenLayout, val style: PasteStyle) { val look = style.look() }
+    private val pasted = ConcurrentHashMap<Id, Pasted>()
+
+    private fun pasted(text: Id): Pasted? = pasted[text] ?: graph.reader.pastedText(text)
+        ?.let { Pasted(FrozenLayout.decode(it.layout), PasteStyle.decode(it.look)) }?.also { pasted[text] = it }
+
+    /** Hands over pasted text just placed, so it draws before it is saved. */
+    fun keep(text: Id, layout: FrozenLayout, style: PasteStyle) { pasted[text] = Pasted(layout, style) }
+
+    /** The source line under a pasted clipping (PASTE-01), empty when it has none. */
+    fun sourceLine(c: ScriptureClip): String = c.pasted?.let(::pasted)?.style?.source.orEmpty()
+
+    /** Sets pasted text for its preview and for placing (safe on any thread). */
+    fun typesetPaste(text: TypedText, style: PasteStyle): FrozenLayout = PasteTypesetter(PaintMeasurer(graph.fonts)).typeset(text, style)
+
+    /** The paper and colours [c] is printed with: its own when pasted, else its Bible's. */
+    fun binding(c: ScriptureClip): BibleBinding = c.pasted?.let { pasted(it)?.look ?: PasteStyle().look() } ?: look(c.sourceBook).binding
+
+    /** The clipping's frozen text at [widthMm] (null when its Bible's text is gone). Pasted text has one width for good (PASTE-02). */
     fun layout(c: ScriptureClip, widthMm: Double = c.widthMm): FrozenLayout? {
+        c.pasted?.let { return pasted(it)?.layout }
         val key = c.id to widthMm
         return layouts[key] ?: typeset(c.sourceBook, c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, widthMm)?.also { layouts[key] = it }
     }
@@ -68,17 +92,42 @@ class ClipArt(private val graph: AppGraph) {
      * fixed tile order: tints beneath the print, pen and pencil on top (ADR 0017).
      */
     fun render(
-        layout: FrozenLayout, book: Id, k0: Float, behindArgb: Int,
+        layout: FrozenLayout, look: BibleBinding, k0: Float, behindArgb: Int,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
         renderer: app.gumpaper.ink.TileRenderer? = null,
     ): Bitmap {
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = ClipFade.PAD_MM
-        val k = minOf(k0, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
+        val k = minOf(k0, sharpest(layout))
         val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        drawScrap(Canvas(bmp), layout, book, k, behindArgb, ink, renderer)
+        drawScrap(Canvas(bmp), layout, look, k, behindArgb, ink, renderer)
         return bmp
+    }
+
+    /** The most pixels per millimetre one whole bitmap of [layout] can have; a long paste needs [renderBand] beyond it. */
+    fun sharpest(layout: FrozenLayout): Float = (4096 / (maxOf(layout.widthMm, layout.heightMm) + 2 * ClipFade.PAD_MM)).toFloat()
+
+    /**
+     * The scrap between [topMm] and [bottomMm] (from its padded top) at the full [k], for the part
+     * of a clipping too long for one sharp bitmap (PASTE-04). Safe off the main thread.
+     */
+    fun renderBand(
+        layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, topMm: Double, bottomMm: Double,
+        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer,
+    ): Bitmap {
+        val w = ((layout.widthMm + 2 * ClipFade.PAD_MM) * k).toInt().coerceIn(1, 4096); val h = ((bottomMm - topMm) * k).toInt().coerceIn(1, 4096)
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+            val c = Canvas(b); c.translate(0f, -(topMm * k).toFloat())
+            drawScrap(c, layout, look, k, behindArgb, ink, renderer)
+        }
+    }
+
+    /** The top of a clipping, at most [maxMm] of it, to show in the hand (a pasted one may be metres long). */
+    fun renderTop(layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, maxMm: Double): Bitmap {
+        val pad = 2 * ClipFade.PAD_MM
+        val w = ((layout.widthMm + pad) * k).toInt().coerceIn(1, 4096); val h = (minOf(layout.heightMm + pad, maxMm) * k).toInt().coerceIn(1, 4096)
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { drawScrap(Canvas(it), layout, look, k, behindArgb) }
     }
 
     /**
@@ -87,11 +136,11 @@ class ClipArt(private val graph: AppGraph) {
      * (EXPORT-01) draw it the same way.
      */
     fun drawScrap(
-        c: Canvas, layout: FrozenLayout, book: Id, k: Float, behindArgb: Int,
+        c: Canvas, layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
         renderer: app.gumpaper.ink.TileRenderer? = null,
     ) {
-        val look = look(book).binding
+        val clip = android.graphics.Rect()
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = ClipFade.PAD_MM
         ClipFade.drawShadow(c, f, k, behindArgb)
@@ -101,7 +150,9 @@ class ClipArt(private val graph: AppGraph) {
         c.scale(k, k)
         val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
         val art = BibleArt(PrintedText(layout, graph.fonts, colours), look.paperArgb, look.paperTexture)
-        val region = MmRect(-pad, -pad, f.width + pad, f.height + pad)
+        var region = MmRect(-pad, -pad, f.width + pad, f.height + pad)
+        // A scrap metres long is drawn only where [c] shows it.
+        if (f.height > TALL_MM && c.getClipBounds(clip)) region = MmRect(region.minX, maxOf(region.minY, clip.top - 2.0), region.maxX, maxOf(clip.top - 1.0, minOf(region.maxY, clip.bottom + 2.0)))
         art.drawPaper(c, region, k.toDouble())
         // A scrap lifted off paper like its own catches a little more light, so it reads as a
         // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
@@ -134,7 +185,7 @@ class ClipArt(private val graph: AppGraph) {
         if (clip.rotDeg != 0f) c.rotate(clip.rotDeg)
         if (clip.scale != 1f) c.scale(clip.scale, clip.scale)
         c.save(); c.translate(-pad, -pad)
-        drawScrap(c, l, clip.sourceBook, k, behindArgb, ink, renderer)
+        drawScrap(c, l, binding(clip), k, behindArgb, ink, renderer)
         c.restore()
         if (clip.taped) ClipPainter.drawTape(c, (l.widthMm * k).toFloat(), k)
         c.restore()
@@ -142,4 +193,9 @@ class ClipArt(private val graph: AppGraph) {
 
     /** Forgets a Bible's look (after a cover or colour change). */
     fun forget(book: Id) { looks.remove(book) }
+
+    private companion object {
+        /** Taller than this, only the part of a clipping on the canvas is drawn. */
+        const val TALL_MM = 300.0
+    }
 }
