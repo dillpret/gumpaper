@@ -218,7 +218,8 @@ class PastePreview(
         val pills = values.map { (v, caption, face) -> v to Ui.pill(context, caption) { change { set(it, v) } }.apply { contentDescription = caption; elevation = 0f; face?.let { typeface = it } } }
         pills.forEach { (_, p) -> row.addView(p, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap }) }
         val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(gap * 3); addView(row) }
-        options.addView(scroll)
+        // In a frame of its own, which trims the row at its edge ([options] lets swatch rings out).
+        options.addView(FrameLayout(context).apply { addView(scroll) })
         val refresh = { pills.forEach { (v, p) -> Ui.selected(p, get(style) == v) } }
         refreshers += refresh; refresh()
         // The chosen one may be past the edge.
