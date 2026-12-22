@@ -12,6 +12,14 @@ object ClipText {
     const val PAD_MM = 2.0
 
     /**
+     * The strip under the last verse where the reference is printed (CLIP-13). It is added below
+     * the text at one height for every type size, so no verse, and no ink on one, ever moves for it.
+     */
+    const val REFERENCE_MM = 4.0
+    /** The reference's type size: small print beside any body size. */
+    const val REFERENCE_SIZE_MM = 2.6
+
+    /**
      * The source binding narrowed to a clipping [widthMm] wide: same type and verse formatting,
      * no page margins, no drop numerals (a chapter starting inside a clipping gets its inline
      * number), no footnote or cross-reference letters (clean scripture, CLIP-03). A Bible that
@@ -22,7 +30,7 @@ object ClipText {
         val left = PAD_MM + numberRoomMm(source)
         return source.copy(
             columnWidthMm = (widthMm - left - PAD_MM).coerceAtLeast(20.0), marginLeftMm = left, marginRightMm = PAD_MM,
-            topMm = PAD_MM, bottomMm = PAD_MM, dropChapterNumeral = false, chapterPages = false,
+            topMm = PAD_MM, bottomMm = PAD_MM + REFERENCE_MM, dropChapterNumeral = false, chapterPages = false,
             footnoteMarkers = false, xrefLetters = false, chapterGapMm = source.bodySizeMm * 0.8,
         )
     }
