@@ -173,7 +173,6 @@ class PhotoHeavyTest {
             waitFor("freed") { shows("Freed ${before.unused + 400} pictures") }
             on(s) { a -> a.study!!.bagSettings!!.dismiss(); a.study!!.closeBag() }
         }
-        }
         assertEquals(0, storage.read().unused); assertTrue(!graph.pictures.file(bag, pictures[0].hash).exists())
     }
 }
