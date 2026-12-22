@@ -225,12 +225,13 @@ class ClippingTest {
         val graph = AppGraph.get(inst.targetContext)
         if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
-        val bible = BibleSetup.firstBible(graph)!!
-        val other = graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        // All of it happens in a Bible of its own, thrown away after, so the first one stays as the other tests expect.
+        val other = BibleSetup.firstBible(graph)!!
+        val bible = graph.onSaveThread { s -> BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> }.also { s.setMeta(BibleSetup.LAST_KEY, it.id.toString()) } }
         val laid = ArrayList<app.gumpaper.core.model.ScriptureClip>()
         try {
             ActivityScenario.launch(MainActivity::class.java).use { s ->
-                waitFor("study screen") { on(s) { it.study != null && it.study!!.page.pxPerMm > 0f } }
+                waitFor("study screen") { on(s) { it.study != null && it.study!!.bible.id == bible.id && it.study!!.page.pxPerMm > 0f } }
                 on(s) { a -> a.study!!.jumpTo(0, 1) }
                 val home = on(s) { a -> a.study!!.page.surface!! }
                 val now = System.currentTimeMillis()
@@ -270,10 +271,10 @@ class ClippingTest {
             Thread.sleep(1800)
             graph.onSaveThread { s ->
                 graph.saves.flush()
-                laid.forEach { s.db.exec("UPDATE scripture_clip SET trashed_at = 1 WHERE surface_id = ?", it.id.toBytes()) }
-                s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%'")
-                s.setMeta(BibleSetup.LAST_KEY, bible.id.toString())
-                s.disposeBook(other.id)
+                // Its note opened the margin, which is remembered; the next tests start with it shut.
+                s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.nav.%'")
+                s.setMeta(BibleSetup.LAST_KEY, other.id.toString())
+                s.disposeBook(bible.id)
             }
         }
     }
