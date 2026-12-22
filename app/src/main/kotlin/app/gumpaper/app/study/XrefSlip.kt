@@ -77,7 +77,7 @@ class XrefSlip(
     private val slip = RectF()
     private var below = true
     private var perPage = 4
-    private val rowH get() = 62f * d
+    private val rowH get() = 66f * d
     private val headH get() = 34f * d
     private val footH get() = 40f * d
     private val tabH get() = 11f * d
