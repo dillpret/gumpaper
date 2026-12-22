@@ -266,4 +266,14 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             else -> Unit
         }
     }
+
+    /** The looks of stationery this workshop edit can bring back, whose pictures must stay (IMPORT-04). */
+    fun stationeryStyles(): Set<Id> = buildSet {
+        for (op in ops) when (op) {
+            is Op.AddStationery -> op.item.style?.let(::add)
+            is Op.RemoveStationery -> op.item.style?.let(::add)
+            is Op.SetStationeryStyle -> { op.from?.let(::add); op.to?.let(::add) }
+            else -> Unit
+        }
+    }
 }

@@ -1,0 +1,116 @@
+package app.gumpaper.app.bag
+
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.view.View.GONE
+import android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+import android.view.View.VISIBLE
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import app.gumpaper.app.Ui
+
+/** The rows of controls on a stationery bench (UX-14), shared by the pens' bench and the pads'. */
+class BenchRows(private val context: Context, private val controls: LinearLayout) {
+    /** The group card that rows are being added to (F9: controls are grouped under named cards). */
+    var target: LinearLayout = controls
+        private set
+
+    fun clear() { controls.removeAllViews(); target = controls }
+
+    /** Starts a named group: a paper card on the bench that the next rows go into (F9). */
+    fun group(name: String) {
+        val pad = Ui.dp(context, 14f).toInt()
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad * 3 / 4, pad, pad)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = Ui.dp(context, 16f); setColor(Ui.CARD); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line)
+            }
+            addView(TextView(context).apply {
+                typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.INK); text = name
+                isFocusable = true; isAccessibilityHeading = true
+            })
+        }
+        controls.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(context, 10f).toInt() })
+        target = card
+    }
+
+    fun mark(v: View, on: Boolean) {
+        (v.background as? android.graphics.drawable.GradientDrawable)?.setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line)
+        v.isSelected = on
+    }
+
+    /**
+     * A row's heading: a small drawn icon and a short name (UX-13: the bench has room, and names
+     * like "Strongest colour" aren't simple enough for an icon alone), with the value at the end.
+     */
+    fun heading(icon: app.gumpaper.app.IconDrawable.Icon, name: String, value: TextView? = null) = target.addView(LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, Ui.dp(context, 12f).toInt(), 0, Ui.dp(context, 4f).toInt())
+        val s = Ui.dp(context, 20f).toInt()
+        addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
+        addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.85f; text = name },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Ui.dp(context, 8f).toInt() })
+        if (value != null) addView(value, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    })
+
+    fun slider(icon: app.gumpaper.app.IconDrawable.Icon, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, change: (Float, Boolean) -> Unit) {
+        // Only the number shows, beside the drawn heading.
+        val label = TextView(context).apply { typeface = Ui.font(context); setTextColor(Ui.INK); textSize = 14f }
+        fun v(p: Int) = lo + (hi - lo) * p / 1000f
+        fun show(x: Float) { label.text = fmt.format(x * scale) }
+        show(value)
+        heading(icon, name, label)
+        target.addView(SeekBar(context).apply {
+            contentDescription = name
+            max = 1000; progress = (((value - lo) / (hi - lo)) * 1000).toInt().coerceIn(0, 1000)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) { show(v(p)); change(v(p), false) } }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) { change(v(sb.progress), true) }
+            })
+        })
+    }
+
+    /** A precise colour mixer (UX-14): hue, strength and lightness; a mixed colour joins the swatch box. */
+    fun mixer(now: () -> Int, preview: (Int) -> Unit, keep: (Int) -> Unit) {
+        val hsv = FloatArray(3); Color.colorToHSV(now(), hsv)
+        val sample = View(context)
+        fun paint() { sample.setBackgroundColor(Color.HSVToColor(hsv)) }
+        paint()
+        val sliders = listOf("Hue" to 360f, "Strength" to 1f, "Lightness" to 1f)
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
+        sliders.forEachIndexed { i, (n, max) ->
+            // Each slider's track shows what it changes: the rainbow, grey to colour, dark to light.
+            val track = when (i) {
+                0 -> IntArray(7) { h -> Color.HSVToColor(floatArrayOf(h * 60f, 0.7f, 0.95f)) }
+                1 -> intArrayOf(0xFFB8B8B8.toInt(), Color.HSVToColor(floatArrayOf(hsv[0], 1f, 0.9f)))
+                else -> intArrayOf(0xFF1A1A1A.toInt(), Color.HSVToColor(floatArrayOf(hsv[0], 0.6f, 1f)))
+            }
+            box.addView(SeekBar(context).apply {
+                contentDescription = n
+                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, track).apply { cornerRadius = Ui.dp(context, 8f) }
+                this.max = 1000; progress = (hsv[i] / max * 1000).toInt()
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) { hsv[i] = p / 1000f * max; paint(); preview(Color.HSVToColor(hsv)) } }
+                    override fun onStartTrackingTouch(sb: SeekBar) {}
+                    override fun onStopTrackingTouch(sb: SeekBar) {}
+                })
+            })
+        }
+        box.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(sample, LinearLayout.LayoutParams(Ui.dp(context, 36f).toInt(), Ui.dp(context, 36f).toInt()))
+            addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 8f).toInt(), 1))
+            addView((Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
+                keep(Color.HSVToColor(hsv))
+            }).apply { elevation = 0f })
+        })
+        target.addView((Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }).apply { elevation = 0f; textSize = 14f },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
+        target.addView(box)
+    }
+}

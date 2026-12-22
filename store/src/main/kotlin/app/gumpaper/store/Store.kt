@@ -18,7 +18,9 @@ import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.InkPortion
@@ -148,14 +150,28 @@ class Store(val db: Db) {
             s.id.toBytes(), s.bag.toBytes(), s.tool.code, s.style?.toBytes(), s.keepsake?.toBytes(), s.createdAt, s.trashedAt,
         )
         setPlace(s.id, place)
+        useStickerPicture(s.id, s.bag, s.style)
     }
 
     fun deleteStationery(id: Id) = db.transaction {
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.STICKER.code, id.toBytes())
         db.exec("DELETE FROM bag_place WHERE item_id = ?", id.toBytes())
         db.exec("DELETE FROM stationery WHERE id = ?", id.toBytes())
     }
 
-    fun setStationeryStyle(id: Id, style: Id?) = db.exec("UPDATE stationery SET style_id = ? WHERE id = ?", style?.toBytes(), id.toBytes())
+    fun setStationeryStyle(id: Id, style: Id?) = db.transaction {
+        db.exec("UPDATE stationery SET style_id = ? WHERE id = ?", style?.toBytes(), id.toBytes())
+        db.queryOne("SELECT bag_id FROM stationery WHERE id = ?", id.toBytes()) { Id.fromBytes(it.bytes(0)) }?.let { useStickerPicture(id, it, style) }
+    }
+
+    /** The picture on a sticker, or tiled on a pad, with [style]. */
+    fun pictureOf(style: Id?): String? = (style?.let(::look) as? Sheet)?.look?.picture
+
+    /** A sticker or pad holds on to its picture for as long as it exists, in the wastebasket too (IMPORT-04). */
+    private fun useStickerPicture(item: Id, bag: Id, style: Id?) {
+        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.STICKER.code, item.toBytes())
+        pictureOf(style)?.let { addPictureUse(bag, it, PictureUse.STICKER, item) }
+    }
     fun setStationeryTrashed(id: Id, at: Long?) = db.exec("UPDATE stationery SET trashed_at = ? WHERE id = ?", at, id.toBytes())
 
     /** Every stationery item of [bag], trashed ones included, oldest first. */
@@ -482,6 +498,11 @@ class Store(val db: Db) {
         bagOf(book)?.let { addPictureUse(it, hash, PictureUse.HISTORY, historyUser(workspace, seq)) }
     }
 
+    /** The same for a workshop step that can bring back a sticker's old look or a sticker itself. */
+    fun keepStylesForHistory(bag: Id, seq: Long, styles: Collection<Id>) {
+        for (s in styles) pictureOf(s)?.let { addPictureUse(bag, it, PictureUse.HISTORY, historyUser(bag, seq)) }
+    }
+
     /** Drops one undo step for good, with its hold on pictures. */
     fun forgetHistory(workspace: Id, seq: Long) {
         db.exec("DELETE FROM history WHERE workspace_id = ? AND seq = ?", workspace.toBytes(), seq)
@@ -514,15 +535,19 @@ class Store(val db: Db) {
     // Brush styles: immutable, stored once per distinct content.
 
     /** Returns the id of the stored snapshot equal to [style], storing it with [newId] if new. */
-    fun internStyle(style: BrushStyle, newId: Id): Id {
-        val text = BrushStyleCodec.encode(style)
+    fun internStyle(style: ToolLook, newId: Id): Id {
+        val text = when (style) { is BrushStyle -> BrushStyleCodec.encode(style); is Sheet -> LookCodec.encode(style) }
         val hash = BrushStyleCodec.hash(text)
         db.queryOne("SELECT id FROM brush_style WHERE hash = ?", hash) { Id.fromBytes(it.bytes(0)) }?.let { return it }
         db.exec("INSERT INTO brush_style(id, hash, data) VALUES (?, ?, ?)", newId.toBytes(), hash, text)
         return newId
     }
 
-    fun style(id: Id): BrushStyle? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { BrushStyleCodec.decode(it.string(0)) }
+    /** The ink of a pen's style, or null for a pad or a sticker. */
+    fun style(id: Id): BrushStyle? = look(id) as? BrushStyle
+
+    /** What a stationery item with style [id] looks like: its ink, or its pieces. */
+    fun look(id: Id): ToolLook? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: BrushStyleCodec.decode(t) }
 
     // Notes (Section 6): each with exactly one margin section surface.
 

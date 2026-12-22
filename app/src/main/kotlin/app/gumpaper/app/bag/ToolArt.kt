@@ -11,6 +11,8 @@ import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Nib
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 
 /**
@@ -32,6 +34,10 @@ object ToolArt {
         ToolType.WAX -> Size(9f, 88f)
         ToolType.ERASER -> Size(22f, 46f)
         ToolType.HEADING -> Size(24f, 66f)
+        // Pads and stickers lie flat in the bag, smaller than life so a few fit side by side.
+        ToolType.STICKY_NOTE -> Size(34f, 38f)
+        ToolType.SCRAP -> Size(38f, 50f)
+        ToolType.STICKER -> Size(20f, 24f)
         else -> Size(12f, 60f)
     }
 
@@ -60,9 +66,9 @@ object ToolArt {
      * bitmap. (Drawn as vectors on a hardware canvas, the new art took the CI emulator's
      * software GPU offline at the first frame, 2026-12-18; caching is also cheaper per frame.)
      */
-    fun draw(canvas: Canvas, tool: ToolType, style: BrushStyle?) {
+    fun draw(canvas: Canvas, tool: ToolType, style: ToolLook?) {
         val s = size(tool)
-        val key = "${tool.code}|$style"
+        val key = keyOf(tool, style)
         val bmp = cache.get(key) ?: run {
             val pad = 1f // mm around the tool for clips and sparkles that stand proud
             val w = ((s.widthMm + 2 * pad + 4f) * PX_PER_MM).toInt(); val h = ((s.lengthMm + 2 * pad) * PX_PER_MM).toInt()
@@ -76,6 +82,15 @@ object ToolArt {
         canvas.drawBitmap(bmp, null, dst, bitmapPaint)
     }
 
+    // Two cut-outs can read the same as text, so a piece's own hash goes in too.
+    private fun keyOf(tool: ToolType, style: ToolLook?) = "${tool.code}|$style" + if (style is Sheet) style.hashCode() else ""
+
+    /**
+     * Draws one piece of a pad, or a sticker, in its own millimetres at the given pixels each: set
+     * by the app with the open bag's pictures, so everything that draws tools needs only this.
+     */
+    var piece: ((Canvas, Sheet, ToolType, Double) -> Unit)? = null
+
     private val shadowCache = object : android.util.LruCache<String, Pair<android.graphics.Bitmap, IntArray>>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Pair<android.graphics.Bitmap, IntArray>) = value.first.allocationByteCount
     }
@@ -85,8 +100,8 @@ object ToolArt {
      * A soft shadow in the tool's own shape, offset by ([dxMm], [dyMm]): the tool lying on the
      * bag rather than on a dark rectangle. Blurred once on the CPU and cached, like [draw].
      */
-    fun drawShadow(canvas: Canvas, tool: ToolType, style: BrushStyle?, dxMm: Float, dyMm: Float) {
-        val key = "${tool.code}|$style"
+    fun drawShadow(canvas: Canvas, tool: ToolType, style: ToolLook?, dxMm: Float, dyMm: Float) {
+        val key = keyOf(tool, style)
         val (alpha, off) = shadowCache.get(key) ?: run {
             draw(Canvas(), tool, style) // makes sure the picture is cached
             val bmp = cache.get(key) ?: return
@@ -102,7 +117,9 @@ object ToolArt {
     }
 
     /** The vector drawing, for software canvases only (see [draw]). */
-    private fun drawVector(canvas: Canvas, tool: ToolType, style: BrushStyle?) {
+    private fun drawVector(canvas: Canvas, tool: ToolType, look: ToolLook?) {
+        if (look is Sheet) { sheet(canvas, tool, look); return }
+        val style = look as? BrushStyle
         val ink = (style?.argb ?: 0xFF888888.toInt()) or BLACK
         val body = style?.body ?: Body.SOFT
         when (tool) {
@@ -113,6 +130,46 @@ object ToolArt {
             ToolType.ERASER -> eraser(canvas)
             ToolType.HEADING -> stencil(canvas)
             else -> { val s = size(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
+        }
+    }
+
+    // ---- pads and stickers ----
+
+    /**
+     * A pad of notes or papers, or one sticker, fitted into the tool's size: the top piece as it
+     * is, and for a pad the edges of the ones below it.
+     */
+    private fun sheet(canvas: Canvas, tool: ToolType, sheet: Sheet) {
+        val s = size(tool); val pad = tool != ToolType.STICKER
+        val seen = app.gumpaper.core.model.ObjectShape.outline(sheet.size, sheet.look)?.bounds ?: app.gumpaper.core.MmRect(0.0, 0.0, sheet.size.width, sheet.size.height)
+        val under = if (pad) 2.6f else 0f
+        val k = minOf((s.widthMm - under) / seen.width.toFloat(), (s.lengthMm - under) / seen.height.toFloat())
+        val w = seen.width.toFloat() * k; val h = seen.height.toFloat() * k
+        val x = -w / 2 - (if (pad) under / 4 else 0f); val y = if (pad) 0f else (s.lengthMm - h) / 2
+        if (pad) {
+            // The block of sheets under the top one, seen from a little above its lower right.
+            val paper = sheet.look.paperArgb or BLACK
+            for (i in 6 downTo 1) {
+                val o = under * i / 6f
+                paint.shader = null; paint.color = mix(paper, BLACK, if (i % 2 == 0) 0.2f else 0.09f)
+                r.set(x + o * 0.55f, y + o, x + w + o * 0.55f, y + h + o); canvas.drawRoundRect(r, 0.5f, 0.5f, paint)
+            }
+        }
+        canvas.save(); canvas.translate(x, y); canvas.scale(k, k); canvas.translate(-seen.minX.toFloat(), -seen.minY.toFloat())
+        // A clear sticker waits on white backing paper, as on its own sheet.
+        if (!sheet.look.opaque) { paint.shader = null; paint.color = 0xFFF6F3EC.toInt(); canvas.drawRect(seen.minX.toFloat(), seen.minY.toFloat(), seen.maxX.toFloat(), seen.maxY.toFloat(), paint) }
+        piece?.invoke(canvas, sheet, tool, (k * PX_PER_MM).toDouble())
+        canvas.restore()
+        if (tool == ToolType.STICKY_NOTE) {
+            // The gummed top holds flat; the lower corner lifts a little.
+            paint.shader = LinearGradient(0f, y, 0f, y + h, intArrayOf(0x20000000, 0x00000000, 0x00000000, 0x24FFFFFF), floatArrayOf(0f, 0.18f, 0.7f, 1f), Shader.TileMode.CLAMP)
+            r.set(x, y, x + w, y + h); canvas.drawRect(r, paint); paint.shader = null
+        } else if (tool == ToolType.SCRAP) {
+            // A paper band round the pad keeps loose sheets together.
+            val t = y + h * 0.62f; val b = t + 6.5f
+            paint.color = 0x30000000; r.set(x - 0.4f, t + 0.5f, x + w + 2f, b + 0.8f); canvas.drawRect(r, paint)
+            paint.color = 0xFFC7A97E.toInt(); r.set(x - 0.5f, t, x + w + 1.7f, b); canvas.drawRoundRect(r, 0.4f, 0.4f, paint)
+            paint.color = 0xFF9E7F55.toInt(); canvas.drawRect(x - 0.5f, b - 0.7f, x + w + 1.7f, b - 0.35f, paint); canvas.drawRect(x - 0.5f, t + 0.35f, x + w + 1.7f, t + 0.7f, paint)
         }
     }
 

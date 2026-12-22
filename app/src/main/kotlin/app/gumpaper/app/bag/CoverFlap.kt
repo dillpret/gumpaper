@@ -7,7 +7,7 @@ import android.graphics.RectF
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.SatchelLook
-import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ToolLook
 
 /**
  * The satchel's cover flap with the quick slots on it (BAG-06; owner, 2026-12-20): a strip of the
@@ -72,7 +72,7 @@ object CoverFlap {
      * a tool is being dragged over. Returns each filled slot's cell with its item.
      */
     fun draw(
-        canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> BrushStyle?,
+        canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> ToolLook?,
         visibleTop: Float = -H, chosen: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true, label: app.gumpaper.core.bag.LabelInk? = null,
     ): List<Pair<RectF, BagContents.Item>> {
@@ -207,7 +207,7 @@ object CoverFlap {
      * like a slotted one (owner, 2026-12-20: there was no sign of what was in use). [x] is its
      * centre; [tipY] where its tip ends.
      */
-    fun drawActive(canvas: Canvas, item: BagContents.Item, styleOf: (Id) -> BrushStyle?, x: Float, tipY: Float) {
+    fun drawActive(canvas: Canvas, item: BagContents.Item, styleOf: (Id) -> ToolLook?, x: Float, tipY: Float) {
         val s = ToolArt.size(item.stationery.tool)
         val st = item.stationery.style?.let(styleOf)
         canvas.save(); canvas.translate(x, tipY - s.lengthMm)

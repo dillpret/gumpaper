@@ -15,7 +15,8 @@ import android.widget.TextView
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
-import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ToolLook
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.store.Workshop
 import java.text.DateFormat
@@ -29,7 +30,7 @@ import java.util.Date
 class WastebasketView(
     context: Context,
     private val workshop: Workshop,
-    private val styleOf: (Id) -> BrushStyle?,
+    private val styleOf: (Id) -> ToolLook?,
     /** The bag's Bibles; a deleted Bible waits here as one entry (BIBLE-09). */
     private val desk: BibleDesk? = null,
     private val onClose: () -> Unit,
@@ -175,8 +176,8 @@ class WastebasketView(
     }
 
     private fun describe(t: BagContents.Trashed): String = when (t) {
-        is BagContents.Trashed.Tool -> t.item.stationery.tool.code.replaceFirstChar { it.uppercase() }
-        is BagContents.Trashed.Box -> (when (t.holder.container.kind) { ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"; ContainerKind.POUCH -> "Pouch" }) + count(t.contents.size)
+        is BagContents.Trashed.Tool -> when (t.item.stationery.tool) { ToolType.STICKY_NOTE -> "Sticky notes"; ToolType.SCRAP -> "Paper pad"; else -> t.item.stationery.tool.code.replaceFirstChar { it.uppercase() } }
+        is BagContents.Trashed.Box -> (when (t.holder.container.kind) { ContainerKind.PEN_ROLL -> "Pen roll"; ContainerKind.POCKET -> "Pocket"; ContainerKind.LOOP -> "Loop"; ContainerKind.STICKER_BOOK -> "Sticker book"; ContainerKind.POUCH -> "Pouch" }) + count(t.contents.size)
         is BagContents.Trashed.Panel -> "Divider \u201c${t.divider.icon}\u201d" + count(t.items.size + t.boxes.size)
     }
 

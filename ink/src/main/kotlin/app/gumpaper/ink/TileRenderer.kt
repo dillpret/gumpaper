@@ -1,5 +1,6 @@
 package app.gumpaper.ink
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.ink.geometry.outlinesToPath
@@ -27,13 +28,23 @@ interface SurfaceArt {
  * Something lying on a surface that is drawn into the surface's own tiles: a clipping, a photo, a
  * sticker. It draws itself whole (shadow, paper, print, its own ink) on top of what is beneath it.
  */
-fun interface LyingArt {
+interface LyingArt {
+    /**
+     * Whether what lies beneath shows through it (OBJECT-22). It is then handed a picture of all
+     * that, and draws it filtered as its own paper; ink written on it stays sharp (OBJECT-25).
+     */
+    val seeThrough: Boolean get() = false
+    /** Its place on the surface, with room for its shadow. */
+    val area: MmRect
     /**
      * Draws it on [canvas], whose units are the millimetres of the surface it lies on, where it
      * meets [local], at [pxPerMm] device pixels per millimetre.
      */
-    fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: TileRenderer)
+    fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: TileRenderer, beneath: Beneath? = null)
 }
+
+/** Everything under a see-through piece, already drawn: [picture] shows [area] of the surface. */
+class Beneath(val picture: Bitmap, val area: MmRect, val pxPerMm: Double)
 
 /** Everything a tile needs, gathered off the UI thread. */
 class TileContent(
@@ -79,6 +90,8 @@ class TileRenderer(
         const val BAR_BELOW_PX_PER_MM = 0.3
         /** Largest ink picture drawn for a PDF page (an A4 page at 300 dpi is about 8.7 million). */
         const val MAX_PICTURE_PX = 24_000_000.0
+        /** How far past a tile what is beneath a see-through piece is drawn: as far as full cloudiness reaches. */
+        const val ROUND_MM = 2.4
     }
 
     /**
@@ -91,9 +104,39 @@ class TileRenderer(
         if (shaped != null) { canvas.save(); canvas.clipPath(shaped.toPath()) }
         drawLayers(canvas, local, pxPerMm, content)
         content.above?.let { drawLayers(canvas, local, pxPerMm, it) }
-        for (item in content.lying) item.draw(canvas, local, pxPerMm, this)
+        content.lying.forEachIndexed { i, item ->
+            item.draw(canvas, local, pxPerMm, this, if (item.seeThrough) beneath(item, i, local, pxPerMm, content) else null)
+        }
         if (shaped != null) canvas.restore()
     }
+
+    /**
+     * What the see-through piece number [index] lies over, within [local] and a little round it so
+     * cloudiness is the same on both sides of a tile's edge. Pieces beneath it that are see-through
+     * themselves filter what is beneath them first, in stacking order (OBJECT-25).
+     */
+    private fun beneath(item: LyingArt, index: Int, local: MmRect, pxPerMm: Double, content: TileContent): Beneath? {
+        val r = MmRect(max(item.area.minX, local.minX) - ROUND_MM, max(item.area.minY, local.minY) - ROUND_MM,
+            kotlin.math.min(item.area.maxX, local.maxX) + ROUND_MM, kotlin.math.min(item.area.maxY, local.maxY) + ROUND_MM)
+        if (r.width <= 2 * ROUND_MM || r.height <= 2 * ROUND_MM) return null
+        val k = kotlin.math.min(pxPerMm, kotlin.math.sqrt(MAX_PICTURE_PX / 3 / (r.width * r.height)))
+        val bmp = Bitmap.createBitmap(kotlin.math.ceil(r.width * k).toInt().coerceAtLeast(1), kotlin.math.ceil(r.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.scale(k.toFloat(), k.toFloat()); c.translate(-r.minX.toFloat(), -r.minY.toFloat())
+        val raster = if (vectorInk) plain else this
+        raster.drawLayers(c, r, k, content)
+        content.above?.let { raster.drawLayers(c, r, k, it) }
+        for (i in 0 until index) {
+            val under = content.lying[i]
+            if (!under.area.intersects(r)) continue
+            // Those beneath read what is already drawn here instead of drawing it all again.
+            under.draw(c, r, k, raster, if (under.seeThrough) Beneath(bmp, r, k) else null)
+        }
+        return Beneath(bmp, r, k)
+    }
+
+    /** For a PDF, what shows through a piece is a picture, so it is drawn as the screen draws it. */
+    private val plain by lazy { TileRenderer(meshes) }
 
     private fun drawLayers(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
         content.art?.drawPaper(canvas, local, pxPerMm)

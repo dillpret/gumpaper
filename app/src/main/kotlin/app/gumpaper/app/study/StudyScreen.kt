@@ -96,7 +96,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private var tools = emptyList<Pair<BrushStyle, Id>>()
     private var current = 0
     private var toolItems = emptyList<Id>()
-    internal val satchel = app.gumpaper.app.bag.SatchelView(context, { bagTools.contents }, { graph.reader.style(it) }, { pickFromBag(it) }, { openBag() })
+    internal val satchel = app.gumpaper.app.bag.SatchelView(context, { bagTools.contents }, { graph.reader.look(it) }, { pickFromBag(it) }, { openBag() })
     val bibleBag: Id get() = bible.bag
     var openBagView: app.gumpaper.app.bag.OpenBagView? = null
         private set
@@ -132,7 +132,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Opens the bag workshop over study; study keeps its place, focus and tool. */
     fun openWorkshop(): app.gumpaper.app.bag.WorkshopView = workshop ?: app.gumpaper.app.bag.WorkshopView(
-        context, bagTools, graph.meshes, { graph.reader.style(it) }, { backToBag() },
+        context, bagTools, graph.meshes, { graph.reader.look(it) }, { backToBag() },
         onNewBible = { closeWorkshop(); onNewBible?.invoke() },
         onNewNotebook = { closeWorkshop(); onNewNotebook?.invoke() },
         desk = desk,
@@ -446,7 +446,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (bagDivider?.let { c.divider(it)?.trashedAt == null } != true) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
         val openKey = "bag.open.container.${bible.bag}"
         val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
-        app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.style(it) }, bagDivider, open,
+        app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.look(it) }, bagDivider, open,
             bibles = { bookCovers() },
             onBible = { b ->
                 closeBag()

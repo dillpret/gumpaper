@@ -7,12 +7,12 @@ import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
-import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 
 /**
@@ -27,7 +27,7 @@ class Workshop(
     val contents: BagContents,
     val history: History,
     private val saves: SaveQueue,
-    private val intern: (BrushStyle) -> Id,
+    private val intern: (ToolLook) -> Id,
     private val newId: () -> Id = Id::new,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -37,7 +37,7 @@ class Workshop(
 
     val bag get() = contents.bag
 
-    fun create(tool: ToolType, style: BrushStyle?, place: Place): Id {
+    fun create(tool: ToolType, style: ToolLook?, place: Place): Id {
         require(tool != ToolType.ERASER) { "there is exactly one eraser (TOOL-01)" }
         val item = Stationery(newId(), bag, tool, style?.let(intern), createdAt = clock())
         perform(Op.AddStationery(item, place))
@@ -54,7 +54,7 @@ class Workshop(
     }
 
     /** Changes the tool's look for future ink only (TOOL-03). */
-    fun setStyle(id: Id, style: BrushStyle) {
+    fun setStyle(id: Id, style: ToolLook) {
         val it = contents.item(id) ?: return
         require(it.stationery.keepsake == null) { "a Keepsake is locked (TOOL-06)" }
         val to = intern(style)
@@ -93,7 +93,7 @@ class Workshop(
         val c = contents.container(container) ?: return false
         val i = contents.item(item) ?: return false
         if (i.place.container == container && !contents.inQuickSlot(item) || i.stationery.tool == ToolType.ERASER) return false
-        if (!hasRoom(container)) return false
+        if (!hasRoom(container) || !c.container.kind.holds(i.stationery.tool)) return false
         val to = Place(c.place.divider, nextSlot(container), 0.0, 0f, container)
         // Out of a quick slot and into the holder is one step.
         if (contents.inQuickSlot(item)) return takeOutOfQuickSlot(item, to)
@@ -341,7 +341,7 @@ class Workshop(
         const val HISTORY_DEPTH = 200
 
         /** Loads a bag's contents and its workshop history. */
-        fun load(store: Store, bag: Id, saves: SaveQueue, intern: (BrushStyle) -> Id): Workshop {
+        fun load(store: Store, bag: Id, saves: SaveQueue, intern: (ToolLook) -> Id): Workshop {
             val contents = BagContents(
                 bag, store.dividers(bag),
                 store.stationery(bag).mapNotNull { s -> store.place(s.id)?.let { s to it } },

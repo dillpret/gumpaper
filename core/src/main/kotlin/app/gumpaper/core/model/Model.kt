@@ -109,7 +109,18 @@ enum class ToolType(override val code: String) : Coded {
     LETTERING("lettering"),
     /** A heading stencil: draws heading areas on notebook pages (NOTE-07). Takes no ink. */
     HEADING("heading"),
+    /** A pad of loose paper pieces (Section 9.2, SCRAP-01). Takes no ink itself: its pieces do. */
+    SCRAP("scrap"),
 }
+
+/** The tools that lay a piece of paper or a sticker down instead of leaving ink (WU-26). */
+val SHEET_TOOLS = setOf(ToolType.STICKY_NOTE, ToolType.SCRAP, ToolType.STICKER)
+
+/**
+ * What a stationery item looks like and gives (TOOL-03): the ink of a pen ([BrushStyle]), or the
+ * pieces of a pad or sticker ([Sheet]). An immutable snapshot, stored once per distinct content.
+ */
+sealed interface ToolLook
 
 enum class Finish(override val code: String) : Coded {
     MATTE("matte"), GLOSSY("glossy"), METALLIC("metallic"), GLITTER("glitter"),
@@ -174,7 +185,7 @@ data class BrushStyle(
     val body: Body = Body.SOFT,
     /** Pens and highlighters: how their [grain] looks at the edges. */
     val texture: InkTexture = InkTexture.TOOTH,
-) {
+) : ToolLook {
     init {
         require(tool in INK_TOOLS) { "${tool.code} does not leave ink" }
         require(sizeMm > 0) { "size must be positive" }
@@ -234,6 +245,12 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
     POCKET("pocket", alwaysOpen = true),
     /** One elastic loop stitched to the face, holding a single tool upright (owner, 2026-12-20). */
     LOOP("loop", capacity = 1, alwaysOpen = true),
+    /** A little book of stickers, leafed through (BAG-16). It holds nothing else. */
+    STICKER_BOOK("stickerbook"),
+    ;
+
+    /** Whether [tool] fits in here: stickers go in books, and pads are too wide for pen holders. */
+    fun holds(tool: ToolType): Boolean = if (this == STICKER_BOOK) tool == ToolType.STICKER else tool !in SHEET_TOOLS
 }
 
 /**

@@ -59,6 +59,7 @@ object Edits {
                 )
                 // IMPORT-04: a picture an undo or redo could bring back is never cleaned up.
                 for ((book, hash) in change.entry.edit.pictures()) store.keepForHistory(workspace, change.entry.seq, book, hash)
+                change.entry.edit.stationeryStyles().takeIf { it.isNotEmpty() }?.let { store.keepStylesForHistory(workspace, change.entry.seq, it) }
             }
             is History.Change.Flipped -> db.exec("UPDATE history SET done = ? WHERE workspace_id = ? AND seq = ?", change.done, ws, change.seq)
         }

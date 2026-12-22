@@ -243,11 +243,16 @@ class NotebookView(
     private fun lyingArt(page: Id, region: MmRect, preview: Boolean, lifted: Id?): List<app.gumpaper.ink.LyingArt> =
         lyingOn(page).filter { it.id != lifted && it.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM).intersects(region) }.map { p ->
             val ink = doc.inkIn(p.id, p.placement.viewRectToLocal(region), withPreview = preview).map { it.portion to style(it.style) }
-            app.gumpaper.ink.LyingArt { canvas, local, k, renderer -> drawLying(canvas, p, local, k, ink, renderer) }
+            object : app.gumpaper.ink.LyingArt {
+                override val seeThrough = p is PlacedObject && !p.look.opaque
+                override val area = p.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM)
+                override fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: app.gumpaper.ink.TileRenderer, beneath: app.gumpaper.ink.Beneath?) =
+                    drawLying(canvas, p, local, pxPerMm, ink, renderer, beneath)
+            }
         }
 
     /** Draws [p] with its [ink] on [canvas], which is in its page's millimetres. */
-    private fun drawLying(canvas: Canvas, p: Placed, local: MmRect, k: Double, ink: List<Pair<InkPortion, BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer) {
+    private fun drawLying(canvas: Canvas, p: Placed, local: MmRect, k: Double, ink: List<Pair<InkPortion, BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer, beneath: app.gumpaper.ink.Beneath?) {
         canvas.save()
         when (p) {
             is app.gumpaper.core.model.ScriptureClip -> {
@@ -257,7 +262,7 @@ class NotebookView(
             }
             is app.gumpaper.core.model.PlacedObject -> {
                 canvas.translate(p.xMm.toFloat(), p.yMm.toFloat()); canvas.rotate(p.rotDeg); canvas.scale(p.scale, p.scale)
-                objectArt?.draw(canvas, p, bag ?: return canvas.restore(), k * p.scale, p.placement.viewRectToLocal(local), ink, renderer, binding.night)
+                objectArt?.draw(canvas, p, bag ?: return canvas.restore(), k * p.scale, p.placement.viewRectToLocal(local), ink, renderer, binding.night, beneath = beneath)
             }
         }
         canvas.restore()
@@ -355,7 +360,7 @@ class NotebookView(
     /** The paper fresh tints on [p] blend against, or null over a picture. */
     private fun paperOf(p: Placed): Int? = when (p) {
         is app.gumpaper.core.model.ScriptureClip -> clipPainter?.art?.look(p.sourceBook)?.binding?.paperArgb
-        is PlacedObject -> if (p.look.picture != null) null else p.look.paperArgb
+        is PlacedObject -> if (p.look.shownPicture != null) null else p.look.paperArgb
         else -> binding.paperArgb
     }
 

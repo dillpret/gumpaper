@@ -22,7 +22,7 @@ object LookCodec {
         put("frame", l.frame.code, PLAIN.frame.code); put("frameMm", l.frameMm, PLAIN.frameMm); colour("frameArgb", l.frameArgb, PLAIN.frameArgb)
         colour("paper", l.paperArgb, PLAIN.paperArgb); put("texture", l.texture, PLAIN.texture)
         put("ruling", l.ruling.code, PLAIN.ruling.code); put("rulingMm", l.rulingMm, PLAIN.rulingMm)
-        put("pattern", l.pattern.code, PLAIN.pattern.code); colour("patternArgb", l.patternArgb, PLAIN.patternArgb)
+        put("pattern", l.pattern.code, PLAIN.pattern.code); colour("patternArgb", l.patternArgb, PLAIN.patternArgb); put("patternMm", l.patternMm, PLAIN.patternMm)
         // The three see-through values are always written with a material: retuning a preset must
         // never change what is already placed (OBJECT-24).
         if (l.material != Material.PAPER || !l.opaque || l.cloud != 0f || l.cutOff != 0f) {
@@ -30,6 +30,18 @@ object LookCodec {
         }
         put("finish", l.finish.code, PLAIN.finish.code); put("border", l.borderMm, PLAIN.borderMm); put("seed", l.seed, PLAIN.seed)
         return m.entries.joinToString(";") { "${it.key}=${it.value}" }
+    }
+
+    /** Pads and stickers share the pens' style table; this start tells them apart. */
+    private const val SHEET = "sheet="
+
+    fun encode(s: Sheet): String = "$SHEET${s.size.width}x${s.size.height};${encode(s.look)}"
+
+    /** The pad or sticker in [text], or null when it is a pen's style. */
+    fun sheet(text: String): Sheet? {
+        if (!text.startsWith(SHEET)) return null
+        val (w, h) = text.substring(SHEET.length, text.indexOf(';')).split('x').map { it.toDouble() }
+        return Sheet(decode(text.substringAfter(';')), app.gumpaper.core.MmSize(w, h))
     }
 
     fun decode(text: String): ObjectLook {
@@ -47,7 +59,7 @@ object LookCodec {
             frame = m["frame"]?.let { codeOf<FrameStyle>(it) } ?: PLAIN.frame, frameMm = d("frameMm", PLAIN.frameMm), frameArgb = colour("frameArgb", PLAIN.frameArgb),
             paperArgb = colour("paper", PLAIN.paperArgb), texture = f("texture", PLAIN.texture),
             ruling = m["ruling"]?.let { codeOf<SheetRuling>(it) } ?: PLAIN.ruling, rulingMm = d("rulingMm", PLAIN.rulingMm),
-            pattern = m["pattern"]?.let { codeOf<SheetPattern>(it) } ?: PLAIN.pattern, patternArgb = colour("patternArgb", PLAIN.patternArgb),
+            pattern = m["pattern"]?.let { codeOf<SheetPattern>(it) } ?: PLAIN.pattern, patternArgb = colour("patternArgb", PLAIN.patternArgb), patternMm = d("patternMm", PLAIN.patternMm),
             material = material, seeThrough = f("see", material.seeThrough), cloud = f("cloud", material.cloud), cutOff = f("cutOff", material.cutOff),
             finish = m["finish"]?.let { codeOf<Finish>(it) } ?: PLAIN.finish, borderMm = d("border", PLAIN.borderMm), seed = m["seed"]?.toInt() ?: PLAIN.seed,
         )
