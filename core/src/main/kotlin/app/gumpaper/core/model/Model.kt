@@ -314,47 +314,32 @@ data class Annotation(
  * knows where to go (CLIP-08).
  */
 data class ScriptureClip(
-    val surface: Surface,
+    override val surface: Surface,
     val sourceBook: Id,
     val bookCode: String,
     val fromChapter: Int,
     val fromVerse: Int,
     val toChapter: Int,
     val toVerse: Int,
-    val xMm: Double,
-    val yMm: Double,
-    val rotDeg: Float = 0f,
-    val scale: Float = 1f,
-    val trashedAt: Long? = null,
-    val taped: Boolean = false,
-) {
+    override val xMm: Double,
+    override val yMm: Double,
+    override val rotDeg: Float = 0f,
+    override val scale: Float = 1f,
+    override val trashedAt: Long? = null,
+    override val taped: Boolean = false,
+) : Placed {
     init {
         require(surface.kind == SurfaceKind.SCRIPTURE_CLIPPING && surface.parent != null) { "a clipping is a SCRIPTURE_CLIPPING surface on a parent" }
         require(toChapter > fromChapter || (toChapter == fromChapter && toVerse >= fromVerse)) { "a clipping's range runs forwards" }
     }
-    val id get() = surface.id
-    val parent get() = surface.parent!!
-    val widthMm get() = surface.size?.width ?: 0.0
-    val heightMm get() = surface.size?.height ?: 0.0
-    /** Where it lies on its parent: local millimetres to the parent's (rotated about its top-left). */
-    val placement get() = app.gumpaper.core.ink.Placement2D(xMm, yMm, rotDeg.toDouble(), scale.toDouble())
-    /** The book it lies in. */
-    val book get() = surface.book
-    /**
-     * Its place in the stack of clippings on its parent, lowest first (OBJECT-09): the surface's
-     * order key once it was moved or sent to the back, else its creation time, so the last placed
-     * or moved one lies on top.
-     */
-    val stackKey: String get() = surface.orderKey.ifEmpty { stackKeyOf(surface.createdAt) }
+    override fun placedAt(xMm: Double, yMm: Double, rotDeg: Float, scale: Float) = copy(xMm = xMm, yMm = yMm, rotDeg = rotDeg, scale = scale)
+    override fun withSurface(surface: Surface) = copy(surface = surface)
 
     companion object {
-        private const val STACK_OFFSET = 1_000_000_000_000_000L
-        /** A sortable stack key for [v] (a time in ms, or less for "beneath everything"). */
-        fun stackKeyOf(v: Long): String = "%019d".format(v + STACK_OFFSET)
-        /** The number a stack key stands for. */
-        fun stackValue(key: String): Long = key.toLong() - STACK_OFFSET
-        /** Clippings lowest in the stack first. */
-        val STACK: Comparator<ScriptureClip> = compareBy<ScriptureClip>({ it.stackKey }, { it.id.toString() })
+        /** Clippings lowest in the stack first (see [Placed.STACK]). */
+        val STACK: Comparator<ScriptureClip> = Comparator { a, b -> Placed.STACK.compare(a, b) }
+        fun stackKeyOf(v: Long): String = Placed.stackKeyOf(v)
+        fun stackValue(key: String): Long = Placed.stackValue(key)
     }
 }
 

@@ -22,6 +22,7 @@ object Schema {
         Migration(9, "Scripture clippings") { db -> V9.forEach { db.exec(it) } },
         Migration(10, "Notebook headings") { db -> V10.forEach { db.exec(it) } },
         Migration(11, "Taped clippings") { db -> V11.forEach { db.exec(it) } },
+        Migration(12, "Placed objects") { db -> V12.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -191,5 +192,18 @@ object Schema {
     private val V11 = listOf(
         // CLIP-05: a taped clipping is fixed to its paper as a writing surface (WU-23).
         """ALTER TABLE scripture_clip ADD COLUMN taped INTEGER NOT NULL DEFAULT 0""",
+    )
+
+    private val V12 = listOf(
+        // WU-26: a photo, sticker, sticky note or paper scrap is a surface (its size is the whole
+        // picture or sheet, its outline what shows) plus this row: how it looks (LookCodec text,
+        // which names its picture by content hash) and where it lies on its parent. Its ink is in
+        // the surface's own millimetres, so nothing here ever moves ink (OBJECT-20, OBJECT-21).
+        """CREATE TABLE placed_object(
+            surface_id BLOB PRIMARY KEY REFERENCES surface(id), book_id BLOB NOT NULL REFERENCES book(id), parent_id BLOB NOT NULL,
+            look TEXT NOT NULL, x_mm REAL NOT NULL, y_mm REAL NOT NULL, rot_deg REAL NOT NULL, scale REAL NOT NULL,
+            trashed_at INTEGER, taped INTEGER NOT NULL DEFAULT 0)""",
+        """CREATE INDEX placed_object_book ON placed_object(book_id)""",
+        """CREATE INDEX placed_object_parent ON placed_object(parent_id)""",
     )
 }

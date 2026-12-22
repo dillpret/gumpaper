@@ -31,6 +31,9 @@ object Edits {
             is Op.AddClipping -> store.insertClip(op.clip)
             is Op.RemoveClipping -> store.deleteClip(op.clip.id)
             is Op.SetClipping -> store.updateClip(op.to)
+            is Op.AddObject -> store.insertObject(op.item)
+            is Op.RemoveObject -> store.deleteObject(op.item.id)
+            is Op.SetObject -> store.updateObject(op.to)
             is Op.AddContainer -> store.insertContainer(op.container, op.place)
             is Op.RemoveContainer -> store.deleteContainer(op.container.id)
             is Op.SetContainer -> store.updateContainer(op.to)
@@ -49,11 +52,13 @@ object Edits {
         val ws = workspace.toBytes()
         when (change) {
             is History.Change.Recorded -> {
-                (change.droppedRedo + change.trimmed).forEach { db.exec("DELETE FROM history WHERE workspace_id = ? AND seq = ?", ws, it) }
+                (change.droppedRedo + change.trimmed).forEach { store.forgetHistory(workspace, it) }
                 db.exec(
                     "INSERT INTO history(workspace_id, seq, done, data, created_at) VALUES (?, ?, 1, ?, ?)",
                     ws, change.entry.seq, EditCodec.encode(change.entry.edit), now,
                 )
+                // IMPORT-04: a picture an undo or redo could bring back is never cleaned up.
+                for ((book, hash) in change.entry.edit.pictures()) store.keepForHistory(workspace, change.entry.seq, book, hash)
             }
             is History.Change.Flipped -> db.exec("UPDATE history SET done = ? WHERE workspace_id = ? AND seq = ?", change.done, ws, change.seq)
         }
@@ -75,7 +80,7 @@ object Edits {
     fun disposeWrite(workspace: Id, ops: List<Op>, now: Long) = PendingWrite("dispose") { s ->
         val e = Edit(Id.new(), workspace, ops)
         apply(s, e)
-        s.db.exec("DELETE FROM history WHERE workspace_id = ?", workspace.toBytes())
+        s.forgetHistory(workspace)
     }
 
     /** The write for an undo or redo: the edit to apply plus the history flip. */

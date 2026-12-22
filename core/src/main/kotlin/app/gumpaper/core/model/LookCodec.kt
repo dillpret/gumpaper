@@ -1,0 +1,55 @@
+package app.gumpaper.core.model
+
+import app.gumpaper.core.MmRect
+import java.util.Base64
+
+/**
+ * Stored text form of an [ObjectLook]: sorted `key=value` pairs, with only what differs from the
+ * defaults written, so a new option never changes how an older look is stored or read.
+ */
+object LookCodec {
+    private val PLAIN = ObjectLook()
+
+    fun encode(l: ObjectLook): String {
+        val m = java.util.TreeMap<String, String>()
+        fun put(k: String, v: Any?, plain: Any?) { if (v != plain) m[k] = v.toString() }
+        fun colour(k: String, v: Int, plain: Int) { if (v != plain) m[k] = v.toUInt().toString(16).padStart(8, '0') }
+        put("picture", l.picture, null); put("art", l.art, null)
+        l.crop?.let { m["crop"] = "${it.minX},${it.minY},${it.maxX},${it.maxY}" }
+        put("shape", l.shape.code, PLAIN.shape.code); put("corner", l.cornerMm, PLAIN.cornerMm)
+        l.cut?.let { m["cut"] = Base64.getEncoder().withoutPadding().encodeToString(it.encode()) }
+        put("edge", l.edge.code, PLAIN.edge.code)
+        put("frame", l.frame.code, PLAIN.frame.code); put("frameMm", l.frameMm, PLAIN.frameMm); colour("frameArgb", l.frameArgb, PLAIN.frameArgb)
+        colour("paper", l.paperArgb, PLAIN.paperArgb); put("texture", l.texture, PLAIN.texture)
+        put("ruling", l.ruling.code, PLAIN.ruling.code); put("rulingMm", l.rulingMm, PLAIN.rulingMm)
+        put("pattern", l.pattern.code, PLAIN.pattern.code); colour("patternArgb", l.patternArgb, PLAIN.patternArgb)
+        // The three see-through values are always written with a material: retuning a preset must
+        // never change what is already placed (OBJECT-24).
+        if (l.material != Material.PAPER || !l.opaque || l.cloud != 0f || l.cutOff != 0f) {
+            m["material"] = l.material.code; m["see"] = l.seeThrough.toString(); m["cloud"] = l.cloud.toString(); m["cutOff"] = l.cutOff.toString()
+        }
+        put("finish", l.finish.code, PLAIN.finish.code); put("border", l.borderMm, PLAIN.borderMm); put("seed", l.seed, PLAIN.seed)
+        return m.entries.joinToString(";") { "${it.key}=${it.value}" }
+    }
+
+    fun decode(text: String): ObjectLook {
+        val m = if (text.isEmpty()) emptyMap() else text.split(';').associate { it.substringBefore('=') to it.substringAfter('=') }
+        fun d(k: String, v: Double) = m[k]?.toDouble() ?: v
+        fun f(k: String, v: Float) = m[k]?.toFloat() ?: v
+        fun colour(k: String, v: Int) = m[k]?.toUInt(16)?.toInt() ?: v
+        val material = m["material"]?.let { codeOf<Material>(it) } ?: PLAIN.material
+        return ObjectLook(
+            picture = m["picture"], art = m["art"],
+            crop = m["crop"]?.split(',')?.map { it.toDouble() }?.let { MmRect(it[0], it[1], it[2], it[3]) },
+            shape = m["shape"]?.let { codeOf<CutShape>(it) } ?: PLAIN.shape, cornerMm = d("corner", PLAIN.cornerMm),
+            cut = m["cut"]?.let { Outline.decode(Base64.getDecoder().decode(it)) },
+            edge = m["edge"]?.let { codeOf<CutEdge>(it) } ?: PLAIN.edge,
+            frame = m["frame"]?.let { codeOf<FrameStyle>(it) } ?: PLAIN.frame, frameMm = d("frameMm", PLAIN.frameMm), frameArgb = colour("frameArgb", PLAIN.frameArgb),
+            paperArgb = colour("paper", PLAIN.paperArgb), texture = f("texture", PLAIN.texture),
+            ruling = m["ruling"]?.let { codeOf<SheetRuling>(it) } ?: PLAIN.ruling, rulingMm = d("rulingMm", PLAIN.rulingMm),
+            pattern = m["pattern"]?.let { codeOf<SheetPattern>(it) } ?: PLAIN.pattern, patternArgb = colour("patternArgb", PLAIN.patternArgb),
+            material = material, seeThrough = f("see", material.seeThrough), cloud = f("cloud", material.cloud), cutOff = f("cutOff", material.cutOff),
+            finish = m["finish"]?.let { codeOf<Finish>(it) } ?: PLAIN.finish, borderMm = d("border", PLAIN.borderMm), seed = m["seed"]?.toInt() ?: PLAIN.seed,
+        )
+    }
+}
