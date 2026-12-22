@@ -10,6 +10,9 @@ import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.core.Id
+import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.NotebookBinding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -22,7 +25,8 @@ import java.io.FileOutputStream
 /**
  * Cross references end to end (WU-24): offline, a finger held on a verse lights it and slides a
  * slip out of it with vote-ranked rows; a palm (the pen near the glass) or a plain tap opens
- * nothing; picking a row holds a clipping that a tap lays on the page; undo takes it away.
+ * nothing; tapping a row reads that passage, one Back away from the press; a row's clip button
+ * holds a clipping that a tap lays on the page; undo takes it away.
  */
 @RunWith(AndroidJUnit4::class)
 class XrefTest {
@@ -75,6 +79,15 @@ class XrefTest {
                 v.dispatchTouchEvent(ev(action, p[0], p[1], t0 + i * 8L, stylus = true))
             }
         }
+    }
+
+    /** A finger tapped at the middle of [r] on the open slip; how many lines of the page are lit right after. */
+    private fun tapSlip(s: ActivityScenario<MainActivity>, r: android.graphics.RectF) = on(s) { a ->
+        val slip = a.study!!.slip!!
+        t0 = SystemClock.uptimeMillis()
+        slip.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, r.centerX(), r.centerY(), t0))
+        slip.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, r.centerX(), r.centerY(), t0 + 60))
+        a.study!!.page.lit.size
     }
 
     private fun find(root: android.view.View?, test: (android.view.View) -> Boolean): android.view.View? {
@@ -150,9 +163,27 @@ class XrefTest {
             val target = findGen18()
             assertTrue("Genesis 1:8 is listed: ${rows.map { it.label }}", target >= 0)
 
-            // XREF-05: picking a row closes the slip and holds a clipping; nothing is placed yet.
+            // XREF-05: tapping a row closes the slip and opens the passage; one Back returns to the press.
             val clipsBefore = on(s) { _ -> page.clips.size }
-            on(s) { _ -> study.slip!!.pick(target) }
+            val from = on(s) { _ -> page.oy }
+            val lines = tapSlip(s, on(s) { _ -> study.slip!!.rowBounds(target) })
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) assertTrue("the passage is lit on arrival", lines > 0)
+            assertNull("the slip closes", on(s) { _ -> study.slip })
+            assertNull("reading holds no clipping", on(s) { _ -> study.pendingReference })
+            val top = on(s) { _ -> page.layout!!.verses.first { it.chapter == 1 && it.verse == 8 }.top }
+            on(s) { _ -> ((top - page.oy) * page.pxPerMm).let { assertTrue("verse 8 is in view below the controls: $it", it >= page.chromeTopPx && it < page.height / 2) } }
+            shot("xref-01b-opened")
+            assertEquals(app.gumpaper.core.nav.BackPriority.Action.RETURN_FROM_LINK, on(s) { _ -> study.back() })
+            assertEquals("back where the verse was pressed", from, on(s) { _ -> page.oy }, 0.01)
+
+            // XREF-05: the row's clip button, at least 48 dp, holds a clipping; nothing is placed yet.
+            press(s, p[0], p[1], 750)
+            waitFor("the slip after Back") { on(s) { _ -> study.slip?.shownRows?.isNotEmpty() == true } }
+            val clipAt = findGen18()
+            val button = on(s) { _ -> study.slip!!.clipBounds(clipAt) }
+            val dp48 = 48 * study.resources.displayMetrics.density
+            assertTrue("clip button $button", button.width() >= dp48 && button.height() >= dp48)
+            tapSlip(s, button)
             waitFor("the held clipping") { on(s) { _ -> study.pendingReference == "Genesis 1:8" } }
             waitFor("slip gone") { on(s) { _ -> study.slip == null } }
             assertEquals(clipsBefore, on(s) { _ -> page.clips.size })
@@ -165,7 +196,8 @@ class XrefTest {
             // Again, and this time a tap on the page lays it down: one undo step.
             press(s, p[0], p[1], 750)
             waitFor("the slip again") { on(s) { _ -> study.slip?.shownRows?.isNotEmpty() == true } }
-            on(s) { _ -> study.slip!!.pick(findGen18()) }
+            val again = findGen18()
+            tapSlip(s, on(s) { _ -> study.slip!!.clipBounds(again) })
             waitFor("held again") { on(s) { _ -> study.pendingReference != null } }
             val tap = floatArrayOf(page.left + page.width * 0.3f, page.height * 0.62f)
             press(s, tap[0], tap[1], 60)
@@ -208,6 +240,64 @@ class XrefTest {
             shot("xref-05-bible-clip-written")
             for (i in 0 until 5) { on(s) { _ -> study.undo() }; Thread.sleep(200) }
             waitFor("all undone") { on(s) { _ -> page.clips.size == clipsBefore } }
+        }
+    }
+
+    /** XREF-05, NAV-11: from a clipping on a notebook page, a reference opens in the Bible and one Back returns to the page. */
+    @Test fun aReferenceReadFromANotebookIsOneBackAway() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        val bible = BibleSetup.firstBible(graph)!!
+        val book = graph.onSaveThread { store ->
+            val d = NotebookShelf.newDraft(store, bible.bag, NotebookBinding(), System.currentTimeMillis(), Id::new)
+            NotebookShelf.bind(store, d.id, System.currentTimeMillis(), Id::new); d
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
+            // The Bible under the notebook is in another book, so opening the reference has to turn to Genesis.
+            on(s) { a -> a.study!!.let { it.jumpTo(it.bookIndex("PSA"), 2); it.openNotebook(book) } }
+            waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
+            val study = on(s) { a -> a.study!! }
+            on(s) { _ -> study.holdPassage("GEN", 1, 5, 1, 5) }
+            val (w, h) = on(s) { a -> a.window.decorView.width.toFloat() to a.window.decorView.height.toFloat() }
+            press(s, w * 0.5f, h * 0.4f, 40)
+            waitFor("clipping on the page") { on(s) { _ -> study.notebook!!.view.clips.values.flatten().size == 1 } }
+            waitFor("clipping drawn") { on(s) { _ -> !study.notebook!!.view.clipPainter!!.behind } }
+            val c = on(s) { _ ->
+                val v = study.notebook!!.view
+                val clip = v.clips.values.flatten().single()
+                val q = clip.placement.toView(clip.widthMm / 3, clip.heightMm / 2)
+                val (x, y) = v.pageScreen(v.indexOf(clip.parent), q.x, q.y); floatArrayOf(x, y)
+            }
+            press(s, c[0], c[1], 750)
+            waitFor("clip menu") { on(s) { _ -> study.clipMenuView != null } }
+            on(s) { _ -> find(study.clipMenuView) { it.contentDescription?.toString() == "Cross references" }!!.performClick() }
+            waitFor("the slip") { on(s) { _ -> study.slip?.shownRows?.isNotEmpty() == true } }
+            var i = -1
+            for (page in 0 until 20) {
+                i = on(s) { _ -> study.slip!!.shownRows.indexOfFirst { it.label == "Genesis 1:8" } }
+                if (i >= 0 || !on(s) { _ -> study.slip!!.nextPage() }) break
+            }
+            assertTrue("Genesis 1:8 is listed", i >= 0)
+            val place = on(s) { _ -> study.notebook!!.view.let { it.ox to it.oy } }
+            shot("xref-06-slip-on-notebook")
+            tapSlip(s, on(s) { _ -> study.slip!!.rowBounds(i) })
+            assertNull("the Bible is in front", on(s) { _ -> study.notebook })
+            assertEquals("turned to Genesis", app.gumpaper.store.BibleShelf.scrolls(graph.reader, bible)[on(s) { _ -> study.bookIndex("GEN") }].surface.id, on(s) { _ -> study.page.surface })
+            shot("xref-07-opened-from-notebook")
+            on(s) { _ -> study.back() }
+            assertEquals("one Back returns to the notebook", book.id, on(s) { _ -> study.notebook?.book?.id })
+            val now = on(s) { _ -> study.notebook!!.view.let { it.ox to it.oy } }
+            assertEquals(place.first, now.first, 0.5); assertEquals(place.second, now.second, 0.5)
+        }
+        // A delayed remember may still be posted from the closed screen; later tests expect a fresh start.
+        Thread.sleep(1800)
+        graph.onSaveThread { s ->
+            graph.saves.flush()
+            s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.nav.%'")
+            s.setMeta("study.notebook.${bible.id}", "")
+            s.disposeBook(book.id)
         }
     }
 }

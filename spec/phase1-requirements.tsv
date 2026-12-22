@@ -158,14 +158,15 @@ CREATE-06	auto	Duplicating a notebook or Bible creates an empty editable draft w
 CREATE-07	auto	Covers stay decoratable after binding.
 CREATE-09	auto	A light or dark look at the top of the book-creation workshop sets only colours; on first launch also chrome and starter pens.
 CREATE-10	auto	Footnote markers and cross-reference letters show their footnote or related verses on a finger press and hold, in the sample and the Bible.
-SAFE-08	deferred	A deleted object that means something or carries writing goes to the wastebasket as well a… [Deferred: needs placed objects (Phase 2/3)]
-SAFE-09	auto	Deleted books, notes and stationery first go to the wastebasket.
+SAFE-08	auto	A deleted object that means something or carries writing goes to the wastebasket as well as being undoable; blank ones come back only with Undo.
+SAFE-09	auto	Deleted books, notes, stationery and the objects in SAFE-08 first go to the wastebasket.
 SAFE-10	auto	The wastebasket keeps items until the user empties it or disposes of them; there is no aut…
 SAFE-11	auto	An item restored after its container was deleted is placed on the bag's first page.
 SAFE-12	auto	Permanent disposal and every other genuinely irreversible action require explicit confirma…
 SAFE-13	auto	Deleting a tool never erases marks made with it.
 SAFE-14	deferred	A deleted Keepsake and its pocket restore together. Disposal removes its collection but ke… [Deferred: needs Keepsakes (Phase 3)]
 SAFE-15	auto	Wherever the wastebasket is shown as an object that things can be dropped into, its lid li…
+SAFE-16	auto	An object in the wastebasket is shown as it looked and goes back to its place with its ink, or stays with Put back greyed out when its page is gone.
 UX-01	manual	Evoke a satchel, fresh notebooks, coloured pens, tactile paper and analogue stationery. Av…
 UX-02	manual	Layered physical items have slight shadows; subtle depth cues may show obscured content.
 UX-03	manual	Diegetic effects support the feeling without costing performance or transition speed. Inst…

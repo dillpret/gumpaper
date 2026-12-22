@@ -726,6 +726,38 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // SAFE-12: the Bible's undo history went with it.
             if (note.book == bible.id) { history.clear(); refreshUndo(); scheduleMarginRefresh() }
         }
+
+        private val art by lazy { app.gumpaper.app.bag.TakenOffArt(graph, bible.bag, clipArt) }
+        override fun drawTakenOff(t: app.gumpaper.app.bag.TakenOffThing, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
+
+        override fun takenOff(): List<app.gumpaper.app.bag.TakenOffThing> {
+            graph.onSaveThread { graph.saves.flush() }
+            return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
+        }
+
+        override fun putBack(t: app.gumpaper.app.bag.TakenOffThing) {
+            t.onBag?.let { bagTools.putBack(it); return }
+            if (t.stays != null) return
+            val edit = app.gumpaper.store.TakenOffPaper.putBack(t.thing)
+            when (edit.workspace) {
+                notebook?.book?.id -> notebook!!.doc.perform(edit)
+                bible.id -> { doc.perform(edit); scheduleMarginRefresh() }
+                // Like a note of another Bible: no undo step there, as its history isn't loaded.
+                else -> graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
+            }
+            graph.onSaveThread { graph.saves.flush() }
+            refreshUndo(); refreshBacklinks()
+        }
+
+        override fun throwAway(things: List<app.gumpaper.app.bag.TakenOffThing>) {
+            val (onBag, onPaper) = things.partition { it.onBag != null }
+            bagTools.disposeTakenOff(onBag.map { it.onBag!! })
+            // SAFE-12: an undo history that knew one of them went with it.
+            val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) }
+            if (bible.id in cleared) history.clear()
+            notebook?.let { if (it.book.id in cleared) it.history.clear() }
+            refreshUndo()
+        }
     }
 
     fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
@@ -1006,12 +1038,38 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         slip.abbrev = BibleImport.abbrevOf(graph.reader, source) ?: "ESV"
         slip.elevation = Ui.dp(context, 30f)
         slip.topClear = page.top + page.chromeTopPx + Ui.dp(context, 6f)
-        slip.onPick = { row -> closeXref(animated = true); startPending(book, row, refs) }
+        slip.onOpen = { row -> openReference(book, row) }
+        slip.onClip = { row -> closeXref(animated = true); startPending(book, row, refs) }
         slip.onGone = { removeView(slip); if (xrefSlip === slip) xrefSlip = null; if (lightsPage) { page.lit = emptyList(); page.litLevel = 0f } }
         addView(slip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         xrefSlip = slip
         slip.show("$name $ch:$v", refs, verse, anchor, x, note)
         if (lightsPage) animateLit(1f)
+    }
+
+    /**
+     * XREF-05: reads [row]'s passage in Bible [book], the one the references came from. Back returns
+     * to where the verse was pressed, in one press, a notebook page included (NAV-11).
+     */
+    private fun openReference(book: Id, row: app.gumpaper.text.CrossReferences.Row) {
+        if (row.omitted) return
+        val own = if (book == bible.id) bible else graph.reader.books(bible.bag).firstOrNull { it.id == book && it.trashedAt == null } ?: return
+        // It leaves with the page it was on: there is no verse left to slide back into.
+        closeXref(animated = false)
+        recordHop(link = true)
+        if (own.id == bible.id) landOnVerses(row.first, row.last)
+        else onOpenBibleThen?.invoke(own) { it.landOnVerses(row.first, row.last) }
+    }
+
+    /** Shows [first] near the top of the Bible panel, with [first] to [last] softly lit for a moment. */
+    private fun landOnVerses(first: app.gumpaper.core.xref.Verse, last: app.gumpaper.core.xref.Verse) {
+        if (!landOnVerse(first.bookId, first.chapter, first.verse)) return
+        val l = page.layout ?: return
+        // A chapter bound as its own page shows only its part of a longer range.
+        fun order(ch: Int, v: Int) = ch * 1000 + v
+        val range = order(first.chapter, first.verse)..order(last.chapter, last.verse)
+        glow(l.verses.filter { order(it.chapter, it.verse) in range }.distinctBy { order(it.chapter, it.verse) }.take(MAX_CLIP_VERSES)
+            .flatMap { app.gumpaper.text.layout.VerseHit.boxes(l, it.chapter, it.verse) })
     }
 
     private var litAnim: android.animation.ValueAnimator? = null
@@ -1906,8 +1964,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /**
      * A clipping's menu on the shared hold menu (UX-15), the same on the Bible page, in the margin
      * and in notebooks: tape or untape it (CLIP-05), or while it is unfinished change its words or
-     * verses (CLIP-14, PASTE-02), cross references for the verse under the finger (XREF-01), read it in its Bible, send it to the back (OBJECT-09), and
-     * take it off (undoable; its ink is kept). While the menu is open a loose clipping shows its
+     * verses (CLIP-14, PASTE-02), cross references for the verse under the finger (XREF-01), read
+     * it in its Bible, send it to the back (OBJECT-09), and take it off (Undo or the wastebasket
+     * brings it back with its ink, SAFE-08). While the menu is open a loose clipping shows its
      * resize grip (CLIP-04), and the menu lets touches through so it can still be dragged.
      * ([vx], [vy]) is the finger in the place's view.
      */
@@ -1969,7 +2028,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /**
      * A held photo, sticker, sticky note or paper scrap: the same menu every held thing opens
      * (UX-15). While it is open the grip shows, and the thing can still be dragged. Taking it off
-     * is an ordinary edit that Undo brings back, with no question asked (SAFE-08).
+     * is an ordinary edit that Undo brings back, with no question asked, and so does the wastebasket
+     * when it means something or has writing on it (SAFE-08).
      */
     private fun showObjectMenu(place: ClipPlace, p: app.gumpaper.core.model.Placed, vx: Float, vy: Float) {
         clipMenu?.dismiss()
@@ -2450,19 +2510,27 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onOpenBibleThen?.invoke(own) { it.landOnPassage(c) }
             return
         }
-        if (scrollOf(c) >= 0) { recordHop(link = true); landOnPassage(c) }
+        if (scrollOf(c.bookCode, c.fromChapter) >= 0) { recordHop(link = true); landOnPassage(c) }
     }
 
-    private fun scrollOf(c: app.gumpaper.core.model.ScriptureClip) = scrolls.indexOfFirst { it.bookId == c.bookCode && (it.chapter == null || it.chapter == c.fromChapter) }
+    private fun scrollOf(code: String, ch: Int) = scrolls.indexOfFirst { it.bookId == code && (it.chapter == null || it.chapter == ch) }
 
     /** Shows the passage [c] was cut from in this Bible. Where it was left from is already in the history. */
     internal fun landOnPassage(c: app.gumpaper.core.model.ScriptureClip) {
-        val i = scrollOf(c)
-        if (i < 0) return
+        landOnVerse(c.bookCode, c.fromChapter, c.fromVerse)
+    }
+
+    /** Shows [code] [ch]:[v] just below the top controls, closing a notebook lying over the Bible. False when this Bible has no such page. */
+    private fun landOnVerse(code: String, ch: Int, v: Int): Boolean {
+        val i = scrollOf(code, ch)
+        if (i < 0) return false
         val l = layoutOf(i)
         closeNotebook()
-        val y = (l.verses.firstOrNull { it.chapter == c.fromChapter && it.verse == c.fromVerse }?.top ?: l.chapterTop(c.fromChapter) ?: 0.0) - 8.0
-        if (i != index) openBook(i, y) else page.jumpTo(y)
+        val k = page.pxPerMm
+        val above = if (k > 0f) maxOf(8.0, page.chromeTopPx / k + 3.0) else 8.0
+        val y = (l.verses.firstOrNull { it.chapter == ch && it.verse == v }?.top ?: l.chapterTop(ch) ?: 0.0) - above
+        if (i != index) { notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED); openBook(i, y) } else page.jumpTo(y)
+        return true
     }
 
     // ---- Backlinks (CLIP-08, LABEL-04) ----
@@ -2603,9 +2671,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** Lamplight falls on the uses for a moment, so the eye finds them. */
-    private fun lightUses(r: KeepsakeUses.Result) {
+    private fun lightUses(r: KeepsakeUses.Result) =
+        glow(r.uses.map { app.gumpaper.text.layout.VerseHit.Box(it.box.minX, it.box.minY - 0.6, it.box.maxX, it.box.maxY + 0.6) })
+
+    /** Lights [mine] on the Bible page, fading after a moment. */
+    private fun glow(mine: List<app.gumpaper.text.layout.VerseHit.Box>) {
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
-        val mine = r.uses.map { app.gumpaper.text.layout.VerseHit.Box(it.box.minX, it.box.minY - 0.6, it.box.maxX, it.box.maxY + 0.6) }
         litAnim?.cancel(); page.lit = mine
         litAnim = android.animation.ValueAnimator.ofFloat(1f, 1f, 0f).apply {
             duration = LIGHT_MS; addUpdateListener { if (page.lit === mine) page.litLevel = it.animatedValue as Float }
@@ -3059,6 +3130,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         page.surface?.let { marginPositions[it] = margin.scrollY }
         index = i
         val l = layoutOf(i)
+        litAnim?.cancel(); page.lit = emptyList() // a glow belongs to the page being left
         page.show(scrolls[i].surface.id, l, BibleArt(PrintedText(l, graph.fonts, colours), look.paperArgb, look.paperTexture), yMm, zoom)
         refreshClips(); carryPlacing()
         refreshBacklinks()
