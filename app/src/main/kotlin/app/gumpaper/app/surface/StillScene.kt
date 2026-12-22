@@ -1,6 +1,7 @@
 package app.gumpaper.app.surface
 
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.RenderNode
 
 /**
@@ -14,7 +15,13 @@ import android.graphics.RenderNode
  * change, the view is zoomed); [draw] re-records it at the next frame. On a software canvas
  * (screenshots, tests) it simply draws the scene.
  */
-class StillScene(name: String = "still") {
+class StillScene(name: String = "still",
+    /**
+     * Kept as one ready picture. Without it only the drawing is kept: for a scene a [MovingPart]
+     * changes inside, or one larger than the screen, scrolled about.
+     */
+    private val picture: Boolean = true,
+) {
     private val node = RenderNode(name)
     private var valid = false
     private var w = 0
@@ -27,7 +34,7 @@ class StillScene(name: String = "still") {
             w = width; h = height
             node.setPosition(0, 0, width, height)
             // A compositing layer: the recorded drawing is rasterised once, then each frame is a blit.
-            node.setUseCompositingLayer(true, null)
+            if (picture) node.setUseCompositingLayer(true, null)
             val c = node.beginRecording(width, height)
             try { record(c) } finally { node.endRecording() }
             valid = true
@@ -35,8 +42,46 @@ class StillScene(name: String = "still") {
         canvas.drawRenderNode(node)
     }
 
+    /** The same for a scene that is told by what it shows: it is recorded again when [key] changes. */
+    fun draw(canvas: Canvas, width: Int, height: Int, key: Any, record: (Canvas) -> Unit) {
+        if (key != shown) { shown = key; valid = false }
+        draw(canvas, width, height, record)
+    }
+    private var shown: Any? = null
+
     fun invalidate() { valid = false }
 
     /** Frees the recording (the drag ended); the next drag records afresh. */
     fun release() { valid = false; node.discardDisplayList() }
+}
+
+/**
+ * The one thing that changes inside a [StillScene], such as the line under the pen, in its own
+ * place and order there: beneath a cover's stickers, above its ink. Each frame draws only this
+ * again, and everything over and under it stays as recorded. On a software canvas it is simply drawn.
+ */
+class MovingPart(name: String = "moving") {
+    private val node = RenderNode(name).apply { setClipToBounds(false) }
+    private val at = Matrix()
+    private val back = Matrix()
+    private var part: ((Canvas) -> Unit)? = null
+
+    /** Marks this place in the scene being recorded on [canvas] for what [draw] draws, now and at each [again]. */
+    fun place(canvas: Canvas, draw: (Canvas) -> Unit) {
+        @Suppress("DEPRECATION") canvas.getMatrix(at)
+        if (!canvas.isHardwareAccelerated || !at.invert(back)) { draw(canvas); return }
+        part = draw
+        again()
+        canvas.save(); canvas.concat(back); canvas.drawRenderNode(node); canvas.restore()
+    }
+
+    /** What moves has changed. */
+    fun again() {
+        val draw = part ?: return
+        // Under the scene's own transform, which ink reads to know how finely to draw.
+        val c = node.beginRecording()
+        try { c.concat(at); draw(c) } finally { node.endRecording() }
+    }
+
+    fun release() { part = null; node.discardDisplayList() }
 }

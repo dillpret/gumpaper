@@ -40,7 +40,13 @@ class PlacedObjectTest {
         val bag = BibleShelf.firstBag(writer, Id::new, 1).id
         val book = NotebookShelf.newDraft(writer, bag, NotebookBinding(), 1, Id::new)
         val page = NotebookShelf.bind(writer, book.id, 1, Id::new)
-        val reader = Store(JdbcDb(path))
+        /** Run once, after the next read of the database and before its result is used. */
+        var afterRead: (() -> Unit)? = null
+        private val readDb = JdbcDb(path)
+        val reader = Store(object : Db by readDb {
+            override fun <T> query(sql: String, vararg args: Any?, read: (Row) -> T): List<T> =
+                readDb.query(sql, *args, read = read).also { afterRead?.let { f -> afterRead = null; f() } }
+        })
         val sched = Sched()
         val doc = Document(reader, SaveQueue(writer, sched), History(book.id, depth), clock = { 1 })
         init { writer.insertPicture(Picture(bag, hash, "image/jpeg", 4000, 3000, 2_000_000, 1)) }
@@ -49,6 +55,15 @@ class PlacedObjectTest {
         fun does(vararg ops: Op) = doc.perform(Edit(Id.new(), book.id, ops.toList()))
         fun unused() = writer.unusedPictures(bag).map { it.hash }
         val everywhere = NotebookShelf.EVERYWHERE
+    }
+
+    @Test fun `an object saved while the page is being read is still found`() {
+        for (read in listOf<Pair<String, World.() -> List<PlacedObject>>>("page" to { doc.objectsOn(page.id) }, "book" to { doc.objectsInBook(book.id)[page.id].orEmpty() })) World().run {
+            val p = photo()
+            does(Op.AddObject(p))
+            afterRead = { sched.runAll() }
+            assertEquals(listOf(p), read.second(this), read.first)
+        }
     }
 
     @Test fun `placing, cropping and undoing never touch the ink on a photo`() = World().run {

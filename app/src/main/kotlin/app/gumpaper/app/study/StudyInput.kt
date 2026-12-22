@@ -101,7 +101,7 @@ class StudyInput(
         }
     }
     private val rippleStart = Runnable {
-        if (mode == Mode.PAN && !tapMoved && fingerIds.size <= 1 && canHold?.invoke(tapX, tapY) == true) view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS)
+        if (mode == Mode.PAN && !tapMoved && fingerIds.size <= 1 && canHold?.invoke(tapX, tapY) == true) { view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS); clipGestures.resting(tapX, tapY) }
     }
     private var marginDownX = 0f; private var marginDownY = 0f; private var marginMoved = false
     /** Screen x span of the divider: touches there pass through to it. */

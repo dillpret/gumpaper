@@ -151,6 +151,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         override var held: app.gumpaper.core.model.Placed?
             get() = layer.held
             set(v) { layer.carry(v) }
+        override fun ready(c: app.gumpaper.core.model.Placed) = layer.ready(c)
         override var selected: Id?
             get() = layer.selected
             set(v) { layer.selected = v }
@@ -159,7 +160,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and in notebooks. */
     val clipGestures = app.gumpaper.app.surface.ClipGestures(clipHost)
     private val ripple = PressRipple(this)
-    private val rippleStart = Runnable { if (!moved && !multi && canHold(downX, downY)) ripple.start(downX, downY, HOLD_MS - 110L) }
+    private val rippleStart = Runnable { if (!moved && !multi && canHold(downX, downY)) { ripple.start(downX, downY, HOLD_MS - 110L); clipGestures.resting(downX, downY) } }
     private var longPressed = false
 
     /** Sets the margin scroll directly (restoring a book's remembered position, MARGIN-13). */

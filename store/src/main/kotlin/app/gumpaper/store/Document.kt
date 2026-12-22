@@ -98,10 +98,8 @@ class Document(
      * labels): saved portions with unsaved changes applied. Notes with no marks left are absent.
      */
     fun noteBounds(scroll: Id): Map<Id, List<MmRect>> {
-        val snap = synchronized(lock) { LinkedHashMap(overlay) to HashMap(markNotes) }
-        val (pending, notesOf) = snap
+        val (pending, notesOf, links) = synchronized(lock) { Triple(LinkedHashMap(overlay), HashMap(markNotes), HashMap(markLinks)) }
         val out = LinkedHashMap<Id, MutableList<MmRect>>()
-        val links = synchronized(lock) { HashMap(markLinks) }
         fun noteOf(mark: Id, stored: Id?): Id? = if (mark in links) links.getValue(mark).first else stored
         for (p in reader.notePortions(scroll)) if (p.portion !in pending) noteOf(p.mark, p.note)?.let { out.getOrPut(it) { ArrayList() } += p.bounds }
         for (e in pending.values) {
@@ -170,20 +168,22 @@ class Document(
     private val objects = HashMap<Id, Pair<app.gumpaper.core.model.PlacedObject?, Long>>()
 
     /** Photos, stickers, sticky notes and scraps lying on [parent], saved and unsaved, lowest first (WU-26). */
-    fun objectsOn(parent: Id): List<app.gumpaper.core.model.PlacedObject> = withUnsaved(reader.objectsOn(parent)) { it.parent == parent }
+    fun objectsOn(parent: Id): List<app.gumpaper.core.model.PlacedObject> = withUnsaved({ reader.objectsOn(parent) }) { it.parent == parent }
 
     /** Live objects lying in [book] by parent surface, saved and unsaved, lowest first (one read for a notebook). */
-    fun objectsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.PlacedObject>> = withUnsaved(reader.objectsInBook(book)) { it.book == book }.groupBy { it.parent } - binnedPages()
+    fun objectsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.PlacedObject>> = withUnsaved({ reader.objectsInBook(book) }) { it.book == book }.groupBy { it.parent } - binnedPages()
 
-    private fun withUnsaved(saved: List<app.gumpaper.core.model.PlacedObject>, here: (app.gumpaper.core.model.PlacedObject) -> Boolean): List<app.gumpaper.core.model.PlacedObject> {
+    /** What [read] finds saved, with unsaved changes applied. */
+    private fun withUnsaved(read: () -> List<app.gumpaper.core.model.PlacedObject>, here: (app.gumpaper.core.model.PlacedObject) -> Boolean): List<app.gumpaper.core.model.PlacedObject> {
+        // Before the read: one saved in between is then in the snapshot, the read or both, never in neither.
         val pending = synchronized(lock) { HashMap(objects) }
-        return (saved.filter { it.id !in pending } + pending.values.mapNotNull { it.first }.filter(here))
+        return (read().filter { it.id !in pending } + pending.values.mapNotNull { it.first }.filter(here))
             .filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.Placed.STACK)
     }
 
     /** Objects in [scroll]'s margin sections by section, saved and unsaved, in one read (PERF-05). */
     fun objectsInMargin(scroll: Id, sections: Set<Id>): Map<Id, List<app.gumpaper.core.model.PlacedObject>> =
-        withUnsaved(reader.objectsInMargin(scroll)) { it.parent in sections }.groupBy { it.parent }
+        withUnsaved({ reader.objectsInMargin(scroll) }) { it.parent in sections }.groupBy { it.parent }
 
     /** An object as it is now, saved or unsaved (null once removed). */
     fun placedObject(id: Id): app.gumpaper.core.model.PlacedObject? {

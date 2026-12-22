@@ -254,6 +254,7 @@ class NotebookView(
         override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
         override fun clipById(id: Id) = layer.item(id)
         override fun fixed(c: Placed) = layer.fixed(c)
+        override fun ready(c: Placed) = layer.ready(c)
         override fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double> {
             val i = indexOf(c.parent).coerceAtLeast(0)
             return (ox + x / pxPerMm - pageX) to (oy + y / pxPerMm - pageY(i))

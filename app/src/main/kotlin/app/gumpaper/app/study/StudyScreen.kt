@@ -275,7 +275,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             if (e.ops.any { it is app.gumpaper.core.edit.Op.AddClipping || it is app.gumpaper.core.edit.Op.RemoveClipping || it is app.gumpaper.core.edit.Op.SetClipping ||
                     it is app.gumpaper.core.edit.Op.AddObject || it is app.gumpaper.core.edit.Op.RemoveObject || it is app.gumpaper.core.edit.Op.SetObject }) {
                 // What lies on the page and in the margin at once (a moved one is let go in the same frame), the rest after.
-                refreshClips(); post { refreshMargin(); refreshBacklinks() }
+                refreshClips(); post { refreshMarginSoon(); refreshBacklinks() }
             }
             // More than strokes changed: notes, links or what lies on the paper.
             if (!e.ops.all { it is app.gumpaper.core.edit.Op.AddMark || it is app.gumpaper.core.edit.Op.RemoveMark || it is app.gumpaper.core.edit.Op.ReplacePortions }) { arranged++; margin.dropClips() }
@@ -328,6 +328,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
         // Debug overlay (frame, tile and ink timings): long-press the reference pill.
         addView(debug, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 8; leftMargin = gap })
+        @Suppress("ClickableViewAccessibility") // Only listens; the pill still takes the touch.
+        reference.setOnTouchListener { v, e ->
+            // After the pill has shown it is pressed.
+            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.post { if (v.isPressed) readyPicker() }
+            false
+        }
         reference.setOnLongClickListener {
             debug.visibility = if (debug.visibility == VISIBLE) GONE else VISIBLE
             watchFrames(debug.visibility == VISIBLE)
@@ -368,7 +374,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         tools = inks.map { it.second }; toolItems = inks.map { it.first }
         // Their grain is made ready now, or the first pencil stroke would wait for it.
         val looks = tools.map { it.style }
-        kotlin.concurrent.thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) { looks.forEach(app.gumpaper.ink.Grain::warm) }
+        // The bag's pictures too, or opening it for the first time would draw every tool there.
+        val c = bagTools.contents
+        val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
+        kotlin.concurrent.thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
+            looks.forEach(app.gumpaper.ink.Grain::warm)
+            for ((tool, style) in things) if (!runCatching { app.gumpaper.app.bag.ToolArt.warm(tool, style?.let { graph.reader.look(it) }) }.getOrDefault(true)) break
+        }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
         // The pen in hand has just become a Keepsake: what it writes from now on is collected.
         input.pen = tools.getOrNull(current); notebook?.input?.pen = input.pen
@@ -3420,20 +3432,37 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     // ---- Book and chapter grids (NAV-01) ----
 
     internal fun openPicker() {
+        val ready = readyPicker?.takeIf { it.first == index }?.second
         closePicker()
-        // One entry per Bible book, even when each chapter is its own page (BIBLE-03).
-        val books = scrolls.map { it.bookId }.distinct()
-        fun pagesOf(b: Int) = scrolls.indices.filter { scrolls[it].bookId == books[b] }
-        val p = BookPicker(context, books.map { b -> scrolls.first { it.bookId == b }.name }, books,
-            { b -> pagesOf(b).flatMap { i -> scrolls[i].chapter?.let(::listOf) ?: layoutOf(i).chapters.map { it.chapter } } },
-            books.indexOf(scrolls.getOrNull(index)?.bookId).coerceAtLeast(0),
-            onPick = { b, c -> closePicker(); jumpTo(pagesOf(b).firstOrNull { scrolls[it].chapter == c } ?: pagesOf(b).first(), c) }, onClose = ::closePicker,
-            onShare = { openBibleExport() })
+        val p = ready ?: newPicker()
         picker = p
         addView(p, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    /** The picker for the book on screen, made and measured while the finger is still on its pill, so it is there as it lifts. */
+    private var readyPicker: Pair<Int, BookPicker>? = null
+
+    private fun readyPicker() {
+        if (notebook != null || picker != null || readyPicker?.first == index || width == 0) return
+        val p = newPicker()
+        p.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        measureChildWithMargins(p, MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), 0, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY), 0)
+        readyPicker = index to p
+    }
+
+    private fun newPicker(): BookPicker {
+        // One entry per Bible book, even when each chapter is its own page (BIBLE-03).
+        val books = scrolls.map { it.bookId }.distinct()
+        fun pagesOf(b: Int) = scrolls.indices.filter { scrolls[it].bookId == books[b] }
+        return BookPicker(context, books.map { b -> scrolls.first { it.bookId == b }.name }, books,
+            { b -> pagesOf(b).flatMap { i -> scrolls[i].chapter?.let(::listOf) ?: layoutOf(i).chapters.map { it.chapter } } },
+            books.indexOf(scrolls.getOrNull(index)?.bookId).coerceAtLeast(0),
+            onPick = { b, c -> closePicker(); jumpTo(pagesOf(b).firstOrNull { scrolls[it].chapter == c } ?: pagesOf(b).first(), c) }, onClose = ::closePicker,
+            onShare = { openBibleExport() })
+    }
+
     fun closePicker(): Boolean {
+        readyPicker = null
         val p = picker ?: return false
         removeView(p); picker = null
         return true

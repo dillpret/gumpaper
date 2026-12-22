@@ -428,10 +428,13 @@ class BookPicker(
  */
 private class WholeWords(context: android.content.Context) : TextView(context) {
     private var baseSp = 0f
+    private var fitted = 0; private var fittedText: CharSequence? = null
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
         if (baseSp == 0f) baseSp = textSize / resources.displayMetrics.scaledDensity
-        if (w > 0 && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+        if (w > 0 && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED && (w != fitted || text !== fittedText)) {
+            // The grid measures each cell several times over as it settles its rows.
+            fitted = w; fittedText = text
             val probe = android.graphics.Paint(paint).apply { textSize = baseSp * resources.displayMetrics.scaledDensity }
             val longest = text.split(' ').maxOfOrNull { probe.measureText(it) } ?: 0f
             val sp = if (longest > w) (baseSp * w / longest * 0.97f).coerceAtLeast(10f) else baseSp

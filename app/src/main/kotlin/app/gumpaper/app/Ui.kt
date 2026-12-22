@@ -10,6 +10,12 @@ import android.widget.TextView
 /** Small shared look for Phase 1 controls until the visual system (WU-19) replaces it. */
 object Ui {
     /**
+     * A thread for pictures someone is waiting to see. Not Java's low priorities: Android keeps
+     * those on its slow cores with a few percent of the time, and the picture comes late.
+     */
+    fun worker(name: String, work: Runnable) = Thread({ android.os.Process.setThreadPriority(5); work.run() }, name)
+
+    /**
      * Non-diegetic chrome colours (UX-10): Catppuccin Latte in light mode, Mocha in dark. Only
      * chrome uses these; bound paper, scripture, stationery, ink and pictures never do (UX-11).
      */

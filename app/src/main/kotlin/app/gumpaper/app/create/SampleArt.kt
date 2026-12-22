@@ -13,6 +13,7 @@ import android.text.TextPaint
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
 import app.gumpaper.app.study.ClipFade
+import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
@@ -211,6 +212,28 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
 
     private fun edge(b: BibleBinding) = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFE7DFCF.toInt() }
 
+    // The print and the margin beside it, kept as drawn: scrolling the sample, writing on it and
+    // pulling the margin's edge then only move them, instead of setting every word again.
+    private val sheetsShown = StillScene("sample sheets", picture = false)
+    private val marginShown = StillScene("sample margin", picture = false)
+
+    /** Draws the sheets with the page's top left corner at ([x], [y]) of [c], at [s] pixels per millimetre. */
+    fun showSheets(c: Canvas, b: BibleBinding, x: Float, y: Float, s: Float, tops: List<Float>) {
+        val pad = 4f * s
+        val w = b.pageWidthMm.toFloat() * s + 2 * pad; val h = ((tops.lastOrNull() ?: 0f) + (sheets.lastOrNull()?.layout?.heightMm?.toFloat() ?: 0f)) * s + 2 * pad
+        c.save(); c.translate(x - pad, y - pad)
+        sheetsShown.draw(c, w.toInt() + 1, h.toInt() + 1, listOf(b, s, tops, System.identityHashCode(sheets))) { it.translate(pad, pad); it.scale(s, s); drawSheets(it, b, s, tops) }
+        c.restore()
+    }
+
+    /** Draws the magic margin with its top left corner at ([x], [y]) of [c], as [drawMargin]. */
+    fun showMargin(c: Canvas, b: BibleBinding, x: Float, y: Float, widthMm: Float, heightMm: Float, s: Float, tops: List<Float>) {
+        val pad = s
+        c.save(); c.translate(x - pad, y - pad)
+        marginShown.draw(c, ((widthMm + 2) * s).toInt() + 1, ((heightMm + 2) * s).toInt() + 1, listOf(b, s, widthMm, heightMm, tops, System.identityHashCode(notes))) { it.translate(pad, pad); it.scale(s, s); drawMargin(it, b, widthMm, heightMm, tops, s) }
+        c.restore()
+    }
+
     /** Draws the sheets on [c], which is in spread millimetres at [s] pixels per millimetre. */
     fun drawSheets(c: Canvas, b: BibleBinding, s: Float, tops: List<Float>, cover: Boolean = true) {
         val pw = b.pageWidthMm.toFloat()
@@ -352,7 +375,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
         c.drawRect((f.minX - pad).toFloat(), (f.top - pad).toFloat(), (f.maxX + pad).toFloat(), (f.bottom + pad).toFloat(), fill)
         marks(c, b, n.sheet, under = true)
         // The print fades in a layer of its own, so marks never fade (owner 2026-12-19).
-        c.saveLayer(null, null)
+        c.saveLayer((f.minX - pad).toFloat(), (f.top - pad).toFloat(), (f.maxX + pad).toFloat(), (f.bottom + pad).toFloat(), null)
         PrintedText(l, graph.fonts, colours(b)).draw(c, MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad))
         ClipFade.applyMarked(c, l, f, n.marked)
         c.restore()
@@ -363,8 +386,10 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
         return bmp
     }
 
-    /** Forgets cached clippings (colours changed). */
-    fun dropClips() { clips.clear() }
+    /** Forgets cached clippings when [now] prints them otherwise than [was]: the cover, page edges and ruling are none of theirs. */
+    fun dropClips(was: BibleBinding, now: BibleBinding) { if (clipLook(was) != clipLook(now)) clips.clear() }
+
+    private fun clipLook(b: BibleBinding) = listOf(b.paperArgb, b.marginPaperArgb, b.bodyArgb, b.verseNumberArgb, b.headingArgb, b.christArgb, b.chapterNumberArgb)
 
     /**
      * Stand-in handwriting: joined loops of varied height grouped into words, like cursive seen

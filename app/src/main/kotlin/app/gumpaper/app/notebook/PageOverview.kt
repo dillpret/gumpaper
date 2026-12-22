@@ -40,7 +40,14 @@ class PageOverview(
 ) : FrameLayout(context) {
     private val gap = Ui.dp(context, 12f).toInt()
     private val grid = GridLayout(context)
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-thumbs").apply { priority = 4 } }
+    private val scroll = ScrollView(context).apply {
+        addView(grid)
+        setOnScrollChangeListener { _, _, _, _, _ -> askSeen() }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { askSeen() } }
+    }
+    /** The pages on screen, which are drawn; the rest wait until they are scrolled to. */
+    private val cells = ArrayList<Pair<View, Thumb>>()
+    private val worker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-thumbs", r) }
     private val renderer = TileRenderer(mode.view.meshes)
     private val thumbs = HashMap<Id, Bitmap>()
     private val pagesChanged: () -> Unit = { post { rebuild() } }
@@ -65,7 +72,7 @@ class PageOverview(
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         head.addView(Ui.donePill(context) { onClose() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         card.addView(head)
-        card.addView(ScrollView(context).apply { addView(grid) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
+        card.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { setMargins(gap * 3, gap * 5, gap * 3, gap * 3) })
         mode.doc.addSurfaceListener(pagesChanged)
         mode.doc.addListener(inkChanged)
@@ -78,14 +85,15 @@ class PageOverview(
     private fun rebuild() {
         val all = mode.pages.all
         val cols = ((width - gap * 10) / (thumbW + gap * 2)).toInt().coerceAtLeast(2)
-        grid.removeAllViews()
+        grid.removeAllViews(); cells.clear()
         grid.columnCount = cols
         all.forEachIndexed { i, s ->
             val waiting = s.id == mode.pages.waiting?.id
+            val thumb = Thumb(s, waiting)
             val cell = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
-                addView(Thumb(s, waiting), LinearLayout.LayoutParams(thumbW.toInt(), thumbH(s).toInt()))
+                addView(thumb, LinearLayout.LayoutParams(thumbW.toInt(), thumbH(s).toInt()))
                 addView(TextView(context).apply {
                     typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
                     text = if (waiting) "Next blank page" else "${i + 1}"; alpha = if (waiting) 0.6f else 0.9f
@@ -103,8 +111,20 @@ class PageOverview(
                     accessibilityActions(this, acts)
                 }
             }
-            grid.addView(cell)
+            grid.addView(cell); cells += cell to thumb
         }
+    }
+
+    /** How far down the sheet is, for the thread that draws pages. */
+    @Volatile private var seenY = 0
+
+    /** Draws the pages on screen, and a screen ahead of them either way, nearest the middle first. */
+    private fun askSeen() {
+        val h = scroll.height; if (h == 0) return
+        seenY = scroll.scrollY
+        val middle = seenY + h / 2
+        cells.filter { (c, _) -> c.bottom > scroll.scrollY - h && c.top < scroll.scrollY + 2 * h }
+            .sortedBy { (c, _) -> kotlin.math.abs((c.top + c.bottom) / 2 - middle) }.forEach { (_, t) -> t.ask() }
     }
 
     private fun accessibilityActions(v: View, acts: List<Pair<String, () -> Unit>>) {
@@ -239,20 +259,26 @@ class PageOverview(
         private val shadow = Paint().apply { color = 0x30000000 }
         private val paper = Paint().apply { color = mode.binding.paperArgb or 0xFF000000.toInt() }
         private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private var asked = false
+        @Volatile private var asked = false
+        private fun far(): Boolean { val c = parent as? View ?: return true; val y = seenY; val h = scroll.height; return c.bottom < y - 2 * h || c.top > y + 3 * h }
         init { alpha = if (waiting) 0.55f else 1f }
 
         override fun onDraw(canvas: Canvas) {
             canvas.drawRect(3f, 4f, width.toFloat(), height.toFloat(), shadow)
             canvas.drawRect(0f, 0f, width - 3f, height - 4f, paper)
             val b = thumbs[s.id]
-            if (b != null) { canvas.drawBitmap(b, null, android.graphics.RectF(0f, 0f, width - 3f, height - 4f), bmpPaint); return }
+            if (b != null) canvas.drawBitmap(b, null, android.graphics.RectF(0f, 0f, width - 3f, height - 4f), bmpPaint)
+        }
+
+        fun ask() {
             val size = s.size ?: return
-            if (asked) return
+            if (asked || width == 0 || s.id in thumbs) return
             asked = true
             val w = (width - 3).coerceAtLeast(1); val h = (height - 4).coerceAtLeast(1)
             val id = s.id
             worker.execute {
+                // Scrolled far past before its turn came: it is asked for again when it comes back.
+                if (far()) { asked = false; return@execute }
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 val region = MmRect(0.0, 0.0, size.width, size.height)
                 PageDrawing.draw(Canvas(bmp), renderer, region, w / size.width, mode.view.pageContent(id, region, preview = false, skip = null))

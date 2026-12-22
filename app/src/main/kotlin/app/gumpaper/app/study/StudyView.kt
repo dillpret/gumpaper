@@ -501,6 +501,7 @@ class StudyView(
         override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
         override fun clipById(id: Id) = layer.item(id)
         override fun fixed(c: app.gumpaper.core.model.Placed) = layer.fixed(c)
+        override fun ready(c: app.gumpaper.core.model.Placed) = layer.ready(c)
         override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float) = toSurface(x, y)
         override fun toView(c: app.gumpaper.core.model.Placed, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
         override var held: app.gumpaper.core.model.Placed?

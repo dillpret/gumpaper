@@ -78,7 +78,10 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     }
 
     /** The stroke so far as committed input, in the surface's millimetres. */
-    fun input() = app.gumpaper.core.ink.StrokeInput(DoubleArray(n) { xs[it].toDouble() }, DoubleArray(n) { ys[it].toDouble() }, ps.copyOf(n), ts.copyOf(n))
+    fun input() = input(n)
+    /** The same with the points the pen is expected to pass next: to draw, never to keep. */
+    fun inputAhead() = input(n + tail)
+    private fun input(n: Int) = app.gumpaper.core.ink.StrokeInput(DoubleArray(n) { xs[it].toDouble() }, DoubleArray(n) { ys[it].toDouble() }, ps.copyOf(n), ts.copyOf(n))
 
     private fun points(from: Int, to: Int) = StrokePoints(xs.copyOfRange(from, to), ys.copyOfRange(from, to), ps.copyOfRange(from, to), ts.copyOfRange(from, to))
 
@@ -106,7 +109,9 @@ class WetInk(val surface: Id, val style: BrushStyle) {
             }
             ToolType.PENCIL -> grain.drawPencil(canvas, style, points(0, n + tail), 0f, 0f)
             else -> {
-                val growing = if (style.texturedEdges) null else grown(style)
+                // Once the pen is up it is built exactly as the dry stroke is: Ink's growing shape can
+                // be a fraction of a pixel off along the edge.
+                val growing = if (style.texturedEdges || finished) null else grown(style)
                 if (growing != null) { strokes.draw(canvas, growing, canvas.matrix); return }
                 val pts = points(0, n + tail)
                 // Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
@@ -137,7 +142,6 @@ class WetInk(val surface: Id, val style: BrushStyle) {
             }
             s.enqueueInputs(Strokes.inputs(points(inkN, n)), Strokes.inputs(points(n, n + tail)))
             inkN = n
-            if (finished) s.finishInput()
             s.updateShape(Long.MAX_VALUE)
             inkVersion = version
             return s

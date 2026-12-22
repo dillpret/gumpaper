@@ -32,6 +32,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     /** The wearer's ink while a stroke or rub-out is under way (converted to object ink, or part rubbed out). */
     var liveBase: LabelInk? = null
     private var liveOwner: Id? = null
+    /** Where the line under the pen is in the scene, so that each point redraws only it. */
+    val moving = app.gumpaper.app.surface.MovingPart("line")
     private var liveDecor: Decor? = null
 
     /** What [owner] shows now: its working copy while the pen is on it, else [label]. */
@@ -48,7 +50,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val over = live?.takeIf { it.first == on.id && DecorArt.takesInk(decor) }
         if (over == null) drawInk(canvas, on.id, ink) else drawBase(canvas, ink)
         DecorArt.draw(canvas, on, decor, pxPerMm)
-        over?.let { if (inkArt != null) inkArt.draw(canvas, LabelInk.BLANK, pxPerMm, it.second to it.third) else LabelArt.stroke(canvas, it.second) }
+        if (over != null) moving.place(canvas) { c -> live?.let { if (inkArt != null) inkArt.draw(c, LabelInk.BLANK, pxPerMm, it.second to it.third) else LabelArt.stroke(c, it.second) } }
     }
 
     /** Ink without the line under the pen. */
@@ -64,8 +66,10 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     fun drawInk(canvas: Canvas, owner: Id, label: LabelInk) {
         val l = live?.takeIf { it.first == owner }
         if (!label.hasInk && l == null) return
-        if (inkArt != null) inkArt.draw(canvas, label, pxPerMm, l?.let { it.second to it.third })
-        else { label.strokes.forEach { LabelArt.stroke(canvas, it) }; l?.let { LabelArt.stroke(canvas, it.second) } }
+        if (l == null) { drawBase(canvas, label); return }
+        // Its ink with the line among it: a highlighter goes beneath what is written there already.
+        if (inkArt != null) moving.place(canvas) { c -> inkArt.draw(c, label, pxPerMm, live?.let { it.second to it.third }) }
+        else { label.strokes.forEach { LabelArt.stroke(canvas, it) }; LabelArt.stroke(canvas, l.second) }
     }
 
     companion object {
