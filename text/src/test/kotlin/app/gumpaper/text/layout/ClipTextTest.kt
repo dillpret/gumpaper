@@ -1,6 +1,6 @@
 package app.gumpaper.text.layout
 
-// Spec: CLIP-03, CLIP-06, XREF-06
+// Spec: CLIP-03, CLIP-06, CLIP-13, XREF-06
 
 import app.gumpaper.text.ScriptureItem
 import org.junit.Test
@@ -31,6 +31,16 @@ class ClipTextTest {
         assertTrue(l.runs.none { Markers.isMarker(l, it) })
         assertEquals(source.bodySizeMm, b.bodySizeMm)
         assertEquals(setOf(1, 2, 3), l.runs.filter { it.verse > 0 }.map { it.verse }.toSet())
+    }
+
+    @Test fun `the reference has its own strip beneath, and no verse moves for it`() {
+        val b = ClipText.binding(BibleBinding(columnWidthMm = 120.0), 60.0)
+        val chs = ClipText.chapters(23, 1, 23, 3, ::items)
+        val l = BibleTypesetter(b, FixedMeasurer).typeset(chs)
+        val without = BibleTypesetter(b.copy(bottomMm = ClipText.PAD_MM), FixedMeasurer).typeset(chs)
+        assertEquals(without.heightMm + ClipText.REFERENCE_MM, l.heightMm, 1e-9)
+        assertEquals(without.runs.map { Triple(it.text, it.x, it.baseline) }, l.runs.map { Triple(it.text, it.x, it.baseline) })
+        assertTrue(l.lines.maxOf { it.bottom } <= l.heightMm - ClipText.PAD_MM - ClipText.REFERENCE_MM + 1e-6)
     }
 
     @Test fun `verse numbers hung in the margin stay inside the scrap`() {

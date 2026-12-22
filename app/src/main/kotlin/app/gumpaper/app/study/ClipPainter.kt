@@ -81,7 +81,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
             renders--
             val epoch = epochNow()
             val ink = inkOf?.invoke(c.id, c.visible).orEmpty()
-            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer, c.look).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l.widthMm, c.look, epoch) }
+            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer, c.look, art.referenceLine(c)).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l.widthMm, c.look, epoch) }
         }
         canvas.save()
         canvas.translate(x, y)
@@ -130,9 +130,9 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         val room = ((4096 / zoom - (bottom - top)) / 2).coerceIn(0.0, (bottom - top) * 0.6)
         val from = (top - room).coerceAtLeast(0.0); val to = (bottom + room).coerceAtMost(whole)
         val ink = inkOf?.invoke(c.id, MmRect(c.visible.minX, from - art.padOf(c.look), c.visible.maxX, to)).orEmpty()
-        val look = art.binding(c)
+        val look = art.binding(c); val reference = art.referenceLine(c)
         worker.execute {
-            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer, c.look) }.getOrNull()
+            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer, c.look, reference) }.getOrNull()
             view.post {
                 banding -= c.id
                 if (b != null) { if (released) b.recycle() else { bands.put(c.id, Band(b, zoom, from, to, epoch, c.look))?.bmp?.recycle(); view.invalidate() } }

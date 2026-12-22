@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import app.gumpaper.app.AppGraph
 import app.gumpaper.core.Id
+import app.gumpaper.app.keepsake.reference
 import app.gumpaper.app.pictures.CutArt
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.ObjectLook
@@ -100,14 +101,14 @@ class ClipArt(private val graph: AppGraph) {
     fun render(
         layout: FrozenLayout, look: BibleBinding, k0: Float, behindArgb: Int,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
-        renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN,
+        renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN, reference: String? = null,
     ): Bitmap {
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = padOf(cut)
         val k = minOf(k0, sharpest(layout, cut))
         val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        drawScrap(Canvas(bmp), layout, look, k, behindArgb, ink, renderer, cut)
+        drawScrap(Canvas(bmp), layout, look, k, behindArgb, ink, renderer, cut, reference = reference)
         return bmp
     }
 
@@ -128,11 +129,12 @@ class ClipArt(private val graph: AppGraph) {
     fun renderBand(
         layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, topMm: Double, bottomMm: Double,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer, cut: ObjectLook = PLAIN,
+        reference: String? = null,
     ): Bitmap {
         val w = ((layout.widthMm + 2 * padOf(cut)) * k).toInt().coerceIn(1, 4096); val h = ((bottomMm - topMm) * k).toInt().coerceIn(1, 4096)
         return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
             val c = Canvas(b); c.translate(0f, -(topMm * k).toFloat())
-            drawScrap(c, layout, look, k, behindArgb, ink, renderer, cut)
+            drawScrap(c, layout, look, k, behindArgb, ink, renderer, cut, reference = reference)
         }
     }
 
@@ -154,6 +156,8 @@ class ClipArt(private val graph: AppGraph) {
         renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN,
         /** How far it stands off the paper; what tape holds lies flatter. */
         lift: Float = 1f,
+        /** Scripture's reference, printed small under its last verse (CLIP-13); null for pasted text. */
+        reference: String? = null,
     ) {
         val clip = android.graphics.Rect()
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
@@ -192,7 +196,7 @@ class ClipArt(private val graph: AppGraph) {
         }
         val (tints, inks) = if (renderer == null) emptyList<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints))
-        inWindow { art.drawPrinted(c, region, k.toDouble()) }
+        inWindow { art.drawPrinted(c, region, k.toDouble()); reference?.let { drawReference(c, layout, look, it, plain) } }
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
         if (cut.edge == app.gumpaper.core.model.CutEdge.TORN) CutArt.drawTear(c, outline!!, ObjectShape.tornFace(size, cut).toPath())
         // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
@@ -221,10 +225,40 @@ class ClipArt(private val graph: AppGraph) {
         if (clip.rotDeg != 0f) c.rotate(clip.rotDeg)
         if (clip.scale != 1f) c.scale(clip.scale, clip.scale)
         c.save(); c.translate(-pad, -pad)
-        drawScrap(c, l, binding(clip), k, behindArgb, ink, renderer, clip.look, lift = if (held) CutArt.HELD_LIFT else 1f)
+        drawScrap(c, l, binding(clip), k, behindArgb, ink, renderer, clip.look, lift = if (held) CutArt.HELD_LIFT else 1f, reference = referenceLine(clip))
         c.restore()
         if (clip.taped) ClipPainter.drawTape(c, (l.widthMm * k).toFloat(), k)
         c.restore()
+    }
+
+    /**
+     * The reference in the strip kept for it under the text (CLIP-13), in millimetres: at the right,
+     * like the source under a quotation, or in the middle of a clipping cut to a shape, whose
+     * corners may be gone. A long one shrinks to fit.
+     */
+    private fun drawReference(c: Canvas, layout: FrozenLayout, look: BibleBinding, text: String, plain: Boolean) {
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.SUBPIXEL_TEXT_FLAG or android.graphics.Paint.LINEAR_TEXT_FLAG)
+        p.typeface = graph.fonts.typeface(app.gumpaper.text.layout.FontRef(look.bodyFamily))
+        p.color = look.verseNumberArgb
+        // Set at the size text is measured at everywhere, then scaled: tiny sizes round their advances.
+        p.textSize = PaintMeasurer.REF_SIZE
+        val room = (layout.widthMm - 2 * ClipText.PAD_MM).toFloat()
+        val w = p.measureText(text)
+        val s = minOf((ClipText.REFERENCE_SIZE_MM / PaintMeasurer.REF_SIZE).toFloat(), room / w)
+        c.save()
+        c.translate((ClipText.PAD_MM + if (plain) room - w * s else (room - w * s) / 2).toFloat(), (layout.heightMm - ClipText.PAD_MM - 0.4).toFloat())
+        c.scale(s, s)
+        c.drawText(text, 0f, 0f, p)
+        c.restore()
+    }
+
+    private val bookNames = ConcurrentHashMap<Id, Map<String, String>>()
+
+    /** What [c] prints under its text: "Romans 8:28-30" with its own Bible's book name, or null for pasted text. */
+    fun referenceLine(c: ScriptureClip): String? {
+        if (c.pasted != null) return null
+        val source = look(c.sourceBook).source ?: return c.reference(c.bookCode)
+        return c.reference(bookNames.getOrPut(source) { BibleImport.books(graph.reader, source).toMap() }[c.bookCode] ?: c.bookCode)
     }
 
     /** Forgets a Bible's look (after a cover or colour change). */

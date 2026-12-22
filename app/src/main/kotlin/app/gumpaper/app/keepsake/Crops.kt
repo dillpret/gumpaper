@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** The verses of a scripture clipping, such as "Psalm 23:1-3", after [bookName]. */
 fun ScriptureClip.reference(bookName: String): String =
     if (fromChapter == toChapter) "$bookName $fromChapter:$fromVerse" + (if (toVerse != fromVerse) "-$toVerse" else "")
-    else "$bookName $fromChapter:$fromVerse-$toChapter:$toVerse"
+    else "$bookName $fromChapter:$fromVerse\u2013$toChapter:$toVerse"
 
 /**
  * Draws a Keepsake's clippings (TAG-07, TAG-08) from the pages as they are saved now: the piece of
