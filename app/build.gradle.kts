@@ -76,6 +76,9 @@ android {
     }
 
     testOptions { animationsDisabled = true }
+
+    // Data saved by earlier builds (OlderDataTest), for starting the app on it.
+    sourceSets.getByName("androidTest").assets.srcDir("../store/src/test/resources")
 }
 
 dependencies {

@@ -22,6 +22,21 @@ ESV text is never committed to this repository (TEXT-04).
   (`app.gumpaper.preview`) with their own data. The everyday app (`app.gumpaper`) is built and
   published only from `main`, signed with the release key (see `signing/README.md`).
 
+## Data saved by earlier builds
+
+`store/src/test/resources/older` holds one small, made-up database for each schema and format the
+app has saved in. `OlderDataTest` upgrades every one with the current code, reads all of it and
+takes every undo step in it; `OlderDataStartTest` starts the app on two of them on the emulator.
+
+A change to the schema or to a stored format fails `OlderDataTest` until its own sample is kept too:
+
+1. If it saves something new, add that to `SampleData.kt` (a new column nothing fills also fails).
+2. Run `./gradlew -Pgumpaper.jvmOnly=true :store:saveSampleData` and commit the new file.
+
+Never replace or remove a file that is on `main`: it is the only copy of what that build saved.
+If two branches took the same schema number, the one merged second renumbers its step and makes
+its file again.
+
 ## License
 
 GumPaper is free software: you can redistribute it and/or modify it under the terms of the GNU

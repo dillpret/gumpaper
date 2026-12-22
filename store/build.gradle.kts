@@ -33,3 +33,16 @@ val bench by tasks.registering(Test::class) {
     outputs.upToDateWhen { false }
     testLogging { events("failed", "standard_out"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStandardStreams = true }
 }
+
+// Keeps a sample of what this build saves, for later builds to open (OlderDataTest, ADR 0009):
+// `./gradlew :store:saveSampleData`, whenever the schema or a stored format has changed.
+val saveSampleData by tasks.registering(Test::class) {
+    description = "Adds this build's sample data to src/test/resources/older."
+    group = "build"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter { includeTestsMatching("app.gumpaper.store.SaveSampleData") }
+    systemProperty("gumpaper.olderData", layout.projectDirectory.dir("src/test/resources/older").asFile.path)
+    outputs.upToDateWhen { false }
+    testLogging { events("failed", "standard_out"); showStandardStreams = true }
+}
