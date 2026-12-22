@@ -185,7 +185,10 @@ class LetteringTest {
         }
     }
 
-    /** LETTER-05: at the end of a thousand words, a letter is laid out and drawn well inside a breath. */
+    /**
+     * LETTER-05: at the end of a thousand words, a letter costs little more than in Android's own text
+     * box. Measured against that box, as test machines differ in speed by more than half.
+     */
     @Test fun aThousandWordsStayQuickToTypeIn() {
         val graph = AppGraph.get(inst.targetContext)
         inNotebook(graph) { s ->
@@ -195,17 +198,28 @@ class LetteringTest {
             waitFor("typing box") { on(s) { it.study!!.letterEditor != null } }
             type(s, List(1000) { listOf("morning", "the", "keeper", "walked", "along", "a", "river", "and")[it % 8] }.joinToString(" "))
             Thread.sleep(500)
-            val each = LongArray(30) {
-                on(s) { a ->
-                    val e = a.study!!.letterEditor!!; val t = System.nanoTime()
-                    e.box.text.insert(e.box.selectionEnd, "abc defg "[it % 9].toString())
-                    e.measure(android.view.View.MeasureSpec.makeMeasureSpec(e.width, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(e.height, android.view.View.MeasureSpec.EXACTLY))
-                    e.layout(e.left, e.top, e.right, e.bottom)
-                    System.nanoTime() - t
-                }.also { Thread.sleep(20) }
-            }.sorted()
-            Log.i("GumPaperTest", "LETTER-05 typing at the end of 1000 words: median ${each[15] / 1e6} ms, slowest ${each.last() / 1e6} ms")
-            assertTrue("median ${each[15] / 1e6} ms", each[15] < 40_000_000)
+            // Android's own text box with the same words, typeface and width, on the same machine at the same time.
+            val plain = on(s) { a ->
+                val e = a.study!!.letterEditor!!; val box = e.box
+                android.widget.EditText(a).apply {
+                    typeface = box.typeface; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, box.textSize); inputType = box.inputType
+                    breakStrategy = box.breakStrategy; hyphenationFrequency = box.hyphenationFrequency; background = null; visibility = android.view.View.INVISIBLE
+                    setText(box.text.toString()); setSelection(text.length); e.addView(this, box.width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+                }
+            }
+            fun letter(i: Int, of: (MainActivity) -> android.widget.EditText) = on(s) { a ->
+                val e = a.study!!.letterEditor!!; val v = of(a); val exactly = android.view.View.MeasureSpec.EXACTLY; val t = System.nanoTime()
+                v.text.insert(v.selectionEnd, "abc defg "[i % 9].toString())
+                e.measure(android.view.View.MeasureSpec.makeMeasureSpec(e.width, exactly), android.view.View.MeasureSpec.makeMeasureSpec(e.height, exactly))
+                e.layout(e.left, e.top, e.right, e.bottom)
+                System.nanoTime() - t
+            }.also { Thread.sleep(20) }
+            val ours = LongArray(45); val theirs = LongArray(45)
+            for (i in ours.indices) { ours[i] = letter(i) { it.study!!.letterEditor!!.box }; theirs[i] = letter(i) { plain } }
+            on(s) { it.study!!.letterEditor!!.removeView(plain) }
+            val mine = ours.sorted()[22] / 1e6; val android = theirs.sorted()[22] / 1e6
+            Log.i("GumPaperTest", "LETTER-05 typing at the end of 1000 words: median $mine ms, a plain text box $android ms, slowest ${ours.max() / 1e6} ms")
+            assertTrue("median $mine ms, a plain text box $android ms", mine < android * 1.5)
             shot("112-long-text")
             val t = SystemClock.uptimeMillis(); done(s); Log.i("GumPaperTest", "LETTER-05 finished in ${SystemClock.uptimeMillis() - t} ms")
             waitFor("drawn") { on(s) { it.study!!.notebook!!.view.tiles.busy == 0 } }; shot("113-long-text-set")
