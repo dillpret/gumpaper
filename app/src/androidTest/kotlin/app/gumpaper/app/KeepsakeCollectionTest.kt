@@ -51,6 +51,7 @@ class KeepsakeCollectionTest {
     }
 
     private fun shot(name: String, settleMs: Long = 600) {
+        Log.i("GumPaperTest", "at $name")
         inst.waitForIdleSync(); Thread.sleep(settleMs)
         val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
         val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
@@ -90,7 +91,9 @@ class KeepsakeCollectionTest {
 
     /** Waits for the open collection to be read and everything on screen in it drawn. */
     private fun settled(s: ActivityScenario<MainActivity>) {
+        Log.i("GumPaperTest", "collection opening")
         waitFor("the clippings read") { on(s) { it.study!!.collection?.loaded == true } }
+        Log.i("GumPaperTest", "collection read")
         waitFor("the clippings drawn") { on(s) { it.study!!.collection!!.grid.settled } }
     }
 
