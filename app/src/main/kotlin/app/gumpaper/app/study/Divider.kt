@@ -3,14 +3,16 @@ package app.gumpaper.app.study
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import app.gumpaper.app.Ui
 import kotlin.math.abs
 
 /**
  * The hard divider between the Bible and the magic margin (MARGIN-02): drag to set the share,
- * drag nearly closed to collapse it to a small grab handle, tap the handle to reopen.
+ * drag nearly closed to collapse it to a small grab handle, drag or tap the handle to reopen.
  * Positions reported to the callbacks are in the parent's x.
  */
 class Divider(context: Context) : View(context) {
@@ -18,7 +20,10 @@ class Divider(context: Context) : View(context) {
     var onRelease: ((Float) -> Unit)? = null
     var onTapCollapsed: (() -> Unit)? = null
     var collapsed = false
-        set(v) { field = v; invalidate() }
+        set(v) { if (field != v) { field = v; invalidate(); guardHandle() } }
+    /** False while something covers the divider, so its handle claims nothing from the system. */
+    var reachable = true
+        set(v) { if (field != v) { field = v; guardHandle() } }
 
     private val line = Paint().apply { color = 0x33000000 }
     private val back = Paint().apply { color = 0xFFF3EDE0.toInt() }
@@ -28,12 +33,29 @@ class Divider(context: Context) : View(context) {
 
     init { contentDescription = "Margin divider" }
 
+    private fun handle(out: RectF) = out.set(width * 0.2f, height * 0.45f, width * 0.8f, height * 0.55f)
+
+    /**
+     * Collapsed, the handle lies on the screen edge, where Android's swipe for Back takes over
+     * any drag. The handle and a little space above and below it are kept for the margin
+     * (Android allows at most 200 dp of an edge); the rest of the edge still goes Back.
+     */
+    private fun guardHandle() {
+        systemGestureExclusionRects = if (!collapsed || !reachable || width == 0) emptyList() else {
+            handle(r)
+            val reach = (r.height() / 2 + Ui.dp(context, 24f)).coerceAtMost(Ui.dp(context, 100f))
+            listOf(Rect(0, (r.centerY() - reach).toInt(), width, (r.centerY() + reach).toInt()))
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); guardHandle() }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         canvas.drawRect(0f, 0f, w, h, back)
         canvas.drawRect(w / 2 - 1f, 0f, w / 2 + 1f, h, line)
         // Grab handle in the middle.
-        r.set(w * 0.2f, h / 2 - h * 0.05f, w * 0.8f, h / 2 + h * 0.05f)
+        handle(r)
         canvas.drawRoundRect(r, w * 0.3f, w * 0.3f, grip)
     }
 
