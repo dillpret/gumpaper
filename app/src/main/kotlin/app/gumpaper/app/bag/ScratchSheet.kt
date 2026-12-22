@@ -201,7 +201,7 @@ class ScratchSheet(
             b = android.graphics.Bitmap.createBitmap((r.width * k).toInt().coerceIn(1, 4096), (r.height * k).toInt().coerceIn(1, 4096), android.graphics.Bitmap.Config.ARGB_8888)
             val c = Canvas(b); c.scale(k, k); c.translate((o.xMm - r.minX).toFloat(), (o.yMm - r.minY).toFloat())
             val beneath = app.gumpaper.ink.Beneath(base, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (base.width - ox) / k.toDouble(), (base.height - oy) / k.toDouble()), k.toDouble())
-            p.art.draw(c, o, p.bag, k.toDouble(), o.visible, pieceInk, renderer, darkBehind = false, beneath = if (o.look.opaque) null else beneath)
+            p.art.draw(c, o, p.bag, k.toDouble(), o.visible, pieceInk, renderer, darkBehind = false, beneath = if (o.look.opaque) null else beneath, pageArgb = 0xFFFBF7EC.toInt())
             pieceBmp = b; pieceKey = key
         }
         canvas.drawBitmap(b, ((r.minX * k) + ox).toFloat(), ((r.minY * k) + oy).toFloat(), null)

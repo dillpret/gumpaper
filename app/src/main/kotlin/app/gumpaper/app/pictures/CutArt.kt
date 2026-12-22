@@ -17,6 +17,9 @@ import kotlin.math.max
  * nothing is kept between calls, so tile threads can share it.
  */
 object CutArt {
+    /** What tape or stickers hold down lies this much closer to its paper than what is loose (OBJECT-11). */
+    const val HELD_LIFT = 0.45f
+
     /** The shadow of a piece cut to [path], resting [lift] (1 = a sheet of paper) off what it lies on. */
     fun drawShadow(
         c: Canvas, path: Path, k: Double, dark: Boolean, lift: Float, scale: Float, rotDeg: Float,

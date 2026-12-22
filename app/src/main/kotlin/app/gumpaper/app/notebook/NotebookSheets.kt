@@ -24,7 +24,7 @@ object NotebookSheets {
             Sheet(w, h, "page $n") { canvas, renderer, k ->
                 val region = MmRect(0.0, 0.0, w, h)
                 // The page as its tiles show it: headings, clippings, photos and everything else on it.
-                PageDrawing.draw(canvas, renderer, region, k, mode.view.pageContent(s.id, region, preview = false, skip = null, outline = s.outline, lifted = null))
+                PageDrawing.draw(canvas, renderer, region, k, mode.view.pageContent(s.id, region, preview = false, skip = null, outline = s.outline, lifted = emptySet()))
                 if (b.pageNumbers) {
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         textAlign = Paint.Align.CENTER; color = NotebookArt.numberArgb(b); textSize = (NotebookArt.NUMBER_SIZE_MM * k).toFloat()
@@ -47,7 +47,7 @@ object NotebookSheets {
         val rects = ExportPlan.canvasSheets(inkBounds, b.widthMm, b.heightMm)
         return rects.mapIndexed { i, r ->
             Sheet(r.width, r.height, if (rects.size == 1) "canvas" else "part ${i + 1}") { canvas, renderer, k ->
-                PageDrawing.draw(canvas, renderer, r, k, mode.view.pageContent(s.id, r, preview = false, skip = null, outline = s.outline, lifted = null))
+                PageDrawing.draw(canvas, renderer, r, k, mode.view.pageContent(s.id, r, preview = false, skip = null, outline = s.outline, lifted = emptySet()))
             }
         }
     }

@@ -117,6 +117,9 @@ class StudyInput(
     /** The one stylus pipeline shared by the page and the margin (and the bag's Decorate mode). */
     private val writer = PenWriter(ipv, doc, workspace) { view.style(it) }
 
+    /** Laying tape while a roll is in hand. */
+    val tape = app.gumpaper.app.surface.TapePull(doc, workspace)
+
     private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
 
     override fun onTouch(v: View, e: MotionEvent): Boolean {
@@ -208,13 +211,19 @@ class StudyInput(
                     // Ruled lines and the clipping take no ink; only a section's writing area does.
                     m!!.writableAt(e.x - marginLeft, e.y)?.let { SectionTarget(m, it) }
                 } else if (view.surface != null && view.layout != null) PageTarget(e.x, e.y) else null
+                if (t != null && !erasing && tape.roll != null) {
+                    onTap?.invoke()
+                    tape.down(t, if (t is SectionTarget) t.m.layer else view.layer, e.x, e.y); mode = Mode.PEN
+                    (t as? SectionTarget)?.let { onSectionWriting?.invoke(it.sec, null) }
+                    return true
+                }
                 if (t == null || !writer.down(v, e, t, pen, erasing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
                 mode = Mode.PEN
                 if (!erasing) (t as? SectionTarget)?.let { onSectionWriting?.invoke(it.sec, null) }
             }
-            MotionEvent.ACTION_MOVE -> if (mode == Mode.PEN) writer.move(e)
+            MotionEvent.ACTION_MOVE -> if (mode == Mode.PEN) { if (tape.pulling) tape.move(view, e.x, e.y) else writer.move(e) }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (mode == Mode.PEN) writer.up(e)
+                if (mode == Mode.PEN) { if (tape.pulling) tape.up(view, e.x, e.y, lay = e.actionMasked == MotionEvent.ACTION_UP) else writer.up(e) }
                 mode = Mode.NONE; penPointer = -1
             }
         }
@@ -236,6 +245,7 @@ class StudyInput(
             // ENG-15: a shaped surface takes ink only inside its outline (bound scrolls are rectangles).
             return SurfaceStack(view.layer.stack(surface) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))))
         }
+        override val paper get() = view.layout!!.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) }
         override fun newMark(action: Id, styleId: Id, style: BrushStyle): Pair<Mark, List<Op>> {
             if (onClip) return Mark(Id.new(), action, styleId) to emptyList()
             // ANNO-05, ANNO-11: the mark joins the focused note, or creates the armed one.
@@ -262,6 +272,7 @@ class StudyInput(
         override val live get() = m.live
         override val pxPerMm get() = m.pxPerMm
         override fun viewToSurface() = m.viewToSection(sec, marginLeft)
+        override val paper get() = MmRect(0.0, 0.0, m.widthFrom(sec, 0.0), 1e9)
         // Nothing crosses the ruled line or the vertical rule: the writable area starts at the origin.
         override fun stack() = SurfaceStack(m.layer.stack(surface) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(MmRect(0.0, 0.0, 100_000.0, 100_000.0)))))
         // Writing deeper grows the section live (MARGIN-09).

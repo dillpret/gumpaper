@@ -43,15 +43,23 @@ class ObjectArt(private val pictures: PictureStore) {
         ink: List<Pair<InkPortion, BrushStyle>>, renderer: TileRenderer, darkBehind: Boolean, shadow: Boolean = true,
         /** What lies beneath it on its page, for a see-through piece; without it (held in the hand) it is only thinner. */
         beneath: Beneath? = null,
+        /** Tape or stickers hold it down: it lies flatter (OBJECT-11). */
+        held: Boolean = false,
+        /** The colour of the paper it lies on, which thin materials hide first; without it, its own. */
+        pageArgb: Int = o.look.paperArgb,
     ) {
         val size = o.surface.size!!; val look = o.look
         val outline = o.surface.outline ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)
         val path = outline.toPath()
         val cutOut = cutOut(o, bag)
         if (shadow) {
-            val lift = if (o.surface.kind == SurfaceKind.STICKER) 0.5f else 1f
+            val lift = when (o.surface.kind) { SurfaceKind.TAPE -> 0.3f; SurfaceKind.STICKER -> 0.5f; else -> if (held) CutArt.HELD_LIFT else 1f }
+            c.save()
+            // Its own shadow must not show through it.
+            if (!look.opaque) c.clipOutPath(path)
             if (cutOut == null) CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg)
             else CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg) { p, blur -> CutArt.drawPictureShadow(c, cutOut, size, p.color, blur) }
+            c.restore()
         }
         c.save()
         c.clipPath(path)
@@ -60,13 +68,13 @@ class ObjectArt(private val pictures: PictureStore) {
         if (framed) c.drawColor(look.frameArgb or OPAQUE) else if (look.borderMm > 0) c.drawColor(ObjectLook.WHITE)
         if (framed || look.borderMm > 0) { c.save(); c.clipPath(ObjectShape.window(size, look).toPath()) }
         // The paper or film first; a photo has none of its own, so what is clear in it stays clear.
-        if (!look.opaque) film(c, o, look, beneath)
+        if (!look.opaque) film(c, o, look, beneath, pageArgb)
         else if (o.surface.kind != SurfaceKind.PHOTO && look.shownPicture == null) c.drawColor(look.paperArgb or OPAQUE)
         if (look.shownPicture == null) SheetArt.draw(c, look, outline.bounds, region, k) { hash, wide -> tile(bag, hash, wide * k) }
         look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) }) }
         look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
-        if (!look.opaque) SheetArt.film(c, look, path, k)
-        if (look.finish == app.gumpaper.core.model.Finish.GLOSSY) SheetArt.gloss(c, outline.bounds)
+        if (!look.opaque || look.material.plastic) SheetArt.film(c, look, path, k)
+        if (look.finish == app.gumpaper.core.model.Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, outline.bounds, region) else SheetArt.gloss(c, outline.bounds) }
         if (framed || look.borderMm > 0) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
         if (look.edge == CutEdge.TORN && look.opaque) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
@@ -95,12 +103,12 @@ class ObjectArt(private val pictures: PictureStore) {
     fun drawPiece(
         c: Canvas, sheet: app.gumpaper.core.model.Sheet, kind: SurfaceKind, bag: Id, k: Double,
         /** Where it lies on [beneath], when it is shown over something. */
-        xMm: Double = 0.0, yMm: Double = 0.0, beneath: Beneath? = null,
+        xMm: Double = 0.0, yMm: Double = 0.0, beneath: Beneath? = null, pageArgb: Int = sheet.look.paperArgb,
     ) {
         val s = app.gumpaper.core.model.Surface(PIECE, PIECE, kind, parent = PIECE, orderKey = "", size = sheet.size, createdAt = 0, modifiedAt = 0)
         val o = PlacedObject(s, sheet.look, xMm, yMm).looking(sheet.look)
         c.save(); c.translate(xMm.toFloat(), yMm.toFloat())
-        draw(c, o, bag, k, o.visible, emptyList(), noInk, darkBehind = false, shadow = false, beneath = beneath)
+        draw(c, o, bag, k, o.visible, emptyList(), noInk, darkBehind = false, shadow = false, beneath = beneath, pageArgb = pageArgb)
         c.restore()
     }
     private val noInk by lazy { TileRenderer(app.gumpaper.ink.Strokes.MeshCache(app.gumpaper.core.cache.CacheBudget(1))) }
@@ -109,21 +117,23 @@ class ObjectArt(private val pictures: PictureStore) {
      * The see-through body of a piece: what is beneath, filtered by its material (OBJECT-22 to
      * OBJECT-24). [c] is clipped to the piece and in its own millimetres.
      */
-    private fun film(c: Canvas, o: PlacedObject, look: ObjectLook, beneath: Beneath?) {
+    private fun film(c: Canvas, o: PlacedObject, look: ObjectLook, beneath: Beneath?, pageArgb: Int) {
         if (beneath == null) {
-            // Held in the hand: thinner, without the cloud, until it is laid down (OBJECT-26).
-            val a = ((1 - look.seeThrough * (1 - look.cloud * 0.4f)) * 255).toInt().coerceIn(0, 255)
+            // Held in the hand: without the cloud until it is laid down (OBJECT-26). Thin paper lets
+            // only strong marks through, so most of what is beneath stays hidden here too.
+            val thin = 1 - (look.cutOff * 4f).coerceAtMost(0.7f)
+            val a = ((1 - look.seeThrough * (1 - look.cloud * 0.4f) * thin) * 255).toInt().coerceIn(0, 255)
             c.drawColor((a shl 24) or (look.paperArgb and 0xFFFFFF))
             if (look.material.plastic) c.drawColor(((255 - a) * 0.35f * tint(look.paperArgb)).toInt() shl 24 or (look.paperArgb and 0xFFFFFF))
             return
         }
         // Only the part of the picture under this piece is worked on.
-        val r = o.area(SeeThrough.BLUR_MM * 2)
+        val r = o.area(SeeThrough.REACH_MM)
         val b = beneath.picture; val k = beneath.pxPerMm
         val x0 = floor((r.minX - beneath.area.minX) * k).toInt().coerceIn(0, b.width - 1); val y0 = floor((r.minY - beneath.area.minY) * k).toInt().coerceIn(0, b.height - 1)
         val w = (ceil((r.maxX - beneath.area.minX) * k).toInt().coerceIn(x0 + 1, b.width)) - x0; val h = (ceil((r.maxY - beneath.area.minY) * k).toInt().coerceIn(y0 + 1, b.height)) - y0
         val px = IntArray(w * h); b.getPixels(px, 0, w, x0, y0, w, h)
-        SeeThrough.filter(px, w, h, look, k, look.paperArgb)
+        SeeThrough.filter(px, w, h, look, k, pageArgb, pageArgb)
         val out = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
         // Back from the piece's own millimetres to its page's, where the picture was taken.
         c.save()
@@ -188,6 +198,7 @@ class ObjectArt(private val pictures: PictureStore) {
         fun kindOf(tool: app.gumpaper.core.model.ToolType): SurfaceKind = when (tool) {
             app.gumpaper.core.model.ToolType.STICKY_NOTE -> SurfaceKind.STICKY_NOTE
             app.gumpaper.core.model.ToolType.STICKER -> SurfaceKind.STICKER
+            app.gumpaper.core.model.ToolType.TAPE -> SurfaceKind.TAPE
             else -> SurfaceKind.SCRAP
         }
         private const val OPAQUE = 0xFF000000.toInt()

@@ -93,7 +93,9 @@ class TileRenderer(
         /** Largest ink picture drawn for a PDF page (an A4 page at 300 dpi is about 8.7 million). */
         const val MAX_PICTURE_PX = 24_000_000.0
         /** How far past a tile what is beneath a see-through piece is drawn: as far as full cloudiness reaches. */
-        const val ROUND_MM = 2.4
+        const val ROUND_MM = app.gumpaper.core.model.SeeThrough.REACH_MM
+        /** Largest picture kept whole while see-through pieces are drawn into it; a tile is far smaller. */
+        const val MAX_WHOLE_PX = 3_000_000L
     }
 
     /**
@@ -102,6 +104,7 @@ class TileRenderer(
      * page (ENG-15, EXPORT-01). Ink outside a shaped surface's outline is hidden, never deleted.
      */
     fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
+        if (!vectorInk && content.lying.any { it.seeThrough && it.area.intersects(local) } && drawThrough(canvas, local, pxPerMm, content)) return
         val shaped = content.outline?.takeIf { !it.isRectangle }
         if (shaped != null) { canvas.save(); canvas.clipPath(shaped.toPath()) }
         drawLayers(canvas, local, pxPerMm, content)
@@ -110,6 +113,34 @@ class TileRenderer(
             item.draw(canvas, local, pxPerMm, this, if (item.seeThrough) beneath(item, i, local, pxPerMm, content) else null)
         }
         if (shaped != null) canvas.restore()
+    }
+
+    /**
+     * Draws [content] with see-through pieces in it: into one picture a little larger than
+     * [local], in stacking order, so each piece reads what is already there instead of everything
+     * beneath it being drawn again (OBJECT-25). A page of washi tape then costs about what a page
+     * of stickers does. False when the picture would be too large, as for a whole page in detail.
+     */
+    private fun drawThrough(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent): Boolean {
+        // A whole number of pixels round it, so it goes back on the canvas pixel for pixel.
+        val round = kotlin.math.ceil(ROUND_MM * pxPerMm).toInt()
+        val w = kotlin.math.ceil(local.width * pxPerMm - 1e-3).toInt() + 2 * round; val h = kotlin.math.ceil(local.height * pxPerMm - 1e-3).toInt() + 2 * round
+        if (w.toLong() * h > MAX_WHOLE_PX) return false
+        val r = MmRect(local.minX - round / pxPerMm, local.minY - round / pxPerMm, local.minX + (w - round) / pxPerMm, local.minY + (h - round) / pxPerMm)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.scale(pxPerMm.toFloat(), pxPerMm.toFloat()); c.translate(-r.minX.toFloat(), -r.minY.toFloat())
+        content.outline?.takeIf { !it.isRectangle }?.let { c.clipPath(it.toPath()) }
+        drawLayers(c, r, pxPerMm, content)
+        content.above?.let { drawLayers(c, r, pxPerMm, it) }
+        val seen = Beneath(bmp, r, pxPerMm)
+        for (item in content.lying) if (item.area.intersects(r)) item.draw(c, r, pxPerMm, this, if (item.seeThrough) seen else null)
+        canvas.save()
+        canvas.clipRect(local.minX.toFloat(), local.minY.toFloat(), local.maxX.toFloat(), local.maxY.toFloat())
+        canvas.drawBitmap(bmp, null, android.graphics.RectF(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat()), picturePaint)
+        canvas.restore()
+        if (!canvas.isHardwareAccelerated) bmp.recycle()
+        return true
     }
 
     /**

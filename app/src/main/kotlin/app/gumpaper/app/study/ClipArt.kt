@@ -152,6 +152,8 @@ class ClipArt(private val graph: AppGraph) {
         c: Canvas, layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
         renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN,
+        /** How far it stands off the paper; what tape holds lies flatter. */
+        lift: Float = 1f,
     ) {
         val clip = android.graphics.Rect()
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
@@ -162,13 +164,13 @@ class ClipArt(private val graph: AppGraph) {
         // A plain scrap keeps its uneven scissor cut; a chosen shape, edge or frame is drawn as chosen, in millimetres.
         val outline = if (plain) null else (ObjectShape.outline(size, cut) ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)).toPath()
         val dark = app.gumpaper.text.layout.BibleBinding.dark(look.paperArgb)
-        if (outline == null) ClipFade.drawShadow(c, f, k, behindArgb)
+        if (outline == null) ClipFade.drawShadow(c, f, k, behindArgb, lift)
         c.save()
         if (outline == null) c.clipPath(ClipFade.scrapPath(f, k))
         c.translate((pad * k).toFloat(), (pad * k).toFloat())
         c.scale(k, k)
         if (outline != null) {
-            CutArt.drawShadow(c, outline, k.toDouble(), app.gumpaper.text.layout.BibleBinding.dark(behindArgb), 1f, 1f, 0f)
+            CutArt.drawShadow(c, outline, k.toDouble(), app.gumpaper.text.layout.BibleBinding.dark(behindArgb), lift, 1f, 0f)
             c.save(); c.clipPath(outline)
         }
         val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
@@ -206,6 +208,8 @@ class ClipArt(private val graph: AppGraph) {
         c: Canvas, clip: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int,
         ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
         renderer: app.gumpaper.ink.TileRenderer? = null,
+        /** Held down by tape: it lies flatter (OBJECT-11). */
+        held: Boolean = false,
     ) {
         val l = layout(clip) ?: return
         val pad = (padOf(clip.look) * k).toFloat()
@@ -214,7 +218,7 @@ class ClipArt(private val graph: AppGraph) {
         if (clip.rotDeg != 0f) c.rotate(clip.rotDeg)
         if (clip.scale != 1f) c.scale(clip.scale, clip.scale)
         c.save(); c.translate(-pad, -pad)
-        drawScrap(c, l, binding(clip), k, behindArgb, ink, renderer, clip.look)
+        drawScrap(c, l, binding(clip), k, behindArgb, ink, renderer, clip.look, lift = if (held) CutArt.HELD_LIFT else 1f)
         c.restore()
         if (clip.taped) ClipPainter.drawTape(c, (l.widthMm * k).toFloat(), k)
         c.restore()

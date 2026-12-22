@@ -39,6 +39,7 @@ object ToolArt {
         ToolType.STICKY_NOTE -> Size(34f, 38f)
         ToolType.SCRAP -> Size(38f, 50f)
         ToolType.STICKER -> Size(20f, 24f)
+        ToolType.TAPE -> Size(30f, 26f)
         else -> Size(12f, 60f)
     }
 
@@ -119,7 +120,7 @@ object ToolArt {
 
     /** The vector drawing, for software canvases only (see [draw]). */
     private fun drawVector(canvas: Canvas, tool: ToolType, look: ToolLook?) {
-        if (look is Sheet) { sheet(canvas, tool, look); return }
+        if (look is Sheet) { if (tool == ToolType.TAPE) roll(canvas, look) else sheet(canvas, tool, look); return }
         val style = look as? BrushStyle
         val ink = (style?.argb ?: 0xFF888888.toInt()) or BLACK
         val body = style?.body ?: Body.SOFT
@@ -174,6 +175,87 @@ object ToolArt {
             paint.color = 0xFF9E7F55.toInt(); canvas.drawRect(x - 0.5f, b - 0.7f, x + w + 1.7f, b - 0.35f, paint); canvas.drawRect(x - 0.5f, t + 0.35f, x + w + 1.7f, t + 0.7f, paint)
         }
     }
+
+    // ---- tape ----
+
+    /** How tall roll [tape] stands lying on its side, from how wide its tape is. */
+    fun rollHeight(tape: Sheet) = (3f + tape.size.height.toFloat() * 0.62f).coerceIn(5.5f, 14f)
+
+    /**
+     * A roll of tape lying on its side, seen a little from above: its outside shows the tape as it
+     * is, with a short end hanging loose, cut the way its strips are.
+     */
+    private fun roll(cv: Canvas, tape: Sheet) {
+        val h = rollHeight(tape); val top = (size(ToolType.TAPE).lengthMm - h - 2 * ROLL_RY) / 2 + ROLL_RY
+        // The loose end leaves the roll at the right and lies on what is under it.
+        val k = h / tape.size.height.toFloat(); val long = 13f / k
+        cv.save(); cv.translate(ROLL_X, top); cv.skew(0f, 0.12f)
+        cv.translate(ROLL_RX - 13f + 5.4f, 0f); cv.scale(k, k)
+        waiting(cv, tape, long, tape.size.height.toFloat())
+        piece?.invoke(cv, Sheet(tape.look, app.gumpaper.core.MmSize(long.toDouble().coerceAtLeast(Sheet.MIN_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
+        cv.restore()
+        rollBody(cv, tape, top, h)
+    }
+
+    /** A see-through tape on the roll lies over its own layers, so it looks like more of itself. */
+    private fun waiting(cv: Canvas, tape: Sheet, w: Float, h: Float) {
+        if (tape.look.opaque) return
+        paint.shader = null; paint.color = mix(tape.look.paperArgb or BLACK, WHITE, 0.25f); r.set(0.4f, 0f, w - 1f, h); cv.drawRect(r, paint)
+    }
+
+    /** Roll [tape] by itself with no loose end, its upper rim centred on the origin: drawn once and kept, like [draw]. */
+    fun drawRollBody(canvas: Canvas, tape: Sheet) {
+        val key = "roll|" + keyOf(ToolType.TAPE, tape); val h = rollHeight(tape)
+        val bmp = cache.get(key) ?: run {
+            val w = ((2 * ROLL_RX + 2) * PX_PER_MM).toInt(); val tall = ((h + 2 * ROLL_RY + 2) * PX_PER_MM).toInt()
+            android.graphics.Bitmap.createBitmap(w, tall, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(ROLL_RX + 1 - ROLL_X, 0f)
+                rollBody(c, tape, ROLL_RY + 1, h); cache.put(key, b)
+            }
+        }
+        dst.set(-ROLL_RX - 1, -ROLL_RY - 1, ROLL_RX + 1, h + ROLL_RY + 1)
+        canvas.drawBitmap(bmp, null, dst, bitmapPaint)
+    }
+
+    /** The roll itself, its upper rim centred at [top], [h] tall; the tape ring stacks these. */
+    private fun rollBody(cv: Canvas, tape: Sheet, top: Float, h: Float) {
+        val argb = tape.look.paperArgb or BLACK
+        val wall = Path().apply {
+            moveTo(ROLL_X - ROLL_RX, top); lineTo(ROLL_X - ROLL_RX, top + h)
+            arcTo(RectF(ROLL_X - ROLL_RX, top + h - ROLL_RY, ROLL_X + ROLL_RX, top + h + ROLL_RY), 180f, -180f)
+            lineTo(ROLL_X + ROLL_RX, top); close()
+        }
+        cv.save(); cv.clipPath(wall)
+        val k = h / tape.size.height.toFloat()
+        cv.save(); cv.translate(ROLL_X - ROLL_RX, top); cv.scale(k, k)
+        // Twice round, one strip a little lower, so the bulge of the wall is covered to its rim.
+        for (dy in floatArrayOf(ROLL_RY / k, 0f)) {
+            cv.save(); cv.translate(0f, dy)
+            waiting(cv, tape, 2 * ROLL_RX / k, tape.size.height.toFloat())
+            piece?.invoke(cv, Sheet(tape.look.copy(tapeEnd = app.gumpaper.core.model.TapeEnd.SQUARE, finish = app.gumpaper.core.model.Finish.MATTE), app.gumpaper.core.MmSize((2.0 * ROLL_RX / k).coerceIn(Sheet.MIN_MM, Sheet.MAX_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
+            cv.restore()
+        }
+        cv.restore()
+        // Round: lit from the upper left, turning away into shade at both sides.
+        paint.shader = LinearGradient(ROLL_X - ROLL_RX, 0f, ROLL_X + ROLL_RX, 0f, intArrayOf(0x3C000000, 0x00000000, 0x4DFFFFFF, 0x00FFFFFF, 0x1E000000, 0x66000000), floatArrayOf(0f, 0.14f, 0.3f, 0.48f, 0.76f, 1f), Shader.TileMode.CLAMP)
+        cv.drawPath(wall, paint); paint.shader = null
+        cv.restore()
+        // Its side: turns of tape round a card core.
+        fun ring(s: Float, c: Int) { paint.color = c; r.set(ROLL_X - ROLL_RX * s, top - ROLL_RY * s, ROLL_X + ROLL_RX * s, top + ROLL_RY * s); cv.drawOval(r, paint) }
+        ring(1f, mix(argb, WHITE, 0.3f))
+        edgePaint.strokeWidth = 0.16f; edgePaint.color = mix(argb, BLACK, 0.22f)
+        for (s in floatArrayOf(0.96f, 0.9f, 0.84f, 0.79f)) { r.set(ROLL_X - ROLL_RX * s, top - ROLL_RY * s, ROLL_X + ROLL_RX * s, top + ROLL_RY * s); cv.drawOval(r, edgePaint) }
+        ring(0.74f, 0xFFD6B585.toInt()); ring(0.66f, 0xFF9C7A4E.toInt())
+        // Down inside the core: dark, with the far wall catching a little light.
+        paint.shader = LinearGradient(0f, top - ROLL_RY * 0.6f, 0f, top + ROLL_RY * 0.7f, 0xFFB08C5C.toInt(), 0xFF3B2B1C.toInt(), Shader.TileMode.CLAMP)
+        r.set(ROLL_X - ROLL_RX * 0.61f, top - ROLL_RY * 0.58f, ROLL_X + ROLL_RX * 0.61f, top + ROLL_RY * 0.61f); cv.drawOval(r, paint); paint.shader = null
+        edgePaint.strokeWidth = 0.3f
+    }
+
+    /** The roll's middle (its loose end reaches further right), and half its width and depth as seen. */
+    const val ROLL_X = -2.4f
+    const val ROLL_RX = 11.6f
+    const val ROLL_RY = 4.4f
 
     // ---- tools ----
 

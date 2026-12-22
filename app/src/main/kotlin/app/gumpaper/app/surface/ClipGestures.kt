@@ -6,7 +6,10 @@ import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.TapeShape
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -38,6 +41,8 @@ class ClipGestures(val host: Host) {
         fun clipsAt(x: Float, y: Float): List<Placed> = listOfNotNull(clipAt(x, y))
         /** A live clipping shown in this view, by id. */
         fun clipById(id: Id): Placed?
+        /** Whether [c] is held to its paper and stays put under a finger (OBJECT-12). */
+        fun fixed(c: Placed): Boolean = c.taped
         /** View point to [c]'s parent's millimetres (where c.xMm, c.yMm are). */
         fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double>
         /** [c]'s parent's millimetres to view pixels. */
@@ -57,7 +62,7 @@ class ClipGestures(val host: Host) {
     /** Whether [c] has handwriting or is pasted text (then the grip scales instead of rewrapping, CLIP-07, PASTE-02). */
     var hasInk: (Placed) -> Boolean = { false }
 
-    /** LIFT: a loose clipping held, ready to drag; PRESS: a taped one held, waiting to be let go; RESIZE: its grip; TURN: the tweezers' corner handle. */
+    /** LIFT: a loose clipping held, ready to drag; PRESS: one held down by tape, waiting to be let go; RESIZE: its grip; TURN: the tweezers' corner handle. */
     private enum class Mode { NONE, LIFT, PRESS, RESIZE, TURN }
     private var mode = Mode.NONE
     /** A clipping is being carried or resized: send every finger event to [touch]. */
@@ -114,8 +119,9 @@ class ClipGestures(val host: Host) {
         host.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         from = c; now = c; dragStarted = false
         downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
-        mode = if (c.taped) Mode.PRESS else Mode.LIFT
-        host.held = if (c.taped) null else c
+        val fixed = host.fixed(c)
+        mode = if (fixed) Mode.PRESS else Mode.LIFT
+        host.held = if (fixed) null else c
         return c
     }
 
@@ -154,7 +160,7 @@ class ClipGestures(val host: Host) {
      */
     fun penDown(pending: Placed?, x: Float, y: Float): Boolean {
         byPen = true
-        val shown = pending ?: host.selected?.let(host::clipById)?.takeIf { !it.taped }
+        val shown = pending ?: host.selected?.let(host::clipById)?.takeIf { !host.fixed(it) }
         if (shown != null) {
             val t = turnOn(shown); val (tx, ty) = host.toView(shown, t.x, t.y)
             if (hypot(x - tx, y - ty) < density * GRIP_REACH_DP) {
@@ -216,7 +222,9 @@ class ClipGestures(val host: Host) {
                     val f = from!!
                     val (px, py) = host.toParent(f, cx, cy)
                     val local = f.placement.toLocal(px, py)
-                    next = if (f is ScriptureClip && !hasInk(f))
+                    // More tape comes off the roll, or some is cut away; it never stretches.
+                    next = if (f is PlacedObject && f.surface.kind == SurfaceKind.TAPE) TapeShape.lengthened(f, local.x)
+                    else if (f is ScriptureClip && !hasInk(f))
                         f.sized(MmSize((Math.round((local.x - (f.visible.maxX - f.widthMm)) / 2.0) * 2.0).coerceIn(MIN_WIDTH_MM, MAX_WIDTH_MM), f.heightMm))
                     else {
                         // Scales about the top left of what shows, so that corner stays put.
@@ -259,7 +267,7 @@ class ClipGestures(val host: Host) {
                 if (dragStarted && e.actionMasked == MotionEvent.ACTION_UP) onDropped?.invoke(f, gentleSnap(c))
                 host.held = null
                 // The tweezers keep hold: the handles stay for the next move.
-                if (byPen && dragStarted && !f.taped) host.selected = f.id
+                if (byPen && dragStarted && host.clipById(f.id)?.let(host::fixed) != true) host.selected = f.id
                 byPen = false
                 host.view.invalidate()
                 if (wasHold && !dragStarted && e.actionMasked == MotionEvent.ACTION_UP) letGo(f)

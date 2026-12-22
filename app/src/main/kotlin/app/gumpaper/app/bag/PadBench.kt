@@ -23,6 +23,7 @@ import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SheetPattern
 import app.gumpaper.core.model.SheetRuling
+import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
 import app.gumpaper.store.Workshop
@@ -66,8 +67,10 @@ class PadBench(
         setBackgroundColor(Ui.palette.bench)
         isClickable = true
         scratch.piece = ScratchSheet.Piece(pictures.art, pictures.bag, kind) { draft }
-        val title = when (tool) { ToolType.STICKY_NOTE -> "Sticky notes"; ToolType.SCRAP -> "Paper pad"; else -> "Sticker" }
-        addView(BenchLayout.lay(context, title, "Drag it about with a finger and write on it with the pen. Pieces already on your pages stay as they are.", null, scroll, scratch,
+        val title = when (tool) { ToolType.STICKY_NOTE -> "Sticky notes"; ToolType.SCRAP -> "Paper pad"; ToolType.TAPE -> "Roll of tape"; else -> "Sticker" }
+        val note = if (tool == ToolType.TAPE) "Drag the strip about with a finger and write on it with the pen. Tape already on your pages stays as it is."
+            else "Drag it about with a finger and write on it with the pen. Pieces already on your pages stay as they are."
+        addView(BenchLayout.lay(context, title, note, null, scroll, scratch,
             onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done") { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
@@ -96,6 +99,7 @@ class PadBench(
         when (tool) {
             ToolType.STICKY_NOTE -> { ruling(); finish() }
             ToolType.SCRAP -> { material(listOf(Material.PAPER to "Paper", Material.VELLUM to "Vellum")); pattern(); paper(); ruling(); cut() }
+            ToolType.TAPE -> { material(TAPES); pattern(); if (!l.material.plastic) paper(); ends(); finish() }
             else -> { material(listOf(Material.PAPER to "Paper", Material.CLEAR to "Clear", Material.FROSTED to "Frosted")); border(); finish() }
         }
         scroll.post { scroll.scrollTo(0, at) }
@@ -114,17 +118,18 @@ class PadBench(
     private fun <T> choices(options: List<Pair<T, String>>, per: Int, chosen: () -> T, change: (ObjectLook, T) -> ObjectLook, base: (ObjectLook) -> ObjectLook = ::solid, pick: (T) -> Unit) {
         var show = {}
         show = rows.cells(options.map { (v, name) ->
-            v to SheetCell(context, name, pictures.art, pictures.bag, kind, { Sheet(change(base(draft.look), v), SAMPLE) }) { pick(v); show(); touch() }.also { samples += it }
+            v to SheetCell(context, name, pictures.art, pictures.bag, kind, { Sheet(change(base(draft.look), v), sample) }) { pick(v); show(); touch() }.also { samples += it }
         }, per, chosen) { c, on -> (c as SheetCell).on(on) }
     }
 
     /** The look of a sample: this paper, uncut and unframed, with nothing of a picture or a drawing on it. */
     private fun plain(l: ObjectLook) = ObjectLook(
         paperArgb = l.paperArgb, texture = l.texture, pattern = l.pattern, patternArgb = l.patternArgb, patternMm = l.patternMm.coerceAtMost(7.0),
-        picture = l.picture.takeIf { l.pattern == SheetPattern.PICTURE }, material = l.material, seeThrough = l.seeThrough, cloud = l.cloud, cutOff = l.cutOff, seed = 3)
+        picture = l.picture.takeIf { l.pattern == SheetPattern.PICTURE }, material = l.material, seeThrough = l.seeThrough, cloud = l.cloud, cutOff = l.cutOff, seed = 3, tapeEnd = l.tapeEnd)
 
     /** The same on solid paper, for choices that are about something else than what shows through. */
     private fun solid(l: ObjectLook) = plain(l).madeOf(Material.PAPER)
+    private val sample get() = if (tool == ToolType.TAPE) TAPE_SAMPLE else SAMPLE
 
     private fun size(s: Sheet) {
         rows.group("Size")
@@ -132,6 +137,10 @@ class PadBench(
             // A sticker keeps its proportions.
             val long = maxOf(s.size.width, s.size.height)
             rows.slider(I.SIZE, "Longest side", 10f, 150f, long.toFloat(), "%.0f mm") { v, done -> slide(done, sized(s, v / long)) }
+            return
+        }
+        if (tool == ToolType.TAPE) {
+            rows.slider(I.SIZE, "Tape width", 5f, 50f, s.size.height.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(size = MmSize(draft.size.width, v.toDouble()))) }
             return
         }
         val presets = (if (tool == ToolType.STICKY_NOTE) NOTES else PAPERS)
@@ -159,6 +168,12 @@ class PadBench(
         if (draft.look.ruling != SheetRuling.BLANK) rows.slider(null, "Spacing", 3f, 12f, draft.look.rulingMm.toFloat(), "%.1f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(rulingMm = v.toDouble()))) }
     }
 
+    /** How the roll cuts both ends of a strip (Section 9.2). */
+    private fun ends() {
+        rows.group("Ends")
+        choices(ENDS, 4, { draft.look.tapeEnd }, { l, e -> l.copy(tapeEnd = e) }) { e -> look { it.copy(tapeEnd = e) } }
+    }
+
     private fun finish() {
         rows.group("Finish")
         choices(listOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy"), 4, { draft.look.finish }, { l, f -> l.copy(finish = f) }) { f -> look { it.copy(finish = f) } }
@@ -166,7 +181,7 @@ class PadBench(
 
     private fun material(options: List<Pair<Material, String>>) {
         rows.group("Material")
-        choices(options, 4, { draft.look.material }, { l, m -> l.madeOf(m) }, ::plain) { m -> look { it.madeOf(m) }; build() }
+        choices(options, if (options.size > 4) 3 else 4, { draft.look.material }, { l, m -> l.madeOf(m) }, ::plain) { m -> look { it.madeOf(m) }; build() }
         val l = draft.look
         // OBJECT-24: a material sets these three, and each can be changed after.
         fun set(done: Boolean, f: (ObjectLook) -> ObjectLook) { slide(done, draft.copy(look = f(draft.look))); if (done) touch() }
@@ -188,7 +203,7 @@ class PadBench(
     }
 
     private fun paper() {
-        rows.group("Paper")
+        rows.group(if (tool == ToolType.TAPE) "Surface" else "Paper")
         rows.slider(I.GRAIN, "Texture", 0f, 1f, draft.look.texture, "%.0f%%", 100f) { v, done -> slide(done, draft.copy(look = draft.look.copy(texture = v))); if (done) touch() }
     }
 
@@ -215,6 +230,9 @@ class PadBench(
     private companion object {
         const val OPAQUE = 0xFF000000.toInt()
         val SAMPLE = MmSize(26.0, 18.0)
+        val TAPE_SAMPLE = MmSize(34.0, 15.0)
+        val TAPES = listOf(Material.WASHI to "Washi", Material.MASKING to "Masking", Material.CLEAR to "Clear", Material.FROSTED to "Frosted", Material.FABRIC to "Cloth", Material.VINYL to "Vinyl")
+        val ENDS = listOf(TapeEnd.JAGGED to "Jagged", TapeEnd.SQUARE to "Straight", TapeEnd.SKEW to "Slanted", TapeEnd.ROUND to "Round")
         fun near(a: MmSize, b: MmSize) = kotlin.math.abs(a.width - b.width) < 0.5 && kotlin.math.abs(a.height - b.height) < 0.5
         val NOTES = listOf(MmSize(76.0, 76.0) to "76 \u00D7 76", MmSize(76.0, 127.0) to "76 \u00D7 127", MmSize(38.0, 51.0) to "38 \u00D7 51")
         val PAPERS = listOf(MmSize(50.0, 50.0) to "Small", MmSize(70.0, 95.0) to "Card", MmSize(105.0, 148.0) to "Postcard", MmSize(148.0, 210.0) to "Half page")

@@ -31,7 +31,64 @@ object SheetArt {
         if (r.isEmpty || r.width <= 0 || r.height <= 0) return
         pattern(c, look, r, k, tile)
         ruling(c, look, sheet, r, k)
-        if (look.texture > 0.01f && k > 1.5) texture(c, look, r, k)
+        if (look.texture > 0.01f && k > 1.5) when (look.material) {
+            Material.WASHI -> { grain(c, look, r, k, WASHI_GRAIN); texture(c, look, r, k) }
+            Material.MASKING -> grain(c, look, r, k, CREPE)
+            Material.FABRIC -> grain(c, look, r, k, WEAVE)
+            else -> texture(c, look, r, k)
+        }
+    }
+
+    /** What tape is made of, as a small seamless picture of its light and shade laid over its colour. */
+    private fun grain(c: Canvas, look: ObjectLook, r: MmRect, k: Double, tile: Lazy<Bitmap>) {
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        val s = GRAIN_MM / GRAIN_PX
+        p.shader = BitmapShader(tile.value, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply { setLocalMatrix(Matrix().apply { setScale(s, s) }) }
+        // Seen from far off it evens out.
+        p.alpha = (255 * look.texture * ((k - 1.5) / 3).coerceIn(0.0, 1.0)).toInt()
+        c.drawRect(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat(), p)
+    }
+
+    private const val GRAIN_PX = 256
+    private const val GRAIN_MM = 16f
+
+    /** A seamless tile whose pixels lighten (above 0) or darken (below 0) by [shade], from -1 to 1. */
+    private fun grainTile(shade: (x: Int, y: Int) -> Float) = lazy {
+        val px = IntArray(GRAIN_PX * GRAIN_PX)
+        for (y in 0 until GRAIN_PX) for (x in 0 until GRAIN_PX) {
+            val v = shade(x, y).coerceIn(-1f, 1f)
+            px[y * GRAIN_PX + x] = if (v > 0) ((v * 150).toInt() shl 24) or 0xFFFFFF else ((-v * 110).toInt() shl 24) or 0x2A2018
+        }
+        Bitmap.createBitmap(px, GRAIN_PX, GRAIN_PX, Bitmap.Config.ARGB_8888)
+    }
+
+    /** Smooth noise from -1 to 1 that repeats every [GRAIN_PX], with [nx] by [ny] bumps in that length. */
+    private fun noise(seed: Int, nx: Int, ny: Int): (Int, Int) -> Float {
+        val rnd = java.util.Random(seed.toLong()); val g = FloatArray(nx * ny) { rnd.nextFloat() * 2 - 1 }
+        fun soft(t: Float) = t * t * (3 - 2 * t)
+        return { x, y ->
+            val fx = x.toFloat() * nx / GRAIN_PX; val fy = y.toFloat() * ny / GRAIN_PX
+            val ix = fx.toInt(); val iy = fy.toInt(); val u = soft(fx - ix); val v = soft(fy - iy)
+            val a = g[iy % ny * nx + ix % nx]; val b = g[iy % ny * nx + (ix + 1) % nx]; val c = g[(iy + 1) % ny * nx + ix % nx]; val d = g[(iy + 1) % ny * nx + (ix + 1) % nx]
+            (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+        }
+    }
+
+    /** Handmade paper: thicker and thinner clouds of pulp. */
+    private val WASHI_GRAIN = run { val a = noise(11, 14, 14); val b = noise(12, 46, 46); grainTile { x, y -> a(x, y) * 0.34f + b(x, y) * 0.3f } }
+    /** Creped paper: fine wrinkles across the strip. */
+    private val CREPE = run { val a = noise(21, 52, 7); val b = noise(22, 90, 24); grainTile { x, y -> a(x, y) * 0.42f + b(x, y) * 0.26f } }
+    /** Woven cloth: threads over and under, none quite like the next. */
+    private val WEAVE = run {
+        val n = 32; val each = GRAIN_PX / n; val rnd = java.util.Random(31)
+        val warp = FloatArray(n) { rnd.nextFloat() - 0.5f }; val weft = FloatArray(n) { rnd.nextFloat() - 0.5f }
+        grainTile { x, y ->
+            val i = x / each; val j = y / each
+            // How far across the thread on top here: round, so bright along its middle.
+            val over = (i + j) % 2 == 0
+            val t = ((if (over) x % each else y % each) + 0.5f) / each * 2 - 1
+            (if (over) warp[i] else weft[j]) * 0.4f + (0.42f - t * t * 0.85f) + (if (over) 0.06f else -0.1f)
+        }
     }
 
     private inline fun steps(from: Double, to: Double, step: Double, each: (Float, Int) -> Unit) {
@@ -106,6 +163,7 @@ object SheetArt {
         val a = (look.texture * 62).toInt()
         val shade = (a shl 24) or (if (dark) 0 else 0x4A3826); val light = ((a * 1.5f).toInt().coerceAtMost(120) shl 24) or 0xFFFFFF
         val n = if (k < 4) 10 else 26
+        val path = Path()
         for (cy in floor((r.minY - 3) / 10).toInt()..floor((r.maxY + 3) / 10).toInt()) for (cx in floor((r.minX - 3) / 10).toInt()..floor((r.maxX + 3) / 10).toInt()) {
             val rnd = java.util.Random(cx * 73_856_093L xor cy * 19_349_663L xor 0x5DEECE66DL); rnd.nextInt()
             for (i in 0 until n) {
@@ -114,8 +172,10 @@ object SheetArt {
                 p.color = if (i % 2 == 0) shade else light; p.strokeWidth = 0.09f + rnd.nextFloat() * 0.1f
                 val dx = Math.cos(ang.toDouble()).toFloat() * len / 2; val dy = Math.sin(ang.toDouble()).toFloat() * len / 2
                 val bend = (rnd.nextFloat() - 0.5f) * len * 0.5f
+                // Off this tile: its numbers are still drawn from the sequence, so the rest stay where they are.
+                if (x + len < r.minX || x - len > r.maxX || y + len < r.minY || y - len > r.maxY) continue
                 if (k < 6) c.drawLine(x - dx, y - dy, x + dx, y + dy, p)
-                else c.drawPath(Path().apply { moveTo(x - dx, y - dy); quadTo(x - dy / len * bend * 2, y + dx / len * bend * 2, x + dx, y + dy) }, p)
+                else c.drawPath(path.apply { rewind(); moveTo(x - dx, y - dy); quadTo(x - dy / len * bend * 2, y + dx / len * bend * 2, x + dx, y + dy) }, p)
             }
         }
     }
@@ -135,6 +195,17 @@ object SheetArt {
         p.shader = LinearGradient(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat(),
             intArrayOf(0x2EFFFFFF, 0x0AFFFFFF, 0x30FFFFFF, 0x00FFFFFF, 0x0A000000), floatArrayOf(0f, 0.28f, 0.36f, 0.5f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat(), p)
+    }
+
+    /** Shiny tape: light along its upper edge and a soft gleam across it here and there, as from a window. */
+    fun tapeGloss(c: Canvas, b: MmRect, region: MmRect) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val l = max(b.minX, region.minX).toFloat(); val r = min(b.maxX, region.maxX).toFloat(); val t = b.minY.toFloat(); val e = b.maxY.toFloat()
+        if (r <= l) return
+        p.shader = LinearGradient(0f, t, 0f, e, intArrayOf(0x3AFFFFFF, 0x14FFFFFF, 0x00FFFFFF, 0x10000000), floatArrayOf(0f, 0.22f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(l, t, r, e, p)
+        p.shader = LinearGradient(0f, 0f, 62f, 34f, intArrayOf(0x00FFFFFF, 0x00FFFFFF, 0x5CFFFFFF, 0x00FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.22f, 0.31f, 0.42f, 1f), Shader.TileMode.REPEAT)
+        c.drawRect(l, t, r, e, p)
     }
 
     internal fun blend(a: Int, b: Int, t: Float): Int {
