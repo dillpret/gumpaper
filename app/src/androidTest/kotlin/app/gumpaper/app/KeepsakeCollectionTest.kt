@@ -188,7 +188,8 @@ class KeepsakeCollectionTest {
                     val t = w.workshop.duplicate(w.workshop.contents.items.first { it.stationery.tool == ToolType.PENCIL && it.stationery.keepsake == null }.stationery.id)!!
                     w.makeKeepsake(t)!!.also { a.study!!.closeWorkshop() } } }
                 val size = NotebookBinding().let { MmSize(it.widthMm!!, it.heightMm!!) }
-                val uses = graph.onSaveThread { HeavyDataset.populateKeepsakePages(it, book.id, keepsake, size) }
+                // The Keepsake itself is saved first: its marks refer to it.
+                val uses = graph.onSaveThread { graph.saves.flush(); HeavyDataset.populateKeepsakePages(it, book.id, keepsake, size) }
                 assertEquals(2000, uses)
                 val t0 = SystemClock.uptimeMillis()
                 on(s) { a -> a.study!!.openCollection(keepsake) }
