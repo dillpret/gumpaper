@@ -730,6 +730,15 @@ class StudyScreenTest {
             shot("10-second-bible")
             // BIBLE-03: bound by chapter, the reference names the chapter page.
             assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })
+            // The pills beside it turn chapter pages, on into the next book.
+            on(s) { a ->
+                val st = a.study!!; val hops = st.nav.size; val start = st.bookIndex
+                st.openBook(st.scrollIndex("${st.bible.id}:GEN/4"), 0.0)
+                st.nextPill.performClick(); assertEquals("Psalms 1", st.referenceText)
+                st.prevPill.performClick(); assertEquals("Genesis 4", st.referenceText)
+                st.openBook(start, 0.0)
+                while (st.nav.size > hops) st.nav.pop()
+            }
             // BAG-02: both Bibles stand on the bag's book divider; picking the first goes back to it.
             assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
             on(s) { a -> val st = a.study!!; st.openBag(); val v = st.openBagView!!; v.divider = st.workshopContents().liveDividers.first().id; v.invalidate() }
