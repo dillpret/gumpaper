@@ -1,9 +1,11 @@
 package app.gumpaper.app.pictures
 
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.ObjectLook
 import kotlin.math.max
@@ -19,19 +21,37 @@ object CutArt {
     const val HELD_LIFT = 0.45f
 
     /** The shadow of a piece cut to [path], resting [lift] (1 = a sheet of paper) off what it lies on. */
-    fun drawShadow(c: Canvas, path: Path, k: Double, dark: Boolean, lift: Float, scale: Float, rotDeg: Float) {
+    fun drawShadow(
+        c: Canvas, path: Path, k: Double, dark: Boolean, lift: Float, scale: Float, rotDeg: Float,
+        /** Draws the shape with the shadow's paint, when it is not simply [path]. */
+        cast: (Paint, blurMm: Float) -> Unit = { p, _ -> c.drawPath(path, p) },
+    ) {
         if (k < 0.8) return
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = if (dark) 0x80000000.toInt() else 0x40322515
         // In the object's millimetres, but a big enlarged photo does not float higher off the page.
         val mm = lift / scale
-        p.maskFilter = BlurMaskFilter((0.6f * mm).coerceAtLeast((0.7 / k).toFloat()), BlurMaskFilter.Blur.NORMAL)
+        val blur = (0.6f * mm).coerceAtLeast((0.7 / k).toFloat())
+        p.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
         c.save()
         // The light stays at the top of the page however the object is turned.
         val a = Math.toRadians(-rotDeg.toDouble()); val dx = 0.15f * mm; val dy = 0.42f * mm
         c.translate((dx * Math.cos(a) - dy * Math.sin(a)).toFloat(), (dx * Math.sin(a) + dy * Math.cos(a)).toFloat())
-        c.drawPath(path, p)
+        cast(p, blur)
         c.restore()
+    }
+
+    /**
+     * The shadow of a picture with clear parts, filling [size]: it follows what is solid in [picture]
+     * (any small copy of it), so a cut-out leaf throws a leaf's shadow and not its rectangle's.
+     */
+    fun drawPictureShadow(c: Canvas, picture: Bitmap, size: MmSize, argb: Int, blurMm: Float) {
+        val s = picture.width / size.width.toFloat(); val at = IntArray(2)
+        val soft = picture.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter((blurMm * s).coerceAtLeast(0.5f), BlurMaskFilter.Blur.NORMAL) }, at)
+        // Coloured here, because a PDF does not take a bare mask.
+        val shade = Bitmap.createBitmap(soft.width, soft.height, Bitmap.Config.ARGB_8888)
+        Canvas(shade).drawBitmap(soft, 0f, 0f, Paint().apply { color = argb })
+        c.drawBitmap(shade, null, android.graphics.RectF(at[0] / s, at[1] / s, (at[0] + shade.width) / s, (at[1] + shade.height) / s), Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     /** The frame's inner edge: the board's own thickness catches a little shade round the opening. */

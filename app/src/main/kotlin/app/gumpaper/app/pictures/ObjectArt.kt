@@ -51,12 +51,14 @@ class ObjectArt(private val pictures: PictureStore) {
         val size = o.surface.size!!; val look = o.look
         val outline = o.surface.outline ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)
         val path = outline.toPath()
+        val cutOut = cutOut(o, bag)
         if (shadow) {
             val lift = when (o.surface.kind) { SurfaceKind.TAPE -> 0.3f; SurfaceKind.STICKER -> 0.5f; else -> if (held) CutArt.HELD_LIFT else 1f }
             c.save()
             // Its own shadow must not show through it.
             if (!look.opaque) c.clipOutPath(path)
-            CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg)
+            if (cutOut == null) CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg)
+            else CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg) { p, blur -> CutArt.drawPictureShadow(c, cutOut, size, p.color, blur) }
             c.restore()
         }
         c.save()
@@ -78,7 +80,23 @@ class ObjectArt(private val pictures: PictureStore) {
         if (look.edge == CutEdge.TORN && look.opaque) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink))
         c.restore()
-        CutArt.drawCut(c, path, k)
+        if (cutOut == null) CutArt.drawCut(c, path, k)
+    }
+
+    /** A small copy of [o]'s picture when parts of it are clear and nothing lies behind it, so its own shape is what one sees; else null. */
+    private fun cutOut(o: PlacedObject, bag: Id): Bitmap? {
+        val look = o.look; val hash = look.shownPicture ?: return null
+        if (!look.opaque || look.borderMm > 0 || (look.frame != FrameStyle.NONE && look.frameMm > 0)) return null
+        val (w, _) = pictures.size(bag, hash) ?: return null
+        return pictures.copy(bag, hash, PictureSizes.halving(w, SHADOW_PX))?.takeIf { it.hasAlpha() }
+    }
+
+    /** The deeper shadow of [o] held in the hand, in its own millimetres. */
+    fun drawLift(c: Canvas, o: PlacedObject, bag: Id, argb: Int, blurMm: Float) {
+        val b = cutOut(o, bag)
+        if (b != null) { CutArt.drawPictureShadow(c, b, o.surface.size!!, argb, blurMm); return }
+        val path = (o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.widthMm, o.heightMm)).toPath()
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb; maskFilter = android.graphics.BlurMaskFilter(blurMm, android.graphics.BlurMaskFilter.Blur.NORMAL) })
     }
 
     /** One piece as it comes off its pad or sheet, for the bag and the bench. */
@@ -173,6 +191,8 @@ class ObjectArt(private val pictures: PictureStore) {
     }
 
     companion object {
+        /** Wide enough for a soft shadow's shape. */
+        private const val SHADOW_PX = 240.0
         private val PIECE = Id.new()
         /** What a piece from each kind of pad is once it is laid down. */
         fun kindOf(tool: app.gumpaper.core.model.ToolType): SurfaceKind = when (tool) {
