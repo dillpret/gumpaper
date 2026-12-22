@@ -66,7 +66,7 @@ class ContentsPage(
         }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (onShare != null) head.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { onShare.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         if (onPages != null) head.addView(Ui.pill(context, "All pages") { onPages.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-        head.addView(Ui.pill(context, "Close") { onClose() })
+        head.addView(Ui.closePill(context) { onClose() })
         sheet.addView(head)
         sheet.addView(View(context).apply { setBackgroundColor(HeadingArt.frameColour(mode.binding)) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 1f).toInt()).apply { topMargin = gap; bottomMargin = gap })
         sheet.addView(ScrollView(context).apply { addView(list); isVerticalFadingEdgeEnabled = true }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))

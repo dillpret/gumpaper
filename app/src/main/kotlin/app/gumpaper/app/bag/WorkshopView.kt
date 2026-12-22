@@ -221,13 +221,19 @@ class WorkshopView(
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
             val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
         }
-        addView(decorateHint, LayoutParams(Ui.dp(context, 560f).toInt(), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 3 })
+        // On an upright screen it is narrower, to stay clear of Settings and Done in the corner.
+        val clear = resources.displayMetrics.widthPixels - 2 * Ui.dp(context, 190f).toInt()
+        addView(decorateHint, LayoutParams(minOf(Ui.dp(context, 560f).toInt(), clear), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 3 })
         // BAG-17: the satchel's material, colour and name come from tapping its buckle on the flap
         // (owner, 2026-12-20: a separate satchel button did the same thing twice).
-        addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Done") { onClose() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
         settingsPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
-        addView(settingsPill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 + Ui.dp(context, 60f).toInt() })
+        val leave = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; clipToPadding = false; clipChildren = false
+            addView(settingsPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(Ui.donePill(context) { onClose() })
+        }
+        addView(leave, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
         workshop.addListener(listener)
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }

@@ -59,9 +59,9 @@ class LabelPad(
         }
         val scroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         addView(scroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 3 })
-        addView(Ui.iconPill(context, IconDrawable.Icon.DONE, "Done") { onDone(label) },
+        addView(Ui.donePill(context) { onDone(label) },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
-        addView(Ui.iconPill(context, IconDrawable.Icon.CLOSE, "Leave the label as it was") { onCancel() },
+        addView(Ui.closePill(context, "leave the label as it was") { onCancel() },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }

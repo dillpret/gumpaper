@@ -40,7 +40,7 @@ class BindingWorkshop(
     context: Context,
     private val graph: AppGraph,
     val draft: Book,
-    /** First launch: there is no Bible yet, so "Later" is not offered and one tap binds (CREATE-01). */
+    /** First launch: there is no Bible yet, so "Not now" is not offered and one tap binds (CREATE-01). */
     private val firstLaunch: Boolean,
     private val onBound: (Book) -> Unit,
     private val onLater: () -> Unit,
@@ -100,7 +100,7 @@ class BindingWorkshop(
         column.addView(scroll, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         column.addView(View(context).apply { setBackgroundColor(Ui.palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 1.5f).toInt()))
         val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(gap * 2, gap, gap * 2, gap) }
-        if (!firstLaunch) actions.addView(Ui.pill(context, "Not now") { saveAndLeave() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+        if (!firstLaunch) actions.addView(Ui.notNowPill(context) { saveAndLeave() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         bindPill = Ui.pill(context, "Bind this Bible") { confirmBind() }.also {
             // The one main action, filled so it never reads as disabled.
             it.background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor(Ui.ACCENT) }

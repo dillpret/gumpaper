@@ -67,7 +67,7 @@ class NotebookWorkshop(
         left.addView(ScrollView(context).apply { addView(options.apply { setPadding(gap * 2, 0, gap * 2, gap * 2) }) },
             LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL; setPadding(gap * 2, gap, gap * 2, gap * 2) }
-        buttons.addView(Ui.pill(context, "Later") { onLater() })
+        buttons.addView(Ui.notNowPill(context) { onLater() })
         buttons.addView(Ui.pill(context, "Bind notebook") { confirmBind() }.apply { Ui.selected(this, true) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         left.addView(buttons)

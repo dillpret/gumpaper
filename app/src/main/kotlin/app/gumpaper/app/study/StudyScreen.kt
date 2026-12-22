@@ -320,6 +320,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         bagTools.addListener(toolsChanged)
         graph.reader.meta("study.eraser.px")?.toFloatOrNull()?.let { input.eraserRadiusPx = it }
         input.onEdited = { refreshUndo(); liveDepth.clear(); peekPrints() }
+        input.onFingerDrag = ::hintStylus; margin.onFingerDrag = ::hintStylus
         chooseInk(0)
 
         page.onCameraChanged = { refreshReference(); scheduleRemember() }
@@ -350,8 +351,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         satchel.requestLayout(); satchel.invalidate()
     }
 
+    /** CTRL-05: says once that writing needs a stylus; the drag itself still pans. */
+    private fun hintStylus() { if (graph.stylusHint.fingerDragged()) say("Writing needs a stylus. A finger moves the page.") }
+
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
+        graph.stylusHint.picked(item.stationery.tool)
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
         if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); closeBag(); return }
         if (item.stationery.tool == ToolType.TAPE) { pickTape(item.stationery.id); closeBag(); return }
@@ -529,9 +534,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             }
         }
         val side = (ERASER_MAX_PX * 2 + Ui.dp(context, 8f)).toInt()
+        row.addView(android.widget.TextView(context).apply { typeface = Ui.font(context); text = "Eraser size"; textSize = 15f; setTextColor(Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6f).toInt(); marginEnd = Ui.dp(context, 8f).toInt() })
         row.addView(dot, LinearLayout.LayoutParams(side, side))
         val slider = android.widget.SeekBar(context).apply {
             contentDescription = "Eraser size"
+            // In the chrome's own colours: the system's track can't be seen on the dark card.
+            thumbTintList = android.content.res.ColorStateList.valueOf(Ui.ACCENT); progressTintList = thumbTintList
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf((Ui.INK and 0x00FFFFFF) or 0x88000000.toInt())
             max = (ERASER_MAX_PX - ERASER_MIN_PX).toInt()
             progress = (input.eraserRadiusPx - ERASER_MIN_PX).toInt().coerceIn(0, max)
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
@@ -2525,6 +2535,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         wireNotebookClips(n)
         n.input.pen = tools.getOrNull(current); n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
         n.input.onEdited = { refreshUndo(); peekPrints() }
+        n.input.onFingerDrag = ::hintStylus
         n.onEdited = { refreshUndo(); peekPrints() }
         useTweezers(tweezers); useTape(tapeRoll); useLetters(letterStyle)
         // After drawing a heading box the pen comes back, ready for the title (NOTE-06).
