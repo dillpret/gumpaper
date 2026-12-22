@@ -63,6 +63,12 @@ class ScreenWordsTest {
                 assertTrue(said.contains("Light or dark controls"))
                 assertEquals(listOf("Open crash logs", "Make a test copy with heavy data"), said.takeLast(2))
                 assertEquals(1, said.count { it == "Crash logs and testing" })
+                // UX-16: Cancel beside Done drops what was written.
+                val before = w.workshop.contents.label(w.workshop.bag)
+                val pad = w.openLabelPad(w.workshop.bag, 0xFF7A4A2A.toInt()); pad.write(4f, 4f, 20f, 8f)
+                assertTrue(words(pad).contains("Done"))
+                button(pad, "Cancel")!!.performClick()
+                assertNull(w.labelPad); assertEquals(before, w.workshop.contents.label(w.workshop.bag))
                 val pen = w.workshop.contents.items.first { it.stationery.tool == ToolType.PENCIL }.stationery.id
                 w.workshop.trash(pen); pen
             }

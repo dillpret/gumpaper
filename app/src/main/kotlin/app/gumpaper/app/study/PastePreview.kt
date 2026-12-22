@@ -145,7 +145,7 @@ class PastePreview(
         }
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT; val fill = LinearLayout.LayoutParams.MATCH_PARENT
         val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(Ui.closePill(context, "paste nothing") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
+        head.addView(Ui.cancelPill(context, "paste nothing") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
         head.addView(Ui.title(context, "Paste text", 20f), LinearLayout.LayoutParams(0, wrap, 1f))
         head.addView(place, LinearLayout.LayoutParams(wrap, wrap))
         card.addView(head)

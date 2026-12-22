@@ -86,7 +86,7 @@ class LookCard(
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT; val fill = LinearLayout.LayoutParams.MATCH_PARENT
         card.addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(Ui.closePill(context, "leave it as it was") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
+            addView(Ui.cancelPill(context, "leave it as it was") { onClose() }, LinearLayout.LayoutParams(wrap, wrap))
             addView(Ui.title(context, name, 20f), LinearLayout.LayoutParams(0, wrap, 1f))
             addView(Ui.pill(context, "Done") { onDone(this@LookCard.look) }.apply { contentDescription = "Done"; Ui.selected(this, true) }, LinearLayout.LayoutParams(wrap, wrap))
         })

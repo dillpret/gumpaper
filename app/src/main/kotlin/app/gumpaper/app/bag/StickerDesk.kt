@@ -55,7 +55,7 @@ class StickerDesk(
         cells.forEachIndexed { i, c -> mark(c, i == 0) }
         val blank = TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.85f }
         addView(BenchLayout.lay(context, "Draw a sticker", "Draw it on the card with anything from your bag. It is cut out round what you draw.", null, ScrollView(context).apply { addView(list) }, scratch,
-            onUndo = null, doneLabel = "Make the sticker", extra = listOf(Ui.closePill(context, "make no sticker") { onCancel() }, blank)) {
+            onUndo = null, doneLabel = "Make the sticker", extra = listOf(Ui.cancelPill(context, "make no sticker") { onCancel() }, blank)) {
             val made = scratch.drawing(PX_PER_MM)?.let(::trim)
             if (made == null) blank.text = "Draw something first." else onMade(made, MmSize(made.width / PX_PER_MM, made.height / PX_PER_MM))
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))

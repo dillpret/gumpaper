@@ -138,20 +138,21 @@ object Ui {
 
     /**
      * UX-16: leaving a screen where things were made or changed. The words for leaving are these
-     * three everywhere, always shown, never only a tick or a cross.
+     * four everywhere, always shown, never only a tick or a cross.
      */
     fun donePill(ctx: Context, onClick: () -> Unit): TextView =
         iconTextPill(ctx, IconDrawable.Icon.DONE, "Done", onClick).apply { contentDescription = "Done" }
 
+    /** UX-16: leaving a screen that was only looked at. */
+    fun closePill(ctx: Context, onClick: () -> Unit): TextView =
+        iconTextPill(ctx, IconDrawable.Icon.CLOSE, "Close", onClick).apply { contentDescription = "Close" }
+
     /**
-     * UX-16: leaving a screen that was only looked at, or leaving things as they were; [keeps]
-     * tells TalkBack what stays when that is not plain ("leave the label as it was").
+     * UX-16: leaving without keeping what was changed, where another button keeps it; [keeps]
+     * says what that means here ("leave the label as it was") on a long press and to TalkBack.
      */
-    fun closePill(ctx: Context, keeps: String? = null, onClick: () -> Unit): TextView =
-        iconTextPill(ctx, IconDrawable.Icon.CLOSE, "Close", onClick).apply {
-            contentDescription = if (keeps == null) "Close" else "Close and $keeps"
-            if (keeps != null) tooltipText = contentDescription
-        }
+    fun cancelPill(ctx: Context, keeps: String, onClick: () -> Unit): TextView =
+        iconTextPill(ctx, IconDrawable.Icon.CLOSE, "Cancel", onClick).apply { contentDescription = "Cancel and $keeps"; tooltipText = contentDescription }
 
     /** UX-16: leaving an unfinished book to come back to. */
     fun notNowPill(ctx: Context, onClick: () -> Unit): TextView = pill(ctx, "Not now", onClick).apply { contentDescription = "Not now" }
