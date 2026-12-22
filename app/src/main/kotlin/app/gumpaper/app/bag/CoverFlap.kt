@@ -111,6 +111,7 @@ object CoverFlap {
                 val fit = ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
                 if (fit < 1f) canvas.scale(fit, fit, 0f, s.lengthMm)
                 ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+                if (it.stationery.keepsake != null) KeepsakeArt.ribbon(canvas, it.stationery.tool, KeepsakeArt.FLAP_RIBBON_AT)
                 canvas.restore()
                 if (faded) canvas.restore()
             }
@@ -213,6 +214,7 @@ object CoverFlap {
         canvas.save(); canvas.translate(x, tipY - s.lengthMm)
         ToolArt.drawShadow(canvas, item.stationery.tool, st, 1.2f, 1.6f)
         ToolArt.draw(canvas, item.stationery.tool, st)
+        if (item.stationery.keepsake != null) KeepsakeArt.ribbon(canvas, item.stationery.tool, KeepsakeArt.FLAP_RIBBON_AT)
         canvas.restore()
     }
 

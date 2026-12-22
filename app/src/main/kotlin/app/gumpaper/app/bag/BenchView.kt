@@ -34,6 +34,8 @@ class BenchView(
     private val item: Id,
     meshes: Strokes.MeshCache,
     private val styleOf: (Id) -> BrushStyle?,
+    /** Makes the tool a Keepsake after asking (TOOL-06); null when it can't be one. */
+    private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     private var draft: BrushStyle = current() ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
@@ -65,8 +67,8 @@ class BenchView(
         setBackgroundColor(Ui.palette.bench)
         isClickable = true
         controlsScroll.addView(controls)
-        addView(BenchLayout.lay(context, toolName(draft.tool), "Changes apply at once. Ink already on your pages keeps its old look.", preview, controlsScroll, scratch,
-            onUndo = { if (workshop.undo()) reload() }, doneLabel = "Done") { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(BenchLayout.lay(context, draft.tool.title(), "Changes apply at once. Ink already on your pages keeps its old look.", preview, controlsScroll, scratch,
+            onUndo = { if (workshop.undo()) reload() }, doneLabel = "Done", extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             insets
@@ -128,11 +130,6 @@ class BenchView(
             bodyChoice(s)
             if (s.tool == ToolType.PEN) choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
         }
-    }
-
-    private fun toolName(t: ToolType) = when (t) {
-        ToolType.PEN -> "Pen"; ToolType.PENCIL -> "Pencil"; ToolType.HIGHLIGHTER -> "Highlighter"; ToolType.WAX -> "Wax pencil"
-        else -> t.code.replaceFirstChar { it.uppercase() }
     }
 
     /**

@@ -20,6 +20,8 @@ import app.gumpaper.store.Document
 class TapePull(private val doc: Document, private val workspace: Id) {
     /** The roll in hand, or null. */
     var roll: Sheet? = null
+    /** The Keepsake [roll] is, if it is one (TAG-04). */
+    var keepsake: Id? = null
     /** A strip was laid down. */
     var onLaid: (() -> Unit)? = null
     /** The pen only touched the paper, so nothing was pulled. */
@@ -55,7 +57,7 @@ class TapePull(private val doc: Document, private val workspace: Id) {
         val o = if (lay) pullTo(t, vx, vy)?.let { strip(t, it) } else null
         if (o != null) {
             val now = System.currentTimeMillis()
-            val laid = o.withSurface(o.surface.copy(orderKey = Placed.stackKeyOf(now), createdAt = now, modifiedAt = now)) as PlacedObject
+            val laid = o.withSurface(o.surface.copy(orderKey = Placed.stackKeyOf(now), createdAt = now, modifiedAt = now)).let { (it as PlacedObject).copy(keepsake = keepsake) }
             doc.perform(Edit(Id.new(now), workspace, t.before() + Op.AddObject(laid)))
             l.land(laid)
             l.tellHeld(laid)

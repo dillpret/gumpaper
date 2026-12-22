@@ -3,10 +3,32 @@ package app.gumpaper.app.notebook
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Outline
+import app.gumpaper.ink.LyingArt
 import app.gumpaper.ink.SurfaceArt
+import app.gumpaper.ink.TileContent
 import app.gumpaper.text.layout.NotebookBinding
+
+/**
+ * Everything a notebook page shows in [region]: its paper and ink, each of [heads] on top like a
+ * slip of the same paper with its title on it, then what is [lying] on the page. [inkRegion] is
+ * [region] with room for see-through things; [ink] reads the ink on a surface.
+ */
+fun pageContent(
+    page: Id, art: NotebookArt, binding: NotebookBinding, region: MmRect, heads: List<Heading>, lying: List<LyingArt>, inkRegion: MmRect, outline: Outline?,
+    ink: (Id, MmRect) -> List<Pair<InkPortion, BrushStyle>>,
+): TileContent {
+    val here = heads.filter { it.rect.intersects(region) }
+    val written = ink(page, inkRegion)
+    if (here.isEmpty()) return TileContent(art, written, outline, lying = lying)
+    val titles = here.flatMap { h -> ink(h.id, region.offset(-h.xMm, -h.yMm)).map { NotebookView.onPage(it.first, h) to it.second } }
+    return TileContent(art, written, outline, above = TileContent(HeadingArt(art, binding, here, cover = true), titles), lying = lying)
+}
 
 /**
  * A page's paper with its heading areas (NOTE-06): each area is a faint ruled box, drawn as if

@@ -96,6 +96,12 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         if (id != null && id == ghost) { canvas.saveLayerAlpha(null, GHOST_ALPHA); draw(); canvas.restore() } else draw()
     }
 
+    /** How many places a Keepsake was used, up to [KeepsakeArt.PEEKING]: its pocket's prints peek out (TAG-05). */
+    var prints: (Id) -> Int = { 0 }
+
+    /** The tool a clipping pocket belongs to, also while it is out in a quick slot. */
+    private fun keepsakeTool(contents: BagContents, pocket: Id): ToolType = contents.keepsake(pocket)?.stationery?.tool ?: contents.trashedOrLiveIn(pocket).firstOrNull()?.stationery?.tool ?: ToolType.PEN
+
     /** A tab being dragged sideways: its divider and where it is now, drawn there until it lands. */
     var tabOverride: Pair<Id, Float>? = null
     /** A tab something is being dragged onto: drawn lifted and ringed so the drop target is clear. */
@@ -169,6 +175,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         ContainerKind.POUCH -> 74f to 36f
         ContainerKind.STICKER_BOOK -> BOOK_W to BOOK_H
         ContainerKind.TAPE_RING -> RING_W to RING_H
+        ContainerKind.KEEPSAKE -> KeepsakeArt.size(keepsakeTool(contents, h.container.id))
         // Pockets and loops look the same open or closed; a pocket widens with what it holds.
         ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
         // A loop is as wide as the tool it holds, plus a little to wrap round it (owner, 2026-12-20).
@@ -180,7 +187,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         return when (h.container.kind) {
             ContainerKind.PEN_ROLL -> (16f + maxOf(n, 3) * ROLL_PITCH) to 112f
             ContainerKind.POUCH -> maxOf(closedSize(contents, h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
-            ContainerKind.POCKET, ContainerKind.LOOP -> closedSize(contents, h)
+            ContainerKind.POCKET, ContainerKind.LOOP, ContainerKind.KEEPSAKE -> closedSize(contents, h)
             ContainerKind.STICKER_BOOK -> SPREAD_W to SPREAD_H
             ContainerKind.TAPE_RING -> { val cols = ringCols(n); (14f + cols * rollCell(cols)) to (13f + maxOf(1, (n + cols - 1) / cols) * ROLL_ROW) }
         }
@@ -416,6 +423,20 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         when (c.kind) {
             ContainerKind.STICKER_BOOK -> drawStickerBook(canvas, contents, h, b, open, inside, skip)
             ContainerKind.TAPE_RING -> drawTapeRing(canvas, contents, h, b, open, inside, skip)
+            ContainerKind.KEEPSAKE -> {
+                val it = contents.keepsake(c.id)
+                KeepsakeArt.draw(canvas, b, c.argb, keepsakeTool(contents, c.id), prints(c.id), it?.let { { ->
+                    // Out in a quick slot, it leaves a faint picture of itself behind.
+                    val out = inside.isEmpty() || it.stationery.id == skip || it.stationery.id == ghost
+                    if (out) canvas.saveLayerAlpha(null, GHOST_ALPHA)
+                    val st = it.stationery.style?.let(styleOf)
+                    if (!out) ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.6f, 0.9f)
+                    ToolArt.draw(canvas, it.stationery.tool, st)
+                    labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
+                    KeepsakeArt.ribbon(canvas, it.stationery.tool)
+                    if (out) canvas.restore()
+                } })
+            }
             ContainerKind.PEN_ROLL -> if (!open) {
                 // Rolled up and tied: a fat leather bundle with the pens' ends peeking out of the top.
                 inside.take(4).forEachIndexed { i, it ->
@@ -572,6 +593,13 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             if (!b.contains(mx, my)) continue
             val inside = contents.itemsIn(h.container.id)
             if (h.container.kind == ContainerKind.LOOP) return inside.firstOrNull()
+            if (h.container.kind == ContainerKind.KEEPSAKE) {
+                // The tool and its pocket are two things to tap (TAG-06): round the tool is the pocket.
+                val it = inside.firstOrNull() ?: continue
+                val (x, y) = KeepsakeArt.toolAt(b, it.stationery.tool); val s = ToolArt.size(it.stationery.tool)
+                if (mx in x - s.widthMm / 2 - 2f..x + s.widthMm / 2 + 2f && my in y - 2f..y + s.lengthMm + 2f) return it
+                continue
+            }
             if (h.container.kind == ContainerKind.STICKER_BOOK) {
                 val now = spreadOf(contents, h.container.id); val s = ToolArt.size(ToolType.STICKER)
                 for (i in now * PER_SPREAD until minOf(inside.size, (now + 1) * PER_SPREAD)) {
@@ -603,6 +631,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val i = contents.itemsIn(h.container.id).indexOfFirst { it.stationery.id == item }
         if (i < 0) return null
         ringHolds = contents.itemsIn(h.container.id).size
+        if (h.container.kind == ContainerKind.KEEPSAKE) return KeepsakeArt.toolAt(bounds(contents, h, true, cb), contents.itemsIn(h.container.id)[i].stationery.tool)
         return slot(h, bounds(contents, h, true, cb), i)
     }
 

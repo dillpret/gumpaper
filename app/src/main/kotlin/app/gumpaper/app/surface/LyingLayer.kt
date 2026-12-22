@@ -71,8 +71,7 @@ class LyingLayer(
     fun fixed(p: Placed): Boolean = if (p.id in byId) fastening(p.parent).grip(p.id).fixed else p.taped
 
     /** Where something see-through lies, what is just beyond a tile shows in its cloudiness too. */
-    fun reach(page: Id, region: MmRect): MmRect =
-        if (on(page).any { it is PlacedObject && !it.look.opaque && it.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM).intersects(region) }) region.outset(SeeThrough.REACH_MM) else region
+    fun reach(page: Id, region: MmRect): MmRect = LyingArtist.reach(on(page), region)
 
     fun on(page: Id): List<Placed> = lying[page].orEmpty()
     fun item(id: Id): Placed? = byId[id]
@@ -107,35 +106,9 @@ class LyingLayer(
     }
 
     /** What lies on [page] where it meets [region], as the tiles, thumbnails and export draw it. */
-    fun art(page: Id, region: MmRect, preview: Boolean = true, lifted: Set<Id> = this.lifted): List<app.gumpaper.ink.LyingArt> {
-        val flat = fastening(page).held
-        return on(page).filter { it.id !in lifted && it.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM).intersects(region) }.map { p ->
-            val ink = doc.inkIn(p.id, p.placement.viewRectToLocal(reach(page, region)), withPreview = preview).map { it.portion to style(it.style) }
-            object : app.gumpaper.ink.LyingArt {
-                override val seeThrough = p is PlacedObject && !p.look.opaque
-                override val area = p.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM)
-                override fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: app.gumpaper.ink.TileRenderer, beneath: app.gumpaper.ink.Beneath?) =
-                    drawOne(canvas, p, local, pxPerMm, ink, renderer, beneath, held = p.id in flat)
-            }
-        }
-    }
-
-    /** Draws [p] with its [ink] on [canvas], which is in its page's millimetres. */
-    private fun drawOne(canvas: Canvas, p: Placed, local: MmRect, k: Double, ink: List<Pair<InkPortion, BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer, beneath: app.gumpaper.ink.Beneath?, held: Boolean) {
-        canvas.save()
-        when (p) {
-            is app.gumpaper.core.model.ScriptureClip -> {
-                // Clippings are drawn in pixels.
-                canvas.scale((1 / k).toFloat(), (1 / k).toFloat())
-                clipPainter?.art?.drawPlaced(canvas, p, (p.xMm * k).toFloat(), (p.yMm * k).toFloat(), k.toFloat(), paperArgb, ink, renderer, held)
-            }
-            is app.gumpaper.core.model.PlacedObject -> {
-                canvas.translate(p.xMm.toFloat(), p.yMm.toFloat()); canvas.rotate(p.rotDeg); canvas.scale(p.scale, p.scale)
-                objectArt?.draw(canvas, p, bag ?: return canvas.restore(), k * p.scale, p.placement.viewRectToLocal(local), ink, renderer, dark, beneath = beneath, held = held, pageArgb = paperArgb)
-            }
-        }
-        canvas.restore()
-    }
+    fun art(page: Id, region: MmRect, preview: Boolean = true, lifted: Set<Id> = this.lifted): List<app.gumpaper.ink.LyingArt> =
+        LyingArtist(clipPainter?.art, objectArt, bag, paperArgb) { id, r -> doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) } }
+            .art(on(page).filter { it.id !in lifted }, fastening(page), region)
 
     // ---- Held and landing ----
 

@@ -39,8 +39,8 @@ object KeepsakeUses {
         val scroll: BibleShelf.Scroll? = null,
         /** The note whose margin section it is in. */
         val note: Id? = null,
-        /** Chapter and verse the note starts at (0 when it has none). */
-        val noteAt: Pair<Int, Int> = 0 to 0,
+        /** How far down the scroll the note's marks start, in millimetres: its verse. */
+        val noteY: Double = 0.0,
         /** Which page of a notebook, from 1; 0 for a notebook without pages. */
         val page: Int = 0,
     ) {
@@ -133,17 +133,14 @@ object KeepsakeUses {
         val scrolls = BibleShelf.scrolls(store, book)
         val at = scrolls.withIndex().associate { (i, s) -> s.surface.id to i }
         // A note's results stand where its marks are on the page (TAG-11); a deleted note has none.
-        class Beside(val note: Id, val scroll: Id, val y: Double, val start: Pair<Int, Int>)
+        class Beside(val note: Id, val scroll: Id, val y: Double)
         val notes = uses.map { it.paper }.filter { it.kind == SurfaceKind.MARGIN_SECTION }.distinctBy { it.id }.mapNotNull { s ->
-            store.annotationOf(s.id)?.takeIf { it.trashedAt == null }?.let { a ->
-                val p = a.start?.split('.').orEmpty().mapNotNull { it.toIntOrNull() }
-                s.id to Beside(a.id, a.scroll, store.noteTop(a.id, a.scroll) ?: 0.0, (p.getOrNull(0) ?: 0) to (p.getOrNull(1) ?: 0))
-            }
+            store.annotationOf(s.id)?.takeIf { it.trashedAt == null }?.let { a -> s.id to Beside(a.id, a.scroll, store.noteTop(a.id, a.scroll) ?: 0.0) }
         }.toMap()
         class Placed(val scroll: Int, val y: Double, val margin: Double, val result: Result)
         return group(uses.filter { it.paper.id in at || it.paper.id in notes }) { f, box, us ->
             val n = notes[f.paper.id]
-            Result(book, f.paper, box, us, f.clip, scrolls.getOrNull(at[n?.scroll ?: f.paper.id] ?: -1), n?.note, n?.start ?: (0 to 0))
+            Result(book, f.paper, box, us, f.clip, scrolls.getOrNull(at[n?.scroll ?: f.paper.id] ?: -1), n?.note, n?.y ?: 0.0)
         }.map { r ->
             val n = notes[r.paper!!.id]
             Placed(at[n?.scroll ?: r.paper.id] ?: Int.MAX_VALUE, n?.y ?: r.box.minY, if (n == null) -1.0 else r.box.minY, r)

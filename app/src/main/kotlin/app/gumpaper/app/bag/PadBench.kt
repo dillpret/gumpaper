@@ -43,6 +43,8 @@ class PadBench(
     private val pictures: PictureDesk,
     private val sheetOf: (Id) -> Sheet?,
     pen: BrushStyle,
+    /** Makes the pad a Keepsake after asking (TOOL-06); null when it can't be one. */
+    private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     val tool: ToolType = workshop.contents.item(item)!!.stationery.tool
@@ -71,7 +73,7 @@ class PadBench(
         val note = if (tool == ToolType.TAPE) "Drag the strip about with a finger and write on it with the pen. Tape already on your pages stays as it is."
             else "Drag it about with a finger and write on it with the pen. Pieces already on your pages stay as they are."
         addView(BenchLayout.lay(context, title, note, null, scroll, scratch,
-            onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done") { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done", extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             insets

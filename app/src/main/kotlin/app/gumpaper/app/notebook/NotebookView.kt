@@ -124,13 +124,10 @@ class NotebookView(
      * covers what is under it). Shared by tiles, thumbnails, export and the contents (ENG-15).
      */
     fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: app.gumpaper.core.model.Outline? = null, lifted: Set<Id> = layer.lifted): TileContent {
-        val lying = layer.art(page, region, preview, lifted)
-        val heads = headingsOn(page).filter { it.id != skip && it.rect.intersects(region) }
-        val ink = doc.inkIn(page, layer.reach(page, region), withPreview = preview).map { it.portion to style(it.style) }
-        if (heads.isEmpty()) return TileContent(art, ink, outline, lying = lying)
-        val titles = ArrayList<Pair<InkPortion, BrushStyle>>()
-        for (h in heads) doc.inkIn(h.id, region.offset(-h.xMm, -h.yMm), withPreview = preview).mapTo(titles) { onPage(it.portion, h) to style(it.style) }
-        return TileContent(art, ink, outline, above = TileContent(HeadingArt(art, binding, heads, cover = true), titles), lying = lying)
+        val heads = headingsOn(page).filter { it.id != skip }
+        return pageContent(page, art, binding, region, heads, layer.art(page, region, preview, lifted), layer.reach(page, region), outline) { id, r ->
+            doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) }
+        }
     }
 
     /** [h]'s title ink, in its own millimetres (floating, and contents miniatures). */

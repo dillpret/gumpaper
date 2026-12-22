@@ -197,7 +197,7 @@ class KeepsakeTest {
         inBible(ink(section.id, 5.0, 15.0, k, note = note.id), ink(s.id, 20.0, 400.0, k))
         val r = results(k)
         assertEquals(listOf(s.id, section.id, s.id), r.map { it.paper!!.id }, "beside its note's place on the page")
-        assertEquals(note.id, r[1].note); assertEquals(2 to 3, r[1].noteAt)
+        assertEquals(note.id, r[1].note); assertTrue(r[1].noteY > 0)
         inBible(Op.TrashAnnotation(note.id, null, 5))
         assertEquals(listOf(s.id, s.id), results(k).map { it.paper!!.id }, "a deleted note's section goes, its marks on the page stay")
     }
