@@ -7,6 +7,7 @@ import app.gumpaper.app.bag.NoteEntry
 import app.gumpaper.app.bag.TakenOffArt
 import app.gumpaper.app.bag.TakenOffPage
 import app.gumpaper.app.bag.TakenOffThing
+import app.gumpaper.app.bag.TestPaper
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
@@ -21,6 +22,7 @@ import app.gumpaper.store.HeavyDataset
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.TakenOffPaper
 import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.NotebookBinding
 import kotlin.concurrent.thread
 
 /**
@@ -29,6 +31,16 @@ import kotlin.concurrent.thread
  */
 internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
     override fun covers() = BibleShelf.bibles(graph.reader, bible.bag).map(study.bag::cover)
+    override fun papers(): List<TestPaper> {
+        val open = notebook?.book?.id ?: bible.id
+        val books = BibleShelf.bibles(graph.reader, bible.bag) + NotebookShelf.notebooks(graph.reader, bible.bag)
+        return books.sortedByDescending { it.id == open }.flatMap { b ->
+            if (b.kind == BookKind.NOTEBOOK) listOf(TestPaper("A notebook's paper", (NotebookShelf.binding(graph.reader, b.id) ?: NotebookBinding()).paperArgb))
+            else (BibleShelf.binding(graph.reader, b.id) ?: BibleBinding()).let { l ->
+                listOf(TestPaper("A Bible's paper and print", l.paperArgb, l.bodyArgb), TestPaper("A Bible's magic margin", l.marginPaperArgb))
+            }
+        }
+    }
     override fun defaultId() = BibleShelf.defaultBible(graph.reader, bible.bag)?.id
     override fun setDefault(book: Id) { graph.onSaveThread { BibleShelf.setDefaultBible(it, bible.bag, book) } }
     override fun canTrash(book: Book) = BibleShelf.canTrash(graph.reader, book)

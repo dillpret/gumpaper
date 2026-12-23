@@ -1,6 +1,7 @@
 package app.gumpaper.core.bag
 
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Place
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -89,6 +90,12 @@ object Arrange {
             minX = min(minX, qx); maxX = max(maxX, qx); minY = min(minY, qy); maxY = max(maxY, qy)
         }
         return MmRect(minX, minY, maxX, maxY)
+    }
+
+    /** [p] turned to [deg] about the middle of the [w] by [h] thing lying there, so it stays where it was. */
+    fun turnedAbout(p: Place, w: Double, h: Double, deg: Float): Place {
+        val from = turnedBox(p.xMm, p.yMm, w, h, p.rotDeg); val to = turnedBox(p.xMm, p.yMm, w, h, deg)
+        return p.copy(xMm = p.xMm + (from.minX + from.maxX - to.minX - to.maxX) / 2, yMm = p.yMm + (from.minY + from.maxY - to.minY - to.maxY) / 2, rotDeg = deg)
     }
 
     /** A point in a turned thing's own millimetres (top-centre origin, unturned). */

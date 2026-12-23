@@ -30,6 +30,9 @@ object BagWords {
         }.replaceFirstChar { it.uppercase() }
     }
 
+    /** Where on a book to look for a part of it that shows. */
+    private val SPOTS = listOf(0.5f, 0.2f, 0.8f).flatMap { y -> listOf(0.5f, 0.2f, 0.8f).map { x -> x to y } }
+
     private fun size(mm: Float): String {
         val s = "%.2f".format(Locale.ROOT, mm).trimEnd('0').trimEnd('.')
         return "$s millimetres"
@@ -51,7 +54,7 @@ object BagWords {
         (if (b.book.kind == BookKind.NOTEBOOK) "notebook" else "Bible") + if (b.open) ", open now" else ""
 
     /** Lists the bag's face: the tabs, then what lies on the open divider. [view] turns face millimetres into the view's pixels. */
-    fun face(c: BagContents, face: BagFace, divider: Id?, open: Id?, books: List<Pair<RectF, BookCover>>, styleOf: (Id) -> ToolLook?, chosen: Id?, addTab: Boolean, view: (RectF) -> RectF): List<SpokenParts.Part> {
+    fun face(c: BagContents, face: BagFace, divider: Id?, open: Id?, books: List<BagBook>, styleOf: (Id) -> ToolLook?, chosen: Id?, addTab: Boolean, view: (RectF) -> RectF): List<SpokenParts.Part> {
         val out = ArrayList<SpokenParts.Part>()
         fun add(key: Any, label: String, b: RectF, spot: Pair<Float, Float>? = null, selected: Boolean = false, pressLabel: String? = null) {
             val at = spot?.let { (x, y) -> view(RectF(x, y, x, y)).let { it.left to it.top } }
@@ -61,7 +64,12 @@ object BagWords {
         for (d in c.liveDividers) add("tab" to d.id, divider(d.icon), tab(d.tabX), selected = d.id == divider)
         if (addTab) add("tab+", "Add a divider", tab(BagFace.ADD_TAB_X))
         val on = divider ?: return out
-        for ((r, b) in books) add(b.book.id, book(b), r)
+        for (b in books) {
+            // Said where a tap reaches it, clear of what lies over it.
+            val r = b.box
+            val spot = SPOTS.map { (x, y) -> r.left + r.width() * x to r.top + r.height() * y }.firstOrNull { (x, y) -> face.bookAt(c, on, open, books, x, y) === b } ?: continue
+            add(b.id, book(b.cover), r, spot)
+        }
 
         // A thing is said only where a tap would reach it, never one hidden under another.
         fun items(list: List<BagContents.Item>, where: (BagContents.Item) -> Pair<Float, Float>?, hit: (Float, Float) -> Id?) {

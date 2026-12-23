@@ -12,6 +12,7 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Picture
+import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.text.decor.Decor
 import java.io.File
@@ -56,10 +57,30 @@ class LabelTest {
         sched.runAll()
         val again = Workshop.load(Store(JdbcDb(path)), bag.id, saves) { error("read only") }.contents
         assertTrue(again.spineOut(book)); assertContentEquals(onCover.encode(), again.decorOn(book)); assertContentEquals(onSpine.encode(), again.decorOn(spine))
-        assertEquals(10, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every key its own")
+        assertEquals(11, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every key its own")
         // A stroke or the eraser over the cover and a sticker on it is one step.
         w.setDecor(book, Decor.NONE, LabelInk.BLANK); assertNull(w.contents.decorOn(book)); assertTrue(!w.contents.label(book).hasInk)
         w.undo(); assertContentEquals(onCover.encode(), w.contents.decorOn(book)); assertEquals(1, w.contents.label(book).strokes.size)
+    }
+
+    /** BAG-02, BAG-04: moving a book is one undo step that leaves the books round it where they were. */
+    @Test fun aMovedBookIsKeptWithTheBooksRoundIt() {
+        val path = File(dir, "books.db").path
+        val store = Store(JdbcDb(path).also { Schema.migrator.migrate(it) { error("fresh") } })
+        val bag = Bag(Id.new(), t).also(store::insertBag).id
+        StarterBag.seedIfEmpty(store, bag, Id::new, t)
+        val sched = ManualScheduler(); val saves = SaveQueue(store, sched)
+        val w = Workshop.load(store, bag, saves) { store.internStyle(it, Id.new()) }
+        val a = Id.new(); val b = Id.new(); val home = w.contents.bibleDivider!!; val pens = w.contents.liveDividers.last().id
+        val stoodB = Place(home, 120.0, 22.0); val round = listOf(a to Place(home, 50.0, 22.0), b to stoodB)
+        w.placeBook(a, Place(pens, 90.0, 30.0, 45f), round)
+        assertEquals(Place(pens, 90.0, 30.0, 45f), w.contents.bookPlace(a)?.place); assertEquals(stoodB, w.contents.bookPlace(b)?.place)
+        w.placeBook(b, Place(pens, 95.0, 30.0), listOf(a to w.contents.bookPlace(a)!!.place, b to stoodB), spineOut = true)
+        assertTrue(w.contents.bookPlace(b)!!.order > w.contents.bookPlace(a)!!.order, "the last put down is on top"); assertTrue(w.contents.spineOut(b))
+        w.undo(); assertEquals(stoodB, w.contents.bookPlace(b)?.place); assertTrue(!w.contents.spineOut(b))
+        w.undo(); assertNull(w.contents.bookPlace(a)); assertNull(w.contents.bookPlace(b)); w.redo()
+        sched.runAll()
+        assertEquals(45f, Workshop.load(Store(JdbcDb(path)), bag, saves) { error("read only") }.contents.bookPlace(a)?.place?.rotDeg)
     }
 
     /** IMPORT-04: a picture pasted on the bag is in use while it is there, and while undo can bring it back. */

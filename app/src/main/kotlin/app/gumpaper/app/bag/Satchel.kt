@@ -19,7 +19,6 @@ import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.model.Book
-import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.ToolLook
@@ -301,8 +300,6 @@ class OpenBagView(
         fun view(r: RectF) = RectF(fx + r.left * k, fy + r.top * k, fx + r.right * k, fy + r.bottom * k)
         out += SpokenParts.Part("buckle", "Close the bag", view(CoverFlap.starRect().apply { offset(0f, hinge) }))
         for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, words(it), RectF(r), selected = it.stationery.id == chosen, pressLabel = "Pick up")
-        val covers = bibles().associateBy { it.book.id }
-        val books = bookRects.mapNotNull { (r, b) -> covers[b.id]?.let { RectF((r.left - fx) / k, (r.top - fy) / k, (r.right - fx) / k, (r.bottom - fy) / k) to it } }
         out + BagWords.face(c, face, divider, openContainer, books, styleOf, chosen, addTab = false, ::view)
     }
 
@@ -336,9 +333,8 @@ class OpenBagView(
         val reveal = if (from != null && t < 1f) hinge + (BagFace.FACE_H.toFloat() + 4f - hinge) * ease(((t - 0.05f) / 0.8f).coerceIn(0f, 1f)) else Float.MAX_VALUE
         canvas.save()
         canvas.clipRect(-SIDE_MM - 40f, hinge - 2f, BagFace.FACE_W.toFloat() + SIDE_MM + 40f, reveal)
-        face.draw(canvas, c, divider, open = openContainer)
-        bookRects.clear()
-        drawBooks(canvas, c)
+        books = BagBook.on(c, divider, bibles(), raise = true)
+        face.draw(canvas, c, divider, open = openContainer, books = books)
         canvas.restore()
         // The flap: hanging down over the front at first, then swung up above the hinge.
         canvas.save()
@@ -357,18 +353,8 @@ class OpenBagView(
         canvas.restore()
     }
 
-    private val bookRects = ArrayList<Pair<RectF, Book>>()
-
-    /** Books stand on their own divider, Bibles on one and notebooks on another (BAG-18), covers facing out; the one open in study sits a little raised. */
-    private fun drawBooks(canvas: Canvas, c: BagContents) {
-        val on = divider ?: return
-        if (on != c.bibleDivider && on != c.notebookDivider) return
-        val all = bibles().filter { on == if (it.book.kind == BookKind.NOTEBOOK) c.notebookDivider else c.bibleDivider }
-        all.zip(BookArt.spots(all, raise = true)).forEach { (b, at) ->
-            BookArt.draw(canvas, b, at.left, at.top, face)
-            bookRects += RectF(fx + at.left * k, fy + at.top * k, fx + at.right * k, fy + at.bottom * k) to b.book
-        }
-    }
+    /** The books on this divider as last drawn, covers or spines out (BAG-18); the one open in study sits a little raised. */
+    private var books: List<BagBook> = emptyList()
 
     private fun setOpen(id: Id?) {
         val was = openContainer
@@ -387,7 +373,6 @@ class OpenBagView(
         // The buckle fastens the bag: tapping it closes the bag.
         if (CoverFlap.onBuckle(mx, my - hinge)) { onDismiss(); return true }
         slotRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onPick(it.second); return true }
-        bookRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onBible(it.second); return true }
         val c = contents()
         when (val t = face.tabAt(c, mx, my, addTab = false)) {
             is Divider -> { divider = t.id; onDivider(t.id); setOpen(null); return true }
@@ -402,6 +387,7 @@ class OpenBagView(
             return true
         }
         face.itemAt(c, divider, mx, my)?.let { onPick(it); return true }
+        face.bookAt(c, divider, openContainer, books, mx, my)?.let { onBible(it.cover.book); return true }
         val onBag = mx in 0f..BagFace.FACE_W.toFloat() && my in (hinge - CoverFlap.H)..BagFace.FACE_H.toFloat()
         if (!onBag) onDismiss()
         return true
