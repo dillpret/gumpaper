@@ -50,10 +50,12 @@ class SettingsCard(
             "looking one up never uses the internet. Verse text always comes from your own Bible.")
         // UX-17: what is only for finding faults sits together, below everything used day to day.
         section("Crash logs and testing", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share." +
-            if (onTestBible == null) "" else " The test copy is a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.")
+            (if (onTestBible == null) "" else " The test copy is a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.") +
+            if (WipeData.offered) " Wiping all data empties the app, to try the first launch again." else "")
         fun tool(label: String, act: () -> Unit) = addView(Ui.pill(context, label) { act() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
         tool("Open crash logs") { onCrashLogs() }
         onTestBible?.let { make -> tool("Make a test copy with heavy data") { make() } }
+        if (WipeData.offered) tool("Wipe all data") { WipeData.confirm(context) }
     }
 
     /**
