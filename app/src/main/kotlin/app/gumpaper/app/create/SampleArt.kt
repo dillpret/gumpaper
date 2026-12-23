@@ -3,6 +3,7 @@ package app.gumpaper.app.create
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlendMode
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -17,8 +18,10 @@ import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
+import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.ink.text.PrintedText
 import app.gumpaper.ink.text.TextColours
+import app.gumpaper.store.BibleImport
 import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BibleTypesetter
@@ -27,6 +30,7 @@ import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.ColorRole
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.Markers
+import java.util.Random
 import kotlin.math.max
 import kotlin.math.min
 
@@ -77,9 +81,9 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
     /** Psalms 23 and 24 and Matthew 5:1-12 when the text has them, else the first chapters there are. */
     private fun loadBooks(): List<SampleBook> {
         val source = draft.textSource ?: return emptyList()
-        val all = runCatching { app.gumpaper.store.BibleImport.books(graph.reader, source) }.getOrDefault(emptyList())
+        val all = runCatching { BibleImport.books(graph.reader, source) }.getOrDefault(emptyList())
         fun chapter(book: String, n: Int, maxVerse: Int = 999): BibleTypesetter.Chapter? {
-            val json = app.gumpaper.store.BibleImport.chapterItems(graph.reader, source, book, n) ?: return null
+            val json = BibleImport.chapterItems(graph.reader, source, book, n) ?: return null
             val items = ScriptureItem.parseChapter(json)
             val cut = items.indexOfFirst { it is ScriptureItem.Verse && it.verse > maxVerse }.let { if (it < 0) items.size else it }
             return BibleTypesetter.Chapter(n, items.take(cut))
@@ -253,7 +257,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
             fill.color = b.paperArgb
             c.drawRect(0f, y0, pw, y0 + h, fill)
             c.save(); c.scale(1f / s, 1f / s)
-            app.gumpaper.ink.text.PaperTexture.paint(b.paperTexture, s, 0f, y0 * s)?.let { c.drawRect(0f, y0 * s, pw * s, (y0 + h) * s, it) }
+            PaperTexture.paint(b.paperTexture, s, 0f, y0 * s)?.let { c.drawRect(0f, y0 * s, pw * s, (y0 + h) * s, it) }
             c.restore()
             c.save(); c.translate(0f, y0)
             marks(c, b, i, under = true)
@@ -396,7 +400,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
      * from arm's length. Seeded per note so it never changes between frames.
      */
     private fun scribble(seed: Int, rows: Int, widthMm: Float, firstBase: Float): Path {
-        val rnd = java.util.Random(seed * 7919L + 13)
+        val rnd = Random(seed * 7919L + 13)
         val p = Path()
         for (row in 0 until rows) {
             val base = firstBase + row * 7f
@@ -445,7 +449,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
     }
 
     private val slipText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); color = Ui.PAPER_INK }
-    private val slipShadow = android.graphics.BlurMaskFilter(Ui.dp(context, 6f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+    private val slipShadow = BlurMaskFilter(Ui.dp(context, 6f), BlurMaskFilter.Blur.NORMAL)
 
     /**
      * A small paper slip beside screen point ([px], [py]) with what a marker stands for, like a

@@ -5,6 +5,9 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -20,6 +23,8 @@ import app.gumpaper.core.model.TapeShape
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.toPath
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -121,7 +126,7 @@ class Floating(private val art: ObjectArt, private val bag: Id, meshes: Strokes.
         const val TAPE_PIECE_MM = 60.0
         /** How many pictures may wait for a finger that has not picked them up yet: they are large. */
         const val MOST_AHEAD = 5
-        val WORKER: java.util.concurrent.Executor by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> app.gumpaper.app.Ui.worker("gumpaper-lift", r).apply { isDaemon = true } } }
-        val MAIN = android.os.Handler(android.os.Looper.getMainLooper())
+        val WORKER: Executor by lazy { Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-lift", r).apply { isDaemon = true } } }
+        val MAIN = Handler(Looper.getMainLooper())
     }
 }

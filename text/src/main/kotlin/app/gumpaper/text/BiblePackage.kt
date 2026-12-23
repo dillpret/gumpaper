@@ -1,5 +1,6 @@
 package app.gumpaper.text
 
+import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -8,7 +9,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.security.MessageDigest
 
 /**
  * Reader for the `gumpaper-bible-text/1` package (TEXT-02, TEXT-03, ADR 0010): `manifest.json`

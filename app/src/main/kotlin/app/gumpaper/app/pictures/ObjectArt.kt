@@ -1,24 +1,32 @@
 package app.gumpaper.app.pictures
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.CutEdge
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
+import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.PictureSizes
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SeeThrough
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Beneath
 import app.gumpaper.ink.PhotoDetail
+import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.toPath
@@ -50,7 +58,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
     ) {
         o.look.letters?.let { id -> letters.of(id)?.let { letters.draw(c, it, k, region, pageArgb.takeIf { a -> a ushr 24 != 0 }, darkBehind) }; return }
         val size = o.surface.size!!; val look = o.look
-        val outline = o.surface.outline ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)
+        val outline = o.surface.outline ?: Outline.rect(size.width, size.height)
         val path = outline.toPath()
         val cutOut = cutOut(o, bag)
         if (shadow) {
@@ -75,7 +83,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) }) }
         look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
         if (!look.opaque || look.material.plastic) SheetArt.film(c, look, path, k)
-        if (look.finish == app.gumpaper.core.model.Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, outline.bounds, region) else SheetArt.gloss(c, outline.bounds) }
+        if (look.finish == Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, outline.bounds, region) else SheetArt.gloss(c, outline.bounds) }
         if (framed || look.borderMm > 0) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
         if (look.edge == CutEdge.TORN && look.opaque) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
@@ -97,23 +105,23 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         o.look.letters?.let { id -> letters.of(id)?.let { letters.drawLift(c, it, argb, blurMm) }; return }
         val b = cutOut(o, bag)
         if (b != null) { CutArt.drawPictureShadow(c, b, o.surface.size!!, argb, blurMm); return }
-        val path = (o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.widthMm, o.heightMm)).toPath()
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb; maskFilter = android.graphics.BlurMaskFilter(blurMm, android.graphics.BlurMaskFilter.Blur.NORMAL) })
+        val path = (o.surface.outline ?: Outline.rect(o.widthMm, o.heightMm)).toPath()
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb; maskFilter = BlurMaskFilter(blurMm, BlurMaskFilter.Blur.NORMAL) })
     }
 
     /** One piece as it comes off its pad or sheet, for the bag and the bench. */
     fun drawPiece(
-        c: Canvas, sheet: app.gumpaper.core.model.Sheet, kind: SurfaceKind, bag: Id, k: Double,
+        c: Canvas, sheet: Sheet, kind: SurfaceKind, bag: Id, k: Double,
         /** Where it lies on [beneath], when it is shown over something. */
         xMm: Double = 0.0, yMm: Double = 0.0, beneath: Beneath? = null, pageArgb: Int = sheet.look.paperArgb,
     ) {
-        val s = app.gumpaper.core.model.Surface(PIECE, PIECE, kind, parent = PIECE, orderKey = "", size = sheet.size, createdAt = 0, modifiedAt = 0)
+        val s = Surface(PIECE, PIECE, kind, parent = PIECE, orderKey = "", size = sheet.size, createdAt = 0, modifiedAt = 0)
         val o = PlacedObject(s, sheet.look, xMm, yMm).looking(sheet.look)
         c.save(); c.translate(xMm.toFloat(), yMm.toFloat())
         draw(c, o, bag, k, o.visible, emptyList(), noInk, darkBehind = false, shadow = false, beneath = beneath, pageArgb = pageArgb)
         c.restore()
     }
-    private val noInk by lazy { TileRenderer(app.gumpaper.ink.Strokes.MeshCache(app.gumpaper.core.cache.CacheBudget(1))) }
+    private val noInk by lazy { TileRenderer(Strokes.MeshCache(CacheBudget(1))) }
 
     /**
      * The see-through body of a piece: what is beneath, filtered by its material (OBJECT-22 to
@@ -197,10 +205,10 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         private const val SHADOW_PX = 240.0
         private val PIECE = Id.new()
         /** What a piece from each kind of pad is once it is laid down. */
-        fun kindOf(tool: app.gumpaper.core.model.ToolType): SurfaceKind = when (tool) {
-            app.gumpaper.core.model.ToolType.STICKY_NOTE -> SurfaceKind.STICKY_NOTE
-            app.gumpaper.core.model.ToolType.STICKER -> SurfaceKind.STICKER
-            app.gumpaper.core.model.ToolType.TAPE -> SurfaceKind.TAPE
+        fun kindOf(tool: ToolType): SurfaceKind = when (tool) {
+            ToolType.STICKY_NOTE -> SurfaceKind.STICKY_NOTE
+            ToolType.STICKER -> SurfaceKind.STICKER
+            ToolType.TAPE -> SurfaceKind.TAPE
             else -> SurfaceKind.SCRAP
         }
         private const val OPAQUE = 0xFF000000.toInt()

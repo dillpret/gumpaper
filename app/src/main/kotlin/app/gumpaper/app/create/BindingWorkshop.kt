@@ -1,31 +1,52 @@
 package app.gumpaper.app.create
 
+import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.HelpDot
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
+import app.gumpaper.app.surface.BuildInTurn
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
+import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.StarterBag
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BundledFonts
+import app.gumpaper.text.layout.FontRef
 import app.gumpaper.text.layout.FrozenLayout
+import app.gumpaper.text.layout.Markers
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -56,7 +77,7 @@ class BindingWorkshop(
      * the width it really takes, and let it be resized). Starts where the reader last left it.
      */
     internal var marginShare: Double = run {
-        val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val saved = runCatching { graph.reader.meta("study.split." + if (portrait) "portrait" else "landscape") }.getOrNull()?.split(',')?.getOrNull(0)?.toDoubleOrNull()
         (saved ?: if (portrait) 0.5 else 2.0 / 3).coerceIn(MIN_SHARE, MAX_SHARE)
     }
@@ -68,6 +89,7 @@ class BindingWorkshop(
 
     val preview = Preview()
     private val options = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val inTurn = BuildInTurn(options, atOnce = 2)
     private val scroll = ScrollView(context).apply { addView(options); isVerticalScrollBarEnabled = true }
     private val gap = Ui.dp(context, 10f).toInt()
     private val refreshers = ArrayList<() -> Unit>()
@@ -105,7 +127,7 @@ class BindingWorkshop(
             // The one main action, filled so it never reads as disabled.
             it.background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor(Ui.ACCENT) }
             it.setTextColor(if (Ui.palette.dark) Ui.palette.desk else 0xFFFFFFFF.toInt())
-            it.typeface = android.graphics.Typeface.create(Ui.font(context), android.graphics.Typeface.BOLD)
+            it.typeface = Typeface.create(Ui.font(context), Typeface.BOLD)
         }
         actions.addView(bindPill)
         column.addView(actions, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -118,7 +140,7 @@ class BindingWorkshop(
         bar.addView(sizePill)
         bar.addView(Ui.pill(context, "Try it full screen") { showTryOut(true) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         wipePill = Ui.pill(context, "Wipe the test writing") { preview.wipe() }
-        wipePill.setCompoundDrawablesRelativeWithIntrinsicBounds(app.gumpaper.app.IconDrawable(app.gumpaper.app.IconDrawable.Icon.SPONGE, Ui.dp(context, 22f).toInt()), null, null, null)
+        wipePill.setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(IconDrawable.Icon.SPONGE, Ui.dp(context, 22f).toInt()), null, null, null)
         wipePill.compoundDrawablePadding = gap / 2
         wipePill.visibility = View.GONE
         bar.addView(wipePill, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
@@ -134,6 +156,7 @@ class BindingWorkshop(
 
     /** Opens the "?" help of option [name] and scrolls it into view (for checks and screenshots). */
     internal fun openHelp(name: String) {
+        inTurn.finish()
         for (i in 0 until options.childCount) {
             val row = options.getChildAt(i) as? LinearLayout ?: continue
             for (j in 0 until row.childCount) {
@@ -184,7 +207,7 @@ class BindingWorkshop(
         if (!firstLaunch) return
         Ui.setThemeChoice(context, if (night) Ui.ThemeChoice.DARK else Ui.ThemeChoice.LIGHT)
         // Recreated once the draft is saved, so the workshop comes back as it was in the new colours.
-        if (Ui.palette.dark != night) graph.saveHandler.post { post { (context as? android.app.Activity)?.recreate() } }
+        if (Ui.palette.dark != night) graph.saveHandler.post { post { (context as? Activity)?.recreate() } }
     }
 
     /** A scrap of page in the light or dark look: paper, a few lines of print, a margin strip. */
@@ -222,66 +245,75 @@ class BindingWorkshop(
         options.setPadding(gap * 2, 0, gap * 2, gap * 3)
         // Owner rule (2026-12-18): words where a choice is permanent and not obvious; each option
         // has a text heading, a faint "?" that explains it, and samples or swatches to pick from.
-        group("Cover")
-        swatches("Cover colour", "The colour of the book in your bag, and the thin edge of cover that peeks out behind the pages while you read. Covers can still be decorated after binding.", COVER_COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
-        choice("material", "Cover material", "What the cover is made of. It changes the cover's grain in your bag and behind the pages.",
-            listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
-        choice("edges", "Page edges", "The edges of the pages, seen down the side of the page as you read and on the closed book: plain paper, gilt gold, or a colour of your choice.",
-            listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
-        swatches("Edge colour", "Used when the page edges are coloured.", EDGE_COLOURS, { it.edgeArgb }, enabled = { it.pageEdges == "coloured" }) { b, c -> b.copy(edgeArgb = c) }
+        group("Cover") {
+            swatches("Cover colour", "The colour of the book in your bag, and the thin edge of cover that peeks out behind the pages while you read. Covers can still be decorated after binding.", COVER_COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
+            choice("material", "Cover material", "What the cover is made of. It changes the cover's grain in your bag and behind the pages.",
+                listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
+            choice("edges", "Page edges", "The edges of the pages, seen down the side of the page as you read and on the closed book: plain paper, gilt gold, or a colour of your choice.",
+                listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
+            swatches("Edge colour", "Used when the page edges are coloured.", EDGE_COLOURS, { it.edgeArgb }, enabled = { it.pageEdges == "coloured" }) { b, c -> b.copy(edgeArgb = c) }
+        }
 
-        group("Paper")
-        swatches("Paper colour", "The colour of every page. Picking a dark paper switches the print to light ink so it stays readable.", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
-        choice("texture", "Paper texture", "A faint grain in the paper, like real paper stock. Smooth has none.",
-            app.gumpaper.ink.text.PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+        group("Paper") {
+            swatches("Paper colour", "The colour of every page. Picking a dark paper switches the print to light ink so it stays readable.", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
+            choice("texture", "Paper texture", "A faint grain in the paper, like real paper stock. Smooth has none.",
+                PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+        }
 
-        group("Type")
-        choice("family", "Body typeface", "The typeface for the Bible text. Atkinson Hyperlegible and Lexend are designed to be easy to read, including with dyslexia.",
-            FAMILIES, { it.bodyFamily }) { b, v -> b.copy(bodyFamily = v) }
-        choice("family", "Heading typeface", "The typeface for section headings and Psalm titles.", FAMILIES, { it.headingFamily }) { b, v -> b.copy(headingFamily = v) }
-        slider("Text size", "How big the Bible text is printed. You can still zoom in and out while reading; this sets the size of the print itself.", 2.6, 5.4, 0.05, { it.bodySizeMm.toDouble() }, { "%.1f pt".format(it / 0.3528) }) { b, v -> b.copy(bodySizeMm = v.toFloat()) }
-        slider("Line spacing", "The space between lines of text. More space leaves room to underline and write between the lines.", 1.1, 1.9, 0.02, { it.lineSpacing }, { "%.2f".format(it) }) { b, v -> b.copy(lineSpacing = v) }
+        group("Type") {
+            choice("family", "Body typeface", "The typeface for the Bible text. Atkinson Hyperlegible and Lexend are designed to be easy to read, including with dyslexia.",
+                FAMILIES, { it.bodyFamily }) { b, v -> b.copy(bodyFamily = v) }
+            choice("family", "Heading typeface", "The typeface for section headings and Psalm titles.", FAMILIES, { it.headingFamily }) { b, v -> b.copy(headingFamily = v) }
+            slider("Text size", "How big the Bible text is printed. You can still zoom in and out while reading; this sets the size of the print itself.", 2.6, 5.4, 0.05, { it.bodySizeMm.toDouble() }, { "%.1f pt".format(it / 0.3528) }) { b, v -> b.copy(bodySizeMm = v.toFloat()) }
+            slider("Line spacing", "The space between lines of text. More space leaves room to underline and write between the lines.", 1.1, 1.9, 0.02, { it.lineSpacing }, { "%.2f".format(it) }) { b, v -> b.copy(lineSpacing = v) }
+        }
 
-        group("Lines and paragraphs")
-        choice("lines", "Line endings", "Justified: both edges of the text are straight, as in most printed Bibles. Ragged right: words are evenly spaced and the right edge is uneven.",
-            listOf("j" to "Justified", "r" to "Ragged right"), { if (it.justify) "j" else "r" }) { b, v -> b.copy(justify = v == "j") }
-        toggle("Hyphenation", "Breaks long words at the end of a line with a hyphen, so lines have fewer wide gaps.", { it.hyphenate }) { b, v -> b.copy(hyphenate = v) }
-        choice("paragraphs", "Paragraphs", "Indented: the first line of each paragraph starts a little further in. Spaced: a small gap between paragraphs instead.",
-            listOf("i" to "Indented", "s" to "Spaced"), { if (it.paragraphIndent) "i" else "s" }) { b, v -> b.copy(paragraphIndent = v == "i") }
+        group("Lines and paragraphs") {
+            choice("lines", "Line endings", "Justified: both edges of the text are straight, as in most printed Bibles. Ragged right: words are evenly spaced and the right edge is uneven.",
+                listOf("j" to "Justified", "r" to "Ragged right"), { if (it.justify) "j" else "r" }) { b, v -> b.copy(justify = v == "j") }
+            toggle("Hyphenation", "Breaks long words at the end of a line with a hyphen, so lines have fewer wide gaps.", { it.hyphenate }) { b, v -> b.copy(hyphenate = v) }
+            choice("paragraphs", "Paragraphs", "Indented: the first line of each paragraph starts a little further in. Spaced: a small gap between paragraphs instead.",
+                listOf("i" to "Indented", "s" to "Spaced"), { if (it.paragraphIndent) "i" else "s" }) { b, v -> b.copy(paragraphIndent = v == "i") }
+        }
 
-        group("Verses and chapters")
-        choice("verseNumbers", "Verse numbers", "In the text: small raised numbers before each verse. In the margin: numbers sit in the page margin beside the line where the verse starts.",
-            listOf("SUPERSCRIPT" to "In the text", "MARGIN" to "In the margin"), { it.verseNumbers.name }) { b, v -> b.copy(verseNumbers = BibleBinding.VerseNumbers.valueOf(v)) }
-        toggle("Large chapter numbers", "Starts each chapter with a big number, two lines tall, instead of a small one.", { it.dropChapterNumeral }) { b, v -> b.copy(dropChapterNumeral = v) }
-        choice("verseLayout", "Verse layout", "Paragraphs: verses run on as in a printed Bible. One verse per line: every verse starts on a new line, which makes verses easy to find and mark.",
-            listOf("PARAGRAPHS" to "Paragraphs", "VERSE_PER_LINE" to "One per line"), { it.verseLayout.name }) { b, v -> b.copy(verseLayout = BibleBinding.VerseLayout.valueOf(v)) }
-        slider("Space between verses", "Extra space between verses. Used only with one verse per line.", 0.0, 5.0, 0.1, { it.verseGapMm }, { "%.1f mm".format(it) }, enabled = { it.verseLayout == BibleBinding.VerseLayout.VERSE_PER_LINE }) { b, v -> b.copy(verseGapMm = v) }
-        choice("chapterPages", "Scroll or pages", "One scroll: each book is one long page you scroll through. Pages: every chapter is its own page with an end, and arrows by the reference move between chapters.",
-            listOf("off" to "One scroll", "on" to "Chapter pages"), { if (it.chapterPages) "on" else "off" }) { b, v -> b.copy(chapterPages = v == "on") }
+        group("Verses and chapters") {
+            choice("verseNumbers", "Verse numbers", "In the text: small raised numbers before each verse. In the margin: numbers sit in the page margin beside the line where the verse starts.",
+                listOf("SUPERSCRIPT" to "In the text", "MARGIN" to "In the margin"), { it.verseNumbers.name }) { b, v -> b.copy(verseNumbers = BibleBinding.VerseNumbers.valueOf(v)) }
+            toggle("Large chapter numbers", "Starts each chapter with a big number, two lines tall, instead of a small one.", { it.dropChapterNumeral }) { b, v -> b.copy(dropChapterNumeral = v) }
+            choice("verseLayout", "Verse layout", "Paragraphs: verses run on as in a printed Bible. One verse per line: every verse starts on a new line, which makes verses easy to find and mark.",
+                listOf("PARAGRAPHS" to "Paragraphs", "VERSE_PER_LINE" to "One per line"), { it.verseLayout.name }) { b, v -> b.copy(verseLayout = BibleBinding.VerseLayout.valueOf(v)) }
+            slider("Space between verses", "Extra space between verses. Used only with one verse per line.", 0.0, 5.0, 0.1, { it.verseGapMm }, { "%.1f mm".format(it) }, enabled = { it.verseLayout == BibleBinding.VerseLayout.VERSE_PER_LINE }) { b, v -> b.copy(verseGapMm = v) }
+            choice("chapterPages", "Scroll or pages", "One scroll: each book is one long page you scroll through. Pages: every chapter is its own page with an end, and arrows by the reference move between chapters.",
+                listOf("off" to "One scroll", "on" to "Chapter pages"), { if (it.chapterPages) "on" else "off" }) { b, v -> b.copy(chapterPages = v == "on") }
+        }
 
-        group("Page layout")
-        slider("Text column", "How wide the column of text is. Narrower columns mean shorter lines and a longer book.", 70.0, 170.0, 1.0, { it.columnWidthMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(columnWidthMm = v) }
-        slider("Left margin", "Blank paper to the left of the text, on the page itself. Handy for notes and drawings right beside the verses.", 6.0, 50.0, 1.0, { it.marginLeftMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginLeftMm = v) }
-        slider("Right margin", "Blank paper to the right of the text, on the page itself. The magic margin beside the page is separate and always there.", 6.0, 50.0, 1.0, { it.marginRightMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginRightMm = v) }
+        group("Page layout") {
+            slider("Text column", "How wide the column of text is. Narrower columns mean shorter lines and a longer book.", 70.0, 170.0, 1.0, { it.columnWidthMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(columnWidthMm = v) }
+            slider("Left margin", "Blank paper to the left of the text, on the page itself. Handy for notes and drawings right beside the verses.", 6.0, 50.0, 1.0, { it.marginLeftMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginLeftMm = v) }
+            slider("Right margin", "Blank paper to the right of the text, on the page itself. The magic margin beside the page is separate and always there.", 6.0, 50.0, 1.0, { it.marginRightMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginRightMm = v) }
+        }
 
-        group("Printed in the text")
-        toggle("Section headings and Psalm titles", "Headings such as \"The Beatitudes\" and the titles above Psalms. They are not part of the original text.", { it.showHeadings }) { b, v -> b.copy(showHeadings = v) }
-        toggle("Small caps for LORD", "Prints LORD in small capitals where the Hebrew has God's name, as most English Bibles do.", { it.smallCapsLord }) { b, v -> b.copy(smallCapsLord = v) }
-        toggle("Words of Christ in red", "Prints the words Jesus speaks in red, as in a red-letter Bible.", { it.redLetters }) { b, v -> b.copy(redLetters = v) }
-        toggle("Footnote markers", "Small raised letters where the translation has a footnote, for example about another reading. Press and hold one with your finger to read its footnote; try it on the sample page.", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
-        toggle("Cross-reference letters", "Small raised letters, as in a printed reference Bible, marking words where related verses are listed. Press and hold one with your finger to see its list; try it on the sample page.", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
+        group("Printed in the text") {
+            toggle("Section headings and Psalm titles", "Headings such as \"The Beatitudes\" and the titles above Psalms. They are not part of the original text.", { it.showHeadings }) { b, v -> b.copy(showHeadings = v) }
+            toggle("Small caps for LORD", "Prints LORD in small capitals where the Hebrew has God's name, as most English Bibles do.", { it.smallCapsLord }) { b, v -> b.copy(smallCapsLord = v) }
+            toggle("Words of Christ in red", "Prints the words Jesus speaks in red, as in a red-letter Bible.", { it.redLetters }) { b, v -> b.copy(redLetters = v) }
+            toggle("Footnote markers", "Small raised letters where the translation has a footnote, for example about another reading. Press and hold one with your finger to read its footnote; try it on the sample page.", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
+            toggle("Cross-reference letters", "Small raised letters, as in a printed reference Bible, marking words where related verses are listed. Press and hold one with your finger to see its list; try it on the sample page.", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
+        }
 
-        group("Ink colours")
-        swatches("Text", "The colour of the Bible text.", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
-        swatches("Verse numbers", "The colour of verse numbers.", ACCENT_COLOURS, { it.verseNumberArgb }) { b, c -> b.copy(verseNumberArgb = c) }
-        swatches("Headings", "The colour of section headings and Psalm titles.", TEXT_COLOURS + ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
-        swatches("Words of Christ", "The colour used when words of Christ are printed in red.", RED_COLOURS, { it.christArgb }, enabled = { it.redLetters }) { b, c -> b.copy(christArgb = c) }
-        swatches("Chapter numbers", "The colour of chapter numbers.", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
+        group("Ink colours") {
+            swatches("Text", "The colour of the Bible text.", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
+            swatches("Verse numbers", "The colour of verse numbers.", ACCENT_COLOURS, { it.verseNumberArgb }) { b, c -> b.copy(verseNumberArgb = c) }
+            swatches("Headings", "The colour of section headings and Psalm titles.", TEXT_COLOURS + ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
+            swatches("Words of Christ", "The colour used when words of Christ are printed in red.", RED_COLOURS, { it.christArgb }, enabled = { it.redLetters }) { b, c -> b.copy(christArgb = c) }
+            swatches("Chapter numbers", "The colour of chapter numbers.", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
+        }
 
-        group("Magic margin")
-        options.addView(explain("The magic margin is the strip of note paper beside your Bible where notes are written; each note shows a clipping of the verses it is about."))
-        swatches("Margin paper", "The colour of the magic margin's paper.", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
-        choice("ruling", "Margin ruling", "Blank, dotted or lined note paper in the magic margin.", listOf("blank" to "Blank", "dots" to "Dots", "lines" to "Lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
+        group("Magic margin") {
+            options.addView(explain("The magic margin is the strip of note paper beside your Bible where notes are written; each note shows a clipping of the verses it is about."))
+            swatches("Margin paper", "The colour of the magic margin's paper.", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
+            choice("ruling", "Margin ruling", "Blank, dotted or lined note paper in the magic margin.", listOf("blank" to "Blank", "dots" to "Dots", "lines" to "Lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
+        }
     }
 
     /**
@@ -303,9 +335,10 @@ class BindingWorkshop(
     }
 
     /** A group heading in words (owner, 2026-12-18). */
-    private fun group(title: String) {
+    private fun group(title: String, rows: () -> Unit) = inTurn.add {
         options.addView(TextView(context).apply { typeface = Ui.font(context); textSize = 19f; setTextColor(Ui.INK); text = title },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 + gap / 2 })
+        rows()
     }
 
     private fun explain(text: String) = TextView(context).apply {
@@ -334,9 +367,9 @@ class BindingWorkshop(
     }
 
     /** A drawn option sample (BindSample). */
-    inner class SampleView(val kind: String, val value: String, private val face: android.graphics.Typeface? = null) : View(context) {
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            val k = kotlin.math.min(width / BindSample.W, height / BindSample.H)
+    inner class SampleView(val kind: String, val value: String, private val face: Typeface? = null) : View(context) {
+        override fun onDraw(canvas: Canvas) {
+            val k = min(width / BindSample.W, height / BindSample.H)
             canvas.save()
             canvas.translate((width - BindSample.W * k) / 2, (height - BindSample.H * k) / 2); canvas.scale(k, k)
             BindSample.draw(canvas, kind, value, Ui.INK, face)
@@ -365,11 +398,11 @@ class BindingWorkshop(
         // Every chip in a row is the same width, and a row whose names need two lines gives them
         // all two (owner, 2026-12-19: captions were cut to "In the", and a longer typeface name
         // made its chip odd one out).
-        val captionPaint = android.text.TextPaint().apply { typeface = Ui.font(context); textSize = Ui.dp(context, 12.5f) }
+        val captionPaint = TextPaint().apply { typeface = Ui.font(context); textSize = Ui.dp(context, 12.5f) }
         val chipW = Ui.dp(context, 100f).toInt()
         val twoLines = values.any { captionPaint.measureText(it.second) > chipW - gap }
         val chips = values.map { (v, caption) ->
-            val face = if (kind == "family") runCatching { graph.fonts.typeface(app.gumpaper.text.layout.FontRef(v)) }.getOrNull() else null
+            val face = if (kind == "family") runCatching { graph.fonts.typeface(FontRef(v)) }.getOrNull() else null
             val chip = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
@@ -380,13 +413,13 @@ class BindingWorkshop(
                 addView(SampleView(kind, v, face), LinearLayout.LayoutParams(Ui.dp(context, 60f).toInt(), Ui.dp(context, 40f).toInt()))
                 addView(TextView(context).apply {
                     typeface = Ui.font(context); textSize = 12.5f; setTextColor(Ui.INK); text = caption; gravity = Gravity.CENTER
-                    maxLines = 2; setLines(if (twoLines) 2 else 1); ellipsize = android.text.TextUtils.TruncateAt.END
+                    maxLines = 2; setLines(if (twoLines) 2 else 1); ellipsize = TextUtils.TruncateAt.END
                 }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             }
             v to chip
         }
         chips.forEach { (_, c) -> row.addView(c, LinearLayout.LayoutParams(chipW, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap / 2 }) }
-        options.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+        options.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         val refresh = { chips.forEach { (v, c) -> val on = get(binding) == v; (c.background as GradientDrawable).setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line); c.isSelected = on } }
         refreshers += refresh; refresh()
     }
@@ -394,7 +427,7 @@ class BindingWorkshop(
     /** On and off: a switch, with the sample page showing the difference. */
     private fun toggle(name: String, help: String, get: (BibleBinding) -> Boolean, set: (BibleBinding, Boolean) -> BibleBinding) {
         @Suppress("UseSwitchCompatOrMaterialCode")
-        val sw = android.widget.Switch(context).apply { contentDescription = name; minimumWidth = Ui.dp(context, 48f).toInt() }
+        val sw = Switch(context).apply { contentDescription = name; minimumWidth = Ui.dp(context, 48f).toInt() }
         sw.setOnCheckedChangeListener { _, on -> change { b -> set(b, on) } }
         heading(name, help, end = sw)
         val refresh = { if (sw.isChecked != get(binding)) sw.isChecked = get(binding) }
@@ -433,15 +466,15 @@ class BindingWorkshop(
         val chips = colours.map { c ->
             c to View(context).apply {
                 contentDescription = "$name ${Integer.toHexString(c)}"
-                background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }, Ui.dp(context, 4f).toInt())
+                background = InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }, Ui.dp(context, 4f).toInt())
                 setOnClickListener { change { b -> set(b, c) } }
             }
         }
         chips.forEach { (_, v) -> row.addView(v, LinearLayout.LayoutParams(size, size)) }
-        val scroller = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        val scroller = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         options.addView(scroller)
         val refresh = {
-            chips.forEach { (c, v) -> (((v.background as android.graphics.drawable.InsetDrawable).drawable) as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else Ui.palette.line) }
+            chips.forEach { (c, v) -> (((v.background as InsetDrawable).drawable) as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else Ui.palette.line) }
             scroller.alpha = if (enabled(binding)) 1f else 0.4f
         }
         refreshers += refresh; refresh()
@@ -482,7 +515,7 @@ class BindingWorkshop(
                 }
                 if (graph.writer.meta("bible.default.${book.bag}").isNullOrEmpty()) BibleShelf.setDefaultBible(graph.writer, book.bag, (before ?: book).id)
                 // First launch: the starter pens suit the chosen look (owner, 2026-12-19).
-                if (firstLaunch) app.gumpaper.store.StarterBag.seedIfEmpty(graph.writer, book.bag, Id::new, System.currentTimeMillis(), night = b.night)
+                if (firstLaunch) StarterBag.seedIfEmpty(graph.writer, book.bag, Id::new, System.currentTimeMillis(), night = b.night)
                 book
             }
             post {
@@ -545,7 +578,7 @@ class BindingWorkshop(
         private var resizing = false
         private var touchedEdge = false
         private val r = RectF()
-        private val bookShadow = android.graphics.BlurMaskFilter(Ui.dp(context, 5f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        private val bookShadow = BlurMaskFilter(Ui.dp(context, 5f), BlurMaskFilter.Blur.NORMAL)
         /** A pressed marker's slip, until the next touch. */
         var slip: SampleArt.Slip? = null
             private set
@@ -674,14 +707,14 @@ class BindingWorkshop(
         internal fun pressMarker(x: Float, y: Float): Boolean {
             val (px, py) = toPage(x, y)
             slip = art.markerAt(px, py, tops) ?: return false
-            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             invalidate(); return true
         }
 
         /** For checks and screenshots: presses the first marker on the first sheet. */
         internal fun pressFirstMarker(): Boolean {
             val sh = art.sheets.firstOrNull() ?: return false
-            val run = sh.layout.runs.firstOrNull { app.gumpaper.text.layout.Markers.isMarker(sh.layout, it) } ?: return false
+            val run = sh.layout.runs.firstOrNull { Markers.isMarker(sh.layout, it) } ?: return false
             return pressMarker(drawnLeft + (run.x + run.width / 2).toFloat() * drawnScale, drawnTop + (tops[0] + run.baseline.toFloat() - 1f) * drawnScale)
         }
 
@@ -703,8 +736,8 @@ class BindingWorkshop(
                     downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false
                     when {
                         stylus -> live.down(e, ::toPage)
-                        kotlin.math.abs(e.x - (edgeX + gripPx * 0.4f)) < Ui.dp(context, 28f) -> { resizing = true; holdScale = true; touchedEdge = true }
-                        else -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                        abs(e.x - (edgeX + gripPx * 0.4f)) < Ui.dp(context, 28f) -> { resizing = true; holdScale = true; touchedEdge = true }
+                        else -> postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
                     }
                 }
                 MotionEvent.ACTION_MOVE -> when {
@@ -715,7 +748,7 @@ class BindingWorkshop(
                         lastX = e.x; lastY = e.y
                     }
                     else -> {
-                        if (kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
+                        if (hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
                         if (moved) {
                             val totalMm = art.totalMm(sheetGap(s))
                             scrollMm = (scrollMm + (lastY - e.y) / s).coerceIn(0f, (totalMm - height / 2f / s).coerceAtLeast(0f))
@@ -767,9 +800,9 @@ class BindingWorkshop(
             private var tops: List<Float> = emptyList()
             private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
             private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-            private val note = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = Ui.dp(context, 14f) }
+            private val note = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = Ui.dp(context, 14f) }
             private val r = RectF()
-            private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F3E3C8.toInt(); strokeWidth = Ui.dp(context, 1.2f); pathEffect = android.graphics.DashPathEffect(floatArrayOf(Ui.dp(context, 4f), Ui.dp(context, 3f)), 0f) }
+            private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F3E3C8.toInt(); strokeWidth = Ui.dp(context, 1.2f); pathEffect = DashPathEffect(floatArrayOf(Ui.dp(context, 4f), Ui.dp(context, 3f)), 0f) }
             private val startTop get() = Ui.dp(context, 96f)
 
             override fun onDraw(canvas: Canvas) {
@@ -811,7 +844,7 @@ class BindingWorkshop(
                 val text = zoomNote(z) + " Drag the divider to try other widths; your pen writes on the page and nothing is kept."
                 val w = (panel - art.chromePx - Ui.dp(context, 32f)).toInt().coerceAtLeast(Ui.dp(context, 160f).toInt())
                 note.color = Ui.INK
-                val sl = android.text.StaticLayout.Builder.obtain(text, 0, text.length, note, w).build()
+                val sl = StaticLayout.Builder.obtain(text, 0, text.length, note, w).build()
                 val p = Ui.dp(context, 10f)
                 val x = art.chromePx; val y = Ui.dp(context, 16f)
                 r.set(x - p, y - p, x + sl.width + p, y + sl.height + p)
@@ -827,7 +860,7 @@ class BindingWorkshop(
                 if (moved) return@Runnable
                 val (x, y) = toPage(downX, downY)
                 slip = art.markerAt(x, y, tops) ?: return@Runnable
-                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); invalidate()
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); invalidate()
             }
 
             override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -840,14 +873,14 @@ class BindingWorkshop(
                         when {
                             e.x > panel - Ui.dp(context, 14f) && e.x < panel + art.dividerPx + Ui.dp(context, 14f) -> dragging = true
                             stylus && e.x < panel -> live.down(e, ::toPage)
-                            !stylus -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                            !stylus -> postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
                         }
                     }
                     MotionEvent.ACTION_MOVE -> when {
                         dragging -> marginShare = 1.0 - e.x / width.toDouble()
                         live.path != null -> live.move(e, ::toPage)
                         else -> {
-                            if (kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
+                            if (hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
                             if (moved) {
                                 val total = art.totalMm(max(8f, Ui.dp(context, 30f) / z))
                                 scrollMm = (scrollMm + (lastY - e.y) / z).coerceIn(0f, (total - height / 2f / z).coerceAtLeast(0f))

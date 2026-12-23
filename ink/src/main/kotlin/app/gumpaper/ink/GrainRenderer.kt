@@ -12,6 +12,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkTexture
+import app.gumpaper.core.model.ToolType
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.floor
@@ -254,22 +256,22 @@ object Grain {
      * Specks of ink just beyond a pen or highlighter's edge (TOOL-09): sparse at a little grain,
      * denser at a lot. Paper tooth gives fine flecks, splotchy ink round blobs, dry ink few.
      */
-    fun edgeSpeck(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(1000 + texture.ordinal * 20 + step) {
+    fun edgeSpeck(texture: InkTexture, step: Int): BitmapShader = cached(1000 + texture.ordinal * 20 + step) {
         val g = step / 20f
         when (texture) {
-            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.68f - 0.12f * g, 0.03f, 1f, TEXEL_MM * 0.7f, 1.3f, 5.1f)
-            app.gumpaper.core.model.InkTexture.SPLOTCHY -> mask(0.72f - 0.10f * g, 0.06f, 1f, TEXEL_MM * 4f, 7.7f, 2.3f)
-            app.gumpaper.core.model.InkTexture.DRY -> mask(0.80f - 0.06f * g, 0.03f, 1f, TEXEL_MM * 0.8f, 4.4f, 6.6f)
+            InkTexture.TOOTH -> mask(0.68f - 0.12f * g, 0.03f, 1f, TEXEL_MM * 0.7f, 1.3f, 5.1f)
+            InkTexture.SPLOTCHY -> mask(0.72f - 0.10f * g, 0.06f, 1f, TEXEL_MM * 4f, 7.7f, 2.3f)
+            InkTexture.DRY -> mask(0.80f - 0.06f * g, 0.03f, 1f, TEXEL_MM * 0.8f, 4.4f, 6.6f)
         }
     }
 
     /** How much of a pen or highlighter's edge band is bitten away (TOOL-09), more with more grain. */
-    fun edgeBite(texture: app.gumpaper.core.model.InkTexture, step: Int): BitmapShader = cached(2000 + texture.ordinal * 20 + step) {
+    fun edgeBite(texture: InkTexture, step: Int): BitmapShader = cached(2000 + texture.ordinal * 20 + step) {
         val g = step / 20f
         when (texture) {
-            app.gumpaper.core.model.InkTexture.TOOTH -> mask(0.72f - 0.16f * g, 0.04f, 1f, TEXEL_MM * 0.9f, 2.9f, 0.7f)
-            app.gumpaper.core.model.InkTexture.SPLOTCHY -> mask(0.64f - 0.16f * g, 0.08f, 1f, TEXEL_MM * 3.5f, 0.3f, 8.1f)
-            app.gumpaper.core.model.InkTexture.DRY -> mask(0.62f - 0.22f * g, 0.03f, 1f, TEXEL_MM * 0.7f, 5.5f, 3.3f)
+            InkTexture.TOOTH -> mask(0.72f - 0.16f * g, 0.04f, 1f, TEXEL_MM * 0.9f, 2.9f, 0.7f)
+            InkTexture.SPLOTCHY -> mask(0.64f - 0.16f * g, 0.08f, 1f, TEXEL_MM * 3.5f, 0.3f, 8.1f)
+            InkTexture.DRY -> mask(0.62f - 0.22f * g, 0.03f, 1f, TEXEL_MM * 0.7f, 5.5f, 3.3f)
         }
     }
 
@@ -302,10 +304,10 @@ object Grain {
      * Makes the masks a stroke in [s] needs, off the UI thread: the first pencil, wax or textured
      * stroke would otherwise wait for them with the pen already down.
      */
-    fun warm(s: app.gumpaper.core.model.BrushStyle) {
+    fun warm(s: BrushStyle) {
         when (s.tool) {
-            app.gumpaper.core.model.ToolType.PENCIL, app.gumpaper.core.model.ToolType.WAX -> {
-                val fine = s.tool == app.gumpaper.core.model.ToolType.PENCIL && s.sizeMm < 1f
+            ToolType.PENCIL, ToolType.WAX -> {
+                val fine = s.tool == ToolType.PENCIL && s.sizeMm < 1f
                 rim(0, s.grain, fine); rim(1, s.grain, fine); shaders
             }
             else -> if (s.texturedEdges) {

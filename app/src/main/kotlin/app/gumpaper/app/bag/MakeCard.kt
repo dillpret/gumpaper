@@ -1,9 +1,11 @@
 package app.gumpaper.app.bag
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import app.gumpaper.app.Ui
 
@@ -21,7 +23,7 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
         orientation = VERTICAL
         val pad = Ui.dp(context, 18f).toInt()
         setPadding(pad, pad * 3 / 4, pad, pad)
-        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.CARD); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.CARD); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         elevation = Ui.dp(context, 12f)
         addView(TextView(context).apply { typeface = Ui.font(context); text = "Make new"; textSize = 20f; setTextColor(Ui.INK); isAccessibilityHeading = true })
         val rows = LinearLayout(context).apply { orientation = VERTICAL }
@@ -44,13 +46,13 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) // A vertical parent's default is match_parent, which squeezed the rows to the title's width.
         }
         // On a low screen the rest scrolls.
-        addView(android.widget.ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; addView(rows) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        addView(ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; addView(rows) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 
     private fun cell(e: Entry): View = LinearLayout(context).apply {
         orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         val p = Ui.dp(context, 8f).toInt(); setPadding(p, p, p, p)
-        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
         isClickable = true; isFocusable = true
         contentDescription = "New ${e.name.lowercase()}"
         minimumHeight = Ui.dp(context, 48f).toInt()

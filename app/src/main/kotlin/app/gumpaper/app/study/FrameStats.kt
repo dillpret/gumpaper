@@ -1,5 +1,8 @@
 package app.gumpaper.app.study
 
+import android.os.Build
+import android.view.FrameMetrics
+
 /**
  * Rolling numbers for the debug overlay: draw time, frames that showed a stand-in tile
  * (blurry) or bare paper (blank), and the last stroke and erase costs. Main thread only.
@@ -35,15 +38,15 @@ class FrameStats {
     private val rt = Array(6) { DoubleArray(rtN) }
     private var rtCount = 0
 
-    fun window(m: android.view.FrameMetrics) {
+    fun window(m: FrameMetrics) {
         fun ms(id: Int) = m.getMetric(id) / 1e6
-        val ui = ms(android.view.FrameMetrics.INPUT_HANDLING_DURATION) + ms(android.view.FrameMetrics.ANIMATION_DURATION) +
-            ms(android.view.FrameMetrics.LAYOUT_MEASURE_DURATION) + ms(android.view.FrameMetrics.DRAW_DURATION)
-        val gpu = if (android.os.Build.VERSION.SDK_INT >= 31) ms(android.view.FrameMetrics.GPU_DURATION) else 0.0
+        val ui = ms(FrameMetrics.INPUT_HANDLING_DURATION) + ms(FrameMetrics.ANIMATION_DURATION) +
+            ms(FrameMetrics.LAYOUT_MEASURE_DURATION) + ms(FrameMetrics.DRAW_DURATION)
+        val gpu = if (Build.VERSION.SDK_INT >= 31) ms(FrameMetrics.GPU_DURATION) else 0.0
         val i = rtCount % rtN
-        rt[0][i] = ms(android.view.FrameMetrics.TOTAL_DURATION); rt[1][i] = ui
-        rt[2][i] = ms(android.view.FrameMetrics.SYNC_DURATION); rt[3][i] = ms(android.view.FrameMetrics.COMMAND_ISSUE_DURATION)
-        rt[4][i] = ms(android.view.FrameMetrics.SWAP_BUFFERS_DURATION); rt[5][i] = gpu
+        rt[0][i] = ms(FrameMetrics.TOTAL_DURATION); rt[1][i] = ui
+        rt[2][i] = ms(FrameMetrics.SYNC_DURATION); rt[3][i] = ms(FrameMetrics.COMMAND_ISSUE_DURATION)
+        rt[4][i] = ms(FrameMetrics.SWAP_BUFFERS_DURATION); rt[5][i] = gpu
         rtCount++
     }
 

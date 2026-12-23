@@ -6,8 +6,12 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.Log
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.SoundEffectConstants
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.OverScroller
@@ -17,6 +21,7 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.KeepsakeUses
+import java.util.Collections
 import java.util.concurrent.Executors
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -53,7 +58,7 @@ class CropGrid(
     private var wanted: List<Int> = emptyList()
     private var released = false
     /** How long each print took to draw, in milliseconds (the speed check). */
-    internal val timings = java.util.Collections.synchronizedList(ArrayList<Double>())
+    internal val timings = Collections.synchronizedList(ArrayList<Double>())
 
     init {
         isClickable = true; isFocusable = true
@@ -112,7 +117,7 @@ class CropGrid(
         }
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             // A touch that catches a fling only stops it.
-            if (!stopped) results.getOrNull(at(e.x, e.y))?.let { playSoundEffect(android.view.SoundEffectConstants.CLICK); onOpen(it) }
+            if (!stopped) results.getOrNull(at(e.x, e.y))?.let { playSoundEffect(SoundEffectConstants.CLICK); onOpen(it) }
             return true
         }
     }).apply { setIsLongpressEnabled(false) }
@@ -146,8 +151,8 @@ class CropGrid(
     private val picture = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x1F3A2A1A; strokeWidth = Ui.dp(context, 1f) }
     // The prints are paper: dark writing in the dark theme too.
-    private val title = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); color = 0xFF3F3A4C.toInt(); textSize = Ui.dp(context, 15f) }
-    private val sub = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); color = 0xFF6E6878.toInt(); textSize = Ui.dp(context, 12f) }
+    private val title = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); color = 0xFF3F3A4C.toInt(); textSize = Ui.dp(context, 15f) }
+    private val sub = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); color = 0xFF6E6878.toInt(); textSize = Ui.dp(context, 12f) }
     private val r = RectF()
 
     override fun onDraw(canvas: Canvas) {
@@ -182,7 +187,7 @@ class CropGrid(
         canvas.restore()
     }
 
-    private fun fit(s: String, p: android.text.TextPaint, room: Float) = android.text.TextUtils.ellipsize(s, p, room, android.text.TextUtils.TruncateAt.END).toString()
+    private fun fit(s: String, p: TextPaint, room: Float) = TextUtils.ellipsize(s, p, room, TextUtils.TruncateAt.END).toString()
 
     /** Hands the workers the next clippings that are still wanted; one scrolled past is never drawn. */
     private fun pump() {
@@ -201,7 +206,7 @@ class CropGrid(
                     drawing -= res.key
                     if (released) return@post
                     made.onSuccess { (c, b) -> captions[res.key] = c; if (w == photoW) prints.put(res.key, b) }
-                        .onFailure { failed += res.key; android.util.Log.w("GumPaper", "a clipping could not be drawn", it) }
+                        .onFailure { failed += res.key; Log.w("GumPaper", "a clipping could not be drawn", it) }
                     if (isAttachedToWindow) invalidate()
                     pump()
                 }

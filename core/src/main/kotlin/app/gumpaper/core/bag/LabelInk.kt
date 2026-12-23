@@ -1,5 +1,6 @@
 package app.gumpaper.core.bag
 
+import app.gumpaper.core.Id
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -25,8 +26,8 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
      * (from the stroke's start), when present, have one value per point. [keepsake] is the Keepsake
      * that drew it on a book cover (TAG-14); ink elsewhere on the bag never carries one (TAG-15).
      */
-    class Stroke(val argb: Int, val widthMm: Float, val xy: FloatArray, val style: app.gumpaper.core.Id? = null,
-                 val pressure: FloatArray? = null, val timeMs: IntArray? = null, val keepsake: app.gumpaper.core.Id? = null) {
+    class Stroke(val argb: Int, val widthMm: Float, val xy: FloatArray, val style: Id? = null,
+                 val pressure: FloatArray? = null, val timeMs: IntArray? = null, val keepsake: Id? = null) {
         init {
             require(xy.size >= 2 && xy.size % 2 == 0) { "points come in x, y pairs" }
             require(pressure == null || pressure.size == xy.size / 2) { "one pressure per point" }
@@ -121,8 +122,8 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
                         val space = Space.entries[i.readUnsignedByte()]
                         LabelInk(List(i.readInt()) {
                             val argb = i.readInt(); val w = i.readFloat(); val flags = i.readUnsignedByte()
-                            val style = if (flags and 1 != 0) app.gumpaper.core.Id.of(i.readLong(), i.readLong()) else null
-                            val keepsake = if (flags and 8 != 0) app.gumpaper.core.Id.of(i.readLong(), i.readLong()) else null
+                            val style = if (flags and 1 != 0) Id.of(i.readLong(), i.readLong()) else null
+                            val keepsake = if (flags and 8 != 0) Id.of(i.readLong(), i.readLong()) else null
                             val n = i.readInt()
                             val xy = FloatArray(n * 2) { i.readShort() / 100f }
                             val p = if (flags and 2 != 0) FloatArray(n) { i.readUnsignedByte() / 255f } else null

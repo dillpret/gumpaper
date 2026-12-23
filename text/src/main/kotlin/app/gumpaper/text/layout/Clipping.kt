@@ -1,5 +1,7 @@
 package app.gumpaper.text.layout
 
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -120,7 +122,7 @@ object Clipping {
             while (i + 1 < st.size) {
                 val dx = max(0.0, max(x0 - st[i], st[i] - x1))
                 val dy = max(0.0, max(y0 - st[i + 1], st[i + 1] - y1)) * VERTICAL_WEIGHT
-                best = min(best, kotlin.math.hypot(dx, dy))
+                best = min(best, hypot(dx, dy))
                 i += 2
             }
         }
@@ -183,8 +185,8 @@ object Clipping {
             var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
             for (i in st.indices step 2) { x0 = min(x0, st[i]); x1 = max(x1, st[i]); y0 = min(y0, st[i + 1]); y1 = max(y1, st[i + 1]) }
             val n = st.size / 2
-            val gap = kotlin.math.hypot(st[0] - st[st.size - 2], st[1] - st[st.size - 1])
-            val diag = kotlin.math.hypot(x1 - x0, y1 - y0)
+            val gap = hypot(st[0] - st[st.size - 2], st[1] - st[st.size - 1])
+            val diag = hypot(x1 - x0, y1 - y0)
             val closed = n >= 8 && diag > 2.0 && gap < diag * 0.3
             val lineH = layout.lines[f.firstLine].let { it.bottom - it.top }
             // Owner 2026-12-19: long thin horizontal marks pick the words they mark, long thin
@@ -205,7 +207,7 @@ object Clipping {
                 while (i < st.size - 2 && !hit) {
                     // Sample each segment about every 0.5 mm.
                     val ax = st[i]; val ay = st[i + 1]; val bx = st[i + 2]; val by = st[i + 3]
-                    val steps = (kotlin.math.hypot(bx - ax, by - ay) / 0.5).toInt().coerceAtLeast(1)
+                    val steps = (hypot(bx - ax, by - ay) / 0.5).toInt().coerceAtLeast(1)
                     for (k in 0..steps) {
                         val t = k.toDouble() / steps
                         val px = ax + (bx - ax) * t; val py = ay + (by - ay) * t
@@ -251,7 +253,7 @@ object Clipping {
         val lines = layout.lines
         var best = 0; var d = Double.MAX_VALUE
         val near = layout.linesIn(y - 20, y + 20).let { if (it.isEmpty()) lines.indices else it }
-        for (i in near) { val c = (lines[i].top + lines[i].bottom) / 2; val dd = kotlin.math.abs(c - y); if (dd < d) { d = dd; best = i } }
+        for (i in near) { val c = (lines[i].top + lines[i].bottom) / 2; val dd = abs(c - y); if (dd < d) { d = dd; best = i } }
         return best
     }
 

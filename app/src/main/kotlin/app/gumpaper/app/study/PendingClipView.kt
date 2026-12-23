@@ -2,8 +2,9 @@ package app.gumpaper.app.study
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.widget.FrameLayout
+import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,7 +25,7 @@ class PendingClipView(context: Context) : LinearLayout(context) {
 
     private val scrap = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; rotation = -1.6f; adjustViewBounds = true }
     private val label = TextView(context).apply { typeface = Ui.font(context); textSize = 15f; setTextColor(Ui.INK); gravity = Gravity.CENTER }
-    private var onSource: ((android.view.View) -> Unit)? = null
+    private var onSource: ((View) -> Unit)? = null
     /** XREF-06: which Bible the words come from, shown only with two or more Bibles. */
     private val source: TextView = Ui.pill(context, "") { onSource?.invoke(source) }
     private val hint = TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.75f; gravity = Gravity.CENTER
@@ -35,7 +36,7 @@ class PendingClipView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_HORIZONTAL
         val pad = Ui.dp(context, 10f).toInt()
         setPadding(pad, pad, pad, pad)
-        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor((Ui.palette.card and 0x00FFFFFF) or 0xF0000000.toInt()) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor((Ui.palette.card and 0x00FFFFFF) or 0xF0000000.toInt()) }
         elevation = Ui.dp(context, 14f)
         addView(scrap, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -54,7 +55,7 @@ class PendingClipView(context: Context) : LinearLayout(context) {
     internal fun pressSource() = source.performClick()
 
     /** Shows [label] on the source button (null hides it); [act] opens the choice of Bibles. */
-    fun offerSource(label: String?, act: (android.view.View) -> Unit) {
+    fun offerSource(label: String?, act: (View) -> Unit) {
         source.text = label ?: ""; source.contentDescription = label
         source.visibility = if (label == null) GONE else VISIBLE
         onSource = act

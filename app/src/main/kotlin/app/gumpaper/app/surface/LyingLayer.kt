@@ -1,8 +1,15 @@
 package app.gumpaper.app.surface
 
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.View
+import app.gumpaper.app.Ui
+import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.study.ClipPainter
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.ink.Placement2D
@@ -11,12 +18,17 @@ import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
+import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.ink.LyingArt
 import app.gumpaper.ink.TileCache
 import app.gumpaper.ink.toPath
 import app.gumpaper.store.Document
+import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.BibleBinding
 import kotlin.math.min
 
 /**
@@ -37,12 +49,12 @@ class LyingLayer(
 ) {
     /** The colour of the paper beneath, for what blends into it. Read by tile threads. */
     @Volatile var paperArgb: Int = -1
-    private val dark: Boolean get() = app.gumpaper.text.layout.BibleBinding.dark(paperArgb)
+    private val dark: Boolean get() = BibleBinding.dark(paperArgb)
 
     /** Draws a held clipping; set by the screen. */
-    var clipPainter: app.gumpaper.app.study.ClipPainter? = null
+    var clipPainter: ClipPainter? = null
     /** Draws placed objects; set by the screen, with the bag their pictures are kept in. */
-    var objectArt: app.gumpaper.app.pictures.ObjectArt? = null
+    var objectArt: ObjectArt? = null
         set(v) { field = v; floating = null }
     var bag: Id? = null
         set(v) { field = v; floating = null }
@@ -52,7 +64,7 @@ class LyingLayer(
         private set
     @Volatile private var byId: Map<Id, Placed> = emptyMap()
     /** What lies here and is not finished yet (CLIP-14, PASTE-03). */
-    var loose: List<app.gumpaper.core.model.ScriptureClip> = emptyList()
+    var loose: List<ScriptureClip> = emptyList()
         private set
 
     /** What holds what on each page (OBJECT-10), worked out once for each change. Read by tile threads. */
@@ -62,7 +74,7 @@ class LyingLayer(
     /** [p], a strip or sticker just laid, holds something down: a small firm tick says so (OBJECT-11). */
     fun tellHeld(p: Placed) {
         val on = fastening(p.parent).stuckTo(p.id)
-        if (on.size > 1) view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+        if (on.size > 1) view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
     /** Lettering being typed: the typing box shows it instead of its page (LETTER-03). */
@@ -83,8 +95,8 @@ class LyingLayer(
     fun item(id: Id): Placed? = byId[id]
 
     /** The live clippings by the page they lie on, lowest first. */
-    val clips: Map<Id, List<app.gumpaper.core.model.ScriptureClip>>
-        get() = lying.mapValues { (_, l) -> l.filterIsInstance<app.gumpaper.core.model.ScriptureClip>() }.filterValues { it.isNotEmpty() }
+    val clips: Map<Id, List<ScriptureClip>>
+        get() = lying.mapValues { (_, l) -> l.filterIsInstance<ScriptureClip>() }.filterValues { it.isNotEmpty() }
 
     /** Sets what lies on the pages; redraws the tiles where something came, went or changed. */
     fun set(all: Map<Id, List<Placed>>) {
@@ -94,7 +106,7 @@ class LyingLayer(
         val flat = fastenings.values.flatMapTo(HashSet()) { it.held }; val wasFlat = held.values.flatMapTo(HashSet()) { it.held }
         lying = all
         byId = all.values.flatten().associateBy { it.id }
-        loose = byId.values.filterIsInstance<app.gumpaper.core.model.ScriptureClip>().filter { it.unfinished }
+        loose = byId.values.filterIsInstance<ScriptureClip>().filter { it.unfinished }
         for ((id, p) in byId) { val o = before[id]; if (o != p || (id in flat) != (id in wasFlat)) { redraw(p); if (o != null) redraw(o) } }
         for ((id, o) in before) if (id !in byId) redraw(o)
         clipPainter?.keepOnly(byId.keys)
@@ -103,7 +115,7 @@ class LyingLayer(
     }
 
     /** [p]'s place on its page shows something stale: its tiles redraw. */
-    private fun redraw(p: Placed) = tiles.invalidate(p.parent, p.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM))
+    private fun redraw(p: Placed) = tiles.invalidate(p.parent, p.area(ObjectArt.REACH_MM))
 
     /** Rectangle [r] of [p]'s own millimetres as an upright box on its page. */
     private fun onParent(p: Placed, r: MmRect): MmRect {
@@ -113,7 +125,7 @@ class LyingLayer(
     }
 
     /** What lies on [page] where it meets [region], as the tiles, thumbnails and export draw it. */
-    fun art(page: Id, region: MmRect, preview: Boolean = true, lifted: Set<Id> = this.lifted): List<app.gumpaper.ink.LyingArt> =
+    fun art(page: Id, region: MmRect, preview: Boolean = true, lifted: Set<Id> = this.lifted): List<LyingArt> =
         LyingArtist(clipPainter?.art, objectArt, bag, paperArgb) { id, r -> doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) } }
             .art(on(page).filter { it.id !in lifted && it.id != typing }, fastening(page), region)
 
@@ -129,7 +141,7 @@ class LyingLayer(
                 heldFrom = byId[v.id]
                 riding = if (heldFrom == null) emptyList() else fastening(heldFrom!!.parent).grip(v.id).with
                 lifted = riding.mapTo(HashSet()) { it.id }.apply { add(v.id) }
-                for (m in riding) { redraw(m); (m as? app.gumpaper.core.model.ScriptureClip)?.let { c -> clipPainter?.art?.layout(c)?.let { l -> clipPainter?.seed(c, l) } } }
+                for (m in riding) { redraw(m); (m as? ScriptureClip)?.let { c -> clipPainter?.art?.layout(c)?.let { l -> clipPainter?.seed(c, l) } } }
             }
             // Let go: it stays drawn over the page until the tiles show it where it now lies (no blink).
             if (v == null && was != null) {
@@ -154,7 +166,7 @@ class LyingLayer(
     /** How wide lettering about to be typed may run, as the pen pulls it out on a paper, or null. */
     var room: Pair<Id, MmRect>? = null
         set(v) { field = v; view.invalidate() }
-    private val roomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = (app.gumpaper.app.Ui.ACCENT and 0xFFFFFF) or 0x90000000.toInt(); strokeWidth = app.gumpaper.app.Ui.dp(view.context, 1.5f) }
+    private val roomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = (Ui.ACCENT and 0xFFFFFF) or 0x90000000.toInt(); strokeWidth = Ui.dp(view.context, 1.5f) }
 
     /** A point of [paper] in the view's pixels, or null when it is not shown. */
     fun toView(paper: Id, xMm: Double, yMm: Double): Pair<Float, Float>? = where(paper, xMm, yMm)
@@ -177,7 +189,7 @@ class LyingLayer(
     /** What floats over the page while it moves, turns and grows. */
     private var floating: Floating? = null
     private val floats: Floating? get() = floating ?: objectArt?.let { art -> bag?.let { b ->
-        Floating(art, b, tiles.meshes) { o -> doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) } }
+        Floating(art, b, tiles.meshes) { o -> doc.inkIn(o.id, NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) } }
     } }.also { floating = it }
 
     /** A finger rests on [p] and may be about to lift it: it is drawn ready, with all it is joined to. */
@@ -191,7 +203,7 @@ class LyingLayer(
     private fun drawFloatingItem(canvas: Canvas, p: Placed, k: Float, lifted: Boolean) {
         val (x, y) = where(p.parent, p.xMm, p.yMm) ?: return
         when (p) {
-            is app.gumpaper.core.model.ScriptureClip -> clipPainter?.draw(canvas, p, x, y, k, paperArgb, lifted = lifted)
+            is ScriptureClip -> clipPainter?.draw(canvas, p, x, y, k, paperArgb, lifted = lifted)
             is PlacedObject -> {
                 val f = floats ?: return
                 canvas.save()
@@ -221,7 +233,7 @@ class LyingLayer(
 
     /** The paper fresh tints on [p] blend against, or null over a picture. */
     private fun paperOf(p: Placed): Int? = when (p) {
-        is app.gumpaper.core.model.ScriptureClip -> clipPainter?.art?.look(p.sourceBook)?.binding?.paperArgb
+        is ScriptureClip -> clipPainter?.art?.look(p.sourceBook)?.binding?.paperArgb
         is PlacedObject -> if (p.look.shownPicture != null) null else p.look.paperArgb
         else -> paperArgb
     }
@@ -236,19 +248,19 @@ class LyingLayer(
     /** A clipping to glow briefly (arriving from its backlink, CLIP-08), and since when. */
     private var glowing: Id? = null
     private var glowSince = 0L
-    fun glow(id: Id) { glowing = id; glowSince = android.os.SystemClock.uptimeMillis(); view.invalidate() }
+    fun glow(id: Id) { glowing = id; glowSince = SystemClock.uptimeMillis(); view.invalidate() }
 
     private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     /** A soft warm lamplight round [p] that fades, like the lit verse (CLIP-08, XREF-10). */
     private fun drawGlow(canvas: Canvas, p: Placed, k: Float) {
-        val t = (android.os.SystemClock.uptimeMillis() - glowSince) / GLOW_MS.toFloat()
+        val t = (SystemClock.uptimeMillis() - glowSince) / GLOW_MS.toFloat()
         if (t >= 1f) { glowing = null; return }
         val (x, y) = where(p.parent, p.xMm, p.yMm) ?: return
         canvas.save(); canvas.translate(x, y); canvas.rotate(p.rotDeg); canvas.scale(p.scale, p.scale)
         glowPaint.strokeWidth = 2.4f * k
-        glowPaint.maskFilter = android.graphics.BlurMaskFilter(2f * k, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        glowPaint.maskFilter = BlurMaskFilter(2f * k, BlurMaskFilter.Blur.NORMAL)
         val e = 1f - t * t
         glowPaint.color = ((e * (if (dark) 0x70 else 0x90)).toInt() shl 24) or 0xFFC861
         val v = p.visible.outset(1.2)
@@ -272,7 +284,7 @@ class LyingLayer(
         pulling?.let { drawFloatingItem(canvas, it, k, lifted = true) }
         room?.let { (paper, b) ->
             val (l, t) = where(paper, b.minX, b.minY) ?: return@let; val (r, m) = where(paper, b.maxX, b.maxY) ?: return@let
-            val c = app.gumpaper.app.Ui.dp(view.context, 5f); canvas.drawRoundRect(l, t, r, m, c, c, roomPaint)
+            val c = Ui.dp(view.context, 5f); canvas.drawRoundRect(l, t, r, m, c, c, roomPaint)
         }
         pending?.let { drawFloatingItem(canvas, it, k, lifted = true) }
         if (tweezers) (pending ?: selected?.let(byId::get)?.takeIf { held == null && !fixed(it) })?.let { p ->
@@ -296,7 +308,7 @@ class LyingLayer(
     fun at(paper: Id, x: Double, y: Double): List<Placed> {
         // Small things are easier to take hold of a little outside their edge.
         val k = where(paper, 1.0, 0.0)?.let { (a, _) -> a - where(paper, 0.0, 0.0)!!.first } ?: return emptyList()
-        val slop = (app.gumpaper.app.Ui.dp(view.context, 6f) / k).toDouble()
+        val slop = (Ui.dp(view.context, 6f) / k).toDouble()
         return on(paper).asReversed().filter { p ->
             val l = p.placement.toLocal(x, y)
             // Lettering is taken by its letters, never by the empty room in its box (LETTER-04).
@@ -329,8 +341,8 @@ class LyingLayer(
         for (p in on(paper)) {
             if (isLettering(p)) continue // light falls on the paper all round its letters
             val (x, y) = where(paper, p.xMm, p.yMm) ?: return
-            val m = android.graphics.Matrix().apply { setScale(k * p.scale, k * p.scale); postRotate(p.rotDeg); postTranslate(x, y) }
-            canvas.clipOutPath((p.surface.outline ?: app.gumpaper.core.model.Outline.rect(p.widthMm, p.heightMm)).toPath().apply { transform(m) })
+            val m = Matrix().apply { setScale(k * p.scale, k * p.scale); postRotate(p.rotDeg); postTranslate(x, y) }
+            canvas.clipOutPath((p.surface.outline ?: Outline.rect(p.widthMm, p.heightMm)).toPath().apply { transform(m) })
         }
     }
 

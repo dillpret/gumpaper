@@ -2,10 +2,14 @@ package app.gumpaper.app.bag
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
+import android.util.LruCache
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolLook
@@ -64,11 +68,11 @@ object KeepsakeArt {
     /** The paper a new pocket is made of: a pale version of the tool's own colour. */
     fun paperFor(look: ToolLook?): Int {
         val own = when (look) { is BrushStyle -> look.argb; is Sheet -> look.look.paperArgb; else -> CREAM }
-        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(own, hsv)
+        val hsv = FloatArray(3); Color.colorToHSV(own, hsv)
         // Black and grey ink have no colour to lend: plain cream paper.
         if (hsv[1] * hsv[2] < 0.08f) return CREAM
         hsv[1] = (hsv[1] * 0.5f).coerceIn(0.14f, 0.3f); hsv[2] = 0.94f
-        return ToolArt.mix(android.graphics.Color.HSVToColor(hsv), CREAM, 0.2f)
+        return ToolArt.mix(Color.HSVToColor(hsv), CREAM, 0.2f)
     }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -79,7 +83,7 @@ object KeepsakeArt {
 
     /** Pixels per millimetre for cached pictures: pockets are never drawn much larger than this. */
     private const val PX_PER_MM = 10f
-    private val pictures = object : android.util.LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    private val pictures = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
     private val placing = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -168,7 +172,7 @@ object KeepsakeArt {
 
     private fun brass(canvas: Canvas, x: Float, y: Float, half: Float) {
         p.color = 0x40000000; r.set(x - half + 0.4f, y + 0.7f, x + half + 0.4f, y + 5.1f); canvas.drawRoundRect(r, 1.8f, 1.8f, p)
-        p.shader = android.graphics.LinearGradient(x - half, y, x + half, y + 4.4f, intArrayOf(0xFFF3D98B.toInt(), 0xFFC9A24E.toInt(), 0xFF8E6B2A.toInt()), floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(x - half, y, x + half, y + 4.4f, intArrayOf(0xFFF3D98B.toInt(), 0xFFC9A24E.toInt(), 0xFF8E6B2A.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         p.color = INK
         r.set(x - half, y, x + half, y + 4.4f); canvas.drawRoundRect(r, 1.8f, 1.8f, p); p.shader = null
         line.color = 0x99FFF3CF.toInt(); line.strokeWidth = 0.4f; line.pathEffect = null; canvas.drawLine(x - half + 1.8f, y + 0.9f, x + half - 1.8f, y + 0.9f, line)
@@ -200,7 +204,7 @@ object KeepsakeArt {
 
     private fun satin(l: Float, rt: Float) {
         p.color = INK
-        p.shader = android.graphics.LinearGradient(l, 0f, rt, 0f, intArrayOf(DEEP, ROSE, LIGHT, ROSE, DEEP), floatArrayOf(0f, 0.25f, 0.4f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(l, 0f, rt, 0f, intArrayOf(DEEP, ROSE, LIGHT, ROSE, DEEP), floatArrayOf(0f, 0.25f, 0.4f, 0.65f, 1f), Shader.TileMode.CLAMP)
     }
 
     /** A small bow with round loops and two tails. */

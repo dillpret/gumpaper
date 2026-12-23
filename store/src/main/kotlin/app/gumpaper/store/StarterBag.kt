@@ -1,9 +1,10 @@
 package app.gumpaper.store
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
-import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.CutEdge
@@ -12,16 +13,16 @@ import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.LetterAlign
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LetterTreatment
+import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectLook
-import app.gumpaper.core.model.TapeEnd
-import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SheetPattern
 import app.gumpaper.core.model.SheetRuling
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.StickerCuts
+import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolType
 
 /**
@@ -132,7 +133,7 @@ object StarterBag {
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         val labelled = store.labels(bag).keys
         for (d in store.dividers(bag)) if (d.id !in labelled)
-            store.setLabel(bag, d.id, app.gumpaper.core.bag.TabInk.starter(d.icon, app.gumpaper.core.bag.TabInk.TAB_W, app.gumpaper.core.bag.TabInk.TAB_H).encode())
+            store.setLabel(bag, d.id, TabInk.starter(d.icon, TabInk.TAB_W, TabInk.TAB_H).encode())
     }
 
     /**

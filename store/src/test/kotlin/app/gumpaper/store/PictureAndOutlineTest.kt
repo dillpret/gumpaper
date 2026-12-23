@@ -6,6 +6,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
@@ -56,7 +57,7 @@ class PictureAndOutlineTest {
         val one = BibleShelf.firstBag(s, Id::new, 1).id
         val whole = s.writingBytes(one)
         assertTrue(whole > 0, "IMPORT-04: with one bag the whole file is its own")
-        val other = app.gumpaper.core.model.Bag(Id.new(), 2).also(s::insertBag).id
+        val other = Bag(Id.new(), 2).also(s::insertBag).id
         for ((bag, n) in listOf(one to 3, other to 1)) {
             val book = Book(Id.new(), bag, BookKind.NOTEBOOK, null, 1).also(s::insertBook)
             repeat(n) { s.insertSurface(Surface(Id.new(), book.id, SurfaceKind.PAGE, orderKey = "$it", size = MmSize(100.0, 100.0), createdAt = 1, modifiedAt = 1)) }

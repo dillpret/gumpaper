@@ -1,5 +1,6 @@
 package app.gumpaper.app.study
 
+import android.R
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -22,6 +23,8 @@ import android.text.TextWatcher
 import android.text.style.LeadingMarginSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import app.gumpaper.app.Ui
@@ -122,7 +125,7 @@ class PasteBox(context: Context, private val fonts: AndroidFonts, private val ar
     init {
         background = null
         includeFontPadding = false
-        gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        gravity = Gravity.TOP or Gravity.START
         breakStrategy = Layout.BREAK_STRATEGY_SIMPLE; hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
         imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
@@ -146,7 +149,7 @@ class PasteBox(context: Context, private val fonts: AndroidFonts, private val ar
         busy = false
     }
 
-    private fun look() { typeface = face(false, false); setTextColor(style.inkArgb); setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, style.sizeMm * k) }
+    private fun look() { typeface = face(false, false); setTextColor(style.inkArgb); setTextSize(TypedValue.COMPLEX_UNIT_PX, style.sizeMm * k) }
 
     /** The same words with other choices. */
     fun restyle(next: PasteStyle, on: ObjectLook?) {
@@ -244,7 +247,7 @@ class PasteBox(context: Context, private val fonts: AndroidFonts, private val ar
     }
 
     /** Words from another app take on the look of these. */
-    override fun onTextContextMenuItem(id: Int): Boolean = super.onTextContextMenuItem(if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id)
+    override fun onTextContextMenuItem(id: Int): Boolean = super.onTextContextMenuItem(if (id == R.id.paste) R.id.pasteAsPlainText else id)
 
     /** The words as they stand, as structured text (ENG-16); empty paragraphs are left out. */
     fun typed(): TypedText {
@@ -279,7 +282,7 @@ class PasteBox(context: Context, private val fonts: AndroidFonts, private val ar
         if (w == fitted || w <= 0) return
         fitted = w
         k = minOf(real, ((w - 2 * side) / (style.widthMm + 2 * ClipFade.PAD_MM)).toFloat())
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, style.sizeMm * k)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, style.sizeMm * k)
         val inner = ((style.widthMm - 2 * ClipText.PAD_MM) * k).roundToInt()
         val st = style
         sourceLine = st.source.trim().takeIf { it.isNotEmpty() }?.let { s ->

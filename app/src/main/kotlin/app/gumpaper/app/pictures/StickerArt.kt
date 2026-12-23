@@ -10,6 +10,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.StickerCuts
+import java.util.Random
 
 /**
  * What is printed on the drawn stickers (SCRAP-02): old ephemera and a few cheerful shapes, in the
@@ -76,7 +77,7 @@ object StickerArt {
     }
 
     private fun fibres(c: Canvas, w: Float, h: Float, base: Int, p: Paint) {
-        val rnd = java.util.Random(11)
+        val rnd = Random(11)
         p.strokeWidth = 0.14f
         repeat((w * h / 7).toInt()) { i ->
             p.color = SheetArt.blend(base, if (i % 3 == 0) 0xFFFFFFFF.toInt() else 0xFF4A2E18.toInt(), 0.3f) and 0xFFFFFF or 0x70000000

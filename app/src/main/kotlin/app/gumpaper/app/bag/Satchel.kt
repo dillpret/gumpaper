@@ -1,5 +1,7 @@
 package app.gumpaper.app.bag
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -7,9 +9,19 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.PathInterpolator
+import app.gumpaper.app.SpokenParts
+import app.gumpaper.app.StatusBarInk
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.SatchelLook
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.ContainerKind
+import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.ToolLook
 import kotlin.math.min
 
@@ -37,7 +49,7 @@ class SatchelView(
         set(v) { if (field != v) { field = v; requestLayout(); invalidate() } }
 
     /** BAG-17: the satchel's material and colour, chosen in the bag workshop. */
-    var look: app.gumpaper.core.bag.SatchelLook = app.gumpaper.core.bag.SatchelLook()
+    var look: SatchelLook = SatchelLook()
         set(v) { field = v; invalidate() }
 
     /** The status bar's height: the flap runs up under it to the screen edge. */
@@ -96,20 +108,20 @@ class SatchelView(
     }
 
     /** The satchel for screen readers: the bag itself, each tool in its loop, and what is in hand. */
-    internal val spoken = app.gumpaper.app.SpokenParts(this) {
-        val items = slots(); val out = ArrayList<app.gumpaper.app.SpokenParts.Part>()
+    internal val spoken = SpokenParts(this) {
+        val items = slots(); val out = ArrayList<SpokenParts.Part>()
         fun words(i: BagContents.Item) = BagWords.tool(i, i.stationery.style?.let(styleOf))
         val bottom = height.toFloat()
-        out += app.gumpaper.app.SpokenParts.Part("bag", "Bag", RectF(pad, topInset.toFloat(), pad + CoverFlap.STAR_W * k, bottom), pressLabel = "Open")
+        out += SpokenParts.Part("bag", "Bag", RectF(pad, topInset.toFloat(), pad + CoverFlap.STAR_W * k, bottom), pressLabel = "Open")
         items.forEachIndexed { i, it ->
             val x = pad + CoverFlap.slotX(i) * k; val half = CoverFlap.PITCH / 2 * k
-            out += app.gumpaper.app.SpokenParts.Part(it.stationery.id, words(it), RectF(x - half, topInset.toFloat(), x + half, bottom), x to flapBottom - 4 * k, selected = it.stationery.id == chosen, pressLabel = "Pick up")
+            out += SpokenParts.Part(it.stationery.id, words(it), RectF(x - half, topInset.toFloat(), x + half, bottom), x to flapBottom - 4 * k, selected = it.stationery.id == chosen, pressLabel = "Pick up")
         }
         active()?.let { a ->
             val x = pad + CoverFlap.activeX(items.size, a) * k; val half = ToolArt.size(a.stationery.tool).widthMm / 2 * k + 2 * k
-            out += app.gumpaper.app.SpokenParts.Part(a.stationery.id, words(a) + ", in your hand", RectF(x - half, topInset.toFloat(), x + half, bottom), selected = true, tappable = false)
+            out += SpokenParts.Part(a.stationery.id, words(a) + ", in your hand", RectF(x - half, topInset.toFloat(), x + half, bottom), selected = true, tappable = false)
         }
-        pocketRect()?.let { r -> out += app.gumpaper.app.SpokenParts.Part("pocket", "Clippings made with this Keepsake", r, pressLabel = "Open") }
+        pocketRect()?.let { r -> out += SpokenParts.Part("pocket", "Clippings made with this Keepsake", r, pressLabel = "Open") }
         out
     }
 
@@ -174,14 +186,14 @@ class SatchelView(
  */
 /** A bound book as it shows in the bag: its cover and page edges (CREATE-08); [open] is the one in study. */
 /** A Bible as the bag shows it; [label] is the name written on its cover (BAG-17), empty if none. */
-class BookCover(val book: app.gumpaper.core.model.Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean,
-    val label: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.decode(null),
+class BookCover(val book: Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean,
+    val label: LabelInk = LabelInk.decode(null),
     /** Ink on its spine, what is laid on its cover and its spine (Decor bytes), and how it stands (BAG-03, BAG-17). */
-    val spineLabel: app.gumpaper.core.bag.LabelInk = app.gumpaper.core.bag.LabelInk.EMPTY, val decor: ByteArray? = null, val spineDecor: ByteArray? = null, val spineOut: Boolean = false) {
-    constructor(book: app.gumpaper.core.model.Book, coverArgb: Int, pageEdges: String, edgeArgb: Int, open: Boolean, bag: BagContents) : this(book, coverArgb, pageEdges, edgeArgb, open, bag.label(book.id),
-        bag.label(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.decorOn(book.id), bag.decorOn(app.gumpaper.core.bag.BagInk.spineOf(book.id)), bag.spineOut(book.id))
+    val spineLabel: LabelInk = LabelInk.EMPTY, val decor: ByteArray? = null, val spineDecor: ByteArray? = null, val spineOut: Boolean = false) {
+    constructor(book: Book, coverArgb: Int, pageEdges: String, edgeArgb: Int, open: Boolean, bag: BagContents) : this(book, coverArgb, pageEdges, edgeArgb, open, bag.label(book.id),
+        bag.label(BagInk.spineOf(book.id)), bag.decorOn(book.id), bag.decorOn(BagInk.spineOf(book.id)), bag.spineOut(book.id))
     /** This book with other ink ([label]) and things ([decor]) on its cover. */
-    fun wearing(label: app.gumpaper.core.bag.LabelInk, decor: ByteArray?) = BookCover(book, coverArgb, pageEdges, edgeArgb, open, label, spineLabel, decor, spineDecor, spineOut)
+    fun wearing(label: LabelInk, decor: ByteArray?) = BookCover(book, coverArgb, pageEdges, edgeArgb, open, label, spineLabel, decor, spineDecor, spineOut)
 }
 
 class OpenBagView(
@@ -197,7 +209,7 @@ class OpenBagView(
     private val onWorkshop: () -> Unit,
     private val onDismiss: () -> Unit,
     private val bibles: () -> List<BookCover> = { emptyList() },
-    private val onBible: (app.gumpaper.core.model.Book) -> Unit = {},
+    private val onBible: (Book) -> Unit = {},
     /** Draws ink written on the bag with the real brushes (owner, 2026-12-19). */
     inkArt: BagInkArt? = null,
     /**
@@ -207,7 +219,7 @@ class OpenBagView(
      */
     private val from: SatchelOrigin? = null,
     /** The satchel's look, so the flap matches it (BAG-17). */
-    private val look: app.gumpaper.core.bag.SatchelLook = app.gumpaper.core.bag.SatchelLook(),
+    private val look: SatchelLook = SatchelLook(),
     /** The tool in hand: raised in its slot, or shown beside the bag with its home spot faded. */
     private val chosen: Id? = null,
     /** Left-handed, the tool in hand stands beside the bag's left edge, as on the closed satchel. */
@@ -216,7 +228,7 @@ class OpenBagView(
     private val onCollection: (Id) -> Unit = {},
     /** How many places a Keepsake was used, up to the few its pocket shows (TAG-05). */
     prints: (Id) -> Int = { 0 },
-) : View(context), app.gumpaper.app.StatusBarInk.Sheet {
+) : View(context), StatusBarInk.Sheet {
     /** The shade over the page behind the open bag. */
     override val sheetArgb get() = (0x66 * openness).toInt() shl 24
 
@@ -239,7 +251,7 @@ class OpenBagView(
         if (ValueAnimator.areAnimatorsEnabled() && from != null) {
             openness = 0f
             anim = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = OPEN_MS; interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+                duration = OPEN_MS; interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
                 addUpdateListener { openness = it.animatedValue as Float; invalidate() }
                 start()
             }
@@ -256,9 +268,9 @@ class OpenBagView(
         anim?.cancel()
         if (!ValueAnimator.areAnimatorsEnabled() || from == null) { done(); return }
         anim = ValueAnimator.ofFloat(openness, 0f).apply {
-            duration = (CLOSE_MS * openness).toLong().coerceAtLeast(1); interpolator = android.view.animation.PathInterpolator(0.4f, 0f, 0.8f, 0.6f)
+            duration = (CLOSE_MS * openness).toLong().coerceAtLeast(1); interpolator = PathInterpolator(0.4f, 0f, 0.8f, 0.6f)
             addUpdateListener { openness = it.animatedValue as Float; invalidate() }
-            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { done() } })
+            addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(a: Animator) { done() } })
             start()
         }
     }
@@ -282,13 +294,13 @@ class OpenBagView(
     private fun ease(t: Float) = 1f - (1f - t) * (1f - t)
 
     /** The open bag for screen readers: the buckle, the tools in their loops, the tabs and what lies on the divider. */
-    internal val spoken = app.gumpaper.app.SpokenParts(this) {
+    internal val spoken = SpokenParts(this) {
         layoutFace()
-        val c = contents(); val out = ArrayList<app.gumpaper.app.SpokenParts.Part>()
+        val c = contents(); val out = ArrayList<SpokenParts.Part>()
         fun words(i: BagContents.Item) = BagWords.tool(i, i.stationery.style?.let(styleOf))
         fun view(r: RectF) = RectF(fx + r.left * k, fy + r.top * k, fx + r.right * k, fy + r.bottom * k)
-        out += app.gumpaper.app.SpokenParts.Part("buckle", "Close the bag", view(CoverFlap.starRect().apply { offset(0f, hinge) }))
-        for ((r, it) in slotRects) out += app.gumpaper.app.SpokenParts.Part("slot" to it.stationery.id, words(it), RectF(r), selected = it.stationery.id == chosen, pressLabel = "Pick up")
+        out += SpokenParts.Part("buckle", "Close the bag", view(CoverFlap.starRect().apply { offset(0f, hinge) }))
+        for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, words(it), RectF(r), selected = it.stationery.id == chosen, pressLabel = "Pick up")
         val covers = bibles().associateBy { it.book.id }
         val books = bookRects.mapNotNull { (r, b) -> covers[b.id]?.let { RectF((r.left - fx) / k, (r.top - fy) / k, (r.right - fx) / k, (r.bottom - fy) / k) to it } }
         out + BagWords.face(c, face, divider, openContainer, books, styleOf, chosen, addTab = false, ::view)
@@ -345,13 +357,13 @@ class OpenBagView(
         canvas.restore()
     }
 
-    private val bookRects = ArrayList<Pair<RectF, app.gumpaper.core.model.Book>>()
+    private val bookRects = ArrayList<Pair<RectF, Book>>()
 
     /** Books stand on their own divider, Bibles on one and notebooks on another (BAG-18), covers facing out; the one open in study sits a little raised. */
     private fun drawBooks(canvas: Canvas, c: BagContents) {
         val on = divider ?: return
         if (on != c.bibleDivider && on != c.notebookDivider) return
-        val all = bibles().filter { on == if (it.book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) c.notebookDivider else c.bibleDivider }
+        val all = bibles().filter { on == if (it.book.kind == BookKind.NOTEBOOK) c.notebookDivider else c.bibleDivider }
         all.zip(BookArt.spots(all, raise = true)).forEach { (b, at) ->
             BookArt.draw(canvas, b, at.left, at.top, face)
             bookRects += RectF(fx + at.left * k, fy + at.top * k, fx + at.right * k, fy + at.bottom * k) to b.book
@@ -378,13 +390,13 @@ class OpenBagView(
         bookRects.firstOrNull { it.first.contains(e.x, e.y) }?.let { onBible(it.second); return true }
         val c = contents()
         when (val t = face.tabAt(c, mx, my, addTab = false)) {
-            is app.gumpaper.core.model.Divider -> { divider = t.id; onDivider(t.id); setOpen(null); return true }
+            is Divider -> { divider = t.id; onDivider(t.id); setOpen(null); return true }
         }
         if (face.leafAt(c, divider, openContainer, mx, my)) { invalidate(); return true }
         face.itemInOpen(c, divider, openContainer, mx, my)?.let { onPick(it); return true }
         face.containerAt(c, divider, openContainer, mx, my)?.let { h ->
             // The tool in its pocket was tried first, so this is the envelope: its clippings come out (TAG-06).
-            if (h.container.kind == app.gumpaper.core.model.ContainerKind.KEEPSAKE) { onCollection(h.container.id); return true }
+            if (h.container.kind == ContainerKind.KEEPSAKE) { onCollection(h.container.id); return true }
             // Tapping an open container's body closes it; a closed one opens in place. Pockets and loops stay as they are.
             if (!h.container.kind.alwaysOpen) setOpen(if (h.container.id == openContainer) null else h.container.id)
             return true

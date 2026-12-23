@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import app.gumpaper.app.AppGraph
-import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.notebook.NotebookArt
 import app.gumpaper.app.notebook.pageContent
 import app.gumpaper.app.study.ClipArt
@@ -22,6 +21,7 @@ import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.ink.PageDrawing
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.Workshop
 import app.gumpaper.text.layout.NotebookBinding
 import kotlin.math.ceil
 import kotlin.math.min
@@ -45,7 +45,7 @@ class TakenOffThing(
     /** The colour it lay on. */
     val paperArgb: Int,
     /** Set when it was taken off part of the bag. */
-    val onBag: app.gumpaper.store.Workshop.TakenOff? = null,
+    val onBag: Workshop.TakenOff? = null,
     override val stays: String? = null,
 ) : Kept {
     override val id: Id get() = thing.id
@@ -59,7 +59,7 @@ class TakenOffThing(
 }
 
 /** A deleted notebook page, whole (SAFE-18). */
-class TakenOffPage(val binned: app.gumpaper.store.NotebookShelf.BinnedPage) : Kept {
+class TakenOffPage(val binned: NotebookShelf.BinnedPage) : Kept {
     override val id: Id get() = binned.page.id
     override val at: Long get() = binned.at
     override val title: String get() = "Page ${binned.number}"

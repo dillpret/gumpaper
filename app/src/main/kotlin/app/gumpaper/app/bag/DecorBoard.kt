@@ -22,6 +22,7 @@ import app.gumpaper.app.Ui
 import app.gumpaper.app.letters.LetterEditor
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.app.pictures.LookCard
+import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.ClipGestures
 import app.gumpaper.app.surface.Floating
 import app.gumpaper.app.surface.HoldMenu
@@ -40,18 +41,21 @@ import app.gumpaper.core.model.Fastening
 import app.gumpaper.core.model.LetterAlign
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.ObjectLook
-import app.gumpaper.core.model.Placed
-import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.TapeShape
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.Strokes
+import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.Workshop
 import app.gumpaper.text.decor.Decor
+import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.letter.LetterSetting
 import app.gumpaper.text.letter.LetterTypesetter
 import app.gumpaper.text.letter.Lettering
@@ -96,7 +100,7 @@ class DecorBoard(
         val draw: (Canvas, pxPerMm: Float, decor: Decor) -> Unit)
 
     /** Its own ink, in its millimetres, and how a working copy of it is shown while the pen is down (all null: what is stored). */
-    class Ink(val meshes: app.gumpaper.ink.Strokes.MeshCache, val base: () -> LabelInk, val show: (base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) -> Unit)
+    class Ink(val meshes: Strokes.MeshCache, val base: () -> LabelInk, val show: (base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) -> Unit)
 
     // ---- What lies on it ----
 
@@ -126,7 +130,7 @@ class DecorBoard(
         pieces = now.pieces.map { it.item }; fastening = Fastening(pieces)
         floating.keepOnly(pieces.mapTo(HashSet()) { it.id })
         // Here things come up at a touch, so they are drawn ready as soon as they lie there.
-        if (width > 0) floating.prepare(pieces.filter { it.letters == null }, whole().k, app.gumpaper.text.layout.BibleBinding.dark(on.argb), on.argb)
+        if (width > 0) floating.prepare(pieces.filter { it.letters == null }, whole().k, BibleBinding.dark(on.argb), on.argb)
         if (pieces.none { it.id == face.selected }) face.selected = null
         face.invalidate()
     }
@@ -241,7 +245,7 @@ class DecorBoard(
             canvas.save(); canvas.translate(o.xMm.toFloat() + if (o.letters != null && lifted) 0.4f else 0f, o.yMm.toFloat() + if (o.letters != null && lifted) 0.9f else 0f); canvas.rotate(o.rotDeg); canvas.scale(o.scale, o.scale)
             // Letters are few and stay sharp drawn as they are.
             if (o.letters != null) { if (lifted) art.drawLift(canvas, DecorArt.piece(piece(o)), 0x46000000, 0.7f) }
-            else floating.draw(canvas, o, seen.k, lifted, moving = true, app.gumpaper.text.layout.BibleBinding.dark(on.argb), on.argb)
+            else floating.draw(canvas, o, seen.k, lifted, moving = true, BibleBinding.dark(on.argb), on.argb)
             canvas.restore()
             if (o.letters != null) DecorArt.letters(canvas, piece(o), on.argb, seen.k)
         }
@@ -300,7 +304,7 @@ class DecorBoard(
         // A big sticker is made to fit a small cover.
         val a = on.area; val share = if (on.kind == Kind.SPINE) 0.86f else 0.7f
         val scale = minOf(1.0, a.width() * share / sheet.size.width, a.height() * share / sheet.size.height).toFloat()
-        lay(app.gumpaper.app.pictures.ObjectArt.kindOf(item.stationery.tool), sheet.look, sheet.size, scale, keepsakeOf(item), xMm, yMm)
+        lay(ObjectArt.kindOf(item.stationery.tool), sheet.look, sheet.size, scale, keepsakeOf(item), xMm, yMm)
     }
 
     /** Lays down photo [p]. */
@@ -523,7 +527,7 @@ class DecorBoard(
     /** OBJECT-17 to OBJECT-20: the shape, edge, frame or crop of [o], with its ink as it is. */
     private fun shape(o: PlacedObject) {
         closeLook(); face.selected = null
-        val ink = kit.ink.portions(piece(o).ink); val renderer = app.gumpaper.ink.TileRenderer(kit.meshes)
+        val ink = kit.ink.portions(piece(o).ink); val renderer = TileRenderer(kit.meshes)
         lookCard = LookCard(context, "Shape and frame", o.surface.size!!, o.look, o.scale, CutShape.entries, canCrop = true, workshop.contents.swatches, draw = { c, look, k, region ->
             kit.objects.draw(c, o.looking(look).copy(rotDeg = 0f), kit.bag, k, region, ink, renderer, Ui.palette.dark)
         }, onDone = { look -> closeLook(); pieces.firstOrNull { it.id == o.id }?.let { now -> if (now.look != look) change(listOf(piece(now).with(item = now.looking(look)))) } }, onClose = { closeLook() }).also {

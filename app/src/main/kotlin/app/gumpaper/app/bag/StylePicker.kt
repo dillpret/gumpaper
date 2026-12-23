@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.view.Gravity
 import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -41,7 +43,7 @@ class StylePicker(
         for (c in colours) {
             val dot = View(context).apply {
                 contentDescription = "Colour"
-                background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }, Ui.dp(context, 4f).toInt())
+                background = InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }, Ui.dp(context, 4f).toInt())
                 setOnClickListener { colour = c; refresh(); onColour(c) }
             }
             colourViews += c to dot
@@ -68,7 +70,7 @@ class StylePicker(
 
     private fun refresh() {
         colourViews.forEach { (c, v) ->
-            (((v.background as android.graphics.drawable.InsetDrawable).drawable) as GradientDrawable)
+            (((v.background as InsetDrawable).drawable) as GradientDrawable)
                 .setStroke(Ui.dp(context, if (c == colour) 3f else 1f).toInt(), if (c == colour) Ui.ACCENT else 0x33000000)
         }
         iconViews.forEach { it.invalidate() }
@@ -97,7 +99,7 @@ class StylePicker(
         fun show(parent: View, x: Float, y: Float, picker: StylePicker): PopupWindow =
             PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(parent.context, 50f)
-                showAtLocation(parent, android.view.Gravity.TOP or android.view.Gravity.START, x.toInt(), y.toInt())
+                showAtLocation(parent, Gravity.TOP or Gravity.START, x.toInt(), y.toInt())
             }
     }
 }

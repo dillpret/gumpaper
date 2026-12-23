@@ -5,32 +5,37 @@ package app.gumpaper.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.util.Log
-import android.widget.EditText
-import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.text.layout.PageSize
-import org.junit.After
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.NotebookWorkshop
+import app.gumpaper.app.pictures.SheetCell
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.SheetPattern
+import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.PageSize
+import app.gumpaper.text.paste.PasteStyle
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.sin
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Pasted text end to end (WU-33, paste half): copied from a web page, previewed over the page,
@@ -127,13 +132,13 @@ class PasteTest {
         }
     }
 
-    private fun open(s: ActivityScenario<MainActivity>, book: app.gumpaper.core.model.Book) {
+    private fun open(s: ActivityScenario<MainActivity>, book: Book) {
         waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
         on(s) { a -> a.study!!.openNotebook(book) }
         waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
     }
 
-    private fun waitPreview(s: ActivityScenario<MainActivity>) = waitFor("the preview is set") { on(s) { a -> a.study!!.pastePreview?.layout != null } }
+    private fun waitPreview(s: ActivityScenario<MainActivity>) = waitFor("the preview is set") { on(s) { a -> a.study!!.pasting.pastePreview?.layout != null } }
     private fun clips(s: ActivityScenario<MainActivity>) = on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten() }
     private fun drawn(s: ActivityScenario<MainActivity>) = waitFor("clipping drawn") { on(s) { a -> !a.study!!.notebook!!.view.clipPainter!!.behind } }
 
@@ -153,30 +158,30 @@ class PasteTest {
             shot("50-paste-button")
             clickDesc(s, { it.study }, "Paste")
             waitPreview(s)
-            on(s) { a -> (find(a.study!!.pastePreview) { it.contentDescription?.toString() == "Source" } as EditText).setText("Attributed to Martin Luther") }
+            on(s) { a -> (find(a.study!!.pasting.pastePreview) { it.contentDescription?.toString() == "Source" } as EditText).setText("Attributed to Martin Luther") }
             waitPreview(s)
             shot("51-paste-preview")
-            on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { it.copy(family = "lexend", sizeMm = 5f) } } }
+            on(s) { a -> a.study!!.pasting.pastePreview!!.let { p -> p.change { it.copy(family = "lexend", sizeMm = 5f) } } }
             waitPreview(s); shot("52-paste-preview-larger")
             // Dark paper turns the letters light, so they stay readable.
-            val dark = app.gumpaper.app.create.NotebookWorkshop.PAPERS.first { app.gumpaper.text.layout.BibleBinding.dark(it) }
-            val chart = on(s) { a -> find(a.study!!.pastePreview) { it.contentDescription?.toString() == "Paper" }!! }
+            val dark = NotebookWorkshop.PAPERS.first { BibleBinding.dark(it) }
+            val chart = on(s) { a -> find(a.study!!.pasting.pastePreview) { it.contentDescription?.toString() == "Paper" }!! }
             on(s) { _ ->
-                val i = app.gumpaper.app.create.NotebookWorkshop.PAPERS.indexOf(dark)
+                val i = NotebookWorkshop.PAPERS.indexOf(dark)
                 val step = Ui.dp(chart.context, 38f); val per = ((chart.width + Ui.dp(chart.context, 8f)) / step).toInt()
                 t0 = SystemClock.uptimeMillis()
                 for (act in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) chart.dispatchTouchEvent(ev(act, (i % per) * step + step / 3, (i / per) * step + step / 3, t0))
             }
-            assertEquals(dark, on(s) { a -> a.study!!.pastePreview!!.style.paperArgb })
-            assertTrue(on(s) { a -> !app.gumpaper.text.layout.BibleBinding.dark(a.study!!.pastePreview!!.style.inkArgb) })
+            assertEquals(dark, on(s) { a -> a.study!!.pasting.pastePreview!!.style.paperArgb })
+            assertTrue(on(s) { a -> !BibleBinding.dark(a.study!!.pasting.pastePreview!!.style.inkArgb) })
             shot("52b-paste-preview-dark-paper")
-            on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { app.gumpaper.text.paste.PasteStyle(source = it.source) } } }
+            on(s) { a -> a.study!!.pasting.pastePreview!!.let { p -> p.change { PasteStyle(source = it.source) } } }
             waitPreview(s)
-            clickDesc(s, { it.study!!.pastePreview }, "Place it")
+            clickDesc(s, { it.study!!.pasting.pastePreview }, "Place it")
             // PASTE-02: it lies on the page at once, unfinished, with Done beside it.
             val (w, h) = on(s) { a -> a.window.decorView.width.toFloat() to a.window.decorView.height.toFloat() }
             waitFor("laid down") { clips(s).size == 1 }
-            waitFor("Done beside it") { on(s) { a -> a.study!!.looseBar.visibility == View.VISIBLE } }
+            waitFor("Done beside it") { on(s) { a -> a.study!!.things.looseBar.visibility == View.VISIBLE } }
             drawn(s); shot("54-paste-laid")
             val c = clips(s).single()
             assertEquals(SurfaceKind.TEXT_CLIPPING, c.surface.kind)
@@ -193,7 +198,7 @@ class PasteTest {
                 v.pageScreen(v.indexOf(x.parent), p.x, p.y).let { (px, py) -> floatArrayOf(px, py) }
             }
             fun ink() = on(s) { a -> a.study!!.notebook!!.doc.inkIn(c.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
-            fun writeOnIt() { val m = centre(); stroke(s, (0..30).map { i -> floatArrayOf(m[0] - 120f + i * 8f, m[1] + 10f * kotlin.math.sin(i / 3f)) }) }
+            fun writeOnIt() { val m = centre(); stroke(s, (0..30).map { i -> floatArrayOf(m[0] - 120f + i * 8f, m[1] + 10f * sin(i / 3f)) }) }
             fun grip() = on(s) { a -> a.study!!.notebook!!.input.clipGestures.gripAt() }!!
             // PASTE-03: until it is finished the grip wraps its words again, with no hold first,
             // and the pen leaves nothing on it.
@@ -206,15 +211,15 @@ class PasteTest {
             assertEquals("no ink on an unfinished piece", 0, ink())
             assertTrue(clips(s).single().unfinished)
             // Its words can still be edited, in the same box.
-            clickDesc(s, { it.study!!.looseBar }, "Edit words")
+            clickDesc(s, { it.study!!.things.looseBar }, "Edit words")
             waitPreview(s)
-            on(s) { a -> a.study!!.pastePreview!!.box.let { b -> b.text.insert(b.text.indexOf("slowly"), "very ") } }
+            on(s) { a -> a.study!!.pasting.pastePreview!!.box.let { b -> b.text.insert(b.text.indexOf("slowly"), "very ") } }
             waitPreview(s); shot("54b-paste-edit-words")
-            clickDesc(s, { it.study!!.pastePreview }, "Done")
+            clickDesc(s, { it.study!!.pasting.pastePreview }, "Done")
             waitFor("its new words") { clips(s).single().pasted != c.pasted }
             waitFor("its new words are saved") { graph.reader.pastedText(clips(s).single().pasted!!) != null }
 
-            clickDesc(s, { it.study!!.looseBar }, "Done")
+            clickDesc(s, { it.study!!.things.looseBar }, "Done")
             waitFor("finished") { !clips(s).single().unfinished }
             on(s) { a -> a.study!!.undo() }; assertTrue("Undo makes it loose again", clips(s).single().unfinished)
             on(s) { a -> a.study!!.redo() }; assertTrue(!clips(s).single().unfinished)
@@ -223,11 +228,11 @@ class PasteTest {
 
             val c1 = centre()
             press(s, c1[0], c1[1], 750)
-            waitFor("menu") { on(s) { a -> a.study!!.clipMenuView != null } }
+            waitFor("menu") { on(s) { a -> a.study!!.things.clipMenuView != null } }
             shot("55-paste-menu")
             // PASTE-05: nothing of scripture in its menu.
             for (word in listOf("Edit words", "Change verses", "Cross references", "Read it in its Bible"))
-                assertTrue(word, on(s) { a -> find(a.study!!.clipMenuView) { it.contentDescription?.toString() == word } == null })
+                assertTrue(word, on(s) { a -> find(a.study!!.things.clipMenuView) { it.contentDescription?.toString() == word } == null })
             // PASTE-03: finished, the grip scales it; its words never wrap again.
             grip().let { (x, y) -> press(s, x, y, 40, dx = -160f) }
             waitFor("smaller") { clips(s).single().scale < 0.95f }
@@ -241,17 +246,17 @@ class PasteTest {
             // PASTE-01: printed on one of the bag's papers, which it keeps, pattern and all.
             clickDesc(s, { it.study }, "Paste")
             waitPreview(s)
-            on(s) { a -> find(a.study!!.pastePreview) { it is app.gumpaper.app.pictures.SheetCell }!!.performClick() }
-            val paper = on(s) { a -> a.study!!.pastePreview!!.paper }!!
-            assertEquals(paper.paperArgb, on(s) { a -> a.study!!.pastePreview!!.style.paperArgb })
+            on(s) { a -> find(a.study!!.pasting.pastePreview) { it is SheetCell }!!.performClick() }
+            val paper = on(s) { a -> a.study!!.pasting.pastePreview!!.paper }!!
+            assertEquals(paper.paperArgb, on(s) { a -> a.study!!.pasting.pastePreview!!.style.paperArgb })
             shot("57-paste-on-bag-paper")
-            clickDesc(s, { it.study!!.pastePreview }, "Place it")
+            clickDesc(s, { it.study!!.pasting.pastePreview }, "Place it")
             waitFor("second one laid") { clips(s).size == 2 }
             val d = clips(s).first { it.id != c.id }
             // PASTE-06: a touch of the page elsewhere finishes it.
             press(s, w * 0.95f, h * 0.6f, 40)
             waitFor("finished by touching elsewhere") { clips(s).none { it.unfinished } }
-            assertEquals(paper, d.look); assertTrue(paper.pattern != app.gumpaper.core.model.SheetPattern.PLAIN)
+            assertEquals(paper, d.look); assertTrue(paper.pattern != SheetPattern.PLAIN)
             drawn(s); shot("58-paste-laid-on-bag-paper")
             waitFor("its paper is saved") { graph.reader.clipById(d.id)?.look == paper }
         }
@@ -265,11 +270,11 @@ class PasteTest {
         val long = "# On prayer\n\n" + (para.repeat(8) + "\n\n").repeat(11)
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             open(s, canvas)
-            on(s) { a -> a.study!!.pasteText(null, long, "A long letter") }
+            on(s) { a -> a.study!!.pasting.pasteText(null, long, "A long letter") }
             waitPreview(s); shot("57-paste-long-preview-dark")
-            on(s) { a -> a.study!!.pastePreview!!.scroller.let { it.scrollTo(0, it.getChildAt(0).height / 2) } }
+            on(s) { a -> a.study!!.pasting.pastePreview!!.scroller.let { it.scrollTo(0, it.getChildAt(0).height / 2) } }
             shot("58-paste-long-preview-scrolled")
-            clickDesc(s, { it.study!!.pastePreview }, "Place it")
+            clickDesc(s, { it.study!!.pasting.pastePreview }, "Place it")
             waitFor("laid down") { clips(s).size == 1 }
             drawn(s); shot("59-paste-long-laid")
             assertTrue(clips(s).single().heightMm > 800)
@@ -305,10 +310,10 @@ class PasteTest {
                     .putExtra(Intent.EXTRA_TEXT, "Shared words, *plain* and simple.").putExtra(Intent.EXTRA_SUBJECT, "A good article"))
             }
             waitPreview(s)
-            assertEquals("A good article", on(s) { a -> a.study!!.pastePreview!!.style.source })
+            assertEquals("A good article", on(s) { a -> a.study!!.pasting.pastePreview!!.style.source })
             shot("62-share-in-preview")
             on(s) { a -> a.study!!.back() }
-            assertTrue(on(s) { a -> a.study!!.pastePreview == null && a.study!!.notebook != null })
+            assertTrue(on(s) { a -> a.study!!.pasting.pastePreview == null && a.study!!.notebook != null })
         }
     }
 }

@@ -3,23 +3,28 @@ package app.gumpaper.app
 // Spec: NOTE-06, NOTE-07, NOTE-08, NOTE-09, AC-19, NOTE-01, NOTE-02, NOTE-03, NOTE-04, NOTE-05, CREATE-02, CREATE-05, CREATE-11, SAFE-02, NAV-02
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.PageSize
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Extra notebooks end to end (WU-21): the creation workshop, a paged notebook full screen with
@@ -90,7 +95,7 @@ class NotebookTest {
 
     private fun wave(s: ActivityScenario<MainActivity>, fy: Float): List<FloatArray> = on(s) { a ->
         val w = a.window.decorView.width.toFloat(); val h = a.window.decorView.height.toFloat()
-        (0..40).map { i -> floatArrayOf(w * (0.35f + i * 0.0075f), h * fy + 18f * kotlin.math.sin(i / 3f)) }
+        (0..40).map { i -> floatArrayOf(w * (0.35f + i * 0.0075f), h * fy + 18f * sin(i / 3f)) }
     }
 
     private fun notebook(graph: AppGraph, bag: Id, b: NotebookBinding): Book = graph.onSaveThread { store ->
@@ -119,22 +124,22 @@ class NotebookTest {
             val book = on(s) { it.study!!.notebook!!.book }
             assertEquals("dots", NotebookShelf.binding(graph.reader, book.id)!!.ruling)
             // CREATE-11: it ends with its cover, ready to write its name on; what is written is on the book in the bag.
-            waitFor("its cover") { on(s) { a -> a.study!!.workshop?.decorBoard?.let { it.width > 0 } == true } }
+            waitFor("its cover") { on(s) { a -> a.study!!.bag.workshop?.decorBoard?.let { it.width > 0 } == true } }
             shot("20c-notebook-cover")
             on(s) { a ->
-                val b = a.study!!.workshop!!.decorBoard!!; val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
+                val b = a.study!!.bag.workshop!!.decorBoard!!; val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
                 val from = SystemClock.uptimeMillis()
                 for (i in 0..40) {
-                    val (px, py) = b.onScreen(9.0 + i * 0.55, 32.0 + 3 * kotlin.math.sin(i / 2.0))
+                    val (px, py) = b.onScreen(9.0 + i * 0.55, 32.0 + 3 * sin(i / 2.0))
                     val c = arrayOf(MotionEvent.PointerCoords().apply { x = px; y = py; pressure = 0.6f; size = 0.01f })
                     val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; 40 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
                     MotionEvent.obtain(from, from + i * 8L, action, 1, props, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0).let { e -> b.dispatchTouchEvent(e); e.recycle() }
                 }
             }
-            assertEquals("the name on its cover", 1, on(s) { a -> a.study!!.workshopContents().label(book.id).strokes.size })
+            assertEquals("the name on its cover", 1, on(s) { a -> a.study!!.bag.workshopContents().label(book.id).strokes.size })
             shot("20d-notebook-cover-named")
-            on(s) { a -> val v = ArrayList<android.view.View>(); a.study!!.workshop!!.decorBoard!!.findViewsWithText(v, "Done", android.view.View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
-            assertTrue("open to write in", on(s) { a -> a.study!!.workshop == null && a.study!!.notebook?.book?.id == book.id })
+            on(s) { a -> val v = ArrayList<View>(); a.study!!.bag.workshop!!.decorBoard!!.findViewsWithText(v, "Done", View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
+            assertTrue("open to write in", on(s) { a -> a.study!!.bag.workshop == null && a.study!!.notebook?.book?.id == book.id })
             waitFor("tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             shot("21-notebook-open")
 
@@ -180,18 +185,18 @@ class NotebookTest {
             assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.notebook != null })
 
             // AC-19 (NOTE-06 to NOTE-09): headings drawn with the stencil in distant areas, titled in ink.
-            val stencil = on(s) { a -> a.study!!.workshopContents().items.firstOrNull { it.stationery.tool == app.gumpaper.core.model.ToolType.HEADING } }
+            val stencil = on(s) { a -> a.study!!.bag.workshopContents().items.firstOrNull { it.stationery.tool == ToolType.HEADING } }
             assertTrue("the bag has a heading stencil", stencil != null)
             fun box(fy: Float) = on(s) { a ->
                 val w = a.window.decorView.width.toFloat(); val h = a.window.decorView.height.toFloat()
                 (0..20).map { i -> floatArrayOf(w * (0.3f + i * 0.02f), h * (fy + i * 0.004f)) }
             }
-            on(s) { a -> a.study!!.notebook!!.view.showPage(0, animate = false); a.study!!.pickFromBag(stencil!!) }
-            assertTrue(on(s) { a -> a.study!!.stencil != null })
+            on(s) { a -> a.study!!.notebook!!.view.showPage(0, animate = false); a.study!!.hand.pickFromBag(stencil!!) }
+            assertTrue(on(s) { a -> a.study!!.hand.stencil != null })
             Thread.sleep(300)
             stylus(s, box(0.36f))
             waitFor("first heading") { on(s) { a -> a.study!!.notebook!!.headings.size == 1 } }
-            assertTrue("the pen comes back for the title", on(s) { a -> a.study!!.stencil == null })
+            assertTrue("the pen comes back for the title", on(s) { a -> a.study!!.hand.stencil == null })
             stylus(s, wave(s, 0.4f))
             val h1 = on(s) { a -> a.study!!.notebook!!.headings.single() }
             waitFor("title on the heading") { on(s) { a -> a.study!!.notebook!!.doc.inkIn(h1.id, NotebookShelf.EVERYWHERE).isNotEmpty() } }
@@ -199,7 +204,7 @@ class NotebookTest {
             // Hold the heading (finger, after the pen has rested) and let go: its menu, level chips and Remove.
             Thread.sleep(400)
             val hc = on(s) { a ->
-                val n = a.study!!.notebook!!; val m = android.graphics.Matrix(); n.view.screenToPage(0).invert(m)
+                val n = a.study!!.notebook!!; val m = Matrix(); n.view.screenToPage(0).invert(m)
                 val p = floatArrayOf(((h1.rect.minX + h1.rect.maxX) / 2).toFloat(), (h1.rect.minY + 3.0).toFloat()); m.mapPoints(p)
                 val loc = IntArray(2); n.view.getLocationInWindow(loc); floatArrayOf(p[0] + loc[0], p[1] + loc[1])
             }
@@ -208,7 +213,7 @@ class NotebookTest {
             shot("27b-heading-hold-menu")
             on(s) { a -> a.study!!.notebook!!.headingMenuShown!!.dismiss() }
             assertEquals("holding did not move the heading", h1.rect, on(s) { a -> a.study!!.notebook!!.headings.single().rect })
-            on(s) { a -> a.study!!.notebook!!.view.showPage(1, animate = false); a.study!!.setHeadingLevel(2); a.study!!.pickFromBag(stencil!!) }
+            on(s) { a -> a.study!!.notebook!!.view.showPage(1, animate = false); a.study!!.hand.setHeadingLevel(2); a.study!!.hand.pickFromBag(stencil!!) }
             Thread.sleep(300)
             stylus(s, box(0.46f))
             waitFor("second heading") { on(s) { a -> a.study!!.notebook!!.headings.size == 2 } }
@@ -266,13 +271,13 @@ class NotebookTest {
             assertTrue("the open notebook closes", on(s) { a -> a.study!!.notebook == null })
             assertTrue(on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("${book.id}:") } })
             assertTrue(NotebookShelf.notebooks(graph.reader, bible.bag).none { it.id == book.id })
-            on(s) { a -> a.study!!.openWorkshop() }
-            on(s) { a -> a.study!!.workshop!!.openWastebasket() }
+            on(s) { a -> a.study!!.bag.openWorkshop() }
+            on(s) { a -> a.study!!.bag.workshop!!.openWastebasket() }
             Thread.sleep(600)
             assertTrue("the wastebasket holds the notebook", on(s) { a -> a.study!!.desk.trashed().any { it.book.id == book.id } })
             shot("30-notebook-in-wastebasket")
             on(s) { a -> a.study!!.desk.restore(book.id) }
-            on(s) { a -> a.study!!.back(); a.study!!.closeWorkshop() }
+            on(s) { a -> a.study!!.back(); a.study!!.bag.closeWorkshop() }
             assertTrue("restored", NotebookShelf.notebooks(graph.reader, bible.bag).any { it.id == book.id })
             assertTrue(on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("${book.id}:") } })
             // Leave the Bible showing: an open notebook reopens on the next launch (NAV-02), and the
@@ -282,7 +287,7 @@ class NotebookTest {
         graph.onSaveThread { s ->
             s.setMeta("study.notebook.${BibleSetup.firstBible(graph)!!.id}", "")
             // Leave the shelf as it was: later checks count the books on the bag's book divider.
-            s.books(BibleSetup.firstBible(graph)!!.bag).filter { it.kind == app.gumpaper.core.model.BookKind.NOTEBOOK }.forEach { s.disposeBook(it.id) }
+            s.books(BibleSetup.firstBible(graph)!!.bag).filter { it.kind == BookKind.NOTEBOOK }.forEach { s.disposeBook(it.id) }
         }
     }
 }

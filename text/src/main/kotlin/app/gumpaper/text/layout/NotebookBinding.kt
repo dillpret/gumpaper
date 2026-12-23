@@ -1,6 +1,10 @@
 package app.gumpaper.text.layout
 
 import app.gumpaper.core.MmSize
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Notebook page sizes (NOTE-04), portrait millimetres. */
 enum class PageSize(val code: String, val widthMm: Double, val heightMm: Double, val label: String) {
@@ -71,12 +75,12 @@ data class NotebookBinding(
 
 /** Notebook binding options as JSON in `binding.options`; a missing key takes its default. */
 object NotebookBindingJson {
-    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(b: NotebookBinding): String = kotlinx.serialization.json.buildJsonObject {
-        fun p(k: String, v: Number?) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
-        fun p(k: String, v: Boolean) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
-        fun p(k: String, v: String) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
+        fun p(k: String, v: Number?) = put(k, JsonPrimitive(v))
+        fun p(k: String, v: Boolean) = put(k, JsonPrimitive(v))
+        fun p(k: String, v: String) = put(k, JsonPrimitive(v))
         p("kind", "notebook")
         p("paged", b.paged); p("sizeCode", b.sizeCode); p("landscape", b.landscape); p("widthMm", b.widthMm); p("heightMm", b.heightMm)
         p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("ruling", b.ruling); p("rulingSpacingMm", b.rulingSpacingMm)
@@ -85,10 +89,10 @@ object NotebookBindingJson {
     }.toString()
 
     fun decode(s: String): NotebookBinding {
-        val o = json.parseToJsonElement(s) as kotlinx.serialization.json.JsonObject
+        val o = json.parseToJsonElement(s) as JsonObject
         val d = NotebookBinding()
-        fun prim(k: String) = o[k] as? kotlinx.serialization.json.JsonPrimitive
-        fun str(k: String) = prim(k)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content
+        fun prim(k: String) = o[k] as? JsonPrimitive
+        fun str(k: String) = prim(k)?.takeIf { it !is JsonNull }?.content
         fun dbl(k: String, def: Double) = str(k)?.toDoubleOrNull() ?: def
         // A key present as null means infinite; an absent key takes the default.
         fun dblOrNull(k: String, def: Double?) = if (k !in o) def else str(k)?.toDoubleOrNull()

@@ -1,18 +1,22 @@
 package app.gumpaper.app.surface
 
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.Brushes
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.TintBlend
 import app.gumpaper.ink.toPath
 import java.util.concurrent.Executors
 
@@ -41,9 +45,9 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     var paperArgb: Int
         get() = tint.paperArgb
         set(v) { tint.paperArgb = v or 0xFF000000.toInt() }
-    private val tint = app.gumpaper.ink.TintBlend()
+    private val tint = TintBlend()
 
-    private val area = android.graphics.RectF()
+    private val area = RectF()
 
     /** Draws tints that lie in [r] (surface millimetres), matched to the paper. */
     private inline fun tinted(canvas: Canvas, r: MmRect, draw: () -> Unit) {
@@ -102,8 +106,8 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         val paper = paperArgb
         meshWorker.execute {
             for ((p, st) in ink) if (st.tool != ToolType.PENCIL && st.tool != ToolType.WAX) {
-                val shown = app.gumpaper.core.model.DarkPaper.on(paper, st)
-                meshes.get(p.id, app.gumpaper.ink.Brushes.argb(shown)) { Strokes.build(shown, StrokeCodec.decode(p.points)) }
+                val shown = DarkPaper.on(paper, st)
+                meshes.get(p.id, Brushes.argb(shown)) { Strokes.build(shown, StrokeCodec.decode(p.points)) }
             }
             host.post {
                 // A stroke across pages draws on each page it reached.
@@ -148,7 +152,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
      * frame for the page. Tints blend against [paperArgb], the item's own paper, or go on plainly
      * over a picture (null).
      */
-    fun drawOn(canvas: Canvas, item: app.gumpaper.core.model.Placed, page: Id, k: Float, ox: Double, oy: Double, covered: List<Pair<MmRect, Long>>, itemPaper: Int?) {
+    fun drawOn(canvas: Canvas, item: Placed, page: Id, k: Float, ox: Double, oy: Double, covered: List<Pair<MmRect, Long>>, itemPaper: Int?) {
         val it = fresh.iterator()
         while (it.hasNext()) {
             val f = it.next()

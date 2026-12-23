@@ -14,15 +14,24 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.abs
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Scripture clippings in a notebook end to end (WU-23): the picker over the page, laying a
@@ -129,11 +138,11 @@ class ClippingTest {
 
             // CLIP-02: the picker opens over the page; books, then chapters, then a range of
             // verses chosen like days in a date range picker (owner 2026-12-21).
-            on(s) { a -> a.study!!.openClipPicker() }
+            on(s) { a -> a.study!!.inHand.openClipPicker() }
             waitFor("picker") { on(s) { a -> a.study!!.pickerView != null } }
             shot("30-clip-picker-books")
             // CLIP-12: the second verse finishes it. The passage lies down by itself under the writing.
-            stroke(s, (0..30).map { i -> on(s) { a -> a.study!!.notebook!!.view.pageScreen(0, 20.0 + i * 2, 30.0) }.let { (x, y) -> floatArrayOf(x, y + 10f * kotlin.math.sin(i / 3f)) } })
+            stroke(s, (0..30).map { i -> on(s) { a -> a.study!!.notebook!!.view.pageScreen(0, 20.0 + i * 2, 30.0) }.let { (x, y) -> floatArrayOf(x, y + 10f * sin(i / 3f)) } })
             fun writing() = on(s) { a -> a.study!!.notebook!!.let { n -> n.doc.inkIn(n.view.pages[0].id, MmRect(-1e5, -1e5, 1e5, 1e5)).map { it.portion.bounds } } }
             waitFor("a line of notes") { writing().isNotEmpty() }
             clickText(s, "Psalms"); clickText(s, "2")
@@ -141,19 +150,19 @@ class ClippingTest {
             shot("31-clip-picker-verses")
             clickText(s, "2")
             waitFor("laid by itself") { on(s) { a -> a.study!!.pickerView == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
-            assertTrue("nothing left in the hand", on(s) { a -> a.study!!.pendingReference == null })
+            assertTrue("nothing left in the hand", on(s) { a -> a.study!!.inHand.pendingReference == null })
             shot("31a-clip-landed")
             on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }.let { c ->
                 assertEquals(listOf(2, 1, 2, 2), listOf(c.fromChapter, c.fromVerse, c.toChapter, c.toVerse))
                 assertTrue("under the writing", c.yMm > writing().maxOf { it.maxY })
-                assertTrue("in line with it", kotlin.math.abs(c.xMm - writing().minOf { it.minX }) < 0.5)
+                assertTrue("in line with it", abs(c.xMm - writing().minOf { it.minX }) < 0.5)
             }
             on(s) { a -> a.study!!.undo() }
             waitFor("one undo takes it back") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().isEmpty() } }
             assertTrue("the writing stays", writing().isNotEmpty())
 
             // CLIP-06: a finger slid from the first verse to the last picks the range in one go.
-            on(s) { a -> a.study!!.openClipPicker() }
+            on(s) { a -> a.study!!.inHand.openClipPicker() }
             clickText(s, "Psalms"); clickText(s, "2")
             inst.waitForIdleSync()
             sweep(s, "1", "3")
@@ -163,10 +172,10 @@ class ClippingTest {
             waitFor("undone again") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().isEmpty() } }
 
             // XREF-05: a passage picked from the cross references is held, and a tap lays it down.
-            on(s) { a -> a.study!!.holdPassage("PSA", 2, 1, 2, 2) }
-            waitFor("held clipping") { on(s) { a -> a.study!!.pendingReference != null } }
+            on(s) { a -> a.study!!.inHand.holdPassage("PSA", 2, 1, 2, 2) }
+            waitFor("held clipping") { on(s) { a -> a.study!!.inHand.pendingReference != null } }
             // XREF-03: its verses change in the same picker, opened on its range.
-            clickDesc(s, { it.study!!.pendingView }, "Change verses")
+            clickDesc(s, { it.study!!.inHand.pendingView }, "Change verses")
             waitFor("range picker") { on(s) { a -> a.study!!.pickerView != null } }
             shot("31b-clip-change-verses")
             clickText(s, "1"); clickText(s, "3")
@@ -177,7 +186,7 @@ class ClippingTest {
             val (w, h) = on(s) { a -> a.window.decorView.width.toFloat() to a.window.decorView.height.toFloat() }
             press(s, w * 0.5f, h * 0.4f, 40)
             waitFor("clipping on the page") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
-            assertTrue(on(s) { a -> a.study!!.pendingReference == null })
+            assertTrue(on(s) { a -> a.study!!.inHand.pendingReference == null })
             waitFor("clipping drawn") { on(s) { a -> a.study!!.notebook!!.view.clipPainter!!.behind.not() } }
             shot("33-clip-laid")
             val clip = on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }
@@ -206,7 +215,7 @@ class ClippingTest {
             // still works once the menu has gone (a touch outside the menu closes it first).
             val c1 = centre()
             press(s, c1[0], c1[1], 750)
-            waitFor("clip menu") { on(s) { a -> a.study!!.clipMenuView != null } }
+            waitFor("clip menu") { on(s) { a -> a.study!!.things.clipMenuView != null } }
             shot("35-clip-menu")
             val grip = on(s) { a -> a.study!!.notebook!!.input.clipGestures.gripAt() }
             assertNotNull("the grip shows", grip)
@@ -220,13 +229,13 @@ class ClippingTest {
             // takes ink like any slip of paper, taped or not, and the ink is its own.
             val id = clip.id
             fun ink() = on(s) { a -> a.study!!.notebook!!.doc.inkIn(id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
-            fun writeOnIt() { val c = centre(); stroke(s, (0..30).map { i -> floatArrayOf(c[0] - 120f + i * 8f, c[1] + 10f * kotlin.math.sin(i / 3f)) }) }
-            on(s) { a -> a.study!!.clipMenuView?.let { a.study!!.back() } ?: Unit }
+            fun writeOnIt() { val c = centre(); stroke(s, (0..30).map { i -> floatArrayOf(c[0] - 120f + i * 8f, c[1] + 10f * sin(i / 3f)) }) }
+            on(s) { a -> a.study!!.things.clipMenuView?.let { a.study!!.back() } ?: Unit }
             writeOnIt(); Thread.sleep(400)
             assertEquals("no ink on an unfinished clipping", 0, ink())
             assertTrue(current().unfinished)
             shot("35c-clip-done-asks")
-            clickDesc(s, { it.study!!.looseBar }, "Done")
+            clickDesc(s, { it.study!!.things.looseBar }, "Done")
             waitFor("finished") { !current().unfinished }
             val finished = current()
             writeOnIt()
@@ -236,8 +245,8 @@ class ClippingTest {
             // Tape pins it in place.
             val c3 = centre()
             press(s, c3[0], c3[1], 750)
-            waitFor("clip menu again") { on(s) { a -> a.study!!.clipMenuView != null } }
-            clickDesc(s, { it.study!!.clipMenuView }, "Tape it down")
+            waitFor("clip menu again") { on(s) { a -> a.study!!.things.clipMenuView != null } }
+            clickDesc(s, { it.study!!.things.clipMenuView }, "Tape it down")
             waitFor("taped") { current().taped }
             assertEquals("its words never wrap again", finished.surface.size, current().surface.size)
             shot("37-clip-taped")
@@ -247,10 +256,10 @@ class ClippingTest {
             assertTrue(on(s) { a -> a.study!!.notebook == null })
             waitFor("saved") { graph.reader.clipsFrom(bible.id).any { it.id == id } }
             on(s) { a -> a.study!!.jumpTo(a.study!!.bookIndex("PSA"), 2) }
-            on(s) { a -> a.study!!.refreshBacklinks() }
+            on(s) { a -> a.study!!.links.refreshBacklinks() }
             waitFor("backlink") { on(s) { a -> a.study!!.page.backlinks.any { it.clip == id } } }
             shot("38-backlink-in-bible")
-            on(s) { a -> a.study!!.goToClip(id) }
+            on(s) { a -> a.study!!.links.goToClip(id) }
             waitFor("notebook from backlink") { on(s) { a -> a.study!!.notebook?.book?.id == book.id } }
             shot("39-backlink-followed")
             on(s) { a -> a.study!!.back() }
@@ -278,29 +287,29 @@ class ClippingTest {
         // All of it happens in a Bible of its own, thrown away after, so the first one stays as the other tests expect.
         val other = BibleSetup.firstBible(graph)!!
         val bible = graph.onSaveThread { s -> BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> }.also { s.setMeta(BibleSetup.LAST_KEY, it.id.toString()) } }
-        val laid = ArrayList<app.gumpaper.core.model.ScriptureClip>()
+        val laid = ArrayList<ScriptureClip>()
         try {
             ActivityScenario.launch(MainActivity::class.java).use { s ->
                 waitFor("study screen") { on(s) { it.study != null && it.study!!.bible.id == bible.id && it.study!!.page.pxPerMm > 0f } }
                 on(s) { a -> a.study!!.jumpTo(0, 1) }
                 val home = on(s) { a -> a.study!!.page.surface!! }
                 val now = System.currentTimeMillis()
-                fun clip(source: Id, parent: Id, y: Double) = app.gumpaper.core.model.ScriptureClip(
-                    app.gumpaper.core.model.Surface(Id.new(), bible.id, app.gumpaper.core.model.SurfaceKind.SCRIPTURE_CLIPPING, parent = parent, orderKey = "",
-                        size = app.gumpaper.core.MmSize(50.0, 20.0), createdAt = now, modifiedAt = now, division = "bible:PSA"), source, "PSA", 2, 1, 2, 2, 5.0, y)
-                on(s) { a -> a.study!!.selectPen(); a.study!!.pressNewNote() }
+                fun clip(source: Id, parent: Id, y: Double) = ScriptureClip(
+                    Surface(Id.new(), bible.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = parent, orderKey = "",
+                        size = MmSize(50.0, 20.0), createdAt = now, modifiedAt = now, division = "bible:PSA"), source, "PSA", 2, 1, 2, 2, 5.0, y)
+                on(s) { a -> a.study!!.hand.selectPen(); a.study!!.pressNewNote() }
                 val (x, y) = on(s) { a -> a.study!!.page.let { it.left + it.width * 0.4f to it.height * 0.5f } }
                 stroke(s, (0..20).map { i -> floatArrayOf(x + i * 6f, y) })
                 waitFor("a note") { on(s) { a -> a.study!!.doc.annotations(home).isNotEmpty() } }
                 val note = on(s) { a -> a.study!!.doc.annotations(home).last() }
                 laid += clip(bible.id, home, 60.0); laid += clip(bible.id, note.section, 5.0); laid += clip(other.id, home, 90.0)
-                on(s) { a -> laid.forEach { a.study!!.doc.perform(app.gumpaper.core.edit.Edit(Id.new(), bible.id, listOf(app.gumpaper.core.edit.Op.AddClipping(it)))) } }
+                on(s) { a -> laid.forEach { a.study!!.doc.perform(Edit(Id.new(), bible.id, listOf(Op.AddClipping(it)))) } }
                 waitFor("saved") { laid.all { graph.reader.clipById(it.id) != null } && graph.reader.annotationOf(note.section) != null }
 
                 // From Psalms to a clipping on Genesis's page, then to one in a note there; Back returns each time.
                 val psalms = on(s) { a -> a.study!!.let { it.jumpTo(it.bookIndex("PSA"), 2); it.page.surface!! } }
                 for (c in laid.take(2)) {
-                    on(s) { a -> a.study!!.goToClip(c.id) }
+                    on(s) { a -> a.study!!.links.goToClip(c.id) }
                     assertEquals("the book it lies in", home, on(s) { a -> a.study!!.page.surface })
                     Thread.sleep(900)
                     assertTrue("arriving by a link takes up no note", on(s) { a -> a.study!!.page.focusedNote == null })
@@ -309,9 +318,9 @@ class ClippingTest {
                 }
 
                 // A passage cut from another Bible opens in that Bible; Back returns to this one.
-                on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.showPassage(laid[2]) }
+                on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.links.showPassage(laid[2]) }
                 waitFor("the other Bible") { on(s) { a -> a.study!!.bible.id == other.id && a.study!!.page.surface != null } }
-                waitFor("at the passage") { on(s) { a -> a.study!!.let { it.page.surface == app.gumpaper.store.BibleShelf.scrolls(graph.reader, other)[it.bookIndex("PSA")].surface.id } } }
+                waitFor("at the passage") { on(s) { a -> a.study!!.let { it.page.surface == BibleShelf.scrolls(graph.reader, other)[it.bookIndex("PSA")].surface.id } } }
                 shot("39b-passage-in-other-bible")
                 on(s) { a -> a.study!!.back() }
                 waitFor("back in the first Bible") { on(s) { a -> a.study!!.bible.id == bible.id } }

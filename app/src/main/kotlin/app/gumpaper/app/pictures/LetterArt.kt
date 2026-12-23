@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -85,7 +86,7 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
     }
 
     /** Metal leaf: bands of light and shade across the slant of the letters, set just into what it lies on. */
-    private fun foil(c: Canvas, path: android.graphics.Path, argb: Int, baseline: Float, size: Float, d: Float, p: Paint) {
+    private fun foil(c: Canvas, path: Path, argb: Int, baseline: Float, size: Float, d: Float, p: Paint) {
         // The pressed edge: a dark lip on the lit side, a bright one opposite.
         p.shader = null
         p.color = 0x70000000; c.save(); c.translate(-d * 0.6f, -d); c.drawPath(path, p); c.restore()
@@ -101,7 +102,7 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
     }
 
     /** Raised ([up]) or pressed in, with no colour but light and shade from the top left. */
-    private fun press(c: Canvas, path: android.graphics.Path, d: Float, up: Boolean, behindArgb: Int?, dark: Boolean, p: Paint) {
+    private fun press(c: Canvas, path: Path, d: Float, up: Boolean, behindArgb: Int?, dark: Boolean, p: Paint) {
         val light = if (dark) 0x8CFFFFFF.toInt() else 0xD8FFFFFF.toInt(); val shade = if (dark) 0xB0000000.toInt() else if (up) 0xB0301E10.toInt() else 0x80301E10.toInt()
         p.shader = null
         if (behindArgb != null) { p.color = behindArgb or OPAQUE; c.drawPath(path, p) }
@@ -135,7 +136,7 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
     }
 
     /** Letters cut from felt and sewn down: a running stitch just inside the edge of each. */
-    private fun stitch(c: Canvas, path: android.graphics.Path, argb: Int, size: Float, k: Double, p: Paint) {
+    private fun stitch(c: Canvas, path: Path, argb: Int, size: Float, k: Double, p: Paint) {
         val w = max((size * 0.019f).coerceIn(0.1f, 0.4f), (0.55 / k).toFloat()); val step = w * 6.4f
         p.shader = null
         // The felt stands a little off what it is sewn to.

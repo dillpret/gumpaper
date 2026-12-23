@@ -12,9 +12,12 @@ import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.InkTexture
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,11 +89,11 @@ class TileRendererTest {
             assertTrue("print on ${Integer.toHexString(beside)} is $contrast to 1", contrast >= 4.4f)
             assertTrue("the highlight shows", Color.luminance(beside) > Color.luminance(dark) * 2)
             // Wet ink, laid over the finished page, is the colour it dries to.
-            val shown = app.gumpaper.core.model.DarkPaper.on(dark, style)
+            val shown = DarkPaper.on(dark, style)
             val wet = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888); val w = Canvas(wet); w.drawColor(dark)
             TintBlend(dark).draw(w) { w.drawRect(0f, 0f, 4f, 4f, Paint().apply { color = Brushes.argb(shown) }) }
             val p = wet.getPixel(1, 1)
-            val diff = listOf(16, 8, 0).maxOf { sh -> kotlin.math.abs(((p shr sh) and 255) - ((beside shr sh) and 255)) }
+            val diff = listOf(16, 8, 0).maxOf { sh -> abs(((p shr sh) and 255) - ((beside shr sh) and 255)) }
             assertTrue("wet ${Integer.toHexString(p)}, dry ${Integer.toHexString(beside)}", diff <= 4)
         }
     }
@@ -127,7 +130,7 @@ class TileRendererTest {
         val selfOverlap = render(listOf(portion(line(30f, back = true)) to style))
         val twoStrokes = render(listOf(portion(line(30f)) to style, portion(line(30f)) to style))
         val p1 = px(once, 20.0, 30.0); val pSelf = px(selfOverlap, 20.0, 30.0); val p2 = px(twoStrokes, 20.0, 30.0)
-        assertTrue("one stroke going back over itself is one coat ($p1 vs $pSelf)", kotlin.math.abs(Color.blue(p1) - Color.blue(pSelf)) <= 2)
+        assertTrue("one stroke going back over itself is one coat ($p1 vs $pSelf)", abs(Color.blue(p1) - Color.blue(pSelf)) <= 2)
         assertTrue("a second stroke over the first compounds (${Color.blue(p2)} < ${Color.blue(p1)})", Color.blue(p2) < Color.blue(p1) - 4)
     }
 
@@ -149,16 +152,16 @@ class TileRendererTest {
     // Spec: TOOL-09
     @Test fun penEdgeTextureBitesTheEdgesButNotTheMiddle() {
         val blue = 0xFF1040C0.toInt()
-        for (t in app.gumpaper.core.model.InkTexture.entries) {
+        for (t in InkTexture.entries) {
             val pen = BrushStyle(ToolType.PEN, blue, 2f, texture = t)
             val smooth = render(listOf(portion(line(30f)) to pen))
             val rough = render(listOf(portion(line(30f)) to pen.copy(grain = 1f)))
-            fun ink(c: Int) = kotlin.math.abs(Color.red(c) - Color.red(blue)) <= 3 && kotlin.math.abs(Color.green(c) - Color.green(blue)) <= 3 && kotlin.math.abs(Color.blue(c) - Color.blue(blue)) <= 3
+            fun ink(c: Int) = abs(Color.red(c) - Color.red(blue)) <= 3 && abs(Color.green(c) - Color.green(blue)) <= 3 && abs(Color.blue(c) - Color.blue(blue)) <= 3
             val edge = 30.0 + 0.9 // just inside the edge, where the bites are densest
             val sEdge = (0 until 160).count { !ink(px(smooth, 10.0 + it * 0.125, edge)) }
             val rEdge = (0 until 160).count { !ink(px(rough, 10.0 + it * 0.125, edge)) }
             assertTrue("$t: the edge breaks up ($rEdge vs $sEdge not full ink)", rEdge > sEdge + 15)
-            if (t == app.gumpaper.core.model.InkTexture.TOOTH) {
+            if (t == InkTexture.TOOTH) {
                 // Only faint fibre flecks inside, never a gap through to the paper.
                 val middleGaps = (0 until 160).count { Color.red(px(rough, 10.0 + it * 0.125, 30.0)) > 0xA0 }
                 assertTrue("$t: the middle has no gaps ($middleGaps of 160)", middleGaps <= 2)
@@ -210,7 +213,7 @@ class TileRendererTest {
             c.drawRect(2f, 0f, 4f, 4f, Paint().apply { color = print })
             TintBlend(paper).draw(c) { c.drawRect(0f, 0f, 4f, 4f, p) }
             val d = dry.getPixel(0, 2); val w = wet.getPixel(0, 2)
-            val diff = maxOf(kotlin.math.abs(Color.red(d) - Color.red(w)), kotlin.math.abs(Color.green(d) - Color.green(w)), kotlin.math.abs(Color.blue(d) - Color.blue(w)))
+            val diff = maxOf(abs(Color.red(d) - Color.red(w)), abs(Color.green(d) - Color.green(w)), abs(Color.blue(d) - Color.blue(w)))
             // Exact but for a channel on the far side of the paper (TintBlend), within a(c - P).
             val a = (ink ushr 24) / 255f
             val dark = Color.luminance(paper) < 0.5f

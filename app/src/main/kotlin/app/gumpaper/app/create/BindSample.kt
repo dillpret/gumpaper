@@ -1,10 +1,14 @@
 package app.gumpaper.app.create
 
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import java.util.Random
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Small drawn samples for the binding workshop's choices (UX-13: objects and pictures, not words).
@@ -37,10 +41,10 @@ object BindSample {
                 fill.color = base; r.set(8f, 4f, 40f, 28f); c.drawRoundRect(r, 3f, 3f, fill)
                 line.strokeWidth = 0.6f
                 when (value) {
-                    "leather" -> { line.color = 0x55F3E3C8; line.pathEffect = android.graphics.DashPathEffect(floatArrayOf(2f, 1.5f), 0f); r.inset(2.5f, 2.5f); c.drawRoundRect(r, 2f, 2f, line); line.pathEffect = null }
+                    "leather" -> { line.color = 0x55F3E3C8; line.pathEffect = DashPathEffect(floatArrayOf(2f, 1.5f), 0f); r.inset(2.5f, 2.5f); c.drawRoundRect(r, 2f, 2f, line); line.pathEffect = null }
                     "cloth" -> { line.color = 0x30FFFFFF; var x = 9f; while (x < 40f) { c.drawLine(x, 5f, x, 27f, line); x += 1.6f } }
                     "linen" -> { line.color = 0x33FFFFFF; var x = 9f; while (x < 40f) { c.drawLine(x, 5f, x, 27f, line); x += 2.2f }; var y = 5f; while (y < 28f) { c.drawLine(9f, y, 39f, y, line); y += 2.2f } }
-                    "kraft" -> { fill.color = 0xFFC9A27A.toInt(); r.set(8f, 4f, 40f, 28f); c.drawRoundRect(r, 3f, 3f, fill); val rnd = java.util.Random(5); fill.color = 0x33000000; repeat(40) { c.drawCircle(9f + rnd.nextFloat() * 30f, 5f + rnd.nextFloat() * 22f, 0.35f, fill) } }
+                    "kraft" -> { fill.color = 0xFFC9A27A.toInt(); r.set(8f, 4f, 40f, 28f); c.drawRoundRect(r, 3f, 3f, fill); val rnd = Random(5); fill.color = 0x33000000; repeat(40) { c.drawCircle(9f + rnd.nextFloat() * 30f, 5f + rnd.nextFloat() * 22f, 0.35f, fill) } }
                 }
             }
             "edges" -> {
@@ -54,7 +58,7 @@ object BindSample {
                 fill.color = 0xFFF6F1E4.toInt(); r.set(8f, 4f, 40f, 28f); c.drawRect(r, fill)
                 line.color = 0x2A000000; line.strokeWidth = 0.45f
                 when (value) {
-                    "vellum" -> { val rnd = java.util.Random(9); repeat(26) { val x = 9f + rnd.nextFloat() * 30f; val y = 5f + rnd.nextFloat() * 22f; c.drawLine(x, y, x + 3f, y + rnd.nextFloat(), line) } }
+                    "vellum" -> { val rnd = Random(9); repeat(26) { val x = 9f + rnd.nextFloat() * 30f; val y = 5f + rnd.nextFloat() * 22f; c.drawLine(x, y, x + 3f, y + rnd.nextFloat(), line) } }
                     "laid" -> { var y = 5f; while (y < 28f) { c.drawLine(8f, y, 40f, y, line); y += 1.2f }; c.drawLine(18f, 4f, 18f, 28f, line); c.drawLine(30f, 4f, 30f, 28f, line) }
                     "linen" -> { var x = 9f; while (x < 40f) { c.drawLine(x, 4f, x, 28f, line); x += 1.8f }; var y = 5f; while (y < 28f) { c.drawLine(8f, y, 40f, y, line); y += 1.8f } }
                 }
@@ -121,13 +125,13 @@ object BindSample {
     }
     /** A cover material's grain over [rect], in whatever units the canvas is in (millimetres on pages). */
     fun grain(c: Canvas, material: String, rect: RectF) {
-        val u = kotlin.math.max(0.35f, kotlin.math.min(rect.width(), rect.height()) / 60f)
+        val u = max(0.35f, min(rect.width(), rect.height()) / 60f)
         line.strokeWidth = u * 0.25f; line.pathEffect = null
         when (material) {
-            "leather" -> { val rnd = java.util.Random(3); fill.color = 0x14000000; repeat(((rect.width() * rect.height()) / (u * u * 6f)).toInt().coerceAtMost(2500)) { c.drawCircle(rect.left + rnd.nextFloat() * rect.width(), rect.top + rnd.nextFloat() * rect.height(), u * 0.35f, fill) } }
+            "leather" -> { val rnd = Random(3); fill.color = 0x14000000; repeat(((rect.width() * rect.height()) / (u * u * 6f)).toInt().coerceAtMost(2500)) { c.drawCircle(rect.left + rnd.nextFloat() * rect.width(), rect.top + rnd.nextFloat() * rect.height(), u * 0.35f, fill) } }
             "cloth" -> { line.color = 0x1AFFFFFF; var x = rect.left; while (x < rect.right) { c.drawLine(x, rect.top, x, rect.bottom, line); x += u * 0.7f } }
             "linen" -> { line.color = 0x1EFFFFFF; var x = rect.left; while (x < rect.right) { c.drawLine(x, rect.top, x, rect.bottom, line); x += u } ; var y = rect.top; while (y < rect.bottom) { c.drawLine(rect.left, y, rect.right, y, line); y += u } }
-            "kraft" -> { val rnd = java.util.Random(5); fill.color = 0x22000000; repeat(((rect.width() * rect.height()) / (u * u * 10f)).toInt().coerceAtMost(2000)) { c.drawCircle(rect.left + rnd.nextFloat() * rect.width(), rect.top + rnd.nextFloat() * rect.height(), u * 0.25f, fill) } }
+            "kraft" -> { val rnd = Random(5); fill.color = 0x22000000; repeat(((rect.width() * rect.height()) / (u * u * 10f)).toInt().coerceAtMost(2000)) { c.drawCircle(rect.left + rnd.nextFloat() * rect.width(), rect.top + rnd.nextFloat() * rect.height(), u * 0.25f, fill) } }
         }
     }
 
@@ -139,6 +143,6 @@ object BindSample {
         fill.color = cover; r.set(x, y, x + w - block, y + h); c.drawRoundRect(r, w * 0.06f, w * 0.06f, fill)
         c.save(); c.clipRect(r); grain(c, material, r); c.restore()
         fill.color = 0x30000000; r.set(x, y, x + w * 0.1f, y + h); c.drawRect(r, fill)
-        if (material == "leather") { line.color = 0x55F3E3C8; line.strokeWidth = 1f; line.pathEffect = android.graphics.DashPathEffect(floatArrayOf(4f, 3f), 0f); r.set(x + w * 0.16f, y + w * 0.08f, x + w - block - w * 0.08f, y + h - w * 0.08f); c.drawRoundRect(r, w * 0.04f, w * 0.04f, line); line.pathEffect = null }
+        if (material == "leather") { line.color = 0x55F3E3C8; line.strokeWidth = 1f; line.pathEffect = DashPathEffect(floatArrayOf(4f, 3f), 0f); r.set(x + w * 0.16f, y + w * 0.08f, x + w - block - w * 0.08f, y + h - w * 0.08f); c.drawRoundRect(r, w * 0.04f, w * 0.04f, line); line.pathEffect = null }
     }
 }

@@ -1,0 +1,204 @@
+package app.gumpaper.app.study
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.graphics.Color
+import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.FrameLayout.LayoutParams
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.TextView
+import app.gumpaper.app.Ui
+import app.gumpaper.app.keepsake.reference
+import app.gumpaper.core.Id
+import app.gumpaper.core.nav.back
+import app.gumpaper.core.xref.Verse
+import app.gumpaper.store.BibleImport
+import app.gumpaper.text.CrossReferences
+import app.gumpaper.text.ScriptureItem
+import app.gumpaper.text.layout.FontRef
+import app.gumpaper.text.layout.Markers
+import app.gumpaper.text.layout.VerseHit
+
+/**
+ * Cross references and footnote markers (XREF-01 to XREF-10): what a finger held on a verse opens,
+ * and the light on the verses it speaks of.
+ */
+internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
+
+    var xrefSlip: XrefSlip? = null
+    /** The open slip, for tests. */
+    val slip: XrefSlip? get() = xrefSlip
+    /** The verse (chapter, verse) under Bible panel point ([x], [y]), or null. */
+    private fun verseAt(x: Float, y: Float): Pair<Int, Int>? {
+        val l = page.layout ?: return null
+        val (mx, my) = page.toSurface(x, y)
+        return VerseHit.at(l, mx, my, reachMm = (10f / page.pxPerMm.coerceAtLeast(1f)).toDouble().coerceAtMost(2.5))
+    }
+
+    fun canHoldAt(x: Float, y: Float): Boolean = study.inHand.pending == null && (page.lyingAt(x, y).isNotEmpty() || verseAt(x, y) != null)
+
+    /** A finger held on the Bible: a clipping's menu, a marker's slip, or the verse's cross references. */
+    fun holdAt(x: Float, y: Float): Boolean {
+        if (study.inHand.pending != null) return false
+        if (showMarker(x, y)) return true
+        val (ch, v) = verseAt(x, y) ?: return false
+        val l = page.layout ?: return false
+        val code = study.scrolls.getOrNull(study.bookIndex)?.bookId ?: return false
+        page.lit = VerseHit.boxes(l, ch, v)
+        val r = page.litBounds() ?: return false
+        r.offset(page.left.toFloat(), page.top.toFloat())
+        openXref(bible.id, code, ch, v, r, x + page.left, lightsPage = true)
+        return true
+    }
+
+    /**
+     * Opens the slip for [code] [ch]:[v] with text from Bible [book] (XREF-06), pointing at [anchor]
+     * (screen-view pixels). Never changes note focus (XREF-01).
+     */
+    fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: RectF, x: Float, lightsPage: Boolean, notice: String? = null) {
+        closeXref(animated = false)
+        val verse = Verse.of(code, ch, v) ?: return
+        val look = clipArt.look(book)
+        val source = look.source
+        val refs = source?.let { Xrefs.forSource(context, graph, it) }
+        val name = study.scrolls.firstOrNull { it.bookId == code }?.name ?: code
+        val note = when {
+            source == null -> "This Bible's text is not available."
+            refs == null -> Xrefs.failure ?: "Cross references are not available in this copy of GumPaper."
+            else -> notice
+        }
+        val lb = look.binding
+        val slip = XrefSlip(context, lb.paperArgb, lb.bodyArgb, lb.chapterNumberArgb,
+            graph.fonts.typeface(FontRef(lb.bodyFamily)), graph.fonts.typeface(FontRef(lb.headingFamily, 600)))
+        slip.abbrev = BibleImport.abbrevOf(graph.reader, source) ?: "ESV"
+        slip.elevation = Ui.dp(context, 30f)
+        slip.topClear = page.top + page.chromeTopPx + Ui.dp(context, 6f)
+        slip.onOpen = { row -> openReference(book, row) }
+        slip.onClip = { row -> closeXref(animated = true); study.inHand.startPending(book, row, refs) }
+        slip.onGone = { study.removeView(slip); if (xrefSlip === slip) xrefSlip = null; if (lightsPage) { page.lit = emptyList(); page.litLevel = 0f } }
+        study.addView(slip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        xrefSlip = slip
+        slip.show("$name $ch:$v", refs, verse, anchor, x, note)
+        if (lightsPage) animateLit(1f)
+    }
+
+    /**
+     * XREF-05: reads [row]'s passage in Bible [book], the one the references came from. Back returns
+     * to where the verse was pressed, in one press, a notebook page included (NAV-11).
+     */
+    private fun openReference(book: Id, row: CrossReferences.Row) {
+        if (row.omitted) return
+        val own = if (book == bible.id) bible else graph.reader.books(bible.bag).firstOrNull { it.id == book && it.trashedAt == null } ?: return
+        // It leaves with the page it was on: there is no verse left to slide back into.
+        closeXref(animated = false)
+        study.recordHop(link = true)
+        if (own.id == bible.id) landOnVerses(row.first, row.last)
+        else { study.inHand.settleHeld(); study.onOpenBibleThen?.invoke(own) { it.xrefs.landOnVerses(row.first, row.last) } }
+    }
+
+    /** Shows [first] near the top of the Bible panel, with [first] to [last] softly lit for a moment. */
+    private fun landOnVerses(first: Verse, last: Verse) {
+        if (!study.links.landOnVerse(first.bookId, first.chapter, first.verse)) return
+        val l = page.layout ?: return
+        // A chapter bound as its own page shows only its part of a longer range.
+        fun order(ch: Int, v: Int) = ch * 1000 + v
+        val range = order(first.chapter, first.verse)..order(last.chapter, last.verse)
+        glow(l.verses.filter { order(it.chapter, it.verse) in range }.distinctBy { order(it.chapter, it.verse) }.take(ClippingInHand.MAX_CLIP_VERSES)
+            .flatMap { VerseHit.boxes(l, it.chapter, it.verse) })
+    }
+
+    var litAnim: ValueAnimator? = null
+    private fun animateLit(to: Float) {
+        litAnim?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) { page.litLevel = to; return }
+        litAnim = ValueAnimator.ofFloat(page.litLevel, to).apply { duration = 200; addUpdateListener { page.litLevel = it.animatedValue as Float }; start() }
+    }
+
+    fun closeXref(animated: Boolean): Boolean {
+        val s = xrefSlip ?: return false
+        if (animated) { animateLit(0f); s.dismiss() } else { study.removeView(s); xrefSlip = null; page.lit = emptyList(); page.litLevel = 0f }
+        return true
+    }
+
+    /** XREF-01: a finger held on a margin clipping opens references for the verse under it. */
+    fun holdOnMarginClipping(sec: MarginView.Section, scrollX: Double, scrollY: Double, vx: Float, vy: Float): Boolean {
+        if (study.inHand.pending != null) return false
+        val l = page.layout ?: return false
+        val code = study.scrolls.getOrNull(study.bookIndex)?.bookId ?: return false
+        val (ch, v) = VerseHit.at(l, scrollX, scrollY, 2.0) ?: return false
+        val sx = vx + margin.left; val sy = vy + margin.top
+        // The pressed line of the clipping, in screen terms.
+        val line = l.lines.getOrNull(l.linesIn(scrollY, scrollY + 0.01).firstOrNull() ?: -1)
+        val k = margin.pxPerMm
+        val top = if (line != null) sy - ((scrollY - line.top) * k).toFloat() else sy - 10f
+        val bottom = if (line != null) sy + ((line.bottom - scrollY) * k).toFloat() else sy + 10f
+        openXref(bible.id, code, ch, v, RectF(sx - 40f, top, sx + 40f, bottom), sx, lightsPage = false)
+        return true
+    }
+
+    private var markerSlip: PopupWindow? = null
+
+    fun dismissMarker() { markerSlip?.dismiss(); markerSlip = null }
+
+    /**
+     * A finger held on a footnote marker or cross-reference letter shows what it stands for on a
+     * small paper slip (owner, 2026-12-19: a marker with nothing behind it is odd). [x], [y] are
+     * Bible panel coordinates. False when no marker is there.
+     */
+    fun showMarker(x: Float, y: Float): Boolean {
+        val layout = page.layout ?: return false
+        val scroll = study.scrolls.getOrNull(study.bookIndex) ?: return false
+        val source = bible.textSource ?: return false
+        val (xMm, yMm) = page.toSurface(x, y)
+        val run = Markers.at(layout, xMm, yMm, reachMm = 18.0 / page.pxPerMm.coerceAtLeast(1f) + 1.5) ?: return false
+        val json = BibleImport.chapterItems(graph.reader, source, scroll.bookId, run.chapter) ?: return false
+        val found = Markers.find(run, ScriptureItem.parseChapter(json)) ?: return false
+        val where = "${scroll.name} ${found.chapter}:${found.verse}"
+        val footnote = found.footnote
+        val title = if (footnote != null) "Footnote ${found.letter}, $where" else "Related verses ${found.letter}, $where"
+        val body = footnote ?: found.refs.joinToString("; ").ifEmpty { "None listed." }
+        markerSlip?.dismiss()
+        val pad = Ui.dp(context, 14f).toInt()
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            // A slip of paper, warm whatever the theme (UX-11).
+            background = GradientDrawable().apply { setColor(0xFFFBF6EA.toInt()); setStroke(Ui.dp(context, 1f).toInt(), 0x336B4A2A) }
+            elevation = Ui.dp(context, 8f)
+            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.PAPER_INK); alpha = 0.65f; text = title })
+            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.PAPER_INK); text = body; setPadding(0, pad / 2, 0, 0) })
+        }
+        val w = Ui.dp(context, 320f).toInt()
+        markerSlip = PopupWindow(card, w, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            isOutsideTouchable = true
+            elevation = Ui.dp(context, 8f)
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val loc = IntArray(2); page.getLocationInWindow(loc)
+            val sx = (loc[0] + x - w / 2).toInt().coerceIn(pad, (study.width - w - pad).coerceAtLeast(pad))
+            val sy = (loc[1] + y + Ui.dp(context, 24f)).toInt()
+            showAtLocation(study, Gravity.TOP or Gravity.START, sx, sy)
+        }
+        return true
+    }
+
+    /** Lights [mine] on the Bible page, fading after a moment. */
+    fun glow(mine: List<VerseHit.Box>) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        litAnim?.cancel(); page.lit = mine
+        litAnim = ValueAnimator.ofFloat(1f, 1f, 0f).apply {
+            duration = LIGHT_MS; addUpdateListener { if (page.lit === mine) page.litLevel = it.animatedValue as Float }
+            addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(a: Animator) { if (page.lit === mine) { page.lit = emptyList(); page.litLevel = 0f } } })
+            start()
+        }
+    }
+
+    private companion object {
+        const val LIGHT_MS = 1800L
+    }
+}

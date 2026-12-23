@@ -2,6 +2,7 @@ package app.gumpaper.ink.text
 
 import android.content.res.AssetManager
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import app.gumpaper.text.layout.BundledFonts
 import app.gumpaper.text.layout.FontRef
@@ -38,7 +39,7 @@ class AndroidFonts(private val assets: AssetManager) {
  */
 class PaintMeasurer(private val fonts: AndroidFonts) : TextMeasurer {
     private val paints = HashMap<FontRef, Paint>()
-    private val bounds = android.graphics.Rect()
+    private val bounds = Rect()
 
     private fun paint(ref: FontRef) = paints.getOrPut(ref) { fonts.paint(ref, REF_SIZE) }
 

@@ -2,6 +2,7 @@ package app.gumpaper.core.nav
 
 // Spec: NAV-08, NAV-09, AC-33
 
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -26,7 +27,7 @@ class BackStepTest {
     @Test fun aLoadFailureIsReportedAndTheEntryKeptForRetry() {
         val h = NavHistory()
         h.push(loc(1)); h.push(loc(2))
-        val failed = assertIs<BackStep.Failed>(h.back({ true }) { if (it.book == "B2") throw java.io.IOException("disk I/O error") })
+        val failed = assertIs<BackStep.Failed>(h.back({ true }) { if (it.book == "B2") throw IOException("disk I/O error") })
         assertEquals("B2", failed.to.book)
         assertEquals("disk I/O error", failed.error.message)
         assertEquals(2, h.size)

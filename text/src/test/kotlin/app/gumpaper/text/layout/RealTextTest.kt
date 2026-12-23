@@ -4,10 +4,10 @@ package app.gumpaper.text.layout
 
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.ScriptureItem
-import org.junit.Test
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Test
 
 /**
  * Runs only where the real package is available (GUMPAPER_ESV_DIR): typesets every book of the

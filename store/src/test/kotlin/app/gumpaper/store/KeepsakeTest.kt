@@ -8,6 +8,7 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
+import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Edit
@@ -169,7 +170,7 @@ class KeepsakeTest {
         workshop.trash(id); sched.runAll()
         assertNull(workshop.contents.keepsake(k))
         val entry = workshop.contents.trashed().single()
-        assertEquals(k, entry.id); assertEquals(listOf(id), (entry as app.gumpaper.core.bag.BagContents.Trashed.Box).contents.map { it.stationery.id })
+        assertEquals(k, entry.id); assertEquals(listOf(id), (entry as BagContents.Trashed.Box).contents.map { it.stationery.id })
         workshop.restore(k); sched.runAll()
         assertEquals(id, workshop.contents.keepsake(k)!!.stationery.id); assertEquals(1, results(k).size)
         workshop.trashContainer(k); workshop.dispose(k); sched.runAll()

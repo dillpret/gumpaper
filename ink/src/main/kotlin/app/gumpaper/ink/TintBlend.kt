@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.RectF
 
 /**
  * Draws tints (highlighters, wax) on top of something already holding paper, print and ink so
@@ -50,7 +51,7 @@ class TintBlend(paperArgb: Int = 0xFFFFFFFF.toInt()) {
      * Runs [draw] (plain tint drawing, as onto paper) so it lands on [canvas] matched to the paper.
      * [area] is what it may touch, in canvas units (null: anywhere): the layer is no larger.
      */
-    inline fun draw(canvas: Canvas, area: android.graphics.RectF? = null, draw: () -> Unit) {
+    inline fun draw(canvas: Canvas, area: RectF? = null, draw: () -> Unit) {
         canvas.saveLayer(area, passPaint()); draw(); canvas.restore()
     }
 

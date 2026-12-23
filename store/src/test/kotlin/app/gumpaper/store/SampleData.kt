@@ -41,6 +41,7 @@ import app.gumpaper.text.letter.LetterTypesetter
 import app.gumpaper.text.paste.PasteStyle
 import app.gumpaper.text.paste.PasteTypesetter
 import app.gumpaper.text.paste.TypedText
+import java.security.MessageDigest
 
 /**
  * Fills a new database with a little of everything the app can save, through the same code the app
@@ -245,7 +246,7 @@ object SampleData {
 
         fun picture(): String {
             val bytes = SampleData::class.java.getResourceAsStream("/older/$PICTURE")!!.readBytes()
-            val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
             store.insertPicture(Picture(bag, hash, "image/png", 64, 64, bytes.size.toLong(), now))
             return hash
         }

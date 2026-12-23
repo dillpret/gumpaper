@@ -1,9 +1,10 @@
 package app.gumpaper.app.study
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.RectF
 import android.view.HapticFeedbackConstants
-import android.view.View
+import android.view.animation.BounceInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.app.Ui
@@ -46,8 +47,8 @@ class LooseBar(context: Context, onDone: () -> Unit, onWords: () -> Unit) : Line
         done.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         done.animate().cancel()
         done.scaleX = SWELL; done.scaleY = SWELL
-        if (android.animation.ValueAnimator.areAnimatorsEnabled())
-            done.animate().scaleX(1f).scaleY(1f).setDuration(NUDGE_MS).setInterpolator(android.view.animation.BounceInterpolator()).start()
+        if (ValueAnimator.areAnimatorsEnabled())
+            done.animate().scaleX(1f).scaleY(1f).setDuration(NUDGE_MS).setInterpolator(BounceInterpolator()).start()
         else done.postDelayed({ done.scaleX = 1f; done.scaleY = 1f }, NUDGE_MS)
     }
 

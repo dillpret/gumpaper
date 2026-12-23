@@ -1,6 +1,7 @@
 package app.gumpaper.core.model
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.ink.Placement2D
 
@@ -50,7 +51,7 @@ interface Placed {
     }
 
     /** The four corners of its visible box on its parent, clockwise from the top left (it may be turned). */
-    val corners: List<app.gumpaper.core.MmPoint> get() {
+    val corners: List<MmPoint> get() {
         val b = visible; val p = placement
         return listOf(p.toView(b.minX, b.minY), p.toView(b.maxX, b.minY), p.toView(b.maxX, b.maxY), p.toView(b.minX, b.maxY))
     }
@@ -73,7 +74,7 @@ interface Placed {
     }
 
     /** The middle of what shows of it, on its parent. */
-    val centre: app.gumpaper.core.MmPoint get() = visible.let { placement.toView((it.minX + it.maxX) / 2, (it.minY + it.maxY) / 2) }
+    val centre: MmPoint get() = visible.let { placement.toView((it.minX + it.maxX) / 2, (it.minY + it.maxY) / 2) }
 
     /**
      * Its place in the stack of things on its parent, lowest first (OBJECT-09): the surface's

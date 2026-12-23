@@ -2,6 +2,7 @@ package app.gumpaper.core.tiles
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -97,7 +98,7 @@ object TilePlan {
         val band = clip(MmRect(visible.minX, visible.minY - reachMm, visible.maxX, visible.maxY + reachMm), bounds)
         if (band.isEmpty) return emptyList()
         val cy = (visible.minY + visible.maxY) / 2
-        return TileGrid.covering(surface, band, FLOOR_LEVEL).sortedBy { kotlin.math.abs((it.rect.minY + it.rect.maxY) / 2 - cy) }
+        return TileGrid.covering(surface, band, FLOOR_LEVEL).sortedBy { abs((it.rect.minY + it.rect.maxY) / 2 - cy) }
     }
 
     private fun clip(r: MmRect, b: MmRect) = MmRect(max(r.minX, b.minX), max(r.minY, b.minY), min(r.maxX, b.maxX), min(r.maxY, b.maxY))

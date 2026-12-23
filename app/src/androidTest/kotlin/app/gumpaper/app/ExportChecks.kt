@@ -1,6 +1,7 @@
 package app.gumpaper.app
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -32,7 +33,7 @@ object ExportChecks {
                 r.openPage(i).use { p -> p.render(back, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
                 // Compare on white, as a viewer shows both.
                 val flat = Bitmap.createBitmap(png.width, png.height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
-                android.graphics.Canvas(flat).drawBitmap(png, 0f, 0f, null)
+                Canvas(flat).drawBitmap(png, 0f, 0f, null)
                 diffs += meanDiff(flat, back); dPdf += dark(back); dPng += dark(flat)
                 saveDir?.let { d ->
                     d.mkdirs()

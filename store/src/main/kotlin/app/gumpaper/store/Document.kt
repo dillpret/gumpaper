@@ -5,7 +5,14 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -58,16 +65,16 @@ class Document(
     }
 
     /** Surface id -> its unsaved state: added or reordered (set) or removed (null). Notebook pages. */
-    private val surfaces = HashMap<Id, Pair<app.gumpaper.core.model.Surface?, Long>>()
+    private val surfaces = HashMap<Id, Pair<Surface?, Long>>()
 
     /**
      * The surfaces of [book] in order, saved and unsaved (notebook pages appear, go and move by
      * edits, NOTE-05). [kind] narrows to one surface kind.
      */
-    fun surfaces(book: Id, kind: app.gumpaper.core.model.SurfaceKind? = null): List<app.gumpaper.core.model.Surface> {
+    fun surfaces(book: Id, kind: SurfaceKind? = null): List<Surface> {
         val pending = synchronized(lock) { HashMap(surfaces) }
         val saved = reader.surfaces(book).associateBy { it.id }
-        val out = LinkedHashMap<Id, app.gumpaper.core.model.Surface>(saved)
+        val out = LinkedHashMap<Id, Surface>(saved)
         for ((id, p) in pending) {
             val s = p.first
             if (s == null) out.remove(id) else if (s.book == book) out[id] = s
@@ -88,7 +95,7 @@ class Document(
     }
 
     /** Note id -> its unsaved state: added (set) or removed (null). */
-    private val notes = HashMap<Id, Pair<app.gumpaper.core.model.Annotation?, Long>>()
+    private val notes = HashMap<Id, Pair<Annotation?, Long>>()
 
     /** Called on the performing thread after every edit is shown: performed, undone or redone. */
     var onApplied: ((Edit) -> Unit)? = null
@@ -113,7 +120,7 @@ class Document(
     }
 
     /** The notes of [scroll], saved and unsaved, in creation order. */
-    fun annotations(scroll: Id): List<app.gumpaper.core.model.Annotation> {
+    fun annotations(scroll: Id): List<Annotation> {
         // Both before the read: a trash saved in between is then in the snapshot, the read or both.
         val (pending, trash) = synchronized(lock) { HashMap(notes) to HashMap(trashed) }
         val saved = reader.annotations(scroll).filter { a -> pending[a.id]?.first != null || a.id !in pending }
@@ -123,81 +130,81 @@ class Document(
     }
 
     /** Clipping id -> its unsaved state: placed (set) or removed (null). */
-    private val clips = HashMap<Id, Pair<app.gumpaper.core.model.ScriptureClip?, Long>>()
+    private val clips = HashMap<Id, Pair<ScriptureClip?, Long>>()
 
     /** Scripture clippings lying on [parent], saved and unsaved, oldest first (XREF-05, CLIP-01). */
-    fun clipsOn(parent: Id): List<app.gumpaper.core.model.ScriptureClip> {
+    fun clipsOn(parent: Id): List<ScriptureClip> {
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsOn(parent).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.parent == parent }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK)
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(ScriptureClip.STACK)
     }
 
     /** Clippings in [scroll]'s margin sections by section, saved and unsaved, in one read (PERF-05). */
-    fun clipsInMargin(scroll: Id, sections: Set<Id>): Map<Id, List<app.gumpaper.core.model.ScriptureClip>> {
+    fun clipsInMargin(scroll: Id, sections: Set<Id>): Map<Id, List<ScriptureClip>> {
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsInMargin(scroll).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.parent in sections }
-        return (saved + added).filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK).groupBy { it.parent }
+        return (saved + added).filter { it.trashedAt == null }.sortedWith(ScriptureClip.STACK).groupBy { it.parent }
     }
     /** Live clippings cut from Bible [source] in this document's books, saved and unsaved (CLIP-08 backlinks). */
-    fun clipsFrom(source: Id): List<app.gumpaper.core.model.ScriptureClip> {
+    fun clipsFrom(source: Id): List<ScriptureClip> {
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsFrom(source).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.sourceBook == source }
         val binned = binnedPages()
-        return (saved + added).filter { it.trashedAt == null && it.parent !in binned }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK)
+        return (saved + added).filter { it.trashedAt == null && it.parent !in binned }.sortedWith(ScriptureClip.STACK)
     }
 
     /** Live clippings lying in [book] by parent surface, saved and unsaved, oldest first (one read for a notebook). */
-    fun clipsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.ScriptureClip>> {
+    fun clipsInBook(book: Id): Map<Id, List<ScriptureClip>> {
         val pending = synchronized(lock) { HashMap(clips) }
         val saved = reader.clipsInBook(book).filter { it.id !in pending }
         val added = pending.values.mapNotNull { it.first }.filter { it.book == book }
         val binned = binnedPages()
-        return (saved + added).filter { it.trashedAt == null && it.parent !in binned }.sortedWith(app.gumpaper.core.model.ScriptureClip.STACK).groupBy { it.parent }
+        return (saved + added).filter { it.trashedAt == null && it.parent !in binned }.sortedWith(ScriptureClip.STACK).groupBy { it.parent }
     }
 
     /** A clipping as it is now, saved or unsaved (null once removed). */
-    fun clip(id: Id): app.gumpaper.core.model.ScriptureClip? {
+    fun clip(id: Id): ScriptureClip? {
         synchronized(lock) { clips[id] }?.let { return it.first }
         return reader.clipById(id)
     }
 
     /** Placed object id -> its unsaved state: placed or changed (set) or removed (null). */
-    private val objects = HashMap<Id, Pair<app.gumpaper.core.model.PlacedObject?, Long>>()
+    private val objects = HashMap<Id, Pair<PlacedObject?, Long>>()
 
     /** Photos, stickers, sticky notes and scraps lying on [parent], saved and unsaved, lowest first (WU-26). */
-    fun objectsOn(parent: Id): List<app.gumpaper.core.model.PlacedObject> = withUnsaved({ reader.objectsOn(parent) }) { it.parent == parent }
+    fun objectsOn(parent: Id): List<PlacedObject> = withUnsaved({ reader.objectsOn(parent) }) { it.parent == parent }
 
     /** Live objects lying in [book] by parent surface, saved and unsaved, lowest first (one read for a notebook). */
-    fun objectsInBook(book: Id): Map<Id, List<app.gumpaper.core.model.PlacedObject>> = withUnsaved({ reader.objectsInBook(book) }) { it.book == book }.groupBy { it.parent } - binnedPages()
+    fun objectsInBook(book: Id): Map<Id, List<PlacedObject>> = withUnsaved({ reader.objectsInBook(book) }) { it.book == book }.groupBy { it.parent } - binnedPages()
 
     /** What [read] finds saved, with unsaved changes applied. */
-    private fun withUnsaved(read: () -> List<app.gumpaper.core.model.PlacedObject>, here: (app.gumpaper.core.model.PlacedObject) -> Boolean): List<app.gumpaper.core.model.PlacedObject> {
+    private fun withUnsaved(read: () -> List<PlacedObject>, here: (PlacedObject) -> Boolean): List<PlacedObject> {
         // Before the read: one saved in between is then in the snapshot, the read or both, never in neither.
         val pending = synchronized(lock) { HashMap(objects) }
         return (read().filter { it.id !in pending } + pending.values.mapNotNull { it.first }.filter(here))
-            .filter { it.trashedAt == null }.sortedWith(app.gumpaper.core.model.Placed.STACK)
+            .filter { it.trashedAt == null }.sortedWith(Placed.STACK)
     }
 
     /** Objects in [scroll]'s margin sections by section, saved and unsaved, in one read (PERF-05). */
-    fun objectsInMargin(scroll: Id, sections: Set<Id>): Map<Id, List<app.gumpaper.core.model.PlacedObject>> =
+    fun objectsInMargin(scroll: Id, sections: Set<Id>): Map<Id, List<PlacedObject>> =
         withUnsaved({ reader.objectsInMargin(scroll) }) { it.parent in sections }.groupBy { it.parent }
 
     /** An object as it is now, saved or unsaved (null once removed). */
-    fun placedObject(id: Id): app.gumpaper.core.model.PlacedObject? {
+    fun placedObject(id: Id): PlacedObject? {
         synchronized(lock) { objects[id] }?.let { return it.first }
         return reader.objectById(id)
     }
 
     /** Heading id -> its unsaved state: placed or changed (set) or removed (null). */
-    private val headings = HashMap<Id, Pair<app.gumpaper.core.model.Heading?, Long>>()
+    private val headings = HashMap<Id, Pair<Heading?, Long>>()
 
     /** The headings in [book]'s pages, saved and unsaved (NOTE-06, NOTE-08). */
-    fun headings(book: Id): List<app.gumpaper.core.model.Heading> {
+    fun headings(book: Id): List<Heading> {
         val pending = synchronized(lock) { HashMap(headings) }
-        val out = LinkedHashMap<Id, app.gumpaper.core.model.Heading>()
+        val out = LinkedHashMap<Id, Heading>()
         reader.headings(book).forEach { out[it.id] = it }
         for ((id, p) in pending) {
             val h = p.first

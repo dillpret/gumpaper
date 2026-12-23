@@ -1,7 +1,10 @@
 package app.gumpaper.core.model
 
+import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import java.util.Base64
+import java.util.TreeMap
 
 /**
  * Stored text form of an [ObjectLook]: sorted `key=value` pairs, with only what differs from the
@@ -11,7 +14,7 @@ object LookCodec {
     private val PLAIN = ObjectLook()
 
     fun encode(l: ObjectLook): String {
-        val m = java.util.TreeMap<String, String>()
+        val m = TreeMap<String, String>()
         fun put(k: String, v: Any?, plain: Any?) { if (v != plain) m[k] = v.toString() }
         fun colour(k: String, v: Int, plain: Int) { if (v != plain) m[k] = v.toUInt().toString(16).padStart(8, '0') }
         put("picture", l.picture, null); put("art", l.art, null)
@@ -42,7 +45,7 @@ object LookCodec {
     fun sheet(text: String): Sheet? {
         if (!text.startsWith(SHEET)) return null
         val (w, h) = text.substring(SHEET.length, text.indexOf(';')).split('x').map { it.toDouble() }
-        return Sheet(decode(text.substringAfter(';')), app.gumpaper.core.MmSize(w, h))
+        return Sheet(decode(text.substringAfter(';')), MmSize(w, h))
     }
 
     fun decode(text: String): ObjectLook {
@@ -64,7 +67,7 @@ object LookCodec {
             material = material, seeThrough = f("see", material.seeThrough), cloud = f("cloud", material.cloud), cutOff = f("cutOff", material.cutOff),
             finish = m["finish"]?.let { codeOf<Finish>(it) } ?: PLAIN.finish, borderMm = d("border", PLAIN.borderMm), seed = m["seed"]?.toInt() ?: PLAIN.seed,
             tapeEnd = m["end"]?.let { codeOf<TapeEnd>(it) },
-            letters = m["letters"]?.let { app.gumpaper.core.Id.parse(it) },
+            letters = m["letters"]?.let { Id.parse(it) },
         )
     }
 }

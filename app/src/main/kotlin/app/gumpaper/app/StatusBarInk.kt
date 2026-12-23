@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -115,7 +116,7 @@ class StatusBarInk(private val over: ViewGroup, private val behind: (Float, Floa
         /** Sets the status bar's icons dark or light. */
         fun icons(context: Context, dark: Boolean) {
             val window = (context as? Activity)?.window ?: return
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
+            if (Build.VERSION.SDK_INT >= 30) {
                 val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 window.insetsController?.setSystemBarsAppearance(if (dark) light else 0, light)
             } else @Suppress("DEPRECATION") {

@@ -12,11 +12,11 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.sin
 
 /** The stroke under the pen when the page draws it itself: predicted points show, but never stay. */
 @RunWith(AndroidJUnit4::class)

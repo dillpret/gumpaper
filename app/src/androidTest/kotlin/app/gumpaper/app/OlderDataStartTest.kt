@@ -12,14 +12,14 @@ import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Schema
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.security.MessageDigest
-import java.util.zip.GZIPInputStream
 
 /**
  * Starts the app on data saved by earlier builds, as after an update: the tablet's own SQLite
@@ -80,9 +80,9 @@ class OlderDataStartTest {
     private fun opens(name: String) = startedOn(name) { s, graph ->
         assertEquals(Schema.migrator.latest, graph.reader.db.userVersion)
         waitFor("the Bible drawn") { on(s) { a -> a.study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 && it.isFresh(it.visibleMm()) } == true } }
-        on(s) { a -> a.study!!.openWorkshop() }
+        on(s) { a -> a.study!!.bag.openWorkshop() }
         inst.waitForIdleSync()
-        on(s) { a -> a.study!!.closeWorkshop() }
+        on(s) { a -> a.study!!.bag.closeWorkshop() }
         val bag = graph.reader.bags().single().id
         for (book in NotebookShelf.notebooks(graph.reader, bag)) {
             on(s) { a -> a.study!!.openNotebook(book) }

@@ -2,10 +2,10 @@ package app.gumpaper.text.layout
 
 // Spec: MARGIN-07, MARGIN-11, GATE-09
 
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class ClippingTest {
     private val binding = BibleBinding(columnWidthMm = 90.0)

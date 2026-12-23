@@ -3,6 +3,7 @@ package app.gumpaper.core.ink
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Outline
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -49,7 +50,7 @@ fun interface Region {
         val EVERYWHERE = Region { _, _ -> true }
         fun rect(r: MmRect) = Region { x, y -> r.contains(x, y) }
         /** A surface's shape (ENG-15): shaped objects take ink, and lose it to the eraser, only inside it. */
-        fun outline(o: app.gumpaper.core.model.Outline) = Region { x, y -> o.contains(x, y) }
+        fun outline(o: Outline) = Region { x, y -> o.contains(x, y) }
         /** [outer] minus every rectangle in [holes]: a margin section without its ruled line and clipping column (MARGIN-06). */
         fun rectMinus(outer: MmRect, holes: List<MmRect>) = Region { x, y -> outer.contains(x, y) && holes.none { it.contains(x, y) } }
     }

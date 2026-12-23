@@ -3,6 +3,7 @@ package app.gumpaper.core.bag
 import app.gumpaper.core.Id
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Place
@@ -107,7 +108,7 @@ class BagContents(
     /** Ink tools in bag order: divider by divider, then top to bottom, left to right. */
     fun inkTools(): List<Item> {
         val order = liveDividers.withIndex().associate { (i, d) -> d.id to i }
-        return items.filter { it.stationery.tool in app.gumpaper.core.model.BrushStyle.INK_TOOLS && it.stationery.style != null }
+        return items.filter { it.stationery.tool in BrushStyle.INK_TOOLS && it.stationery.style != null }
             .sortedWith(compareBy({ order[it.place.divider] ?: Int.MAX_VALUE }, { it.place.yMm }, { it.place.xMm }))
     }
 

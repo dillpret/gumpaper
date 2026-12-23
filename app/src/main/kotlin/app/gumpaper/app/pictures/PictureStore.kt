@@ -8,17 +8,21 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.graphics.Rect
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.util.Log
 import app.gumpaper.core.Id
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.model.Contour
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.PictureSizes
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -65,7 +69,7 @@ class PictureStore(context: Context, budget: CacheBudget) {
             head.outWidth.toLong() * head.outHeight <= PictureSizes.MAX_PIXELS && upright(bytes)
         if (plain) return keep(bag, bytes, mime, head.outWidth, head.outHeight, now)
         val bmp = try {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))) { d, info, _ ->
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { d, info, _ ->
                 val (w, h) = PictureSizes.stored(info.size.width, info.size.height)
                 d.setTargetSize(w, h)
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -97,14 +101,14 @@ class PictureStore(context: Context, budget: CacheBudget) {
             try {
                 FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
                 if (!tmp.renameTo(f)) throw ImportFailed("cannot keep the picture")
-            } catch (e: java.io.IOException) { throw ImportFailed("no room to keep the picture", e) } finally { tmp.delete() }
+            } catch (e: IOException) { throw ImportFailed("no room to keep the picture", e) } finally { tmp.delete() }
         }
         sizes[bag to hash] = w to h
         return Picture(bag, hash, mime, w, h, bytes.size.toLong(), now)
     }
 
     private fun upright(bytes: ByteArray): Boolean = try {
-        android.media.ExifInterface(bytes.inputStream()).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1).let { it == 0 || it == 1 }
+        ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1).let { it == 0 || it == 1 }
     } catch (e: Exception) { true }
 
     /** Whether any pixel lets something through (checked on a small copy). */
@@ -127,8 +131,8 @@ class PictureStore(context: Context, budget: CacheBudget) {
         val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
         for (i in px.indices) px[i] = px[i] ushr 24
         if (px.none { it < 128 }) return emptyList()
-        return app.gumpaper.core.model.Contour.ofAlpha(px, b.width, b.height, 0f)
-            .map { r -> app.gumpaper.core.model.Contour.simplify(r, 0.5) }.filter { it.size >= 6 }
+        return Contour.ofAlpha(px, b.width, b.height, 0f)
+            .map { r -> Contour.simplify(r, 0.5) }.filter { it.size >= 6 }
             .map { r -> DoubleArray(r.size) { i -> (r[i] / if (i % 2 == 0) b.width else b.height).coerceIn(0.0, 1.0) } }
     }
 
@@ -170,7 +174,7 @@ class PictureStore(context: Context, budget: CacheBudget) {
             val tmp = File(copies, to.name + ".${Thread.currentThread().id}.part")
             FileOutputStream(tmp).use { bmp.compress(if (bmp.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, it) }
             if (!tmp.renameTo(to)) tmp.delete()
-        } catch (e: java.io.IOException) { Log.w("GumPaper", "no display copy kept", e) }
+        } catch (e: IOException) { Log.w("GumPaper", "no display copy kept", e) }
     }
 
     private fun options(halving: Int) = BitmapFactory.Options().apply { inSampleSize = halving; inPreferredColorSpace = SRGB }

@@ -1,12 +1,17 @@
 package app.gumpaper.app.study
 
 import android.content.Context
+import android.util.Log
 import app.gumpaper.app.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.xref.XrefIndex
 import app.gumpaper.store.BibleImport
 import app.gumpaper.text.CrossReferences
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 /**
  * The bundled OpenBible snapshot, loaded once per process off the main thread (XREF-09: no
@@ -17,14 +22,14 @@ import java.util.concurrent.Executors
 object Xrefs {
     const val ASSET = "xref/openbible.gpxr"
     /** As About shows it. */
-    val SNAPSHOT_LABEL: String = java.time.LocalDate.parse(CrossReferences.BUNDLED_SNAPSHOT)
-        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.UK))
+    val SNAPSHOT_LABEL: String = LocalDate.parse(CrossReferences.BUNDLED_SNAPSHOT)
+        .format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK))
 
     private val loader = Executors.newSingleThreadExecutor { r -> Thread(r, "xref-load").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     @Volatile private var index: XrefIndex? = null
     @Volatile var failure: String? = null
         private set
-    private var loading: java.util.concurrent.Future<*>? = null
+    private var loading: Future<*>? = null
 
     /** Starts loading in the background (study calls this on open, so a long-press finds it ready). */
     @Synchronized
@@ -35,7 +40,7 @@ object Xrefs {
             try {
                 val started = System.nanoTime()
                 index = XrefIndex.decode(assets.open(ASSET).use { it.readBytes() })
-                android.util.Log.i("GumPaper", "cross references loaded in ${(System.nanoTime() - started) / 1_000_000} ms")
+                Log.i("GumPaper", "cross references loaded in ${(System.nanoTime() - started) / 1_000_000} ms")
             } catch (e: Exception) {
                 failure = "The cross-reference data in this copy of GumPaper could not be read (${e.message})."
             }

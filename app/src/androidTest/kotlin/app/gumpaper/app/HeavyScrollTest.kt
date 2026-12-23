@@ -3,6 +3,7 @@ package app.gumpaper.app
 // Spec: PERF-03, PERF-04, PERF-11
 
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
@@ -10,13 +11,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.tiles.TileGrid
+import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.HeavyDataset
+import app.gumpaper.text.layout.BibleBinding
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Owner 2026-12-20: scrolling the heavy-data Bible showed bare paper, then tiles and writing
@@ -47,7 +51,7 @@ class HeavyScrollTest {
     }
 
     private fun shell(cmd: String): String =
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes().toString(Charsets.UTF_8) }
+        ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes().toString(Charsets.UTF_8) }
 
     @Test fun heavyBibleScrollsWithoutBarePaper() {
         val graph = AppGraph.get(inst.targetContext)
@@ -57,8 +61,8 @@ class HeavyScrollTest {
         val heavy: Book = graph.onSaveThread { store ->
             graph.saves.flush()
             val now = System.currentTimeMillis()
-            val draft = BibleShelf.newDraft(store, like.bag, like.textSource!!, BibleShelf.binding(store, like.id) ?: app.gumpaper.text.layout.BibleBinding(), now, Id::new)
-            val book = BibleShelf.bindDraft(store, draft.id, app.gumpaper.ink.text.PaintMeasurer(graph.fonts), now, Id::new)
+            val draft = BibleShelf.newDraft(store, like.bag, like.textSource!!, BibleShelf.binding(store, like.id) ?: BibleBinding(), now, Id::new)
+            val book = BibleShelf.bindDraft(store, draft.id, PaintMeasurer(graph.fonts), now, Id::new)
             HeavyDataset.populate(store, book, HeavyDataset.Spec(markedVerseShare = 0.9, notes = 300, longNotes = 5), now = now)
             book
         }
@@ -72,28 +76,22 @@ class HeavyScrollTest {
             fun counts() = on(s) { a -> a.study!!.page.stats.let { Triple(it.frames, it.blurryFrames, it.blankFrames) } }
 
             // Owner 2026-12-20: Psalm 119 with heavy ink still scrolled chunkily. Time the same
-            // steady scroll there without and with the scroll-speed work (PerfFlags), each from
-            // an empty tile cache, and log where frame and tile time goes.
+            // steady scroll there from an empty tile cache, and log where frame and tile time goes.
             val psalms = on(s) { a -> a.study!!.bookIndex("PSA") }
-            val variants = listOf("legacy", "tuned")
-            for (tuned in variants) {
-                app.gumpaper.ink.PerfFlags.tuned = tuned != "legacy"
-                on(s) { a -> a.study!!.let { st -> if (psalms >= 0) st.jumpTo(psalms, 119) else st.page.jumpTo(0.0); st.page.tiles.clear(); st.page.painter.dropSnaps(); st.page.invalidate() } }
-                waitFor("tiles ($tuned)") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
-                shell("dumpsys gfxinfo ${inst.targetContext.packageName} reset")
-                val layouts0 = on(s) { a -> a.study!!.layoutPasses }
-                val (g0, gu0, gb0) = counts()
-                val step = on(s) { a -> a.study!!.page.height / 60f }
-                for (i in 0 until 240) { on(s) { a -> a.study!!.page.panBy(0f, -step) }; Thread.sleep(16) }
-                Thread.sleep(300)
-                val (g1, gu1, gb1) = counts()
-                val gfx = shell("dumpsys gfxinfo ${inst.targetContext.packageName}").lines().map { it.trim() }
-                    .filter { l -> listOf("Total frames", "Janky frames", "50th", "90th", "95th", "99th", "Number Slow", "Number Frame deadline", "Number High input").any { l.startsWith(it) } }
-                    .take(12).joinToString("; ")
-                Log.i("GumPaperTest", "PERF tuned=$tuned level=${on(s) { a -> app.gumpaper.core.tiles.TileGrid.levelFor(a.study!!.page.pxPerMm.toDouble()) }} psalms=${psalms >= 0} labels=${on(s) { a -> a.study!!.page.labels.size }}: frames=${g1 - g0} blurry=${gu1 - gu0} blank=${gb1 - gb0} layouts=${on(s) { a -> a.study!!.layoutPasses } - layouts0}; " +
-                    on(s) { a -> a.study!!.page.let { p -> p.stats.summary(p.tiles.busy, graph.budget.usedBytes / 1048576.0, 0, p.pxPerMm).replace('\n', ';') + "; " + p.tiles.timing.summary() } } + "; gfx: " + gfx)
-            }
-            app.gumpaper.ink.PerfFlags.tuned = true
+            on(s) { a -> a.study!!.let { st -> if (psalms >= 0) st.jumpTo(psalms, 119) else st.page.jumpTo(0.0); st.page.tiles.clear(); st.page.painter.dropSnaps(); st.page.invalidate() } }
+            waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
+            shell("dumpsys gfxinfo ${inst.targetContext.packageName} reset")
+            val layouts0 = on(s) { a -> a.study!!.layoutPasses }
+            val (g0, gu0, gb0) = counts()
+            val step = on(s) { a -> a.study!!.page.height / 60f }
+            for (i in 0 until 240) { on(s) { a -> a.study!!.page.panBy(0f, -step) }; Thread.sleep(16) }
+            Thread.sleep(300)
+            val (g1, gu1, gb1) = counts()
+            val gfx = shell("dumpsys gfxinfo ${inst.targetContext.packageName}").lines().map { it.trim() }
+                .filter { l -> listOf("Total frames", "Janky frames", "50th", "90th", "95th", "99th", "Number Slow", "Number Frame deadline", "Number High input").any { l.startsWith(it) } }
+                .take(12).joinToString("; ")
+            Log.i("GumPaperTest", "PERF level=${on(s) { a -> TileGrid.levelFor(a.study!!.page.pxPerMm.toDouble()) }} psalms=${psalms >= 0} labels=${on(s) { a -> a.study!!.page.labels.size }}: frames=${g1 - g0} blurry=${gu1 - gu0} blank=${gb1 - gb0} layouts=${on(s) { a -> a.study!!.layoutPasses } - layouts0}; " +
+                on(s) { a -> a.study!!.page.let { p -> p.stats.summary(p.tiles.busy, graph.budget.usedBytes / 1048576.0, 0, p.pxPerMm).replace('\n', ';') + "; " + p.tiles.timing.summary() } } + "; gfx: " + gfx)
             on(s) { a -> a.study!!.page.jumpTo(0.0) }
             waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
 

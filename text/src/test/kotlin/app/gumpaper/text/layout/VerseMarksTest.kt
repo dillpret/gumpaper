@@ -3,10 +3,10 @@ package app.gumpaper.text.layout
 // Spec: TAG-08, TAG-10
 
 import app.gumpaper.text.layout.VerseMarks.Verse
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class VerseMarksTest {
     private val binding = BibleBinding(columnWidthMm = 90.0)

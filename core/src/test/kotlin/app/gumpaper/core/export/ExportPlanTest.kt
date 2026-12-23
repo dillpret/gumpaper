@@ -3,6 +3,7 @@ package app.gumpaper.core.export
 // Spec: EXPORT-01, EXPORT-02, EXPORT-03
 
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.PictureSizes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,7 +50,7 @@ class ExportPlanTest {
         // EXPORT-03: a few photos keep everything stored; hundreds share what a tablet can hold.
         assertEquals(12_200_000L, ExportPlan.photoPixels(1)); assertEquals(12_200_000L, ExportPlan.photoPixels(6))
         assertEquals(750_000L, ExportPlan.photoPixels(100)); assertEquals(100_000L, ExportPlan.photoPixels(5000))
-        val sizes = app.gumpaper.core.model.PictureSizes
+        val sizes = PictureSizes
         // A 12 MP photo 110 mm wide: 600 dpi keeps all of it, 150 dpi an eighth, a full PDF less than it asks for.
         assertEquals(1, sizes.halving(4000, 3000, 110 * 600 / 25.4, 12_200_000)); assertEquals(4, sizes.halving(4000, 3000, 110 * 150 / 25.4, 12_200_000))
         assertEquals(4, sizes.halving(4000, 3000, 110 * 600 / 25.4, 750_000))

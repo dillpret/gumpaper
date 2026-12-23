@@ -5,6 +5,7 @@ package app.gumpaper.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.Id
@@ -23,11 +24,11 @@ import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.TintBlend
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.sin
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * A sample sheet of every ink look on Bible-cream paper, drawn by the real tile renderer and saved
@@ -54,7 +55,7 @@ class InkTextureSheetTest {
         val c = Canvas(bmp)
         c.scale(k, k)
         val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6B6255.toInt(); textSize = 2.6f }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF202020.toInt(); textSize = 4.2f; typeface = android.graphics.Typeface.SERIF }
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF202020.toInt(); textSize = 4.2f; typeface = Typeface.SERIF }
         val art = object : SurfaceArt {
             override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) { canvas.drawColor(cream) }
             override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {

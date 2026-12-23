@@ -1,5 +1,6 @@
 package app.gumpaper.core.model
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
@@ -173,7 +174,7 @@ object Contour {
             var worst = tol; var at = -1
             for (i in a + 1 until b) {
                 val px = r[2 * i] - ax; val py = r[2 * i + 1] - ay
-                val d = if (l < 1e-9) hypot(px, py) else kotlin.math.abs(px * dy - py * dx) / l
+                val d = if (l < 1e-9) hypot(px, py) else abs(px * dy - py * dx) / l
                 if (d > worst) { worst = d; at = i }
             }
             if (at >= 0) { keep[at] = true; stack += a to at; stack += at to b }

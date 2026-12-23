@@ -1,11 +1,16 @@
 package app.gumpaper.app
 
 import android.content.Context
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
+import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.study.Xrefs
 
 /**
  * The settings card (owner, 2026-12-18): app-wide choices that change how the whole screen is
@@ -23,13 +28,13 @@ class SettingsCard(
     /** WU-20: makes a separate Bible full of test notes; null where there is no Bible to copy. */
     private val onTestBible: (() -> Unit)? = null,
     /** What the bag takes on the tablet (IMPORT-04), or null where no bag is open. */
-    private val storage: app.gumpaper.app.pictures.BagStorage? = null,
+    private val storage: BagStorage? = null,
 ) : LinearLayout(context) {
     init {
         orientation = VERTICAL
         val pad = Ui.dp(context, 18f).toInt()
         setPadding(pad, pad, pad, pad)
-        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
         elevation = Ui.dp(context, 12f)
         addView(heading("Settings", 20f))
         section("Light or dark controls", "The colour of the buttons and cards around your pages. Pages, paper and ink never change.")
@@ -41,7 +46,7 @@ class SettingsCard(
         storage?.let { storageSection(it) }
         // XREF-09: the cross-reference provider and the snapshot bundled with this release.
         section("About", "GumPaper ${appVersion(context)}.\n" +
-            "Cross references from OpenBible.info (CC BY), snapshot of ${app.gumpaper.app.study.Xrefs.SNAPSHOT_LABEL}, bundled with the app: " +
+            "Cross references from OpenBible.info (CC BY), snapshot of ${Xrefs.SNAPSHOT_LABEL}, bundled with the app: " +
             "looking one up never uses the internet. Verse text always comes from your own Bible.")
         // UX-17: what is only for finding faults sits together, below everything used day to day.
         section("Crash logs and testing", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share." +
@@ -55,11 +60,11 @@ class SettingsCard(
      * IMPORT-04, IMPORT-05: what this bag takes, how much of it is pictures, and a button that
      * frees pictures nothing uses, after saying what goes and asking once.
      */
-    private fun storageSection(storage: app.gumpaper.app.pictures.BagStorage) {
-        fun words(b: Long) = app.gumpaper.app.pictures.BagStorage.words(b)
+    private fun storageSection(storage: BagStorage) {
+        fun words(b: Long) = BagStorage.words(b)
         fun pictures(n: Int) = if (n == 1) "1 picture" else "$n pictures"
         val use = storage.read()
-        fun about(u: app.gumpaper.app.pictures.BagStorage.Use) = "This bag takes about ${words(u.totalBytes)} on the tablet. " +
+        fun about(u: BagStorage.Use) = "This bag takes about ${words(u.totalBytes)} on the tablet. " +
             if (u.pictures == 0) "There are no pictures in it yet." else "${words(u.pictureBytes)} of that is ${pictures(u.pictures)}."
         val text = section("Storage", about(use))
         if (use.unused == 0) return
@@ -126,7 +131,7 @@ class SettingsCard(
             val gap = Ui.dp(ctx, 8f).toInt()
             val margin = Ui.dp(ctx, 12f).toInt()
             val root = anchor.rootView
-            val screen = android.graphics.Rect().also { root.getWindowVisibleDisplayFrame(it) }
+            val screen = Rect().also { root.getWindowVisibleDisplayFrame(it) }
             val insets = root.rootWindowInsets
             @Suppress("DEPRECATION") val top = maxOf(screen.top, insets?.systemWindowInsetTop ?: 0) + margin
             @Suppress("DEPRECATION") val bottom = minOf(screen.bottom, root.height - (insets?.systemWindowInsetBottom ?: 0)) - margin
@@ -144,7 +149,7 @@ class SettingsCard(
             }
             // Right edges line up with the anchor's, kept on screen.
             val x = (at[0] + anchor.width - w).coerceIn(screen.left + margin, maxOf(screen.left + margin, screen.right - margin - w))
-            val scroll = android.widget.ScrollView(ctx).apply { addView(card); isVerticalScrollBarEnabled = false }
+            val scroll = ScrollView(ctx).apply { addView(card); isVerticalScrollBarEnabled = false }
             return PopupWindow(scroll, w, h, true).apply {
                 elevation = Ui.dp(ctx, 50f)
                 showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)

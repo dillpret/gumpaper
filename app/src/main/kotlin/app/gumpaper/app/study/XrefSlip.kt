@@ -1,5 +1,7 @@
 package app.gumpaper.app.study
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.BlurMaskFilter
@@ -17,7 +19,9 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
+import app.gumpaper.core.xref.Verse
 import app.gumpaper.text.CrossReferences
+import app.gumpaper.text.layout.BibleBinding
 import kotlin.math.max
 import kotlin.math.min
 
@@ -49,7 +53,7 @@ class XrefSlip(
     var onGone: (() -> Unit)? = null
 
     private val d = resources.displayMetrics.density
-    private val dark = app.gumpaper.text.layout.BibleBinding.dark(paperArgb)
+    private val dark = BibleBinding.dark(paperArgb)
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = labelFace; textSize = 15.5f * d; color = inkArgb }
     private val previewPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = bodyFace; textSize = 14.5f * d; color = inkArgb; alpha = 0xC8 }
     private val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(bodyFace, Typeface.ITALIC); textSize = 13.5f * d; color = inkArgb; alpha = 0x90 }
@@ -66,7 +70,7 @@ class XrefSlip(
     private var title = ""
     private var note: String? = null
     private var refs: CrossReferences? = null
-    private var verse: app.gumpaper.core.xref.Verse? = null
+    private var verse: Verse? = null
     private var total = 0
     private var first = 0
     private var rows: List<CrossReferences.Row> = emptyList()
@@ -87,7 +91,7 @@ class XrefSlip(
     private val previews = HashMap<Int, StaticLayout>()
 
     /** Shows [verse]'s references from [refs] under [title], pointing at [anchor] (view pixels), tab at [x]. */
-    fun show(title: String, refs: CrossReferences?, verse: app.gumpaper.core.xref.Verse, anchor: RectF, x: Float, note: String?) {
+    fun show(title: String, refs: CrossReferences?, verse: Verse, anchor: RectF, x: Float, note: String?) {
         this.title = title; this.refs = refs; this.verse = verse; this.anchor = RectF(anchor); this.pointX = x; this.note = note
         total = refs?.count(verse) ?: 0
         first = 0
@@ -155,7 +159,7 @@ class XrefSlip(
             duration = if (out) 240L else 180L
             interpolator = DecelerateInterpolator(1.5f)
             addUpdateListener { progress = it.animatedValue as Float; invalidate() }
-            if (!out) addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { onGone?.invoke() } })
+            if (!out) addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(a: Animator) { onGone?.invoke() } })
             start()
         }
     }

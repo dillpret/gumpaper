@@ -1,6 +1,7 @@
 package app.gumpaper.app.pictures
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -23,7 +24,7 @@ class PlaceBar(context: Context, onPlace: () -> Unit, onCancel: () -> Unit) : Li
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         val pad = Ui.dp(context, 8f).toInt()
         setPadding(pad * 2, pad, pad, pad)
-        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 24f); setColor((Ui.palette.card and 0x00FFFFFF) or 0xF5000000.toInt()); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 24f); setColor((Ui.palette.card and 0x00FFFFFF) or 0xF5000000.toInt()); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = pad * 2 })
         addView(place, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = pad })
         addView(cross, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))

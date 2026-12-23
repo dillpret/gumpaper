@@ -5,6 +5,10 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.text.BiblePackage
+import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.FontRef
+import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.TextMeasurer
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -12,8 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class HeavyDatasetTest {
-    private object HalfEm : app.gumpaper.text.layout.TextMeasurer {
-        override fun advance(text: String, font: app.gumpaper.text.layout.FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
+    private object HalfEm : TextMeasurer {
+        override fun advance(text: String, font: FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
     }
 
     /** A small Bible: two books of 20 chapters of 25 verses each. */
@@ -34,7 +38,7 @@ class HeavyDatasetTest {
             val f = files()
             val source = BibleImport.import(s, BiblePackage.read { f[it]?.toByteArray() }, Id.new(), 1)
             val bag = BibleShelf.firstBag(s, Id::new, 1)
-            val bible = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(), HalfEm, 2, Id::new)
+            val bible = BibleShelf.bind(s, bag.id, source, BibleBinding(), HalfEm, 2, Id::new)
             return s to HeavyDataset.populate(s, bible, HeavyDataset.Spec(notes = 200, longNotes = 2, screenMm = 40.0), now = 1_000_000_000_000)
         }
         val (s, r) = build()
@@ -59,7 +63,7 @@ class HeavyDatasetTest {
         Schema.migrator.migrate(db) { error("fresh") }
         val s = Store(db)
         val bag = BibleShelf.firstBag(s, Id::new, 1)
-        val b = app.gumpaper.text.layout.NotebookBinding(paged = false, widthMm = null, heightMm = null)
+        val b = NotebookBinding(paged = false, widthMm = null, heightMm = null)
         val draft = NotebookShelf.newDraft(s, bag.id, b, 1, Id::new)
         val canvas = NotebookShelf.bind(s, draft.id, 2, Id::new)
         val n = HeavyDataset.populateCanvas(s, canvas, lengthMm = 1000.0)

@@ -1,11 +1,17 @@
 package app.gumpaper.app.notebook
 
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.ink.authoring.InProgressStrokesView
+import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.LetterPen
+import app.gumpaper.app.surface.Pen
 import app.gumpaper.app.surface.PenWriter
+import app.gumpaper.app.surface.TapePull
 import app.gumpaper.app.surface.WriteTarget
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -14,10 +20,12 @@ import app.gumpaper.core.ink.Placement2D
 import app.gumpaper.core.ink.Region
 import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
-import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.input.PalmRule
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
+import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.store.Document
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -36,7 +44,7 @@ class NotebookInput(
     workspace: Id,
 ) : View.OnTouchListener {
     var erasing = false
-    var pen: app.gumpaper.app.surface.Pen? = null
+    var pen: Pen? = null
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
     /** One finger has begun to pan the paper (CTRL-05). */
@@ -54,16 +62,16 @@ class NotebookInput(
 
     private val writer = PenWriter(ipv, doc, workspace) { view.style(it) }
     /** Laying tape while a roll is in hand. */
-    val tape = app.gumpaper.app.surface.TapePull(doc, workspace)
+    val tape = TapePull(doc, workspace)
     /** Beginning lettering while a style is in hand. */
-    val letters = app.gumpaper.app.surface.LetterPen()
+    val letters = LetterPen()
     /** A finger tapped with a lettering style in hand; true when typing began there. */
     var fingerLetters: ((Float, Float) -> Boolean)? = null
 
     // ---- Scripture clippings (WU-23) ----
 
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and margin. */
-    val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
+    val clipGestures = ClipGestures(view.clipHost)
     /** The pen lands, on an unfinished clipping (which takes no ink) or elsewhere (which finishes it first, CLIP-14, PASTE-03). */
     var onPenLands: ((onLoose: Boolean) -> Unit)? = null
     /** A finger tapped or held the page beside any unfinished clipping, whatever else the tap does. */
@@ -226,7 +234,7 @@ class NotebookInput(
         val m = view.screenToPage(i); val p = floatArrayOf(downX, downY); m.mapPoints(p)
         grabX = p[0] - h.xMm; grabY = p[1] - h.yMm
         holdW = h.widthMm; holdH = h.heightMm; holdSpan = 0f
-        view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         view.hold(h)
     }
 
@@ -267,7 +275,7 @@ class NotebookInput(
         return span / n
     }
 
-    private val slop get() = android.view.ViewConfiguration.get(view.context).scaledTouchSlop.toFloat()
+    private val slop get() = ViewConfiguration.get(view.context).scaledTouchSlop.toFloat()
 
     /** Page [index] of the view; strokes split onto the pages beside it where they cross the gap. */
     private inner class PageTarget(val index: Int) : WriteTarget() {
@@ -298,7 +306,7 @@ class NotebookInput(
         }
         override val paper get() = view.binding.let { b -> MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9) }
         override fun before() = materialize(surface)
-        override fun newMark(action: Id, pen: app.gumpaper.app.surface.Pen): Pair<Mark, List<Op>> = Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to materialize(surface)
+        override fun newMark(action: Id, pen: Pen): Pair<Mark, List<Op>> = Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to materialize(surface)
 
         /** Writing inside a heading belongs to it (NOTE-06, OBJECT-01); newest on top. */
         private fun headingLayers(i: Int, dy: Double): List<SurfaceStack.Layer> {
@@ -308,7 +316,7 @@ class NotebookInput(
             }
         }
 
-        override fun freshOn(portions: List<app.gumpaper.core.model.InkPortion>) = portions.map { p ->
+        override fun freshOn(portions: List<InkPortion>) = portions.map { p ->
             view.heading(p.surface)?.let { NotebookView.onPage(p, it) } ?: p
         }
         override fun edited() { onEdited?.invoke() }
@@ -320,7 +328,7 @@ class NotebookInput(
     private fun finger(e: MotionEvent): Boolean {
         val now = SystemClock.uptimeMillis()
         val action = e.actionMasked
-        if (action == MotionEvent.ACTION_DOWN && app.gumpaper.core.input.PalmRule.isPalm(now, lastStylusAt, penHovering && now - lastStylusAt < 3_000, contactMm(e))) { mode = Mode.IGNORE; return true }
+        if (action == MotionEvent.ACTION_DOWN && PalmRule.isPalm(now, lastStylusAt, penHovering && now - lastStylusAt < 3_000, contactMm(e))) { mode = Mode.IGNORE; return true }
         if (mode == Mode.IGNORE) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mode = Mode.NONE
             return true
@@ -359,7 +367,7 @@ class NotebookInput(
                 if (isStylus(e, e.actionIndex)) return true
                 tapMoved = true; cancelHold()
                 baseline(e, -1)
-                view.gestureLevel = app.gumpaper.core.tiles.TileGrid.levelFor(view.pxPerMm.toDouble())
+                view.gestureLevel = TileGrid.levelFor(view.pxPerMm.toDouble())
             }
             MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {
@@ -421,7 +429,7 @@ class NotebookInput(
         private val DEFAULT_SIZES = listOf(90.0 to 16.0, 70.0 to 12.0, 50.0 to 9.0)
         const val HOLD_MS = 500L
         /** After a hold, how far a finger may wander before it counts as a drag (shared with the page overview). */
-        const val HOLD_DRIFT_DP = app.gumpaper.app.notebook.PageOverview.HOLD_DRIFT_DP
+        const val HOLD_DRIFT_DP = PageOverview.HOLD_DRIFT_DP
         const val RIPPLE_DELAY_MS = 110L
         const val TAP_SLOP_DP = 10f
     }

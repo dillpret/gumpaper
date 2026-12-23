@@ -2,6 +2,7 @@ package app.gumpaper.app.bag
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.View.GONE
@@ -10,7 +11,10 @@ import android.view.View.VISIBLE
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import app.gumpaper.app.HelpDot
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
+import app.gumpaper.app.surface.BuildInTurn
 
 /** The rows of controls on a stationery bench (UX-14), shared by the pens' bench and the pads'. */
 class BenchRows(private val context: Context, private val controls: LinearLayout) {
@@ -18,15 +22,21 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
     var target: LinearLayout = controls
         private set
 
-    fun clear() { controls.removeAllViews(); target = controls }
+    private val inTurn = BuildInTurn(controls, atOnce = 2)
+    private var opened = false
 
-    /** Starts a named group: a paper card on the bench that the next rows go into (F9). */
-    fun group(name: String) {
+    /** Empties the bench for new controls. The first time they appear in turn, top first; a rebuild is all at once. */
+    fun clear() { if (opened) inTurn.restart(); opened = true; controls.removeAllViews(); target = controls }
+
+    /** A named group: a paper card on the bench that holds the [rows] added in it (F9). */
+    fun group(name: String, rows: () -> Unit) = inTurn.add { startGroup(name); rows() }
+
+    private fun startGroup(name: String) {
         val pad = Ui.dp(context, 14f).toInt()
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad * 3 / 4, pad, pad)
-            background = android.graphics.drawable.GradientDrawable().apply {
+            background = GradientDrawable().apply {
                 cornerRadius = Ui.dp(context, 16f); setColor(Ui.CARD); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line)
             }
             addView(TextView(context).apply {
@@ -39,7 +49,7 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
     }
 
     fun mark(v: View, on: Boolean) {
-        (v.background as? android.graphics.drawable.GradientDrawable)?.setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line)
+        (v.background as? GradientDrawable)?.setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line)
         v.isSelected = on
     }
 
@@ -47,22 +57,22 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
      * A row's heading: a small drawn icon and a short name (UX-13: the bench has room, and names
      * like "Strongest colour" aren't simple enough for an icon alone), with the value at the end.
      */
-    fun heading(icon: app.gumpaper.app.IconDrawable.Icon?, name: String, value: TextView? = null, help: String? = null) {
+    fun heading(icon: IconDrawable.Icon?, name: String, value: TextView? = null, help: String? = null) {
         val more = help?.let { TextView(context).apply { typeface = Ui.font(context); textSize = 13.5f; setTextColor(Ui.INK); alpha = 0.8f; text = it; visibility = GONE } }
         target.addView(LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(0, Ui.dp(context, 12f).toInt(), 0, Ui.dp(context, 4f).toInt())
         val s = Ui.dp(context, 20f).toInt()
-        if (icon != null) addView(View(context).apply { background = app.gumpaper.app.IconDrawable(icon, s, Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
+        if (icon != null) addView(View(context).apply { background = IconDrawable(icon, s, Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(s, s))
         addView(TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.85f; text = name },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (icon != null) leftMargin = Ui.dp(context, 8f).toInt() })
         if (value != null) addView(value, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        if (more != null) addView(app.gumpaper.app.HelpDot(context, name) { more.visibility = if (more.visibility == VISIBLE) GONE else VISIBLE }, LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), Ui.dp(context, 40f).toInt()))
+        if (more != null) addView(HelpDot(context, name) { more.visibility = if (more.visibility == VISIBLE) GONE else VISIBLE }, LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), Ui.dp(context, 40f).toInt()))
         })
         more?.let { target.addView(it) }
     }
 
-    fun slider(icon: app.gumpaper.app.IconDrawable.Icon?, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, help: String? = null, change: (Float, Boolean) -> Unit) {
+    fun slider(icon: IconDrawable.Icon?, name: String, lo: Float, hi: Float, value: Float, fmt: String, scale: Float = 1f, help: String? = null, change: (Float, Boolean) -> Unit) {
         // Only the number shows, beside the drawn heading.
         val label = TextView(context).apply { typeface = Ui.font(context); setTextColor(Ui.INK); textSize = 14f }
         fun v(p: Int) = lo + (hi - lo) * p / 1000f
@@ -111,7 +121,7 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
             }
             box.addView(SeekBar(context).apply {
                 contentDescription = n
-                background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, track).apply { cornerRadius = Ui.dp(context, 8f) }
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, track).apply { cornerRadius = Ui.dp(context, 8f) }
                 this.max = 1000; progress = (hsv[i] / max * 1000).toInt()
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) { hsv[i] = p / 1000f * max; paint(); preview(Color.HSVToColor(hsv)) } }
@@ -124,11 +134,11 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(sample, LinearLayout.LayoutParams(Ui.dp(context, 36f).toInt(), Ui.dp(context, 36f).toInt()))
             addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 8f).toInt(), 1))
-            addView((Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
+            addView((Ui.iconPill(context, IconDrawable.Icon.DONE, "Use this colour and keep it in the swatch box") {
                 keep(Color.HSVToColor(hsv))
             }).apply { elevation = 0f })
         })
-        target.addView((Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }).apply { elevation = 0f; textSize = 14f },
+        target.addView((Ui.iconTextPill(context, IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }).apply { elevation = 0f; textSize = 14f },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
         target.addView(box)
     }

@@ -2,17 +2,26 @@ package app.gumpaper.ink
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import androidx.ink.geometry.outlinesToPath
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import androidx.ink.strokes.Stroke
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.SeeThrough
 import app.gumpaper.core.model.ToolType
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
 
 /** Printed or painted content of a surface that is not ink: paper, ruling, scripture. */
 interface SurfaceArt {
@@ -54,7 +63,7 @@ class TileContent(
     val art: SurfaceArt?,
     val ink: List<Pair<InkPortion, BrushStyle>>,
     /** The surface's shape when it is not a plain rectangle: everything is clipped to it (ENG-15). */
-    val outline: app.gumpaper.core.model.Outline? = null,
+    val outline: Outline? = null,
     /**
      * Drawn whole on top of this content (its own paper, tints, print and ink): things lying on
      * the surface that cover what is under them, such as a notebook's heading areas.
@@ -88,7 +97,7 @@ class TileRenderer(
     private val edges = EdgeTexture()
     private val layer = Paint()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val matrix = android.graphics.Matrix()
+    private val matrix = Matrix()
 
     companion object {
         /** Below this density ink is drawn as polylines instead of Ink meshes. */
@@ -98,7 +107,7 @@ class TileRenderer(
         /** Largest ink picture drawn for a PDF page (an A4 page at 300 dpi is about 8.7 million). */
         const val MAX_PICTURE_PX = 24_000_000.0
         /** How far past a tile what is beneath a see-through piece is drawn: as far as full cloudiness reaches. */
-        const val ROUND_MM = app.gumpaper.core.model.SeeThrough.REACH_MM
+        const val ROUND_MM = SeeThrough.REACH_MM
         /** Largest picture kept whole while see-through pieces are drawn into it; a tile is far smaller. */
         const val MAX_WHOLE_PX = 3_000_000L
     }
@@ -128,8 +137,8 @@ class TileRenderer(
      */
     private fun drawThrough(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent): Boolean {
         // A whole number of pixels round it, so it goes back on the canvas pixel for pixel.
-        val round = kotlin.math.ceil(ROUND_MM * pxPerMm).toInt()
-        val w = kotlin.math.ceil(local.width * pxPerMm - 1e-3).toInt() + 2 * round; val h = kotlin.math.ceil(local.height * pxPerMm - 1e-3).toInt() + 2 * round
+        val round = ceil(ROUND_MM * pxPerMm).toInt()
+        val w = ceil(local.width * pxPerMm - 1e-3).toInt() + 2 * round; val h = ceil(local.height * pxPerMm - 1e-3).toInt() + 2 * round
         if (w.toLong() * h > MAX_WHOLE_PX) return false
         val r = MmRect(local.minX - round / pxPerMm, local.minY - round / pxPerMm, local.minX + (w - round) / pxPerMm, local.minY + (h - round) / pxPerMm)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -142,7 +151,7 @@ class TileRenderer(
         for (item in content.lying) if (item.area.intersects(r)) item.draw(c, r, pxPerMm, this, if (item.seeThrough) seen else null)
         canvas.save()
         canvas.clipRect(local.minX.toFloat(), local.minY.toFloat(), local.maxX.toFloat(), local.maxY.toFloat())
-        canvas.drawBitmap(bmp, null, android.graphics.RectF(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat()), picturePaint)
+        canvas.drawBitmap(bmp, null, RectF(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat()), picturePaint)
         canvas.restore()
         if (!canvas.isHardwareAccelerated) bmp.recycle()
         return true
@@ -155,10 +164,10 @@ class TileRenderer(
      */
     private fun beneath(item: LyingArt, index: Int, local: MmRect, pxPerMm: Double, content: TileContent): Beneath? {
         val r = MmRect(max(item.area.minX, local.minX) - ROUND_MM, max(item.area.minY, local.minY) - ROUND_MM,
-            kotlin.math.min(item.area.maxX, local.maxX) + ROUND_MM, kotlin.math.min(item.area.maxY, local.maxY) + ROUND_MM)
+            min(item.area.maxX, local.maxX) + ROUND_MM, min(item.area.maxY, local.maxY) + ROUND_MM)
         if (r.width <= 2 * ROUND_MM || r.height <= 2 * ROUND_MM) return null
-        val k = kotlin.math.min(pxPerMm, kotlin.math.sqrt(MAX_PICTURE_PX / 3 / (r.width * r.height)))
-        val bmp = Bitmap.createBitmap(kotlin.math.ceil(r.width * k).toInt().coerceAtLeast(1), kotlin.math.ceil(r.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val k = min(pxPerMm, sqrt(MAX_PICTURE_PX / 3 / (r.width * r.height)))
+        val bmp = Bitmap.createBitmap(ceil(r.width * k).toInt().coerceAtLeast(1), ceil(r.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale(k.toFloat(), k.toFloat()); c.translate(-r.minX.toFloat(), -r.minY.toFloat())
         val raster = if (vectorInk) plain else this
@@ -228,18 +237,18 @@ class TileRenderer(
     private fun rasterized(canvas: Canvas, local: MmRect, pxPerMm: Double, items: List<Pair<InkPortion, BrushStyle>>, draw: (Canvas) -> Unit) {
         var area = MmRect.EMPTY
         for ((p, s) in items) area = area.union(p.bounds.let { b -> val r = Brushes.reachMm(s) + 0.5; MmRect(b.minX - r, b.minY - r, b.maxX + r, b.maxY + r) })
-        val r = MmRect(max(area.minX, local.minX), max(area.minY, local.minY), kotlin.math.min(area.maxX, local.maxX), kotlin.math.min(area.maxY, local.maxY))
+        val r = MmRect(max(area.minX, local.minX), max(area.minY, local.minY), min(area.maxX, local.maxX), min(area.maxY, local.maxY))
         if (r.isEmpty || r.width <= 0.0 || r.height <= 0.0) return
         var k = pxPerMm
         val px = r.width * k * r.height * k
-        if (px > MAX_PICTURE_PX) k *= kotlin.math.sqrt(MAX_PICTURE_PX / px)
-        val w = kotlin.math.ceil(r.width * k).toInt().coerceAtLeast(1); val h = kotlin.math.ceil(r.height * k).toInt().coerceAtLeast(1)
-        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        if (px > MAX_PICTURE_PX) k *= sqrt(MAX_PICTURE_PX / px)
+        val w = ceil(r.width * k).toInt().coerceAtLeast(1); val h = ceil(r.height * k).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale((w / r.width).toFloat(), (h / r.height).toFloat())
         c.translate(-r.minX.toFloat(), -r.minY.toFloat())
         draw(c)
-        canvas.drawBitmap(bmp, null, android.graphics.RectF(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat()), picturePaint)
+        canvas.drawBitmap(bmp, null, RectF(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat()), picturePaint)
         // Not recycled: a PDF page may read its pixels until the page is finished (as ClipFade's picture).
     }
 
@@ -264,7 +273,7 @@ class TileRenderer(
             ToolType.WAX -> grain.drawWax(canvas, s, pts, ox, oy)
             else -> {
                 val stroke = meshes.get(p.id, Brushes.argb(s)) { Strokes.build(s, pts) }
-                val mesh = { st: androidx.ink.strokes.Stroke ->
+                val mesh = { st: Stroke ->
                     if (vector) drawOutlines(canvas, st, ox, oy, s)
                     else {
                         matrix.reset(); matrix.setTranslate(ox, oy)
@@ -281,7 +290,7 @@ class TileRenderer(
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
-    private fun drawOutlines(canvas: Canvas, stroke: androidx.ink.strokes.Stroke, ox: Float, oy: Float, s: BrushStyle) {
+    private fun drawOutlines(canvas: Canvas, stroke: Stroke, ox: Float, oy: Float, s: BrushStyle) {
         fill.color = Brushes.argb(s)
         canvas.save(); canvas.translate(ox, oy)
         for (g in 0 until stroke.shape.getRenderGroupCount()) canvas.drawPath(stroke.shape.outlinesToPath(g), fill)
@@ -297,7 +306,7 @@ class TileRenderer(
         var px = pts.xs[0]; var py = pts.ys[0]
         for (i in 1 until pts.size) {
             val x = pts.xs[i]; val y = pts.ys[i]
-            if (i < pts.size - 1 && kotlin.math.abs(x - px) + kotlin.math.abs(y - py) < minGap) continue
+            if (i < pts.size - 1 && abs(x - px) + abs(y - py) < minGap) continue
             canvas.drawLine(ox + px, oy + py, ox + x, oy + y, line)
             px = x; py = y
         }

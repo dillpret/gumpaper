@@ -2,6 +2,9 @@ package app.gumpaper.core.bag
 
 // Spec: TOOL-05, BAG-02
 
+import app.gumpaper.core.Id
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -21,7 +24,7 @@ class LabelInkTest {
     }
 
     @Test fun objectInkKeepsLookPressureAndTiming() {
-        val style = app.gumpaper.core.Id.new()
+        val style = Id.new()
         val s = LabelInk.Stroke(0xFF112233.toInt(), 0.5f, floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f), style, floatArrayOf(0.2f, 0.6f, 1f), intArrayOf(0, 8, 16))
         val back = LabelInk.decode(LabelInk.BLANK.plus(s).encode())
         assertEquals(LabelInk.Space.OBJECT, back.space)
@@ -33,8 +36,8 @@ class LabelInkTest {
     }
 
     @Test fun readsFormatOneLabels() {
-        val bytes = java.io.ByteArrayOutputStream().also { out ->
-            java.io.DataOutputStream(out).use { o -> o.writeByte(1); o.writeInt(1); o.writeInt(-1); o.writeFloat(0.6f); o.writeInt(2); for (v in listOf(100, 200, 300, 400)) o.writeShort(v) }
+        val bytes = ByteArrayOutputStream().also { out ->
+            DataOutputStream(out).use { o -> o.writeByte(1); o.writeInt(1); o.writeInt(-1); o.writeFloat(0.6f); o.writeInt(2); for (v in listOf(100, 200, 300, 400)) o.writeShort(v) }
         }.toByteArray()
         val l = LabelInk.decode(bytes)
         assertEquals(LabelInk.Space.STRIP, l.space)

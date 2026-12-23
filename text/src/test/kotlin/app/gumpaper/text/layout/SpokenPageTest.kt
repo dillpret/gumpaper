@@ -2,9 +2,9 @@ package app.gumpaper.text.layout
 
 // Spec: ACC-01
 
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class SpokenPageTest {
     private val binding = BibleBinding(columnWidthMm = 40.0)

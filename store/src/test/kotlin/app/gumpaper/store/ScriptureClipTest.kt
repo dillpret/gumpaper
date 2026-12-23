@@ -3,7 +3,10 @@ package app.gumpaper.store
 // Spec: XREF-05, CLIP-01, CLIP-04, CLIP-05, CLIP-08, CLIP-09, CLIP-10, CLIP-11, OBJECT-09, SAFE-09, SAFE-12, CLIP-14, PASTE-01, PASTE-02, PASTE-03, PASTE-05, ENG-16, OBJECT-17, OBJECT-18, OBJECT-19, OBJECT-20
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.StrokeCodec
+import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.History
@@ -11,14 +14,21 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.FrameStyle
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolType
+import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.BibleBindingJson
+import app.gumpaper.text.layout.NotebookBinding
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -162,8 +172,8 @@ class ScriptureClipTest {
         val bag = Bag(Id.new(), t).also(writer::insertBag)
         val source = Id.new()
         val bible = Book(Id.new(), bag.id, BookKind.BIBLE, source, t).also(writer::insertBook)
-        writer.putBinding(bible.id, app.gumpaper.text.layout.BibleBindingJson.encode(app.gumpaper.text.layout.BibleBinding()), t)
-        val draft = NotebookShelf.newDraft(writer, bag.id, app.gumpaper.text.layout.NotebookBinding(), t, Id::new)
+        writer.putBinding(bible.id, BibleBindingJson.encode(BibleBinding()), t)
+        val draft = NotebookShelf.newDraft(writer, bag.id, NotebookBinding(), t, Id::new)
         val p1 = NotebookShelf.bind(writer, draft.id, t, Id::new)
         val reader = Store(JdbcDb(path))
         val sched = Sched()
@@ -174,10 +184,10 @@ class ScriptureClipTest {
         )
         doc.perform(Edit(Id.new(), draft.id, listOf(Op.AddClipping(clip))))
         // Handwriting on the clipping.
-        val style = writer.internStyle(app.gumpaper.core.model.BrushStyle(app.gumpaper.core.model.ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
-        val pts = app.gumpaper.core.StrokePoints(floatArrayOf(0f, 3f), floatArrayOf(0f, 1f), null, null)
-        val mark = app.gumpaper.core.model.Mark(Id.new(), Id.new(), style)
-        doc.perform(Edit(mark.action, draft.id, listOf(Op.AddMark(mark, listOf(app.gumpaper.core.model.InkPortion(Id.new(), mark.id, clip.id, app.gumpaper.core.MmPoint(2.0, 2.0), pts.bounds().offset(2.0, 2.0).outset(0.5), app.gumpaper.core.StrokeCodec.encode(pts)))))))
+        val style = writer.internStyle(BrushStyle(ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
+        val pts = StrokePoints(floatArrayOf(0f, 3f), floatArrayOf(0f, 1f), null, null)
+        val mark = Mark(Id.new(), Id.new(), style)
+        doc.perform(Edit(mark.action, draft.id, listOf(Op.AddMark(mark, listOf(InkPortion(Id.new(), mark.id, clip.id, MmPoint(2.0, 2.0), pts.bounds().offset(2.0, 2.0).outset(0.5), StrokeCodec.encode(pts)))))))
         fun stored() = doc.surfaces(draft.id, SurfaceKind.PAGE)
         assertTrue(NotebookShelf.hasInk(doc, draft.id, p1.id), "a page with a clipping asks before deleting")
 
@@ -263,7 +273,7 @@ class ScriptureClipTest {
         Schema.migrator.migrate(wdb) { error("fresh") }
         val writer = Store(wdb)
         val bag = Bag(Id.new(), t).also(writer::insertBag)
-        val draft = NotebookShelf.newDraft(writer, bag.id, app.gumpaper.text.layout.NotebookBinding(), t, Id::new)
+        val draft = NotebookShelf.newDraft(writer, bag.id, NotebookBinding(), t, Id::new)
         val p1 = NotebookShelf.bind(writer, draft.id, t, Id::new)
         val reader = Store(JdbcDb(path))
         val sched = Sched()
@@ -308,7 +318,7 @@ class ScriptureClipTest {
         Schema.migrator.migrate(wdb) { error("fresh") }
         val writer = Store(wdb)
         val bag = Bag(Id.new(), t).also(writer::insertBag)
-        val draft = NotebookShelf.newDraft(writer, bag.id, app.gumpaper.text.layout.NotebookBinding(), t, Id::new)
+        val draft = NotebookShelf.newDraft(writer, bag.id, NotebookBinding(), t, Id::new)
         val p1 = NotebookShelf.bind(writer, draft.id, t, Id::new)
         val reader = Store(JdbcDb(path))
         val sched = Sched()

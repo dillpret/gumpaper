@@ -2,7 +2,6 @@ package app.gumpaper.app.bag
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -27,6 +26,7 @@ import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
 import app.gumpaper.store.Workshop
+import kotlin.math.abs
 
 /**
  * The bench for a sticky pad, a paper pad or a sticker (TOOL-02, Section 9.2). A piece of it lies
@@ -108,10 +108,11 @@ class PadBench(
     }
 
     private fun colour(name: String, now: () -> Int, set: (Int, Boolean) -> Unit) {
-        rows.group(name)
-        val grid = SwatchGrid(context, { workshop.contents.swatches }, now) { c -> set(c or OPAQUE, true); touch() }
-        rows.target.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        rows.mixer(now, { c -> set(c, false) }) { c -> workshop.addSwatch(c); set(c, true); grid.requestLayout(); grid.invalidate(); touch() }
+        rows.group(name) {
+            val grid = SwatchGrid(context, { workshop.contents.swatches }, now) { c -> set(c or OPAQUE, true); touch() }
+            rows.target.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            rows.mixer(now, { c -> set(c, false) }) { c -> workshop.addSwatch(c); set(c, true); grid.requestLayout(); grid.invalidate(); touch() }
+        }
     }
 
     private fun touch() = samples.forEach { it.invalidate() }
@@ -134,27 +135,28 @@ class PadBench(
     private val sample get() = if (tool == ToolType.TAPE) TAPE_SAMPLE else SAMPLE
 
     private fun size(s: Sheet) {
-        rows.group("Size")
-        if (tool == ToolType.STICKER) {
-            // A sticker keeps its proportions.
-            val long = maxOf(s.size.width, s.size.height)
-            rows.slider(I.SIZE, "Longest side", 10f, 150f, long.toFloat(), "%.0f mm") { v, done -> slide(done, sized(s, v / long)) }
-            return
+        rows.group("Size") {
+            if (tool == ToolType.STICKER) {
+                // A sticker keeps its proportions.
+                val long = maxOf(s.size.width, s.size.height)
+                rows.slider(I.SIZE, "Longest side", 10f, 150f, long.toFloat(), "%.0f mm") { v, done -> slide(done, sized(s, v / long)) }
+                return@group
+            }
+            if (tool == ToolType.TAPE) {
+                rows.slider(I.SIZE, "Tape width", 5f, 50f, s.size.height.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(size = MmSize(draft.size.width, v.toDouble()))) }
+                return@group
+            }
+            val presets = (if (tool == ToolType.STICKY_NOTE) NOTES else PAPERS)
+            val now = { presets.firstOrNull { near(it.first, draft.size) }?.first }
+            rows.cells(presets.map { (z, name) ->
+                val big = MmSize(presets.maxOf { it.first.width }, presets.maxOf { it.first.height }); val k = 24.0 / maxOf(big.width, big.height)
+                z to SheetCell(context, name, pictures.art, pictures.bag, kind, {
+                    Sheet(solid(draft.look).let { it.copy(patternMm = it.patternMm * 0.5) }, MmSize(maxOf(5.0, z.width * k), maxOf(5.0, z.height * k)))
+                }, MmSize(big.width * k, big.height * k)) { commit(draft.copy(size = z)); build() }.also { samples += it }
+            }, presets.size, now) { c, on -> (c as SheetCell).on(on) }
+            rows.slider(null, "Width", 20f, 210f, s.size.width.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(size = MmSize(v.toDouble(), draft.size.height))) }
+            rows.slider(null, "Height", 20f, 300f, s.size.height.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(size = MmSize(draft.size.width, v.toDouble()))) }
         }
-        if (tool == ToolType.TAPE) {
-            rows.slider(I.SIZE, "Tape width", 5f, 50f, s.size.height.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(size = MmSize(draft.size.width, v.toDouble()))) }
-            return
-        }
-        val presets = (if (tool == ToolType.STICKY_NOTE) NOTES else PAPERS)
-        val now = { presets.firstOrNull { near(it.first, draft.size) }?.first }
-        rows.cells(presets.map { (z, name) ->
-            val big = MmSize(presets.maxOf { it.first.width }, presets.maxOf { it.first.height }); val k = 24.0 / maxOf(big.width, big.height)
-            z to SheetCell(context, name, pictures.art, pictures.bag, kind, {
-                Sheet(solid(draft.look).let { it.copy(patternMm = it.patternMm * 0.5) }, MmSize(maxOf(5.0, z.width * k), maxOf(5.0, z.height * k)))
-            }, MmSize(big.width * k, big.height * k)) { commit(draft.copy(size = z)); build() }.also { samples += it }
-        }, presets.size, now) { c, on -> (c as SheetCell).on(on) }
-        rows.slider(null, "Width", 20f, 210f, s.size.width.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(size = MmSize(v.toDouble(), draft.size.height))) }
-        rows.slider(null, "Height", 20f, 300f, s.size.height.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(size = MmSize(draft.size.width, v.toDouble()))) }
     }
 
     /** [s] made [k] times as large, never past what a sheet may be. */
@@ -165,59 +167,66 @@ class PadBench(
     private fun sized(s: Sheet, k: Float) = sized(s, k.toDouble())
 
     private fun ruling() {
-        rows.group("Ruling")
-        choices(RULINGS, 4, { draft.look.ruling }, { l, r -> l.copy(pattern = SheetPattern.PLAIN, picture = null, ruling = r, rulingMm = if (r == SheetRuling.LINES) 5.0 else 4.0) }) { r -> look { it.copy(ruling = r) }; build() }
-        if (draft.look.ruling != SheetRuling.BLANK) rows.slider(null, "Spacing", 3f, 12f, draft.look.rulingMm.toFloat(), "%.1f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(rulingMm = v.toDouble()))) }
+        rows.group("Ruling") {
+            choices(RULINGS, 4, { draft.look.ruling }, { l, r -> l.copy(pattern = SheetPattern.PLAIN, picture = null, ruling = r, rulingMm = if (r == SheetRuling.LINES) 5.0 else 4.0) }) { r -> look { it.copy(ruling = r) }; build() }
+            if (draft.look.ruling != SheetRuling.BLANK) rows.slider(null, "Spacing", 3f, 12f, draft.look.rulingMm.toFloat(), "%.1f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(rulingMm = v.toDouble()))) }
+        }
     }
 
     /** How the roll cuts both ends of a strip (Section 9.2). */
     private fun ends() {
-        rows.group("Ends")
-        choices(ENDS, 4, { draft.look.tapeEnd }, { l, e -> l.copy(tapeEnd = e) }) { e -> look { it.copy(tapeEnd = e) } }
+        rows.group("Ends") {
+            choices(ENDS, 4, { draft.look.tapeEnd }, { l, e -> l.copy(tapeEnd = e) }) { e -> look { it.copy(tapeEnd = e) } }
+        }
     }
 
     private fun finish() {
-        rows.group("Finish")
-        choices(listOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy"), 4, { draft.look.finish }, { l, f -> l.copy(finish = f) }) { f -> look { it.copy(finish = f) } }
+        rows.group("Finish") {
+            choices(listOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy"), 4, { draft.look.finish }, { l, f -> l.copy(finish = f) }) { f -> look { it.copy(finish = f) } }
+        }
     }
 
     private fun material(options: List<Pair<Material, String>>) {
-        rows.group("Material")
-        choices(options, if (options.size > 4) 3 else 4, { draft.look.material }, { l, m -> l.madeOf(m) }, ::plain) { m -> look { it.madeOf(m) }; build() }
-        val l = draft.look
-        // OBJECT-24: a material sets these three, and each can be changed after.
-        fun set(done: Boolean, f: (ObjectLook) -> ObjectLook) { slide(done, draft.copy(look = f(draft.look))); if (done) touch() }
-        rows.slider(I.OPACITY, "See-through", 0f, 1f, l.seeThrough, "%.0f%%", 100f, help = "How much of what is underneath shows. At 0% it is solid.") { v, done -> set(done) { it.copy(seeThrough = v) } }
-        rows.slider(null, "Cloudiness", 0f, 1f, l.cloud, "%.0f%%", 100f, help = "How soft and blurred things underneath look. Your writing on top always stays sharp.") { v, done -> set(done) { it.copy(cloud = v) } }
-        rows.slider(null, "Only strong marks", 0f, 1f, l.cutOff, "%.0f%%", 100f, help = "How dark something underneath must be before it shows, like thin paper laid over print.") { v, done -> set(done) { it.copy(cutOff = v) } }
+        rows.group("Material") {
+            choices(options, if (options.size > 4) 3 else 4, { draft.look.material }, { l, m -> l.madeOf(m) }, ::plain) { m -> look { it.madeOf(m) }; build() }
+            val l = draft.look
+            // OBJECT-24: a material sets these three, and each can be changed after.
+            fun set(done: Boolean, f: (ObjectLook) -> ObjectLook) { slide(done, draft.copy(look = f(draft.look))); if (done) touch() }
+            rows.slider(I.OPACITY, "See-through", 0f, 1f, l.seeThrough, "%.0f%%", 100f, help = "How much of what is underneath shows. At 0% it is solid.") { v, done -> set(done) { it.copy(seeThrough = v) } }
+            rows.slider(null, "Cloudiness", 0f, 1f, l.cloud, "%.0f%%", 100f, help = "How soft and blurred things underneath look. Your writing on top always stays sharp.") { v, done -> set(done) { it.copy(cloud = v) } }
+            rows.slider(null, "Only strong marks", 0f, 1f, l.cutOff, "%.0f%%", 100f, help = "How dark something underneath must be before it shows, like thin paper laid over print.") { v, done -> set(done) { it.copy(cutOff = v) } }
+        }
     }
 
     private fun pattern() {
-        rows.group("Pattern")
-        choices(PATTERNS, 4, { draft.look.pattern }, { l, p -> l.copy(pattern = p, picture = l.picture.takeIf { p == SheetPattern.PICTURE }, patternMm = 6.0) }) { p ->
-            if (p != SheetPattern.PICTURE) { look { it.copy(pattern = p, picture = null) }; build() }
-            else pictures.pick { got -> look { it.copy(pattern = SheetPattern.PICTURE, picture = got.hash, patternMm = 20.0) }; build() }
+        rows.group("Pattern") {
+            choices(PATTERNS, 4, { draft.look.pattern }, { l, p -> l.copy(pattern = p, picture = l.picture.takeIf { p == SheetPattern.PICTURE }, patternMm = 6.0) }) { p ->
+                if (p != SheetPattern.PICTURE) { look { it.copy(pattern = p, picture = null) }; build() }
+                else pictures.pick { got -> look { it.copy(pattern = SheetPattern.PICTURE, picture = got.hash, patternMm = 20.0) }; build() }
+            }
+            val l = draft.look
+            if (l.pattern == SheetPattern.PLAIN) return@group
+            rows.slider(null, "Pattern size", 2f, 60f, l.patternMm.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(patternMm = v.toDouble()))) }
         }
-        val l = draft.look
-        if (l.pattern == SheetPattern.PLAIN) return
-        rows.slider(null, "Pattern size", 2f, 60f, l.patternMm.toFloat(), "%.0f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(patternMm = v.toDouble()))) }
-        if (l.pattern != SheetPattern.PICTURE) colour("Pattern colour", { draft.look.patternArgb }) { c, done -> slide(done, draft.copy(look = draft.look.copy(patternArgb = c))) }
+        if (draft.look.pattern != SheetPattern.PLAIN && draft.look.pattern != SheetPattern.PICTURE) colour("Pattern colour", { draft.look.patternArgb }) { c, done -> slide(done, draft.copy(look = draft.look.copy(patternArgb = c))) }
     }
 
     private fun paper() {
-        rows.group(if (tool == ToolType.TAPE) "Surface" else "Paper")
-        rows.slider(I.GRAIN, "Texture", 0f, 1f, draft.look.texture, "%.0f%%", 100f) { v, done -> slide(done, draft.copy(look = draft.look.copy(texture = v))); if (done) touch() }
+        rows.group(if (tool == ToolType.TAPE) "Surface" else "Paper") {
+            rows.slider(I.GRAIN, "Texture", 0f, 1f, draft.look.texture, "%.0f%%", 100f) { v, done -> slide(done, draft.copy(look = draft.look.copy(texture = v))); if (done) touch() }
+        }
     }
 
     /** The shape, edge and frame a new piece starts with; each piece can change its own after (OBJECT-17). */
     private fun cut() {
-        rows.group("Shape, edge and frame")
-        rows.heading(null, "Shape")
-        choices(SHAPES, 3, { draft.look.shape }, { l, v -> l.copy(shape = v, cornerMm = 5.0) }) { v -> look { it.copy(shape = v) } }
-        rows.heading(null, "Edge")
-        choices(EDGES, 3, { draft.look.edge }, { l, v -> l.copy(edge = v) }) { v -> look { it.copy(edge = v) } }
-        rows.heading(null, "Frame")
-        choices(FRAMES, 4, { draft.look.frame }, { l, v -> framed(l, v, 0.36) }) { v -> look { framed(it, v, 1.0) } }
+        rows.group("Shape, edge and frame") {
+            rows.heading(null, "Shape")
+            choices(SHAPES, 3, { draft.look.shape }, { l, v -> l.copy(shape = v, cornerMm = 5.0) }) { v -> look { it.copy(shape = v) } }
+            rows.heading(null, "Edge")
+            choices(EDGES, 3, { draft.look.edge }, { l, v -> l.copy(edge = v) }) { v -> look { it.copy(edge = v) } }
+            rows.heading(null, "Frame")
+            choices(FRAMES, 4, { draft.look.frame }, { l, v -> framed(l, v, 0.36) }) { v -> look { framed(it, v, 1.0) } }
+        }
     }
 
     private fun framed(l: ObjectLook, f: FrameStyle, k: Double) = l.copy(
@@ -225,8 +234,9 @@ class PadBench(
         frameMm = when (f) { FrameStyle.NONE -> 0.0; FrameStyle.PRINT -> ObjectLook.PRINT_MM * k; FrameStyle.POLAROID -> ObjectLook.POLAROID_MM * k; FrameStyle.MAT -> ObjectLook.MAT_MM * k })
 
     private fun border() {
-        rows.group("White border")
-        rows.slider(null, "Width", 0f, 5f, draft.look.borderMm.toFloat(), "%.1f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(borderMm = if (v < 0.1f) 0.0 else v.toDouble()))) }
+        rows.group("White border") {
+            rows.slider(null, "Width", 0f, 5f, draft.look.borderMm.toFloat(), "%.1f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(borderMm = if (v < 0.1f) 0.0 else v.toDouble()))) }
+        }
     }
 
     private companion object {
@@ -235,7 +245,7 @@ class PadBench(
         val TAPE_SAMPLE = MmSize(34.0, 15.0)
         val TAPES = listOf(Material.WASHI to "Washi", Material.MASKING to "Masking", Material.CLEAR to "Clear", Material.FROSTED to "Frosted", Material.FABRIC to "Cloth", Material.VINYL to "Vinyl")
         val ENDS = listOf(TapeEnd.JAGGED to "Jagged", TapeEnd.SQUARE to "Straight", TapeEnd.SKEW to "Slanted", TapeEnd.ROUND to "Round")
-        fun near(a: MmSize, b: MmSize) = kotlin.math.abs(a.width - b.width) < 0.5 && kotlin.math.abs(a.height - b.height) < 0.5
+        fun near(a: MmSize, b: MmSize) = abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
         val NOTES = listOf(MmSize(76.0, 76.0) to "76 \u00D7 76", MmSize(76.0, 127.0) to "76 \u00D7 127", MmSize(38.0, 51.0) to "38 \u00D7 51")
         val PAPERS = listOf(MmSize(50.0, 50.0) to "Small", MmSize(70.0, 95.0) to "Card", MmSize(105.0, 148.0) to "Postcard", MmSize(148.0, 210.0) to "Half page")
         val RULINGS = listOf(SheetRuling.BLANK to "Blank", SheetRuling.LINES to "Lines", SheetRuling.GRID to "Grid", SheetRuling.DOTS to "Dots")

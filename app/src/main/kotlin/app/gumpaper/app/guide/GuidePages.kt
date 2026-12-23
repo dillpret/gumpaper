@@ -2,8 +2,8 @@ package app.gumpaper.app.guide
 
 import app.gumpaper.app.IconDrawable.Icon
 import app.gumpaper.app.bag.MakeIcon
-import app.gumpaper.store.StarterBag
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.store.StarterBag
 
 /**
  * What the help guide says (SCOPE-12, WU-34). Every picture is a real screen, taken by

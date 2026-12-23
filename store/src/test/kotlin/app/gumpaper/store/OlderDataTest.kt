@@ -7,13 +7,16 @@ import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.decor.Decor
+import app.gumpaper.text.decor.DecorBin
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.letter.LetterSetting
 import app.gumpaper.text.paste.PasteStyle
 import app.gumpaper.text.paste.TypedText
-import org.junit.Ignore
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.GZIPInputStream
@@ -22,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.junit.Ignore
 
 /**
  * Opens data saved by earlier builds with this one (ADR 0009). `src/test/resources/older` holds one
@@ -122,7 +126,7 @@ class OlderDataTest {
                 StarterBag.seedIfEmpty(store, bag.id, Id::new, 1)
                 val now = Workshop.load(store, bag.id, SaveQueue(store, { _, _ -> }), { store.internStyle(it, Id.new()) }).contents
                 assertTrue(now.items.map { it.stationery.id }.containsAll(had))
-                assertNotNull(now.items.firstOrNull { it.stationery.tool == app.gumpaper.core.model.ToolType.LETTERING })
+                assertNotNull(now.items.firstOrNull { it.stationery.tool == ToolType.LETTERING })
             }
             readAll(store)
         }
@@ -164,7 +168,7 @@ class OlderDataTest {
             for (w in wearers) {
                 LabelInk.decode(labels[w])
                 Decor.decode(labels[BagInk.decorOf(w)], w)
-                app.gumpaper.text.decor.DecorBin.decode(labels[BagInk.binOf(w)], w)
+                DecorBin.decode(labels[BagInk.binOf(w)], w)
             }
             for (k in s.stationery(bag.id).mapNotNull { it.keepsake }) appendLine("keepsake $k ${KeepsakeUses.results(s, bag.id, k).size}")
             appendLine("bin ${s.trashedThings(bag.id)} ${s.trashedPages(bag.id)} ${BibleShelf.trashedNotes(s, bag.id).map { it.id }} ${NotebookShelf.binnedPages(s, bag.id).size} ${s.wastebasketBytes(bag.id) >= 0}")
@@ -189,7 +193,7 @@ class OlderDataTest {
                 val things = s.clipsInBook(book.id) + s.objectsInBook(book.id)
                 appendLine("things ${things.sortedBy { it.id }}")
                 things.forEach { t ->
-                    val words = when (t) { is app.gumpaper.core.model.ScriptureClip -> t.pasted; is app.gumpaper.core.model.PlacedObject -> t.letters; else -> null } ?: return@forEach
+                    val words = when (t) { is ScriptureClip -> t.pasted; is PlacedObject -> t.letters; else -> null } ?: return@forEach
                     val row = assertNotNull(s.pastedText(words))
                     TypedText.decode(row.content); assertTrue(FrozenLayout.decode(row.layout).runs.isNotEmpty())
                     if (t.surface.kind == SurfaceKind.LETTERING) LetterSetting.decode(row.look) else PasteStyle.decode(row.look)

@@ -2,16 +2,20 @@ package app.gumpaper.app.bag
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.bag.LabelInk
+import kotlin.math.hypot
 
 /**
  * Writing a label by hand (TOOL-05, BAG-02, BAG-17): the label strip held up large over the
@@ -53,11 +57,11 @@ class LabelPad(
         for (c in (listOf(0xFFF6EEDC.toInt(), 0xFF1F2A44.toInt()) + inks).distinct().take(9)) {
             row.addView(View(context).apply {
                 contentDescription = "Label ink colour"
-                background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c); setStroke(Ui.dp(context, 1.5f).toInt(), 0x55000000) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c); setStroke(Ui.dp(context, 1.5f).toInt(), 0x55000000) }
                 setOnClickListener { inkArgb = c; setRubbing(false) }
             }, LinearLayout.LayoutParams(Ui.dp(context, 40f).toInt(), Ui.dp(context, 40f).toInt()).apply { rightMargin = gap / 2 })
         }
-        val scroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         addView(scroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 3 })
         addView(Ui.donePill(context) { onDone(label) },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
@@ -84,7 +88,7 @@ class LabelPad(
     private inner class Strip : View(context) {
         private val paper = Paint(Paint.ANTI_ALIAS_FLAG)
         private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 }
-        private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.25f; pathEffect = android.graphics.DashPathEffect(floatArrayOf(1.2f, 0.9f), 0f) }
+        private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.25f; pathEffect = DashPathEffect(floatArrayOf(1.2f, 0.9f), 0f) }
         private val r = RectF()
         private var k = 1f; private var ox = 0f; private var oy = 0f
         private var xs = FloatArray(64); private var n = 0
@@ -125,7 +129,7 @@ class LabelPad(
         }
 
         private fun add(x: Float, y: Float) {
-            if (n >= 2 && kotlin.math.hypot(xs[n - 2] - x, xs[n - 1] - y) < 0.15f) return
+            if (n >= 2 && hypot(xs[n - 2] - x, xs[n - 1] - y) < 0.15f) return
             if (n + 2 > xs.size) xs = xs.copyOf(xs.size * 2)
             xs[n++] = x; xs[n++] = y
         }

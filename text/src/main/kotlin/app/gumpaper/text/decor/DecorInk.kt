@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.BagInkPortions
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.ink.Placement2D
 import app.gumpaper.core.ink.PortionSource
 import app.gumpaper.core.ink.Region
 import app.gumpaper.core.ink.StrokeInput
@@ -35,7 +36,7 @@ class DecorInk(val wearer: Id, val base: LabelInk, val decor: Decor, private val
             val o = p.item
             if (p.lettering != null) return@mapNotNull if (erasing) SurfaceStack.Layer(SurfacePlacement(p.id, o.placement, NOWHERE), covers = lettersOf(p)) else null
             SurfaceStack.Layer(SurfacePlacement(p.id, o.placement, o.surface.outline?.let(Region::outline) ?: Region.rect(MmRect(0.0, 0.0, o.widthMm, o.heightMm))))
-        } + SurfaceStack.Layer(SurfacePlacement(wearer, app.gumpaper.core.ink.Placement2D.at(0.0, 0.0), Region.EVERYWHERE)))
+        } + SurfaceStack.Layer(SurfacePlacement(wearer, Placement2D.at(0.0, 0.0), Region.EVERYWHERE)))
 
     /** A finished stroke, in the wearer's millimetres and drawn like [like], on what it crossed. */
     fun written(input: StrokeInput, like: LabelInk.Stroke): Written {

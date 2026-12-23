@@ -3,9 +3,9 @@ package app.gumpaper.text.layout
 // Spec: CLIP-03, CLIP-06, CLIP-13, XREF-06
 
 import app.gumpaper.text.ScriptureItem
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class ClipTextTest {
     private val ps23 = ScriptureItem.parseChapter(Samples.psalm23)

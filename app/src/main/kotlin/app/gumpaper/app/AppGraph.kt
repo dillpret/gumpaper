@@ -1,30 +1,33 @@
 package app.gumpaper.app
 
-import app.gumpaper.app.bag.DecorArt
-import app.gumpaper.app.bag.ToolArt
-import app.gumpaper.app.pictures.LetterArt
-import app.gumpaper.app.pictures.ObjectArt
-import app.gumpaper.core.input.StylusHint
-import app.gumpaper.core.nav.NavHistory
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
+import app.gumpaper.app.bag.DecorArt
+import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.data.AndroidDb
+import app.gumpaper.app.pictures.LetterArt
+import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.PictureStore
+import app.gumpaper.core.Id
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.input.StylusHint
+import app.gumpaper.core.nav.NavHistory
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.text.AndroidFonts
-import app.gumpaper.core.Id
 import app.gumpaper.store.SaveQueue
-import app.gumpaper.store.StarterBag
-import app.gumpaper.store.Workshop
+import app.gumpaper.store.SaveStatus
 import app.gumpaper.store.Schema
+import app.gumpaper.store.StarterBag
 import app.gumpaper.store.Store
+import app.gumpaper.store.Workshop
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 
 /**
@@ -47,12 +50,12 @@ class AppGraph(context: Context) {
 
     private val saveThread = HandlerThread("gumpaper-save").apply { start() }
     val saveHandler = Handler(saveThread.looper)
-    private val main = Handler(android.os.Looper.getMainLooper())
-    private val saveListeners = java.util.concurrent.CopyOnWriteArrayList<(app.gumpaper.store.SaveStatus) -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+    private val saveListeners = CopyOnWriteArrayList<(SaveStatus) -> Unit>()
 
     /** SAVE-06: told on the UI thread whenever the save status changes (only failures are shown). */
-    fun addSaveListener(l: (app.gumpaper.store.SaveStatus) -> Unit) { saveListeners += l }
-    fun removeSaveListener(l: (app.gumpaper.store.SaveStatus) -> Unit) { saveListeners -= l }
+    fun addSaveListener(l: (SaveStatus) -> Unit) { saveListeners += l }
+    fun removeSaveListener(l: (SaveStatus) -> Unit) { saveListeners -= l }
 
     val saves = SaveQueue(writer, { delayMs, task -> saveHandler.postDelayed(task, delayMs) },
         onStatus = { s -> main.post { saveListeners.forEach { it(s) } } })

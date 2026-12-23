@@ -1,5 +1,7 @@
 package app.gumpaper.app
 
+import kotlin.math.sin
+
 /** Plain joined-looking handwriting as pen paths, so pictures show words rather than scribbles. */
 object Handwriting {
     // Each letter's strokes on a grid where 0 is the line written on, 4 the top of a small letter
@@ -39,7 +41,7 @@ object Handwriting {
         text.forEachIndexed { n, ch ->
             if (ch == ' ') { at += 2.6f * u; return@forEachIndexed }
             val (w, strokes) = letters[ch] ?: error("no letter '$ch'")
-            val drop = kotlin.math.sin(n * 1.7f) * 0.18f * u // a hand never keeps quite to the line
+            val drop = sin(n * 1.7f) * 0.18f * u // a hand never keeps quite to the line
             for (s in strokes) {
                 val p = s.trim().split(' ').map { it.toFloat() }.chunked(2).map { (a, b) -> floatArrayOf(at + (a + b * 0.12f) * u, y - b * u + drop) }
                 out += smooth(p)

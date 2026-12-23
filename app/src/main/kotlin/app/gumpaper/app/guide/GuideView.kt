@@ -4,16 +4,21 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -91,8 +96,8 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         background = GradientDrawable().apply { val r = Ui.dp(context, 14f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setColor(argb) }
         setOnClickListener { show(p.key) }
         accessibilityDelegate = object : AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info); info.className = android.widget.Button::class.java.name
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info); info.className = Button::class.java.name
             }
         }
     }
@@ -227,8 +232,8 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
             is GuidePages.Drawn -> IconDrawable(s.icon, dp(30f))
             is GuidePages.Thing -> MakeIcon(s.what, iw - dp(8f), ih - dp(8f), badge = false)
         }
-        addView(android.widget.ImageView(context).apply {
-            scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(sign)
+        addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER; setImageDrawable(sign)
             background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.cell) }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(iw, dp(48f)).apply { rightMargin = dp(12f) })
@@ -247,7 +252,7 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
     private class Fold(private val across: Boolean = false) : Drawable() {
         private val p = Paint()
         private var strip: Bitmap? = null
-        override fun onBoundsChange(b: android.graphics.Rect) {
+        override fun onBoundsChange(b: Rect) {
             val n = if (across) b.height() else b.width()
             if (n <= 0) { strip = null; return }
             val dark = if (Ui.palette.dark) 0x50000000 else 0x226B4A2A
@@ -259,8 +264,8 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         }
         override fun draw(canvas: Canvas) { strip?.let { canvas.drawBitmap(it, null, bounds, p) } }
         override fun setAlpha(alpha: Int) = Unit
-        override fun setColorFilter(cf: android.graphics.ColorFilter?) = Unit
-        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        override fun setColorFilter(cf: ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
     /** A picture printed on the leaflet, with its numbers, or a ring where to touch. */

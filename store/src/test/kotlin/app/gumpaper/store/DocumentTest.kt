@@ -9,8 +9,10 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
@@ -141,11 +143,11 @@ class DocumentTest {
         val s = setup()
         val book = s.reader.surfaces(s.reader.books(s.reader.bags().first().id).first().id).first().book
         val section = Surface(Id.new(), book, SurfaceKind.MARGIN_SECTION, parent = s.surface, orderKey = "", size = null, createdAt = t, modifiedAt = t)
-        val note = app.gumpaper.core.model.Annotation(Id.new(), book, s.surface, section.id, null, 0xFFFFD000.toInt(), t)
+        val note = Annotation(Id.new(), book, s.surface, section.id, null, 0xFFFFD000.toInt(), t)
         val action = Id.new()
         val mark = Mark(Id.new(), action, s.style, annotation = note.id)
         val edit = Edit(action, book, listOf(Op.AddAnnotation(note, section), Op.AddMark(mark, listOf(portion(mark.id, s.surface, 10.0, 10.0)))))
-        val decoded = app.gumpaper.core.edit.EditCodec.decode(app.gumpaper.core.edit.EditCodec.encode(edit))
+        val decoded = EditCodec.decode(EditCodec.encode(edit))
         assertEquals(note, (decoded.ops[0] as Op.AddAnnotation).note)
         assertEquals(section, (decoded.ops[0] as Op.AddAnnotation).section)
 

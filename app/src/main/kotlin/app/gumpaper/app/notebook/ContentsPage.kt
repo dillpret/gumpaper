@@ -1,16 +1,21 @@
 package app.gumpaper.app.notebook
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -18,6 +23,7 @@ import app.gumpaper.core.model.Heading
 import app.gumpaper.core.notes.Contents
 import app.gumpaper.ink.PageDrawing
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.store.Document
 import java.util.concurrent.Executors
 
 /**
@@ -47,7 +53,7 @@ class ContentsPage(
     private val minis = HashMap<Id, Pair<Heading, Bitmap>>()
     private val ink = mode.binding.night.let { if (it) 0xFFE8E4DA.toInt() else 0xFF2A2A2E.toInt() }
     private val headingsChanged: () -> Unit = { post { rebuild() } }
-    private val inkChanged = app.gumpaper.store.Document.Listener { s, _ -> post { if (minis.remove(s) != null) rebuild() } }
+    private val inkChanged = Document.Listener { s, _ -> post { if (minis.remove(s) != null) rebuild() } }
     private val actualPxPerMm = resources.displayMetrics.xdpi / 25.4f
 
     init {
@@ -64,7 +70,7 @@ class ContentsPage(
         head.addView(TextView(context).apply {
             typeface = Ui.font(context); textSize = 22f; setTextColor(ink); text = "Contents"
         }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        if (onShare != null) head.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { onShare.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+        if (onShare != null) head.addView(Ui.iconTextPill(context, IconDrawable.Icon.SHARE, "Share") { onShare.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         if (onPages != null) head.addView(Ui.pill(context, "All pages") { onPages.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         head.addView(Ui.closePill(context) { onClose() })
         sheet.addView(head)
@@ -114,7 +120,7 @@ class ContentsPage(
             minWidth = Ui.dp(context, 32f).toInt()
         })
         isClickable = true
-        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22000000), null, android.graphics.drawable.ColorDrawable(0xFFFFFFFF.toInt()))
+        background = RippleDrawable(ColorStateList.valueOf(0x22000000), null, ColorDrawable(0xFFFFFFFF.toInt()))
         contentDescription = "Heading ${e.level}" + if (mode.binding.paged) ", page ${e.pageIndex + 1}" else ""
         setOnClickListener { onPick(e.heading) }
     }
@@ -136,7 +142,7 @@ class ContentsPage(
             val m = minis[h.id]
             if (m != null) {
                 val b = m.second
-                canvas.drawBitmap(b, null, android.graphics.RectF(0f, 0f, b.width.toFloat().coerceAtMost(width.toFloat()), height.toFloat()), bmpPaint)
+                canvas.drawBitmap(b, null, RectF(0f, 0f, b.width.toFloat().coerceAtMost(width.toFloat()), height.toFloat()), bmpPaint)
                 return
             }
             if (asked || width <= 0 || height <= 0) return

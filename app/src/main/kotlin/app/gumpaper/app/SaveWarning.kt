@@ -1,7 +1,9 @@
 package app.gumpaper.app
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import app.gumpaper.store.SaveStatus
@@ -22,7 +24,7 @@ class SaveWarning(context: Context) : TextView(context) {
         setTextColor(0xFF4C4F69.toInt()) // always dark on the butter card, in light and dark chrome
         val pad = Ui.dp(context, 16f).toInt()
         setPadding(pad * 2, pad, pad * 2, pad)
-        background = android.graphics.drawable.GradientDrawable().apply {
+        background = GradientDrawable().apply {
             cornerRadius = Ui.dp(context, 16f)
             setColor(0xFFF9E2AF.toInt()) // butter: noticeable, not alarming
             setStroke(Ui.dp(context, 1.5f).toInt(), 0xFFDF8E1D.toInt())
@@ -47,7 +49,7 @@ class SaveWarning(context: Context) : TextView(context) {
         contentDescription = m
     }
 
-    override fun onTouchEvent(event: android.view.MotionEvent?) = false
+    override fun onTouchEvent(event: MotionEvent?) = false
 
     companion object {
         const val TEXT_SP = 18f

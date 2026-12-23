@@ -21,14 +21,14 @@ import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.decor.Decor
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Stickers, tape and photos on a Bible's cover and spine, the flap and a divider: laid, taped and
@@ -61,7 +61,7 @@ class CoverDecorTest {
     private fun drag(s: ActivityScenario<MainActivity>, x0: Double, y0: Double, x1: Double, y1: Double, holdMs: Long = 0) {
         val t0 = SystemClock.uptimeMillis()
         fun send(action: Int, f: Double) = on(s) { a ->
-            val b = a.study!!.workshop!!.decorBoard!!; val (x, y) = b.onScreen(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
+            val b = a.study!!.bag.workshop!!.decorBoard!!; val (x, y) = b.onScreen(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
             val p = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
             val c = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 0.5f; size = 0.01f; touchMajor = 12f; touchMinor = 12f })
             MotionEvent.obtain(t0, SystemClock.uptimeMillis(), action, 1, p, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0).let { e -> b.dispatchTouchEvent(e); e.recycle() }
@@ -80,7 +80,7 @@ class CoverDecorTest {
         val bible: Book = BibleSetup.firstBible(graph)!!
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
-            fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.openWorkshop().f() }
+            fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.bag.openWorkshop().f() }
             fun <T> board(f: DecorBoard.() -> T): T = w { decorBoard!!.f() }
             fun things(on: Id) = w { DecorArt.decor(on, workshop.contents.decorOn(on)).pieces }
             fun items(t: ToolType) = w { workshop.contents.items.filter { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
@@ -146,17 +146,17 @@ class CoverDecorTest {
                 assertNotNull(graph.pictures.size(bible.bag, picture.hash))
 
                 // The whole cover is one clipping in the Keepsake's collection.
-                on(s) { a -> a.study!!.closeWorkshop(); a.study!!.openCollection(keepsake) }
-                waitFor("collection") { on(s) { a -> a.study!!.collection.let { it?.loaded == true && it.grid.settled } } }
-                assertEquals(listOf(bible.id), on(s) { a -> a.study!!.collection!!.grid.results.map { it.book.id } })
-                shot("126-cover-in-collection"); on(s) { a -> a.study!!.closeCollection() }
+                on(s) { a -> a.study!!.bag.closeWorkshop(); a.study!!.collections.openCollection(keepsake) }
+                waitFor("collection") { on(s) { a -> a.study!!.collections.collection.let { it?.loaded == true && it.grid.settled } } }
+                assertEquals(listOf(bible.id), on(s) { a -> a.study!!.collections.collection!!.grid.results.map { it.book.id } })
+                shot("126-cover-in-collection"); on(s) { a -> a.study!!.collections.closeCollection() }
             } finally {
                 // Bare again for the tests that follow.
                 w { closeDecorBoard(); setDecorating(false)
                     for (o in listOf(bible.id, spine, face, flap)) workshop.setDecor(o, Decor.NONE)
                     workshop.disposeTakenOff(workshop.takenOff(listOf(bible.id)))
                     workshop.setLabel(bible.id, inkBefore); workshop.trash(tool) }
-                on(s) { a -> a.study!!.closeWorkshop() }
+                on(s) { a -> a.study!!.bag.closeWorkshop() }
             }
         }
     }

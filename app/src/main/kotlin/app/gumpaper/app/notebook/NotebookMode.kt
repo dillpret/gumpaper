@@ -1,11 +1,21 @@
 package app.gumpaper.app.notebook
 
 import android.content.Context
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.widget.PopupWindow
 import androidx.ink.authoring.InProgressStrokesView
 import app.gumpaper.app.AppGraph
+import app.gumpaper.app.IconDrawable
+import app.gumpaper.app.study.ClipArt
+import app.gumpaper.app.study.ClipPainter
+import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.Surface
 import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
@@ -18,7 +28,7 @@ import app.gumpaper.text.layout.NotebookBinding
  * full-screen view (NOTE-02) and input, the waiting blank page (NOTE-05), and its remembered
  * place (NAV-02). The study screen keeps the satchel, bag and controls and hands them to it.
  */
-class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView, val clipArt: app.gumpaper.app.study.ClipArt) {
+class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView, val clipArt: ClipArt) {
     val binding: NotebookBinding = NotebookShelf.binding(graph.reader, book.id) ?: NotebookBinding()
     val history = Edits.loadHistory(graph.reader, book.id, HISTORY_DEPTH)
     val doc = Document(graph.reader, graph.saves, history)
@@ -34,7 +44,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     private val headingsChanged: () -> Unit = { view.post { refreshHeadings() } }
 
     /** Every heading in the notebook, as the contents shows them (NOTE-08). */
-    var headings: List<app.gumpaper.core.model.Heading> = emptyList()
+    var headings: List<Heading> = emptyList()
         private set
     /** Headings were placed, changed or removed (the contents redraws). */
     var onHeadingsChanged: (() -> Unit)? = null
@@ -47,7 +57,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     var onClipsChanged: (() -> Unit)? = null
 
     init {
-        view.clipPainter = app.gumpaper.app.study.ClipPainter(view, clipArt, graph.meshes).apply {
+        view.clipPainter = ClipPainter(view, clipArt, graph.meshes).apply {
             inkOf = { id, r -> doc.inkIn(id, r).map { it.portion to view.style(it.style) } }
             epochNow = { view.tiles.epochNow }
         }
@@ -87,13 +97,13 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
 
     fun refreshClips() {
         val clips = doc.clipsInBook(book.id); val objects = doc.objectsInBook(book.id)
-        view.setLying((clips.keys + objects.keys).associateWith { page -> (clips[page].orEmpty() + objects[page].orEmpty()).sortedWith(app.gumpaper.core.model.Placed.STACK) })
+        view.setLying((clips.keys + objects.keys).associateWith { page -> (clips[page].orEmpty() + objects[page].orEmpty()).sortedWith(Placed.STACK) })
         onClipsChanged?.invoke()
     }
 
     /** The same after something changed on [pages] only: the rest of the notebook is not read again at every drop. */
     private fun refreshClips(pages: Set<Id>) {
-        val now = pages.associateWith { (doc.clipsOn(it) + doc.objectsOn(it)).sortedWith(app.gumpaper.core.model.Placed.STACK) }
+        val now = pages.associateWith { (doc.clipsOn(it) + doc.objectsOn(it)).sortedWith(Placed.STACK) }
         view.setLying((view.layer.lying + now).filterValues { it.isNotEmpty() })
         onClipsChanged?.invoke()
     }
@@ -103,10 +113,10 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
      * (CLIP-12): ink, headings and whatever lies there. On an endless page only as far down as a
      * thing [height] tall could need.
      */
-    fun boxesOn(i: Int, seen: app.gumpaper.core.MmRect, height: Double): List<app.gumpaper.core.MmRect> {
+    fun boxesOn(i: Int, seen: MmRect, height: Double): List<MmRect> {
         val page = view.pages.getOrNull(i) ?: return emptyList()
         val area = view.areaOf(i)
-        val r = app.gumpaper.core.MmRect(maxOf(seen.minX, area.minX), maxOf(seen.minY, area.minY), if (binding.widthMm != null) area.maxX else seen.maxX,
+        val r = MmRect(maxOf(seen.minX, area.minX), maxOf(seen.minY, area.minY), if (binding.widthMm != null) area.maxX else seen.maxX,
             minOf(seen.maxY + seen.height + 3 * height, area.maxY))
         return (doc.inkIn(page.id, r).map { it.portion.bounds } + view.headingsOn(page.id).map { it.rect } + view.lyingOn(page.id).filter { it.trashedAt == null }.map { it.area() })
             .filter { it.intersects(r) }
@@ -127,7 +137,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     }
 
     /** NOTE-07: the stencil drew an area on page [i]; writing on the blank page stores it too. */
-    private fun drawHeading(i: Int, r: app.gumpaper.core.MmRect) {
+    private fun drawHeading(i: Int, r: MmRect) {
         val page = pages.all.getOrNull(i) ?: return
         val level = input.stencilLevel ?: 1
         NotebookShelf.addHeading(doc, book.id, page, level, r, System.currentTimeMillis(), NotebookShelf.materialize(pages, page.id))
@@ -136,31 +146,31 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     }
 
     /**
-     * A held heading's menu on the shared [app.gumpaper.app.surface.HoldMenu]: its level as three
+     * A held heading's menu on the shared [HoldMenu]: its level as three
      * chips, and taking it away (NOTE-07, NOTE-09). Every choice undoes.
      */
-    private fun headingMenu(h: app.gumpaper.core.model.Heading, x: Float, y: Float) {
+    private fun headingMenu(h: Heading, x: Float, y: Float) {
         val i = pages.all.indexOfFirst { it.id == h.page }
-        val r = if (i < 0) android.graphics.RectF(x - 1f, y - 1f, x + 1f, y + 1f) else {
-            val m = android.graphics.Matrix(); view.screenToPage(i).invert(m)
-            android.graphics.RectF(h.rect.minX.toFloat(), h.rect.minY.toFloat(), h.rect.maxX.toFloat(), h.rect.maxY.toFloat()).also { m.mapRect(it) }
+        val r = if (i < 0) RectF(x - 1f, y - 1f, x + 1f, y + 1f) else {
+            val m = Matrix(); view.screenToPage(i).invert(m)
+            RectF(h.rect.minX.toFloat(), h.rect.minY.toFloat(), h.rect.maxX.toFloat(), h.rect.maxY.toFloat()).also { m.mapRect(it) }
         }
-        headingMenuShown = app.gumpaper.app.surface.HoldMenu.show(view, r, "Heading",
-            listOf(app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Remove heading", danger = true) {
+        headingMenuShown = HoldMenu.show(view, r, "Heading",
+            listOf(HoldMenu.Item(IconDrawable.Icon.REMOVE, "Remove heading", danger = true) {
                 NotebookShelf.removeHeading(doc, book.id, h); onEdited?.invoke()
             }),
-            choice = app.gumpaper.app.surface.HoldMenu.Choice("Level", listOf("1", "2", "3"), h.level - 1) { k ->
+            choice = HoldMenu.Choice("Level", listOf("1", "2", "3"), h.level - 1) { k ->
                 NotebookShelf.setHeading(doc, book.id, h, h.copy(level = k + 1), System.currentTimeMillis()); onEdited?.invoke()
             },
         )
     }
 
     /** The open heading menu (tests). */
-    var headingMenuShown: android.widget.PopupWindow? = null
+    var headingMenuShown: PopupWindow? = null
         private set
 
     /** NOTE-09: shows heading [h] near the top of the screen. */
-    fun showHeading(h: app.gumpaper.core.model.Heading) {
+    fun showHeading(h: Heading) {
         val i = pages.all.indexOfFirst { it.id == h.page }.takeIf { it >= 0 } ?: return
         view.showArea(i, h.rect)
     }

@@ -3,6 +3,9 @@ package app.gumpaper.app
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
+import android.widget.ScrollView
+import android.widget.TextView
 import java.io.File
 
 /**
@@ -28,13 +31,13 @@ object CrashLogView {
 
     private fun show(context: Context, log: File) {
         val text = runCatching { log.readText() }.getOrElse { "This log could not be read: ${it.message}" }
-        val body = android.widget.TextView(context).apply {
+        val body = TextView(context).apply {
             setText(text); textSize = 12f; setTextIsSelectable(true)
-            typeface = android.graphics.Typeface.MONOSPACE
+            typeface = Typeface.MONOSPACE
             val pad = Ui.dp(context, 16f).toInt(); setPadding(pad, pad, pad, pad)
         }
         AlertDialog.Builder(context).setTitle(log.name)
-            .setView(android.widget.ScrollView(context).apply { addView(body) })
+            .setView(ScrollView(context).apply { addView(body) })
             .setPositiveButton("Share") { _, _ -> share(context, log.name, text) }
             .setNegativeButton("Close", null).show()
     }

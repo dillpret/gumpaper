@@ -2,10 +2,10 @@ package app.gumpaper.text.layout
 
 // Spec: XREF-01, XREF-10
 
-import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class VerseHitTest {
     private val binding = BibleBinding(columnWidthMm = 90.0)

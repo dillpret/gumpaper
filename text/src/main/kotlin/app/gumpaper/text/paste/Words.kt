@@ -3,6 +3,7 @@ package app.gumpaper.text.paste
 import app.gumpaper.text.layout.StyledMeasurer
 import app.gumpaper.text.layout.TextStyle
 import java.text.Bidi
+import java.text.BreakIterator
 
 /** Where words of typed text break and in what order they stand, for pasted text and lettering alike. */
 internal class Words(private val m: StyledMeasurer) {
@@ -25,11 +26,11 @@ internal class Words(private val m: StyledMeasurer) {
     private fun ideograph(c: Char) = c in '\u3040'..'\u30FF' || c in '\u3400'..'\u9FFF' || c in '\uAC00'..'\uD7AF' || c in '\uF900'..'\uFAFF'
 
     private fun chop(word: String, st: TextStyle, width: Double): List<String> {
-        val it = java.text.BreakIterator.getCharacterInstance().apply { setText(word) }
+        val it = BreakIterator.getCharacterInstance().apply { setText(word) }
         val out = ArrayList<String>()
         var from = 0; var last = 0
         var next = it.next()
-        while (next != java.text.BreakIterator.DONE) {
+        while (next != BreakIterator.DONE) {
             // Links break after a slash when one is near the edge, else where the line is full.
             if (next - from > 1 && m.width(word.substring(from, next), st) > width * 0.98) {
                 val slash = word.lastIndexOf('/', last - 1).takeIf { k -> k >= from + (last - from) * 2 / 3 }?.plus(1)

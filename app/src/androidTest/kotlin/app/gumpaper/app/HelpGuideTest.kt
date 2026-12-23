@@ -85,16 +85,16 @@ class HelpGuideTest {
     @Test fun opensFromTheBagWorkshopAndGoesBackThere() {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("the study screen") { on(s) { a -> a.study != null && a.study!!.width > 0 } }
-            val workshop = on(s) { a -> a.study!!.openWorkshop(); a.study!!.workshop!! }
+            val workshop = on(s) { a -> a.study!!.bag.openWorkshop(); a.study!!.bag.workshop!! }
             inst.waitForIdleSync()
             for (close in listOf<(MainActivity) -> Unit>({ tap(it.study!!.guide, "Close") }, { it.study!!.back(); Unit })) {
                 on(s) { tap(workshop, "Help guide") }
                 assertEquals("it opens at the workshop's own page", "workshop", on(s) { a -> a.study!!.guide!!.page })
                 on(s) { a -> close(a) }
                 assertNull(on(s) { a -> a.study!!.guide })
-                assertSame("the same workshop is still open", workshop, on(s) { a -> a.study!!.workshop })
+                assertSame("the same workshop is still open", workshop, on(s) { a -> a.study!!.bag.workshop })
             }
-            on(s) { a -> a.study!!.closeWorkshop() }
+            on(s) { a -> a.study!!.bag.closeWorkshop() }
         }
     }
 

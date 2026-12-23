@@ -439,7 +439,7 @@ data class Heading(
     val widthMm get() = surface.size!!.width
     val heightMm get() = surface.size!!.height
     /** The area on its page. */
-    val rect get() = app.gumpaper.core.MmRect(xMm, yMm, xMm + widthMm, yMm + heightMm)
+    val rect get() = MmRect(xMm, yMm, xMm + widthMm, yMm + heightMm)
 
     /** The same heading moved to ([x], [y]) on its page and sized [w] by [h]. */
     fun placed(x: Double, y: Double, w: Double, h: Double) = copy(surface = surface.copy(size = MmSize(w, h)), xMm = x, yMm = y)

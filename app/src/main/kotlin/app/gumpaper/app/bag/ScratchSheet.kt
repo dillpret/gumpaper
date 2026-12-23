@@ -1,26 +1,38 @@
 package app.gumpaper.app.bag
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.surface.PenAhead
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.Beneath
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.TintBlend
 import app.gumpaper.ink.toPath
 
 /**
@@ -32,7 +44,7 @@ import app.gumpaper.ink.toPath
 class ScratchSheet(
     context: Context, private val meshes: Strokes.MeshCache,
     /** A blank card this size instead of the test strips: drawing on it makes something (a sticker). */
-    private val card: app.gumpaper.core.MmSize? = null,
+    private val card: MmSize? = null,
     private val styleNow: () -> BrushStyle,
 ) : View(context) {
     private val renderer = TileRenderer(meshes)
@@ -52,7 +64,7 @@ class ScratchSheet(
     private val sheetH get() = card?.height ?: (stripH * strips.size)
 
     /** A piece off a pad, or a sticker, lying on the strips: fingers drag it, the pen writes on it. */
-    class Piece(val art: app.gumpaper.app.pictures.ObjectArt, val bag: Id, val kind: app.gumpaper.core.model.SurfaceKind, val sheet: () -> app.gumpaper.core.model.Sheet)
+    class Piece(val art: ObjectArt, val bag: Id, val kind: SurfaceKind, val sheet: () -> Sheet)
     var piece: Piece? = null
         set(v) { field = v; invalidate() }
     /** Lettering on the sheet, drawn over the ink in the sheet's millimetres: given its pixels per millimetre, its width and how tall a strip is. */
@@ -66,18 +78,18 @@ class ScratchSheet(
     private var dragging = false
     private var lastX = 0f; private var lastY = 0f
 
-    private fun placed(): app.gumpaper.core.model.PlacedObject? {
+    private fun placed(): PlacedObject? {
         val p = piece ?: return null; val s = p.sheet()
         // Half over the scripture strip and half over the photo to begin with.
         if (pieceX.isNaN()) { pieceX = (widthMm - s.size.width) / 2; pieceY = (sheetH * 0.62 - s.size.height / 2).coerceAtLeast(3.0) }
-        val on = app.gumpaper.core.model.Surface(surface, surface, p.kind, parent = surface, orderKey = "", size = s.size, createdAt = 0, modifiedAt = 0)
-        return app.gumpaper.core.model.PlacedObject(on, s.look, pieceX, pieceY).looking(s.look)
+        val on = Surface(surface, surface, p.kind, parent = surface, orderKey = "", size = s.size, createdAt = 0, modifiedAt = 0)
+        return PlacedObject(on, s.look, pieceX, pieceY).looking(s.look)
     }
 
     /** What was drawn on the card, by itself on clear paper at [pxPerMm], or null when it is blank. */
-    fun drawing(pxPerMm: Double): android.graphics.Bitmap? {
+    fun drawing(pxPerMm: Double): Bitmap? {
         if (ink.isEmpty()) return null
-        val out = android.graphics.Bitmap.createBitmap((widthMm * pxPerMm).toInt(), (sheetH * pxPerMm).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+        val out = Bitmap.createBitmap((widthMm * pxPerMm).toInt(), (sheetH * pxPerMm).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(out); c.scale(pxPerMm.toFloat(), pxPerMm.toFloat())
         renderer.draw(c, MmRect(0.0, 0.0, widthMm, sheetH), pxPerMm, TileContent(null, ink))
         return out
@@ -123,7 +135,7 @@ class ScratchSheet(
     private var live: MutableList<FloatArray>? = null
     /** Where the pen is about to be: drawn after [live], never kept. */
     private val tail = ArrayList<FloatArray>()
-    private val ahead = app.gumpaper.app.surface.PenAhead(this)
+    private val ahead = PenAhead(this)
     private var liveT0 = 0L
     private var livePortion: InkPortion? = null
     private val scaler = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -149,10 +161,10 @@ class ScratchSheet(
     // pan or zoom changes: before, every pen move re-rendered every stroke and the printed strip,
     // and drawing on the bench was choppy (owner 2026-12-21). Only the stroke under the pen is
     // drawn each frame, on top (tints matched to the paper, as on pages).
-    private var base: android.graphics.Bitmap? = null
+    private var base: Bitmap? = null
     private var baseKey: List<Any>? = null
     private var version = 0
-    private val tint = app.gumpaper.ink.TintBlend(0xFFFBF7EC.toInt())
+    private val tint = TintBlend(0xFFFBF7EC.toInt())
 
     override fun onDraw(canvas: Canvas) {
         drawSheet(canvas)
@@ -167,7 +179,7 @@ class ScratchSheet(
         val key = listOf(ox, oy, zoom, width, height, version)
         var b = base
         if (b == null || key != baseKey) {
-            if (b == null || b.width != width || b.height != height) { b?.recycle(); b = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888); base = b }
+            if (b == null || b.width != width || b.height != height) { b?.recycle(); b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888); base = b }
             val c = Canvas(b!!)
             c.drawColor(0xFFE9E2D3.toInt())
             c.save()
@@ -187,7 +199,7 @@ class ScratchSheet(
         if (o != null && onPiece) {
             canvas.save()
             canvas.translate(ox, oy); canvas.scale(k, k); canvas.translate(o.xMm.toFloat(), o.yMm.toFloat())
-            canvas.clipPath((o.surface.outline ?: app.gumpaper.core.model.Outline.rect(o.surface.size!!.width, o.surface.size!!.height)).toPath())
+            canvas.clipPath((o.surface.outline ?: Outline.rect(o.surface.size!!.width, o.surface.size!!.height)).toPath())
             renderer.draw(canvas, lp.bounds, k.toDouble(), TileContent(null, listOf(lp to st)))
             canvas.restore()
             return
@@ -197,24 +209,24 @@ class ScratchSheet(
         canvas.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
         val region = lp.bounds
         val content = TileContent(null, listOf(lp to st))
-        if (st.isTint) tint.draw(canvas, android.graphics.RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat())) { renderer.draw(canvas, region, k.toDouble(), content) }
+        if (st.isTint) tint.draw(canvas, RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat())) { renderer.draw(canvas, region, k.toDouble(), content) }
         else renderer.draw(canvas, region, k.toDouble(), content)
         canvas.restore()
     }
 
     // The piece as it last looked, drawn once: dragging it only draws it again where something
     // shows through it.
-    private var pieceBmp: android.graphics.Bitmap? = null
+    private var pieceBmp: Bitmap? = null
     private var pieceKey: List<Any>? = null
 
-    private fun drawPiece(canvas: Canvas, o: app.gumpaper.core.model.PlacedObject, base: android.graphics.Bitmap) {
+    private fun drawPiece(canvas: Canvas, o: PlacedObject, base: Bitmap) {
         val p = piece!!; val r = o.area(3.0)
         val key = listOf(o.look, o.surface.size!!, k, version, if (o.look.opaque) 0 else baseKey!!, if (o.look.opaque) 0 else o.xMm, if (o.look.opaque) 0 else o.yMm)
         var b = pieceBmp
         if (b == null || key != pieceKey) {
-            b = android.graphics.Bitmap.createBitmap((r.width * k).toInt().coerceIn(1, 4096), (r.height * k).toInt().coerceIn(1, 4096), android.graphics.Bitmap.Config.ARGB_8888)
+            b = Bitmap.createBitmap((r.width * k).toInt().coerceIn(1, 4096), (r.height * k).toInt().coerceIn(1, 4096), Bitmap.Config.ARGB_8888)
             val c = Canvas(b); c.scale(k, k); c.translate((o.xMm - r.minX).toFloat(), (o.yMm - r.minY).toFloat())
-            val beneath = app.gumpaper.ink.Beneath(base, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (base.width - ox) / k.toDouble(), (base.height - oy) / k.toDouble()), k.toDouble())
+            val beneath = Beneath(base, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (base.width - ox) / k.toDouble(), (base.height - oy) / k.toDouble()), k.toDouble())
             p.art.draw(c, o, p.bag, k.toDouble(), o.visible, pieceInk, renderer, darkBehind = false, beneath = if (o.look.opaque) null else beneath, pageArgb = 0xFFFBF7EC.toInt())
             pieceBmp = b; pieceKey = key
         }

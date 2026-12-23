@@ -15,12 +15,14 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.ObjectLook
@@ -40,14 +42,14 @@ import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.StarterBag
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
-import kotlin.math.abs
 
 /**
  * Tape end to end (WU-27): strips pulled off a roll with the pen, what they join, hold down and
@@ -120,13 +122,13 @@ class TapeOnPaperTest {
     }
 
     private fun MainActivity.take(pick: (List<Pair<Id, Sheet?>>) -> Id) = study!!.let { st ->
-        val rolls = st.workshopContents().items.filter { it.stationery.tool == ToolType.TAPE && it.stationery.trashedAt == null }
+        val rolls = st.bag.workshopContents().items.filter { it.stationery.tool == ToolType.TAPE && it.stationery.trashedAt == null }
         val id = pick(rolls.map { it.stationery.id to AppGraph.get(this).reader.look(it.stationery.style!!) as? Sheet })
-        st.pickFromBag(st.workshopContents().item(id)!!)
+        st.hand.pickFromBag(st.bag.workshopContents().item(id)!!)
     }
     /** Takes the first roll of [m] in hand. */
     private fun roll(s: ActivityScenario<MainActivity>, m: Material) { on(s) { a -> a.take { all -> all.first { it.second?.look?.material == m }.first } }; Thread.sleep(150) }
-    private fun tool(s: ActivityScenario<MainActivity>, t: ToolType) { on(s) { a -> a.study!!.let { st -> st.pickFromBag(st.workshopContents().items.first { it.stationery.tool == t && it.stationery.trashedAt == null }) } }; Thread.sleep(150) }
+    private fun tool(s: ActivityScenario<MainActivity>, t: ToolType) { on(s) { a -> a.study!!.let { st -> st.hand.pickFromBag(st.bag.workshopContents().items.first { it.stationery.tool == t && it.stationery.trashedAt == null }) } }; Thread.sleep(150) }
 
     /** WU-27 1 to 4: join, anchor, one stroke across it all, peel, and one undo for each. */
     @Test fun tapeJoinsHoldsAndLetsGo() {
@@ -213,9 +215,9 @@ class TapeOnPaperTest {
             // Held and let go, its menu.
             val m = screen(strip.id)
             drag(s, m[0], m[1])
-            waitFor("tape menu") { on(s) { a -> a.study!!.clipMenuView != null } }
+            waitFor("tape menu") { on(s) { a -> a.study!!.things.clipMenuView != null } }
             shot("105-tape-menu")
-            on(s) { a -> find(a.study!!.clipMenuView) { it.contentDescription?.toString() == "Peel it off" }!!.performClick() }
+            on(s) { a -> find(a.study!!.things.clipMenuView) { it.contentDescription?.toString() == "Peel it off" }!!.performClick() }
             waitFor("off") { lying().none { it.id == strip.id } }
             undo(); assertTrue(lying().any { it.id == strip.id })
             waitFor("saved") { graph.reader.objectsInBook(book.id).count { it.trashedAt == null } == 4 }
@@ -225,7 +227,7 @@ class TapeOnPaperTest {
     }
 
     /** Closes a hold menu left open by a drag that went nowhere. */
-    private fun press(s: ActivityScenario<MainActivity>) { on(s) { a -> if (a.study!!.clipMenuView != null) a.study!!.back() else false }; Thread.sleep(150) }
+    private fun press(s: ActivityScenario<MainActivity>) { on(s) { a -> if (a.study!!.things.clipMenuView != null) a.study!!.back() else false }; Thread.sleep(150) }
 
     /** The same rolls on the Bible page: over scripture, and the eraser reaches only what is on top (AC-11). */
     @Test fun tapeOverScripture() {
@@ -233,7 +235,7 @@ class TapeOnPaperTest {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
             val study = on(s) { a -> a.study!! }; val page = study.page
-            on(s) { _ -> study.jumpTo(0, 1); study.selectPen() }
+            on(s) { _ -> study.jumpTo(0, 1); study.hand.selectPen() }
             waitFor("page drawn") { on(s) { _ -> page.tiles.busy == 0 && page.pxPerMm > 0f } }
             fun strips() = on(s) { _ -> page.layer.lying.values.flatten().filter { it.surface.kind == SurfaceKind.TAPE } }
             fun width(id: Id) = on(s) { _ -> study.doc.inkIn(id, everywhere).sumOf { it.portion.bounds.width } }
@@ -258,7 +260,7 @@ class TapeOnPaperTest {
             waitFor("rubbed off the tape") { width(tape.id) < 3 }
             assertEquals("the line beneath is still there", under, width(paper), 0.2)
             // The rest of the starter rolls, one under the other.
-            on(s) { _ -> study.selectPen() }
+            on(s) { _ -> study.hand.selectPen() }
             StarterBag.TAPES.indices.filter { it % 2 == 0 }.forEachIndexed { row, i ->
                 on(s) { a -> a.take { it[i].first } }; Thread.sleep(150)
                 pen(s, x - 20 * k, y + (row + 1) * 17 * k, x + 50 * k, y + (row + 1) * 17 * k); steps++
@@ -276,22 +278,22 @@ class TapeOnPaperTest {
         val graph = AppGraph.get(inst.targetContext); val bible = setUp(graph); var made: Id? = null
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
-            on(s) { a -> a.study!!.openWorkshop().let { w -> w.showDivider(w.workshop.contents.liveDividers.first { it.icon == "tape" }.id) } }
+            on(s) { a -> a.study!!.bag.openWorkshop().let { w -> w.showDivider(w.workshop.contents.liveDividers.first { it.icon == "tape" }.id) } }
             shot("108-tape-ring")
-            on(s) { a -> a.study!!.workshop!!.let { w -> w.openContainer = w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.TAPE_RING && it.container.trashedAt == null }.container.id; w.invalidateBooks() } }
+            on(s) { a -> a.study!!.bag.workshop!!.let { w -> w.openContainer = w.workshop.contents.containers.first { it.container.kind == ContainerKind.TAPE_RING && it.container.trashedAt == null }.container.id; w.invalidateBooks() } }
             shot("109-tape-ring-open")
-            made = on(s) { a -> a.study!!.workshop!!.makePad(ToolType.TAPE)!! }
-            waitFor("tape bench") { on(s) { a -> a.study!!.workshop!!.padBench != null } }
+            made = on(s) { a -> a.study!!.bag.workshop!!.makePad(ToolType.TAPE)!! }
+            waitFor("tape bench") { on(s) { a -> a.study!!.bag.workshop!!.padBench != null } }
             shot("110-tape-bench")
             on(s) { a ->
-                val b = a.study!!.workshop!!.padBench!!
+                val b = a.study!!.bag.workshop!!.padBench!!
                 find(b) { it.contentDescription?.toString() == "Frosted" }!!.performClick()
                 assertEquals(Material.FROSTED, b.made.look.material)
-                assertNotNull("in the open ring", a.study!!.workshopContents().item(made!!)!!.place.container)
+                assertNotNull("in the open ring", a.study!!.bag.workshopContents().item(made!!)!!.place.container)
                 b.scrollControls(0.6f)
             }
             shot("111-tape-bench-more")
-            on(s) { a -> a.study!!.workshop!!.closeBench(); assertTrue(a.study!!.workshop!!.workshop.toggleQuickSlot(made!!)) }
+            on(s) { a -> a.study!!.bag.workshop!!.closeBench(); assertTrue(a.study!!.bag.workshop!!.workshop.toggleQuickSlot(made!!)) }
             shot("112-tape-quick-slot")
         }
         Thread.sleep(800)
@@ -321,7 +323,7 @@ class TapeOnPaperTest {
         val o = PlacedObject(f, look, 5.0, 5.0).looking(look)
         val lying = object : LyingArt {
             override val seeThrough = !look.opaque
-            override val area = o.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM)
+            override val area = o.area(ObjectArt.REACH_MM)
             override fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: TileRenderer, beneath: Beneath?) {
                 canvas.save(); canvas.translate(5f, 5f)
                 graph.objectArt.draw(canvas, o, bag, pxPerMm, MmRect(-5.0, -5.0, 65.0, 15.0), emptyList(), renderer, false, beneath = beneath, pageArgb = pageArgb)

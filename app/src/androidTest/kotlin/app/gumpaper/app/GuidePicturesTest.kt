@@ -2,23 +2,28 @@ package app.gumpaper.app
 
 // Takes the help guide's pictures (SCOPE-12, WU-34); not a check, so it runs only when asked.
 
+import android.R
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.guide.GuidePages
 import app.gumpaper.core.Id
+import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
@@ -27,14 +32,15 @@ import app.gumpaper.store.StarterBag
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.sin
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Walks through the app and takes every picture [GuidePages] asks for, writing down where in each
@@ -141,14 +147,14 @@ class GuidePicturesTest {
         }))
         val dir = File(inst.targetContext.getExternalFilesDir(null), "guide/$look").apply { mkdirs() }
         @Suppress("DEPRECATION")
-        val webp = if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+        val webp = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
         FileOutputStream(File(dir, "$name.webp")).use { b.compress(webp, 84, it) }
     }
 
     /** An upright piece of the screen [wide] dp across with [at] at ([fx], [fy]) of it, kept on the screen: the shape of every step. */
     private fun step(at: RectF, wide: Float = 380f, fx: Float = 0.5f, fy: Float = 0.45f, aspect: Float = STEP_ASPECT): RectF = on { a ->
         val w = wide * dp; val all = rect(a.window.decorView)
-        val top = rect(a.study ?: a.window.decorView.findViewById(android.R.id.content)).top + insetTop(a)
+        val top = rect(a.study ?: a.window.decorView.findViewById(R.id.content)).top + insetTop(a)
         val h = minOf(w * aspect, all.height() - insetBottom(a) - top)
         val l = (at.centerX() - w * fx).coerceIn(0f, maxOf(0f, all.width() - w)); val t = (at.centerY() - h * fy).coerceIn(top, maxOf(top, all.height() - insetBottom(a) - h))
         RectF(l, t, l + w, t + h)
@@ -184,8 +190,8 @@ class GuidePicturesTest {
             s = it
             waitFor("the study screen") { on { a -> a.study != null && a.study!!.width > 0 && a.study!!.page.pxPerMm > 0f } }
             // Android's own row of buttons and apps along the bottom is not part of GumPaper.
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                on { a -> a.window.insetsController?.hide(android.view.WindowInsets.Type.navigationBars()) }
+            if (Build.VERSION.SDK_INT >= 30) {
+                on { a -> a.window.insetsController?.hide(WindowInsets.Type.navigationBars()) }
                 val end = SystemClock.uptimeMillis() + 5_000
                 while (SystemClock.uptimeMillis() < end && on { a -> insetBottom(a) } > 0f) Thread.sleep(50)
                 Thread.sleep(700)
@@ -204,12 +210,12 @@ class GuidePicturesTest {
         File(inst.targetContext.getExternalFilesDir(null), "guide/$look.json").writeText(index.toString(1) + "\n")
     }
 
-    private fun tool(type: ToolType, which: Int = 0) { on { a -> a.study!!.run { pickFromBag(workshopContents().items.filter { it.stationery.tool == type }[which]) } }; Thread.sleep(300) }
-    private fun quickPen() { on { a -> a.study!!.run { pickFromBag(workshopContents().quickSlots.first { it.stationery.tool == ToolType.PEN }) } }; Thread.sleep(300) }
+    private fun tool(type: ToolType, which: Int = 0) { on { a -> a.study!!.run { hand.pickFromBag(bag.workshopContents().items.filter { it.stationery.tool == type }[which]) } }; Thread.sleep(300) }
+    private fun quickPen() { on { a -> a.study!!.run { hand.pickFromBag(bag.workshopContents().quickSlots.first { it.stationery.tool == ToolType.PEN }) } }; Thread.sleep(300) }
 
     /** Along the top of the Bible. */
     private fun along() {
-        on { a -> a.study!!.run { val c = workshopContents(); pickFromBag(c.items.first { i -> i.stationery.tool == ToolType.PEN && c.quickSlots.none { it.stationery.id == i.stationery.id } }) } }
+        on { a -> a.study!!.run { val c = bag.workshopContents(); hand.pickFromBag(c.items.first { i -> i.stationery.tool == ToolType.PEN && c.quickSlots.none { it.stationery.id == i.stationery.id } }) } }
         val (bag, marks) = on { a ->
             val v = a.study!!.satchel; val parts = v.spoken.list(); fun at(p: SpokenParts.Part) = rect(v, p.bounds)
             val eraser = parts.first { "raser" in it.label }; val hand = parts.first { it.selected }
@@ -235,7 +241,7 @@ class GuidePicturesTest {
     }
 
     private fun underline(r: RectF, lift: Boolean = true) =
-        stroke((0..40).map { i -> floatArrayOf(r.left + 6 * dp + (r.width() - 12 * dp) * i / 40, r.bottom - 3 * dp + 1.5f * dp * kotlin.math.sin(i / 6f)) }, lift)
+        stroke((0..40).map { i -> floatArrayOf(r.left + 6 * dp + (r.width() - 12 * dp) * i / 40, r.bottom - 3 * dp + 1.5f * dp * sin(i / 6f)) }, lift)
 
     private fun note() {
         quickPen()
@@ -256,7 +262,7 @@ class GuidePicturesTest {
         take("note-3", step(RectF(at[0], at[2], at[0], at[2]), fx = 0.12f, fy = 0.3f), emptyMap())
         val flag = on { a -> a.study!!.page.let { p -> rect(p, p.labelBoxes().first().second) } }
         take("note-4", step(flag, fx = 0.6f, fy = 0.2f), mapOf("flag" to flag))
-        on { a -> a.study!!.collapseMargin(); a.study!!.notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK) }
+        on { a -> a.study!!.collapseMargin(); a.study!!.notes.clear(NoteFocus.Reason.BACK) }
         settle()
     }
 
@@ -265,16 +271,16 @@ class GuidePicturesTest {
         val spot = RectF(v.left + v.width() * 0.55f, v.top, v.left + v.width() * 0.55f + 1, v.bottom)
         take("reference-1", step(spot), mapOf("verse" to spot))
         hold(spot.centerX(), spot.centerY(), 800)
-        waitFor("the slip") { on { a -> a.study!!.slip?.shownRows?.isNotEmpty() == true } }
+        waitFor("the slip") { on { a -> a.study!!.xrefs.slip?.shownRows?.isNotEmpty() == true } }
         Thread.sleep(600)
-        val (row, clip) = on { a -> a.study!!.slip!!.let { sl -> val i = sl.shownRows.indexOfFirst { !it.omitted }; rect(sl, sl.rowBounds(i)) to rect(sl, sl.clipBounds(i)) } }
+        val (row, clip) = on { a -> a.study!!.xrefs.slip!!.let { sl -> val i = sl.shownRows.indexOfFirst { !it.omitted }; rect(sl, sl.rowBounds(i)) to rect(sl, sl.clipBounds(i)) } }
         take("reference-2", step(RectF(row.left, row.top, row.left, row.bottom), wide = 430f, fx = 0.03f), mapOf("row" to RectF(row.left + 60 * dp, row.top, row.left + 160 * dp, row.bottom)))
         take("reference-3", step(clip, wide = 430f, fx = 0.88f), mapOf("clip" to clip))
         on { a -> a.study!!.back() }
-        waitFor("the slip gone") { on { a -> a.study!!.slip == null } }
+        waitFor("the slip gone") { on { a -> a.study!!.xrefs.slip == null } }
     }
 
-    private fun clippings(book: app.gumpaper.core.model.Book) {
+    private fun clippings(book: Book) {
         on { a -> a.study!!.openNotebook(book) }
         waitFor("the notebook") { on { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
         val buttons = on { a -> mapOf("paste" to "Paste", "passage" to "Place a passage", "picture" to "Add a picture").mapValues { rect(named(a.study, it.value)) } }
@@ -287,7 +293,7 @@ class GuidePicturesTest {
         page(16.0, 22.0).let { write("Sunday", maxOf(it[0], on { a -> rect(a.study!!.satchel).right } + 14 * dp), it[1], 3.2f * k) } // clear of the bag
         settle()
         take("clipping-1", step(buttons.getValue("passage"), fx = 0.75f, aspect = SHORT), mapOf("passage" to buttons.getValue("passage")))
-        on { a -> a.study!!.openClipPicker() }
+        on { a -> a.study!!.inHand.openClipPicker() }
         fun click(text: String) { on { a -> find(a.study!!.pickerView) { it is TextView && it.text.toString() == text && it.hasOnClickListeners() }!!.performClick() }; inst.waitForIdleSync(); Thread.sleep(200) }
         click("Psalms"); click("23")
         val (from, to) = on { a -> listOf("1", "4").map { n -> rect(find(a.study!!.pickerView) { it is TextView && it.text.toString() == n && it.contentDescription?.startsWith("Verse") == true }!!) } }
@@ -297,14 +303,14 @@ class GuidePicturesTest {
         sweep(MotionEvent.ACTION_UP, 1f)
         waitFor("the clipping") { on { a -> a.study!!.pickerView == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
         waitFor("it drawn") { on { a -> !a.study!!.notebook!!.view.clipPainter!!.behind } }
-        waitFor("Done beside it") { on { a -> a.study!!.looseBar.visibility == View.VISIBLE } }
+        waitFor("Done beside it") { on { a -> a.study!!.things.looseBar.visibility == View.VISIBLE } }
         Thread.sleep(800)
         fun clip() = on { a -> val n = a.study!!.notebook!!.view; val c = n.clips.values.flatten().single(); val pts = c.corners.map { q -> n.pageScreen(n.indexOf(c.parent), q.x, q.y) }; RectF(pts.minOf { it.first }, pts.minOf { it.second }, pts.maxOf { it.first }, pts.maxOf { it.second }) }
-        val done = on { a -> rect(a.study!!.looseBar.done) }
+        val done = on { a -> rect(a.study!!.things.looseBar.done) }
         val r = clip()
         val wide = (r.width() / dp + 40f).coerceIn(380f, 720f)
         take("clipping-3", step(r, wide = wide, fy = 0.52f, aspect = SHORT), mapOf("done" to done))
-        on { a -> a.study!!.finishLoose() }
+        on { a -> a.study!!.things.finishLoose() }
         waitFor("finished") { on { a -> !a.study!!.notebook!!.view.clips.values.flatten().single().unfinished } }
         tool(ToolType.HIGHLIGHTER)
         val y = r.top + r.height() * 0.297f
@@ -318,12 +324,12 @@ class GuidePicturesTest {
     }
 
     private fun bag() {
-        on { a -> a.study!!.openBag(animate = false) }
-        waitFor("the bag") { on { a -> a.study!!.openBagView!!.spoken.list().any { it.label == "Pens divider" } } }
-        on { a -> a.study!!.openBagView!!.spoken.run { press(list().first { it.label == "Pens divider" }) } }
+        on { a -> a.study!!.bag.openBag(animate = false) }
+        waitFor("the bag") { on { a -> a.study!!.bag.openBagView!!.spoken.list().any { it.label == "Pens divider" } } }
+        on { a -> a.study!!.bag.openBagView!!.spoken.run { press(list().first { it.label == "Pens divider" }) } }
         Thread.sleep(900)
         val marks = on { a ->
-            val v = a.study!!.openBagView!!; val parts = v.spoken.list(); val c = a.study!!.workshopContents()
+            val v = a.study!!.bag.openBagView!!; val parts = v.spoken.list(); val c = a.study!!.bag.workshopContents()
             fun at(p: SpokenParts.Part) = rect(v, p.bounds)
             val roll = c.containers.first { it.container.kind == ContainerKind.PEN_ROLL }.container.id
             mapOf("tabs" to at(parts.last { it.label.endsWith(" divider") }),
@@ -332,14 +338,14 @@ class GuidePicturesTest {
                 "edit" to rect(named(a.study, "Edit bag")), "settings" to rect(named(a.study, "Settings")))
         }
         take("bag", whole(), marks)
-        on { a -> a.study!!.closeBag() }
+        on { a -> a.study!!.bag.closeBag() }
     }
 
     private fun workshop() {
-        on { a -> a.study!!.openWorkshop() }
+        on { a -> a.study!!.bag.openWorkshop() }
         Thread.sleep(900)
         val marks = on { a ->
-            val w = a.study!!.workshop!!; val parts = w.spoken.list()
+            val w = a.study!!.bag.workshop!!; val parts = w.spoken.list()
             mapOf("make" to rect(named(w, "Make new")), "decorate" to rect(named(w, "Decorate")), "done" to rect(named(w, "Done")),
                 "buckle" to rect(w.tableView, parts.first { it.key == "buckle" }.bounds), "add-tab" to rect(w.tableView, parts.first { it.key == "tab+" }.bounds), "basket" to rect(w.tableView, parts.first { it.key == "bin" }.bounds))
         }
@@ -347,22 +353,22 @@ class GuidePicturesTest {
     }
 
     private fun books() {
-        on { a -> a.study!!.workshop!!.openMakeCard() }
+        on { a -> a.study!!.bag.workshop!!.openMakeCard() }
         Thread.sleep(600)
-        val (cell, card) = on { a -> a.study!!.workshop!!.makeCard!!.view.let { c -> rect(named(c, "New notebook")) to c } }
+        val (cell, card) = on { a -> a.study!!.bag.workshop!!.makeCard!!.view.let { c -> rect(named(c, "New notebook")) to c } }
         take("book-1", step(cell, wide = 460f, fx = 0.45f, fy = 0.75f), mapOf("notebook" to cell), over = card)
-        on { a -> a.study!!.workshop!!.makeCard?.dismiss(); a.study!!.closeWorkshop(); a.showNotebookBinding(a.study!!.bible) }
+        on { a -> a.study!!.bag.workshop!!.makeCard?.dismiss(); a.study!!.bag.closeWorkshop(); a.showNotebookBinding(a.study!!.bible) }
         waitFor("the book workshop") { on { a -> a.notebookBinding != null } }
         Thread.sleep(600)
         val bind = on { a -> rect(named(a.notebookBinding, "Bind notebook")) }
         take("book-2", step(bind, wide = 500f, fx = 0.74f, fy = 0.95f), mapOf("bind" to bind))
         on { a -> a.notebookBinding!!.bind() }
-        waitFor("its cover") { on { a -> a.study?.workshop?.decorBoard?.let { it.width > 0 } == true } }
+        waitFor("its cover") { on { a -> a.study?.bag?.workshop?.decorBoard?.let { it.width > 0 } == true } }
         Thread.sleep(900)
-        fun cover(x: Double, y: Double) = on { a -> a.study!!.workshop!!.decorBoard!!.let { b -> val (px, py) = b.onScreen(x, y); val o = rect(b); floatArrayOf(px + o.left, py + o.top) } }
+        fun cover(x: Double, y: Double) = on { a -> a.study!!.bag.workshop!!.decorBoard!!.let { b -> val (px, py) = b.onScreen(x, y); val o = rect(b); floatArrayOf(px + o.left, py + o.top) } }
         val start = cover(9.0, 34.0); val k = (cover(19.0, 34.0)[0] - start[0]) / 10f
-        write("Sunday", start[0], start[1], 3.4f * k) { a -> a.study!!.workshop!!.decorBoard!! }
-        write("notes", start[0] + 2 * k, start[1] + 9 * k, 3.4f * k) { a -> a.study!!.workshop!!.decorBoard!! }
+        write("Sunday", start[0], start[1], 3.4f * k) { a -> a.study!!.bag.workshop!!.decorBoard!! }
+        write("notes", start[0] + 2 * k, start[1] + 9 * k, 3.4f * k) { a -> a.study!!.bag.workshop!!.decorBoard!! }
         val name = RectF(start[0] + 12 * k, start[1] + 2 * k, start[0] + 14 * k, start[1] + 6 * k)
         take("book-3", step(name, wide = 460f, fy = 0.4f), emptyMap())
     }

@@ -1,12 +1,15 @@
 package app.gumpaper.app.bag
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.Book
-import app.gumpaper.core.bag.BagInk
 import app.gumpaper.text.decor.Decor
 
 /**
@@ -37,7 +40,7 @@ interface BibleDesk {
     /** The things that mean something or carry writing, and the pages that weren't blank, newest first. */
     fun takenOff(): List<Kept> = emptyList()
     /** Draws one for its card, on the wastebasket's worker. */
-    fun drawTakenOff(t: Kept, w: Int, h: Int, lifePx: Float): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+    fun drawTakenOff(t: Kept, w: Int, h: Int, lifePx: Float): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     /** Puts it back in its place, with its notebook first when that is deleted too; nothing when its page is gone ([Kept.stays]). */
     fun putBack(t: Kept) {}
     fun throwAway(things: List<Kept>) {}
@@ -114,10 +117,10 @@ object BookArt {
     }
 
     /** The shade of a spine rounding away at both sides. */
-    private fun rounding(argb: Int): android.graphics.Shader {
+    private fun rounding(argb: Int): Shader {
         val dark = ToolArt.mix(argb, 0xFF000000.toInt(), 0.42f) and 0xFFFFFF; val light = 0xFFFFFF
-        return android.graphics.LinearGradient(0f, 0f, SPINE_W, 0f, intArrayOf(dark or 0xB0000000.toInt(), dark or 0x20000000, light or 0x26000000, dark or 0x10000000, dark or 0xC0000000.toInt()),
-            floatArrayOf(0f, 0.22f, 0.4f, 0.7f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        return LinearGradient(0f, 0f, SPINE_W, 0f, intArrayOf(dark or 0xB0000000.toInt(), dark or 0x20000000, light or 0x26000000, dark or 0x10000000, dark or 0xC0000000.toInt()),
+            floatArrayOf(0f, 0.22f, 0.4f, 0.7f, 1f), Shader.TileMode.CLAMP)
     }
 
     private fun drawBase(canvas: Canvas, ink: LabelInk, face: BagFace?) = face?.drawBase(canvas, ink) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) }

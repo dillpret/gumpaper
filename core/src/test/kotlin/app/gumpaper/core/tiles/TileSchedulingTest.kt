@@ -2,6 +2,7 @@ package app.gumpaper.core.tiles
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -106,7 +107,7 @@ class TileSchedulingTest {
         val visible = MmRect(0.0, 5000.0, 190.0, 5250.0)
         val keys = TilePlan.around(s, visible, page, 4000.0)
         assertTrue(keys.all { it.level == TilePlan.FLOOR_LEVEL && it.rect.intersects(page) })
-        val away = keys.map { kotlin.math.abs((it.rect.minY + it.rect.maxY) / 2 - 5125.0) }
+        val away = keys.map { abs((it.rect.minY + it.rect.maxY) / 2 - 5125.0) }
         assertEquals(away.sorted(), away)
         assertTrue(keys.minOf { it.rect.minY } <= 1000.0 && keys.maxOf { it.rect.maxY } >= 9250.0)
         assertTrue(TilePlan.around(s, visible.offset(0.0, -5000.0), page, 4000.0).none { it.rect.maxY <= 0.0 })

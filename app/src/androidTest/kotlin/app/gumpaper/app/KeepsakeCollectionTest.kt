@@ -2,6 +2,7 @@ package app.gumpaper.app
 
 // Spec: TOOL-06, TOOL-07, TAG-01, TAG-03, TAG-04, TAG-05, TAG-06, TAG-07, TAG-08, TAG-11, TAG-12, TAG-13, TAG-14, SAFE-13, SAFE-14, NAV-08, NAV-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-20, AC-27, PERF-13
 
+import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.os.Debug
 import android.os.SystemClock
@@ -17,18 +18,18 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.nav.BackPriority
-import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.store.HeavyDataset
+import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * A Keepsake from the bench to its collection (WU-28): made for good, written with in a Bible, a
@@ -91,8 +92,8 @@ class KeepsakeCollectionTest {
 
     /** Waits for the open collection to be read and everything on screen in it drawn. */
     private fun settled(s: ActivityScenario<MainActivity>) {
-        waitFor("the clippings read") { on(s) { it.study!!.collection?.loaded == true } }
-        waitFor("the clippings drawn") { on(s) { it.study!!.collection!!.grid.settled } }
+        waitFor("the clippings read") { on(s) { it.study!!.collections.collection?.loaded == true } }
+        waitFor("the clippings drawn") { on(s) { it.study!!.collections.collection!!.grid.settled } }
     }
 
     @Test fun aKeepsakeCollectsItsUses() {
@@ -102,26 +103,26 @@ class KeepsakeCollectionTest {
             ActivityScenario.launch(MainActivity::class.java).use { s ->
                 waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 && it.study!!.page.pxPerMm > 0f } }
                 // A spare highlighter, so the bag's own stays as it was for the other tests.
-                val tool = on(s) { a -> a.study!!.openWorkshop().let { w ->
+                val tool = on(s) { a -> a.study!!.bag.openWorkshop().let { w ->
                     w.workshop.duplicate(w.workshop.contents.items.first { it.stationery.tool == ToolType.HIGHLIGHTER && it.stationery.keepsake == null }.stationery.id)!! } }
-                on(s) { a -> a.study!!.workshop!!.openBench(tool) }
+                on(s) { a -> a.study!!.bag.workshop!!.openBench(tool) }
                 shot("100-keepsake-bench")
                 // TOOL-06: it says that this is for good before anything happens.
-                val ask = on(s) { a -> a.study!!.workshop!!.confirmKeepsake(tool)!! }
+                val ask = on(s) { a -> a.study!!.bag.workshop!!.confirmKeepsake(tool)!! }
                 shot("101-keepsake-confirm")
-                assertNull(on(s) { a -> a.study!!.workshopContents().item(tool)!!.stationery.keepsake })
-                on(s) { _ -> ask.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick() }
-                waitFor("the Keepsake") { on(s) { a -> a.study!!.workshopContents().item(tool)!!.stationery.keepsake != null } }
-                val keepsake = on(s) { a -> a.study!!.workshopContents().item(tool)!!.stationery.keepsake!! }
+                assertNull(on(s) { a -> a.study!!.bag.workshopContents().item(tool)!!.stationery.keepsake })
+                on(s) { _ -> ask.getButton(AlertDialog.BUTTON_POSITIVE).performClick() }
+                waitFor("the Keepsake") { on(s) { a -> a.study!!.bag.workshopContents().item(tool)!!.stationery.keepsake != null } }
+                val keepsake = on(s) { a -> a.study!!.bag.workshopContents().item(tool)!!.stationery.keepsake!! }
                 shot("102-keepsake-pocket", 1000)
                 // TOOL-07: its copy is an ordinary tool.
-                val copy = on(s) { a -> a.study!!.workshop!!.workshop.duplicate(tool)!! }
-                assertNull(on(s) { a -> a.study!!.workshopContents().item(copy)!!.stationery.keepsake })
-                on(s) { a -> a.study!!.workshop!!.workshop.trash(copy); a.study!!.closeWorkshop() }
+                val copy = on(s) { a -> a.study!!.bag.workshop!!.workshop.duplicate(tool)!! }
+                assertNull(on(s) { a -> a.study!!.bag.workshopContents().item(copy)!!.stationery.keepsake })
+                on(s) { a -> a.study!!.bag.workshop!!.workshop.trash(copy); a.study!!.bag.closeWorkshop() }
 
                 // Used on two pages of the Bible, and in a notebook.
-                val x = on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.pickFromBag(a.study!!.workshopContents().item(tool)!!); a.study!!.page.width * 0.4f }
-                assertEquals(keepsake, on(s) { a -> a.study!!.held!!.keepsake })
+                val x = on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.hand.pickFromBag(a.study!!.bag.workshopContents().item(tool)!!); a.study!!.page.width * 0.4f }
+                assertEquals(keepsake, on(s) { a -> a.study!!.hand.held!!.keepsake })
                 Thread.sleep(500)
                 val y = on(s) { a -> a.study!!.height * 0.45f }
                 draw(s, x, y)
@@ -133,7 +134,7 @@ class KeepsakeCollectionTest {
                 shot("103-keepsake-in-hand")
                 on(s) { a -> a.study!!.satchel.let { v -> val r = v.pocketRect()!!; tap(v, r.centerX(), r.centerY()) } }
                 settled(s); shot("104-collection")
-                val v = on(s) { a -> a.study!!.collection!! }
+                val v = on(s) { a -> a.study!!.collections.collection!! }
                 val names = on(s) { _ -> v.grid.results.map { v.grid.captionOf(it) } }
                 assertEquals("Bible first, in reading order, then the notebook: $names", listOf(bible.id, bible.id, book.id), v.grid.results.map { it.book.id })
                 assertTrue("the first says its verse: $names", Regex("Genesis 1:\\d.*").matches(names[0]!!))
@@ -144,34 +145,34 @@ class KeepsakeCollectionTest {
 
                 // TAG-12, AC-27: a clipping leads to its place, and one Back returns to the collection as it was.
                 on(s) { _ -> v.grid.cardAt(0).let { r -> tap(v.grid, r.centerX(), r.centerY()) } }
-                assertNull(on(s) { a -> a.study!!.collection }); assertNull(on(s) { a -> a.study!!.notebook })
+                assertNull(on(s) { a -> a.study!!.collections.collection }); assertNull(on(s) { a -> a.study!!.notebook })
                 assertTrue(on(s) { a -> a.study!!.referenceText }.startsWith("Psalms"))
                 shot("106-collection-opened", 300)
                 assertEquals(BackPriority.Action.RETURN_FROM_LINK, on(s) { a -> a.study!!.back() })
                 settled(s)
-                assertEquals("PSA", on(s) { a -> a.study!!.collection!!.place.scroll })
+                assertEquals("PSA", on(s) { a -> a.study!!.collections.collection!!.place.scroll })
                 assertEquals(BackPriority.Action.DISMISS_OVERLAY, on(s) { a -> a.study!!.back() })
                 on(s) { a -> a.study!!.back() }
                 assertEquals("then the notebook it was opened over", book.id, on(s) { a -> a.study!!.notebook?.book?.id })
 
                 // TAG-13: undone, the use is gone from the collection; redone, it is back.
-                fun places(): Int { on(s) { a -> a.study!!.openCollection(keepsake) }; settled(s); return on(s) { a -> a.study!!.collection!!.grid.results.size.also { _ -> a.study!!.closeCollection() } } }
+                fun places(): Int { on(s) { a -> a.study!!.collections.openCollection(keepsake) }; settled(s); return on(s) { a -> a.study!!.collections.collection!!.grid.results.size.also { _ -> a.study!!.collections.closeCollection() } } }
                 on(s) { a -> a.study!!.undo() }; assertEquals(2, places())
                 on(s) { a -> a.study!!.redo() }; assertEquals(3, places())
 
                 // NAV-08, SAFE-13: deleted, its collection leaves the history and its marks stay.
-                on(s) { a -> a.study!!.openCollection(keepsake) }; settled(s)
-                on(s) { a -> a.study!!.collection!!.grid.let { g -> g.cardAt(0).let { r -> tap(g, r.centerX(), r.centerY()) } } }
+                on(s) { a -> a.study!!.collections.openCollection(keepsake) }; settled(s)
+                on(s) { a -> a.study!!.collections.collection!!.grid.let { g -> g.cardAt(0).let { r -> tap(g, r.centerX(), r.centerY()) } } }
                 assertTrue(on(s) { a -> a.study!!.nav.all().any { it.book.startsWith("$keepsake:") } })
                 val ink = on(s) { a -> graph.onSaveThread { graph.saves.flush() }; graph.reader.keepsakeInk(keepsake).size }
-                on(s) { a -> a.study!!.openWorkshop().let { w -> w.workshop.trash(tool) }; a.study!!.closeWorkshop() }
+                on(s) { a -> a.study!!.bag.openWorkshop().let { w -> w.workshop.trash(tool) }; a.study!!.bag.closeWorkshop() }
                 waitFor("history without it") { on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("$keepsake:") } } }
                 assertEquals(3, ink); assertEquals(3, on(s) { _ -> graph.onSaveThread { graph.saves.flush() }; graph.reader.keepsakeInk(keepsake).size })
                 // SAFE-14: back together with its pocket.
-                on(s) { a -> a.study!!.openWorkshop().let { w -> w.workshop.restore(keepsake) }; a.study!!.closeWorkshop() }
-                assertNotNull(on(s) { a -> a.study!!.workshopContents().keepsake(keepsake) })
+                on(s) { a -> a.study!!.bag.openWorkshop().let { w -> w.workshop.restore(keepsake) }; a.study!!.bag.closeWorkshop() }
+                assertNotNull(on(s) { a -> a.study!!.bag.workshopContents().keepsake(keepsake) })
                 assertEquals(3, places())
-                on(s) { a -> a.study!!.openWorkshop().workshop.trash(tool); a.study!!.closeWorkshop(); a.study!!.closeNotebook(); a.study!!.jumpTo(0, 1); a.study!!.selectPen() }
+                on(s) { a -> a.study!!.bag.openWorkshop().workshop.trash(tool); a.study!!.bag.closeWorkshop(); a.study!!.closeNotebook(); a.study!!.jumpTo(0, 1); a.study!!.hand.selectPen() }
                 // Its marks on the Bible go too: the other tests count what is on these pages. The notebook goes whole.
                 fun left() = on(s) { _ -> graph.onSaveThread { graph.saves.flush() }; KeepsakeUses.results(graph.reader, bible.bag, keepsake).count { it.book.id == bible.id } }
                 repeat(2) { if (left() > 0) on(s) { a -> a.study!!.undo() } }
@@ -189,18 +190,18 @@ class KeepsakeCollectionTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { s ->
                 waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
-                val keepsake = on(s) { a -> a.study!!.openWorkshop().let { w ->
+                val keepsake = on(s) { a -> a.study!!.bag.openWorkshop().let { w ->
                     val t = w.workshop.duplicate(w.workshop.contents.items.first { it.stationery.tool == ToolType.PENCIL && it.stationery.keepsake == null }.stationery.id)!!
-                    w.makeKeepsake(t)!!.also { a.study!!.closeWorkshop() } } }
+                    w.makeKeepsake(t)!!.also { a.study!!.bag.closeWorkshop() } } }
                 val size = NotebookBinding().let { MmSize(it.widthMm!!, it.heightMm!!) }
                 // The Keepsake itself is saved first: its marks refer to it.
                 val uses = graph.onSaveThread { graph.saves.flush(); HeavyDataset.populateKeepsakePages(it, book.id, keepsake, size) }
                 assertEquals(2000, uses)
                 val t0 = SystemClock.uptimeMillis()
-                on(s) { a -> a.study!!.openCollection(keepsake) }
+                on(s) { a -> a.study!!.collections.openCollection(keepsake) }
                 settled(s)
                 val opened = SystemClock.uptimeMillis() - t0
-                val grid = on(s) { a -> a.study!!.collection!!.grid }
+                val grid = on(s) { a -> a.study!!.collections.collection!!.grid }
                 assertTrue("most uses are a clipping of their own: ${grid.results.size}", grid.results.size > 1500)
                 shot("107-collection-2000")
                 val before = on(s) { _ -> grid.timings.size }
@@ -215,7 +216,7 @@ class KeepsakeCollectionTest {
                 assertTrue("caches ${graph.budget.usedBytes} within ${graph.budget.maxBytes}", graph.budget.usedBytes <= graph.budget.maxBytes)
                 assertTrue("memory: $pss MB", pss < 350)
                 assertTrue("first screen took $opened ms", opened < 4_000) // software drawing on the emulator; the tablet's budget is a tenth of it
-                on(s) { a -> a.study!!.closeCollection(); a.study!!.openWorkshop().workshop.trashContainer(keepsake); a.study!!.closeWorkshop() }
+                on(s) { a -> a.study!!.collections.closeCollection(); a.study!!.bag.openWorkshop().workshop.trashContainer(keepsake); a.study!!.bag.closeWorkshop() }
             }
         } finally {
             graph.onSaveThread { st -> graph.saves.flush(); st.disposeBook(book.id) }

@@ -5,12 +5,12 @@ import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Stationery
-import app.gumpaper.core.model.InkPortion
-import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 
