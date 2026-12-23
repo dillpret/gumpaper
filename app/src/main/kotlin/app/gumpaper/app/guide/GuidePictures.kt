@@ -32,5 +32,8 @@ class GuidePictures(private val context: Context, dark: Boolean) {
     /** What is known of picture [name], or null when it has not been taken. */
     fun info(name: String): Info? = index[name]
 
+    /** Picture [name] at exactly [w] by [h] pixels, so drawing it never has to scale. */
+    fun load(name: String, w: Int, h: Int): Bitmap? = load(name)?.let { if (it.width == w && it.height == h) it else Bitmap.createScaledBitmap(it, w, h, true) }
+
     fun load(name: String): Bitmap? = runCatching { context.assets.open("guide/$look/$name.webp").use(BitmapFactory::decodeStream) }.getOrNull()
 }

@@ -6,7 +6,6 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -204,7 +203,7 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         // Read off the screen's thread, so turning a page never waits; its room is already kept.
         // One at a time, and none for a page already turned past.
         val wanted = turned
-        if (!loader.isShutdown) loader.execute { if (wanted == turned) pictures.load(panel.picture)?.let { b -> post { if (wanted == turned) v.bitmap = b } } }
+        if (!loader.isShutdown) loader.execute { if (wanted == turned) pictures.load(panel.picture, w, h)?.let { b -> post { if (wanted == turned) v.bitmap = b } } }
         return v
     }
 
@@ -261,9 +260,9 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         var bitmap: Bitmap? = null
             set(v) { field = v; print = v?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }; invalidate() }
         private var print: BitmapShader? = null
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textAlign = Paint.Align.CENTER; textSize = Ui.dp(context, 14f); color = Ui.CARD }
-        private val frame = RectF(); private val fit = Matrix()
+        private val frame = RectF()
 
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO } // its words are right beside it
 
@@ -272,7 +271,6 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
             frame.set(hair / 2, hair / 2, width - hair / 2, height - hair / 2)
             p.style = Paint.Style.FILL; p.color = Ui.palette.cell; c.drawRoundRect(frame, r, r, p)
             print?.let { s ->
-                fit.setScale(frame.width() / bitmap!!.width, frame.height() / bitmap!!.height); fit.postTranslate(frame.left, frame.top); s.setLocalMatrix(fit)
                 p.color = 0xFF000000.toInt(); p.shader = s; c.drawRoundRect(frame, r, r, p); p.shader = null
             }
             p.style = Paint.Style.STROKE; p.strokeWidth = hair; p.color = Ui.palette.line; c.drawRoundRect(frame, r, r, p)
