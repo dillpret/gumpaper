@@ -118,6 +118,8 @@ class WorkshopView(
     private val fingersWrite: () -> Boolean = { true },
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
+    /** What the benches' scratch sheets are made of; the one picked stays from bench to bench. */
+    private val testPapers by lazy { TestPapers(desk?.papers().orEmpty()) }
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
         private set
     /** The divider that was showing when a new one was added, to go back to if that is undone. */
@@ -544,17 +546,17 @@ class WorkshopView(
         if (it.stationery.tool == ToolType.LETTERING) {
             if (desk == null || styleOf(style) !is LetterStyle) return
             closeBench()
-            letterBench = show(LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen()) { closeBench() })
+            letterBench = show(LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen(), testPapers) { closeBench() })
             return
         }
         if (it.stationery.tool in SHEET_TOOLS) {
             if (desk == null || styleOf(style) !is Sheet) return
             closeBench()
-            padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen(), keepsakeOffer(item)) { closeBench() })
+            padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen(), testPapers, keepsakeOffer(item)) { closeBench() })
             return
         }
         closeBench()
-        bench = show(BenchView(context, workshop, item, meshes, { styleOf(it) as? BrushStyle }, keepsakeOffer(item)) { closeBench() })
+        bench = show(BenchView(context, workshop, item, meshes, { styleOf(it) as? BrushStyle }, testPapers, keepsakeOffer(item)) { closeBench() })
     }
 
     // ---- Keepsakes (TOOL-06, TAG-05) ----

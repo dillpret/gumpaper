@@ -25,6 +25,8 @@ interface BibleDesk {
     /** Bound Bibles in the bag, oldest first. */
     fun covers(): List<BookCover>
     fun defaultId(): Id?
+    /** The papers of the bag's books, to try stationery on (TOOL-02): the open book's first. */
+    fun papers(): List<TestPaper> = emptyList()
     fun setDefault(book: Id)
     /** False for the last Bible in the bag (BIBLE-08). */
     fun canTrash(book: Book): Boolean

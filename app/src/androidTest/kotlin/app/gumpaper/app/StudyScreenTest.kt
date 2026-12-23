@@ -5,6 +5,7 @@ package app.gumpaper.app
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.RectF
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -20,6 +21,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.CoverFlap
 import app.gumpaper.app.bag.LabelArt
+import app.gumpaper.app.bag.TestPaper
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.app.create.BindingWorkshop
@@ -128,6 +130,12 @@ class StudyScreenTest {
         if (root.contentDescription == "Undo" && root.isShown) { val l = IntArray(2).also(root::getLocationOnScreen); return l[0] + root.width / 2 }
         if (root is ViewGroup) for (i in 0 until root.childCount) undoCentreX(root.getChildAt(i)).let { if (it > 0) return it }
         return 0
+    }
+
+    /** Taps the control under [root] called [description]. */
+    private fun tapWith(root: View, description: String) {
+        fun find(v: View): View? = if (v.contentDescription == description) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        checkNotNull(find(root)) { "nothing called $description" }.performClick()
     }
 
     private fun visibleWith(root: View, description: String): Boolean {
@@ -420,6 +428,16 @@ class StudyScreenTest {
             }
             assertEquals(2, on(s) { _ -> w.bench!!.scratch.strokes })
             shot("03j-bench")
+            // TOOL-02: the papers above the sheet change what it is drawn on and keep what was drawn, on the next bench too.
+            val sheetAt = { on(s) { _ -> val sh = w.bench!!.scratch; val b = Bitmap.createBitmap(sh.width, sh.height, Bitmap.Config.ARGB_8888); sh.draw(Canvas(b)); b.getPixel(sh.width / 2, 8) } }
+            for (p in TestPaper.PRESETS.reversed()) {
+                on(s) { _ -> tapWith(w.bench!!, p.name) }
+                assertEquals(p.name, p.paperArgb, sheetAt())
+                assertEquals(2, on(s) { _ -> w.bench!!.scratch.strokes })
+                if (p.name.startsWith("Grey")) { Thread.sleep(300); shot("03j1-bench-dark-paper") }
+            }
+            on(s) { _ -> tapWith(w.bench!!, "Grey paper, light print"); w.openBench(made) }
+            assertTrue("the next bench starts on the same paper", on(s) { _ -> w.bench!!.scratch.paper.dark })
             // F9: the lower groups (body and finish) are reachable by scrolling the controls.
             on(s) { _ -> w.bench!!.scrollControlsToEnd() }
             Thread.sleep(400)

@@ -46,12 +46,14 @@ import app.gumpaper.ink.toPath
  * The stationery bench's scratch sheet (TOOL-02): real drawing behaviour at actual size, cut into
  * test strips (plain, ruled, printed scripture, a photo edge, a pre-inked line so tints can be
  * seen going beneath ink). Pinch to zoom; Undo and the sponge work on the sheet; nothing on it
- * is ever saved.
+ * is ever saved. The strips are on the paper picked above the sheet; what was drawn stays when it changes.
  */
 class ScratchSheet(
     context: Context, private val meshes: Strokes.MeshCache,
     /** A blank card this size instead of the test strips: drawing on it makes something (a sticker). */
     private val card: MmSize? = null,
+    /** The papers to try it on, picked in a row above the sheet; null for a card, which is always cream. */
+    val papers: TestPapers? = null,
     private val styleNow: () -> BrushStyle,
 ) : View(context) {
     private val renderer = TileRenderer(meshes)
@@ -140,30 +142,36 @@ class ScratchSheet(
     }
     private var fit = 1f
 
-    private val preInk = Pair(
-        portion(StrokePoints(FloatArray(40) { it * 4f }, FloatArray(40) { (Math.sin(it / 4.0) * 1.5).toFloat() }, null, null), 12.0, stripH * 4 + stripH / 2),
-        BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.6f),
-    )
+    /** The paper the strips are on. */
+    var paper: TestPaper = papers?.now ?: TestPaper.PRESETS.first()
+        set(v) { if (field == v) return; field = v; tint.paperArgb = v.paperArgb; version++; invalidate() }
+
+    private val preLine =
+        portion(StrokePoints(FloatArray(40) { it * 4f }, FloatArray(40) { (Math.sin(it / 4.0) * 1.5).toFloat() }, null, null), 12.0, stripH * 4 + stripH / 2)
+    /** The line already on the last strip, in ink that shows on the paper. */
+    private val preInk get() = preLine to BrushStyle(ToolType.PEN, (if (paper.dark) 0xFFE8E2D6 else 0xFF1F2A44).toInt(), 0.6f)
 
     private val art = object : SurfaceArt {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; color = 0xFF2B2722.toInt(); textSize = 42f }
-        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt(); textSize = 26f }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; textSize = 42f }
+        // A card's drawing is lifted off it, so its tints are not matched to the card.
+        override val paperArgb: Int? get() = if (card == null) paper.paperArgb else null
         override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             val w = widthMm.toFloat(); val h = stripH.toFloat()
-            p.shader = null; p.color = 0xFFFBF7EC.toInt(); canvas.drawRect(0f, 0f, w, sheetH.toFloat(), p)
+            p.shader = null; p.color = paper.paperArgb; canvas.drawRect(0f, 0f, w, sheetH.toFloat(), p)
             if (card != null) return
-            p.color = 0xFF9CB8D8.toInt(); p.strokeWidth = 0.2f
+            p.color = (if (paper.dark) 0xFF56657D else 0xFF9CB8D8).toInt(); p.strokeWidth = 0.2f
             var y = h + 7f; while (y < 2 * h) { canvas.drawLine(0f, y, w, y, p); y += 7f }
             p.shader = LinearGradient(w * 0.45f, 0f, w, 0f, 0xFF6F8F6A.toInt(), 0xFFB79B72.toInt(), Shader.TileMode.CLAMP)
             canvas.drawRect(w * 0.45f, 3 * h + 2, w - 2, 4 * h - 2, p); p.shader = null
-            p.color = 0x22000000; p.strokeWidth = 0.25f
+            p.color = if (paper.dark) 0x33FFFFFF else 0x22000000; p.strokeWidth = 0.25f
             for (i in 1 until strips.size) canvas.drawLine(0f, h * i, w, h * i, p)
             // No words on the strips (UX-13): each strip shows what it is.
         }
         override fun drawPrinted(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             if (card != null) return
             // Public-domain wording (KJV), never ESV text (TEXT-04).
+            text.color = paper.printArgb
             canvas.save(); canvas.scale(0.1f, 0.1f)
             canvas.drawText("In the beginning God created the heaven and the earth.", 60f, (stripH.toFloat() * 2 + 9f) * 10, text)
             canvas.drawText("And the earth was without form, and void.", 60f, (stripH.toFloat() * 2 + 16f) * 10, text)
@@ -208,7 +216,7 @@ class ScratchSheet(
     private var base: Bitmap? = null
     private var baseKey: List<Any>? = null
     private var version = 0
-    private val tint = TintBlend(0xFFFBF7EC.toInt())
+    private val tint = TintBlend(paper.paperArgb)
 
     override fun onDraw(canvas: Canvas) {
         drawSheet(canvas)
@@ -225,7 +233,7 @@ class ScratchSheet(
         if (b == null || key != baseKey) {
             if (b == null || b.width != width || b.height != height) { b?.recycle(); b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888); base = b }
             val c = Canvas(b!!)
-            c.drawColor(if (card == null) 0xFFE9E2D3.toInt() else Ui.palette.bench)
+            c.drawColor(if (card != null) Ui.palette.bench else (if (paper.dark) 0xFF15161A else 0xFFE9E2D3).toInt())
             c.save()
             c.translate(ox, oy); c.scale(k, k)
             c.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
@@ -252,7 +260,7 @@ class ScratchSheet(
         canvas.translate(ox, oy); canvas.scale(k, k)
         canvas.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
         val region = lp.bounds
-        val content = TileContent(null, listOf(lp to st))
+        val content = TileContent(null, listOf(lp to st), paperArgb = art.paperArgb)
         if (st.isTint) tint.draw(canvas, RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat())) { renderer.draw(canvas, region, k.toDouble(), content) }
         else renderer.draw(canvas, region, k.toDouble(), content)
         canvas.restore()
@@ -271,7 +279,7 @@ class ScratchSheet(
             b = Bitmap.createBitmap((r.width * k).toInt().coerceIn(1, 4096), (r.height * k).toInt().coerceIn(1, 4096), Bitmap.Config.ARGB_8888)
             val c = Canvas(b); c.scale(k, k); c.translate((o.xMm - r.minX).toFloat(), (o.yMm - r.minY).toFloat())
             val beneath = Beneath(base, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (base.width - ox) / k.toDouble(), (base.height - oy) / k.toDouble()), k.toDouble())
-            p.art.draw(c, o, p.bag, k.toDouble(), o.visible, pieceInk, renderer, darkBehind = false, beneath = if (o.look.opaque) null else beneath, pageArgb = 0xFFFBF7EC.toInt())
+            p.art.draw(c, o, p.bag, k.toDouble(), o.visible, pieceInk, renderer, darkBehind = paper.dark, beneath = if (o.look.opaque) null else beneath, pageArgb = paper.paperArgb)
             pieceBmp = b; pieceKey = key
         }
         canvas.drawBitmap(b, ((r.minX * k) + ox).toFloat(), ((r.minY * k) + oy).toFloat(), null)
