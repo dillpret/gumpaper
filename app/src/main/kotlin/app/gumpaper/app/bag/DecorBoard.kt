@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -48,7 +49,6 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.model.TapeShape
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
@@ -68,24 +68,29 @@ import kotlin.math.sin
 
 /**
  * A cover, a spine, the flap or a divider's face brought up close to decorate it (BAG-14, BAG-17,
- * LETTER-01): stickers, tape and photos are laid on it and moved, turned and sized with the same
- * hands as on a page, and hold each other the same way (OBJECT-10). Tap where words go and type
- * them there. A book's cover and the flap can also be written on, with what lies there, once a pen is
- * picked. Each change is saved at once, as one undo step of the workshop.
+ * LETTER-01), as if it were a page of a notebook (owner, 2026-12-23): the satchel hangs over it with
+ * the quick slots, the eraser and the whole bag behind its buckle, and whatever is picked from it
+ * works here as it does on paper. The pen in hand writes and rubs out, tape is pulled, stickers and
+ * paper are laid down, lettering is typed where it is tapped, and what lies there is moved, turned
+ * and sized with the same hands and holds each other the same way (OBJECT-10). Each change is saved
+ * at once, as one undo step of the workshop.
  */
 @SuppressLint("ViewConstructor")
-class DecorBoard(
+internal class DecorBoard(
     context: Context,
     private val kit: DecorArt.Kit,
     private val workshop: Workshop,
     private val on: Wearer,
-    private val styleOf: (Id) -> ToolLook?,
+    private val bag: BagAtHand.Bag,
     private val desk: PictureDesk?,
+    /** The tool to begin with, or null for the first pen that can be read on it. */
+    first: BagContents.Item? = null,
     /** What was just made ("Bible", "notebook") when this is the last step of making it (CREATE-11), else null. */
     private val finishing: String? = null,
     private val onClose: () -> Unit,
 ) : FrameLayout(context) {
     private val art: LetterArt get() = kit.letters
+    private val styleOf: (Id) -> ToolLook? get() = bag.styleOf
     private fun styles(): List<LetterStyle> = workshop.contents.lettering().mapNotNull { it.stationery.style?.let(styleOf) as? LetterStyle }
 
     enum class Kind { COVER, SPINE, FLAP, FACE }
@@ -96,12 +101,17 @@ class DecorBoard(
         val aboveMm: Float = 0f,
         /** Whether a tool or holder lies over this point of it. */
         val covered: (Float, Float) -> Boolean = { _, _ -> false },
-        /** How it is written on up close, or null when it isn't. */
-        val ink: Ink? = null,
+        val ink: Ink,
         val draw: (Canvas, pxPerMm: Float, decor: Decor) -> Unit)
 
-    /** Its own ink, in its millimetres, and how a working copy of it is shown while the pen is down (all null: what is stored). */
-    class Ink(val meshes: Strokes.MeshCache, val base: () -> LabelInk, val show: (base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) -> Unit)
+    /**
+     * How it is written on: what takes the ink at a point of it (nothing where [at] gives null), and
+     * how a working copy of that ink is shown while the pen is down (all null: what is stored).
+     */
+    class Ink(val meshes: Strokes.MeshCache, val at: (Float, Float) -> Spot?, val show: (owner: Id?, base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) -> Unit)
+
+    /** Part of the bag that takes ink: its key, its own ink in its millimetres, and where a point of the whole lies in those. */
+    class Spot(val owner: Id, val base: LabelInk, val local: (Float, Float) -> FloatArray)
 
     // ---- What lies on it ----
 
@@ -189,7 +199,7 @@ class DecorBoard(
 
     private fun whole(): Seen {
         val turn = turnFor(lying()); val wide = if (turn == 0f) on.widthMm else on.heightMm; val high = (if (turn == 0f) on.heightMm else on.widthMm) + on.aboveMm
-        val top = Ui.dp(context, 84f) + inTop; val low = Ui.dp(context, 96f) + inBottom
+        val top = Ui.dp(context, 84f) + inTop; val low = Ui.dp(context, 138f) + inBottom
         val k = minOf((width * 0.88f) / wide, (height - top - low) / high, Ui.dp(context, 15f))
         return Seen(on.widthMm / 2, on.heightMm / 2, width / 2f, top + (height - top - low) / 2 + on.aboveMm * k / 2, k, turn)
     }
@@ -262,28 +272,16 @@ class DecorBoard(
                 if (f == null || riding.size < 2) float(canvas, h, true)
                 else riding.forEachIndexed { i, m -> float(canvas, if (m.id == h.id) h else Fastening.carried(m, f, h) as PlacedObject, i == 0) }
             }
-            pulling?.let { float(canvas, it, true) }
+            strip.strip?.let { float(canvas, it, true) }
             canvas.restore()
-            if (typing != null || rolling != null) return
+            if (typing != null) return
             val s = held ?: selected?.let(::clipById)?.takeIf { !fixed(it) } ?: return
             // Stacked words have no wrap to pull at.
             if ((s as PlacedObject).letters == null || !words(s).setting.stacked) for (g in ClipGestures.gripsOn(s)) { val (x, y) = seen.toView(g.x, g.y); ClipGestures.drawGrip(canvas, x, y, context, chrome) }
             val t = ClipGestures.turnOn(s, seen.k / resources.displayMetrics.density); val (x, y) = seen.toView(t.x, t.y); ClipGestures.drawTurn(canvas, x, y, context, chrome)
         }
 
-        private var downX = 0f; private var downY = 0f
-        override fun onTouchEvent(e: MotionEvent): Boolean {
-            rolling?.let { pull(it, e); return true }
-            if (writes(e)) return true
-            if (gestures.carrying) return gestures.touch(e)
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { menu?.dismiss(); downX = e.x; downY = e.y; requestUnbufferedDispatch(e); if (gestures.penDown(null, e.x, e.y)) gestures.touch(e) }
-                MotionEvent.ACTION_UP -> if (hypot(e.x - downX, e.y - downY) < Ui.dp(context, 12f)) {
-                    if (selected != null) selected = null else begin(e.x, e.y)
-                }
-            }
-            return true
-        }
+        override fun onTouchEvent(e: MotionEvent) = touched(e)
     }
 
     private val floating = Floating(kit.objects, kit.bag, kit.meshes) { o -> kit.ink.portions(piece(o).ink) }
@@ -301,12 +299,15 @@ class DecorBoard(
      */
     internal fun lay(item: BagContents.Item, xMm: Double? = null, yMm: Double? = null) {
         val sheet = item.stationery.style?.let(styleOf) as? Sheet ?: return
-        if (item.stationery.tool == ToolType.TAPE) { roll(item); return }
+        if (item.stationery.tool == ToolType.TAPE) { take(item); return }
         // A big sticker is made to fit a small cover.
         val a = on.area; val share = if (on.kind == Kind.SPINE) 0.86f else 0.7f
         val scale = minOf(1.0, a.width() * share / sheet.size.width, a.height() * share / sheet.size.height).toFloat()
         lay(ObjectArt.kindOf(item.stationery.tool), sheet.look, sheet.size, scale, keepsakeOf(item), xMm, yMm)
     }
+
+    /** Shows [piece] with its handles out, ready to be moved. */
+    internal fun show(piece: Id) { face.selected = piece }
 
     /** Lays down photo [p]. */
     internal fun lay(p: Picture) {
@@ -316,11 +317,14 @@ class DecorBoard(
     }
 
     private fun lay(kind: SurfaceKind, look: ObjectLook, size: MmSize, scale: Float, keepsake: Id?, xMm: Double?, yMm: Double?) {
-        stopRolling(); stopWriting(); menu?.dismiss()
+        dropTool(); menu?.dismiss()
         val a = on.area; val w = size.width * scale; val h = size.height * scale
-        var x = xMm ?: a.centerX().toDouble(); var y = yMm ?: a.centerY().toDouble(); var fit = 1f
+        // Zoomed in, it goes where the eye is.
+        val near = if (zoomed()) seen.toMm(width / 2f, height / 2f) else null
+        var x = xMm ?: near?.first?.coerceIn(a.left.toDouble(), a.right.toDouble()) ?: a.centerX().toDouble()
+        var y = yMm ?: near?.second?.coerceIn(a.top.toDouble(), a.bottom.toDouble()) ?: a.centerY().toDouble(); var fit = 1f
         if (xMm == null) {
-            if (on.kind == Kind.FACE || on.kind == Kind.FLAP) listOf(1f, 0.75f, 0.5f).firstNotNullOfOrNull { s -> clear(w.toFloat() * s + 2, h.toFloat() * s + 2)?.let { s to it } }?.let { (s, at) ->
+            if (near == null && (on.kind == Kind.FACE || on.kind == Kind.FLAP)) listOf(1f, 0.75f, 0.5f).firstNotNullOfOrNull { s -> clear(w.toFloat() * s + 2, h.toFloat() * s + 2)?.let { s to it } }?.let { (s, at) ->
                 // Smaller, where only that lies clear of the tools.
                 fit = s; x = at.centerX().toDouble(); y = at.centerY().toDouble()
             }
@@ -344,55 +348,7 @@ class DecorBoard(
     /** A small firm tick when a strip or sticker just laid holds something down (OBJECT-11). */
     private fun tellHeld(id: Id) { if (fastening.stuckTo(id).size > 1) performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK) }
 
-    // ---- Tape ----
-
-    /** The roll in hand: a finger or the pen pulls strips off it until it is put away. */
-    internal var rolling: BagContents.Item? = null
-        private set
-    private var pulling: PlacedObject? = null
-    private var pullId = Id.new(); private var pullX = 0.0; private var pullY = 0.0; private var square = false
-
-    private fun roll(item: BagContents.Item) {
-        stopWriting(); menu?.dismiss(); face.selected = null; rolling = item
-        Ui.selected(tape, true); hint.text = "Pull the tape across with your finger or pen. Tap Tape again when you are done."
-        face.invalidate()
-    }
-    private fun stopRolling() {
-        if (rolling == null) return
-        rolling = null; pulling = null; Ui.selected(tape, false); hint.text = HINT; face.invalidate()
-    }
-
-    private fun pull(item: BagContents.Item, e: MotionEvent) {
-        val sheet = item.stationery.style?.let(styleOf) as? Sheet ?: return
-        // A strip ends at the edge of what it is laid on.
-        val (x, y) = seen.toMm(e.x, e.y).let { (a, b) -> a.coerceIn(0.0, on.widthMm.toDouble()) to b.coerceIn(0.0, on.heightMm.toDouble()) }
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { requestUnbufferedDispatch(e); pullId = Id.new(); pullX = x; pullY = y; square = false }
-            MotionEvent.ACTION_MOVE -> {
-                val p = TapeShape.pull(pullX, pullY, x, y, sheet.size.height)
-                if (p.square != square && p.lengthMm > 8) { square = p.square; if (square) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-                pulling = TapeShape.strip(p, sheet, pullId, on.id, on.id, 0L)
-            }
-            MotionEvent.ACTION_UP -> {
-                val o = TapeShape.strip(TapeShape.pull(pullX, pullY, x, y, sheet.size.height), sheet, pullId, on.id, on.id, 0L)
-                pulling = null
-                if (o != null) { add(Decor.Piece(o.copy(surface = o.surface.copy(orderKey = topKey()), keepsake = keepsakeOf(item)))); tellHeld(o.id) }
-            }
-            MotionEvent.ACTION_CANCEL -> pulling = null
-        }
-        face.invalidate()
-    }
-
-    // ---- Writing ----
-
-    /** The tool in hand to write or rub out with on the cover or flap itself, until it is put away. */
-    internal var writing: BagContents.Item? = null
-        private set
-    private val liveInk by lazy { LiveInk(face, on.ink!!.meshes, null) }
-    private val writer by lazy { PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") } }
-    private var penDown = false
-    /** Once a stylus has written here, a finger or the palm no longer does. */
-    private var stylus = false
+    // ---- The tool in hand ----
 
     /** A pen that shows up on this colour when none in the bag does; it stays out of the bag (CREATE-11). */
     private val spare: BagContents.Item by lazy {
@@ -402,69 +358,205 @@ class DecorBoard(
     /** The pen to start with: the first at hand that can be read on this colour. */
     private fun firstPen(): BagContents.Item = (workshop.contents.quickSlots + workshop.contents.inkTools()).firstOrNull(::shows) ?: spare
 
-    internal fun openPens() {
-        val c = workshop.contents; val own = c.inkTools()
-        choose("Write or draw on the ${if (on.kind == Kind.FLAP) "flap" else "cover"}", listOf(null to (if (own.any(::shows)) own else listOf(spare) + own) + listOfNotNull(c.eraser)), "", ::write)
-    }
+    /** The satchel over it, with the eraser and all the bag's tools. */
+    internal lateinit var atHand: BagAtHand
+        private set
+
+    /** What the pen does now: an ink tool or the eraser, a roll of tape, a lettering style or the tweezers. */
+    internal var inHand: BagContents.Item = first?.takeIf { it.stationery.tool.handy() } ?: firstPen()
+        private set
+    /** The ink tool to go back to when something else is put away. */
+    private var pen: BagContents.Item = inHand.takeIf { it.stationery.tool in BrushStyle.INK_TOOLS } ?: firstPen()
+
+    private fun ToolType.handy() = this in BrushStyle.INK_TOOLS || this == ToolType.ERASER || this == ToolType.TAPE || this == ToolType.LETTERING || this == ToolType.TWEEZERS
+
+    /** The tool in hand when it writes or rubs out, else null. */
+    internal val writing: BagContents.Item? get() = inHand.takeIf { it.stationery.tool in BrushStyle.INK_TOOLS || it.stationery.tool == ToolType.ERASER }
+    /** The roll in hand, or null. */
+    internal val rolling: BagContents.Item? get() = inHand.takeIf { it.stationery.tool == ToolType.TAPE }
 
     /** Takes a pen in hand at once. */
-    internal fun startWriting() = write(firstPen())
-
+    internal fun startWriting() = take(firstPen())
     /** Takes [item] in hand to write with. */
-    internal fun write(item: BagContents.Item) {
-        stopRolling(); menu?.dismiss(); face.selected = null; writing = item
-        Ui.selected(writePill, true)
-        hint.text = if (item.stationery.tool == ToolType.ERASER) "Rub out what you wrote. Tap Write to pick a pen or put the eraser away." else WRITE_HINT
-        face.invalidate()
-    }
-    private fun stopWriting() {
-        if (writing == null) return
-        dropPen(); writing = null; Ui.selected(writePill, false); hint.text = HINT
-        if (editor == null) look(whole())
-    }
-    private fun dropPen() { if (penDown) { writer.cancel(); penUp() } }
-    private fun penUp() { penDown = false; on.ink?.show?.invoke(null, null, null); face.invalidate() }
+    internal fun write(item: BagContents.Item) = take(item)
 
-    private inner class CoverInk(pen: Pen?) : BagInkTarget(workshop, on.id, on.ink!!.base(), liveInk, pen, cover = on.kind == Kind.COVER) {
-        private val m = Matrix().also { m -> toView().invert(m) }
-        private val labelled = workshop.contents.labelBytes(on.id); private val laid = workshop.contents.decorOn(on.id)
+    /** Takes [item] in hand; the one before goes back to its place in the bag. */
+    internal fun take(item: BagContents.Item) {
+        dropTool(); menu?.dismiss(); face.selected = null
+        inHand = item
+        if (item.stationery.tool in BrushStyle.INK_TOOLS) pen = item
+        atHand.holding(item); tell()
+    }
+
+    /** Picked from the satchel or the open bag, as over a page (BAG-06, BAG-07). */
+    internal fun pick(item: BagContents.Item) {
+        val tool = item.stationery.tool; val again = item.stationery.id == inHand.stationery.id
+        when {
+            tool == ToolType.HEADING -> say("Headings go on notebook pages. Everything else in your bag works here.")
+            tool == ToolType.ERASER && again -> atHand.offerEraserSizes()
+            tool.handy() -> if (again && tool !in BrushStyle.INK_TOOLS) take(pen) else take(item)
+            else -> lay(item)
+        }
+    }
+
+    /** Calls off a line or a strip half made. */
+    private fun dropTool() { if (penDown) { writer.cancel(); penUp() }; strip.cancel(); face.invalidate() }
+
+    /** The hint for what is in hand. */
+    private fun tell() {
+        val how = when (inHand.stationery.tool) {
+            ToolType.ERASER -> "Rub out what is written here. Tap the eraser again for its size."
+            ToolType.TAPE -> "Pull the tape from where it starts to where it ends. Tap the roll again to put it back."
+            ToolType.LETTERING -> "Tap where the words go and type them."
+            ToolType.TWEEZERS -> "Pick up anything lying here to move it, or tap it for its menu."
+            else -> "Write or draw, or pick anything else from your bag. Hold a finger on what lies here to move it, tap it for its menu."
+        }
+        hint.text = if (finishing != null && steps == 0) "Your $finishing is bound. Write its name on the cover, so you can tell it apart in your bag." else how
+    }
+    /** Says [words] where the hint is, until something else is picked. */
+    private fun say(words: String) { hint.text = words; hint.announceForAccessibility(words) }
+
+    // ---- Hands on it ----
+
+    /** Whether a finger does what the pen does: only until a stylus has been used, then fingers move things as over a page. */
+    private fun fingerWorks(e: MotionEvent) = !byPen(e) && bag.fingersWrite() && !stylus
+    private fun byPen(e: MotionEvent) = e.getToolType(0).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
+    private var stylus = false
+
+    /** What the hand on it does: the tool, moving something, sliding what is zoomed in, or nothing until it lifts. */
+    private enum class Doing { NOTHING, TOOL, MOVING, SLIDING, ZOOMING, TAPPING }
+    private var doing = Doing.NOTHING
+    private var downX = 0f; private var downY = 0f; private var downAt = 0L; private var strayed = false
+    private var lastX = 0f; private var lastY = 0f
+    private val slop = Ui.dp(context, 10f)
+    /** A finger has rested on something long enough: it comes up, and the line it began goes. */
+    private val restedOn = Runnable {
+        if (doing != Doing.TOOL && doing != Doing.SLIDING && doing != Doing.TAPPING || !gestures.canHold(downX, downY)) return@Runnable
+        dropTool(); menu?.dismiss()
+        if (gestures.hold(downX, downY) != null) doing = Doing.MOVING
+    }
+
+    private fun touched(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> down(e)
+            MotionEvent.ACTION_POINTER_DOWN -> if (doing == Doing.MOVING) gestures.touch(e) else if (e.pointerCount == 2 && !(doing == Doing.TOOL && byPen(e))) {
+                // Two fingers bring it closer, whatever is in hand.
+                removeCallbacks(restedOn); dropTool(); doing = Doing.ZOOMING
+                val (mx, my) = seen.toMm(midX(e), midY(e)); spread = Spread(span(e).coerceAtLeast(1f), seen.k, mx.toFloat(), my.toFloat())
+            }
+            MotionEvent.ACTION_MOVE -> move(e)
+            MotionEvent.ACTION_POINTER_UP -> if (doing == Doing.MOVING) gestures.touch(e) else if (doing == Doing.ZOOMING) { doing = Doing.NOTHING; if (!zoomed()) look(whole()) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { removeCallbacks(restedOn); up(e); doing = Doing.NOTHING }
+        }
+        return true
+    }
+
+    private fun down(e: MotionEvent) {
+        menu?.dismiss(); moving?.end(); face.requestUnbufferedDispatch(e)
+        downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; downAt = e.eventTime; strayed = false
+        val pen = byPen(e); if (pen) stylus = true
+        val tool = inHand.stationery.tool; val tweezers = tool == ToolType.TWEEZERS
+        // What is picked out has its handles, and moves at a touch of a finger or the tweezers.
+        if ((!pen || tweezers) && face.selected != null || pen && tweezers) {
+            if (gestures.penDown(null, e.x, e.y)) { gestures.touch(e); doing = Doing.MOVING; return }
+            if (face.selected != null) { face.selected = null; doing = Doing.TAPPING; if (!pen) return }
+        }
+        if (pen) face.selected = null
+        if (tweezers && pen) { doing = Doing.NOTHING; return }
+        if (!pen && gestures.canHold(e.x, e.y)) { gestures.resting(e.x, e.y); postDelayed(restedOn, ViewConfiguration.getLongPressTimeout().toLong()) }
+        doing = if (!pen && (tweezers || !fingerWorks(e))) Doing.SLIDING
+            else if (tool == ToolType.LETTERING && e.getToolType(0) != MotionEvent.TOOL_TYPE_ERASER) Doing.TAPPING
+            else if (use(e)) Doing.TOOL else Doing.NOTHING
+    }
+
+    private fun move(e: MotionEvent) {
+        if (!strayed && hypot(e.x - downX, e.y - downY) > slop) { strayed = true; removeCallbacks(restedOn) }
+        when (doing) {
+            Doing.MOVING -> gestures.touch(e)
+            Doing.TOOL -> if (penDown) writer.move(e) else if (strip.on != null) { val (x, y) = seen.toMm(e.x, e.y); strip.move(x, y); face.invalidate() }
+            Doing.ZOOMING -> spread?.takeIf { e.pointerCount >= 2 }?.let { s -> seen = held(Seen(s.xMm, s.yMm, midX(e), midY(e), (s.k * span(e) / s.span).coerceIn(whole().k, closest()), seen.turn)); face.invalidate() }
+            Doing.SLIDING -> if (strayed && zoomed()) { seen = held(Seen(seen.xMm, seen.yMm, seen.x + e.x - lastX, seen.y + e.y - lastY, seen.k, seen.turn)); face.invalidate() }
+            Doing.TAPPING, Doing.NOTHING -> {}
+        }
+        lastX = e.x; lastY = e.y
+    }
+
+    private fun up(e: MotionEvent) {
+        val off = e.actionMasked == MotionEvent.ACTION_CANCEL
+        val quick = !off && !strayed && e.eventTime - downAt < ViewConfiguration.getLongPressTimeout()
+        // A finger's tap on something lying there opens its menu, whatever is in hand.
+        val tapped = quick && !byPen(e) && doing != Doing.MOVING && doing != Doing.ZOOMING && doing != Doing.NOTHING && inHand.stationery.tool.let { it != ToolType.LETTERING || !onWords(e.x, e.y) } && gestures.canHold(e.x, e.y)
+        if (tapped) { dropTool(); if (gestures.penDown(null, e.x, e.y)) gestures.touch(e); return }
+        when (doing) {
+            Doing.MOVING -> gestures.touch(e)
+            Doing.TOOL -> if (penDown) { writer.up(e); if (penDown) penUp() } else if (strip.on != null) {
+                val (x, y) = seen.toMm(e.x, e.y)
+                if (off) strip.cancel() else strip.up(x, y).let { o -> if (o != null) laid(o) else say("Pull the pen across to lay tape.") }
+                face.invalidate()
+            }
+            Doing.TAPPING -> if (quick && inHand.stationery.tool == ToolType.LETTERING) typeAt(e.x, e.y)
+            Doing.SLIDING, Doing.ZOOMING, Doing.NOTHING -> {}
+        }
+    }
+
+    /** Begins to use the tool in hand (or the pen's other end, which rubs out) where [e] landed; false where it can't be used. */
+    private fun use(e: MotionEvent): Boolean {
+        val (x, y) = seen.toMm(e.x, e.y); val item = inHand
+        if (x < -EDGE_MM || y < -EDGE_MM - on.aboveMm || x > on.widthMm + EDGE_MM || y > on.heightMm + EDGE_MM) return false
+        val rub = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || item.stationery.tool == ToolType.ERASER
+        if (item.stationery.tool == ToolType.TAPE && !rub) {
+            strip.down(on.id, item.stationery.style?.let(styleOf) as? Sheet ?: return false, on.widthMm, on.heightMm, x, y)
+            return true
+        }
+        // A line may start a little off the edge.
+        val spot = on.ink.at(x.toFloat().coerceIn(0f, on.widthMm), if (y < 0 && y > -EDGE_MM && on.aboveMm == 0f) 0f else y.toFloat().coerceAtMost(on.heightMm)) ?: return false
+        val pen = if (rub) null else item.stationery.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { Pen(it, id, item.stationery.keepsake) } } ?: return false
+        penDown = writer.down(face, e, CoverInk(spot, pen), pen, rub, bag.eraser.px())
+        return penDown
+    }
+
+    // ---- Tape ----
+
+    private val strip by lazy { BagTape(face) }
+    /** The strip [o] just pulled, on top of what lies there. */
+    private fun laid(o: PlacedObject) {
+        add(Decor.Piece(o.copy(surface = o.surface.copy(orderKey = topKey()), keepsake = keepsakeOf(inHand)))); tellHeld(o.id)
+    }
+
+    // ---- Lettering ----
+
+    private fun onWords(vx: Float, vy: Float) = (face.clipAt(vx, vy) as? PlacedObject)?.letters != null
+    /** The lettering style in hand was tapped at ([vx], [vy]): on words there to change them, elsewhere for new ones. */
+    private fun typeAt(vx: Float, vy: Float) {
+        (face.clipAt(vx, vy) as? PlacedObject)?.takeIf { it.letters != null }?.let { typeIn(it); return }
+        val (x, y) = seen.toMm(vx, vy)
+        if (x in on.area.left.toDouble()..on.area.right.toDouble() && y in on.area.top.toDouble()..on.area.bottom.toDouble()) begin(x, y, inHand.stationery.style?.let(styleOf) as? LetterStyle)
+    }
+
+    // ---- Writing ----
+
+    private val liveInk by lazy { LiveInk(face, on.ink.meshes, null) }
+    private val writer by lazy { PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") } }
+    private var penDown = false
+    private fun penUp() { penDown = false; on.ink.show(null, null, null, null); face.invalidate() }
+
+    private inner class CoverInk(private val spot: Spot, pen: Pen?) : BagInkTarget(workshop, spot.owner, spot.base, liveInk, pen, cover = on.kind == Kind.COVER) {
+        /** View pixels to the millimetres of what takes the ink, which may be turned: three points fix it. */
+        private val m = Matrix().also { m ->
+            val from = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
+            val to = FloatArray(6)
+            for (i in 0 until 3) { val (x, y) = seen.toMm(from[i * 2], from[i * 2 + 1]); val q = spot.local(x.toFloat(), y.toFloat()); to[i * 2] = q[0]; to[i * 2 + 1] = q[1] }
+            m.setPolyToPoly(from, 0, to, 0, 3)
+        }
+        private val labelled = workshop.contents.labelBytes(spot.owner); private val laid = workshop.contents.decorOn(spot.owner)
         override val pxPerMm = seen.k
         override fun viewToSurface() = Matrix(m)
         override fun eraserCursor(at: Triple<Float, Float, Float>?) = face.invalidate()
-        override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) { on.ink!!.show(base, stroke, decor); face.invalidate() }
+        override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) { on.ink.show(spot.owner, base, stroke, decor); face.invalidate() }
         override fun ended() {
-            if (workshop.contents.labelBytes(on.id) !== labelled || workshop.contents.decorOn(on.id) !== laid) { steps++; undone = 0 }
+            if (workshop.contents.labelBytes(spot.owner) !== labelled || workshop.contents.decorOn(spot.owner) !== laid) { steps++; undone = 0 }
             penUp(); load(); refresh()
         }
-    }
-    private fun toView() = Matrix().apply { setTranslate(-seen.xMm, -seen.yMm); postScale(seen.k, seen.k); postRotate(seen.turn); postTranslate(seen.x, seen.y) }
-
-    /** Writes, rubs out or, with two fingers, zooms with [e]; false when no pen is in hand and the touch means something else. */
-    private fun writes(e: MotionEvent): Boolean {
-        val item = writing ?: return false
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                spread = null; moving?.end()
-                val type = e.getToolType(0)
-                if (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER) stylus = true else if (stylus) return true
-                val (x, y) = seen.toMm(e.x, e.y)
-                if (x < -EDGE_MM || y < -EDGE_MM || x > on.widthMm + EDGE_MM || y > on.heightMm + EDGE_MM) return true
-                val rub = type == MotionEvent.TOOL_TYPE_ERASER || item.stationery.tool == ToolType.ERASER
-                val pen = if (rub) null else item.stationery.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { Pen(it, id, item.stationery.keepsake) } }
-                penDown = writer.down(face, e, CoverInk(pen), pen, rub, 9f)
-            }
-            MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2 && e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) {
-                dropPen()
-                val (mx, my) = seen.toMm(midX(e), midY(e)); spread = Spread(span(e).coerceAtLeast(1f), seen.k, mx.toFloat(), my.toFloat())
-            }
-            MotionEvent.ACTION_MOVE -> { val s = spread
-                if (penDown) writer.move(e)
-                else if (s != null && e.pointerCount >= 2) { seen = held(Seen(s.xMm, s.yMm, midX(e), midY(e), (s.k * span(e) / s.span).coerceIn(whole().k, closest()), seen.turn)); face.invalidate() }
-            }
-            MotionEvent.ACTION_POINTER_UP -> if (spread != null) { spread = null; if (seen.k <= whole().k * 1.05f) look(whole()) }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (penDown) { writer.up(e); if (penDown) penUp() }
-        }
-        return true
     }
 
     /** Two fingers on it: how far apart they began, how close it was then, and what lay between them. */
@@ -473,6 +565,7 @@ class DecorBoard(
     private fun span(e: MotionEvent) = hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
     private fun midX(e: MotionEvent) = (e.getX(0) + e.getX(1)) / 2
     private fun midY(e: MotionEvent) = (e.getY(0) + e.getY(1)) / 2
+    private fun zoomed() = seen.k > whole().k * 1.05f
     private fun closest() = maxOf(Ui.dp(context, 15f), whole().k)
     /** [s] slid so that the middle of the screen stays on it. */
     private fun held(s: Seen): Seen {
@@ -480,39 +573,10 @@ class DecorBoard(
         return Seen(x.toFloat().coerceIn(0f, on.widthMm), y.toFloat().coerceIn(0f, on.heightMm), width / 2f, height / 2f, s.k, s.turn)
     }
 
-    // ---- Choosing what to add ----
-
-    /** The open card of stickers or tape (test hook), or null. */
-    internal var chooser: PieceChooser? = null
-        private set
-    private var catcher: View? = null
-
-    private fun have(vararg tools: ToolType) = workshop.contents.items.filter { it.stationery.tool in tools && it.stationery.trashedAt == null }
-
-    internal fun openStickers() = choose("Lay down a sticker or paper", listOf(null to have(ToolType.STICKER), "Paper and sticky notes" to have(ToolType.SCRAP, ToolType.STICKY_NOTE)), "Your bag has no stickers yet. Close this and use Make new on the worktable to make one.")
-    internal fun openTapes() = choose("Pull some tape", listOf(null to have(ToolType.TAPE)), "Your bag has no tape yet. Close this and use Make new on the worktable to make a roll.")
-
-    private fun choose(title: String, groups: List<Pair<String?, List<BagContents.Item>>>, empty: String, onPick: (BagContents.Item) -> Unit = { lay(it) }) {
-        menu?.dismiss(); closeChooser(picked = true); face.selected = null
-        val card = PieceChooser(context, title, groups, (rolling ?: writing)?.stationery?.id, empty, styleOf) { closeChooser(picked = true); onPick(it) }
-        chooser = card
-        catcher = FrameLayout(context).apply {
-            isClickable = true; elevation = Ui.dp(context, 20f); setOnClickListener { closeChooser() }
-            addView(card, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { topMargin = inTop + gap * 2; bottomMargin = (this@DecorBoard.height - tools.top).coerceAtLeast(0) + gap })
-        }.also { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
-    }
-    /** Away with the card; with nothing [picked] from it, a pen in hand is put away too. */
-    private fun closeChooser(picked: Boolean = false): Boolean {
-        val c = catcher ?: return false
-        removeView(c); catcher = null; chooser = null
-        if (!picked) stopWriting()
-        return true
-    }
-
     /** BAG-14: a picture from the tablet, or the one just copied. */
     private fun addPhoto(from: View) {
         val desk = desk ?: return
-        stopRolling(); stopWriting(); menu?.dismiss(); face.selected = null
+        dropTool(); menu?.dismiss(); face.selected = null
         val copied = desk.copied()
         if (copied == null) { desk.pick(::lay); return }
         menu = HoldMenu.show(this, RectF(tools.left + from.left.toFloat(), tools.top + from.top.toFloat(), tools.left + from.right.toFloat(), tools.top + from.bottom.toFloat()), "Add a photo", listOf(
@@ -585,11 +649,6 @@ class DecorBoard(
     internal var editor: LetterEditor? = null
         private set
 
-    private fun begin(vx: Float, vy: Float) {
-        val (x, y) = seen.toMm(vx, vy)
-        if (x in on.area.left.toDouble()..on.area.right.toDouble() && y in on.area.top.toDouble()..on.area.bottom.toDouble()) begin(x, y)
-    }
-
     /** The longest free stretch for a label. */
     private fun free(): RectF? = listOf(90f, 60f, 40f, 26f).firstNotNullOfOrNull { clear(it, 11f) }
 
@@ -617,7 +676,7 @@ class DecorBoard(
 
     /** New words: at ([xMm], [yMm]), or where a title goes. */
     internal fun begin(xMm: Double? = null, yMm: Double? = null, picked: LetterStyle? = null) {
-        stopRolling(); stopWriting()
+        dropTool()
         val a = on.area; val mid = a.centerX().toDouble()
         val base = picked ?: last ?: styles().firstOrNull() ?: LetterStyle()
         val title = on.kind == Kind.COVER || on.kind == Kind.SPINE
@@ -703,40 +762,36 @@ class DecorBoard(
         typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
         val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p)
-        text = HINT
-        // Clear of Done in the corner, on an upright screen too.
-        maxWidth = resources.displayMetrics.widthPixels - 2 * Ui.dp(context, 130f).toInt()
     }
-    private val writePill = Ui.iconTextPill(context, IconDrawable.Icon.EDIT, "Write") { openPens() }
-    private val tape = Ui.iconTextPill(context, IconDrawable.Icon.TAPE, "Tape") { if (rolling != null) stopRolling() else openTapes() }
     private val tools = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         for (v in listOf(undo, redo)) addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         fun put(v: View) = addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (childCount > 2) leftMargin = gap })
-        if (on.ink != null) put(writePill)
-        put(Ui.iconTextPill(context, IconDrawable.Icon.STICKER, "Sticker") { stopRolling(); openStickers() })
-        put(tape)
         if (desk != null) put(Ui.iconTextPill(context, IconDrawable.Icon.PICTURE, "Photo") {}.also { v -> v.setOnClickListener { addPhoto(v) } })
         put(Ui.iconTextPill(context, IconDrawable.Icon.LETTERS, "Add words") { begin() })
     }
 
-    private fun chromeShown(on: Boolean) { for (v in listOf(tools, done, hint)) v.visibility = if (on) VISIBLE else GONE }
+    private fun chromeShown(on: Boolean) { for (v in listOf(tools, done, hint)) v.visibility = if (on) VISIBLE else GONE; atHand.shown(on) }
     private fun refresh() {
         for ((v, can) in listOf(undo to (steps > 0), redo to (undone > 0))) { v.isEnabled = can; v.alpha = if (can) 1f else 0.4f }
         if (finishing != null) done.text = if (steps > 0) "Done" else "Not now"
+        atHand.refresh()
     }
 
     init {
         isClickable = true
         addView(face, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val wrap = LayoutParams.WRAP_CONTENT
-        addView(hint, LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        addView(done, LayoutParams(wrap, wrap, Gravity.TOP or Gravity.END))
+        addView(hint, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        addView(done, LayoutParams(wrap, wrap, Gravity.TOP or BagAtHand.side(!bag.leftHanded)))
+        atHand = BagAtHand(this, bag, ::pick)
         addView(tools, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setOnApplyWindowInsetsListener { _, i ->
             @Suppress("DEPRECATION") run { inTop = i.systemWindowInsetTop; if (editor == null) inBottom = i.systemWindowInsetBottom }
-            (hint.layoutParams as LayoutParams).topMargin = inTop + gap * 2; (done.layoutParams as LayoutParams).apply { topMargin = inTop + gap * 2; rightMargin = gap * 2 }
+            (done.layoutParams as LayoutParams).apply { topMargin = inTop + gap * 2; leftMargin = gap * 2; rightMargin = gap * 2 }
             (tools.layoutParams as LayoutParams).bottomMargin = inBottom + gap * 2
+            (hint.layoutParams as LayoutParams).apply { bottomMargin = inBottom + gap * 3 + Ui.dp(context, 48f).toInt(); leftMargin = gap * 2; rightMargin = gap * 2 }
+            atHand.inset(inTop)
             requestLayout(); i
         }
         gestures.rewrap = { o, w -> val l = words(o); placed(o.id, art.set(l.text, l.setting.copy(wrapMm = w)), o.xMm, o.yMm, o.rotDeg, o.scale).item }
@@ -748,15 +803,7 @@ class DecorBoard(
             if (!face.fixed(o)) face.selected = o.id
             menu = HoldMenu.show(this, onScreen(o), name(o), choices(o), passThrough = true, top = inTop.toFloat(), sides = listOf(HoldMenu.Side.LEFT, HoldMenu.Side.RIGHT, HoldMenu.Side.BELOW, HoldMenu.Side.ABOVE))
         }
-        load(); refresh()
-        if (finishing != null) { startWriting(); hint.text = "Your $finishing is bound. Write its name on the cover, so you can tell it apart in your bag." }
-    }
-
-    /** Words over the board never reach the button beside them. */
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED); done.measure(any, any)
-        hint.maxWidth = (MeasureSpec.getSize(widthSpec) - 2 * (done.measuredWidth + gap * 4)).coerceAtLeast(0)
-        super.onMeasure(widthSpec, heightSpec)
+        load(); atHand.holding(inHand); refresh(); tell()
     }
 
     /** Where a point of what is decorated is on screen, in this view's pixels (tests). */
@@ -766,7 +813,7 @@ class DecorBoard(
     /** Whatever changes the bag, what lies here is what is stored. */
     private val changed: () -> Unit = { post { load(); refresh(); face.invalidate() } }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); workshop.addListener(changed) }
-    override fun onDetachedFromWindow() { workshop.removeListener(changed); dropPen(); if (on.ink != null) liveInk.release(); moving?.cancel(); menu?.dismiss(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { workshop.removeListener(changed); removeCallbacks(restedOn); dropTool(); liveInk.release(); atHand.release(); moving?.cancel(); menu?.dismiss(); super.onDetachedFromWindow() }
 
     /** Keeps what is being typed; true when there was a typing box to close (Back). */
     fun finishTyping(): Boolean { (editor ?: return false).finish(); return true }
@@ -774,19 +821,16 @@ class DecorBoard(
     /** Back: whatever is open over the board first; false when there is nothing and the board itself should go. */
     fun back(): Boolean {
         lookCard?.let { if (!it.back()) closeLook(); return true }
-        if (closeChooser()) return true
+        if (atHand.back()) return true
         if (finishTyping()) return true
-        if (rolling != null) { stopRolling(); return true }
-        // A book just made opens with a pen in hand: Back leaves, without putting it away first.
-        if (writing != null && finishing == null) { stopWriting(); return true }
+        // Tape, tweezers and lettering are put away first, as over a page; the eraser stays in hand there too.
+        if (writing == null) { take(pen); return true }
         return false
     }
 
     private companion object {
-        const val WRITE_HINT = "Write or draw with your pen or a finger. Two fingers zoom in. Tap Write to pick another pen or put this one away."
         /** A line can start this far off the edge. */
         const val EDGE_MM = 3f
-        const val HINT = "Add a sticker, tape, a photo or words, or tap where words should go. Tap anything on it to change it, or drag it somewhere else."
         /** Things narrower than this can be taken hold of a little outside their edge. */
         const val SMALL_MM = 14.0
         /** The longest side of a photo as it is first laid down. */

@@ -27,12 +27,14 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TilePlan
+import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileCache
@@ -137,9 +139,9 @@ class NotebookView(
      * drawn over writing must not look as if it took that writing for its title, so the area
      * covers what is under it). Shared by tiles, thumbnails, export and the contents (ENG-15).
      */
-    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: Outline? = null, lifted: Set<Id> = layer.lifted): TileContent {
+    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: Outline? = null, lifted: Set<Id> = layer.lifted, behindArgb: Int = Ui.DESK): TileContent {
         val heads = headingsOn(page).filter { it.id != skip }
-        return pageContent(page, art, binding, region, heads, layer.art(page, region, preview, lifted), layer.reach(page, region), outline) { id, r ->
+        return pageContent(page, art, binding, region, heads, layer.art(page, region, preview, lifted), layer.reach(page, region), outline, paperOf?.let { PaperEdge(it, behindArgb) }) { id, r ->
             doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) }
         }
     }
@@ -189,7 +191,7 @@ class NotebookView(
         settling = Triple(now, pages.indexOfFirst { it.id == now.page }, tiles.epochNow)
         invalidate()
     }
-    val tiles = TileCache(budget, source, meshes, standIns = standIns, extent = { if (paged) MmRect(0.0, 0.0, pageW, pageH) else null }) { postInvalidateOnAnimation() }
+    val tiles = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> if (paged) paperOf?.let { layer.reachOf(id, it, EVERYWHERE) } else null }) { postInvalidateOnAnimation() }
     val painter = TilePainter(tiles, budget)
     val live = LiveInk(this, meshes, painter)
     private val frame = TilePainter.Frame()
@@ -211,7 +213,7 @@ class NotebookView(
 
     // ---- What lies on the pages: clippings (WU-23), photos, stickers, notes and scraps (WU-26) ----
 
-    val layer = LyingLayer(this, tiles, painter, live, doc, { style(it) }, { page, x, y -> indexOf(page).takeIf { it >= 0 }?.let { pageScreen(it, x, y) } }).apply {
+    val layer: LyingLayer = LyingLayer(this, tiles, painter, live, doc, { style(it) }, { page, x, y -> indexOf(page).takeIf { it >= 0 }?.let { pageScreen(it, x, y) } }, { paperOf }).apply {
         paperArgb = binding.paperArgb
     }
     /** Draws a held clipping; set by the notebook mode. */
@@ -223,6 +225,13 @@ class NotebookView(
     /** Everything lying on each page, lowest first (OBJECT-09). */
     val lying: Map<Id, List<Placed>> get() = layer.lying
     fun lyingOn(page: Id): List<Placed> = layer.on(page)
+
+    /** Whether page [i] shows its number: not where a note or photo lies over it. */
+    fun numberShows(i: Int): Boolean {
+        if (!paged || !binding.pageNumbers) return false
+        val x = pageW / 2; val y = areaOf(i).height - NotebookArt.NUMBER_FOOT_MM - NotebookArt.NUMBER_SIZE_MM / 3
+        return (-1..1).none { layer.hides(pages[i].id, x + it * NotebookArt.NUMBER_SIZE_MM / 2, y) }
+    }
     fun lyingItem(id: Id): Placed? = layer.item(id)
     val clips: Map<Id, List<ScriptureClip>> get() = layer.clips
     /** Sets what lies on the pages; redraws the tiles where something came, went or changed. */
@@ -248,8 +257,39 @@ class NotebookView(
 
     /** Everything under screen point ([sx], [sy]), topmost first. */
     fun lyingAt(sx: Float, sy: Float): List<Placed> {
+        hangingAt(sx, sy)?.let { i -> val (x, y) = onPage(i, sx, sy); return layer.at(pages[i].id, x, y) }
         val at = pageAt(sx, sy) ?: nearestPage(sx, sy) ?: return emptyList()
         return pages.getOrNull(at.first)?.let { layer.at(it.id, at.second, at.third) }.orEmpty()
+    }
+
+    /** Screen point ([sx], [sy]) in page [i]'s millimetres, on it or not. */
+    private fun onPage(i: Int, sx: Float, sy: Float): Pair<Double, Double> = (ox + sx / pxPerMm - pageX) to (oy + sy / pxPerMm - pageY(i))
+
+    /** The page something at screen point ([sx], [sy]) hangs off, past that page's edge (OBJECT-27), or null. */
+    private fun hangingAt(sx: Float, sy: Float): Int? =
+        pagesHanging().firstOrNull { i -> val (x, y) = onPage(i, sx, sy); layer.hangsOver(pages[i].id, x, y) }
+
+    /** The page the pen writes on at screen point ([sx], [sy]): the one there, or the one a piece there hangs off. */
+    fun writableAt(sx: Float, sy: Float): Int? = hangingAt(sx, sy) ?: pageAt(sx, sy)?.first
+
+    /** The pages with something hanging off them, in order. */
+    private fun pagesHanging(): List<Int> = lying.keys.filter { layer.hanging(it).isNotEmpty() }.map(::indexOf).filter { it >= 0 }.sorted()
+
+    /**
+     * The page [p] lies on where it is now, and [p] on that page: the one under its middle, else the
+     * one most of it is on, with enough of it on the paper to hold (OBJECT-27). Null when it is
+     * beside every page.
+     */
+    fun restingPlace(p: Placed): Pair<Int, Placed>? {
+        val i0 = indexOf(p.parent).takeIf { it >= 0 } ?: return null
+        val paper = paperOf ?: return i0 to p
+        if (!paged) return Overhang.settled(p, paper)?.let { i0 to it }
+        fun on(i: Int): Placed = if (i == i0) p else p.withSurface(p.surface.copy(parent = pages[i].id)).placedAt(yMm = p.yMm + pageY(i0) - pageY(i))
+        val near = pageIndexAt(pageY(i0) + p.centre.y)
+        val i = (near - 1..near + 1).filter { it in pages.indices }.maxByOrNull { n ->
+            val here = on(n); if (here.centre.let { c -> paper.contains(c.x, c.y) }) 2.0 else Overhang.shareOn(here, paper)
+        } ?: return null
+        return Overhang.settled(on(i), paper)?.let { i to it }
     }
 
     /** The page under or nearest to screen point ([sx], [sy]) in page millimetres (in the gap between sheets: the closer one). */
@@ -299,6 +339,12 @@ class NotebookView(
     val paged: Boolean get() = binding.paged
     private val pageW: Double get() = binding.widthMm ?: 0.0
     private val pageH: Double get() = binding.heightMm ?: 0.0
+
+    /** A page's paper in its own millimetres, or null when it has no edges. */
+    private val paperOf: MmRect? = binding.let { b ->
+        if (b.widthMm == null && b.heightMm == null) null
+        else MmRect(if (b.widthMm == null) -INF else 0.0, if (b.heightMm == null) -INF else 0.0, b.widthMm ?: INF, b.heightMm ?: INF)
+    }
 
     /** Spread x of every page's left edge (pages are one column). */
     val pageX: Double get() = 0.0
@@ -418,13 +464,33 @@ class NotebookView(
         else -> binding.heightMm
     }
 
-    private fun clamp() {
+    /** How far the view may go sideways: over the pages, and as far as what hangs off them near the screen reaches (OBJECT-27). */
+    private fun sideways(w: Double, viewW: Double): Pair<Double, Double> {
+        // A page narrower than the screen stays centred; a wider one pans edge to edge.
+        val fits = w + 2 * SIDE_MM <= viewW
+        val lo = if (fits) (w - viewW) / 2 else -SIDE_MM; val hi = if (fits) lo else w + SIDE_MM - viewW
+        val h = height / pxPerMm / 2.0
+        val near = MmRect(-INF, oy - h, INF, oy + 3 * h)
+        val areas = pagesNear(near).flatMap { i -> layer.hangingAreas(pages[i].id, near.offset(-pageX, -pageY(i))).map { it.offset(pageX, 0.0) } }
+        return Overhang.pan(lo, hi, areas, viewW)
+    }
+
+    /** The pages in [area] of the spread, and those with something hanging into it. */
+    private fun pagesNear(area: MmRect): List<Int> {
+        if (pages.isEmpty()) return emptyList()
+        if (!paged) return listOf(0)
+        val seen = pageIndexAt(area.minY)..pageIndexAt(area.maxY)
+        return (seen + pagesHanging().filter { i -> i !in seen && layer.hangingAreas(pages[i].id, area.offset(-pageX, -pageY(i))).isNotEmpty() }).sorted()
+    }
+
+    /** Keeps the pages in view. Moving on from [was], it never springs back from where it had been panned to. */
+    private fun clamp(was: Double? = null) {
         if (pxPerMm <= 0f || width <= 0) return
         val viewW = width / pxPerMm.toDouble(); val viewH = height / pxPerMm.toDouble()
         val w = if (paged) pageW else binding.widthMm
         if (w != null) {
-            // A page narrower than the screen stays centred; a wider one pans edge to edge.
-            ox = if (w + 2 * SIDE_MM <= viewW) (w - viewW) / 2 else ox.coerceIn(-SIDE_MM, w + SIDE_MM - viewW)
+            val (lo, hi) = sideways(w, viewW)
+            ox = ox.coerceIn(min(lo, was ?: lo), max(hi, was ?: hi))
         }
         val h = contentHeight()
         if (h != null) {
@@ -434,8 +500,9 @@ class NotebookView(
     }
 
     fun panBy(dxPx: Float, dyPx: Float) {
+        val was = ox
         ox -= dxPx / pxPerMm; oy -= dyPx / pxPerMm
-        clamp(); invalidate(); onCameraChanged?.invoke()
+        clamp(was); invalidate(); onCameraChanged?.invoke()
     }
 
     fun zoomBy(factor: Float, fx: Float, fy: Float) {
@@ -452,9 +519,10 @@ class NotebookView(
         val s = pxPerMm
         val viewW = width / s.toDouble()
         val w = if (paged) pageW else binding.widthMm
-        val canX = w == null || w + 2 * SIDE_MM > viewW
-        val minX = if (w == null) Int.MIN_VALUE / 2 else (-SIDE_MM * s).toInt()
-        val maxX = if (w == null) Int.MAX_VALUE / 2 else ((w + SIDE_MM) * s - width).toInt().coerceAtLeast(minX)
+        val (lo, hi) = if (w == null) 0.0 to 0.0 else sideways(w, viewW).let { (a, b) -> min(a, ox) to max(b, ox) }
+        val canX = w == null || hi > lo
+        val minX = if (w == null) Int.MIN_VALUE / 2 else (lo * s).toInt()
+        val maxX = if (w == null) Int.MAX_VALUE / 2 else (hi * s).toInt().coerceAtLeast(minX)
         val h = contentHeight()
         val minY = if (h == null) Int.MIN_VALUE / 2 else (-(chromeTopPx + height * 0.3)).toInt()
         val maxY = if (h == null) Int.MAX_VALUE / 2 else (h * s - height * 0.5).toInt().coerceAtLeast(minY)
@@ -474,7 +542,7 @@ class NotebookView(
         aheadOf = sig
         tiles.ahead(if (!paged) TilePlan.around(pages[0].id, view, pageRect(0), AHEAD_MM)
             else (0..AHEAD_PAGES).flatMap { d -> if (d == 0) listOf(here) else listOf(here + d, here - d) }.mapNotNull(pages::getOrNull)
-                .flatMap { TileGrid.covering(it.id, MmRect(0.0, 0.0, pageW - 0.01, pageH - 0.01), TilePlan.FLOOR_LEVEL) })
+                .flatMap { p -> TileGrid.covering(p.id, layer.reachOf(p.id, MmRect(0.0, 0.0, pageW - 0.01, pageH - 0.01), EVERYWHERE), TilePlan.FLOOR_LEVEL) })
     }
 
     /** While flinging, the area the screen sweeps until it stops (mm), so tiles are asked for ahead (PERF-06). */
@@ -544,8 +612,9 @@ class NotebookView(
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
+            val was = ox
             ox = scroller.currX / pxPerMm.toDouble(); oy = scroller.currY / pxPerMm.toDouble()
-            clamp(); onCameraChanged?.invoke()
+            clamp(was); onCameraChanged?.invoke()
             postInvalidateOnAnimation()
         }
     }
@@ -598,13 +667,26 @@ class NotebookView(
         paperPaint.color = binding.paperArgb or 0xFF000000.toInt()
         numberPaint.color = NotebookArt.numberArgb(binding)
         numberPaint.textSize = (NotebookArt.NUMBER_SIZE_MM.toFloat() * k).coerceIn(9f, 40f)
-        val first = if (paged) pageIndexAt(view.minY - pageH) else 0
-        val last = if (paged) pageIndexAt(view.maxY + pageH) else 0
-        for (i in first..last) {
+        val shown = pagesNear(view)
+        val coveredOn = HashMap<Int, List<Pair<MmRect, Long>>>()
+        for (i in shown) {
             val r = pageRect(i)
             val vis = MmRect(max(r.minX, view.minX), max(r.minY, view.minY), min(r.maxX, view.maxX), min(r.maxY, view.maxY))
-            if (vis.isEmpty) continue
             val s = pages[i]
+            // What the page takes up with everything hanging off it into view (OBJECT-27).
+            val px = if (paged) r.minX else 0.0; val py = if (paged) r.minY else 0.0
+            val bounds = r.offset(-px, -py); val here = view.offset(-px, -py)
+            val reach = layer.reachOf(s.id, bounds, here)
+            val local = MmRect(max(reach.minX, here.minX), max(reach.minY, here.minY), min(reach.maxX, here.maxX), min(reach.maxY, here.maxY))
+            if (local.isEmpty) continue
+            fun drawTiles() {
+                painter.draw(canvas, s.id, layer.reachOf(s.id, bounds, here.outset(2 * view.height)), local, level, k, ox - px, oy - py, dirY, frame,
+                    path?.let { MmRect(it.minX - px, it.minY - py, it.maxX - px, it.maxY - py) })
+                missing += frame.missing; blank += frame.blank
+                coveredOn[i] = ArrayList(frame.covered)
+            }
+            // The page itself is off screen: only what hangs off it is wanted, drawn below.
+            if (vis.isEmpty) { canvas.save(); canvas.clipRect(0, 0, 0, 0); drawTiles(); canvas.restore(); continue }
             page.set(((max(r.minX, view.minX - 1) - ox) * k).toFloat(), ((max(r.minY, view.minY - 1) - oy) * k).toFloat(),
                 ((min(r.maxX, view.maxX + 1) - ox) * k).toFloat(), ((min(r.maxY, view.maxY + 1) - oy) * k).toFloat())
             if (paged || binding.widthMm != null || binding.heightMm != null) {
@@ -619,23 +701,24 @@ class NotebookView(
             canvas.drawRect(page, paperPaint)
             canvas.save()
             canvas.clipRect(page)
-            val local = MmRect(vis.minX - r.minX + (if (paged) 0.0 else r.minX), vis.minY - r.minY + (if (paged) 0.0 else r.minY),
-                vis.maxX - r.minX + (if (paged) 0.0 else r.minX), vis.maxY - r.minY + (if (paged) 0.0 else r.minY))
-            val bounds = if (paged) MmRect(0.0, 0.0, pageW, pageH) else r
-            val px = if (paged) r.minX else 0.0; val py = if (paged) r.minY else 0.0
-            painter.draw(canvas, s.id, bounds, local, level, k, ox - px, oy - py, dirY, frame,
-                path?.let { MmRect(it.minX - px, it.minY - py, it.maxX - px, it.maxY - py) })
-            missing += frame.missing; blank += frame.blank
-            val covered = ArrayList(frame.covered)
+            drawTiles()
+            val covered = coveredOn.getValue(i)
             layer.drawExtras(canvas, s.id, k, ox - px, oy - py, covered)
             live.draw(canvas, s.id, k, ox - px, oy - py, covered)
             // Wet ink begun on the page above or below that has run onto this one.
             if (paged) for (j in intArrayOf(i - 1, i + 1)) if (j in pages.indices) live.drawWet(canvas, pages[j].id, k, ox - pageX, oy - pageY(j))
             drawFloating(canvas, i, k, px, py)
             canvas.restore()
-            if (paged && binding.pageNumbers) {
+            if (numberShows(i)) {
                 // Small page numbers at the outer foot of each sheet (paged look, CREATE-08).
                 canvas.drawText((i + 1).toString(), ((r.minX + pageW / 2 - ox) * k).toFloat(), ((r.maxY - NotebookArt.NUMBER_FOOT_MM - oy) * k).toFloat(), numberPaint)
+            }
+        }
+        // What hangs off a page lies over the pages beside it, an earlier page's on top as [NotebookInput] has it.
+        for (i in shown.asReversed()) {
+            val px = if (paged) pageX else 0.0; val py = if (paged) pageY(i) else 0.0
+            layer.drawHanging(canvas, pages[i].id, k, ox - px, oy - py, view.offset(-px, -py), coveredOn[i] ?: continue, { painter.again(canvas, pages[i].id, it, level, k, ox - px, oy - py) }) {
+                for (j in i - 1..i + 1) if (j in pages.indices) live.drawWet(canvas, pages[j].id, k, ox - px, oy - (if (paged) pageY(j) else 0.0))
             }
         }
         layer.drawHeld(canvas, k)
@@ -711,5 +794,6 @@ class NotebookView(
         /** Paper kept in view under a clipping that just lay down, to write on. */
         const val ROOM_MM = 25.0
         private const val INF = 1e7
+        private val EVERYWHERE = MmRect(-INF, -INF, INF, INF)
     }
 }

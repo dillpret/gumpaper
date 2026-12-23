@@ -1,9 +1,11 @@
 package app.gumpaper.app.notebook
 
+import android.graphics.Color
 import android.graphics.Paint
 import app.gumpaper.app.export.Sheet
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.export.ExportPlan
+import app.gumpaper.core.model.Overhang
 import app.gumpaper.ink.PageDrawing
 
 /**
@@ -21,15 +23,18 @@ object NotebookSheets {
         val stored = mode.stored
         return range.filter { it in 1..stored.size }.map { n ->
             val s = stored[n - 1]
-            Sheet(w, h, "page $n") { canvas, renderer, k ->
-                val region = MmRect(0.0, 0.0, w, h)
+            val paper = MmRect(0.0, 0.0, w, h)
+            // Room for what hangs off the page, so nothing written there is lost (OBJECT-27).
+            val region = Overhang.sheet(paper, paper, mode.view.lyingOn(s.id))
+            Sheet(region.width, region.height, "page $n") { canvas, renderer, k ->
+                if (region != paper) canvas.drawColor(Color.WHITE)
                 // The page as its tiles show it: headings, clippings, photos and everything else on it.
-                PageDrawing.draw(canvas, renderer, region, k, mode.view.pageContent(s.id, region, preview = false, skip = null, outline = s.outline, lifted = emptySet()))
-                if (b.pageNumbers) {
+                PageDrawing.draw(canvas, renderer, region, k, mode.view.pageContent(s.id, region, preview = false, skip = null, outline = s.outline, lifted = emptySet(), behindArgb = Color.WHITE))
+                if (mode.view.numberShows(n - 1)) {
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         textAlign = Paint.Align.CENTER; color = NotebookArt.numberArgb(b); textSize = (NotebookArt.NUMBER_SIZE_MM * k).toFloat()
                     }
-                    canvas.drawText(n.toString(), (w / 2 * k).toFloat(), ((h - NotebookArt.NUMBER_FOOT_MM) * k).toFloat(), p)
+                    canvas.drawText(n.toString(), ((w / 2 - region.minX) * k).toFloat(), ((h - NotebookArt.NUMBER_FOOT_MM - region.minY) * k).toFloat(), p)
                 }
             }
         }
@@ -45,9 +50,12 @@ object NotebookSheets {
         val inkBounds = mode.doc.inkIn(s.id, EVERYWHERE, withPreview = false).fold(MmRect.EMPTY) { acc, i -> acc.union(i.portion.bounds) }
             .let { ink -> mode.view.lyingOn(s.id).fold(ink) { acc, p -> acc.union(p.area(1.0)) } }
         val rects = ExportPlan.canvasSheets(inkBounds, b.widthMm, b.heightMm)
-        return rects.mapIndexed { i, r ->
+        val paper = mode.view.areaOf(0)
+        return rects.mapIndexed { i, cut ->
+            val r = Overhang.sheet(cut, paper, mode.view.lyingOn(s.id))
             Sheet(r.width, r.height, if (rects.size == 1) "canvas" else "part ${i + 1}") { canvas, renderer, k ->
-                PageDrawing.draw(canvas, renderer, r, k, mode.view.pageContent(s.id, r, preview = false, skip = null, outline = s.outline, lifted = emptySet()))
+                if (r != cut) canvas.drawColor(Color.WHITE)
+                PageDrawing.draw(canvas, renderer, r, k, mode.view.pageContent(s.id, r, preview = false, skip = null, outline = s.outline, lifted = emptySet(), behindArgb = Color.WHITE))
             }
         }
     }

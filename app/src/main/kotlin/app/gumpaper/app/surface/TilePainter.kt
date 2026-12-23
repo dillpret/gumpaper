@@ -83,18 +83,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         val keys = TileGrid.covering(surface, visible, level)
         val complete = keys.all { tiles.get(it) != null }
         request(surface, visible, bounds, level, dirY, path, complete)
-        if (!complete) snaps[surface]?.let { sn ->
-            sn.usedAt = frameNo
-            // Only under the missing tiles: drawing the whole last frame under a screen of
-            // present tiles was a full screen of extra texture reads on every blurry frame.
-            for (key in keys) if (tiles.get(key) == null) {
-                val r = key.rect
-                canvas.save()
-                canvas.clipRect(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
-                for ((sk, t) in sn.tiles) if (t.bitmap.width > 1 && sk.rect.intersects(r)) draw(canvas, t, sk, null, paint)
-                canvas.restore()
-            }
-        }
+        if (!complete) drawSnap(canvas, surface, keys)
         val now = SystemClock.uptimeMillis()
         val fading = ValueAnimator.areAnimatorsEnabled()
         var fresh = true
@@ -129,6 +118,40 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         if (out.settled) keepSnap(surface, keys)
     }
 
+    /** The last whole frame of [surface], where tiles of [keys] are missing. */
+    private fun drawSnap(canvas: Canvas, surface: Id, keys: List<TileKey>) {
+        val sn = snaps[surface] ?: return
+        sn.usedAt = frameNo
+        // Only under the missing tiles: drawing the whole last frame under a screen of
+        // present tiles was a full screen of extra texture reads on every blurry frame.
+        for (key in keys) if (tiles.get(key) == null) {
+            val r = key.rect
+            canvas.save()
+            canvas.clipRect(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
+            for ((sk, t) in sn.tiles) if (t.bitmap.width > 1 && sk.rect.intersects(r)) draw(canvas, t, sk, null, paint)
+            canvas.restore()
+        }
+    }
+
+    /**
+     * Draws the tiles of [surface] over [area] once more in the same frame as [draw], which has
+     * asked for them: what hangs off a page goes over whatever lies beside the page (OBJECT-27),
+     * so it is drawn after that, under a clip of its own.
+     */
+    fun again(canvas: Canvas, surface: Id, area: MmRect, level: Int, k: Float, ox: Double, oy: Double) {
+        if (area.isEmpty || k <= 0f) return
+        this.k = k; this.ox = ox; this.oy = oy
+        val keys = TileGrid.covering(surface, area, level)
+        drawSnap(canvas, surface, keys)
+        val now = SystemClock.uptimeMillis()
+        for (key in keys) {
+            val tile = tiles.get(key)
+            val a = appeared[key]?.let { ((now - it).toFloat() / FADE_MS).coerceIn(0f, 1f) } ?: 1f
+            if (tile == null || a < 1f) drawFallback(canvas, key)
+            if (tile != null) draw(canvas, tile, key, null, if (a < 1f) fade.apply { alpha = (255 * a).toInt() } else paint)
+        }
+    }
+
     // ---- Asking for tiles ----
 
     /** The last plan of a surface, re-sent while the tiles it covers stay the same. */
@@ -150,7 +173,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             return
         }
         val s = TileGrid.mmSize(level)
-        val sig = listOf(level, dirY, prefetch, covered, bounds.maxX, bounds.maxY,
+        val sig = listOf(level, dirY, prefetch, covered, bounds.minX, bounds.minY, bounds.maxX, bounds.maxY,
             floor(visible.minX / s).toInt(), floor(visible.maxX / s).toInt(), floor(visible.minY / s).toInt(), floor(visible.maxY / s).toInt())
         val now = SystemClock.uptimeMillis()
         val last = asked[surface]

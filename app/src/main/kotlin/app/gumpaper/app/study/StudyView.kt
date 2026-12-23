@@ -26,6 +26,7 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.nav.DividerFollow
@@ -33,6 +34,7 @@ import app.gumpaper.core.notes.LabelFan
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
+import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileCache
@@ -105,9 +107,12 @@ class StudyView(
         if (art == null && key.surface !in inkOnly) return@TileSource null
         val seen = otherLayers.fold(layer.reach(key.surface, key.rect)) { r, l -> if (r === key.rect) l.reach(key.surface, key.rect) else r }
         val ink = doc.inkIn(key.surface, seen).map { it.portion to style(it.style) }
-        TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) }, paperArgb = if (art == null) marginPaperArgb else art.paperArgb)
+        TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) }, paperArgb = if (art == null) marginPaperArgb else art.paperArgb, edge = paperOn(key.surface)?.let { PaperEdge(it, Ui.DESK) })
     }
-    val tiles: TileCache = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> layout?.takeIf { id == surface }?.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) } }) { key ->
+    /** The page itself, whose edge things may hang off (OBJECT-27); a margin section has none. */
+    private fun paperOn(id: Id): MmRect? = papers[id]
+    private val papers = ConcurrentHashMap<Id, MmRect>()
+    val tiles: TileCache = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> paperOn(id)?.let { layer.reachOf(id, it, EVERYWHERE) } }) { key ->
         // Only the view showing the tile's surface redraws: a margin tile arriving must not redraw
         // the page mid-scroll, nor a page tile the margin.
         if (key.surface == surface) postInvalidateOnAnimation()
@@ -130,7 +135,7 @@ class StudyView(
     /** Clippings, photos, stickers, notes and scraps lying on the page (OBJECT-09), as in notebooks. */
     val layer: LyingLayer = LyingLayer(this, tiles, painter, live, doc, { style(it) }, { paper, x, y ->
         if (paper == surface) ((x - ox) * pxPerMm).toFloat() to ((y - oy) * pxPerMm).toFloat() else null
-    })
+    }, ::paperOn)
     /** What lies on paper that other views draw from [tiles] (the margin's sections). */
     val otherLayers = CopyOnWriteArrayList<LyingLayer>()
     private val frame = TilePainter.Frame()
@@ -158,6 +163,7 @@ class StudyView(
     fun show(surface: Id, layout: FrozenLayout, art: SurfaceArt, yMm: Double, zoom: Float = 0f) {
         val newSurface = this.surface != surface
         if (newSurface) { arts.clear(); live.clearFresh() }
+        papers[surface] = MmRect(0.0, 0.0, layout.widthMm, layout.heightMm)
         arts[surface] = art
         this.surface = surface
         painter.dropSnaps()
@@ -283,9 +289,10 @@ class StudyView(
     fun panBy(dxPx: Float, dyPx: Float) {
         if (dyPx != 0f) atTop = false
         // A page that fits beside the satchel does not pan sideways.
-        if (layout?.let { fits(it) } != true) ox -= dxPx / pxPerMm
+        val was = ox
+        if (layout?.let(::pansSideways) == true) ox -= dxPx / pxPerMm
         oy -= dyPx / pxPerMm
-        clamp(); invalidate(); onCameraChanged?.invoke()
+        clamp(was); invalidate(); onCameraChanged?.invoke()
     }
 
     fun zoomBy(factor: Float, fx: Float, fy: Float) {
@@ -315,11 +322,11 @@ class StudyView(
         if (vy != 0f) atTop = false
         val l = layout ?: return
         val s = pxPerMm
-        val maxX = ((l.widthMm * s) - width + chromeRightPx).toInt().coerceAtLeast(0)
+        val (lo, hi) = sideways(l)
         val maxY = ((l.heightMm * s) - height * 0.5).toInt().coerceAtLeast(0)
-        val canPanX = !fits(l)
+        val canPanX = pansSideways(l)
         scroller.fling((ox * s).toInt(), (oy * s).toInt(), if (canPanX) -vx.toInt() else 0, -vy.toInt(),
-            if (canPanX) -chromeLeftPx.toInt() else (ox * s).toInt(), if (canPanX) maxX else (ox * s).toInt(), (-height * 0.3).toInt(), maxY)
+            if (canPanX) (min(lo, ox) * s).toInt() else (ox * s).toInt(), if (canPanX) (max(hi, ox) * s).toInt() else (ox * s).toInt(), (-height * 0.3).toInt(), maxY)
         postInvalidateOnAnimation()
     }
 
@@ -359,13 +366,35 @@ class StudyView(
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
-    private fun clamp() {
-        val l = layout ?: return
-        val viewW = width / pxPerMm; val viewH = height / pxPerMm
+    /** How far the page may go sideways by itself: [ox] from the first to the second. */
+    private fun pageSideways(l: FrozenLayout): Pair<Double, Double> {
         // A page wider than the clear part can pan until either edge meets it; a page that fits
         // stays wholly inside it (centred where it rests: start, zoom; DividerFollow on resize).
-        val a = -chromeLeftPx / pxPerMm.toDouble(); val b = l.widthMm - viewW + chromeRightPx / pxPerMm
-        ox = ox.coerceIn(min(a, b), max(a, b))
+        val a = -chromeLeftPx / pxPerMm.toDouble(); val b = l.widthMm - width / pxPerMm + chromeRightPx / pxPerMm
+        return min(a, b) to max(a, b)
+    }
+
+    /** [pageSideways], and as far as what hangs off the page near the screen reaches (OBJECT-27). */
+    private fun sideways(l: FrozenLayout): Pair<Double, Double> {
+        val (lo, hi) = pageSideways(l); val s = surface ?: return lo to hi
+        val h = height / pxPerMm / 2.0
+        val near = layer.hangingAreas(s, MmRect(-FAR_MM, oy - h, l.widthMm + FAR_MM, oy + 3 * h))
+        return Overhang.pan(lo, hi, near, width / pxPerMm.toDouble(), chromeLeftPx / pxPerMm.toDouble(), chromeRightPx / pxPerMm.toDouble())
+    }
+
+    /** A page that fits stays put, unless something hanging off it is out of sight or it was panned to one. */
+    private fun pansSideways(l: FrozenLayout): Boolean {
+        if (!fits(l)) return true
+        val own = pageSideways(l)
+        return ox < own.first - 0.01 || ox > own.second + 0.01 || sideways(l) != own
+    }
+
+    /** Keeps the page in view. Moving on from [was], it never springs back from where it had been panned to. */
+    private fun clamp(was: Double? = null) {
+        val l = layout ?: return
+        val viewH = height / pxPerMm
+        val (lo, hi) = sideways(l)
+        ox = ox.coerceIn(min(lo, was ?: lo), max(hi, was ?: hi))
         oy = oy.coerceIn(-viewH * 0.3, max(0.0, l.heightMm - viewH * 0.5))
     }
 
@@ -397,8 +426,9 @@ class StudyView(
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
+            val was = ox
             ox = scroller.currX / pxPerMm.toDouble(); oy = scroller.currY / pxPerMm.toDouble()
-            clamp(); onCameraChanged?.invoke()
+            clamp(was); onCameraChanged?.invoke()
             postInvalidateOnAnimation()
         }
     }
@@ -434,7 +464,10 @@ class StudyView(
         }
         canvas.drawRect(page, paperPaint)
 
-        val visible = MmRect(max(0.0, ox), max(0.0, oy), min(l.widthMm, ox + width / k), min(l.heightMm, oy + height / k))
+        val paper = MmRect(0.0, 0.0, l.widthMm, l.heightMm)
+        val view = visibleMm()
+        val reach = layer.reachOf(s, paper, view)
+        val visible = MmRect(max(reach.minX, ox), max(reach.minY, oy), min(reach.maxX, ox + width / k), min(reach.maxY, oy + height / k))
         if (visible.isEmpty) return
         if (oy != lastOy) { dirY = if (oy > lastOy) 1 else -1; lastOy = oy }
         val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
@@ -445,9 +478,9 @@ class StudyView(
         canvas.clipRect(page)
         // Stand-ins kept ready round the screen, so a fling faster than the tiles still finds a blurry page.
         val cell = Triple(s, l, floor((visible.minY + visible.maxY) / 2 / TileGrid.mmSize(TilePlan.FLOOR_LEVEL)))
-        if (cell != aheadOf) { aheadOf = cell; tiles.ahead(TilePlan.around(s, visible, MmRect(0.0, 0.0, l.widthMm, l.heightMm), 8000.0)) }
+        if (cell != aheadOf) { aheadOf = cell; tiles.ahead(TilePlan.around(s, visible, paper, 8000.0)) }
         painter.beginFrame()
-        painter.draw(canvas, s, MmRect(0.0, 0.0, l.widthMm, l.heightMm), visible, level, k, ox, oy, dirY, frame)
+        painter.draw(canvas, s, layer.reachOf(s, paper, view.outset(2 * view.height)), visible, level, k, ox, oy, dirY, frame)
         // Ink committed since its tiles were drawn, and the stroke under the pen.
         live.draw(canvas, s, k, ox, oy, frame.covered)
         // XREF-10: the pressed verse softly lit while its slip is open.
@@ -456,6 +489,7 @@ class StudyView(
         clipPainter?.beginFrame()
         layer.drawExtras(canvas, s, k, ox, oy, frame.covered)
         canvas.restore()
+        layer.drawHanging(canvas, s, k, ox, oy, view, frame.covered, { painter.again(canvas, s, it, level, k, ox, oy) }) { live.drawWet(canvas, s, k, ox, oy) }
         // The selected thing's grip, the carried one and one still being placed, over everything on the page.
         layer.drawHeld(canvas, k)
 
@@ -799,6 +833,8 @@ class StudyView(
     fun release() { glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release() }
 
     private companion object {
+        const val FAR_MM = 1e4
+        val EVERYWHERE = MmRect(-1e7, -1e7, 1e7, 1e7)
         const val FLAG_W_MM = 7.0
         const val FLAG_H_MM = 3.2
         const val LINK_W_MM = 5.0

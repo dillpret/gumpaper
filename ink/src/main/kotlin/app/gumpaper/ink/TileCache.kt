@@ -110,6 +110,15 @@ class TileCache(
     fun showsSince(surface: Id, local: MmRect, since: Long): Boolean =
         wanted.keys.none { it.surface == surface && TileGrid.touched(it, local) && (tilesOf(it).peek(it)?.epoch ?: Long.MAX_VALUE) < since }
 
+    /**
+     * Lets go of the tiles of [surface] that meet [local] and were rendered before [since], once
+     * those on screen are newer: ones off screen or at another zoom are not asked for again until
+     * they are looked at, and until then would keep [showsSince] waiting for ever.
+     */
+    fun dropBefore(surface: Id, local: MmRect, since: Long) {
+        for (key in wanted.keys) if (key.surface == surface && TileGrid.touched(key, local) && (tilesOf(key).peek(key)?.epoch ?: Long.MAX_VALUE) < since) tilesOf(key).remove(key)
+    }
+
     /** Marks tiles of [surface] that meet [local] stale at every level. */
     fun invalidate(surface: Id, local: MmRect) {
         epoch++
@@ -247,12 +256,12 @@ class TileCache(
         val content = source.content(key) ?: return null
         val t1 = System.nanoTime()
         // A tile with nothing on it (most of a margin section) costs no memory: one shared pixel.
-        if (content.art == null && content.ink.isEmpty() && content.lying.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
+        if ((content.art == null || content.edge?.paper?.intersects(key.rect) == false) && content.ink.isEmpty() && content.lying.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
         val r = area ?: key.rect
         val bmp = if (area != null) Bitmap.createBitmap(Math.round(r.width * key.pxPerMm).toInt(), Math.round(r.height * key.pxPerMm).toInt(), Bitmap.Config.ARGB_8888)
             else scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
         // Opaque paper: the tile is drawn without blending (scratch bitmaps are reused, so set both ways).
-        bmp.setHasAlpha(!(content.art?.opaque == true && (content.outline == null || content.outline.isRectangle)))
+        bmp.setHasAlpha(!(content.art?.opaque == true && (content.outline == null || content.outline.isRectangle) && content.edge?.covers(r) != false))
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         val scale = key.pxPerMm.toFloat()

@@ -62,10 +62,6 @@ class LetterBench(
         scratch.letters = { c, k, wMm, stripMm -> onSheet(c, k, wMm, stripMm) }
         addView(BenchLayout.lay(context, "Lettering style", "The letters show at their real size. Lettering already on your pages stays as it is.", null, scroll, scratch,
             onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done") { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
         build()
     }
 
