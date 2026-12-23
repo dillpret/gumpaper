@@ -7,9 +7,14 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.Arrange
+import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.BookRow
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.Place
 import app.gumpaper.text.decor.Decor
 
 /**
@@ -72,8 +77,9 @@ class NoteEntry(val id: Id, val book: Id, val bookName: String, val argb: Int, v
 
 /** How bound Bibles look standing in the bag: cover, spine and page edges. */
 object BookArt {
-    const val W = 37f
-    const val H = 110f
+    /** A cover is two by three, as most books are (owner, 2026-12-23: they were long and narrow). */
+    const val W = 64f
+    const val H = 96f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
     private val r = RectF()
@@ -83,13 +89,25 @@ object BookArt {
 
     fun width(b: BookCover) = if (b.spineOut) SPINE_W else W
 
-    /** Draws [b] as it stands, with its top-left corner at ([x], [y]) in face millimetres. */
-    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null) =
+    /**
+     * Draws [b] as it stands, with its top-left corner at ([x], [y]) in face millimetres. On a
+     * canvas turned [rotDeg] for it, its shadow still falls the way every other does, further off
+     * while it is [lifted].
+     */
+    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, rotDeg: Float = 0f, lifted: Boolean = false) {
+        val lift = if (lifted) 2.5f else 0f
+        val a = Math.toRadians(-rotDeg.toDouble()); val dx = 1.2f + lift * 0.4f; val dy = 1.6f + lift
+        shadowX = (dx * Math.cos(a) - dy * Math.sin(a)).toFloat(); shadowY = (dx * Math.sin(a) + dy * Math.cos(a)).toFloat()
         if (b.spineOut) spine(canvas, b, x, y, face) else front(canvas, b, x, y, face)
+        shadowX = 1.2f; shadowY = 1.6f
+    }
+
+    private var shadowX = 1.2f
+    private var shadowY = 1.6f
 
     /** [b]'s spine: its cover's colour rounding away at both sides, with raised bands, its label, ink and whatever is laid on it ([things] while that is being changed). */
     fun spine(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, things: Decor? = null) {
-        r.set(x + 1.2f, y + 1.6f, x + SPINE_W + 1.6f, y + H + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
+        r.set(x, y, x + SPINE_W + 0.4f, y + H); r.offset(shadowX, shadowY); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
         canvas.save(); canvas.translate(x, y); bareSpine(canvas, b)
         val owner = BagInk.spineOf(b.book.id); val ink = face?.shown(owner, b.spineLabel) ?: b.spineLabel
         // The name written for the cover goes on the spine too, until the spine has something of its own.
@@ -135,7 +153,7 @@ object BookArt {
 
     /** [b] standing front out, with whatever is laid on it ([things] while that is being changed). */
     fun front(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, things: Decor? = null) {
-        r.set(x + 1.2f, y + 1.6f, x + W + 2.2f, y + H + 1.6f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
+        r.set(x, y, x + W + 1f, y + H); r.offset(shadowX, shadowY); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
         p.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
         r.set(x + 2f, y + 2f, x + W + 2.5f, y + H - 2f); canvas.drawRect(r, p)
         // Ink written straight on the cover, in cover millimetres (owner, 2026-12-19).
@@ -176,15 +194,44 @@ object BookArt {
 
     /** The ink of a cover's [label] in the cover's own millimetres, where a name on the plate stands (BAG-17). */
     fun inkOn(label: LabelInk): LabelInk = label.toObject(10f, 21.5f, W - 5f, 21.5f + (W - 12f) * LabelInk.H / LabelInk.W)
+}
 
-    /** Where each of [books] stands on its divider, in face millimetres; the one open in study a little raised. */
-    fun spots(books: List<BookCover>, raise: Boolean): List<RectF> {
-        var x = 18f
-        return books.mapIndexed { i, b ->
-            // Spines stand close together, covers with room round them.
-            if (i > 0) x += if (b.spineOut && books[i - 1].spineOut) 2f else 9f
-            val y = if (raise && b.open) 16f else 22f
-            RectF(x, y, x + width(b) + 1f, y + H).also { x += width(b) }
+/** A book lying in the open bag: [place] is the middle of its top edge on the divider, turned about that point like a tool. */
+class BagBook(val cover: BookCover, val place: Place) {
+    val id: Id get() = cover.book.id
+    val wMm: Float get() = BookArt.width(cover)
+    /** The upright outline of the book as it lies. */
+    val box: RectF get() = Arrange.turnedBox(place.xMm, place.yMm, wMm.toDouble(), BookArt.H.toDouble(), place.rotDeg).let { RectF(it.minX.toFloat(), it.minY.toFloat(), it.maxX.toFloat(), it.maxY.toFloat()) }
+
+    /** A face point in the cover's (or spine's) own millimetres, from its top-left corner. */
+    fun local(mx: Float, my: Float): FloatArray {
+        val (x, y) = Arrange.toLocal(place.xMm, place.yMm, place.rotDeg, mx.toDouble(), my.toDouble())
+        return floatArrayOf(x.toFloat() + wMm / 2, y.toFloat())
+    }
+
+    fun contains(mx: Float, my: Float): Boolean = local(mx, my).let { it[0] in 0f..wMm + 1f && it[1] in 0f..BookArt.H }
+
+    /** Draws it at [at], where it lies unless it is being carried. */
+    fun draw(canvas: Canvas, face: BagFace, at: Place = place, lifted: Boolean = false) {
+        canvas.save(); canvas.translate(at.xMm.toFloat(), at.yMm.toFloat() - if (lifted) 2.5f else 0f); canvas.rotate(at.rotDeg)
+        BookArt.draw(canvas, cover, -wMm / 2, 0f, face, at.rotDeg, lifted)
+        canvas.restore()
+    }
+
+    companion object {
+        /** How far the book open in study is raised. */
+        private const val RAISE = 6.0
+
+        fun standing(b: BookCover) = BookRow.Standing(b.book.id, b.book.kind == BookKind.NOTEBOOK, BookArt.width(b).toDouble(), b.spineOut)
+
+        /** The books of [covers] on [divider], the topmost last (BAG-02, BAG-18); with [raise] the one open in study a little higher. */
+        fun on(contents: BagContents, divider: Id?, covers: List<BookCover>, raise: Boolean = false): List<BagBook> {
+            if (divider == null) return emptyList()
+            val by = covers.associateBy { it.book.id }
+            return BookRow.on(contents, divider, covers.map(::standing), BookArt.H.toDouble(), BagFace.FACE_W).map { (s, p) ->
+                val b = by.getValue(s.book)
+                BagBook(b, if (raise && b.open) p.copy(yMm = p.yMm - RAISE) else p)
+            }
         }
     }
 }

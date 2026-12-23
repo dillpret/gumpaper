@@ -78,10 +78,10 @@ class EverydaySlipsTest {
         val w = on(s) { a -> a.study!!.bag.openWorkshop() }
         val c = on(s) { a -> a.study!!.bag.workshopContents() }
         on(s) { w.showDivider(c.bibleDivider!!) }
-        val bibles = on(s) { w.booksOn(w.divider).map { it.first.book.id } }
+        val bibles = on(s) { w.booksOn(w.divider).map { it.id } }
         assertTrue(bibles.isNotEmpty())
         assertFalse("BAG-18: a notebook doesn't stand with the Bibles", nb.id in bibles)
-        assertTrue("BAG-18: it stands on the notebook divider", on(s) { w.booksOn(c.notebookDivider).any { it.first.book.id == nb.id } })
+        assertTrue("BAG-18: it stands on the notebook divider", on(s) { w.booksOn(c.notebookDivider).any { it.id == nb.id } })
 
         // "+" and Undo come back to the Bibles, still standing there.
         val tabs = on(s) { a -> a.study!!.bag.workshopContents().liveDividers.associate { it.id to it.tabX } }
@@ -93,7 +93,7 @@ class EverydaySlipsTest {
         on(s) { a -> AppGraph.get(a).workshop(a.study!!.bible.bag).undo() }
         inst.waitForIdleSync()
         assertEquals("back on the divider it was added from", c.bibleDivider, on(s) { w.divider })
-        assertEquals(bibles, on(s) { w.booksOn(w.divider).map { it.first.book.id } })
+        assertEquals(bibles, on(s) { w.booksOn(w.divider).map { it.id } })
         on(s) { a -> a.study!!.bag.closeWorkshop() }
     }
 

@@ -69,6 +69,8 @@ class BagContents(
     fun decorOn(wearer: Id): ByteArray? = labelMap[BagInk.decorOf(wearer)]
     /** Whether [book] stands spine out on the book divider (BAG-03). */
     fun spineOut(book: Id): Boolean = BagInk.standOf(book) in labelMap
+    /** Where [book] was put, or null while it stands where it was first stood (BAG-02). */
+    fun bookPlace(book: Id): BookPlace? = BookPlace.decode(labelMap[BagInk.placeOf(book)])
 
     /**
      * Quick slots in order (BAG-06), skipping items now in the wastebasket. They are physical
@@ -92,9 +94,9 @@ class BagContents(
     fun item(id: Id): Item? = itemMap[id]
     fun divider(id: Id): Divider? = dividerMap[id]
 
-    /** The divider the Bibles stand on (BAG-18): the first one if theirs was deleted, so they never leave the bag. */
+    /** The divider the Bibles stand on until they are moved (BAG-18): the first one if theirs was deleted, so they never leave the bag. */
     val bibleDivider: Id? get() = (liveDividers.firstOrNull { it.icon == "book" } ?: liveDividers.firstOrNull())?.id
-    /** The divider the extra notebooks stand on (BAG-18): with the Bibles only while there is none of their own. */
+    /** The divider the extra notebooks stand on until they are moved (BAG-18): with the Bibles only while there is none of their own. */
     val notebookDivider: Id? get() = liveDividers.firstOrNull { it.icon == "notebook" }?.id ?: bibleDivider
     /** Items lying loose on [divider] (not inside a container). */
     fun itemsOn(divider: Id): List<Item> = items.filter { it.place.divider == divider && it.place.container == null && it.stationery.tool != ToolType.ERASER && it.stationery.id !in slots }

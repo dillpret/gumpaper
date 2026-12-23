@@ -163,9 +163,8 @@ class CollectionView(
     private inner class Little(private val b: BookCover) : Drawable() {
         private val h = Ui.dp(context, 26f).toInt()
         override fun getIntrinsicHeight() = h
-        override fun getIntrinsicWidth() = (h * 0.72f).toInt()
+        override fun getIntrinsicWidth() = (h * (BookArt.W + 3f) / (BookArt.H + 2f)).toInt()
         override fun draw(canvas: Canvas) {
-            // The top of the cover, where its name plate is, in the shape of a real book.
             val k = bounds.width() / (BookArt.W + 3f)
             canvas.save(); canvas.clipRect(bounds); canvas.translate(bounds.left.toFloat(), bounds.top.toFloat()); canvas.scale(k, k); BookArt.draw(canvas, b, 0f, 0f); canvas.restore()
         }
