@@ -128,6 +128,9 @@ class RulerTest {
         (a.study!!.notebook?.doc ?: a.study!!.doc).inkIn(surface, everywhere).map { i -> StrokeCodec.decode(i.portion.points).let { p -> p.xs.indices.map { (p.xs[it] + i.portion.origin.x) to (p.ys[it] + i.portion.origin.y) } } }
     }
 
+    /** The one line on [surface] that wasn't in [known], which then holds it too: ink made in the same millisecond comes in any order. */
+    private fun added(s: ActivityScenario<MainActivity>, surface: Id, known: MutableSet<List<Pair<Double, Double>>>) = strokes(s, surface).single { it !in known }.also { known += it }
+
     @Test fun rulesEveryToolOnThePage() {
         val graph = AppGraph.get(inst.targetContext); setUp(graph)
         ActivityScenario.launch(MainActivity::class.java).use { s ->
@@ -136,7 +139,7 @@ class RulerTest {
             fun <T> st(f: StudyScreen.() -> T): T = on(s) { a -> a.study!!.f() }
             fun edge(): Straightedge = st { hand.ruler.overlay.edge!! }
             val (w, h) = st { width.toFloat() to height.toFloat() }; val k = st { resources.displayMetrics.xdpi / 25.4f }
-            val paper = st { page.surface!! }; val before = strokes(s, paper).size; var made = 0
+            val paper = st { page.surface!! }; val known = strokes(s, paper).toMutableSet(); val before = known.size; var made = 0
             try {
                 // Out of the bag: level, under the hovering pen, the tool in hand unchanged.
                 val pen = st { item(ToolType.PEN) }; val wood = st { ruler(RulerMaterial.WOOD) }
@@ -154,7 +157,7 @@ class RulerTest {
                 // A line along it: through where the pen landed, however the hand wobbles.
                 draw(s, wobbly(w * 0.55f, h * 0.4f, w * 0.2f, 10f)); made++
                 waitFor("a ruled line") { strokes(s, paper).size == before + made }
-                straight(strokes(s, paper).last()).let { (off, deg) -> assertEquals("straight", 0.0, off, 0.05); assertEquals("and level", 0.0, deg % 180, 0.1) }
+                straight(added(s, paper, known)).let { (off, deg) -> assertEquals("straight", 0.0, off, 0.05); assertEquals("and level", 0.0, deg % 180, 0.1) }
 
                 // A palm on it moves nothing; a finger takes it and sets it down, and there it stays.
                 penAway(s, w * 0.7f, h * 0.4f)
@@ -178,7 +181,7 @@ class RulerTest {
                     st { hand.pickFromBag(item(t)) }
                     draw(s, wobbly(w * 0.2f + made * 30, h * 0.24f, w * 0.22f, 30f)); made++
                     waitFor("$t") { strokes(s, paper).size == before + made }
-                    straight(strokes(s, paper).last()).let { (off, deg) -> assertEquals("$t is straight", 0.0, off, 0.05); assertEquals("$t runs along the ruler", 30.0, deg, 0.4) }
+                    straight(added(s, paper, known)).let { (off, deg) -> assertEquals("$t is straight", 0.0, off, 0.05); assertEquals("$t runs along the ruler", 30.0, deg, 0.4) }
                 }
                 assertEquals("drawing never moves it", turned, edge())
                 shot("152-ruled-lines")
@@ -194,7 +197,7 @@ class RulerTest {
                 assertNull(st { satchel.out }); assertNull(st { hand.ruler.overlay.edge })
                 draw(s, wobbly(w * 0.2f, h * 0.5f, w * 0.2f, 30f)); made++
                 waitFor("a free line") { strokes(s, paper).size == before + made }
-                assertTrue("wobbles as it was drawn", straight(strokes(s, paper).last()).first > 0.5)
+                assertTrue("wobbles as it was drawn", straight(added(s, paper, known)).first > 0.5)
 
                 // Taken out again it is level and with the pen once more.
                 st { hand.pickFromBag(wood) }; assertEquals(0f, edge().deg); assertTrue(st { hand.ruler.overlay.following })
