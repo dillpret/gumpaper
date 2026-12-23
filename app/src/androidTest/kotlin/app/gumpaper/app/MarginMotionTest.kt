@@ -33,7 +33,7 @@ class MarginMotionTest {
 
     @Test fun aTapOnTheDividerClosesAndOpensTheMarginAtTheSameShare() = launch { s ->
         fun touch(points: List<Float>) = on(s) { a ->
-            val d = a.study!!.divider; val t = SystemClock.uptimeMillis(); val at = IntArray(2).also(d::getLocationOnScreen)
+            val d = a.study!!.marginHandle; val t = SystemClock.uptimeMillis(); val at = IntArray(2).also(d::getLocationOnScreen)
             val from = at[0] + d.width / 2f
             points.forEachIndexed { i, dx ->
                 val action = if (i == 0) MotionEvent.ACTION_DOWN else if (i == points.lastIndex) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
@@ -42,7 +42,7 @@ class MarginMotionTest {
                 MotionEvent.obtain(t, t + i * 16L, action, from + dx, at[1] + d.height / 2f, 0).let { it.offsetLocation(-now[0].toFloat(), -now[1].toFloat()); d.dispatchTouchEvent(it); it.recycle() }
             }
         }
-        fun shown() = on(s) { a -> a.study!!.let { st -> st.width - st.page.width - st.divider.width } }
+        fun shown() = on(s) { a -> a.study!!.let { st -> st.width - st.page.width - st.marginHandle.width } }
         fun still(want: Int) = waitFor("the margin $want wide, not ${shown()}") { shown() == want && on(s) { a -> a.study!!.margin.translationX == 0f } }
         on(s) { a -> a.study!!.setSplit(0.4, collapsed = false) }
         val open = shown(); assertTrue(open > 0)

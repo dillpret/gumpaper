@@ -96,7 +96,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     internal val input = StudyInput(page, ipv, doc, bible.id)
     /** The magic margin and the divider between it and the Bible (MARGIN-02). */
     internal val margin = MarginView(context, page, TileRenderer(graph.meshes), doc)
-    internal val divider = Divider(context)
+    private val divider = Divider(context)
     /** The page, the margin and the notebook for screen readers. */
     internal val pageWords = PageWords(this)
     /** Android's clock and battery take their colour from the paper they sit on. */
