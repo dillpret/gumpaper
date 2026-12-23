@@ -41,7 +41,6 @@ import java.io.File
 import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -781,7 +780,7 @@ class StudyScreenTest {
             val pressedAt = on(s) { a -> a.study!!.referenceText to a.study!!.page.oy }
             tapSlip(on(s) { a -> a.study!!.xrefs.slip!!.rowBounds(1) })
             assertEquals("Psalms 1", on(s) { a -> a.study!!.referenceText })
-            assertNull(on(s) { a -> a.study!!.xrefs.slip })
+            assertTrue("the slip closes", on(s) { a -> a.study!!.xrefs.slip == null })
             shot("10-bible-letter-opened")
             assertEquals(BackPriority.Action.RETURN_FROM_LINK, on(s) { a -> a.study!!.back() })
             assertEquals(pressedAt.first, on(s) { a -> a.study!!.referenceText })
@@ -793,7 +792,7 @@ class StudyScreenTest {
             waitFor("held") { on(s) { a -> a.study!!.inHand.pendingReference == "Genesis 2:8" } }
             waitFor("slip gone") { on(s) { a -> a.study!!.xrefs.slip == null } }
             on(s) { a -> a.study!!.back() }
-            assertNull(on(s) { a -> a.study!!.inHand.pendingReference })
+            assertTrue("put away", on(s) { a -> a.study!!.inHand.pendingReference == null })
             shot("10-second-bible")
             // BIBLE-03: bound by chapter, the reference names the chapter page.
             assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })
