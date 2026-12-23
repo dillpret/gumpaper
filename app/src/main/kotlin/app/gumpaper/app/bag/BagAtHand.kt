@@ -11,6 +11,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.model.ToolLook
+import app.gumpaper.core.model.ToolType
 
 /**
  * The bag itself within reach while a part of it is decorated up close or a sticker is drawn
@@ -18,7 +19,7 @@ import app.gumpaper.core.model.ToolLook
  * satchel at the same edge as over a page, with the quick slots and the eraser, and the same open
  * bag behind its buckle. Tools are only picked here, never moved.
  */
-internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, private val onPick: (BagContents.Item) -> Unit) {
+internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, private val pick: (BagContents.Item) -> Unit) {
     /** What the bag holds and how it looks, the same for everything opened over the workshop. */
     class Bag(
         val contents: () -> BagContents,
@@ -37,7 +38,11 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     )
 
     private val context: Context get() = over.context
-    val satchel = SatchelView(context, bag.contents, bag.styleOf, onPick, { open() }, bag.onCollection, bag.prints).also { v ->
+    /** A ruler out of the bag, over what is decorated or drawn. */
+    val ruler: RulerOut = RulerOut(context, bag.contents, bag.styleOf) { satchel.out = it }.also { it.overlay.fingersDraw = bag.fingersWrite }
+    /** A ruler comes out or goes back whatever is in hand; anything else is taken in hand. */
+    private val onPick: (BagContents.Item) -> Unit = { if (it.stationery.tool == ToolType.RULER) ruler.pick(it) else pick(it) }
+    val satchel: SatchelView = SatchelView(context, bag.contents, bag.styleOf, onPick, { open() }, bag.onCollection, bag.prints).also { v ->
         v.look = bag.look(); v.elevation = Ui.dp(context, 3f)
         // CTRL-02: left-handed, it hangs on the other side, mirrored.
         if (bag.leftHanded) v.scaleX = -1f
@@ -52,6 +57,15 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     private var holder: Id? = null
     private var sizes: PopupWindow? = null
 
+    /** Lays the ruler over [paper], which fills this, held by what [look] says is in hand at [pxPerMm] (null: nothing that draws). */
+    fun rule(paper: View, look: () -> ToolLook?, draws: () -> Boolean, pxPerMm: () -> Float) {
+        val on = paper.parent as FrameLayout
+        on.addView(ruler.overlay, on.indexOfChild(paper) + 1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        ruler.over(paper)
+        ruler.overlay.rules = draws
+        ruler.overlay.clearance = { _, _ -> RulerOut.halfWidth(look(), pxPerMm(), bag.eraser.px()) }
+    }
+
     /** Clear of the status bar. */
     fun inset(top: Int) { (satchel.layoutParams as LayoutParams).let { if (it.topMargin != top) { it.topMargin = top; satchel.layoutParams = it } } }
 
@@ -59,9 +73,9 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     fun holding(item: BagContents.Item) { satchel.visitor = item; satchel.chosen = item.stationery.id }
 
     /** The bag has changed. */
-    fun refresh() { satchel.look = bag.look(); satchel.requestLayout(); openBag?.invalidate() }
+    fun refresh() { ruler.refresh(); satchel.look = bag.look(); satchel.requestLayout(); openBag?.invalidate() }
 
-    fun shown(on: Boolean) { if (!on) close(); satchel.visibility = if (on) View.VISIBLE else View.INVISIBLE }
+    fun shown(on: Boolean) { if (!on) close(); satchel.visibility = if (on) View.VISIBLE else View.INVISIBLE; ruler.overlay.visibility = if (on && ruler.id != null) View.VISIBLE else View.INVISIBLE }
 
     /** Opens the whole bag out of the satchel, to pick from. */
     fun open(): OpenBagView = openBag ?: run {
@@ -74,7 +88,7 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
             from = if (satchel.width == 0) null else OpenBagView.SatchelOrigin(
                 if (bag.leftHanded) satchel.right - satchel.flapLeft - CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,
                 satchel.top + satchel.flapBottom, satchel.k),
-            look = bag.look(), chosen = satchel.chosen, activeLeft = bag.leftHanded, onCollection = bag.onCollection, prints = bag.prints,
+            look = bag.look(), chosen = satchel.chosen, out = satchel.out, activeLeft = bag.leftHanded, onCollection = bag.onCollection, prints = bag.prints,
         ).also { v ->
             openBag = v; v.elevation = Ui.dp(context, 30f)
             over.addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))

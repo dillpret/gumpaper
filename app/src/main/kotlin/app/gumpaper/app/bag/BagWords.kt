@@ -10,6 +10,8 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ColourName
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.RulerMaterial
+import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolLook
 import java.util.Locale
@@ -26,9 +28,12 @@ object BagWords {
             is BrushStyle -> "${ColourName.of(look.argb)} $name, ${size(look.sizeMm)}"
             is LetterStyle -> "$name, ${ColourName.of(look.argb)}, ${size(look.sizeMm)}"
             is Sheet -> look.look.let { l -> if (l.picture != null) "$name with a picture" else l.art?.let { "$name, ${it.replace('-', ' ')}" } ?: "$name, ${ColourName.of(l.paperArgb)}" }
+            is RulerStyle -> "${of(look.material)} $name, ${look.lengthMm / 10} centimetres"
             null -> name
         }.replaceFirstChar { it.uppercase() }
     }
+
+    private fun of(m: RulerMaterial) = when (m) { RulerMaterial.WOOD -> "wood"; RulerMaterial.ACRYLIC -> "clear acrylic"; RulerMaterial.BRASS -> "brass"; RulerMaterial.PATTERN -> "patterned" }
 
     /** Where on a book to look for a part of it that shows. */
     private val SPOTS = listOf(0.5f, 0.2f, 0.8f).flatMap { y -> listOf(0.5f, 0.2f, 0.8f).map { x -> x to y } }

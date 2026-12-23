@@ -73,6 +73,17 @@ class WorkshopTest {
         assertEquals(listOf(ToolType.PEN, ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.ERASER), slots)
     }
 
+    /** RULER-05, BAG-18: three rulers beside the highlighters, once per bag, and their looks survive a reload. */
+    @Test fun starterBagHasThreeRulers() {
+        val s = setup()
+        StarterBag.seedRulersOnce(s.writer, s.bag, Id::new, t)
+        val c = s.reload().contents
+        val rulers = c.items.filter { it.stationery.tool == ToolType.RULER }.sortedBy { it.place.xMm }
+        val read = Store(JdbcDb(s.path))
+        assertEquals(StarterBag.RULERS, rulers.map { read.look(it.stationery.style!!) })
+        assertEquals(setOf("highlighter"), rulers.map { r -> c.liveDividers.first { it.id == r.place.divider }.icon }.toSet())
+    }
+
     @Test fun everyStarterBagHasTheSamePensInItsLoops() {
         // All tools once shared one creation time, so random ids decided which pens came first.
         val pens = StarterBag.SECTIONS.flatMap { it.tools }.filter { it.tool == ToolType.PEN }.take(2).map { it.style }
@@ -232,7 +243,7 @@ class WorkshopTest {
         val roll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }.container.id
         w.trashContainer(roll)
         assertEquals(listOf(roll, tints.id, pen), w.contents.trashed().map { it.id }, "newest first, contents go with their divider or container")
-        assertEquals(6, (w.contents.trashed()[1] as BagContents.Trashed.Panel).items.size)
+        assertEquals(9, (w.contents.trashed()[1] as BagContents.Trashed.Panel).items.size)
         // Restoring a tool goes back where it was.
         w.restore(pen)
         assertEquals(pens.id, w.contents.item(pen)!!.place.divider)
@@ -412,8 +423,8 @@ class WorkshopTest {
         val s = setup()
         val w = s.workshop()
         val tints = w.contents.liveDividers[3]
-        // Six tints live there; the starter highlighter and wax in quick slots are on the flap instead.
-        assertEquals(4, w.contents.itemsOn(tints.id).size)
+        // Six tints and three rulers live there; the starter highlighter and wax in quick slots are on the flap instead.
+        assertEquals(7, w.contents.itemsOn(tints.id).size)
         w.trashDivider(tints.id)
         assertEquals(4, w.contents.liveDividers.size)
         assertEquals(9, w.contents.inkTools().size)

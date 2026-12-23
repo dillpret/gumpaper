@@ -64,6 +64,8 @@ class ScratchSheet(
     private val actual = context.resources.displayMetrics.xdpi / 25.4f
     private var zoom = 1f
     private val k get() = actual * zoom * fit
+    /** Screen pixels per millimetre of the sheet, as it is zoomed now. */
+    internal val pxPerMm get() = k
     private var ox = 0f; private var oy = 0f
 
     private val strips = listOf("Plain", "Ruled", "Scripture", "Photo edge", "Over ink")

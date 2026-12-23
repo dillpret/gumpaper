@@ -114,6 +114,7 @@ object GuidePages {
                 Word("Bind", Thing(MakeIcon.Bible), "To finish making a book. Its paper and layout never change after that, so your writing always stays beside the right words."),
                 Word("Heading stencil", Thing(MakeIcon.Tool(ToolType.HEADING)), "For titles in a notebook. Draw a box with it and write the title inside. Your titles become the list of contents at the front."),
                 Word("Tweezers", Thing(MakeIcon.Tool(ToolType.TWEEZERS)), "Lets your stylus pick up and move clippings, photos and stickers, as holding a finger on them does."),
+                Word("Ruler", Thing(MakeIcon.Tool(ToolType.RULER)), "Keeps lines straight. Tap it in your bag to bring it out, slide it with a finger, and turn it with two. While it is out, whatever you draw with runs along it. Tap it in the bag again to put it away."),
                 Word("Wax pencil", Thing(MakeIcon.Tool(ToolType.WAX)), "A soft, crayon-like highlighter with a rough edge. Printed words stay readable through it."),
                 Word("Quick slots", Drawn(Icon.SATCHEL), "The loops on the bag's flap. Tools in them can be reached without opening the bag."),
                 Word("Divider", Drawn(Icon.LABEL), "One of the stiff pages inside your bag. Each has a tab at the top."),

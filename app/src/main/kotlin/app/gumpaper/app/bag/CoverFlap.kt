@@ -72,13 +72,13 @@ object CoverFlap {
 
     /**
      * Draws the flap. [visibleTop] clips it from above (the satchel shows only its lower part at
-     * the screen edge). [chosen] is drawn raised; [ghost] (dragged out, or in hand elsewhere) is
+     * the screen edge). [chosen] is drawn raised, and so is [out], a ruler lying over the paper; [ghost] (dragged out, or in hand elsewhere) is
      * drawn faded in its loop; [skip] is left out (lifted under a finger). [dropAt] lights a slot
      * a tool is being dragged over. Returns each filled slot's cell with its item.
      */
     fun draw(
         canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> ToolLook?,
-        visibleTop: Float = -H, chosen: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
+        visibleTop: Float = -H, chosen: Id? = null, out: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true, label: LabelInk? = null,
         /** The bag whose flap this is and what is laid on it (BAG-17), at so many pixels a millimetre. */
         things: Triple<Id, Decor, Float>? = null,
@@ -114,7 +114,7 @@ object CoverFlap {
             }
             val id = it.stationery.id
             if (id != skip) {
-                val raise = if (id == chosen) RAISE else 0f
+                val raise = if (id == chosen || id == out) RAISE else 0f
                 val faded = id == ghost
                 if (faded) canvas.saveLayerAlpha(null, 80)
                 canvas.save(); canvas.translate(x, toolTop(it, raise))
