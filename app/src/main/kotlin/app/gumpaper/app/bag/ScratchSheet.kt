@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.PenAhead
 import app.gumpaper.core.Id
@@ -19,6 +20,11 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
+import app.gumpaper.core.ink.EraseSession
+import app.gumpaper.core.ink.Placement2D
+import app.gumpaper.core.ink.Region
+import app.gumpaper.core.ink.SurfacePlacement
+import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Outline
@@ -28,6 +34,7 @@ import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Beneath
+import app.gumpaper.ink.Brushes
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
@@ -51,7 +58,6 @@ class ScratchSheet(
 ) : View(context) {
     private val renderer = TileRenderer(meshes)
     private val ink = ArrayList<Pair<InkPortion, BrushStyle>>()
-    private val mark = Id.new()
     private val surface = Id.new()
 
     /** Physical pixels per millimetre at actual size. */
@@ -74,8 +80,41 @@ class ScratchSheet(
         set(v) { field = v; invalidate() }
     private var pieceX = Double.NaN; private var pieceY = Double.NaN
     private val pieceInk = ArrayList<Pair<InkPortion, BrushStyle>>()
-    /** Strokes in the order they were drawn: true for one on the piece. */
-    private val order = ArrayList<Boolean>()
+    /** What was done, in order, for Undo: a stroke on the piece or the sheet, or ink rubbed out of [before]. */
+    private class Step(val onPiece: Boolean, val before: List<Pair<InkPortion, BrushStyle>>? = null)
+    private val order = ArrayList<Step>()
+
+    /** The eraser is in hand: it cuts what is drawn on the card, as on a page (OBJECT-08). */
+    var erasing = false
+    /** The eraser's radius on screen. */
+    var eraserPx: () -> Float = { 9f }
+    private var rub: EraseSession? = null
+    private var rubFrom: List<Pair<InkPortion, BrushStyle>> = emptyList()
+    private var rubX = 0.0; private var rubY = 0.0
+
+    private fun rubDown(x: Double, y: Double) {
+        val all = ink.toList(); val looks = all.associate { it.first.mark to it.second }
+        rubFrom = all; rubX = x; rubY = y
+        rub = EraseSession(SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.EVERYWHERE)))), (eraserPx() / k).toDouble(),
+            { _, r -> all.map { it.first }.filter { it.bounds.intersects(r) } }, { Brushes.reachMm(looks.getValue(it.mark)) }, Id::new)
+        rubTo(x, y)
+    }
+    private fun rubTo(x: Double, y: Double) {
+        val s = rub ?: return
+        val changed = s.sweep(rubX, rubY, x, y); rubX = x; rubY = y
+        if (!changed) return
+        // What is left of a line stays where it was among the others.
+        val gone = s.removedSoFar.mapTo(HashSet()) { it.id }; val left = s.addedSoFar.groupBy { it.mark }
+        ink.clear()
+        for (p in rubFrom) if (p.first.id in gone) left[p.first.mark]?.forEach { ink += it to p.second } else ink += p
+        changed()
+    }
+    private fun rubUp(keep: Boolean) {
+        val s = rub ?: return; rub = null
+        if (s.removedSoFar.isEmpty()) return
+        if (keep) order += Step(false, rubFrom) else { ink.clear(); ink += rubFrom }
+        changed()
+    }
     private var onPiece = false
     private var dragging = false
     private var lastX = 0f; private var lastY = 0f
@@ -161,7 +200,12 @@ class ScratchSheet(
     /** Told whenever the finished ink changes. */
     var onInk: () -> Unit = {}
 
-    fun undo() { val on = order.removeLastOrNull() ?: return; (if (on) pieceInk else ink).removeLastOrNull()?.let { meshes.drop(it.first.id) }; changed() }
+    fun undo() {
+        val step = order.removeLastOrNull() ?: return
+        if (step.before != null) { ink.forEach { meshes.drop(it.first.id) }; ink.clear(); ink += step.before }
+        else (if (step.onPiece) pieceInk else ink).removeLastOrNull()?.let { meshes.drop(it.first.id) }
+        changed()
+    }
     fun sponge() { (ink + pieceInk).forEach { meshes.drop(it.first.id) }; ink.clear(); pieceInk.clear(); order.clear(); changed() }
     private fun changed() { version++; invalidate(); onInk() }
 
@@ -189,7 +233,7 @@ class ScratchSheet(
         if (b == null || key != baseKey) {
             if (b == null || b.width != width || b.height != height) { b?.recycle(); b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888); base = b }
             val c = Canvas(b!!)
-            c.drawColor((if (paper.dark) 0xFF15161A else 0xFFE9E2D3).toInt())
+            c.drawColor(if (card != null) Ui.palette.bench else (if (paper.dark) 0xFF15161A else 0xFFE9E2D3).toInt())
             c.save()
             c.translate(ox, oy); c.scale(k, k)
             c.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
@@ -243,7 +287,7 @@ class ScratchSheet(
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         scaler.onTouchEvent(e)
-        if (e.pointerCount > 1) { cancelLive(); dragging = false; return true }
+        if (e.pointerCount > 1) { cancelLive(); rubUp(keep = false); dragging = false; return true }
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             val o = placed()
             val inside = o != null && (e.x - ox) / k in o.xMm..o.xMm + o.surface.size!!.width && (e.y - oy) / k in o.yMm..o.yMm + o.surface.size!!.height
@@ -266,6 +310,15 @@ class ScratchSheet(
         fun mmX(v: Float) = (v - ox) / k - px
         fun mmY(v: Float) = (v - oy) / k - py
         val x = mmX(e.x); val y = mmY(e.y)
+        if (card != null && (rub != null || e.actionMasked == MotionEvent.ACTION_DOWN && (erasing || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER))) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { requestUnbufferedDispatch(e); rubDown(x.toDouble(), y.toDouble()) }
+                MotionEvent.ACTION_MOVE -> { for (h in 0 until e.historySize) rubTo(mmX(e.getHistoricalX(h)).toDouble(), mmY(e.getHistoricalY(h)).toDouble()); rubTo(x.toDouble(), y.toDouble()) }
+                MotionEvent.ACTION_UP -> rubUp(keep = true)
+                MotionEvent.ACTION_CANCEL -> rubUp(keep = false)
+            }
+            return true
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; tail.clear(); ahead.down(e); parent?.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_MOVE -> live?.let { l ->
@@ -279,7 +332,7 @@ class ScratchSheet(
                 tail.clear(); rebuildLive()
                 val done = livePortion
                 livePortion = null; live = null
-                if (done != null) { (if (onPiece) pieceInk else ink) += done to styleNow(); order += onPiece; changed() } else invalidate()
+                if (done != null) { (if (onPiece) pieceInk else ink) += done to styleNow(); order += Step(onPiece); changed() } else invalidate()
             }
             MotionEvent.ACTION_CANCEL -> cancelLive()
         }
@@ -298,5 +351,5 @@ class ScratchSheet(
     }
 
     private fun portion(pts: StrokePoints, x: Double, y: Double): InkPortion =
-        InkPortion(Id.new(), mark, surface, MmPoint(x, y), pts.bounds().offset(x, y).outset(6.0), StrokeCodec.encode(pts))
+        InkPortion(Id.new(), Id.new(), surface, MmPoint(x, y), pts.bounds().offset(x, y).outset(6.0), StrokeCodec.encode(pts))
 }

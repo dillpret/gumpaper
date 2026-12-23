@@ -92,7 +92,7 @@ object GuidePages {
             "Tap Edit bag to get here. Drag things where you want them, or tap one to see what you can do with it: change its colour and size, copy it, put it in a quick slot or name it.",
             listOf(Panel("workshop", points = listOf(
                 Point("make", "Make new", "Makes a pen, a roll of tape, a pouch, a notebook, another Bible and much more."),
-                Point("decorate", "Decorate", "Draw on the bag itself, its tabs and your book covers. Tap it again to stop."),
+                Point("decorate", "Decorate", "Write, tape and stick on the bag itself, its pockets and your book covers. Tap it again to stop."),
                 Point("buckle", "The buckle", "Here it changes what your bag is made of, and its colour and name."),
                 Point("add-tab", "Add a divider", "Makes room for more, with a tab of its own."),
                 Point("basket", "Wastebasket", "Drag things here to throw them away. Tap it to take them out again."),
