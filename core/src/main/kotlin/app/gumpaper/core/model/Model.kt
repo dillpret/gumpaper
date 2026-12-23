@@ -400,7 +400,7 @@ data class ScriptureClip(
     val words: Any get() = pasted ?: listOf(sourceBook, bookCode, fromChapter, fromVerse, toChapter, toVerse)
 
     /** The same clipping looking like [look]: only its outline changes, never its words or ink (OBJECT-20). */
-    fun looking(look: ObjectLook) = copy(look = look, surface = surface.copy(outline = surface.size?.let { ObjectShape.outline(it, look) }))
+    fun looking(look: ObjectLook) = look.roundWords().let { l -> copy(look = l, surface = surface.copy(outline = surface.size?.let { ObjectShape.outline(it, l) })) }
     /** The same clipping at another size (its text was set again), still in its shape and frame. */
     fun sized(size: MmSize) = copy(surface = surface.copy(size = size)).looking(look)
 

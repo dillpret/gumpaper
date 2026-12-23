@@ -79,6 +79,8 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         // The paper or film first; a photo has none of its own, so what is clear in it stays clear.
         if (!look.opaque) film(c, o, look, beneath, pageArgb)
         else if (o.surface.kind != SurfaceKind.PHOTO && look.shownPicture == null) c.drawColor(look.paperArgb or OPAQUE)
+        val tornPaper = look.edge == CutEdge.TORN && look.opaque && look.shownPicture == null && !framed
+        if (tornPaper) CutArt.drawTornPaper(c, path, outline, look.paperArgb, k)
         if (look.shownPicture == null) SheetArt.draw(c, look, outline.bounds, region, k) { hash, wide -> tile(bag, hash, wide * k) }
         look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) }) }
         look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
@@ -86,7 +88,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         if (look.finish == Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, outline.bounds, region) else SheetArt.gloss(c, outline.bounds) }
         if (framed || look.borderMm > 0) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
-        if (look.edge == CutEdge.TORN && look.opaque) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
+        if (look.edge == CutEdge.TORN && look.opaque && !tornPaper) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink, paperArgb = if (look.shownPicture == null) look.paperArgb else null))
         c.restore()
         if (cutOut == null) CutArt.drawCut(c, path, k)

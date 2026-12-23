@@ -16,7 +16,6 @@ import app.gumpaper.app.bag.DecorBoard
 import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
-import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
@@ -32,7 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Stickers, tape and photos on a Bible's cover and spine, the flap and a divider: laid, taped and
+ * Stickers, tape and photos on a Bible's cover and spine and a divider: laid, taped and
  * moved together, written on and rubbed out there, and a Keepsake sticker that marks the book.
  */
 @RunWith(AndroidJUnit4::class)
@@ -74,7 +73,7 @@ class CoverDecorTest {
 
     private fun photo(): Bitmap = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888).also { Canvas(it).run { drawColor(0xFF4C86C6.toInt()); clipRect(0, 250, 600, 400); drawColor(0xFF5B7F4E.toInt()) } }
 
-    @Test fun decoratesABookItsSpineTheFlapAndADivider() {
+    @Test fun decoratesABookItsSpineAndADivider() {
         val graph = AppGraph.get(inst.targetContext)
         if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
@@ -86,8 +85,8 @@ class CoverDecorTest {
             fun things(on: Id) = w { DecorArt.decor(on, workshop.contents.decorOn(on)).pieces }
             fun items(t: ToolType) = w { workshop.contents.items.filter { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
             val tape = items(ToolType.TAPE)[0]; val sticker = items(ToolType.STICKER)[0]
-            val flap = bible.bag; val spine = BagInk.spineOf(bible.id); val divider = w { workshop.contents.liveDividers.first { it.icon != "book" } }; val face = BagInk.faceOf(divider.id)
-            val inkBefore = w { workshop.contents.label(bible.id) }; val nameBefore = w { workshop.contents.label(flap) }
+            val spine = BagInk.spineOf(bible.id); val divider = w { workshop.contents.liveDividers.first { it.icon != "book" } }; val face = BagInk.faceOf(divider.id)
+            val inkBefore = w { workshop.contents.label(bible.id) }
             w { showDivider(workshop.contents.liveDividers.first { it.icon == "book" }.id) }; Thread.sleep(400)
             // A Keepsake made from a sticker that fits on the photo, to mark the book with (TAG-14).
             val tool = w { workshop.duplicate(workshop.contents.items.first { i -> i.stationery.tool == ToolType.STICKER && i.stationery.keepsake == null && (graph.reader.look(i.stationery.style!!) as Sheet).size.let { it.width > 2 * it.height } }.stationery.id)!! }
@@ -131,41 +130,21 @@ class CoverDecorTest {
                 assertEquals("rubbed out", 0, things(bible.id).first { it.id == p.id }.ink.strokes.size)
                 w { setDecorating(false) }
 
-                // The spine, the flap and a divider take them too, but never count for a Keepsake (TAG-15).
+                // The spine and a divider take them too, but never count for a Keepsake (TAG-15).
                 w { decorateBook(desk!!.covers().first { it.book.id == bible.id }, spine = true) }; Thread.sleep(500)
                 board { lay(marked) }; shot("123-spine"); w { closeDecorBoard() }
                 val b = things(spine).single().item; assertTrue("fits the spine", b.widthMm * b.scale <= BookArt.SPINE_W); assertNull(b.keepsake)
                 w { showDivider(divider.id); decorateDivider(divider) }; Thread.sleep(500)
                 board { lay(picture); lay(sticker) }; shot("124-divider"); w { closeDecorBoard() }
                 assertEquals(2, things(face).size)
-                val name = LabelInk(listOf(LabelInk.Stroke(0xFFF6EEDC.toInt(), 1.1f, floatArrayOf(6f, 5f, 30f, 12f, 54f, 5f))))
-                w { workshop.setLabel(flap, name); decorateFlap() }; Thread.sleep(500); board { lay(sticker) }
-                assertEquals(1, things(flap).size)
-
-                // Up close the flap is written on, and so is what lies there (BAG-17, OBJECT-01).
-                fun label() = w { workshop.contents.label(flap) }
-                fun onSticker() = things(flap).single().ink.strokes.size
-                val area = things(flap).single().item.area(); val mid = (area.minY + area.maxY) / 2; val pen = items(ToolType.PEN)[0]
-                board { write(pen) }
-                drag(s, area.minX + 3, mid, area.maxX - 3, mid, pen = true)
-                assertEquals("on the sticker", 1, onSticker())
-                assertEquals("the name is left as it was", LabelInk.Space.STRIP, label().space)
-                drag(s, 5.0, 20.0, 20.0, 20.0, pen = true)
-                assertEquals("on the flap, beside the name", 2, label().strokes.size); assertEquals(1, onSticker())
-                shot("125-flap")
-                board { write(w { workshop.contents.eraser!! }) }
-                drag(s, area.minX + 1, mid, area.maxX - 1, mid, pen = true)
-                assertEquals("rubbed out", 0, onSticker()); assertEquals(2, label().strokes.size)
-                w { workshop.undo() }; assertEquals("one step", 1, onSticker())
-                w { closeDecorBoard() }
-                // With ink straight on the flap, more is written there too: the label strip would start over.
-                w { writeOnFlap() }; Thread.sleep(300)
-                assertNull(w { labelPad }); assertNotNull(board { writing })
-                w { closeDecorBoard() }; assertEquals(2, label().strokes.size)
+                // The flap is only for the loops until there are several bags: a tap there with a sticker in hand lays nothing.
+                w { setDecorating(true); hold(sticker.stationery.id) }; Thread.sleep(300)
+                w { dragOnTable(floatArrayOf(200f, WorkshopView.HINGE - 34f), floatArrayOf(200f, WorkshopView.HINGE - 34f)) }; Thread.sleep(300)
+                assertNull("the flap is not decorated", w { decorBoard }); w { setDecorating(false) }
 
                 // Saved, and the picture stays while a cover shows it.
                 val saved = graph.onSaveThread { graph.saves.flush(); it.labels(bible.bag) }
-                for (o in listOf(bible.id, spine, face, flap)) assertEquals(things(o).map { it.id }, Decor.decode(saved[BagInk.decorOf(o)], o).pieces.map { it.id })
+                for (o in listOf(bible.id, spine, face)) assertEquals(things(o).map { it.id }, Decor.decode(saved[BagInk.decorOf(o)], o).pieces.map { it.id })
                 assertNotNull(graph.pictures.size(bible.bag, picture.hash))
 
                 // The whole cover is one clipping in the Keepsake's collection.
@@ -176,9 +155,9 @@ class CoverDecorTest {
             } finally {
                 // Bare again for the tests that follow.
                 w { closeDecorBoard(); setDecorating(false)
-                    for (o in listOf(bible.id, spine, face, flap)) workshop.setDecor(o, Decor.NONE)
+                    for (o in listOf(bible.id, spine, face)) workshop.setDecor(o, Decor.NONE)
                     workshop.disposeTakenOff(workshop.takenOff(listOf(bible.id)))
-                    workshop.setLabel(bible.id, inkBefore); workshop.setLabel(flap, nameBefore); workshop.trash(tool) }
+                    workshop.setLabel(bible.id, inkBefore); workshop.trash(tool) }
                 on(s) { a -> a.study!!.bag.closeWorkshop() }
             }
         }

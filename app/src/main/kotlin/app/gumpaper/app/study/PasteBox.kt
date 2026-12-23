@@ -320,7 +320,7 @@ class PasteBox(context: Context, private val fonts: AndroidFonts, private val ar
         val on = printed ?: style.look().let { look = it; BibleArt(PrintedText(l, fonts, TextColours(it.bodyArgb, it.verseNumberArgb, it.headingArgb, it.christArgb, it.chapterNumberArgb)), it.paperArgb, it.paperTexture) }.also { printed = it }
         val w = (l.widthMm * k).toFloat(); val h = (l.heightMm * k).toFloat(); val left = (width - w) / 2f
         canvas.save(); canvas.clipRect(seen)
-        paper?.let { cut ->
+        paper?.roundWords()?.let { cut ->
             val pad = (art.padOf(cut) * k).toFloat()
             canvas.translate(left - pad, side + ClipFade.PAD_MM.toFloat() * k - pad)
             art.drawScrap(canvas, l, look, k, Ui.palette.desk, cut = cut)

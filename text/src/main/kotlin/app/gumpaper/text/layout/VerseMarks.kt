@@ -15,6 +15,15 @@ object VerseMarks {
 
     fun verses(layout: FrozenLayout, uses: List<Use>): List<Verse> = uses.flatMapTo(sortedSetOf()) { versesOf(layout, it) }.toList()
 
+    /**
+     * [thing], where a sticker or anything else is laid on the page, grown to hold all of the verses
+     * it is on or beside (TAG-07): it stands for those verses, as a bracket beside them does.
+     */
+    fun withVerses(layout: FrozenLayout, thing: Clipping.Box): Clipping.Box =
+        verses(layout, listOf(Use(thing))).flatMap { VerseHit.boxes(layout, it.chapter, it.verse) }.fold(thing) { a, b ->
+            Clipping.Box(minOf(a.minX, b.left), minOf(a.minY, b.top), maxOf(a.maxX, b.right), maxOf(a.maxY, b.bottom))
+        }
+
     private fun versesOf(layout: FrozenLayout, u: Use): Set<Verse> {
         if (layout.lines.isEmpty()) return emptySet()
         val beside = layout.linesIn(u.box.minY, u.box.maxY).toList().ifEmpty { listOf(nearestLine(layout, (u.box.minY + u.box.maxY) / 2)) }

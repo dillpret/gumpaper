@@ -1,5 +1,8 @@
 package app.gumpaper.app.study
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -16,6 +19,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.animation.PathInterpolator
 import android.view.Window
 import android.view.WindowInsets
 import android.widget.FrameLayout
@@ -100,6 +104,8 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     /** The margin divider and its handle, for tests. */
     internal val marginHandle: Divider get() = divider
     private var split = 1.0 / 3
+    /** The margin's share when it was last left open: a drag nearly closed does not forget it (MARGIN-02). */
+    private var openSplit = 1.0 / 3
     var marginCollapsed = true
         private set
     /** Which note new marks join (Section 6, WU-12). */
@@ -318,9 +324,9 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         divider.onDrag = { x -> setSplit(shareAt(x), collapsed = false, drag = true) }
         divider.onRelease = { x ->
             val share = shareAt(x)
-            if (share < COLLAPSE_SHARE) setSplit(split, collapsed = true) else setSplit(share, collapsed = false)
+            if (share < COLLAPSE_SHARE) glideSplit(collapsed = true) else setSplit(share, collapsed = false)
         }
-        divider.onTapCollapsed = { openMargin() }
+        divider.onTap = { if (marginCollapsed) openMargin() else collapseMargin() }
         loadSplit()
 
         // Debug overlay (frame, tile and ink timings): long-press the reference pill.
@@ -383,9 +389,10 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
     private fun loadSplit() {
         val saved = graph.reader.meta(splitKey())?.split(',')
-        split = saved?.getOrNull(0)?.toDoubleOrNull() ?: if (splitKey().endsWith("portrait")) 0.5 else 2.0 / 3
+        split = saved?.getOrNull(0)?.toDoubleOrNull()?.takeIf { it >= COLLAPSE_SHARE } ?: if (splitKey().endsWith("portrait")) 0.5 else 2.0 / 3
         // Collapsed until the first note opens it, then remembered (MARGIN-02).
         marginCollapsed = saved?.getOrNull(1)?.toBooleanStrictOrNull() ?: true
+        openSplit = split
         requestLayout()
     }
 
@@ -393,15 +400,47 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     internal fun setSplit(share: Double, collapsed: Boolean, drag: Boolean = false) {
         val wasCollapsed = marginCollapsed
         split = share.coerceIn(0.05, MAX_SPLIT)
+        if (!drag && !collapsed) openSplit = split
         marginCollapsed = collapsed
+        marginGlide?.cancel()
         if (collapsed && !wasCollapsed) notes.clear(NoteFocus.Reason.MARGIN_COLLAPSED)
         if (!collapsed) margin.ensureZoom(page.pxPerMm)
         layoutPanels(sliding = drag)
         if (!drag) graph.saves.submit(PendingWrite("split") { it.setMeta(splitKey(), "$split,$marginCollapsed") })
     }
 
-    fun openMargin() { if (marginCollapsed) setSplit(split, collapsed = false) }
-    fun collapseMargin() { if (!marginCollapsed) setSplit(split, collapsed = true) }
+    fun openMargin() { if (marginCollapsed) glideSplit(collapsed = false) }
+    fun collapseMargin() { if (!marginCollapsed) glideSplit(collapsed = true) }
+
+    /** The margin sliding open or closed, and how wide it shows while it does. */
+    private var marginGlide: ValueAnimator? = null
+    private var glideW = 0
+
+    /**
+     * Opens or closes the margin at the share it was last open at (MARGIN-02). It is open or closed
+     * at once for everything else; only what shows slides there, the way a dragged divider does
+     * (UX-05: at once with reduced motion).
+     */
+    private fun glideSplit(collapsed: Boolean) {
+        val from = marginW()
+        setSplit(openSplit, collapsed)
+        val to = marginW()
+        if (from == to || width == 0 || notebook != null || !isAttachedToWindow || !ValueAnimator.areAnimatorsEnabled()) return
+        glideW = from
+        val glide = ValueAnimator.ofInt(from, to).apply {
+            duration = MARGIN_GLIDE_MS; interpolator = PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
+            addUpdateListener { glideW = it.animatedValue as Int; layoutPanels() }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: Animator) { if (marginGlide === a) marginGlide = null; layoutPanels() }
+            })
+        }
+        marginGlide = glide
+        glide.start()
+        layoutPanels()
+    }
+
+    /** How wide the margin shows now. */
+    private fun marginW(): Int = if (marginGlide != null) glideW else if (marginCollapsed) 0 else (width * split).toInt()
 
     /**
      * The Bible panel, divider and margin are measured at their real widths: measured at the full
@@ -450,17 +489,18 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         layoutPasses++
+        if (changed) marginGlide?.cancel()
         super.onLayout(changed, l, t, r, b)
         layoutPanels()
     }
 
     /** Places the Bible panel, divider and margin; the Bible never rescales (MARGIN-03). The margin
      * is on the writing-hand side: right for right-handed use, left for left-handed (CTRL-02). */
-    private fun layoutPanels(sliding: Boolean = false) {
+    private fun layoutPanels(sliding: Boolean = marginGlide != null) {
         val w = width; val h = height
         if (w == 0) return
         val dw = divider.layoutParams.width
-        val marginW = if (marginCollapsed) 0 else (w * split).toInt()
+        val marginW = marginW()
         val bibleW = w - marginW - dw
         slideMargin(sliding, w, h, marginW, bibleW + dw)
         if (leftHanded) {
@@ -478,7 +518,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
             input.marginRight = Float.MAX_VALUE
             input.dividerSpan = bibleW.toFloat()..(bibleW + dw).toFloat()
         }
-        margin.visibility = if (marginCollapsed) INVISIBLE else VISIBLE
+        margin.visibility = if (marginW == 0) INVISIBLE else VISIBLE
         divider.collapsed = marginCollapsed
         placeTopChrome()
     }
@@ -578,7 +618,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener { things.placeLooseBar(); true }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnPreDrawListener(beforeDraw) }
-    override fun onDetachedFromWindow() { viewTreeObserver.removeOnPreDrawListener(beforeDraw); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { marginGlide?.cancel(); viewTreeObserver.removeOnPreDrawListener(beforeDraw); super.onDetachedFromWindow() }
 
     internal fun say(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 
@@ -1178,6 +1218,8 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         const val HISTORY_DEPTH = 500
         const val DIVIDER_DP = 18f
         /** Dragging the margin narrower than this share of the screen collapses it. */
+        /** How long the margin takes to slide open or closed. */
+        const val MARGIN_GLIDE_MS = 300L
         const val COLLAPSE_SHARE = 0.12
     }
 }
