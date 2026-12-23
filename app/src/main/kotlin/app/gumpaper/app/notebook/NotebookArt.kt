@@ -35,7 +35,10 @@ class NotebookArt(private val b: NotebookBinding) : SurfaceArt {
         val s = b.rulingSpacingMm.coerceAtLeast(2.0)
         // A hairline that stays visible when zoomed out and fine when zoomed in.
         val w = (0.6 / pxPerMm).coerceIn(0.08, 0.25).toFloat()
-        rule.strokeWidth = w
+        // Paints of its own: tiles of several densities are drawn at once on their own threads, and
+        // with one shared paint a coarse tile's width got into a sharp tile half way down it, whose
+        // lines came out thick from there on (owner 2026-12-23).
+        val rule = Paint(rule).apply { strokeWidth = w }
         // Lines start one spacing in from the page top (and from the page left for a grid), like real paper.
         val x0 = local.minX.toFloat(); val x1 = local.maxX.toFloat()
         val y0 = local.minY.toFloat(); val y1 = local.maxY.toFloat()
@@ -57,7 +60,7 @@ class NotebookArt(private val b: NotebookBinding) : SurfaceArt {
             }
         }
         if (b.marginLine) {
-            marginPaint.strokeWidth = w * 1.4f
+            val marginPaint = Paint(marginPaint).apply { strokeWidth = w * 1.4f }
             val mx = MARGIN_LINE_MM.toFloat()
             if (mx >= local.minX && mx <= local.maxX) canvas.drawLine(mx, y0, mx, y1, marginPaint)
         }
