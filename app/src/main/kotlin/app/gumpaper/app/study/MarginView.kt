@@ -222,10 +222,12 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             ruling: String, reference: (Clipping.Fragment) -> String?, clip: (Int, Clipping.Fragment, RectF) -> Unit,
             /** Screen pixels per detail pixel: 1 on screen; export passes its density over a tablet's. */
             px: Float = 1f,
+            /** Where the section ends as drawn: on screen, while it grows, where the next one is on its way down. */
+            end: Double = s.placed.bottom,
         ) {
             fun y(v: Double) = ((v - top) * k).toFloat()
             fun x(v: Double) = ((v - left) * k).toFloat()
-            val sTop = y(s.placed.top); val sBottom = y(s.placed.bottom)
+            val sTop = y(s.placed.top); val sBottom = y(end)
             if (focused) {
                 tint.color = (s.note.argb and 0x00FFFFFF) or 0x1A000000
                 canvas.drawRect(0f, sTop, widthPx, sBottom, tint)
@@ -257,18 +259,18 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             // or beside the clipping behind a ruled vertical line down to the section's bottom.
             rule.color = 0x553B5B8C
             val rx = x(s.originX)
-            drawRuling(canvas, s, k, ruling, if (s.stacked) 0f else rx, widthPx, px, ::y)
+            drawRuling(canvas, s, k, ruling, if (s.stacked) 0f else rx, widthPx, px, end, ::y)
             if (!s.stacked) canvas.drawLine(rx, y(s.clipTop), rx, sBottom, rule)
         }
 
         /** Writing lines or dots across a section's writable area, every [RULING_PITCH_MM], fixed to the section. */
-        private fun drawRuling(canvas: Canvas, s: Section, k: Float, ruling: String, left: Float, right: Float, px: Float, y: (Double) -> Float) {
+        private fun drawRuling(canvas: Canvas, s: Section, k: Float, ruling: String, left: Float, right: Float, px: Float, end: Double, y: (Double) -> Float) {
             if (ruling == "blank") return
             faint.strokeWidth = (0.15 * k).toFloat().coerceAtLeast(px)
             val r = (0.25 * k).toFloat().coerceAtLeast(1.2f * px)
             val inset = 3f * px
             var v = s.originY + RULING_PITCH_MM
-            while (v < s.placed.bottom - 1.0) {
+            while (v < end - 1.0) {
                 val sy = y(v)
                 if (ruling == "lines") canvas.drawLine(left + inset, sy, right - inset, sy, faint)
                 else { var x = left + (2.0 * k).toFloat(); val step = (5.0 * k).toFloat(); while (x < right - inset) { canvas.drawCircle(x, sy, r, dot); x += step } }
@@ -326,11 +328,15 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         scrollY = MarginLayout.compensate(sections.map { it.placed }, next.map { it.placed }, scrollY, anchor)
         // UX-05: sections that moved glide from where they were drawn (screen terms) to their new place.
         val oldTops = sections.associate { it.note.id to it.placed.top + currentOffset(it.note.id) }
+        val oldEnds = sections.associate { it.note.id to shownEnd(it) }
         val shift = scrollY - before
         val moves = HashMap<Id, Double>()
         for (n in next) oldTops[n.note.id]?.let { old -> val d = (old + shift) - n.placed.top; if (abs(d) > 0.05) moves[n.note.id] = d }
-        if (moves.isNotEmpty() && ValueAnimator.areAnimatorsEnabled()) {
-            offsets = moves
+        // A section's end glides with the one below it: its writing room and the next clipping move as one.
+        val ends = HashMap<Id, Double>()
+        for (n in next) oldEnds[n.note.id]?.let { old -> val d = (old + shift) - n.placed.bottom; if (abs(d) > 0.05) ends[n.note.id] = d }
+        if ((moves.isNotEmpty() || ends.isNotEmpty()) && ValueAnimator.areAnimatorsEnabled()) {
+            offsets = moves; endOffsets = ends
             moveGlide?.cancel()
             moveGlide = ValueAnimator.ofFloat(1f, 0f).apply {
                 duration = GLIDE_MS; interpolator = DecelerateInterpolator(1.6f)
@@ -345,9 +351,14 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     }
 
     private var offsets: Map<Id, Double> = emptyMap()
+    /** The same for where each section ends. */
+    private var endOffsets: Map<Id, Double> = emptyMap()
     private var moveProgress = 0f
     private var moveGlide: ValueAnimator? = null
     private fun currentOffset(note: Id): Double = (offsets[note] ?: 0.0) * moveProgress
+    /** Where [s] begins and ends in the margin as drawn now, while sections glide. */
+    internal fun shownTop(s: Section): Double = s.placed.top + currentOffset(s.note.id)
+    internal fun shownEnd(s: Section): Double = s.placed.bottom + (endOffsets[s.note.id] ?: 0.0) * moveProgress
 
     /** Ink or text under a clipping changed: render it again. */
     fun dropClips() { clipChanges++; clips.values.forEach { it.stale = true }; invalidate() }
@@ -440,10 +451,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         var waiting = false
         for (s in sections) {
             val off = currentOffset(s.note.id)
-            if (s.placed.bottom + off < scrollY || s.placed.top + off > viewBottom) continue
+            if (max(s.placed.bottom + off, shownEnd(s)) < scrollY || s.placed.top + off > viewBottom) continue
             canvas.save()
             canvas.translate(0f, (off * pxPerMm).toFloat())
-            val bottom = screenY(s.placed.bottom)
+            val end = shownEnd(s) - off
+            val bottom = screenY(end)
             chrome.draw(canvas, s, pxPerMm, ox, scrollY, width.toFloat(), s.note.id == focused, ruling,
                 reference = { f -> page.layout?.let { l -> Clipping.reference(l, f, bookName) } },
                 clip = { i, f, r -> (if (art != null) clip(s, i, f, art) else null)?.let { c ->
@@ -452,7 +464,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                     if (was != f) r.set(r.left + ((was.minX - f.minX) * pxPerMm).toFloat(), r.top + ((was.top - f.top) * pxPerMm).toFloat(),
                         r.left + ((was.maxX - f.minX + 2 * pad) * pxPerMm).toFloat(), r.top + ((was.bottom - f.top + 2 * pad) * pxPerMm).toFloat())
                     canvas.drawBitmap(c.bmp, null, r, bmpPaint)
-                } })
+                } }, end = end)
             val rx = screenX(s.originX); val ry = screenY(s.originY)
             // The section's writing, clipped to its writable area (MARGIN-06): the section's own
             // tiles, drawn by the same painter and live-ink layer as the Bible page, so loading,
@@ -460,7 +472,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val sid = s.note.section
             val lox = ox - s.originX; val loy = scrollY - s.originY
             val depth = s.placed.bottom - s.originY
-            val visible = MmRect(max(0.0, lox), max(0.0, loy), lox + width / pxPerMm, minOf(depth, loy + height / pxPerMm))
+            val visible = MmRect(max(0.0, lox), max(0.0, loy), lox + width / pxPerMm, minOf(depth, end - s.originY, loy + height / pxPerMm))
             if (!visible.isEmpty) {
                 canvas.save()
                 canvas.clipRect(maxOf(rx, 0f), ry, width.toFloat(), bottom)
@@ -469,7 +481,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 // What is laid in the section is in its tiles; here only its fresh ink and what has just landed.
                 layer.drawExtras(canvas, sid, pxPerMm, lox, loy, frame.covered)
                 canvas.restore()
-                if (frame.missing > 0) waiting = true
+                // Tiles still showing how it was are asked for again until they are drawn: a busy moment drops requests.
+                if (frame.missing > 0 || page.tiles.busy > 0) waiting = true
             }
             canvas.restore()
         }

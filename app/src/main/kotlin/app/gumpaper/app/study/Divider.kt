@@ -7,18 +7,20 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import app.gumpaper.app.Ui
 import kotlin.math.abs
 
 /**
  * The hard divider between the Bible and the magic margin (MARGIN-02): drag to set the share,
- * drag nearly closed to collapse it to a small grab handle, drag or tap the handle to reopen.
+ * drag nearly closed to collapse it to a small grab handle, drag it to reopen. A tap closes the
+ * margin and opens it again at the same share.
  * Positions reported to the callbacks are in the parent's x.
  */
 class Divider(context: Context) : View(context) {
     var onDrag: ((Float) -> Unit)? = null
     var onRelease: ((Float) -> Unit)? = null
-    var onTapCollapsed: (() -> Unit)? = null
+    var onTap: (() -> Unit)? = null
     var collapsed = false
         set(v) { if (field != v) { field = v; invalidate(); guardHandle() } }
     /** False while something covers the divider, so its handle claims nothing from the system. */
@@ -31,7 +33,11 @@ class Divider(context: Context) : View(context) {
     private val r = RectF()
     private var downX = 0f; private var moved = false
 
-    init { contentDescription = "Margin divider" }
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+
+    init { contentDescription = "Margin divider"; isClickable = true }
+
+    override fun performClick(): Boolean { super.performClick(); onTap?.invoke(); return true }
 
     private fun handle(out: RectF) = out.set(width * 0.2f, height * 0.45f, width * 0.8f, height * 0.55f)
 
@@ -63,8 +69,8 @@ class Divider(context: Context) : View(context) {
         val px = e.rawX - (parent as View).let { val loc = IntArray(2); it.getLocationOnScreen(loc); loc[0] }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = e.rawX; moved = false; parent.requestDisallowInterceptTouchEvent(true) }
-            MotionEvent.ACTION_MOVE -> if (moved || abs(e.rawX - downX) > 12f) { moved = true; onDrag?.invoke(px) }
-            MotionEvent.ACTION_UP -> if (moved) onRelease?.invoke(px) else if (collapsed) onTapCollapsed?.invoke()
+            MotionEvent.ACTION_MOVE -> if (moved || abs(e.rawX - downX) > slop) { moved = true; onDrag?.invoke(px) }
+            MotionEvent.ACTION_UP -> if (moved) onRelease?.invoke(px) else performClick()
             MotionEvent.ACTION_CANCEL -> if (moved) onRelease?.invoke(px)
         }
         return true

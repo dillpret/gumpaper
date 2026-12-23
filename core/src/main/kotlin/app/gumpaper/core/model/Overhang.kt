@@ -57,6 +57,19 @@ object Overhang {
     }
 
     /**
+     * [now], a piece that lay as [was] and has just grown (a frame, OBJECT-19), on a paper that ends
+     * at its top left corner and hides what goes past it, as a note's margin section does: moved
+     * right and down as far as it must so no more of it is hidden than was.
+     */
+    fun clearOfCorner(was: Placed, now: Placed): Placed {
+        val a = was.area(); val b = now.area()
+        val dx = (min(a.minX, CLEAR_MM) - b.minX).coerceAtLeast(0.0); val dy = (min(a.minY, CLEAR_MM) - b.minY).coerceAtLeast(0.0)
+        return if (dx == 0.0 && dy == 0.0) now else now.placedAt(xMm = now.xMm + dx, yMm = now.yMm + dy)
+    }
+    /** Paper left showing beside a piece moved clear of an edge, enough for its shadow. */
+    const val CLEAR_MM = 1.0
+
+    /**
      * [sheet], a piece of [paper] shown or exported by itself, with room for what of [things]
      * hangs off it. Only the sides that are the paper's own edge grow, not where it was cut.
      */

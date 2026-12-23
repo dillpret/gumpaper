@@ -11,7 +11,6 @@ import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.bag.SatchelLook
 import java.util.Random
@@ -20,7 +19,7 @@ import java.util.Random
  * Choosing the satchel's material and colour (BAG-17), with no words: three small satchel
  * swatches (leather, canvas, felt) above a row of colours. Each tap applies at once.
  */
-class SatchelPicker(context: Context, initial: SatchelLook, private val onChange: (SatchelLook) -> Unit, private val onDecorateFlap: (() -> Unit)? = null, private val onWriteFlap: (() -> Unit)? = null) : LinearLayout(context) {
+class SatchelPicker(context: Context, initial: SatchelLook, private val onChange: (SatchelLook) -> Unit) : LinearLayout(context) {
     var look = initial
         private set
     private val swatches = ArrayList<Swatch>()
@@ -50,12 +49,6 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
             grid.addView(dot, GridLayout.LayoutParams().apply { width = s; height = s; setMargins(pad / 4, pad / 4, pad / 4, pad / 4) })
         }
         addView(grid, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
-        // BAG-17: write the bag's name on its flap by hand.
-        onWriteFlap?.let { write -> addView(Ui.iconTextPill(context, IconDrawable.Icon.LABEL, "Write a name on the flap") { write() },
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad; gravity = Gravity.CENTER_HORIZONTAL }) }
-        // BAG-17, LETTER-01: or stickers, tape, photos and lettering.
-        onDecorateFlap?.let { decorate -> addView(Ui.iconTextPill(context, IconDrawable.Icon.STICKER, "Decorate the flap") { decorate() },
-            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2; gravity = Gravity.CENTER_HORIZONTAL }) }
         refresh()
     }
 
@@ -94,16 +87,16 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
 
     companion object {
         /** Shows the picker with its top-left at ([x], [y]) in screen pixels over [parent]'s window. */
-        fun showAt(parent: View, x: Int, y: Int, initial: SatchelLook, onChange: (SatchelLook) -> Unit, onDecorateFlap: (() -> Unit)? = null, onWriteFlap: (() -> Unit)? = null): PopupWindow {
-            val picker = SatchelPicker(parent.context, initial, onChange, onDecorateFlap, onWriteFlap)
+        fun showAt(parent: View, x: Int, y: Int, initial: SatchelLook, onChange: (SatchelLook) -> Unit): PopupWindow {
+            val picker = SatchelPicker(parent.context, initial, onChange)
             return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(parent.context, 50f)
                 showAtLocation(parent, Gravity.TOP or Gravity.START, x, y)
             }
         }
 
-        fun show(anchor: View, initial: SatchelLook, onChange: (SatchelLook) -> Unit, onDecorateFlap: (() -> Unit)? = null, onWriteFlap: (() -> Unit)? = null): PopupWindow {
-            val picker = SatchelPicker(anchor.context, initial, onChange, onDecorateFlap, onWriteFlap)
+        fun show(anchor: View, initial: SatchelLook, onChange: (SatchelLook) -> Unit): PopupWindow {
+            val picker = SatchelPicker(anchor.context, initial, onChange)
             return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(anchor.context, 50f)
                 showAsDropDown(anchor)

@@ -113,6 +113,8 @@ class LyingLayer(
         loose = byId.values.filterIsInstance<ScriptureClip>().filter { it.unfinished }
         for ((id, p) in byId) { val o = before[id]; if (o != p || (id in flat) != (id in wasFlat)) { redraw(p); if (o != null) redraw(o) } }
         for ((id, o) in before) if (id !in byId) redraw(o)
+        // One just laid down and changed at once is drawn over its page as it is now, not as it landed.
+        for (l in landing.toList()) { val p = byId[l.item.id]; if (p == null) landing -= l else if (p != l.item) land(p) }
         clipPainter?.keepOnly(byId.keys)
         floats?.keepOnly(byId.keys + setOfNotNull(pending?.id))
         view.invalidate()

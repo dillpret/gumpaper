@@ -24,6 +24,7 @@ import app.gumpaper.core.model.Fastening
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.ink.PageDrawing
@@ -100,9 +101,11 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
     }
 
     /** The piece of paper shown for [r]: its uses with what is round them, wide enough to read, never off the paper. */
-    private fun region(r: KeepsakeUses.Result, size: Pair<Double, Double>?, aspect: Double, textLeft: Double? = null): MmRect {
+    private fun region(r: KeepsakeUses.Result, size: Pair<Double, Double>?, aspect: Double, textLeft: Double? = null, box: MmRect = r.box): MmRect {
         val least = if (r.paper == null) BookArt.W + 4.0 else READABLE_MM
-        val w = maxOf(least, r.box.width + 2 * ROUND_MM, (r.box.height + 2 * ROUND_MM) * aspect).coerceAtMost(MOST_MM)
+        // Lines of a verse are never cut short: a wide column shows whole, a little smaller.
+        val most = if (box == r.box) MOST_MM else maxOf(MOST_MM, box.width + 2 * TEXT_EDGE_MM)
+        val w = maxOf(least, box.width + 2 * ROUND_MM, (box.height + 2 * ROUND_MM) * aspect).coerceAtMost(most)
         val h = w / aspect
         fun start(from: Double, to: Double, want: Double, end: Double?): Double {
             // Something longer than the picture shows from its beginning.
@@ -112,11 +115,22 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
                 else at.coerceIn(minOf(0.0, from - ROUND_MM / 3), maxOf(end - want, to + ROUND_MM / 3 - want))
         }
         val open = r.paper?.kind == SurfaceKind.PAGE
-        var x = start(r.box.minX, r.box.maxX, w, size?.first); var y = start(r.box.minY, r.box.maxY, h, size?.second)
+        var x = start(box.minX, box.maxX, w, size?.first); var y = start(box.minY, box.maxY, h, size?.second)
+        // Verses taller than the picture show from their start, but never without the thing beside them.
+        if (box != r.box) y = maxOf(y, minOf(r.box.maxY + ROUND_MM / 3 - h, r.box.minY - ROUND_MM / 3))
         // The lines of a Bible page or a clipping read from their start where the uses leave room for it.
-        textLeft?.let { l -> val text = l - TEXT_EDGE_MM; if (x > text && r.box.maxX + ROUND_MM / 3 < text + w) x = text.coerceAtLeast(0.0) }
-        if (size == null && !open) { x = x.coerceAtLeast(minOf(0.0, r.box.minX)); y = y.coerceAtLeast(minOf(0.0, r.box.minY)) }
+        textLeft?.let { l -> val text = l - TEXT_EDGE_MM; if (x > text && box.maxX + ROUND_MM / 3 < text + w) x = text.coerceAtLeast(0.0) }
+        if (size == null && !open) { x = x.coerceAtLeast(minOf(0.0, box.minX)); y = y.coerceAtLeast(minOf(0.0, box.minY)) }
         return MmRect(x, y, x + w, y + h)
+    }
+
+    /** What a clipping of [r] must show: its uses and, for a sticker laid on a Bible page, all of the verses it stands beside. */
+    private fun whole(r: KeepsakeUses.Result, p: Paper): MmRect {
+        val l = p.layout ?: return r.box
+        val things = p.lying.filterIsInstance<PlacedObject>().mapTo(HashSet()) { it.id }
+        return r.uses.filter { it.on == r.paper!!.id && it.id in things }.fold(r.box) { a, u ->
+            VerseMarks.withVerses(l, Clipping.Box(u.box.minX, u.box.minY, u.box.maxX, u.box.maxY)).let { a.union(MmRect(it.minX, it.minY, it.maxX, it.maxY)) }
+        }
     }
 
     /** [r] as a picture [w] by [h] pixels. */
@@ -125,7 +139,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         val c = Canvas(bmp)
         val surface = r.paper ?: run { cover(c, r, w, h); return bmp }
         val p = paper(r)
-        val area = region(r, p.size, w.toDouble() / h, r.clip?.xMm ?: p.textLeft); val k = w / area.width
+        val area = region(r, p.size, w.toDouble() / h, r.clip?.xMm ?: p.textLeft, whole(r, p)); val k = w / area.width
         val reach = LyingArtist.reach(p.lying, area)
         val lying = LyingArtist(clipArt, graph.objectArt, bag, p.argb, ::ink).art(p.lying, p.fastening, area)
         // Beyond the edge of a small page is the desk, not more page.
