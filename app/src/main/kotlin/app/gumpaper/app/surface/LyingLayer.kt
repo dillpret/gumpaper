@@ -252,6 +252,9 @@ class LyingLayer(
     private class Landing(val item: Placed, val epoch: Long)
     private val landing = ArrayList<Landing>()
 
+    /** Something is still drawn over its page, frame after frame, until the tiles there show it. */
+    val stillLanding: Boolean get() = landing.isNotEmpty()
+
     /** Draws [p] over its page until the page's tiles have caught up with it. */
     fun land(p: Placed) {
         redraw(p)
@@ -299,7 +302,9 @@ class LyingLayer(
         while (l.hasNext()) {
             val e = l.next()
             if (e.item.parent != page) continue
-            if (tiles.showsSince(page, e.item.area(1.0), e.epoch)) { l.remove(); continue }
+            val at = e.item.area(1.0)
+            // Every tile on screen shows it: the rest are drawn afresh when they are next looked at.
+            if (covered.none { (r, epoch) -> epoch < e.epoch && r.intersects(at) }) { tiles.dropBefore(page, at, e.epoch); l.remove(); continue }
             if (e.item.id !in lifted) drawFloatingItem(canvas, e.item, k, lifted = false)
             view.postInvalidateOnAnimation()
         }

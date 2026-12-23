@@ -233,6 +233,8 @@ class LetteringTest {
             shot("112-long-text")
             val t = SystemClock.uptimeMillis(); done(s); Log.i("GumPaperTest", "LETTER-05 finished in ${SystemClock.uptimeMillis() - t} ms")
             waitFor("drawn") { on(s) { it.study!!.notebook!!.view.tiles.busy == 0 } }; shot("113-long-text-set")
+            // The page rests once its tiles show the words, though blurry ones from another zoom are never asked for again.
+            waitFor("page at rest") { on(s) { !it.study!!.notebook!!.view.layer.stillLanding } }
         }
     }
 

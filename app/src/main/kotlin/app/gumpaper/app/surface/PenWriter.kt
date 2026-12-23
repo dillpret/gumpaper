@@ -323,7 +323,7 @@ class PenWriter(
             val t = live.target
             val input = Strokes.committedInput(s.inputs) { x, y -> x.toDouble() to y.toDouble() }
             val wet = live.wet ?: WetInk.finished(t.surface, live.pen.style, input, s).also { w ->
-                w.clip = t.wetArea()?.let { a -> Path().apply { addRect(a, Path.Direction.CW); transform(t.viewToSurface()) } }
+                w.clip = t.wetArea()?.apply { transform(t.viewToSurface()) }
                 t.live.holdWet(w)
             }
             commit(live, input, wet)

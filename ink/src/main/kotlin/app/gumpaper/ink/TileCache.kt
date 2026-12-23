@@ -110,6 +110,15 @@ class TileCache(
     fun showsSince(surface: Id, local: MmRect, since: Long): Boolean =
         wanted.keys.none { it.surface == surface && TileGrid.touched(it, local) && (tilesOf(it).peek(it)?.epoch ?: Long.MAX_VALUE) < since }
 
+    /**
+     * Lets go of the tiles of [surface] that meet [local] and were rendered before [since], once
+     * those on screen are newer: ones off screen or at another zoom are not asked for again until
+     * they are looked at, and until then would keep [showsSince] waiting for ever.
+     */
+    fun dropBefore(surface: Id, local: MmRect, since: Long) {
+        for (key in wanted.keys) if (key.surface == surface && TileGrid.touched(key, local) && (tilesOf(key).peek(key)?.epoch ?: Long.MAX_VALUE) < since) tilesOf(key).remove(key)
+    }
+
     /** Marks tiles of [surface] that meet [local] stale at every level. */
     fun invalidate(surface: Id, local: MmRect) {
         epoch++
