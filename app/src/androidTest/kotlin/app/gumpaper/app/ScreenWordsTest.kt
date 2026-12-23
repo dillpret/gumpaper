@@ -2,6 +2,7 @@ package app.gumpaper.app
 
 // Spec: UX-16, UX-17, SAFE-17, BAG-11, EXPORT-04
 
+import android.app.AlertDialog
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -61,7 +62,12 @@ class ScreenWordsTest {
                 w.openSettings()
                 val said = words(w.settings!!.contentView); w.settings!!.dismiss()
                 assertTrue(said.contains("Light or dark controls"))
-                assertEquals(listOf("Open crash logs", "Make a test copy with heavy data"), said.takeLast(2))
+                assertEquals(listOf("Open crash logs", "Make a test copy with heavy data", "Wipe all data"), said.takeLast(3))
+                // Wiping asks first. (Going through with it would end this test's own process.)
+                WipeData.confirm(a).let { ask ->
+                    assertEquals("Wipe everything", ask.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+                    ask.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+                }
                 assertEquals(1, said.count { it == "Crash logs and testing" })
                 // UX-16: Cancel beside Done drops what was written.
                 val before = w.workshop.contents.label(w.workshop.bag)
