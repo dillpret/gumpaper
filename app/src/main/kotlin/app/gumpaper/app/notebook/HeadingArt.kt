@@ -10,6 +10,7 @@ import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Outline
 import app.gumpaper.ink.LyingArt
+import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.text.layout.NotebookBinding
@@ -20,14 +21,16 @@ import app.gumpaper.text.layout.NotebookBinding
  * [region] with room for see-through things; [ink] reads the ink on a surface.
  */
 fun pageContent(
-    page: Id, art: NotebookArt, binding: NotebookBinding, region: MmRect, heads: List<Heading>, lying: List<LyingArt>, inkRegion: MmRect, outline: Outline?,
+    page: Id, art: NotebookArt, binding: NotebookBinding, region: MmRect, heads: List<Heading>, lying: List<LyingArt>, inkRegion: MmRect, outline: Outline?, edge: PaperEdge? = null,
     ink: (Id, MmRect) -> List<Pair<InkPortion, BrushStyle>>,
 ): TileContent {
+    // Past the edge of the page only what hangs off it shows (OBJECT-27).
+    if (edge?.paper?.intersects(region) == false) return TileContent(null, emptyList(), lying = lying, paperArgb = art.paperArgb, edge = edge)
     val here = heads.filter { it.rect.intersects(region) }
     val written = ink(page, inkRegion)
-    if (here.isEmpty()) return TileContent(art, written, outline, lying = lying)
+    if (here.isEmpty()) return TileContent(art, written, outline, lying = lying, edge = edge)
     val titles = here.flatMap { h -> ink(h.id, region.offset(-h.xMm, -h.yMm)).map { NotebookView.onPage(it.first, h) to it.second } }
-    return TileContent(art, written, outline, above = TileContent(HeadingArt(art, binding, here, cover = true), titles), lying = lying)
+    return TileContent(art, written, outline, above = TileContent(HeadingArt(art, binding, here, cover = true), titles), lying = lying, edge = edge)
 }
 
 /**

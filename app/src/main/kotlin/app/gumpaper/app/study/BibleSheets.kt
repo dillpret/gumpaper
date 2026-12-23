@@ -1,10 +1,13 @@
 package app.gumpaper.app.study
 
+import android.graphics.Color
 import android.graphics.Paint
 import app.gumpaper.app.export.Sheet
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.export.ExportPlan
+import app.gumpaper.core.model.Overhang
 import app.gumpaper.ink.PageDrawing
+import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.TileContent
 
 /**
@@ -50,18 +53,23 @@ object BibleSheets {
                 val last = bi == bands.lastIndex
                 val here = sections.filter { (_, _, passage) -> passage >= bt && (passage < bb || (last && passage < cb)) }.sortedBy { it.first }
                 val (noteTops, notesH) = ExportPlan.stackBeside(here.map { (it.first - bt).coerceAtLeast(0.0) }, here.map { it.second.heightMm }, NOTE_GAP_MM)
-                val h = maxOf(bb - bt, notesH)
-                val sheetW = if (withNotes) w + notesW else w
+                // Room for what hangs off the page, so nothing written there is lost (OBJECT-27).
+                val cut = MmRect(0.0, bt, w, bb); val paper = MmRect(0.0, 0.0, w, layout.heightMm)
+                val region = Overhang.sheet(cut, paper, page.layer.on(scroll))
+                val above = bt - region.minY
+                val h = maxOf(region.height, above + notesH)
+                val sheetW = if (withNotes) region.width + notesW else region.width
                 out += Sheet(sheetW, h, "page ${out.size + 1}") { c, renderer, k ->
-                    val region = MmRect(0.0, bt, w, bb)
                     val ink = page.inkFor(scroll, region)
-                    if (h > bb - bt) c.drawRect(0f, ((bb - bt) * k).toFloat(), (w * k).toFloat(), (h * k).toFloat(), Paint().apply { color = bibleArgb })
-                    PageDrawing.draw(c, renderer, region, k, TileContent(art, ink, lying = page.layer.art(scroll, region, preview = false, lifted = emptySet())))
+                    val left = -region.minX
+                    if (region != cut) c.drawColor(Color.WHITE)
+                    if (h > region.height) c.drawRect((left * k).toFloat(), (region.height * k).toFloat(), ((left + w) * k).toFloat(), (h * k).toFloat(), Paint().apply { color = bibleArgb })
+                    PageDrawing.draw(c, renderer, region, k, TileContent(art, ink, lying = page.layer.art(scroll, region, preview = false, lifted = emptySet()), edge = PaperEdge(paper, Color.WHITE)))
                     if (withNotes) {
-                        c.save(); c.translate((w * k).toFloat(), 0f)
+                        c.save(); c.translate((region.width * k).toFloat(), 0f)
                         c.drawRect(0f, 0f, (notesW * k).toFloat(), (h * k).toFloat(), Paint().apply { color = margin.paperArgb or 0xFF000000.toInt() })
                         here.forEachIndexed { i, (_, e, _) ->
-                            c.save(); c.translate(0f, (noteTops[i] * k).toFloat()); e.draw(c, renderer, k); c.restore()
+                            c.save(); c.translate(0f, ((above + noteTops[i]) * k).toFloat()); e.draw(c, renderer, k); c.restore()
                         }
                         // The divider's seam between the Bible and its margin.
                         c.drawRect(0f, 0f, (0.35 * k).toFloat(), (h * k).toFloat(), Paint().apply { color = 0x33000000 })

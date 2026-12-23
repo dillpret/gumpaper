@@ -4,6 +4,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -19,6 +20,7 @@ import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
 import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
@@ -46,6 +48,8 @@ class LyingLayer(
     private val style: (Id) -> BrushStyle,
     /** A point in a paper's millimetres in the view's pixels, or null when that paper is not shown. */
     private val where: (paper: Id, xMm: Double, yMm: Double) -> Pair<Float, Float>?,
+    /** The paper itself in its own millimetres where things may hang off its edge (OBJECT-27), or null where they cannot. */
+    private val paperOn: (paper: Id) -> MmRect? = { null },
 ) {
     /** The colour of the paper beneath, for what blends into it. Read by tile threads. */
     @Volatile var paperArgb: Int = -1
@@ -112,6 +116,76 @@ class LyingLayer(
         clipPainter?.keepOnly(byId.keys)
         floats?.keepOnly(byId.keys + setOfNotNull(pending?.id))
         view.invalidate()
+    }
+
+    // ---- Hanging off the edge (OBJECT-27) ----
+
+    private class Hung(val of: List<Placed>, val paper: MmRect, val things: List<Placed>)
+    private val hung = HashMap<Id, Hung>()
+
+    /** What lies on [page] and reaches past its edge, lowest first. Main thread only. */
+    fun hanging(page: Id): List<Placed> {
+        val l = on(page)
+        if (l.isEmpty()) return emptyList()
+        val paper = paperOn(page) ?: return emptyList()
+        hung[page]?.takeIf { it.of === l && it.paper == paper }?.let { return it.things }
+        return l.filter { Overhang.hangs(it, paper) }.also { hung[page] = Hung(l, paper, it) }
+    }
+
+    /** [hanging], with what has just been laid down or is still being placed. */
+    private fun hangingNow(page: Id): List<Placed> {
+        val new = listOfNotNull(pending) + landing.map { it.item }
+        if (new.isEmpty()) return hanging(page)
+        val paper = paperOn(page) ?: return emptyList()
+        return (new.filter { it.parent == page && Overhang.hangs(it, paper) } + hanging(page)).distinctBy { it.id }
+    }
+
+    /** The places of what hangs off [page] and meets [near], with room for shadows. */
+    fun hangingAreas(page: Id, near: MmRect): List<MmRect> = hangingNow(page).map { it.area(ObjectArt.REACH_MM) }.filter { it.intersects(near) }
+
+    /** [paper] of [page], as far as anything hanging off it within [near] reaches. */
+    fun reachOf(page: Id, paper: MmRect, near: MmRect): MmRect = hangingAreas(page, near).fold(paper) { r, a -> r.union(a) }
+
+    /** Whether something hanging off [paper] covers its point ([x], [y]), which is past its edge. */
+    fun hangsOver(paper: Id, x: Double, y: Double): Boolean =
+        paperOn(paper)?.contains(x, y) == false && hanging(paper).any { p -> !isLettering(p) && p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }
+
+    /** [p]'s shape in the view's pixels, or null when its paper is not shown. */
+    private fun shape(p: Placed, k: Float): Path? {
+        val (x, y) = where(p.parent, p.xMm, p.yMm) ?: return null
+        val m = Matrix().apply { setScale(k * p.scale, k * p.scale); postRotate(p.rotDeg); postTranslate(x, y) }
+        return (p.surface.outline ?: Outline.rect(p.widthMm, p.heightMm)).toPath().apply { transform(m) }
+    }
+
+    /** Adds the shapes of what hangs off [page] and takes ink to [area], in the view's pixels. */
+    fun addHanging(area: Path, page: Id, k: Float) {
+        for (p in hanging(page)) if (!isLettering(p) && p.id !in lifted) shape(p, k)?.let { area.op(it, Path.Op.UNION) }
+    }
+
+    /**
+     * Draws the parts of things that hang off [page], over whatever lies beside it: its tiles there
+     * ([tiles] draws them for an area of the page), then fresh ink and what has just landed, then
+     * [wet], the ink under the pen, on the pieces only. The canvas and the rest are as in [drawExtras].
+     */
+    fun drawHanging(canvas: Canvas, page: Id, k: Float, ox: Double, oy: Double, view: MmRect, covered: List<Pair<MmRect, Long>>, tiles: (MmRect) -> Unit, wet: () -> Unit) {
+        val paper = paperOn(page) ?: return
+        val areas = hangingAreas(page, view)
+        if (areas.isEmpty()) return
+        fun x(mm: Double) = ((mm - ox) * k).toFloat()
+        fun y(mm: Double) = ((mm - oy) * k).toFloat()
+        val all = areas.reduce { a, b -> a.union(b) }
+        canvas.save()
+        if (areas.size == 1) canvas.clipRect(x(all.minX), y(all.minY), x(all.maxX), y(all.maxY))
+        else canvas.clipPath(Path().apply { for (a in areas) addRect(x(a.minX), y(a.minY), x(a.maxX), y(a.maxY), Path.Direction.CW) })
+        // An endless side lies far beyond what a canvas can hold.
+        canvas.clipOutRect(x(maxOf(paper.minX, view.minX - FAR_MM)), y(maxOf(paper.minY, view.minY - FAR_MM)), x(minOf(paper.maxX, view.maxX + FAR_MM)), y(minOf(paper.maxY, view.maxY + FAR_MM)))
+        tiles(MmRect(maxOf(all.minX, view.minX), maxOf(all.minY, view.minY), minOf(all.maxX, view.maxX), minOf(all.maxY, view.maxY)))
+        drawExtras(canvas, page, k, ox, oy, covered)
+        if (live.wetAnywhere) {
+            val on = Path().also { addHanging(it, page, k) }
+            if (!on.isEmpty) { canvas.clipPath(on); wet() }
+        }
+        canvas.restore()
     }
 
     /** [p]'s place on its page shows something stale: its tiles redraw. */
@@ -321,6 +395,10 @@ class LyingLayer(
     /** Whether point ([x], [y]) of [paper] is on something lying there (ink begun there is that thing's own, OBJECT-01). */
     fun covers(paper: Id, x: Double, y: Double): Boolean = on(paper).any { p -> !isLettering(p) && p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }
 
+    /** Whether something that cannot be seen through lies over point ([x], [y]) of [paper]. */
+    fun hides(paper: Id, x: Double, y: Double): Boolean =
+        on(paper).any { p -> !isLettering(p) && (p as? PlacedObject)?.look?.opaque != false && p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }
+
     /**
      * What lies on [paper], placed [dy] below the stroke's own paper, topmost first: ink goes to
      * whatever is on top there, inside its visible shape (OBJECT-01, OBJECT-20). Everything takes
@@ -336,19 +414,29 @@ class LyingLayer(
         SurfaceStack.Layer(SurfacePlacement(c.id, Placement2D(c.xMm, c.yMm + dy, c.rotDeg.toDouble(), c.scale.toDouble()), shape), covers = shape)
     }
 
+    /** The part of [stack] past the edge of [paper]: what hangs off one page lies over the pages beside it and all that is on them (OBJECT-27). */
+    fun hangingStack(paper: Id, dy: Double = 0.0, erasing: Boolean = false): List<SurfaceStack.Layer> {
+        val edge = paperOn(paper) ?: return emptyList()
+        val over = hanging(paper).mapTo(HashSet()) { it.id }
+        if (over.isEmpty()) return emptyList()
+        return stack(paper, dy, erasing).filter { it.placed.surface in over }.map { l ->
+            val at = l.placed.placement
+            SurfaceStack.Layer(l.placed, covers = l.covers and Region { x, y -> at.toView(x, y).let { !edge.contains(it.x, it.y - dy) } })
+        }
+    }
+
     /** Leaves what lies on [paper] out of the canvas's clip, so light on the paper does not fall over it. */
     fun clipOut(canvas: Canvas, paper: Id, k: Float) {
         for (p in on(paper)) {
             if (isLettering(p)) continue // light falls on the paper all round its letters
-            val (x, y) = where(paper, p.xMm, p.yMm) ?: return
-            val m = Matrix().apply { setScale(k * p.scale, k * p.scale); postRotate(p.rotDeg); postTranslate(x, y) }
-            canvas.clipOutPath((p.surface.outline ?: Outline.rect(p.widthMm, p.heightMm)).toPath().apply { transform(m) })
+            canvas.clipOutPath(shape(p, k) ?: return)
         }
     }
 
     private companion object {
         val NOWHERE = Region { _, _ -> false }
         const val GLOW_MS = 1600L
+        const val FAR_MM = 50.0
         /** Things narrower than this can be taken hold of a little outside their edge. */
         const val SMALL_MM = 14.0
     }

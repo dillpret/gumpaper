@@ -19,10 +19,12 @@ import app.gumpaper.app.surface.ClipGestures
 import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.app.surface.LyingLayer
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.PictureSizes
 import app.gumpaper.core.model.Place
@@ -173,7 +175,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
             input.placing = { tx, ty, inMargin -> tapWhilePlacing(tx, ty, inMargin) }
         }
         val beside = n == null && margin.visibility == View.VISIBLE && margin.width > 0 && margin.sections.isNotEmpty()
-        showBar().ready(if (beside) "Drag it, pinch and twist it, or tap a note to put it there" else "Drag it, pinch and twist it")
+        showBar().ready(if (beside) "Drag it, pinch and twist it, or tap a note to put it there" else if (kind == SurfaceKind.STICKY_NOTE) "Drag it, pinch and twist it. It can hang off the edge" else "Drag it, pinch and twist it")
     }
 
     /** The paper something new is still being placed on, or null. */
@@ -217,25 +219,21 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         val layer = placingLayer() ?: return false
         val o = layer.pending ?: return false
         val n = notebook
-        val c = o.centre
-        // Its middle stays on paper, however far it was dragged.
-        val parent: Id; val x: Double; val y: Double
-        if (n != null) {
+        // It may hang off the edge, but enough of it stays on paper however far it was dragged (OBJECT-27).
+        val at: Placed = if (n != null) {
             val v = n.view
-            val i0 = v.indexOf(o.parent).coerceAtLeast(0)
-            val i = v.pageIndexAt(v.pageY(i0) + c.y)
-            parent = v.pages.getOrNull(i)?.id ?: return false
-            val cy = c.y + v.pageY(i0) - v.pageY(i)
-            x = n.binding.widthMm?.let { c.x.coerceIn(0.0, it) } ?: c.x; y = n.binding.heightMm?.let { cy.coerceIn(0.0, it) } ?: cy
-        } else {
-            parent = o.parent
-            val l = page.layout ?: return false
-            if (layer === page.layer) { x = c.x.coerceIn(0.0, l.widthMm); y = c.y.coerceIn(0.0, l.heightMm) }
-            else { x = c.x.coerceAtLeast(0.0); y = c.y.coerceAtLeast(0.0) }
-        }
+            v.restingPlace(o)?.second ?: run {
+                // Beside every page: drawn in to the nearest.
+                val i0 = v.indexOf(o.parent).coerceAtLeast(0); val i = v.pageIndexAt(v.pageY(i0) + o.centre.y)
+                val p = v.pages.getOrNull(i) ?: return false
+                Overhang.drawnIn(o.withSurface(o.surface.copy(parent = p.id)).placedAt(yMm = o.yMm + v.pageY(i0) - v.pageY(i)), v.areaOf(i))
+            }
+        } else if (layer === page.layer) Overhang.drawnIn(o, page.layout?.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) } ?: return false)
+        // In the margin its middle stays in the note's writing area.
+        else o.centre.let { c -> o.placedAt(xMm = o.xMm + c.x.coerceAtLeast(0.0) - c.x, yMm = o.yMm + c.y.coerceAtLeast(0.0) - c.y) }
+        val parent = at.parent
         val now = System.currentTimeMillis()
-        val laid = o.withSurface(o.surface.copy(parent = parent, orderKey = Placed.stackKeyOf(now), createdAt = now, modifiedAt = now))
-            .placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y).let { ClipGestures.gentleSnap(it) } as PlacedObject
+        val laid = ClipGestures.gentleSnap(at.withSurface(at.surface.copy(orderKey = Placed.stackKeyOf(now), createdAt = now, modifiedAt = now))) as PlacedObject
         val add = Op.AddObject(laid)
         if (n != null) n.doc.perform(Edit(Id.new(now), n.book.id, n.input.materialize(parent) + add))
         else doc.perform(Edit(Id.new(now), bible.id, listOf(add)))

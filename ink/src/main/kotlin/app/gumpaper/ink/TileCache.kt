@@ -247,12 +247,12 @@ class TileCache(
         val content = source.content(key) ?: return null
         val t1 = System.nanoTime()
         // A tile with nothing on it (most of a margin section) costs no memory: one shared pixel.
-        if (content.art == null && content.ink.isEmpty() && content.lying.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
+        if ((content.art == null || content.edge?.paper?.intersects(key.rect) == false) && content.ink.isEmpty() && content.lying.isEmpty()) { timing.add(key.level, content.ink.size, t1 - t0, 0, 0); return Tile(EMPTY, null, jobEpoch) }
         val r = area ?: key.rect
         val bmp = if (area != null) Bitmap.createBitmap(Math.round(r.width * key.pxPerMm).toInt(), Math.round(r.height * key.pxPerMm).toInt(), Bitmap.Config.ARGB_8888)
             else scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
         // Opaque paper: the tile is drawn without blending (scratch bitmaps are reused, so set both ways).
-        bmp.setHasAlpha(!(content.art?.opaque == true && (content.outline == null || content.outline.isRectangle)))
+        bmp.setHasAlpha(!(content.art?.opaque == true && (content.outline == null || content.outline.isRectangle) && content.edge?.covers(r) != false))
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         val scale = key.pxPerMm.toFloat()

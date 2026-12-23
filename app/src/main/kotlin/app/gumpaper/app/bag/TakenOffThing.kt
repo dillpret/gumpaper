@@ -92,7 +92,7 @@ class TakenOffArt(private val graph: AppGraph, private val bag: Id, private val 
         val lies = (db.clipsOn(page.id) + db.objectsOn(page.id)).filter { it.trashedAt == null }.sortedWith(Placed.STACK)
         val lying = LyingArtist(clipArt, graph.objectArt, bag, b.paperArgb or OPAQUE, ::inkOn).art(lies, Fastening(lies), area)
         val heads = db.headings(page.book).filter { it.page == page.id && it.trashedAt == null }
-        PageDrawing.draw(Canvas(bmp), renderer, area, k, pageContent(page.id, NotebookArt(b), b, area, heads, lying, LyingArtist.reach(lies, area), page.outline, ::inkOn))
+        PageDrawing.draw(Canvas(bmp), renderer, area, k, pageContent(page.id, NotebookArt(b), b, area, heads, lying, LyingArtist.reach(lies, area), page.outline, ink = ::inkOn))
         // Its edge, as the paper can be the very colour of the card.
         Canvas(bmp).drawRect(0.5f, 0.5f, bmp.width - 0.5f, bmp.height - 0.5f, Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = 0x59000000 })
         return bmp
