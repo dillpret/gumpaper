@@ -41,7 +41,7 @@ class ContentsPage(
 ) : FrameLayout(context) {
     private val gap = Ui.dp(context, 12f).toInt()
     private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-contents").apply { priority = 4 } }
+    private val worker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-contents", r) }
     private val renderer = TileRenderer(mode.view.meshes)
     /** Miniatures by heading, with the heading they were drawn from. */
     private val minis = HashMap<Id, Pair<Heading, Bitmap>>()

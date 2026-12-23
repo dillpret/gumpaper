@@ -120,7 +120,8 @@ class PenWriter(
     private class Live(val target: WriteTarget, val pen: Pen) { var wet: WetInk? = null }
 
     private val strokes = HashMap<InProgressStrokeId, Live>()
-    private val predictor = ipv?.let { MotionEventPredictor.newInstance(it) }
+    // Where there is no ink view (the bag) it is made for the view the pen first touches.
+    private var predictor = ipv?.let { MotionEventPredictor.newInstance(it) }
     private var pointer = -1
     private var stroke: InProgressStrokeId? = null
     private var target: WriteTarget? = null
@@ -167,6 +168,7 @@ class PenWriter(
             // The surface draws the whole stroke itself and it is committed from those points.
             selfDrawn = Live(t, p)
             t.live.startWet(t.surface, p.style); wetTo(t, e)
+            (predictor ?: MotionEventPredictor.newInstance(v).also { predictor = it }).record(e)
             return true
         }
         predictor?.record(e)
@@ -196,12 +198,20 @@ class PenWriter(
             sweep(e.getX(idx), e.getY(idx))
             return
         }
-        if (selfDrawn != null) { wetTo(t, e); t.moved(e.getX(idx), e.getY(idx)); return }
+        if (selfDrawn != null) {
+            wetTo(t, e)
+            predictor?.record(e)
+            predictor?.predict()?.let { p -> try { aheadTo(t, p) } finally { p.recycle() } }
+            t.moved(e.getX(idx), e.getY(idx))
+            return
+        }
         val id = stroke ?: return
         predictor?.record(e)
         val pred = predictor?.predict()
-        try { ipv!!.addToStroke(e, pointer, id, pred) } finally { pred?.recycle() }
-        if (t.live.wet != null) wetTo(t, e)
+        try {
+            ipv!!.addToStroke(e, pointer, id, pred)
+            if (t.live.wet != null) { wetTo(t, e); if (pred != null) aheadTo(t, pred) }
+        } finally { pred?.recycle() }
         t.moved(e.getX(idx), e.getY(idx))
     }
 
@@ -267,6 +277,20 @@ class PenWriter(
         val m = t.viewToSurface()
         val p = FloatArray(2)
         fun add(x: Float, y: Float, pressure: Float, time: Long) { p[0] = x; p[1] = y; m.mapPoints(p); t.live.addWet(p[0], p[1], pressure, time) }
+        for (h in 0 until e.historySize) add(e.getHistoricalX(idx, h), e.getHistoricalY(idx, h), e.getHistoricalPressure(idx, h), e.getHistoricalEventTime(h))
+        add(e.getX(idx), e.getY(idx), e.getPressure(idx), e.eventTime)
+    }
+
+    /**
+     * Adds where the pen is predicted to be by the time the frame shows, as Ink's own wet layer
+     * does, so highlighters, pencil and textured pens keep as close to the nib as plain pens. Only drawn.
+     */
+    private fun aheadTo(t: WriteTarget, e: MotionEvent) {
+        val idx = e.findPointerIndex(pointer)
+        if (idx < 0) return
+        val m = t.viewToSurface()
+        val p = FloatArray(2)
+        fun add(x: Float, y: Float, pressure: Float, time: Long) { p[0] = x; p[1] = y; m.mapPoints(p); t.live.addPredicted(p[0], p[1], pressure, time) }
         for (h in 0 until e.historySize) add(e.getHistoricalX(idx, h), e.getHistoricalY(idx, h), e.getHistoricalPressure(idx, h), e.getHistoricalEventTime(h))
         add(e.getX(idx), e.getY(idx), e.getPressure(idx), e.eventTime)
     }

@@ -1,0 +1,3 @@
+HSPLapp/gumpaper/**->**(**)**
+HPLandroidx/ink/**->**(**)**
+HPLandroidx/input/motionprediction/**->**(**)**

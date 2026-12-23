@@ -701,8 +701,13 @@ class Store(val db: Db) {
     /** The ink of a pen's style, or null for a pad or a sticker. */
     fun style(id: Id): BrushStyle? = look(id) as? BrushStyle
 
+    // A stored look never changes and is never deleted, and every tool, holder, strip and stroke
+    // asks for its own each time it is drawn: kept once read, or the bag is a query a tool a frame.
+    private val looks = java.util.concurrent.ConcurrentHashMap<Id, ToolLook>()
+
     /** What a stationery item with style [id] looks like: its ink, or its pieces. */
-    fun look(id: Id): ToolLook? = db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: LetterStyle.decode(t) ?: BrushStyleCodec.decode(t) }
+    fun look(id: Id): ToolLook? = looks[id] ?: db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: LetterStyle.decode(t) ?: BrushStyleCodec.decode(t) }
+        ?.also { looks[id] = it }
 
     // Notes (Section 6): each with exactly one margin section surface.
 

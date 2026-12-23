@@ -86,15 +86,38 @@ object DecorArt {
         val step = ceil(log2(max(pxPerMm, 0.5f)) * 2).toInt(); val key = on.id to step
         // Only what shows through changes with what is beneath.
         val stamp = if (decor.pieces.any { !it.item.look.opaque }) on.stamp else 0
-        kit.pictures[key]?.let { if (it.decor === decor && it.argb == on.argb && it.stamp == stamp) return it }
+        val shown = kit.pictures[key]?.takeIf { it.argb == on.argb && it.stamp == stamp }
+        if (shown?.decor === decor) return shown
+        // The one before is kept as well: laying something down, lifting it and letting it go again
+        // move between what lies there with it and without it.
+        val spare = on.id to step + SPARE
+        val before = kit.pictures[spare]?.takeIf { it.argb == on.argb && it.stamp == stamp }
+        val fastening = Fastening(decor.pieces.map { it.item })
+        val base = listOfNotNull(shown, before).filter { beneath(it.decor, decor, fastening) }.maxByOrNull { it.decor.pieces.size }
+        if (shown != null && base !== before) kit.pictures.put(spare, shown)
         val k = min(2f.pow(step / 2f), MOST_PX / max(on.widthMm, on.heightMm))
-        return Picture(decor, on.argb, stamp, render(kit, on, decor, k)).also { it.bmp.prepareToDraw(); kit.pictures.put(key, it) }
+        val bmp = if (base != null && base.decor.pieces.size == decor.pieces.size) base.bmp else render(kit, on, decor, fastening, k, base)
+        return Picture(decor, on.argb, stamp, bmp).also { it.bmp.prepareToDraw(); kit.pictures.put(key, it) }
     }
 
-    private fun render(kit: Kit, on: Worn, decor: Decor, k: Float): Bitmap {
+    /** Whether what [was] lay there is now the lowest of [now], looking just the same, so the rest can be drawn over its picture. */
+    private fun beneath(was: Decor, now: Decor, fastening: Fastening): Boolean {
+        if (was.pieces.isEmpty() || was.pieces.size > now.pieces.size || now.pieces.any { !it.item.look.opaque }) return false
+        // Pressed letters take their shade from what is right under them.
+        if (now.pieces.drop(was.pieces.size).any { it.lettering != null }) return false
+        for ((i, p) in was.pieces.withIndex()) { val q = now.pieces[i]; if (p.item != q.item || p.ink !== q.ink && stampOf(p.ink) != stampOf(q.ink)) return false }
+        // What has just been fastened down lies flatter.
+        val flat = Fastening(was.pieces.map { it.item }).held
+        return was.pieces.all { (it.id in flat) == (it.id in fastening.held) }
+    }
+
+    /** Draws [decor], over the picture of the lowest of it when there is one ([base]). */
+    private fun render(kit: Kit, on: Worn, decor: Decor, fastening: Fastening, k: Float, base: Picture?): Bitmap {
         val w = ceil(on.widthMm * k).toInt(); val h = ceil(on.heightMm * k).toInt()
         val area = MmRect(0.0, 0.0, on.widthMm.toDouble(), on.heightMm.toDouble())
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.scale(k, k)
+        val out = base?.bmp?.copy(Bitmap.Config.ARGB_8888, true) ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.scale(k, k)
+        // The shade falls on each thing once: what is new gets it by itself, before it joins the rest.
+        if (base != null) c.saveLayer(null, null)
         // What lies beneath is drawn along with it, for whatever shows it through.
         val scratch = if (decor.pieces.any { !it.item.look.opaque }) Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) else null
         val below = scratch?.let { b -> Canvas(b).apply { drawColor(on.argb); scale(k, k); on.under(this) } }
@@ -104,8 +127,7 @@ object DecorArt {
         val by = decor.pieces.associateBy { it.id }
         val items = decor.pieces.map { it.item }
         val art = LyingArtist(null, kit.objects, kit.bag, on.argb) { id, _ -> kit.ink.portions(by.getValue(id).ink) }
-        val fastening = Fastening(items)
-        for (o in items) {
+        for (o in items.drop(base?.decor?.pieces?.size ?: 0)) {
             val p = by.getValue(o.id)
             if (p.lettering != null) { all.forEach { letters(it, p, on.argb, k) }; continue }
             for (lying in art.art(listOf(o), fastening, area)) {
@@ -114,6 +136,7 @@ object DecorArt {
             }
         }
         on.shade?.let { s -> c.drawRect(0f, 0f, on.widthMm, on.heightMm, Paint().apply { shader = s; xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) }) }
+        if (base != null) c.restore()
         scratch?.recycle()
         return out
     }
@@ -135,5 +158,7 @@ object DecorArt {
 
     /** The longest side of a kept picture. */
     private const val MOST_PX = 3000f
+    /** Added to the size step in the key of the picture before the one shown. */
+    private const val SPARE = 1000
     private val ALL = MmRect(-1e4, -1e4, 1e4, 1e4)
 }

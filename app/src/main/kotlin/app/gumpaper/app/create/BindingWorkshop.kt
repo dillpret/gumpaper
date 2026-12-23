@@ -349,11 +349,11 @@ class BindingWorkshop(
         val next = f(binding)
         if (next == binding) return
         val relayout = next.layoutOnly() != binding.layoutOnly()
+        art.dropClips(binding, next)
         binding = next; changed = true
         refreshers.forEach { it() }
         val snapshot = next
         graph.saveHandler.post { runCatching { BibleShelf.saveDraft(graph.writer, draft.id, snapshot) } }
-        art.dropClips()
         if (relayout) preview.retypeset() else preview.invalidate()
         tryOut?.board?.invalidate()
     }
@@ -496,10 +496,10 @@ class BindingWorkshop(
 
     // ---- The live sample page (CREATE-04) ----
 
-    private fun drawStrokes(canvas: Canvas, live: Path?) {
+    private fun drawStrokes(canvas: Canvas, line: TestLine) {
         inkPaint.color = if (binding.night) 0xFFF7F4EC.toInt() else 0xFF1F2A44.toInt()
         strokes.forEach { canvas.drawPath(it, inkPaint) }
-        live?.let { canvas.drawPath(it, inkPaint) }
+        line.draw(canvas, inkPaint)
     }
 
     /** What the reader's starting zoom beside this margin means for the print, in words. */
@@ -536,7 +536,7 @@ class BindingWorkshop(
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val caption = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = Ui.dp(context, 13f) }
-        private var live: Path? = null
+        private val live = TestLine(this)
         private var lastX = 0f
         private var lastY = 0f
         private var downX = 0f
@@ -567,7 +567,7 @@ class BindingWorkshop(
             }
         }
 
-        fun wipe() { strokes.clear(); live = null; onTestInk(false); invalidate(); tryOut?.board?.invalidate() }
+        fun wipe() { strokes.clear(); live.up(); onTestInk(false); invalidate(); tryOut?.board?.invalidate() }
         fun release() { worker.shutdownNow() }
 
         private val gapMm = 4f
@@ -607,14 +607,12 @@ class BindingWorkshop(
             val ml = left + (pw + 3f + gapMm) * s
             caption.alpha = 150
             canvas.drawText("Magic margin", ml, top - 1.5f * s - Ui.dp(context, 10f), caption)
+            art.showSheets(canvas, b, left, top, s, tops)
             canvas.save(); canvas.translate(left, top); canvas.scale(s, s)
-            art.drawSheets(canvas, b, s, tops)
             drawStrokes(canvas, live)
             canvas.restore()
             // The magic margin beside it, as wide as it really is beside the Bible (owner, 2026-12-19).
-            canvas.save(); canvas.translate(ml, top); canvas.scale(s, s)
-            art.drawMargin(canvas, b, mm, totalMm, tops, s)
-            canvas.restore()
+            art.showMargin(canvas, b, ml, top, mm, totalMm, s, tops)
             edgeX = ml + mm * s
             drawGrip(canvas, edgeX, max(top, topPx), min(top + totalMm * s, height.toFloat()))
             // What that margin means for the size of the print.
@@ -622,7 +620,7 @@ class BindingWorkshop(
             canvas.drawText(zoomNote(z), padPx, Ui.dp(context, 92f), caption)
             if (edgeX + gripPx > width) plate(canvas, "Drag with a finger to see more", width - padPx, true)
             val hint = when {
-                strokes.isNotEmpty() || live != null -> null
+                strokes.isNotEmpty() || live.path != null -> null
                 !touchedEdge -> "Drag the margin's edge to try it wider or narrower. Your pen writes on the page; nothing is kept."
                 (b.footnoteMarkers || b.xrefLetters) && slip == null -> "Press and hold a small raised letter to read it."
                 else -> "Try your pen on the page: this writing is never kept."
@@ -704,16 +702,13 @@ class BindingWorkshop(
                     if (slip != null) { slip = null; invalidate() }
                     downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false
                     when {
-                        stylus -> { val (x, y) = toPage(e.x, e.y); live = Path().apply { moveTo(x, y) } }
+                        stylus -> live.down(e, ::toPage)
                         kotlin.math.abs(e.x - (edgeX + gripPx * 0.4f)) < Ui.dp(context, 28f) -> { resizing = true; holdScale = true; touchedEdge = true }
                         else -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                     }
                 }
                 MotionEvent.ACTION_MOVE -> when {
-                    live != null -> {
-                        for (i in 0 until e.historySize) { val (x, y) = toPage(e.getHistoricalX(i), e.getHistoricalY(i)); live!!.lineTo(x, y) }
-                        val (x, y) = toPage(e.x, e.y); live!!.lineTo(x, y); invalidate()
-                    }
+                    live.path != null -> live.move(e, ::toPage)
                     resizing -> {
                         val z = art.studyZoom(binding, marginShare)
                         marginShare = shareFor(art.marginMm(marginShare, z) + (e.x - lastX) / s)
@@ -732,7 +727,7 @@ class BindingWorkshop(
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     removeCallbacks(hold)
-                    live?.let { strokes += it; onTestInk(true) }; live = null
+                    live.up()?.let { strokes += it; onTestInk(true) }
                     if (resizing) { resizing = false; holdScale = false }
                     invalidate()
                 }
@@ -759,7 +754,7 @@ class BindingWorkshop(
 
         inner class Board : View(context) {
             private var scrollMm = 0f
-            private var live: Path? = null
+            private val live = TestLine(this)
             private var lastY = 0f
             private var downX = 0f
             private var downY = 0f
@@ -790,8 +785,8 @@ class BindingWorkshop(
                 canvas.drawColor(Ui.DESK)
                 // The Bible panel.
                 canvas.save(); canvas.clipRect(0f, 0f, panel, height.toFloat())
+                art.showSheets(canvas, b, pageLeft, top, z, tops)
                 canvas.save(); canvas.translate(pageLeft, top); canvas.scale(z, z)
-                art.drawSheets(canvas, b, z, tops)
                 drawStrokes(canvas, live)
                 canvas.restore()
                 // The satchel at the Bible's outer edge, where the reader keeps it (its outline only).
@@ -811,9 +806,7 @@ class BindingWorkshop(
                 // The magic margin, from the divider to the screen's edge.
                 fill.color = b.marginPaperArgb; canvas.drawRect(dr, 0f, width.toFloat(), height.toFloat(), fill)
                 val mw = width - dr
-                canvas.save(); canvas.translate(dr, top); canvas.scale(z, z)
-                art.drawMargin(canvas, b, mw / z, max(total, (height - top) / z), tops, z)
-                canvas.restore()
+                art.showMargin(canvas, b, dr, top, mw / z, total + height / z, z, tops)
                 // What this means for the print, on a card clear of the satchel.
                 val text = zoomNote(z) + " Drag the divider to try other widths; your pen writes on the page and nothing is kept."
                 val w = (panel - art.chromePx - Ui.dp(context, 32f)).toInt().coerceAtLeast(Ui.dp(context, 160f).toInt())
@@ -846,16 +839,13 @@ class BindingWorkshop(
                         downX = e.x; downY = e.y; lastY = e.y; moved = false
                         when {
                             e.x > panel - Ui.dp(context, 14f) && e.x < panel + art.dividerPx + Ui.dp(context, 14f) -> dragging = true
-                            stylus && e.x < panel -> { val (x, y) = toPage(e.x, e.y); live = Path().apply { moveTo(x, y) } }
+                            stylus && e.x < panel -> live.down(e, ::toPage)
                             !stylus -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                         }
                     }
                     MotionEvent.ACTION_MOVE -> when {
                         dragging -> marginShare = 1.0 - e.x / width.toDouble()
-                        live != null -> {
-                            for (i in 0 until e.historySize) { val (x, y) = toPage(e.getHistoricalX(i), e.getHistoricalY(i)); live!!.lineTo(x, y) }
-                            val (x, y) = toPage(e.x, e.y); live!!.lineTo(x, y); invalidate()
-                        }
+                        live.path != null -> live.move(e, ::toPage)
                         else -> {
                             if (kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
                             if (moved) {
@@ -867,7 +857,7 @@ class BindingWorkshop(
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         removeCallbacks(hold)
-                        live?.let { strokes += it; onTestInk(true) }; live = null
+                        live.up()?.let { strokes += it; onTestInk(true) }
                         dragging = false
                         invalidate(); preview.invalidate()
                     }

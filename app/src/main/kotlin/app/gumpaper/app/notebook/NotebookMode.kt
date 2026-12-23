@@ -55,7 +55,17 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         view.bag = book.bag
         doc.onApplied = { e ->
             // At once, not posted: a moved clipping is let go in the same frame (no flicker back).
-            if (e.ops.any { it is Op.AddClipping || it is Op.RemoveClipping || it is Op.SetClipping || it is Op.AddObject || it is Op.RemoveObject || it is Op.SetObject || it is Op.TrashSurface }) refreshClips()
+            val changed = HashSet<Id>()
+            for (op in e.ops) when (op) {
+                is Op.AddClipping -> changed += op.clip.parent
+                is Op.RemoveClipping -> changed += op.clip.parent
+                is Op.SetClipping -> { changed += op.from.parent; changed += op.to.parent }
+                is Op.AddObject -> changed += op.item.parent
+                is Op.RemoveObject -> changed += op.item.parent
+                is Op.SetObject -> { changed += op.from.parent; changed += op.to.parent }
+                else -> Unit
+            }
+            if (e.ops.any { it is Op.TrashSurface }) refreshClips() else if (changed.isNotEmpty()) refreshClips(changed)
         }
         refreshClips()
         doc.addSurfaceListener(surfacesChanged)
@@ -78,6 +88,13 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     fun refreshClips() {
         val clips = doc.clipsInBook(book.id); val objects = doc.objectsInBook(book.id)
         view.setLying((clips.keys + objects.keys).associateWith { page -> (clips[page].orEmpty() + objects[page].orEmpty()).sortedWith(app.gumpaper.core.model.Placed.STACK) })
+        onClipsChanged?.invoke()
+    }
+
+    /** The same after something changed on [pages] only: the rest of the notebook is not read again at every drop. */
+    private fun refreshClips(pages: Set<Id>) {
+        val now = pages.associateWith { (doc.clipsOn(it) + doc.objectsOn(it)).sortedWith(app.gumpaper.core.model.Placed.STACK) }
+        view.setLying((view.layer.lying + now).filterValues { it.isNotEmpty() })
         onClipsChanged?.invoke()
     }
 

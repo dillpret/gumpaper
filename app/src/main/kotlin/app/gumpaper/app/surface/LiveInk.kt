@@ -43,7 +43,19 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         set(v) { tint.paperArgb = v or 0xFF000000.toInt() }
     private val tint = app.gumpaper.ink.TintBlend()
 
-    private inline fun tinted(canvas: Canvas, draw: () -> Unit) = tint.draw(canvas, draw)
+    private val area = android.graphics.RectF()
+
+    /** Draws tints that lie in [r] (surface millimetres), matched to the paper. */
+    private inline fun tinted(canvas: Canvas, r: MmRect, draw: () -> Unit) {
+        // A little over the stored bounds, for texture beyond a stroke's edge.
+        area.set((r.minX - TINT_ROOM_MM).toFloat(), (r.minY - TINT_ROOM_MM).toFloat(), (r.maxX + TINT_ROOM_MM).toFloat(), (r.maxY + TINT_ROOM_MM).toFloat())
+        tint.draw(canvas, area, draw)
+    }
+
+    private fun drawWet(canvas: Canvas, w: WetInk) {
+        if (w.isEmpty) return
+        if (w.under) { w.boundsTo(area); tint.draw(canvas, area) { w.draw(canvas, paperArgb) } } else w.draw(canvas)
+    }
 
     // ---- Wet ink ----
 
@@ -61,11 +73,14 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         host.invalidate()
     }
 
+    /** Adds a predicted pen position after the real ones: drawn until the next real one ([WetInk.addPredicted]). */
+    fun addPredicted(xMm: Float, yMm: Float, pressure: Float, timeMs: Long) { wet?.addPredicted(xMm, yMm, pressure, timeMs) }
+
     /** Stops drawing the wet stroke (cancelled). */
     fun endWet() { if (wet != null) { wet = null; host.invalidate() } }
 
     /** The pen lifted: the wet stroke keeps drawing until [dropWet], while a new one may start. */
-    fun releaseWet(): WetInk? { val w = wet ?: return null; wet = null; handing += w; return w }
+    fun releaseWet(): WetInk? { val w = wet ?: return null; w.finish(); wet = null; handing += w; return w }
 
     fun dropWet(w: WetInk?) { if (w != null && handing.remove(w)) host.invalidate() }
 
@@ -120,8 +135,9 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.translate(-ox.toFloat(), -oy.toFloat())
         drawFresh(canvas, surface, k, covered)
         // Wet tints under the print and ink (W1), then wet pencil on top with its grain.
-        for (w in wets(surface)) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas, paperArgb) }
-        for (w in wets(surface)) if (!w.under && !w.isEmpty) w.draw(canvas)
+        val list = wets(surface)
+        for (w in list) if (w.under) drawWet(canvas, w)
+        for (w in list) if (!w.under) drawWet(canvas, w)
         canvas.restore()
     }
 
@@ -165,7 +181,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
                 if (itemPaper == null) renderer.draw(canvas, r, px, TileContent(null, tints))
                 else {
                     val was = paperArgb; paperArgb = itemPaper
-                    tinted(canvas) { renderer.draw(canvas, r, px, TileContent(null, tints, paperArgb = itemPaper)) }
+                    tinted(canvas, r) { renderer.draw(canvas, r, px, TileContent(null, tints, paperArgb = itemPaper)) }
                     paperArgb = was
                 }
             }
@@ -185,8 +201,8 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.save()
         canvas.scale(k, k)
         canvas.translate(-ox.toFloat(), -oy.toFloat())
-        for (w in list) if (w.under && !w.isEmpty) tinted(canvas) { w.draw(canvas, paperArgb) }
-        for (w in list) if (!w.under && !w.isEmpty) w.draw(canvas)
+        for (w in list) if (w.under) drawWet(canvas, w)
+        for (w in list) if (!w.under) drawWet(canvas, w)
         canvas.restore()
     }
 
@@ -217,7 +233,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
             canvas.save()
             canvas.clipPath(clip)
             val (tints, inks) = f.ink.partition { p -> p.second.isTint }
-            if (tints.isNotEmpty()) tinted(canvas) { renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, tints, paperArgb = paperArgb)) }
+            if (tints.isNotEmpty()) tinted(canvas, f.region) { renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, tints, paperArgb = paperArgb)) }
             if (inks.isNotEmpty()) renderer.draw(canvas, f.region, k.toDouble(), TileContent(null, inks))
             canvas.restore()
         }
@@ -226,6 +242,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     fun release() { meshWorker.shutdownNow() }
 
     private companion object {
+        const val TINT_ROOM_MM = 1.5
         /** Fresh ink entries kept at most (each is retired once every tile has caught up). */
         const val MAX_FRESH = 64
     }

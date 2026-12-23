@@ -52,6 +52,8 @@ class ClipGestures(val host: Host) {
         fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double>
         /** [c]'s parent's millimetres to view pixels. */
         fun toView(c: Placed, xMm: Double, yMm: Double): Pair<Float, Float>
+        /** A finger rests on [c] and may be about to lift it: whatever it needs is made ready. */
+        fun ready(c: Placed) = Unit
         /** The clipping being carried (drawn raised at its moving place) or null. */
         var held: Placed?
         /** The clipping whose grip shows (its menu is open), or null. */
@@ -90,6 +92,9 @@ class ClipGestures(val host: Host) {
 
     /** Whether a finger held at ([x], [y]) would take hold of a clipping (the press ripple shows). */
     fun canHold(x: Float, y: Float): Boolean = host.clipAt(x, y) != null
+
+    /** A finger has begun to rest at ([x], [y]), well before the hold that lifts what is there. */
+    fun resting(x: Float, y: Float) { host.clipAt(x, y)?.let(host::ready) }
 
     /** The unfinished clipping on top at view ([x], [y]), or null. */
     fun looseAt(x: Float, y: Float): ScriptureClip? = if (host.loose.isEmpty()) null else (host.clipAt(x, y) as? ScriptureClip)?.takeIf { it.unfinished }

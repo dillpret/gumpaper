@@ -65,10 +65,6 @@ object ClipFade {
         Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
     }
 
-    private val wash = Paint()
-    private val grain = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val gone = Paint()
-
     /**
      * The scrap's outline in fragment millimetres (origin at the fragment's top-left): four
      * scissor cuts, each a few straight snips at very slightly different angles, never a ruler
@@ -204,9 +200,10 @@ object ClipFade {
         fade(c, layout, f, Clipping.fadeLevels(layout, f, marked, ink))
 
     private fun fade(c: Canvas, layout: FrozenLayout, f: Clipping.Fragment, levels: Map<Int, Double>) {
-        gone.color = 0xFF000000.toInt(); gone.xfermode = out
-        wash.xfermode = out
-        grain.xfermode = out
+        // Its own paints: the margin's worker, tiles and export fade print on several threads at once.
+        val gone = Paint().apply { color = 0xFF000000.toInt(); xfermode = out }
+        val wash = Paint().apply { xfermode = out }
+        val grain = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = out }
         grain.shader = BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
             setLocalMatrix(Matrix().apply { setScale(GRAIN_MM, GRAIN_MM) })
         }

@@ -119,10 +119,14 @@ class DecorBoard(
     private fun load() {
         val now = DecorArt.decor(on.id, workshop.contents.decorOn(on.id))
         if (now === decor) return
+        val inkWas = decor.pieces.associate { it.id to DecorArt.stampOf(it.ink) }
+        for (p in now.pieces) if (inkWas[p.id].let { it != null && it != DecorArt.stampOf(p.ink) }) floating.forget(p.id)
         decor = now
         for (p in now.pieces) p.lettering?.let { set[p.item.letters!!] = it }
         pieces = now.pieces.map { it.item }; fastening = Fastening(pieces)
         floating.keepOnly(pieces.mapTo(HashSet()) { it.id })
+        // Here things come up at a touch, so they are drawn ready as soon as they lie there.
+        if (width > 0) floating.prepare(pieces.filter { it.letters == null }, whole().k, app.gumpaper.text.layout.BibleBinding.dark(on.argb), on.argb)
         if (pieces.none { it.id == face.selected }) face.selected = null
         face.invalidate()
     }
@@ -277,7 +281,7 @@ class DecorBoard(
         }
     }
 
-    private val floating = Floating(kit.objects, kit.bag, app.gumpaper.ink.TileRenderer(kit.meshes)) { o -> kit.ink.portions(piece(o).ink) }
+    private val floating = Floating(kit.objects, kit.bag, kit.meshes) { o -> kit.ink.portions(piece(o).ink) }
 
     private var menu: PopupWindow? = null
 

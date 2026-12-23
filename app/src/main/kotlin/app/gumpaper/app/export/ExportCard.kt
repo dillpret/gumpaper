@@ -42,7 +42,7 @@ class ExportCard(
     private var format = Format.PDF
     private var from = current.coerceIn(1, pages.coerceAtLeast(1))
     private var to = from
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-export").apply { priority = 4 } }
+    private val worker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-export", r) }
     @Volatile private var closed = false
 
     /** EXPORT-04 (owner, 2026-12-22): a chapter brings its margin notes unless they are turned off. */
