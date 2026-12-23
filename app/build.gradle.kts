@@ -120,7 +120,7 @@ abstract class RefreshGuidePictures @Inject constructor(private val exec: ExecOp
         val hint = "immersive_mode_confirmations"
         val before = adb("shell", "settings", "get", "secure", hint)
         adb("shell", "settings", "put", "secure", hint, "confirmed")
-        try { take(taken) } finally { if (before == "null") adb("shell", "settings", "delete", "secure", hint) else adb("shell", "settings", "put", "secure", hint, before) }
+        try { take(taken) } finally { if (before.isEmpty() || before == "null") adb("shell", "settings", "delete", "secure", hint) else adb("shell", "settings", "put", "secure", hint, before) }
         for (look in listOf("light", "dark")) check(taken.resolve("$look.json").isFile && !taken.resolve(look).listFiles().isNullOrEmpty()) { "no $look pictures came off the emulator" }
         val into = assets.get().asFile
         into.deleteRecursively()

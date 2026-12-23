@@ -65,6 +65,15 @@ class WorkshopTest {
         assertEquals(listOf(ToolType.PEN, ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.ERASER), slots)
     }
 
+    @Test fun everyStarterBagHasTheSamePensInItsLoops() {
+        // All tools once shared one creation time, so random ids decided which pens came first.
+        val pens = StarterBag.SECTIONS.flatMap { it.tools }.filter { it.tool == ToolType.PEN }.take(2).map { it.style }
+        repeat(8) {
+            val s = setup()
+            assertEquals(pens, s.workshop().contents.quickSlots.take(2).map { q -> s.writer.style(q.stationery.style!!) })
+        }
+    }
+
     @Test fun nightStarterBagStartsWithLightInks() {
         // Owner (2026-12-19): the dark preset gives starter pens that read on dark paper.
         val path = File(dir, "n-${System.nanoTime()}.db").path
