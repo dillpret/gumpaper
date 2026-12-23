@@ -19,7 +19,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.view.Window
 import android.view.WindowInsets
 import android.widget.FrameLayout
@@ -104,6 +104,8 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     /** The margin divider and its handle, for tests. */
     internal val marginHandle: Divider get() = divider
     private var split = 1.0 / 3
+    /** The margin's share when it was last left open: a drag nearly closed does not forget it (MARGIN-02). */
+    private var openSplit = 1.0 / 3
     var marginCollapsed = true
         private set
     /** Which note new marks join (Section 6, WU-12). */
@@ -394,9 +396,6 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         requestLayout()
     }
 
-    /** The margin's share when it was last left open: a drag nearly closed does not forget it (MARGIN-02). */
-    private var openSplit = 1.0 / 3
-
     /** [share] is the margin's share of the width. Collapsing clears focus (ANNO-13, AC-40). */
     internal fun setSplit(share: Double, collapsed: Boolean, drag: Boolean = false) {
         val wasCollapsed = marginCollapsed
@@ -429,7 +428,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         if (from == to || width == 0 || notebook != null || !isAttachedToWindow || !ValueAnimator.areAnimatorsEnabled()) return
         glideW = from
         val glide = ValueAnimator.ofInt(from, to).apply {
-            duration = MARGIN_GLIDE_MS; interpolator = DecelerateInterpolator(1.6f)
+            duration = MARGIN_GLIDE_MS; interpolator = PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
             addUpdateListener { glideW = it.animatedValue as Int; layoutPanels() }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: Animator) { if (marginGlide === a) marginGlide = null; layoutPanels() }
@@ -1220,7 +1219,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         const val DIVIDER_DP = 18f
         /** Dragging the margin narrower than this share of the screen collapses it. */
         /** How long the margin takes to slide open or closed. */
-        const val MARGIN_GLIDE_MS = 260L
+        const val MARGIN_GLIDE_MS = 300L
         const val COLLAPSE_SHARE = 0.12
     }
 }

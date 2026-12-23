@@ -52,6 +52,11 @@ class MarginMotionTest {
         // Dragged closed, it still opens where it was.
         touch((0..20).map { open * it / 20f }); assertTrue(on(s) { a -> a.study!!.marginCollapsed }); still(0)
         touch(listOf(0f, 1f, 0f)); still(open)
+        // And after the app was closed.
+        on(s) { a -> a.study!!.collapseMargin() }; still(0)
+        s.recreate(); waitFor("study screen again") { on(s) { it.study != null && it.study!!.width > 0 } }
+        assertTrue(on(s) { a -> a.study!!.marginCollapsed })
+        on(s) { a -> a.study!!.openMargin() }; still(open)
         on(s) { a -> a.study!!.setSplit(0.5, collapsed = true) }
     }
 
