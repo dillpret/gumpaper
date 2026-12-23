@@ -58,12 +58,12 @@ class CoverDecorTest {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
-    /** A finger drag on the board between two points of what is decorated, in its millimetres, held first for [holdMs]. */
-    private fun drag(s: ActivityScenario<MainActivity>, x0: Double, y0: Double, x1: Double, y1: Double, holdMs: Long = 0) {
+    /** A finger (or the [pen]) dragged on the board between two points of what is decorated, in its millimetres, held first for [holdMs]. */
+    private fun drag(s: ActivityScenario<MainActivity>, x0: Double, y0: Double, x1: Double, y1: Double, holdMs: Long = 0, pen: Boolean = false) {
         val t0 = SystemClock.uptimeMillis()
         fun send(action: Int, f: Double) = on(s) { a ->
             val b = a.study!!.bag.workshop!!.decorBoard!!; val (x, y) = b.onScreen(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
-            val p = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+            val p = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (pen) MotionEvent.TOOL_TYPE_STYLUS else MotionEvent.TOOL_TYPE_FINGER })
             val c = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 0.5f; size = 0.01f; touchMajor = 12f; touchMinor = 12f })
             MotionEvent.obtain(t0, SystemClock.uptimeMillis(), action, 1, p, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0).let { e -> b.dispatchTouchEvent(e); e.recycle() }
         }
@@ -110,7 +110,7 @@ class CoverDecorTest {
                 w { workshop.undo() }; assertEquals("one step", from, places())
                 // Taped to the cover it stays put (OBJECT-12).
                 board { lay(tape) }
-                drag(s, 9.0, p.area().minY - 1, 33.0, p.area().minY - 1); board { back() }
+                drag(s, 9.0, p.area().minY - 1, 33.0, p.area().minY - 1, pen = true); board { back() }
                 assertEquals(SurfaceKind.TAPE, things(bible.id).last().item.surface.kind)
                 drag(s, corner.first, corner.second, corner.first, corner.second + 20, holdMs = 700)
                 assertEquals("held down", from, places().filterKeys { it in from })
@@ -147,14 +147,14 @@ class CoverDecorTest {
                 fun onSticker() = things(flap).single().ink.strokes.size
                 val area = things(flap).single().item.area(); val mid = (area.minY + area.maxY) / 2; val pen = items(ToolType.PEN)[0]
                 board { write(pen) }
-                drag(s, area.minX + 3, mid, area.maxX - 3, mid)
+                drag(s, area.minX + 3, mid, area.maxX - 3, mid, pen = true)
                 assertEquals("on the sticker", 1, onSticker())
                 assertEquals("the name is left as it was", LabelInk.Space.STRIP, label().space)
-                drag(s, 5.0, 20.0, 20.0, 20.0)
+                drag(s, 5.0, 20.0, 20.0, 20.0, pen = true)
                 assertEquals("on the flap, beside the name", 2, label().strokes.size); assertEquals(1, onSticker())
                 shot("125-flap")
                 board { write(w { workshop.contents.eraser!! }) }
-                drag(s, area.minX + 1, mid, area.maxX - 1, mid)
+                drag(s, area.minX + 1, mid, area.maxX - 1, mid, pen = true)
                 assertEquals("rubbed out", 0, onSticker()); assertEquals(2, label().strokes.size)
                 w { workshop.undo() }; assertEquals("one step", 1, onSticker())
                 w { closeDecorBoard() }

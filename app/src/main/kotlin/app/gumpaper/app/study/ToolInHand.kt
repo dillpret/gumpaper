@@ -1,18 +1,14 @@
 package app.gumpaper.app.study
 
-import android.content.res.ColorStateList
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.SeekBar
-import android.widget.TextView
 import android.widget.Toast
 import app.gumpaper.app.Ui
+import app.gumpaper.app.bag.EraserSize
 import app.gumpaper.app.bag.Kept
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.pictures.ObjectArt
@@ -237,47 +233,11 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
      */
     fun offerEraserSizes() {
         eraserPopup?.dismiss()
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            val p = Ui.dp(context, 12f).toInt(); setPadding(p, p / 2, p, p / 2)
-            background = GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
-        }
-        val dot = object : View(context) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ACCENT }
-            override fun onDraw(c: Canvas) {
-                paint.strokeWidth = Ui.dp(context, 2f)
-                c.drawCircle(width / 2f, height / 2f, input.eraserRadiusPx.coerceAtMost(width / 2f - 2f), paint)
-            }
-        }
-        val side = (ERASER_MAX_PX * 2 + Ui.dp(context, 8f)).toInt()
-        row.addView(TextView(context).apply { typeface = Ui.font(context); text = "Eraser size"; textSize = 15f; setTextColor(Ui.INK); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
-            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6f).toInt(); marginEnd = Ui.dp(context, 8f).toInt() })
-        row.addView(dot, LinearLayout.LayoutParams(side, side))
-        val slider = SeekBar(context).apply {
-            contentDescription = "Eraser size"
-            // In the chrome's own colours: the system's track can't be seen on the dark card.
-            thumbTintList = ColorStateList.valueOf(Ui.ACCENT); progressTintList = thumbTintList
-            progressBackgroundTintList = ColorStateList.valueOf((Ui.INK and 0x00FFFFFF) or 0x88000000.toInt())
-            max = (ERASER_MAX_PX - ERASER_MIN_PX).toInt()
-            progress = (input.eraserRadiusPx - ERASER_MIN_PX).toInt().coerceIn(0, max)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { input.eraserRadiusPx = ERASER_MIN_PX + v; dot.invalidate() }
-                override fun onStartTrackingTouch(sb: SeekBar) = Unit
-                override fun onStopTrackingTouch(sb: SeekBar) { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
-            })
-        }
-        row.addView(slider, LinearLayout.LayoutParams(Ui.dp(context, 220f).toInt(), Ui.dp(context, 48f).toInt()))
-        eraserPopup = PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
-            elevation = Ui.dp(context, 6f); isOutsideTouchable = true
-            setOnDismissListener { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
-            // Just under the eraser on the satchel (critique 2026-12-19: a shadowed name sent it to
-            // the middle of the screen, far from the eraser it belongs to).
-            val ex = bagTools.contents.eraser?.stationery?.id?.let { satchel.toolCentreX(it) } ?: 0f
-            val x = if (study.leftHanded) satchel.right - ex else satchel.left + ex
-            row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-            showAtLocation(study, Gravity.TOP or Gravity.START, (x - row.measuredWidth / 2f).toInt().coerceIn(0, (study.width - row.measuredWidth).coerceAtLeast(0)), satchel.bottom + Ui.dp(context, 6f).toInt())
-        }
+        eraserPopup = eraserSize.offer(study, satchel, bagTools.contents.eraser?.stationery?.id, study.leftHanded)
     }
+
+    /** The eraser's size on screen, the same on every page and on the bag. */
+    val eraserSize = EraserSize({ input.eraserRadiusPx }, { input.eraserRadiusPx = it }) { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
 
     fun selectPen() = selectInk(0)
     fun selectEraser() = choose(StudyInput.Tool.ERASER)
@@ -304,11 +264,5 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         input.tool = t
         notebook?.input?.erasing = t == StudyInput.Tool.ERASER
         satchel.chosen = if (t == StudyInput.Tool.ERASER) bagTools.contents.eraser?.stationery?.id else toolItems.getOrNull(current)
-    }
-
-    private companion object {
-        /** BAG-11: eraser radius range in screen pixels (fixed on screen at any zoom). */
-        const val ERASER_MIN_PX = 6f
-        const val ERASER_MAX_PX = 60f
     }
 }

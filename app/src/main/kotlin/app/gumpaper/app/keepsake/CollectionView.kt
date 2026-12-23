@@ -18,6 +18,7 @@ import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.BookCover
+import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.KeepsakeArt
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.bag.keepsakeTitle
@@ -150,10 +151,12 @@ class CollectionView(
 
     /** The pocket the clippings came out of. */
     private inner class Pocket : View(context) {
+        private val written = graph.workshop(tool.bag).contents.label(keepsake)
         override fun onDraw(canvas: Canvas) {
             val (w, h) = KeepsakeArt.size(tool.tool); val k = minOf(width / (w + 2f), height / (h + 2f))
             canvas.translate((width - w * k) / 2, (height - h * k) / 2); canvas.scale(k, k)
-            KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), pocketArgb, tool.tool, minOf(all.size, KeepsakeArt.PEEKING)) {
+            KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), pocketArgb, tool.tool, minOf(all.size, KeepsakeArt.PEEKING),
+                write = { c -> DecorArt.kit?.ink?.draw(c, written, k) }) {
                 ToolArt.draw(canvas, tool.tool, tool.style?.let { graph.reader.look(it) }); KeepsakeArt.ribbon(canvas, tool.tool)
             }
         }

@@ -354,6 +354,7 @@ class Workshop(
         fun dropBox(h: BagContents.Holder) {
             contents.trashedOrLiveIn(h.container.id).forEach(::dropItem)
             ops += Op.RemoveContainer(h.container, h.place)
+            gone += h.container.id
         }
         when (t) {
             is BagContents.Trashed.Tool -> dropItem(t.item)

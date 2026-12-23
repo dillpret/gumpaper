@@ -99,6 +99,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         /** Pockets: where the front panel starts below the tools' tops, and how tall it is. */
         const val POCKET_LIP = 34f
         const val POCKET_H = 102f
+        /** An open pouch: where its front lip starts below its top. */
+        const val POUCH_LIP = 66f
         /** A loop: its band's top and bottom below the held tool's top, and its width. */
         const val LOOP_BAND_TOP = 40f
         private const val STICKER_ROW = 27f
@@ -534,7 +536,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             ContainerKind.TAPE_RING -> drawTapeRing(canvas, contents, h, b, open, inside, skip)
             ContainerKind.KEEPSAKE -> {
                 val it = contents.keepsake(c.id)
-                KeepsakeArt.draw(canvas, b, c.argb, keepsakeTool(contents, c.id), prints(c.id), it?.let { { ->
+                KeepsakeArt.draw(canvas, b, c.argb, keepsakeTool(contents, c.id), prints(c.id), write = { p -> written(p, contents, c.id) }, drawTool = it?.let { { ->
                     // Out in a quick slot, it leaves a faint picture of itself behind.
                     val out = inside.isEmpty() || it.stationery.id == skip || it.stationery.id == ghost
                     if (out) canvas.saveLayerAlpha(null, GHOST_ALPHA)
@@ -574,6 +576,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 r.set(b.left, b.top + POCKET_LIP, b.right, b.top + POCKET_LIP + 6f); canvas.drawRoundRect(r, 3f, 3f, darker)
                 r.set(b.left + 2.5f, b.top + POCKET_LIP + 8f, b.right - 2.5f, b.bottom - 2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
                 canvas.drawLine(b.left + 3f, b.top + POCKET_LIP + 3f, b.right - 3f, b.top + POCKET_LIP + 3f, stitch)
+                writtenFront(canvas, contents, h, open)
             }
             ContainerKind.LOOP -> {
                 // One elastic loop: the tool passes through it, the band across its barrel.
@@ -592,22 +595,46 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 canvas.drawLine(b.left + 6f, b.top + 7f, b.right - 6f, b.top + 7f, zip)
                 r.set(b.right - 14f, b.top + 4f, b.right - 9f, b.top + 14f); canvas.drawRoundRect(r, 1.5f, 1.5f, darker)
                 r.set(b.left + 3f, b.top + 11f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
+                writtenFront(canvas, contents, h, false)
             } else {
                 // Unzipped: the back panel with the tools standing in it, the front lip over their lower ends.
                 darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.35f)
                 canvas.drawRoundRect(b, 7f, 7f, darker)
                 drawInside(canvas, h, b, inside, skip)
                 if (c.material != "mesh") {
-                    r.set(b.left, b.top + 66f, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, bagPaint)
+                    r.set(b.left, b.top + POUCH_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, bagPaint)
                     canvas.drawLine(b.left + 6f, b.top + 68f, b.right - 6f, b.top + 68f, zip)
                     r.set(b.left + 3f, b.top + 72f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
                 } else {
                     meshPaint.color = (c.argb and 0x00FFFFFF) or 0x66000000
-                    r.set(b.left, b.top + 66f, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, meshPaint)
+                    r.set(b.left, b.top + POUCH_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, meshPaint)
                 }
+                writtenFront(canvas, contents, h, true)
             }
         }
     }
+
+    /**
+     * The front of a holder that can be written on (BAG-19; owner, 2026-12-23: clipping pockets need
+     * labels), in face millimetres: a clipping pocket's envelope, a pocket's panel and a pouch, whose
+     * writing shows on its lip while it is open. Null for the rest.
+     */
+    fun front(contents: BagContents, h: BagContents.Holder, open: Boolean): RectF? {
+        val b = bounds(contents, h, open)
+        return when (h.container.kind) {
+            ContainerKind.KEEPSAKE -> KeepsakeArt.front(b)
+            ContainerKind.POCKET -> b.apply { top += POCKET_LIP }
+            ContainerKind.POUCH -> if (open) b.apply { top += POUCH_LIP } else b
+            else -> null
+        }
+    }
+
+    private fun writtenFront(canvas: Canvas, contents: BagContents, h: BagContents.Holder, open: Boolean) {
+        val f = front(contents, h, open) ?: return
+        canvas.save(); canvas.clipRect(f); canvas.translate(f.left, f.top); written(canvas, contents, h.container.id); canvas.restore()
+    }
+    /** What is written on holder [id], with the line under the pen. */
+    private fun written(canvas: Canvas, contents: BagContents, id: Id) = drawInk(canvas, id, shown(id, contents.label(id)))
 
     /**
      * Shows a small edit pill on an open pouch or roll (owner, 2026-12-20): in the workshop its

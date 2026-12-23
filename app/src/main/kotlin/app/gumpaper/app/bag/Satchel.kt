@@ -52,6 +52,9 @@ class SatchelView(
     var look: SatchelLook = SatchelLook()
         set(v) { field = v; invalidate() }
 
+    /** A tool that isn't in the bag but can be the one in hand: the pen lent for a cover none of the bag's pens shows up on (CREATE-11). */
+    var visitor: BagContents.Item? = null
+
     /** The status bar's height: the flap runs up under it to the screen edge. */
     var topInset = 0
         set(v) { if (field != v) { field = v; requestLayout() } }
@@ -68,7 +71,7 @@ class SatchelView(
         val id = chosen ?: return null
         val c = contents()
         if (c.quickSlots.any { it.stationery.id == id }) return null
-        return c.items.firstOrNull { it.stationery.id == id }
+        return c.items.firstOrNull { it.stationery.id == id } ?: visitor?.takeIf { it.stationery.id == id }
     }
 
     /** The Keepsake in hand: its clipping pocket hangs at the end, a target of its own beside the tool (TAG-06). */
@@ -147,7 +150,9 @@ class SatchelView(
         val (w, h) = KeepsakeArt.size(it.stationery.tool)
         val s = min((at.width() - 4 * k) / w, (at.height() - 3 * k) / h)
         canvas.save(); canvas.translate(at.centerX() - w * s / 2, at.top + 1.5f * k); canvas.scale(s, s)
-        KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), c.container(id)?.container?.argb ?: KeepsakeArt.paperFor(it.stationery.style?.let(styleOf)), it.stationery.tool, prints(id)) {
+        KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), c.container(id)?.container?.argb ?: KeepsakeArt.paperFor(it.stationery.style?.let(styleOf)), it.stationery.tool, prints(id),
+            // Mirrored for the left hand, what is written on it is left off, as on the flap.
+            write = { p -> if (scaleX > 0) DecorArt.kit?.ink?.draw(p, c.label(id), k * s) }) {
             ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, it.stationery.tool)
         }
         canvas.restore()
@@ -193,7 +198,7 @@ class BookCover(val book: Book, val coverArgb: Int, val pageEdges: String, val e
     constructor(book: Book, coverArgb: Int, pageEdges: String, edgeArgb: Int, open: Boolean, bag: BagContents) : this(book, coverArgb, pageEdges, edgeArgb, open, bag.label(book.id),
         bag.label(BagInk.spineOf(book.id)), bag.decorOn(book.id), bag.decorOn(BagInk.spineOf(book.id)), bag.spineOut(book.id))
     /** This book with other ink ([label]) and things ([decor]) on its cover. */
-    fun wearing(label: LabelInk, decor: ByteArray?) = BookCover(book, coverArgb, pageEdges, edgeArgb, open, label, spineLabel, decor, spineDecor, spineOut)
+    fun wearing(label: LabelInk, decor: ByteArray?, spineLabel: LabelInk = this.spineLabel, spineDecor: ByteArray? = this.spineDecor) = BookCover(book, coverArgb, pageEdges, edgeArgb, open, label, spineLabel, decor, spineDecor, spineOut)
 }
 
 class OpenBagView(

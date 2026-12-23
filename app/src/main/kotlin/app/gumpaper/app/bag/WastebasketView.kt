@@ -273,7 +273,7 @@ class WastebasketView(
                     val kept = t.contents.firstOrNull()?.stationery?.takeIf { t.holder.container.kind == ContainerKind.KEEPSAKE }
                     if (kept != null) {
                         val (w, h) = KeepsakeArt.size(kept.tool); r.set(-w / 2, 0f, w / 2, h)
-                        KeepsakeArt.draw(canvas, RectF(r), t.holder.container.argb, kept.tool, 2) { ToolArt.draw(canvas, kept.tool, kept.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, kept.tool) }
+                        KeepsakeArt.draw(canvas, RectF(r), t.holder.container.argb, kept.tool, 2, write = { c -> DecorArt.kit?.ink?.draw(c, workshop.contents.label(t.holder.container.id), 4f) }) { ToolArt.draw(canvas, kept.tool, kept.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, kept.tool) }
                     }
                     else if (t.holder.container.kind == ContainerKind.PEN_ROLL) { r.set(-14f, 10f, 14f, 106f); canvas.drawRoundRect(r, 8f, 8f, p) }
                     else { r.set(-40f, 40f, 40f, 80f); canvas.drawRoundRect(r, 7f, 7f, p) }
