@@ -193,7 +193,9 @@ class LetteringTest {
 
     /**
      * LETTER-05: at the end of a thousand words, a letter costs little more than in Android's own text
-     * box. Measured against that box, as test machines differ in speed by more than half.
+     * box. Measured against that box, as test machines differ in speed by more than half. The quickest
+     * quarter of the letters is compared: other work on a busy machine only ever adds time, and it made
+     * the medians' ratio swing from 1.1 to 1.6 on the same code.
      */
     @Test fun aThousandWordsStayQuickToTypeIn() {
         val graph = AppGraph.get(inst.targetContext)
@@ -220,16 +222,16 @@ class LetteringTest {
                 e.layout(e.left, e.top, e.right, e.bottom)
                 System.nanoTime() - t
             }.also { Thread.sleep(20) }
-            val ours = LongArray(45); val theirs = LongArray(45)
+            val ours = LongArray(90); val theirs = LongArray(90)
             // Turn and turn about, fifteen letters at a time. Each has the cursor while it is typed in: Android does more for the box that has it.
             for (from in ours.indices step 15) for ((times, of) in listOf<Pair<LongArray, (MainActivity) -> EditText>>(ours to { it.study!!.lettering.letterEditor!!.box }, theirs to { plain })) {
                 on(s) { assertTrue("cursor", of(it).requestFocus()) }; Thread.sleep(300)
                 for (i in from until from + 15) times[i] = letter(i, of)
             }
             on(s) { val e = it.study!!.lettering.letterEditor!!; e.box.requestFocus(); e.removeView(plain) }
-            val mine = ours.sorted()[22] / 1e6; val android = theirs.sorted()[22] / 1e6
-            Log.i("GumPaperTest", "LETTER-05 typing at the end of 1000 words: median $mine ms, a plain text box $android ms, slowest ${ours.max() / 1e6} ms")
-            assertTrue("median $mine ms, a plain text box $android ms", mine < android * 1.5)
+            val mine = ours.sorted()[22] / 1e6; val android = theirs.sorted()[22] / 1e6 // the quicker quarter's edge
+            Log.i("GumPaperTest", "LETTER-05 typing at the end of 1000 words: quicker quarter $mine ms, a plain text box $android ms, medians ${ours.sorted()[45] / 1e6} and ${theirs.sorted()[45] / 1e6} ms, slowest ${ours.max() / 1e6} ms")
+            assertTrue("quicker quarter $mine ms, a plain text box $android ms", mine < android * 1.5)
             shot("112-long-text")
             val t = SystemClock.uptimeMillis(); done(s); Log.i("GumPaperTest", "LETTER-05 finished in ${SystemClock.uptimeMillis() - t} ms")
             waitFor("drawn") { on(s) { it.study!!.notebook!!.view.tiles.busy == 0 } }; shot("113-long-text-set")
