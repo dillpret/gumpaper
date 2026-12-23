@@ -191,6 +191,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         remember()
         doc.removeSurfaceListener(surfacesChanged)
         doc.removeHeadingListener(headingsChanged)
+        input.release()
         view.release()
     }
 

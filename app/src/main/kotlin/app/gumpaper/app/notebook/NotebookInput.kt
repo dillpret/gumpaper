@@ -412,6 +412,9 @@ class NotebookInput(
         return Triple(cx, cy, if (n >= 2) span / n else 0f)
     }
 
+    /** The notebook closed. */
+    fun release() = writer.release()
+
     /** Drops a lift without laying anything down (the notebook closed). */
     fun cancelLift() { clipGestures.cancel(); if (mode == Mode.LIFT || mode == Mode.RESIZE) mode = Mode.IGNORE; cancelHold() }
 
