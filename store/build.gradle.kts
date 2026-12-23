@@ -9,6 +9,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     api(project(":core"))
     api(project(":text"))
+    implementation(libs.serialization.json)
     testImplementation(libs.sqlite.jdbc)
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)

@@ -5,6 +5,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.util.Log
+import app.gumpaper.app.backup.AppChoices
+import app.gumpaper.app.backup.Backups
 import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.data.AndroidDb
@@ -23,6 +26,7 @@ import app.gumpaper.store.Schema
 import app.gumpaper.store.StarterBag
 import app.gumpaper.store.Store
 import app.gumpaper.store.Workshop
+import app.gumpaper.store.backup.DataSwap
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,12 +43,24 @@ class AppGraph(context: Context) {
     private val app = context.applicationContext
     val dbFile = File(app.filesDir, "gumpaper.db")
 
-    val writer: Store = Store(AndroidDb(dbFile).also { db ->
-        Schema.migrator.migrate(db) { from ->
-            // Safety snapshot before upgrading (ADR 0009): no spaces, timestamped (EXPORT-02).
-            val stamp = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
-            File(File(app.filesDir, "snapshots").apply { mkdirs() }, "gumpaper-before-v$from-$stamp.db").path
+    /** Restoring a backup trades the bag for another here, before anything opens it (BACKUP-07, ADR 0033). */
+    val swap = DataSwap(app.filesDir) { bag, hash -> File(app.filesDir, "pictures/$bag/$hash") }
+    /** What came of a restore that was waiting when the app started. */
+    val restored: DataSwap.Outcome = swap.finish(tryOut = { f ->
+        AndroidDb(f).use { db ->
+            Schema.migrator.migrate(db) { from -> snapshot(from) }
+            check(db.query("PRAGMA quick_check(1)") { it.string(0) }.firstOrNull() == "ok") { "the restored bag fails its check" }
         }
+    }, settings = { AppChoices.apply(app, it) })
+
+    /** Safety snapshot before upgrading (ADR 0009): no spaces, timestamped (EXPORT-02). */
+    private fun snapshot(from: Int): String {
+        val stamp = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
+        return File(File(app.filesDir, "snapshots").apply { mkdirs() }, "gumpaper-before-v$from-$stamp.db").path
+    }
+
+    val writer: Store = Store(AndroidDb(dbFile).also { db ->
+        Schema.migrator.migrate(db) { from -> snapshot(from) }
     })
     val reader: Store = Store(AndroidDb(dbFile))
 
@@ -73,6 +89,20 @@ class AppGraph(context: Context) {
     /** Lettering, drawn from its stored layouts (Section 9.4). */
     val letters = LetterArt(fonts) { reader.pastedText(it) }
     val objectArt = ObjectArt(pictures, letters)
+
+    /** Backup files and restores (Section 15). */
+    val backups: Backups = Backups(app, this)
+
+    init {
+        // The safety copy of a restore goes after two weeks, and with it the pictures only it had.
+        saveHandler.post {
+            runCatching {
+                val now = System.currentTimeMillis()
+                if (swap.safetyMadeAt.let { it == null || now - it > Backups.SAFETY_MS }) swap.dropSafety()
+                swap.sweep(File(app.filesDir, "pictures"), writer.bags().flatMap { b -> writer.pictures(b.id).map { "${b.id}" to it.hash } }.toSet(), now)
+            }.onFailure { Log.w("GumPaper", "old pictures were not cleared", it) }
+        }
+    }
 
     /** Runs [block] on the save thread and waits for its result (only for short, rare writes). */
     fun <T> onSaveThread(block: (Store) -> T): T {

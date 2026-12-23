@@ -22,6 +22,13 @@ ESV text is never committed to this repository (TEXT-04).
   (`app.gumpaper.preview`) with their own data. The everyday app (`app.gumpaper`) is built and
   published only from `main`, signed with the release key (see `signing/README.md`).
 
+## Backup
+
+A backup is one ordinary zip file with the whole bag in it, saved and opened through Android's own
+file screens, so it can live in Google Drive or anywhere else. GumPaper has no internet access and no
+Google sign-in. `store/backup` holds the rules (what is in the file, checking it, trading the bag),
+tested on any JVM; `app/backup` holds writing to the chosen place, the daily job and the card.
+
 ## Data saved by earlier builds
 
 **These checks are off until 1.0.** Nothing saved before then has to be kept, so a change to the

@@ -5,15 +5,12 @@ GumPaper is a personal app that is installed by hand, not from a store. Everythi
 
 - **No telemetry.** GumPaper sends no usage data, crash reports or advertising data to anyone. Crash
   logs stay on the tablet until you share one yourself.
-- **Google Drive backup is optional.** If you connect Google Drive, GumPaper saves copies of your bag
-  in a GumPaper folder in your own Drive, and reads them back when you restore. It uses Google's
-  `drive.file` permission, so it can only see and change files it made itself, never the rest of your
-  Drive. It reads the email address of the connected account to show you which one it is.
-- **Nobody else receives anything.** The backups go straight from your tablet to your own Google
-  account. GumPaper has no server, and its makers never see your data. It is not used for
-  advertising, sold, or used to train AI models.
-- **Stopping.** Disconnect Google Drive in GumPaper's settings, or remove GumPaper's access at
-  <https://myaccount.google.com/connections>. The backups already in your Drive stay there until you
-  delete the GumPaper folder yourself. Uninstalling GumPaper deletes what is on the tablet.
+- **No internet access.** GumPaper does not ask Android for it, has no server and no accounts.
+- **Backups are files you place yourself.** A backup is one zip file with everything in your bag,
+  written to the place you choose on Android's own file screen. If that is Google Drive, the Google
+  Drive app sends it to your own account; GumPaper sees only the files you pick. Backups are not
+  encrypted by GumPaper.
+- **Stopping.** Stop the daily backup in GumPaper's settings. Backups you made stay where you put them
+  until you delete them. Uninstalling GumPaper deletes what is on the tablet.
 
 Questions can be asked at <https://github.com/dillpret/gumpaper/issues>.

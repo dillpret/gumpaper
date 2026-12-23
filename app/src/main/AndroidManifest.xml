@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- So the daily backup can wait for Wi-Fi (BACKUP-03). GumPaper itself never uses the network:
+         whatever keeps the backup file, such as the Google Drive app, sends it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- So the daily backup is still planned after the tablet restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- ENG-08: document data never goes to Android Auto Backup or device transfer;
          GumPaper's own backups are the only restore route. -->
     <application
@@ -39,6 +44,10 @@
                 <data android:mimeType="text/html" />
             </intent-filter>
         </activity>
+        <service
+            android:name="app.gumpaper.app.backup.BackupJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- EXPORT-01: finished PDF and PNG exports, read only, for the share sheet. -->
         <provider
             android:name="app.gumpaper.app.export.ExportProvider"

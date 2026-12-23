@@ -27,7 +27,9 @@ class BagStorage(private val graph: AppGraph, private val bag: Id, private val i
             graph.saves.flush()
             s.unusedPictures(bag).filter { it.hash !in held }.onEach { s.deletePicture(bag, it.hash) }
         }
-        gone.forEach { graph.pictures.delete(bag, it.hash) }
+        // A restore's safety copy may still show one: its file goes when that copy does.
+        val safety = graph.swap.safetyPictures
+        gone.forEach { if (it.hash !in safety) graph.pictures.delete(bag, it.hash) }
         return gone.size
     }
 

@@ -29,6 +29,8 @@ class SettingsCard(
     private val onTestBible: (() -> Unit)? = null,
     /** What the bag takes on the tablet (IMPORT-04), or null where no bag is open. */
     private val storage: BagStorage? = null,
+    /** How backups stand, in a sentence, and the way to the backup card (BACKUP-05); null where neither can be reached. */
+    backup: Pair<String, () -> Unit>? = null,
 ) : LinearLayout(context) {
     init {
         orientation = VERTICAL
@@ -43,6 +45,10 @@ class SettingsCard(
         choices(listOf("Right hand" to false, "Left hand" to true), leftHanded) { onHand(it) }
         section("Margin clippings", "Where each note's clipping of the verses sits: above your writing, so you can write across the whole margin, or beside it.")
         choices(listOf("Above my notes" to false, "Beside my notes" to true), Ui.clipBeside(context)) { Ui.setClipBeside(context, it) }
+        backup?.let { (words, open) ->
+            section("Backup", words)
+            addView(Ui.pill(context, "Open backups") { open() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
+        }
         storage?.let { storageSection(it) }
         // XREF-09: the cross-reference provider and the snapshot bundled with this release.
         section("About", "GumPaper ${appVersion(context)}.\n" +
