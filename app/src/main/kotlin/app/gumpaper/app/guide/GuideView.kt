@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
@@ -239,17 +238,26 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     }
 
-    /** A crease in the leaflet: a soft shadow on one side of it and light on the other. */
+    /**
+     * A crease in the leaflet: a soft shadow on one side of it and light on the other. It is a one
+     * pixel strip, painted here and stretched along the fold. As a gradient drawn straight on the
+     * screen, whose middle colours all but touch, it crashed the Android emulator about once in
+     * seven openings (2026-12-22).
+     */
     private class Fold(private val across: Boolean = false) : Drawable() {
         private val p = Paint()
+        private var strip: Bitmap? = null
         override fun onBoundsChange(b: android.graphics.Rect) {
+            val n = if (across) b.height() else b.width()
+            if (n <= 0) { strip = null; return }
             val dark = if (Ui.palette.dark) 0x50000000 else 0x226B4A2A
             val light = if (Ui.palette.dark) 0x12FFFFFF else 0x66FFFFFF
-            val c = intArrayOf(0, dark, light, 0); val at = floatArrayOf(0f, 0.5f, 0.52f, 1f)
-            p.shader = if (across) LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), c, at, Shader.TileMode.CLAMP)
-                else LinearGradient(b.left.toFloat(), 0f, b.right.toFloat(), 0f, c, at, Shader.TileMode.CLAMP)
+            val middle = n / 2
+            fun fade(c: Int, share: Float) = (((c ushr 24) * share.coerceIn(0f, 1f)).toInt() shl 24) or (c and 0xFFFFFF)
+            val px = IntArray(n) { i -> if (i < middle) fade(dark, (i + 1f) / middle) else fade(light, (n - i).toFloat() / (n - middle)) }
+            strip = if (across) Bitmap.createBitmap(px, 1, n, Bitmap.Config.ARGB_8888) else Bitmap.createBitmap(px, n, 1, Bitmap.Config.ARGB_8888)
         }
-        override fun draw(canvas: Canvas) { canvas.drawRect(bounds, p) }
+        override fun draw(canvas: Canvas) { strip?.let { canvas.drawBitmap(it, null, bounds, p) } }
         override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(cf: android.graphics.ColorFilter?) = Unit
         @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
