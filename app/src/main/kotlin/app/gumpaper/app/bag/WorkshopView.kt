@@ -202,11 +202,14 @@ class WorkshopView(
 
     fun decorateFlap(): DecorBoard? {
         satchelPicker?.dismiss()
-        val h = CoverFlap.H
+        val h = CoverFlap.H; val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }); var working = false
         return openDecorBoard(DecorBoard.Wearer(contents.bag, DecorBoard.Kind.FLAP, CoverFlap.W, h, RectF(3f, 3f, CoverFlap.W - 3f, h - 3f), satchelLook().argb,
-            covered = { x, y -> CoverFlap.onBuckle(x, y - h) || CoverFlap.slotAt(x, y - h) in contents.quickSlots.indices }) { c, k, d ->
+            covered = { x, y -> CoverFlap.onBuckle(x, y - h) || CoverFlap.slotAt(x, y - h) in contents.quickSlots.indices },
+            ink = DecorBoard.Ink(meshes, { CoverFlap.inkOn(CoverFlap.label(contents)) }) { base, stroke, decor -> working = base != null; face.setWorking(if (working) contents.bag else null, base, stroke, decor) }) { c, k, d ->
+            face.pxPerMm = k
             c.save(); c.translate(0f, h)
-            CoverFlap.draw(c, contents.quickSlots, satchelLook(), styleOf, label = contents.label(contents.bag), things = Triple(contents.bag, d, k))
+            CoverFlap.draw(c, contents.quickSlots, satchelLook(), styleOf, label = CoverFlap.label(contents), face = face,
+                things = Triple(contents.bag, if (working) face.shown(contents.bag, contents.decorOn(contents.bag)) else d, k))
             c.restore()
         })
     }
@@ -382,7 +385,13 @@ class WorkshopView(
         // Hung from the buckle it belongs to.
         val at = table.toView(CoverFlap.STAR_W / 2f, HINGE + 9f)
         val origin = IntArray(2).also(table::getLocationOnScreen)
-        satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook, onDecorateFlap = if (pictures == null) null else ({ decorateFlap(); Unit })) { openLabelPad(workshop.bag, satchelLook().argb) }
+        satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook, onDecorateFlap = if (pictures == null) null else ({ decorateFlap(); Unit }), onWriteFlap = ::writeOnFlap)
+    }
+
+    /** The bag's name goes on the label strip, until something is written straight on the flap: then more goes there with the same pens, so nothing written is lost. */
+    internal fun writeOnFlap() {
+        val ink = CoverFlap.label(contents)
+        if (ink.space == LabelInk.Space.OBJECT && ink.hasInk) decorateFlap()?.startWriting() else openLabelPad(workshop.bag, satchelLook().argb)
     }
 
     fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
@@ -895,7 +904,7 @@ class WorkshopView(
             canvas.save(); canvas.translate(0f, HINGE)
             slotRects.clear()
             slotRects += CoverFlap.draw(canvas, contents.quickSlots, satchelLook(), styleOf, ghost = if (decorating) heldTool()?.stationery?.id else null,
-                skip = skip, dropAt = -1, label = contents.label(contents.bag), things = Triple(contents.bag, DecorArt.decor(contents.bag, contents.decorOn(contents.bag)), k))
+                skip = skip, dropAt = -1, label = CoverFlap.label(contents), things = Triple(contents.bag, DecorArt.decor(contents.bag, contents.decorOn(contents.bag)), k), face = face)
             canvas.restore()
         }
 

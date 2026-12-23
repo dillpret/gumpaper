@@ -134,7 +134,7 @@ class SatchelView(
         val mirrored = scaleX < 0
         CoverFlap.draw(canvas, items, look, styleOf, visibleTop = -flapBottom / k, chosen = chosen, showEmpty = false,
             // Left-handed, the whole satchel is mirrored; what is written and laid on it never is, so it is left off.
-            label = if (mirrored) null else c.label(c.bag),
+            label = if (mirrored) null else CoverFlap.label(c),
             things = if (mirrored) null else Triple(c.bag, DecorArt.decor(c.bag, c.decorOn(c.bag)), k))
         active()?.let { a -> CoverFlap.drawActive(canvas, a, styleOf, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
         canvas.restore()
@@ -345,7 +345,7 @@ class OpenBagView(
         if (cos >= 0f) { canvas.translate(0f, hinge + CoverFlap.H * cos); canvas.scale(1f, cos.coerceAtLeast(0.02f)) }
         else { canvas.translate(0f, hinge); canvas.scale(1f, (-cos).coerceAtLeast(0.02f)) }
         slotRects.clear()
-        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, styleOf, chosen = chosen, label = c.label(c.bag), things = Triple(c.bag, DecorArt.decor(c.bag, c.decorOn(c.bag)), k))
+        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, styleOf, chosen = chosen, label = CoverFlap.label(c), things = Triple(c.bag, DecorArt.decor(c.bag, c.decorOn(c.bag)), k), face = face)
         canvas.restore()
         if (t >= 1f) for ((r, it) in drawn) slotRects += RectF(fx + r.left * k, fy + (hinge + r.top) * k, fx + r.right * k, fy + (hinge + r.bottom) * k) to it
         // The tool in hand stands beside the bag, full length, where it hangs on the closed satchel.

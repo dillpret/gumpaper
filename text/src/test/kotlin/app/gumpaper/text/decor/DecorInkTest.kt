@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DecorInkTest {
@@ -41,6 +42,13 @@ class DecorInkTest {
         // Beside it nothing of the sticker changes.
         val beside = DecorInk(cover, w.base, w.decor) { Region.EVERYWHERE }.written(across(15.0), like)
         assertEquals(3, beside.base.strokes.size); assertEquals(1, beside.decor.pieces.single().ink.strokes.size)
+    }
+
+    @Test fun aStrokeOnlyOnAStickerLeavesWhatWearsItAlone() {
+        val under = LabelInk.BLANK.plus(LabelInk.Stroke(0, 0.5f, floatArrayOf(0f, 4f, 30f, 4f)))
+        val dot = StrokeInput(DoubleArray(5) { 12.0 + it }, DoubleArray(5) { 4.0 }, null, null)
+        val w = DecorInk(cover, under, Decor.NONE.plus(sticker)) { Region.EVERYWHERE }.written(dot, like)
+        assertSame(under, w.base); assertEquals(1, w.decor.pieces.single().ink.strokes.size)
     }
 
     @Test fun theEraserOnlyReachesWhatIsOnTop() {
