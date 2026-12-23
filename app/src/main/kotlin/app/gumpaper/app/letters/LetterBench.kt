@@ -13,6 +13,7 @@ import app.gumpaper.app.bag.BenchLayout
 import app.gumpaper.app.bag.BenchRows
 import app.gumpaper.app.bag.ScratchSheet
 import app.gumpaper.app.bag.SwatchGrid
+import app.gumpaper.app.bag.TestPapers
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -38,12 +39,13 @@ class LetterBench(
     private val art: LetterArt,
     private val styleOf: (Id) -> LetterStyle?,
     pen: BrushStyle,
+    papers: TestPapers,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     private var draft = current()
     /** The style as it is being made (test hook). */
     internal val made get() = draft
-    val scratch = ScratchSheet(context, meshes) { pen }
+    val scratch = ScratchSheet(context, meshes, papers = papers) { pen }
     private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, Ui.dp(context, 10f).toInt(), 0) }
     private val scroll = ScrollView(context).apply { addView(controls); isScrollbarFadingEnabled = false }
     private val rows = BenchRows(context, controls)
@@ -81,7 +83,7 @@ class LetterBench(
         val p = art.sample(draft, WORD); val l = p.lettering; val x = (wMm - l.widthMm) / 2
         for (mid in if (draft.sizeMm > stripMm) listOf(stripMm * 1.2) else listOf(stripMm * 0.5, stripMm * 4.5)) {
             c.save(); c.translate(x.toFloat().coerceAtLeast(3f), (mid - l.heightMm / 2).toFloat())
-            art.draw(c, p, k, MmRect(-1e3, -1e3, 1e3, 1e3), null, false)
+            art.draw(c, p, k, MmRect(-1e3, -1e3, 1e3, 1e3), null, scratch.paper.dark)
             c.restore()
         }
     }
