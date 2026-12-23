@@ -75,10 +75,6 @@ class PadBench(
             else "Drag it about with a finger and write on it with the pen. Pieces already on your pages stay as they are."
         addView(BenchLayout.lay(context, title, note, null, scroll, scratch,
             onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done", extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
         build()
     }
 
