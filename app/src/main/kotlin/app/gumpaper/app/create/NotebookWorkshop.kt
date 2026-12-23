@@ -277,7 +277,8 @@ class NotebookWorkshop(
         private val cover = Paint(Paint.ANTI_ALIAS_FLAG)
         private val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textAlign = Paint.Align.CENTER }
         private var scale = 1f; private var left = 0f; private var top = 0f
-        private var live: Path? = null
+        private val live = TestLine(this)
+        private val paper = app.gumpaper.app.surface.StillScene("sample paper", picture = false)
 
         /** The sample sheet: the page size, or a window of an endless canvas. */
         private fun sheet(b: NotebookBinding) = MmSize(b.widthMm ?: 180.0, b.heightMm ?: 240.0)
@@ -297,11 +298,12 @@ class NotebookWorkshop(
             canvas.drawRoundRect(r.left - o, r.top - o, r.right + o, r.bottom + o, o, o, cover)
             canvas.save()
             canvas.clipRect(r)
-            canvas.translate(left, top); canvas.scale(scale, scale)
-            NotebookArt(b).drawPaper(canvas, MmRect(0.0, 0.0, s.width, s.height), scale.toDouble())
+            canvas.translate(left, top)
+            paper.draw(canvas, r.width().toInt() + 1, r.height().toInt() + 1, listOf(b, scale)) { it.scale(scale, scale); NotebookArt(b).drawPaper(it, MmRect(0.0, 0.0, s.width, s.height), scale.toDouble()) }
+            canvas.scale(scale, scale)
             inkPaint.color = if (b.night) 0xFFE8E2D6.toInt() else 0xFF22304A.toInt()
             strokes.forEach { canvas.drawPath(it, inkPaint) }
-            live?.let { canvas.drawPath(it, inkPaint) }
+            live.draw(canvas, inkPaint)
             canvas.restore()
             // Endless sides fade into the table, so the sheet reads as part of something bigger.
             note.color = Ui.INK; note.alpha = 160; note.textSize = Ui.dp(context, 13f)
@@ -314,12 +316,12 @@ class NotebookWorkshop(
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            val x = (e.x - left) / scale; val y = (e.y - top) / scale
+            val toPage = { x: Float, y: Float -> (x - left) / scale to (y - top) / scale }
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { live = Path().apply { moveTo(x, y) }; parent.requestDisallowInterceptTouchEvent(true) }
-                MotionEvent.ACTION_MOVE -> live?.lineTo(x, y)
-                MotionEvent.ACTION_UP -> { live?.let { strokes += it }; live = null }
-                MotionEvent.ACTION_CANCEL -> live = null
+                MotionEvent.ACTION_DOWN -> { live.down(e, toPage); parent.requestDisallowInterceptTouchEvent(true) }
+                MotionEvent.ACTION_MOVE -> live.move(e, toPage)
+                MotionEvent.ACTION_UP -> live.up()?.let { strokes += it }
+                MotionEvent.ACTION_CANCEL -> live.up()
             }
             invalidate(); return true
         }

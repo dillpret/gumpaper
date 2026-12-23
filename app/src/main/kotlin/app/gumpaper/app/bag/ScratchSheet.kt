@@ -121,6 +121,9 @@ class ScratchSheet(
     }
 
     private var live: MutableList<FloatArray>? = null
+    /** Where the pen is about to be: drawn after [live], never kept. */
+    private val tail = ArrayList<FloatArray>()
+    private val ahead = app.gumpaper.app.surface.PenAhead(this)
     private var liveT0 = 0L
     private var livePortion: InkPortion? = null
     private val scaler = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -194,7 +197,7 @@ class ScratchSheet(
         canvas.clipRect(0f, 0f, widthMm.toFloat(), sheetH.toFloat())
         val region = lp.bounds
         val content = TileContent(null, listOf(lp to st))
-        if (st.isTint) tint.draw(canvas) { renderer.draw(canvas, region, k.toDouble(), content) }
+        if (st.isTint) tint.draw(canvas, android.graphics.RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat())) { renderer.draw(canvas, region, k.toDouble(), content) }
         else renderer.draw(canvas, region, k.toDouble(), content)
         canvas.restore()
     }
@@ -244,15 +247,16 @@ class ScratchSheet(
         fun mmY(v: Float) = (v - oy) / k - py
         val x = mmX(e.x); val y = mmY(e.y)
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; parent?.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; tail.clear(); ahead.down(e); parent?.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_MOVE -> live?.let { l ->
                 for (h in 0 until e.historySize) l += floatArrayOf(mmX(e.getHistoricalX(h)), mmY(e.getHistoricalY(h)), e.getHistoricalPressure(h), (e.getHistoricalEventTime(h) - liveT0).toFloat())
                 l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
+                tail.clear(); ahead.ahead(e) { ax, ay, p, t -> tail += floatArrayOf(mmX(ax), mmY(ay), p, (t - liveT0).toFloat()) }
                 rebuildLive(); invalidate()
             }
             MotionEvent.ACTION_UP -> live?.let { l ->
                 l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
-                rebuildLive()
+                tail.clear(); rebuildLive()
                 val done = livePortion
                 livePortion = null; live = null
                 if (done != null) { (if (onPiece) pieceInk else ink) += done to styleNow(); order += onPiece; changed() } else invalidate()
@@ -265,7 +269,7 @@ class ScratchSheet(
     private fun cancelLive() { livePortion?.let { meshes.drop(it.id) }; livePortion = null; live = null; invalidate() }
 
     private fun rebuildLive() {
-        val l = live ?: return
+        val l = (live ?: return) + tail
         if (l.size < 2) return
         livePortion?.let { meshes.drop(it.id) }
         val x0 = l[0][0]; val y0 = l[0][1]

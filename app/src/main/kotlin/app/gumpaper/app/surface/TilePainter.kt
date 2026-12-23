@@ -81,9 +81,9 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         if (visible.isEmpty || k <= 0f) { out.settled = true; return }
         this.k = k; this.ox = ox; this.oy = oy
         tiles.shownLevel = level
-        request(surface, visible, bounds, level, dirY, path)
         val keys = TileGrid.covering(surface, visible, level)
         val complete = keys.all { tiles.get(it) != null }
+        request(surface, visible, bounds, level, dirY, path, complete)
         if (!complete) snaps[surface]?.let { sn ->
             sn.usedAt = frameNo
             if (PerfFlags.tuned) {
@@ -144,7 +144,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
      * then (and at least every [REPLAN_MS], well inside the queue's stale time, so ranks follow
      * the screen centre).
      */
-    private fun request(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, path: MmRect?) {
+    private fun request(surface: Id, visible: MmRect, bounds: MmRect, level: Int, dirY: Int, path: MmRect?, covered: Boolean) {
         val prefetch = budget.usedBytes < budget.maxBytes * 0.6
         if (path != null) {
             // Flinging: the path shrinks every frame, so plan afresh (only for the fling's length).
@@ -157,12 +157,12 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             return
         }
         val s = TileGrid.mmSize(level)
-        val sig = listOf(level, dirY, prefetch, bounds.maxX, bounds.maxY,
+        val sig = listOf(level, dirY, prefetch, covered, bounds.maxX, bounds.maxY,
             floor(visible.minX / s).toInt(), floor(visible.maxX / s).toInt(), floor(visible.minY / s).toInt(), floor(visible.maxY / s).toInt())
         val now = SystemClock.uptimeMillis()
         val last = asked[surface]
         val plan = if (last != null && last.sig == sig && now - last.at < REPLAN_MS) last.wants
-            else TilePlan.plan(surface, visible, bounds, level, dirY, prefetch).also { asked[surface] = Asked(sig, now, it) }
+            else TilePlan.plan(surface, visible, bounds, level, dirY, prefetch, covered = covered).also { asked[surface] = Asked(sig, now, it) }
         for (w in plan) tiles.request(w.key, w.rank)
     }
 

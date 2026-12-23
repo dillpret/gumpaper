@@ -501,6 +501,7 @@ class StudyView(
         override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
         override fun clipById(id: Id) = layer.item(id)
         override fun fixed(c: app.gumpaper.core.model.Placed) = layer.fixed(c)
+        override fun ready(c: app.gumpaper.core.model.Placed) = layer.ready(c)
         override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float) = toSurface(x, y)
         override fun toView(c: app.gumpaper.core.model.Placed, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
         override var held: app.gumpaper.core.model.Placed?
@@ -628,10 +629,10 @@ class StudyView(
     // ---- Note labels (LABEL-01, LABEL-05) ----
 
     /** A note's flag in the outer margin beside the first line of its text. */
-    class Label(val note: Id, val yMm: Double, val argb: Int)
+    data class Label(val note: Id, val yMm: Double, val argb: Int)
 
     var labels: List<Label> = emptyList()
-        set(v) { field = v; invalidate() }
+        set(v) { if (field != v) { field = v; invalidate() } }
     var focusedNote: Id? = null
         set(v) { if (field != v) { field = v; invalidate() } }
 

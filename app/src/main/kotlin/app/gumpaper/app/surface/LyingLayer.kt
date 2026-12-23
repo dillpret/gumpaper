@@ -177,8 +177,15 @@ class LyingLayer(
     /** What floats over the page while it moves, turns and grows. */
     private var floating: Floating? = null
     private val floats: Floating? get() = floating ?: objectArt?.let { art -> bag?.let { b ->
-        Floating(art, b, app.gumpaper.ink.TileRenderer(tiles.meshes)) { o -> doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) } }
+        Floating(art, b, tiles.meshes) { o -> doc.inkIn(o.id, app.gumpaper.store.NotebookShelf.EVERYWHERE).map { it.portion to style(it.style) } }
     } }.also { floating = it }
+
+    /** A finger rests on [p] and may be about to lift it: it is drawn ready, with all it is joined to. */
+    fun ready(p: Placed) {
+        if (held != null || fixed(p)) return
+        val k = where(p.parent, 1.0, 0.0)?.let { (x, _) -> x - where(p.parent, 0.0, 0.0)!!.first } ?: return
+        floats?.prepare(fastening(p.parent).grip(p.id).with.filterIsInstance<PlacedObject>().ifEmpty { listOfNotNull(p as? PlacedObject) }, k, dark, paperArgb)
+    }
 
     /** [p] floating over the page: held, being placed or landing. */
     private fun drawFloatingItem(canvas: Canvas, p: Placed, k: Float, lifted: Boolean) {

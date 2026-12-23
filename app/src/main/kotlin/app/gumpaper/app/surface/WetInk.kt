@@ -27,47 +27,91 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
  * Points are in the target surface's millimetres. Wet and dry look identical (WU-10).
  */
 class WetInk(val surface: Id, val style: BrushStyle) {
-    private val xs = ArrayList<Float>(); private val ys = ArrayList<Float>()
-    private val ps = ArrayList<Float>(); private val ts = ArrayList<Int>()
+    // The pen's own points, then [tail] predicted ones that only show until the real ones arrive.
+    private var xs = FloatArray(256); private var ys = FloatArray(256)
+    private var ps = FloatArray(256); private var ts = IntArray(256)
+    private var n = 0
+    private var tail = 0
     private var t0 = -1L
+    private var minX = Float.MAX_VALUE; private var minY = Float.MAX_VALUE
+    private var maxX = -Float.MAX_VALUE; private var maxY = -Float.MAX_VALUE
+
+    /** Counts changes, so what was built from the points is built once for each. */
+    private var version = 0
     private var built: androidx.ink.strokes.Stroke? = null
-    private var builtN = -1
+    private var builtVersion = -1
     private var builtArgb = 0
 
     /** Whether this ink goes under the printed text (W1). */
     val under get() = style.isTint
 
-    val isEmpty get() = xs.isEmpty()
+    val isEmpty get() = n == 0
 
     fun add(xMm: Float, yMm: Float, pressure: Float, timeMs: Long) {
-        if (xs.isNotEmpty() && xs.last() == xMm && ys.last() == yMm) return
+        if (tail > 0) { tail = 0; version++ }
+        if (n > 0 && xs[n - 1] == xMm && ys[n - 1] == yMm) return
         if (t0 < 0) t0 = timeMs
-        xs += xMm; ys += yMm; ps += pressure.coerceIn(0f, 1f); ts += (timeMs - t0).toInt().coerceAtLeast(ts.lastOrNull() ?: 0)
+        put(n, xMm, yMm, pressure, timeMs)
+        n++; version++
+    }
+
+    /**
+     * Adds a point where the pen is expected to be when this frame shows, after all real ones. It
+     * is drawn, never kept: the next real point replaces every predicted one.
+     */
+    fun addPredicted(xMm: Float, yMm: Float, pressure: Float, timeMs: Long) {
+        val end = n + tail
+        if (end == 0 || (xs[end - 1] == xMm && ys[end - 1] == yMm)) return
+        put(end, xMm, yMm, pressure, timeMs)
+        tail++; version++
+    }
+
+    /** The pen lifted: no more points come, so the stroke takes the shape it dries in. */
+    fun finish() { tail = 0; version++ }
+
+    private fun put(i: Int, x: Float, y: Float, pressure: Float, timeMs: Long) {
+        if (i == xs.size) { xs = xs.copyOf(2 * i); ys = ys.copyOf(2 * i); ps = ps.copyOf(2 * i); ts = ts.copyOf(2 * i) }
+        xs[i] = x; ys[i] = y; ps[i] = pressure.coerceIn(0f, 1f)
+        ts[i] = (timeMs - t0).toInt().coerceAtLeast(if (i > 0) ts[i - 1] else 0)
+        minX = minOf(minX, x); minY = minOf(minY, y); maxX = maxOf(maxX, x); maxY = maxOf(maxY, y)
     }
 
     /** The stroke so far as committed input, in the surface's millimetres. */
-    fun input() = app.gumpaper.core.ink.StrokeInput(DoubleArray(xs.size) { xs[it].toDouble() }, DoubleArray(ys.size) { ys[it].toDouble() }, ps.toFloatArray(), ts.toIntArray())
+    fun input() = input(n)
+    /** The same with the points the pen is expected to pass next: to draw, never to keep. */
+    fun inputAhead() = input(n + tail)
+    private fun input(n: Int) = app.gumpaper.core.ink.StrokeInput(DoubleArray(n) { xs[it].toDouble() }, DoubleArray(n) { ys[it].toDouble() }, ps.copyOf(n), ts.copyOf(n))
 
-    private fun points() = StrokePoints(xs.toFloatArray(), ys.toFloatArray(), ps.toFloatArray(), ts.toIntArray())
+    private fun points(from: Int, to: Int) = StrokePoints(xs.copyOfRange(from, to), ys.copyOfRange(from, to), ps.copyOfRange(from, to), ts.copyOfRange(from, to))
+
+    /**
+     * Sets [out] to where the stroke may draw, in the surface's millimetres. Layers are kept to it:
+     * one the size of the screen costs the tablet a good part of a frame, and a stroke needs one or two.
+     */
+    fun boundsTo(out: android.graphics.RectF) {
+        val reach = style.sizeMm * 1.1f + 1.5f
+        out.set(minX - reach, minY - reach, maxX + reach, maxY + reach)
+    }
 
     /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer, on [paperArgb]. */
     fun draw(canvas: Canvas, paperArgb: Int? = null) {
-        if (xs.isEmpty()) return
-        val pts = points()
+        if (n == 0) return
         val style = DarkPaper.on(paperArgb, this.style)
         when (style.tool) {
             ToolType.WAX -> {
                 // Composited once at the cap, like the dry tile's wax layer (W2).
                 cap.alpha = (255 * style.saturationCap).toInt().coerceIn(0, 255)
-                canvas.saveLayer(null, cap)
-                grain.drawWax(canvas, style, pts, 0f, 0f)
+                boundsTo(area)
+                canvas.saveLayer(area, cap)
+                grain.drawWax(canvas, style, points(0, n + tail), 0f, 0f)
                 canvas.restore()
             }
-            ToolType.PENCIL -> grain.drawPencil(canvas, style, pts, 0f, 0f)
+            ToolType.PENCIL -> grain.drawPencil(canvas, style, points(0, n + tail), 0f, 0f)
             else -> {
-                if (pts.size < 1) return
-                // Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
-                val stroke = built?.takeIf { builtN == xs.size && builtArgb == style.argb } ?: Strokes.build(style, pts).also { built = it; builtN = xs.size; builtArgb = style.argb }
+                val pts = points(0, n + tail)
+                // Built whole, as the dry stroke is: Ink's own growing stroke (InProgressStroke) came out
+                // a different shape. Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
+                val stroke = built?.takeIf { builtVersion == version && builtArgb == style.argb } ?: Strokes.build(style, pts).also { built = it; builtVersion = version; builtArgb = style.argb }
                 if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { st -> strokes.draw(canvas, st, canvas.matrix) }
                 else strokes.draw(canvas, stroke, canvas.matrix)
             }
@@ -82,5 +126,6 @@ class WetInk(val surface: Id, val style: BrushStyle) {
         private val edges = app.gumpaper.ink.EdgeTexture()
         private val strokes = CanvasStrokeRenderer.create()
         private val cap = Paint()
+        private val area = android.graphics.RectF()
     }
 }

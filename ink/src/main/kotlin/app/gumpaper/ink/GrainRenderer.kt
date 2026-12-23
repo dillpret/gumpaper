@@ -298,6 +298,24 @@ object Grain {
         }
     }
 
+    /**
+     * Makes the masks a stroke in [s] needs, off the UI thread: the first pencil, wax or textured
+     * stroke would otherwise wait for them with the pen already down.
+     */
+    fun warm(s: app.gumpaper.core.model.BrushStyle) {
+        when (s.tool) {
+            app.gumpaper.core.model.ToolType.PENCIL, app.gumpaper.core.model.ToolType.WAX -> {
+                val fine = s.tool == app.gumpaper.core.model.ToolType.PENCIL && s.sizeMm < 1f
+                rim(0, s.grain, fine); rim(1, s.grain, fine); shaders
+            }
+            else -> if (s.texturedEdges) {
+                val level = edgeLevel(s.grain)
+                edgeSpeck(s.texture, level); edgeBite(s.texture, level); edgeBite(s.texture, (level / 2).coerceAtLeast(1))
+                flecks(level); blotch(level)
+            }
+        }
+    }
+
     private fun step(grain: Float) = (grain.coerceIn(0f, 1f) * (GRAIN_STEPS - 1) + 0.5f).toInt()
 
     fun edge(grain: Float): BitmapShader = shaders[step(grain)][0]

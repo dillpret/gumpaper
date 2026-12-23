@@ -23,7 +23,7 @@ class TakenOffPictures(private val draw: (Kept, w: Int, h: Int, lifePx: Float) -
     /** The card each thing is on now: cards are made anew whenever the basket changes. */
     private val shownOn = HashMap<Id, View>()
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-wastebasket").apply { priority = 4 } }
+    private val worker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-wastebasket", r) }
 
     fun release() { worker.shutdownNow() }
 

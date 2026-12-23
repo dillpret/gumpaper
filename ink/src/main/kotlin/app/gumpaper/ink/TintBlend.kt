@@ -46,9 +46,12 @@ class TintBlend(paperArgb: Int = 0xFFFFFFFF.toInt()) {
         dark = 0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2] < 0.5f
     }
 
-    /** Runs [draw] (plain tint drawing, as onto paper) so it lands on [canvas] matched to the paper. */
-    inline fun draw(canvas: Canvas, draw: () -> Unit) {
-        canvas.saveLayer(null, passPaint()); draw(); canvas.restore()
+    /**
+     * Runs [draw] (plain tint drawing, as onto paper) so it lands on [canvas] matched to the paper.
+     * [area] is what it may touch, in canvas units (null: anywhere): the layer is no larger.
+     */
+    inline fun draw(canvas: Canvas, area: android.graphics.RectF? = null, draw: () -> Unit) {
+        canvas.saveLayer(area, passPaint()); draw(); canvas.restore()
     }
 
     @PublishedApi internal fun passPaint() = if (dark) lighten else darken

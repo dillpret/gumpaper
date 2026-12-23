@@ -58,8 +58,8 @@ object ToolArt {
 
     /** Pixels per millimetre for cached tool pictures: a little sharper than a 320 dpi screen. */
     private const val PX_PER_MM = 14f
-    private val cache = object : android.util.LruCache<String, android.graphics.Bitmap>(32 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.allocationByteCount
+    private val cache = object : android.util.LruCache<Key, android.graphics.Bitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: Key, value: android.graphics.Bitmap) = value.allocationByteCount
     }
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
@@ -71,23 +71,36 @@ object ToolArt {
      * software GPU offline at the first frame, 2026-12-18; caching is also cheaper per frame.)
      */
     fun draw(canvas: Canvas, tool: ToolType, style: ToolLook?) {
-        val s = size(tool)
-        val key = keyOf(tool, style)
-        val bmp = cache.get(key) ?: run {
-            val pad = 1f // mm around the tool for clips and sparkles that stand proud
-            val w = ((s.widthMm + 2 * pad + 4f) * PX_PER_MM).toInt(); val h = ((s.lengthMm + 2 * pad) * PX_PER_MM).toInt()
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
-                val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(w / PX_PER_MM / 2f, pad)
-                drawVector(c, tool, style); cache.put(key, b)
-            }
-        }
+        val bmp = pictureOf(Key(tool, style))
         val wMm = bmp.width / PX_PER_MM; val hMm = bmp.height / PX_PER_MM
         dst.set(-wMm / 2f, -1f, wMm / 2f, hMm - 1f)
         canvas.drawBitmap(bmp, null, dst, bitmapPaint)
     }
 
-    // Two cut-outs can read the same as text, so a piece's own hash goes in too.
-    private fun keyOf(tool: ToolType, style: ToolLook?) = "${tool.code}|$style" + if (style is Sheet) style.hashCode() else ""
+    private data class Key(val tool: ToolType, val look: ToolLook?, val roll: Boolean = false)
+
+    /** The picture of a tool, drawn when first asked for. One at a time: the drawing shares its paints. */
+    private fun pictureOf(key: Key): android.graphics.Bitmap = cache.get(key) ?: synchronized(cache) {
+        cache.get(key) ?: run {
+            val s = size(key.tool)
+            val pad = 1f // mm around the tool for clips and sparkles that stand proud
+            val w = ((s.widthMm + 2 * pad + 4f) * PX_PER_MM).toInt(); val h = ((s.lengthMm + 2 * pad) * PX_PER_MM).toInt()
+            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(w / PX_PER_MM / 2f, pad)
+                drawVector(c, key.tool, key.look); cache.put(key, b)
+            }
+        }
+    }
+
+    /**
+     * Makes a tool's picture and its shadow ready ahead of time, on any thread, so the bag opens
+     * without drawing them. False once there is no room left to keep more.
+     */
+    fun warm(tool: ToolType, look: ToolLook?): Boolean {
+        if (cache.size() > cache.maxSize() * 3 / 4) return false
+        shadowOf(Key(tool, look))
+        return true
+    }
 
     /**
      * Draws one piece of a pad, or a sticker, in its own millimetres at the given pixels each: set
@@ -98,8 +111,8 @@ object ToolArt {
     /** Draws a sample of a lettering style in the box given, over the paper colour given: set by the app like [piece]. */
     var letters: ((Canvas, LetterStyle, RectF, Int) -> Unit)? = null
 
-    private val shadowCache = object : android.util.LruCache<String, Pair<android.graphics.Bitmap, IntArray>>(12 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Pair<android.graphics.Bitmap, IntArray>) = value.first.allocationByteCount
+    private val shadowCache = object : android.util.LruCache<Key, Pair<android.graphics.Bitmap, IntArray>>(12 * 1024 * 1024) {
+        override fun sizeOf(key: Key, value: Pair<android.graphics.Bitmap, IntArray>) = value.first.allocationByteCount
     }
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { color = 0x48000000 }
 
@@ -108,19 +121,19 @@ object ToolArt {
      * bag rather than on a dark rectangle. Blurred once on the CPU and cached, like [draw].
      */
     fun drawShadow(canvas: Canvas, tool: ToolType, style: ToolLook?, dxMm: Float, dyMm: Float) {
-        val key = keyOf(tool, style)
-        val (alpha, off) = shadowCache.get(key) ?: run {
-            draw(Canvas(), tool, style) // makes sure the picture is cached
-            val bmp = cache.get(key) ?: return
-            val off = IntArray(2)
-            val blur = Paint().apply { maskFilter = android.graphics.BlurMaskFilter(0.9f * PX_PER_MM, android.graphics.BlurMaskFilter.Blur.NORMAL) }
-            (bmp.extractAlpha(blur, off) to off).also { shadowCache.put(key, it) }
-        }
-        val bmp = cache.get(key) ?: return
+        val key = Key(tool, style)
+        val (alpha, off) = shadowOf(key)
+        val bmp = pictureOf(key)
         val wMm = bmp.width / PX_PER_MM
         val l = -wMm / 2f + off[0] / PX_PER_MM + dxMm; val t = -1f + off[1] / PX_PER_MM + dyMm
         dst.set(l, t, l + alpha.width / PX_PER_MM, t + alpha.height / PX_PER_MM)
         canvas.drawBitmap(alpha, null, dst, shadowPaint)
+    }
+
+    private fun shadowOf(key: Key): Pair<android.graphics.Bitmap, IntArray> = shadowCache.get(key) ?: run {
+        val off = IntArray(2)
+        val blur = Paint().apply { maskFilter = android.graphics.BlurMaskFilter(0.9f * PX_PER_MM, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+        (pictureOf(key).extractAlpha(blur, off) to off).also { shadowCache.put(key, it) }
     }
 
     /** The vector drawing, for software canvases only (see [draw]). */
@@ -224,16 +237,15 @@ object ToolArt {
 
     /** Roll [tape] by itself with no loose end, its upper rim centred on the origin: drawn once and kept, like [draw]. */
     fun drawRollBody(canvas: Canvas, tape: Sheet) {
-        val key = "roll|" + keyOf(ToolType.TAPE, tape); val h = rollHeight(tape)
-        val bmp = cache.get(key) ?: run {
+        val key = Key(ToolType.TAPE, tape, roll = true); val h = rollHeight(tape)
+        val bmp = cache.get(key) ?: synchronized(cache) {
             val w = ((2 * ROLL_RX + 2) * PX_PER_MM).toInt(); val tall = ((h + 2 * ROLL_RY + 2) * PX_PER_MM).toInt()
             android.graphics.Bitmap.createBitmap(w, tall, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
                 val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(ROLL_RX + 1 - ROLL_X, 0f)
                 rollBody(c, tape, ROLL_RY + 1, h); cache.put(key, b)
             }
         }
-        dst.set(-ROLL_RX - 1, -ROLL_RY - 1, ROLL_RX + 1, h + ROLL_RY + 1)
-        canvas.drawBitmap(bmp, null, dst, bitmapPaint)
+        canvas.drawBitmap(bmp, null, RectF(-ROLL_RX - 1, -ROLL_RY - 1, ROLL_RX + 1, h + ROLL_RY + 1), bitmapPaint)
     }
 
     /** The roll itself, its upper rim centred at [top], [h] tall; the tape ring stacks these. */

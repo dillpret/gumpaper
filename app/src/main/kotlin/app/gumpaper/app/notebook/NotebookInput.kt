@@ -89,7 +89,7 @@ class NotebookInput(
         mode = if (clipGestures.carrying) Mode.LIFT else Mode.IGNORE
     }
     private val rippleStart = Runnable {
-        if (mode == Mode.PAN && !tapMoved && fingers <= 1 && (view.lyingAt(tapX, tapY).isNotEmpty() || holdCandidate != null)) view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS)
+        if (mode == Mode.PAN && !tapMoved && fingers <= 1 && (view.lyingAt(tapX, tapY).isNotEmpty() || holdCandidate != null)) { view.startRipple(tapX, tapY, HOLD_MS - RIPPLE_DELAY_MS); clipGestures.resting(tapX, tapY) }
     }
     private fun cancelHold() { view.removeCallbacks(clipHold); view.removeCallbacks(rippleStart); view.stopRipple() }
 

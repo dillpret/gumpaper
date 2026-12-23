@@ -748,12 +748,14 @@ class WorkshopView(
         private var guides: List<Arrange.Guide> = emptyList()
         /** Everything but the lifted thing, kept as one picture while dragging. */
         private val still = app.gumpaper.app.surface.StillScene("worktable")
+        /** The worktable under a line being written, which alone is drawn again for each point. */
+        private val written = app.gumpaper.app.surface.StillScene("written on", picture = false)
         /** An open holder's edit pill pressed, waiting for the finger to lift. */
         private var pillTap: Id? = null
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.35f; color = 0xCCFFF3D6.toInt(); pathEffect = DashPathEffect(floatArrayOf(1.6f, 1.2f), 0f) }
 
         /** The contents changed: the still picture must be drawn again. */
-        fun refresh() { still.invalidate(); invalidate() }
+        fun refresh() { still.invalidate(); written.invalidate(); invalidate() }
 
         private fun layoutFace() {
             val top = -HINGE + CoverFlap.H
@@ -806,6 +808,7 @@ class WorkshopView(
             // A tap never lifts the picture: only a real drag does (owner, 2026-12-20: tapping a
             // slotted pen to edit it flashed the whole pen).
             val lifted = dragging?.takeIf { moved }
+            if (writing != null) { written.draw(canvas, width, height) { drawScene(it, null) }; drawBin(canvas); return }
             if (lifted == null) { still.release(); drawScene(canvas, null); drawBin(canvas); return }
             still.draw(canvas, width, height) { drawScene(it, lifted) }
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
@@ -1209,7 +1212,12 @@ class WorkshopView(
             }
             override fun viewToSurface() = android.graphics.Matrix(toLocal)
             override fun eraserCursor(at: Triple<Float, Float, Float>?) { invalidate() }
-            override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: app.gumpaper.text.decor.Decor?) { face.setWorking(w.owner, base, stroke, decor); invalidate() }
+            override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: app.gumpaper.text.decor.Decor?) {
+                val same = stroke != null && decor == null && face.liveBase === base && face.live?.first == w.owner
+                face.setWorking(w.owner, base, stroke, decor)
+                if (same) face.moving.again() else written.invalidate()
+                invalidate()
+            }
             override fun ended() = endWriting()
         }
 
@@ -1267,7 +1275,7 @@ class WorkshopView(
             }
         }
 
-        private fun endWriting() { writing = null; face.setWorking(null, null, null); invalidate() }
+        private fun endWriting() { writing = null; face.setWorking(null, null, null); written.release(); face.moving.release(); invalidate() }
 
         /** A face point in this view's pixels. */
         fun toView(mx: Float, my: Float): FloatArray { layoutFace(); return floatArrayOf(fx + mx * k, fy + my * k) }

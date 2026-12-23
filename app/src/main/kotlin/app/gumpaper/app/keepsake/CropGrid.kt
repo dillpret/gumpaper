@@ -47,7 +47,7 @@ class CropGrid(
 
     private val prints = ByteCache<String, Bitmap>(budget, { it.allocationByteCount.toLong() })
     private val captions = HashMap<String, Crops.Caption>()
-    private val workers = Executors.newFixedThreadPool(WORKERS) { r -> Thread(r, "gumpaper-clippings").apply { priority = 4 } }
+    private val workers = Executors.newFixedThreadPool(WORKERS) { r -> Ui.worker("gumpaper-clippings", r) }
     private val renderers = ThreadLocal.withInitial { TileRenderer(meshes) }
     private val drawing = HashSet<String>()
     private var wanted: List<Int> = emptyList()

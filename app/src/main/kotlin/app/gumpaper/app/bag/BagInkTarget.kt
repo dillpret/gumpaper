@@ -68,7 +68,7 @@ abstract class BagInkTarget(
 
     /** The stroke under the pen as bag ink with the tool's look, to draw like dry ink. */
     private fun liveStroke(): Pair<LabelInk.Stroke, BrushStyle>? {
-        val input = live.wet?.input() ?: return null
+        val input = live.wet?.inputAhead() ?: return null
         val p = pen ?: return null
         return if (input.size < 2) null else strokeOf(input, p) to p.style
     }

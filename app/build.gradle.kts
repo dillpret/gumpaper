@@ -78,6 +78,9 @@ android {
     }
 
     testOptions { animationsDisabled = true }
+
+    // Data saved by earlier builds (OlderDataTest), for starting the app on it.
+    sourceSets.getByName("androidTest").assets.srcDir("../store/src/test/resources")
 }
 
 dependencies {
@@ -85,6 +88,9 @@ dependencies {
     implementation(project(":text"))
     implementation(project(":store"))
     implementation(project(":ink"))
+    // Hands Android the list in src/main/baseline-prof.txt, so the app is compiled ahead of time
+    // once the tablet rests after an update, instead of warming up as each part is used.
+    implementation(libs.profileinstaller)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.ext)

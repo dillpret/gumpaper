@@ -4,6 +4,7 @@ kotlin = "2.5.0"
 # Proven on the SM-P613 in the prototype (ADR 0013). Upgrade deliberately, never in passing.
 ink = "1.1.0-alpha13"
 motionprediction = "1.0.1"
+profileinstaller = "1.4.1"
 junit = "4.13.2"
 sqliteJdbc = "3.50.3.0"
 serializationJson = "1.13.0"
@@ -17,6 +18,7 @@ ink-brush = { module = "androidx.ink:ink-brush", version.ref = "ink" }
 ink-geometry = { module = "androidx.ink:ink-geometry", version.ref = "ink" }
 ink-rendering = { module = "androidx.ink:ink-rendering", version.ref = "ink" }
 ink-strokes = { module = "androidx.ink:ink-strokes", version.ref = "ink" }
+profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 motionprediction = { module = "androidx.input:input-motionprediction", version.ref = "motionprediction" }
 junit = { module = "junit:junit", version.ref = "junit" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
