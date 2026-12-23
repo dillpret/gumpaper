@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Provisional GumPaper icon: sleepy gummy frog on a taped note over lined paper.
-     Source art and generator: project files gumpaper/brand/. -->
+<!-- GumPaper icon: a tree frog's shadow behind translucent paper. One full-bleed picture;
+     the background colour only shows if a launcher slides the layers apart.
+     Source art and generator: project files gumpaper/brand/frog-behind-paper/. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_launcher_background" />
+    <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
 </adaptive-icon>
