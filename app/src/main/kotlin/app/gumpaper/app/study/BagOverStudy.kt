@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import app.gumpaper.app.CrashLogView
 import app.gumpaper.app.IconDrawable
+import app.gumpaper.app.MainActivity
 import app.gumpaper.app.SettingsCard
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.BagInkArt
@@ -149,6 +150,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
         lateinit var cog: View
         row.addView(Ui.iconTextPill(context, IconDrawable.Icon.EDIT, "Edit bag") { closeBag(); openWorkshop() }.apply { contentDescription = "Edit bag" })
         cog = Ui.iconPill(context, IconDrawable.Icon.SETTINGS, "Settings") { openBagSettings(cog) }
+        graph.backups.markIfNeeded(cog)
         row.addView(cog, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         bagChrome = row
         // In the bottom corner: the top corner is where the tool in hand stands beside the bag.
@@ -163,7 +165,8 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
             onTheme = { c -> bagSettings?.dismiss(); Ui.setThemeChoice(context, c); (context as? Activity)?.recreate() },
             onHand = { left -> bagSettings?.dismiss(); Ui.setLeftHanded(context, left); (context as? Activity)?.recreate() },
             onCrashLogs = { bagSettings?.dismiss(); CrashLogView.open(context) },
-            onTestBible = { bagSettings?.dismiss(); closeBag(); openWorkshop().confirmTestBible(bible) }, storage = study.pictures.bagStorage)
+            onTestBible = { bagSettings?.dismiss(); closeBag(); openWorkshop().confirmTestBible(bible) }, storage = study.pictures.bagStorage,
+            backup = graph.backups.sentence() to { bagSettings?.dismiss(); (context as? MainActivity)?.showBackups(); Unit })
         bagSettings = SettingsCard.show(anchor, card)
         // Margin clippings above or beside: picked up when the card closes.
         bagSettings?.setOnDismissListener { if (Ui.clipBeside(context) == study.marginNotes.stacked) study.marginNotes.refreshMargin() }

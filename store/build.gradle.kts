@@ -9,10 +9,14 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     api(project(":core"))
     api(project(":text"))
+    implementation(libs.serialization.json)
     testImplementation(libs.sqlite.jdbc)
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)
 }
+
+// The pretend Google Drive, which the app's emulator tests use as well.
+sourceSets.test { kotlin.srcDir("src/fakeDrive/kotlin") }
 
 tasks.test {
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }

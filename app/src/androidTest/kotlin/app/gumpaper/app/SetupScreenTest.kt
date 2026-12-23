@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: TEXT-06
+// Spec: TEXT-06, BACKUP-06
 
 import android.graphics.Bitmap
 import android.net.Uri
@@ -51,6 +51,7 @@ class SetupScreenTest {
                 inst.waitForIdleSync()
                 val first = on(s) { words(it.window.decorView) }
                 assertTrue("$first", BibleSetup.WELCOME in first)
+                assertTrue("a backup can be restored instead: $first", "Restore a backup" in first)
                 assertFalse("no file is named: $first", first.any { "esv" in it.lowercase() || ".zip" in it })
                 shot("setup-first")
 

@@ -16,6 +16,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.BuildConfig
+import app.gumpaper.app.backup.BackupView
+import app.gumpaper.app.backup.DriveSignIn
 import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.study.StudyScreen
@@ -63,6 +65,7 @@ class MainActivity : Activity() {
             return
         }
         graph.addSaveListener(saveListener)
+        graph.backups.plan()
         val bible = BibleSetup.firstBible(graph)
         val draft = if (bible == null) BibleSetup.pendingDraft(graph) else null
         when {
@@ -70,6 +73,7 @@ class MainActivity : Activity() {
             draft != null -> showBinding(draft, firstLaunch = true)
             else -> showSetup(null)
         }
+        graph.backups.sayRestored(this)
     }
 
     internal fun openStudy(bible: Book) {
@@ -89,8 +93,8 @@ class MainActivity : Activity() {
     }
 
     // CTRL-05: a stylus touching or hovering anywhere in the app means the hint is never needed.
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean { noteStylus(e); return super.dispatchTouchEvent(e) }
-    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean { noteStylus(e); return super.dispatchGenericMotionEvent(e) }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); return super.dispatchTouchEvent(e) }
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); return super.dispatchGenericMotionEvent(e) }
 
     private fun noteStylus(e: MotionEvent) {
         if (!::graph.isInitialized || graph.stylusHint.stylusUsed) return
@@ -153,6 +157,8 @@ class MainActivity : Activity() {
             addView(Ui.title(context, BibleSetup.WELCOME, 18f), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
             addView(notice, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
             addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 })
+            // BACKUP-06: a new tablet, or a fresh install, starts from a backup instead.
+            addView(Ui.pill(context, "Restore a backup") { showBackups() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
             addView(version, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 3 })
         })
         setupSays(refusal)
@@ -165,6 +171,7 @@ class MainActivity : Activity() {
     @Deprecated("Activity result API without AndroidX")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_ACCOUNT || requestCode == REQUEST_CONSENT) { backupView?.signIn?.answered(requestCode == REQUEST_ACCOUNT, resultCode == RESULT_OK, data); return }
         val uri = data?.data
         if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) study?.pictures?.takePicture(uri); return }
         if (requestCode != REQUEST_PACKAGE || resultCode != RESULT_OK || uri == null) return
@@ -206,10 +213,32 @@ class MainActivity : Activity() {
 
     @Deprecated("Back handling without AndroidX")
     override fun onBackPressed() {
+        if (closeBackups()) return
         // NAV-11 lives in the study screen; Back never exits, closes or backgrounds GumPaper (NAV-03).
         binding?.let { it.back(); return }
         notebookBinding?.let { it.back(); return }
         study?.back()
+    }
+
+    internal var backupView: BackupView? = null
+        private set
+
+    /** The backup card, over whatever is open (Section 15). */
+    internal fun showBackups() {
+        if (backupView != null) return
+        study?.remember()
+        val signIn = DriveSignIn(this, REQUEST_ACCOUNT, REQUEST_CONSENT, graph.backups)
+        backupView = BackupView(this, graph.backups, signIn, onClose = { closeBackups() }).also {
+            addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            it.requestApplyInsets()
+        }
+    }
+
+    private fun closeBackups(): Boolean {
+        val v = backupView ?: return false
+        backupView = null
+        v.release(); (v.parent as? ViewGroup)?.removeView(v)
+        return true
     }
 
     /** A whole-screen message, for errors that stop GumPaper opening (ENG-05). */
@@ -241,8 +270,9 @@ class MainActivity : Activity() {
         if (::graph.isInitialized) graph.removeSaveListener(saveListener)
         study?.release(); study = null
         binding?.release(); binding = null
+        closeBackups()
         super.onDestroy()
     }
 
-    private companion object { const val REQUEST_PACKAGE = 1; const val REQUEST_PICTURE = 2 }
+    private companion object { const val REQUEST_PACKAGE = 1; const val REQUEST_PICTURE = 2; const val REQUEST_ACCOUNT = 3; const val REQUEST_CONSENT = 4 }
 }

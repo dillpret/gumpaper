@@ -23,8 +23,10 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import app.gumpaper.app.AppGraph
 import app.gumpaper.app.CrashLogView
 import app.gumpaper.app.IconDrawable
+import app.gumpaper.app.MainActivity
 import app.gumpaper.app.SettingsCard
 import app.gumpaper.app.SpokenParts
 import app.gumpaper.app.Ui
@@ -356,6 +358,7 @@ class WorkshopView(
         // (owner, 2026-12-20: a separate satchel button did the same thing twice).
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
         settingsPill = Ui.iconPill(context, IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
+        AppGraph.get(context).backups.markIfNeeded(settingsPill)
         val leave = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; clipToPadding = false; clipChildren = false
             addView(settingsPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
@@ -380,7 +383,8 @@ class WorkshopView(
             onTheme = { settings?.dismiss(); onThemeChoice(it) },
             onHand = { settings?.dismiss(); onHandChoice(it) },
             onCrashLogs = { settings?.dismiss(); CrashLogView.open(context) },
-            onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }, storage = pictures?.storage))
+            onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }, storage = pictures?.storage,
+            backup = AppGraph.get(context).backups.sentence() to { settings?.dismiss(); (context as? MainActivity)?.showBackups(); Unit }))
     }
 
     /** A finger drag across the worktable between two face points (millimetres), for checks; a second finger turns what is lifted by [turnDeg]. */
