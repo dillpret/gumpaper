@@ -104,6 +104,8 @@ class WorkshopView(
     private val onCollection: (Id) -> Unit = {},
     /** How many places a Keepsake was used, up to the few its pocket shows (TAG-05). */
     private val prints: (Id) -> Int = { 0 },
+    /** Opens the help guide over the workshop (SCOPE-12); null leaves its button out. */
+    private val onHelp: (() -> Unit)? = null,
 ) : FrameLayout(context) {
     private val contents: BagContents get() = workshop.contents
     var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
@@ -289,8 +291,8 @@ class WorkshopView(
             background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
             val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
         }
-        // On an upright screen it is narrower, to stay clear of Settings and Done in the corner.
-        val clear = resources.displayMetrics.widthPixels - 2 * Ui.dp(context, 190f).toInt()
+        // On an upright screen it is narrower, to stay clear of Settings, the guide and Done in the corner.
+        val clear = resources.displayMetrics.widthPixels - 2 * Ui.dp(context, 248f).toInt()
         addView(decorateHint, LayoutParams(minOf(Ui.dp(context, 560f).toInt(), clear), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 3 })
         // BAG-17: the satchel's material, colour and name come from tapping its buckle on the flap
         // (owner, 2026-12-20: a separate satchel button did the same thing twice).
@@ -299,6 +301,7 @@ class WorkshopView(
         val leave = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; clipToPadding = false; clipChildren = false
             addView(settingsPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            onHelp?.let { help -> addView(Ui.iconPill(context, IconDrawable.Icon.HELP, "Help guide") { help() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap }) }
             addView(Ui.donePill(context) { onClose() })
         }
         addView(leave, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = gap * 3; rightMargin = gap * 2 })
@@ -615,7 +618,9 @@ class WorkshopView(
     internal var makeCard: Shown? = null
         private set
 
-    inner class Shown(private val catcher: View) { fun dismiss() { removeView(catcher); if (makeCard === this) makeCard = null } }
+    inner class Shown(private val catcher: View) {
+        internal val view: View get() = catcher
+        fun dismiss() { removeView(catcher); if (makeCard === this) makeCard = null } }
 
     fun openMakeCard() {
         makeCard?.dismiss()
@@ -679,6 +684,7 @@ class WorkshopView(
 
     /** What a screen reader finds on the worktable (test hook). */
     internal val spoken get() = table.spoken
+    internal val tableView: View get() = table
 
     /** The "+" tab: a new, empty divider, shown at once. */
     internal fun addDivider() {

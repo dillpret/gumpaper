@@ -20,8 +20,8 @@ import android.widget.Switch
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
-import app.gumpaper.app.surface.BuildInTurn
 import app.gumpaper.app.notebook.NotebookArt
+import app.gumpaper.app.surface.BuildInTurn
 import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect

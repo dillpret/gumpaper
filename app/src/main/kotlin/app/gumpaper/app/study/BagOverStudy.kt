@@ -49,7 +49,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
         satchelLook = { satchel.look },
         onSatchelLook = { l -> satchel.look = l; graph.saveMeta(SatchelLook.key(bible.bag.toString()), l.encode()) },
         pictures = study.pictures.pictureDesk,
-        onCollection = { study.collections.openCollection(it) }, prints = { study.collections.prints[it] ?: 0 },
+        onCollection = { study.collections.openCollection(it) }, prints = { study.collections.prints[it] ?: 0 }, onHelp = { study.openGuide("workshop") },
     ).also { w ->
         workshop = w
         study.collections.countPrints()

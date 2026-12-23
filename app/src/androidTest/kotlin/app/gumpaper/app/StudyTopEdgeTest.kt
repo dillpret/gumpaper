@@ -65,7 +65,7 @@ class StudyTopEdgeTest {
         val shown = buildList {
             // (Not rect(): the left-handed satchel is drawn mirrored, which moves its reported corner.)
             add("satchel" to study.satchel.let { v -> val o = rect(study); Rect(v.left + o.left, v.top + o.top, v.right + o.left, v.bottom + o.top) })
-            for (d in listOf("New note", "Paste", "Place a passage", "Add a picture", "Undo", "Redo", "Focused note")) find(study, d)?.let { add(d to rect(it)) }
+            for (d in listOf("New note", "Paste", "Place a passage", "Add a picture", "Undo", "Redo", "Help guide", "Focused note")) find(study, d)?.let { add(d to rect(it)) }
             add("reference pills" to rect(study.navView))
         }
         val screen = rect(study)

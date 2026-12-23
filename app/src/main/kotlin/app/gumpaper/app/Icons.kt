@@ -28,6 +28,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         LABEL, RUB,
         // The settings card: a cog with rounded teeth.
         SETTINGS,
+        // The help guide: a question mark.
+        HELP,
         // Edit the bag (BAG-15): a pencil laid across, its tip rounded.
         EDIT,
         // Something to stick down (WU-26).
@@ -149,6 +151,11 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.close()
                 stroke.pathEffect = CornerPathEffect(1.8f); canvas.drawPath(path, stroke); stroke.pathEffect = soft
                 canvas.drawCircle(12f, 12f, 2.8f, stroke)
+            }
+            Icon.HELP -> {
+                path.moveTo(8.2f, 8.6f); path.cubicTo(8.2f, 2.8f, 16.2f, 3f, 16f, 8.4f); path.cubicTo(15.9f, 11.6f, 12f, 11.4f, 12f, 15f)
+                canvas.drawPath(path, stroke)
+                solid.color = ink; canvas.drawCircle(12f, 19.4f, 1.5f, solid)
             }
             Icon.EDIT -> {
                 stroke.strokeWidth = 1.8f
