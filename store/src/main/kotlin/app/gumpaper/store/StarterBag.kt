@@ -93,13 +93,14 @@ object StarterBag {
     fun seedIfEmpty(store: Store, bag: Id, newId: () -> Id, now: Long, night: Boolean = false): Boolean = store.db.transaction {
         if (store.dividers(bag).isNotEmpty()) return@transaction false
         var key = ""
+        var made = now // Each tool a moment after the last: tools are listed by age, and the first two pens go in the loops.
         for (s in SECTIONS) {
             key = OrderKeys.after(key)
             val d = Divider(newId(), bag, key, s.argb, s.icon, 0.15f + 0.17f * SECTIONS.indexOf(s), now)
             store.insertDivider(d)
             for (t in s.tools) {
                 val style = t.style?.let { store.internStyle(if (night) forNight(it) else it, newId()) }
-                store.insertStationery(Stationery(newId(), bag, t.tool, style, createdAt = now), Place(d.id, t.xMm, t.yMm, t.rotDeg))
+                store.insertStationery(Stationery(newId(), bag, t.tool, style, createdAt = made++), Place(d.id, t.xMm, t.yMm, t.rotDeg))
             }
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
