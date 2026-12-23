@@ -253,8 +253,10 @@ class RulerTest {
                 waitFor("cut in two") { strokes(s, page).size == 2 }
                 val ends = strokes(s, page).sortedBy { l -> l.minOf { it.first } }
                 assertEquals("where the pen landed, not where it strayed", 60.0, (ends[0].maxOf { it.first } + ends[1].minOf { it.first }) / 2, 0.6)
-            } finally { st { hand.ruler.putAway(); closeNotebook() }; graph.onSaveThread { NotebookShelf.trash(it, book.id, System.currentTimeMillis()) } }
+            } finally { st { hand.ruler.putAway(); closeNotebook() } }
         }
+        // Gone for good, not into the wastebasket: other tests count the books in there.
+        graph.onSaveThread { st -> graph.saves.flush(); st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'"); st.disposeBook(book.id) }
     }
 
     /** Rulers in the bag: made on their bench, hung in the satchel, and used on the bag itself. */
