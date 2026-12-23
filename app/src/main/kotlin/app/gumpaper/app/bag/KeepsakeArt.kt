@@ -58,6 +58,9 @@ object KeepsakeArt {
         else maxOf(s.widthMm + 2 * SIDE + 6f, 46f) to maxOf(MIN_H, BODY_TOP + s.lengthMm + 14f)
     }
 
+    /** The envelope's front, below its opening, which can be written on. */
+    fun front(b: RectF, out: RectF = RectF()): RectF = out.apply { set(b.left, b.top + BODY_TOP, b.right, b.bottom) }
+
     /** Where the tool stands on the pocket at [b]: its centre and its top. */
     fun toolAt(b: RectF, tool: ToolType): Pair<Float, Float> {
         val s = ToolArt.size(tool)
@@ -104,14 +107,16 @@ object KeepsakeArt {
     /**
      * Draws the pocket at [b] in paper [argb] with [prints] peeking out. [drawTool] draws the tool
      * with the canvas at its own centre and top, or is null while it is out in a quick slot.
+     * [write] draws what is written on the envelope's [front], from its corner (BAG-19).
      */
-    fun draw(canvas: Canvas, b: RectF, argb: Int, tool: ToolType, prints: Int, drawTool: (() -> Unit)?) {
+    fun draw(canvas: Canvas, b: RectF, argb: Int, tool: ToolType, prints: Int, write: ((Canvas) -> Unit)? = null, drawTool: (() -> Unit)?) {
         val s = ToolArt.size(tool)
         val long = s.lengthMm > LONG_MM
         val peeking = prints.coerceIn(0, PEEKING)
         canvas.save(); canvas.translate(b.left, b.top)
         placed(canvas, "envelope|${tool.code}|$argb|$peeking|${b.width()}|${b.height()}", RectF(-2f, 0f, b.width() + 3f, b.height() + 3f)) { envelope(it, RectF(0f, 0f, b.width(), b.height()), argb, tool, peeking) }
         canvas.restore()
+        if (write != null) front(b).let { f -> canvas.save(); canvas.clipRect(f); canvas.translate(f.left, f.top); write(canvas); canvas.restore() }
         val (tx, ty) = toolAt(b, tool)
         if (drawTool != null) { canvas.save(); canvas.translate(tx, ty); drawTool(); canvas.restore() }
         if (long) clip(canvas, tx, b.top + BODY_TOP + 5f, s.widthMm) else if (tool != ToolType.STICKER) clip(canvas, tx - s.widthMm / 5, ty - 2f, 8f)
