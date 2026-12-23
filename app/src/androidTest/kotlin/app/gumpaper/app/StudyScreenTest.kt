@@ -1,10 +1,11 @@
 package app.gumpaper.app
 
-// Spec: TOOL-05, CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08, CREATE-11
+// Spec: TOOL-05, CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08, CREATE-10, CREATE-11, XREF-05
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
+import android.graphics.RectF
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -758,6 +759,40 @@ class StudyScreenTest {
             Thread.sleep(500)
             shot("10-bible-marker-slip")
             on(s) { a -> a.study!!.xrefs.dismissMarker() }
+            // CREATE-10, XREF-05: a cross-reference letter lists its references as printed, and a tap
+            // on one opens it, one Back away from the letter.
+            fun holdLetter() = on(s) { a ->
+                val p = a.study!!.page; val l = p.layout!!
+                val i = l.runs.indices.first { Markers.isMarker(l, l.runs[it]) && l.runs[it].text == "b" }
+                val m = l.runs[i]; val li = l.lines.first { i in it.firstRun until it.firstRun + it.runCount }
+                a.study!!.xrefs.holdAt(((m.x + m.width / 2 - p.ox) * p.pxPerMm).toFloat(), ((li.top + 0.5 - p.oy) * p.pxPerMm).toFloat())
+            }
+            fun tapSlip(r: RectF) = on(s) { a ->
+                val t = SystemClock.uptimeMillis(); val slip = a.study!!.xrefs.slip!!
+                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) MotionEvent.obtain(t, t, action, r.centerX(), r.centerY(), 0).let { slip.dispatchTouchEvent(it); it.recycle() }
+            }
+            assertTrue("a held letter opens its slip", holdLetter())
+            waitFor("the letter's references") { on(s) { a -> a.study!!.xrefs.slip?.shownRows?.size == 3 } }
+            assertEquals(listOf("Genesis 2:8", "Psalm 1:3", "Revelation 22:2"), on(s) { a -> a.study!!.xrefs.slip!!.shownRows.map { it.label } })
+            assertEquals("the sample has no Revelation", listOf(false, false, true), on(s) { a -> a.study!!.xrefs.slip!!.shownRows.map { it.missing } })
+            Thread.sleep(500)
+            shot("10-bible-letter-slip")
+            val pressedAt = on(s) { a -> a.study!!.referenceText to a.study!!.page.oy }
+            tapSlip(on(s) { a -> a.study!!.xrefs.slip!!.rowBounds(1) })
+            assertEquals("Psalms 1", on(s) { a -> a.study!!.referenceText })
+            assertTrue("the slip closes", on(s) { a -> a.study!!.xrefs.slip == null })
+            shot("10-bible-letter-opened")
+            assertEquals(BackPriority.Action.RETURN_FROM_LINK, on(s) { a -> a.study!!.back() })
+            assertEquals(pressedAt.first, on(s) { a -> a.study!!.referenceText })
+            assertEquals("back at the letter", pressedAt.second, on(s) { a -> a.study!!.page.oy }, 0.01)
+            // Its clip button holds that passage; Back puts it away again.
+            assertTrue(holdLetter())
+            waitFor("the slip again") { on(s) { a -> a.study!!.xrefs.slip?.shownRows?.size == 3 } }
+            tapSlip(on(s) { a -> a.study!!.xrefs.slip!!.clipBounds(0) })
+            waitFor("held") { on(s) { a -> a.study!!.inHand.pendingReference == "Genesis 2:8" } }
+            waitFor("slip gone") { on(s) { a -> a.study!!.xrefs.slip == null } }
+            on(s) { a -> a.study!!.back() }
+            assertTrue("put away", on(s) { a -> a.study!!.inHand.pendingReference == null })
             shot("10-second-bible")
             // BIBLE-03: bound by chapter, the reference names the chapter page.
             assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })

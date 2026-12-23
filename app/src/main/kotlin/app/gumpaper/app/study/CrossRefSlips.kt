@@ -62,10 +62,8 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
      * (screen-view pixels). Never changes note focus (XREF-01).
      */
     fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: RectF, x: Float, lightsPage: Boolean, notice: String? = null) {
-        closeXref(animated = false)
         val verse = Verse.of(code, ch, v) ?: return
-        val look = clipArt.look(book)
-        val source = look.source
+        val source = clipArt.look(book).source
         val refs = source?.let { Xrefs.forSource(context, graph, it) }
         val name = study.scrolls.firstOrNull { it.bookId == code }?.name ?: code
         val note = when {
@@ -73,10 +71,21 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
             refs == null -> Xrefs.failure ?: "Cross references are not available in this copy of GumPaper."
             else -> notice
         }
+        raiseSlip(book, refs, lightsPage) {
+            it.show("$name $ch:$v", refs?.count(verse) ?: 0, anchor, x, note, "OpenBible.info", "No cross references are listed for this verse.") { from, limit ->
+                refs?.rows(verse, from, limit).orEmpty()
+            }
+        }
+    }
+
+    /** Puts up a slip in Bible [book]'s own paper and print, whose rows open or clip passages of that Bible; [fill] says what it lists. */
+    private fun raiseSlip(book: Id, refs: CrossReferences?, lightsPage: Boolean, fill: (XrefSlip) -> Unit) {
+        closeXref(animated = false)
+        val look = clipArt.look(book)
         val lb = look.binding
         val slip = XrefSlip(context, lb.paperArgb, lb.bodyArgb, lb.chapterNumberArgb,
             graph.fonts.typeface(FontRef(lb.bodyFamily)), graph.fonts.typeface(FontRef(lb.headingFamily, 600)))
-        slip.abbrev = BibleImport.abbrevOf(graph.reader, source) ?: "ESV"
+        slip.abbrev = BibleImport.abbrevOf(graph.reader, look.source) ?: "ESV"
         slip.elevation = Ui.dp(context, 30f)
         slip.topClear = page.top + page.chromeTopPx + Ui.dp(context, 6f)
         slip.onOpen = { row -> openReference(book, row) }
@@ -84,7 +93,7 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
         slip.onGone = { study.removeView(slip); if (xrefSlip === slip) xrefSlip = null; if (lightsPage) { page.lit = emptyList(); page.litLevel = 0f } }
         study.addView(slip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         xrefSlip = slip
-        slip.show("$name $ch:$v", refs, verse, anchor, x, note)
+        fill(slip)
         if (lightsPage) animateLit(1f)
     }
 
@@ -148,8 +157,8 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
 
     /**
      * A finger held on a footnote marker or cross-reference letter shows what it stands for on a
-     * small paper slip (owner, 2026-12-19: a marker with nothing behind it is odd). [x], [y] are
-     * Bible panel coordinates. False when no marker is there.
+     * paper slip (CREATE-10): a footnote's words, or the letter's references, which open and clip
+     * like a verse's own (XREF-05). [x], [y] are Bible panel coordinates. False when no marker is there.
      */
     fun showMarker(x: Float, y: Float): Boolean {
         val layout = page.layout ?: return false
@@ -159,6 +168,7 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
         val run = Markers.at(layout, xMm, yMm, reachMm = 18.0 / page.pxPerMm.coerceAtLeast(1f) + 1.5) ?: return false
         val json = BibleImport.chapterItems(graph.reader, source, scroll.bookId, run.chapter) ?: return false
         val found = Markers.find(run, ScriptureItem.parseChapter(json)) ?: return false
+        if (found.footnote == null && showLetter(found, scroll.name, x)) return true
         val where = "${scroll.name} ${found.chapter}:${found.verse}"
         val footnote = found.footnote
         val title = if (footnote != null) "Footnote ${found.letter}, $where" else "Related verses ${found.letter}, $where"
@@ -183,6 +193,30 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
             val sx = (loc[0] + x - w / 2).toInt().coerceIn(pad, (study.width - w - pad).coerceAtLeast(pad))
             val sy = (loc[1] + y + Ui.dp(context, 24f)).toInt()
             showAtLocation(study, Gravity.TOP or Gravity.START, sx, sy)
+        }
+        return true
+    }
+
+    /**
+     * The references printed for cross-reference letter [found], on the slip a verse's own
+     * references use. False when they can't be looked up, so they are only shown as printed.
+     */
+    private fun showLetter(found: Markers.Found, bookName: String, x: Float): Boolean {
+        val l = page.layout ?: return false
+        val refs = bible.textSource?.let { Xrefs.forSource(context, graph, it) } ?: return false
+        val rows = found.refs.map { it to refs.printed(it) }
+        if (rows.none { it.second != null }) return false
+        val unread = rows.filter { it.second == null }.map { it.first }
+        closeXref(animated = false)
+        page.lit = VerseHit.boxes(l, found.chapter, found.verse)
+        val anchor = page.litBounds() ?: return false
+        anchor.offset(page.left.toFloat(), page.top.toFloat())
+        val known = rows.mapNotNull { it.second }
+        raiseSlip(bible.id, refs, lightsPage = true) {
+            it.show("Related verses ${found.letter}, $bookName ${found.chapter}:${found.verse}", known.size, anchor, x + page.left,
+                note = unread.takeIf { u -> u.isNotEmpty() }?.joinToString("; ", prefix = "Also: "), source = null, empty = "None listed.") { from, limit ->
+                known.drop(from).take(limit)
+            }
         }
         return true
     }

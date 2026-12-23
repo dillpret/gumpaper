@@ -19,7 +19,6 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
-import app.gumpaper.core.xref.Verse
 import app.gumpaper.text.CrossReferences
 import app.gumpaper.text.layout.BibleBinding
 import kotlin.math.max
@@ -29,8 +28,8 @@ import kotlin.math.min
  * The cross-reference slip (XREF-02, XREF-03, XREF-08, XREF-10): a slip of the Bible's own paper
  * that slides out from under the pressed verse's line, with a tab pointing at the verse, placed
  * below the verse (or above it when there is no room) so it never covers the verse. It lists the
- * verse's references in OpenBible's vote order without counts, as many as fit the screen, with a
- * "more" row to page on. Tapping a row reads that passage; the clip button at its end picks it up
+ * verse's references in OpenBible's vote order without counts, or the ones the Bible prints for a
+ * cross-reference letter (CREATE-10), as many as fit the screen, with a "more" row to page on. Tapping a row reads that passage; the clip button at its end picks it up
  * as a clipping instead (XREF-05). Omitted verses are listed, labelled and offer neither.
  *
  * It fills its parent and takes every touch while open: a touch outside the slip closes it
@@ -69,8 +68,9 @@ class XrefSlip(
 
     private var title = ""
     private var note: String? = null
-    private var refs: CrossReferences? = null
-    private var verse: Verse? = null
+    private var source: String? = null
+    private var empty = ""
+    private var loadRows: ((Int, Int) -> List<CrossReferences.Row>)? = null
     private var total = 0
     private var first = 0
     private var rows: List<CrossReferences.Row> = emptyList()
@@ -90,18 +90,21 @@ class XrefSlip(
     private val path = Path()
     private val previews = HashMap<Int, StaticLayout>()
 
-    /** Shows [verse]'s references from [refs] under [title], pointing at [anchor] (view pixels), tab at [x]. */
-    fun show(title: String, refs: CrossReferences?, verse: Verse, anchor: RectF, x: Float, note: String?) {
-        this.title = title; this.refs = refs; this.verse = verse; this.anchor = RectF(anchor); this.pointX = x; this.note = note
-        total = refs?.count(verse) ?: 0
+    /**
+     * Shows [total] references under [title], pointing at [anchor] (view pixels), tab at [x].
+     * [rows] gives so many of them from the first asked for. [source] names who supplies them, and
+     * [empty] is what the slip says when there are none and no [note] says why.
+     */
+    fun show(title: String, total: Int, anchor: RectF, x: Float, note: String?, source: String?, empty: String, rows: (Int, Int) -> List<CrossReferences.Row>) {
+        this.title = title; this.total = total; this.anchor = RectF(anchor); this.pointX = x; this.note = note
+        this.source = source; this.empty = empty; loadRows = rows
         first = 0
         if (width > 0) { layoutSlip(); load() } else post { layoutSlip(); load(); invalidate() }
         slide(true)
     }
 
     private fun load() {
-        val r = refs; val v = verse
-        rows = if (r != null && v != null) r.rows(v, first, perPage) else emptyList()
+        rows = if (total > 0) loadRows?.invoke(first, perPage).orEmpty() else emptyList()
         previews.clear()
         invalidate()
     }
@@ -168,7 +171,7 @@ class XrefSlip(
     fun dismiss() { if (closing) return; closing = true; slide(false) }
     val isClosing get() = closing
 
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { if (verse != null) { layoutSlip(); load() } }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { if (loadRows != null) { layoutSlip(); load() } }
 
     override fun onDraw(canvas: Canvas) {
         if (slip.isEmpty || progress <= 0f) return
@@ -187,7 +190,7 @@ class XrefSlip(
         canvas.drawText(ellipsize(title, smallPaint, textW), x, slip.top + headH * 0.68f, smallPaint)
         var y = slip.top + headH
         if (rows.isEmpty()) {
-            val msg = note ?: "No cross references are listed for this verse."
+            val msg = note ?: empty
             val l = staticLayout(msg, previewPaint, textW, 3)
             canvas.save(); canvas.translate(x, y + 10f * d); l.draw(canvas); canvas.restore()
         }
@@ -224,9 +227,11 @@ class XrefSlip(
             }
             labelPaint.alpha = 0xFF
             canvas.drawText(label, x, y + footH * 0.64f, labelPaint)
-            val src = "OpenBible.info"
-            canvas.drawText(src, slip.right - pad - smallPaint.measureText(src), y + footH * 0.64f, smallPaint)
-            note?.takeIf { rows.isNotEmpty() }?.let { canvas.drawText(ellipsize(it, smallPaint, textW / 2), x + textW / 2, y + footH * 0.64f, smallPaint) }
+            var right = slip.right - pad
+            source?.let { right -= smallPaint.measureText(it); canvas.drawText(it, right, y + footH * 0.64f, smallPaint); right -= 12f * d }
+            // The note takes what is left between them.
+            val noteX = if (label.isEmpty()) x else x + labelPaint.measureText(label) + 12f * d
+            note?.takeIf { rows.isNotEmpty() && right > noteX }?.let { canvas.drawText(ellipsize(it, smallPaint, (right - noteX).toInt()), noteX, y + footH * 0.64f, smallPaint) }
         }
         canvas.restore()
     }
