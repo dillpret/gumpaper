@@ -18,6 +18,7 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.guide.GuidePages
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
@@ -369,8 +370,9 @@ class GuidePicturesTest {
         val start = cover(9.0, 34.0); val k = (cover(19.0, 34.0)[0] - start[0]) / 10f
         write("Sunday", start[0], start[1], 3.4f * k) { a -> a.study!!.bag.workshop!!.decorBoard!! }
         write("notes", start[0] + 2 * k, start[1] + 9 * k, 3.4f * k) { a -> a.study!!.bag.workshop!!.decorBoard!! }
-        val name = RectF(start[0] + 12 * k, start[1] + 2 * k, start[0] + 14 * k, start[1] + 6 * k)
-        take("book-3", step(name, wide = 460f, fy = 0.4f), emptyMap())
+        // The whole cover, side to side, with the name on it.
+        val middle = cover(BookArt.W / 2.0, BookArt.H / 2.0)
+        take("book-3", step(RectF(middle[0], middle[1], middle[0], middle[1]), wide = 480f, fy = 0.5f), emptyMap())
     }
 
     private companion object {

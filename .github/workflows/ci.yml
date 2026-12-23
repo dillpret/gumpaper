@@ -67,7 +67,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.android == 'true' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 65
     permissions:
       contents: write
     steps:
