@@ -43,6 +43,8 @@ object BenchLayout {
         }
         val sheetSide = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            // The papers to try it on, at the top (owner, 2026-12-23).
+            sheet.papers?.let { p -> addView(TestPaperRow(context, p) { sheet.paper = it }, LinearLayout.LayoutParams(fill, wrap)) }
             addView(sheet, LinearLayout.LayoutParams(fill, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)

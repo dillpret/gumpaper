@@ -43,6 +43,7 @@ class PadBench(
     private val pictures: PictureDesk,
     private val sheetOf: (Id) -> Sheet?,
     pen: BrushStyle,
+    papers: TestPapers,
     /** Makes the pad a Keepsake after asking (TOOL-06); null when it can't be one. */
     private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
@@ -52,7 +53,7 @@ class PadBench(
     private var draft: Sheet = current()
     /** The piece as it is being made (test hook). */
     internal val made get() = draft
-    val scratch = ScratchSheet(context, meshes) { pen }
+    val scratch = ScratchSheet(context, meshes, papers = papers) { pen }
     private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, Ui.dp(context, 10f).toInt(), 0) }
     private val scroll = ScrollView(context).apply { addView(controls); isScrollbarFadingEnabled = false }
     private val rows = BenchRows(context, controls)

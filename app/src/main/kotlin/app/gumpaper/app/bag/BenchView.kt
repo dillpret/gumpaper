@@ -44,12 +44,13 @@ class BenchView(
     private val item: Id,
     meshes: Strokes.MeshCache,
     private val styleOf: (Id) -> BrushStyle?,
+    papers: TestPapers,
     /** Makes the tool a Keepsake after asking (TOOL-06); null when it can't be one. */
     private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     private var draft: BrushStyle = current() ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
-    val scratch = ScratchSheet(context, meshes) { draft }
+    val scratch = ScratchSheet(context, meshes, papers = papers) { draft }
     /** The tool lying on the bench under the title, large enough to see its body and colour. */
     private val preview = object : View(context) {
         override fun onDraw(canvas: Canvas) {
