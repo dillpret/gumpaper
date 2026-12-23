@@ -2,7 +2,6 @@ package app.gumpaper.app.surface
 
 import android.graphics.Matrix
 import android.graphics.Path
-import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import androidx.ink.authoring.InProgressStrokeId
@@ -87,7 +86,7 @@ abstract class WriteTarget {
      * Ink's wet layer hides the stroke outside it, so wet ink never shows where the dry ink would
      * be cut off (owner 2026-12-20: ink drawn into the dead space by a clipping showed, then vanished).
      */
-    open fun wetArea(): RectF? = null
+    open fun wetArea(): Path? = null
 }
 
 /**
@@ -184,7 +183,7 @@ class PenWriter(
             Path().apply {
                 fillType = Path.FillType.EVEN_ODD
                 addRect(-1e6f, -1e6f, 1e6f, 1e6f, Path.Direction.CW)
-                addRect(a, Path.Direction.CW)
+                addPath(a)
             }
         }
         val id = ipv.startStroke(e, pointer, if (byPage) Brushes.invisible(p.style) else Brushes.brush(p.style), t.viewToSurface(), Matrix())
@@ -324,7 +323,7 @@ class PenWriter(
             val t = live.target
             val input = Strokes.committedInput(s.inputs) { x, y -> x.toDouble() to y.toDouble() }
             val wet = live.wet ?: WetInk.finished(t.surface, live.pen.style, input, s).also { w ->
-                w.clip = t.wetArea()?.let { a -> Path().apply { addRect(a, Path.Direction.CW); transform(t.viewToSurface()) } }
+                w.clip = t.wetArea()?.apply { transform(t.viewToSurface()) }
                 t.live.holdWet(w)
             }
             commit(live, input, wet)

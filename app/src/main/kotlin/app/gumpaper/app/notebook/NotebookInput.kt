@@ -1,5 +1,6 @@
 package app.gumpaper.app.notebook
 
+import android.graphics.Path
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -156,8 +157,9 @@ class NotebookInput(
                 // The pen lands while something is still being placed: it is laid down first.
                 if (view.pending != null) { onPlace?.invoke(); mode = Mode.IGNORE; return true }
                 if (landsOnLoose(e)) { mode = Mode.IGNORE; return true }
-                val at = view.pageAt(e.x, e.y)
-                val t = at?.let { PageTarget(it.first) }
+                // Tape and lettering begin on the page itself; ink also goes on what hangs off it (OBJECT-27).
+                val laying = !rubbing && (tape.roll != null || letters.style != null)
+                val t = (if (laying) view.pageAt(e.x, e.y)?.first else view.writableAt(e.x, e.y))?.let { PageTarget(it) }
                 if (t != null && !rubbing && tape.roll != null) { onTap?.invoke(e.x, e.y); tape.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
                 if (t != null && !rubbing && letters.style != null) { onTap?.invoke(e.x, e.y); letters.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
                 if (t == null || !writer.down(v, e, t, pen, rubbing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
@@ -292,17 +294,31 @@ class NotebookInput(
             }
             // This page and its neighbours, placed relative to this page (its millimetres are the stroke's).
             val y0 = view.pageY(index)
-            val waiting = materialize(surface).isNotEmpty()
-            val near = listOf(index - 1, index, index + 1).filter { it in view.pages.indices }
-                // A stroke never stores the waiting page unless it starts on it.
-                .filter { i -> i == index || materialize(view.pages[i].id).isEmpty() || waiting }
+            val near = near()
             val pagesLayers = near.mapNotNull { i ->
                 val p = view.pages[i]
                 val size = p.size ?: return@mapNotNull null
                 SurfaceStack.Layer(SurfacePlacement(p.id, Placement2D.at(0.0, view.pageY(i) - y0), Region.rect(MmRect(0.0, 0.0, size.width, size.height))))
             }
             // Clippings lie on top of every page and heading (topmost first), then headings, then the pages.
-            return SurfaceStack(near.flatMap { i -> view.layer.stack(view.pages[i].id, view.pageY(i) - y0, erasing) } + near.flatMap { i -> headingLayers(i, view.pageY(i) - y0) } + pagesLayers)
+            // What hangs off one of them lies over all that is on the others (OBJECT-27).
+            return SurfaceStack(near.flatMap { i -> view.layer.hangingStack(view.pages[i].id, view.pageY(i) - y0, erasing) } + near.flatMap { i -> view.layer.stack(view.pages[i].id, view.pageY(i) - y0, erasing) } + near.flatMap { i -> headingLayers(i, view.pageY(i) - y0) } + pagesLayers)
+        }
+        /** This page and those beside it that a stroke begun here may run onto. */
+        private fun near(): List<Int> {
+            val waiting = materialize(surface).isNotEmpty()
+            return listOf(index - 1, index, index + 1).filter { it in view.pages.indices }
+                // A stroke never stores the waiting page unless it starts on it.
+                .filter { i -> i == index || materialize(view.pages[i].id).isEmpty() || waiting }
+        }
+        // The pages and what hangs off them: ink over the desk is not kept, so it never shows wet either.
+        override fun wetArea(): Path? {
+            if (view.binding.widthMm == null && view.binding.heightMm == null) return null
+            val near = if (view.paged) near() else listOf(index)
+            return Path().apply {
+                for (i in near) addRect(view.pageBox(i), Path.Direction.CW)
+                for (i in near) view.layer.addHanging(this, view.pages[i].id, view.pxPerMm)
+            }
         }
         override val paper get() = view.binding.let { b -> MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9) }
         override fun before() = materialize(surface)

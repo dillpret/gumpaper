@@ -1,6 +1,7 @@
 package app.gumpaper.app.study
 
 import android.graphics.Matrix
+import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -276,10 +277,11 @@ class StudyInput(
         override fun viewToSurface() = view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }
         override fun stack(erasing: Boolean): SurfaceStack {
             val l = view.layout!!
-            // Only the part of the page in the Bible panel: a stroke never runs on under the margin.
-            val page = MmRect(0.0, 0.0, minOf(l.widthMm, view.ox + view.width / view.pxPerMm), l.heightMm)
+            val page = MmRect(0.0, 0.0, l.widthMm, l.heightMm)
+            // Only what is in the Bible panel, on the page or hanging off it: a stroke never runs on under the margin.
+            val panel = Region.rect(MmRect(view.ox, -1e9, view.ox + view.width / view.pxPerMm, 1e9))
             // ENG-15: a shaped surface takes ink only inside its outline (bound scrolls are rectangles).
-            return SurfaceStack(view.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))))
+            return SurfaceStack(view.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))), within = panel)
         }
         override val paper get() = view.layout!!.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) }
         override fun newMark(action: Id, pen: Pen): Pair<Mark, List<Op>> {
@@ -292,13 +294,18 @@ class StudyInput(
         }
         override fun edited() { statsFromWriter(); onEdited?.invoke() }
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { view.eraser = at?.let { Triple(it.first - view.left, it.second, it.third) }; statsFromWriter(); view.invalidate() }
-        // The page within the Bible panel, as stack() allows: wet ink never shows over the margin.
-        override fun wetArea(): RectF {
+        // The page and what hangs off it within the Bible panel, as stack() allows: wet ink never shows over the margin.
+        override fun wetArea(): Path {
             val l = view.layout!!
             val inv = Matrix().also { viewToSurface().invert(it) }
             val r = RectF(0f, 0f, l.widthMm.toFloat(), l.heightMm.toFloat()).also { inv.mapRect(it) }
-            if (!r.intersect(view.left.toFloat(), view.top.toFloat(), view.right.toFloat(), view.bottom.toFloat())) r.setEmpty()
-            return r
+            val panel = RectF(view.left.toFloat(), view.top.toFloat(), view.right.toFloat(), view.bottom.toFloat())
+            if (!r.intersect(panel)) r.setEmpty()
+            val over = Path().also { view.layer.addHanging(it, surface, view.pxPerMm) }
+            return Path().apply {
+                addRect(r, Path.Direction.CW)
+                if (!over.isEmpty) { over.offset(panel.left, panel.top); op(over, Path.Op.UNION); op(Path().apply { addRect(panel, Path.Direction.CW) }, Path.Op.INTERSECT) }
+            }
         }
     }
 
@@ -317,10 +324,9 @@ class StudyInput(
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { m.eraser = at?.let { Triple(it.first - marginLeft, it.second, it.third) }; m.invalidate() }
         // The writing area right of the vertical rule, or under the clipping when it sits above
         // (the section grows downwards while writing, so the bottom stays open).
-        override fun wetArea() = RectF(
-            marginLeft + maxOf(0f, m.screenX(sec.originX)), maxOf(0f, m.screenY(sec.originY)),
-            minOf(marginRight, marginLeft + m.width), 1e6f,
-        )
+        override fun wetArea() = Path().apply {
+            addRect(marginLeft + maxOf(0f, m.screenX(sec.originX)), maxOf(0f, m.screenY(sec.originY)), minOf(marginRight, marginLeft + m.width), 1e6f, Path.Direction.CW)
+        }
     }
 
     private fun statsFromWriter() {

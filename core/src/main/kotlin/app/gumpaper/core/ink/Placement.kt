@@ -67,7 +67,11 @@ class SurfacePlacement(val surface: Id, val placement: Placement2D, val writable
  * A covering object that is not writable at a point still covers it, so its [covers] region
  * stops ink and erasing from reaching what lies beneath.
  */
-class SurfaceStack(private val topFirst: List<Layer>) {
+class SurfaceStack(
+    private val topFirst: List<Layer>,
+    /** The part of the view ink may go in at all, in view millimetres: a panel's stroke never runs on under the next one. */
+    private val within: Region = Region.EVERYWHERE,
+) {
 
     /** [covers] is the object's whole outline; [placed.writable] is where it takes ink. */
     class Layer(val placed: SurfacePlacement, val covers: Region = placed.writable)
@@ -76,6 +80,7 @@ class SurfaceStack(private val topFirst: List<Layer>) {
 
     /** The surface that owns view point (x, y), or null where nothing takes ink. */
     fun ownerAt(x: Double, y: Double): SurfacePlacement? {
+        if (!within.contains(x, y)) return null
         for (layer in topFirst) {
             val p = layer.placed.placement.toLocal(x, y)
             if (layer.covers.contains(p.x, p.y)) return if (layer.placed.writable.contains(p.x, p.y)) layer.placed else null

@@ -129,6 +129,9 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     /** Drops fresh ink (after undo, redo or erasing, the tiles are the truth again). */
     fun clearFresh() { if (fresh.isNotEmpty()) { fresh.clear(); host.invalidate() } }
 
+    /** Any wet ink still shows, on whatever surface. */
+    val wetAnywhere: Boolean get() = wet != null || handing.isNotEmpty()
+
     /** True while anything here still draws on [surface]. */
     fun drawsOn(surface: Id) = fresh.any { it.surface == surface } || handing.any { it.surface == surface } || wet?.surface == surface
 

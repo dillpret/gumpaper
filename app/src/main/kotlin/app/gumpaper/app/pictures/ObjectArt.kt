@@ -143,7 +143,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         val x0 = floor((r.minX - beneath.area.minX) * k).toInt().coerceIn(0, b.width - 1); val y0 = floor((r.minY - beneath.area.minY) * k).toInt().coerceIn(0, b.height - 1)
         val w = (ceil((r.maxX - beneath.area.minX) * k).toInt().coerceIn(x0 + 1, b.width)) - x0; val h = (ceil((r.maxY - beneath.area.minY) * k).toInt().coerceIn(y0 + 1, b.height)) - y0
         val px = IntArray(w * h); b.getPixels(px, 0, w, x0, y0, w, h)
-        SeeThrough.filter(px, w, h, look, k, pageArgb, pageArgb)
+        SeeThrough.filter(px, w, h, look, k, beneath.behindArgb ?: pageArgb, pageArgb)
         val out = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
         // Back from the piece's own millimetres to its page's, where the picture was taken.
         c.save()

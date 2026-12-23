@@ -20,6 +20,7 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.Fastening
 import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
@@ -63,12 +64,11 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         fun origin(): Pair<Float, Float> = host.view.left.toFloat() to host.view.top.toFloat()
     }
 
-    /** The scroll on screen: a clipping stays on the page, its centre within it. */
+    /** The scroll on screen: a clipping stays on the page, though it may hang off its edge (OBJECT-27). */
     fun pagePlace() =
         ClipPlace(input.clipGestures, page.layer, doc, bible.id, { listOf(page.clipPainter, margin.clipPainter) }, { page.chromeTopPx }) settle@{ _, to ->
             val l = page.layout ?: return@settle null
-            val c = to.centre
-            if (c.x < 0 || c.x > l.widthMm || c.y < 0 || c.y > l.heightMm) null else to to emptyList()
+            Overhang.settled(to, MmRect(0.0, 0.0, l.widthMm, l.heightMm))?.let { it to emptyList() }
         }
 
     /** A note's margin section: a clipping stays in its section's writing area. */
@@ -78,29 +78,11 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
             if (c.x < 0 || c.y < 0) null else to to emptyList()
         }
 
-    /** An open notebook: a clipping lies on the page under its centre (another page keeps its one backlink). */
+    /** An open notebook: a clipping lies on the page under its centre, or that most of it is on (another page keeps its one backlink). */
     fun notebookPlace(n: NotebookMode) =
-        ClipPlace(n.input.clipGestures, n.view.layer, n.doc, n.book.id, { listOf(n.view.clipPainter) }, { n.view.chromeTopPx }) settle@{ _, to0 ->
-            var to = to0
-            val i0 = n.view.indexOf(to.parent)
-            if (i0 < 0) return@settle null
-            val c = to.centre
-            val spreadY = n.view.pageY(i0) + c.y
-            if (n.binding.paged) {
-                val i = n.view.pageIndexAt(spreadY)
-                val pageH = n.binding.heightMm ?: 0.0; val pageW = n.binding.widthMm ?: 0.0
-                val localY = spreadY - n.view.pageY(i)
-                if (c.x < 0 || c.x > pageW || localY < 0 || localY > pageH) return@settle null
-                if (i != i0) {
-                    val target = n.view.pages[i]
-                    to = to.withSurface(to.surface.copy(parent = target.id)).placedAt(yMm = to.yMm + n.view.pageY(i0) - n.view.pageY(i))
-                    return@settle to to n.input.materialize(target.id)
-                }
-            } else {
-                val w = n.binding.widthMm; val h = n.binding.heightMm
-                if ((w != null && (c.x < 0 || c.x > w)) || (h != null && (c.y < 0 || c.y > h))) return@settle null
-            }
-            to to emptyList()
+        ClipPlace(n.input.clipGestures, n.view.layer, n.doc, n.book.id, { listOf(n.view.clipPainter) }, { n.view.chromeTopPx }) settle@{ from, to0 ->
+            val (_, to) = n.view.restingPlace(to0) ?: return@settle null
+            to to if (to.parent == from.parent) emptyList() else n.input.materialize(to.parent)
         }
 
     /** Hooks a place's clipping gestures to the menu and to undoable moves. */

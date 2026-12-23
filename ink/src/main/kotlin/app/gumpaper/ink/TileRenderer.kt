@@ -56,7 +56,14 @@ interface LyingArt {
 }
 
 /** Everything under a see-through piece, already drawn: [picture] shows [area] of the surface. */
-class Beneath(val picture: Bitmap, val area: MmRect, val pxPerMm: Double)
+class Beneath(val picture: Bitmap, val area: MmRect, val pxPerMm: Double,
+    /** What shows where the picture is clear, past the page's edge; null: there is no such place. */
+    val behindArgb: Int? = null)
+
+/** Where a surface's paper ends: past [paper] only what lies on it and hangs over shows (OBJECT-27), with [behindArgb] behind it. */
+class PaperEdge(val paper: MmRect, val behindArgb: Int) {
+    fun covers(r: MmRect) = r.minX >= paper.minX && r.minY >= paper.minY && r.maxX <= paper.maxX && r.maxY <= paper.maxY
+}
 
 /** Everything a tile needs, gathered off the UI thread. */
 class TileContent(
@@ -73,6 +80,8 @@ class TileContent(
     val lying: List<LyingArt> = emptyList(),
     /** The colour of the paper the ink is on, which tints depend on; null where it has no one colour (a photo). */
     val paperArgb: Int? = art?.paperArgb,
+    /** Where the paper ends, when it may be drawn past its edge; null: it is only ever drawn within it. */
+    val edge: PaperEdge? = null,
 )
 
 /**
@@ -122,7 +131,7 @@ class TileRenderer(
         val shaped = content.outline?.takeIf { !it.isRectangle }
         if (shaped != null) { canvas.save(); canvas.clipPath(shaped.toPath()) }
         drawLayers(canvas, local, pxPerMm, content)
-        content.above?.let { drawLayers(canvas, local, pxPerMm, it) }
+        content.above?.let { drawLayers(canvas, local, pxPerMm, it, content.edge) }
         content.lying.forEachIndexed { i, item ->
             item.draw(canvas, local, pxPerMm, this, if (item.seeThrough) beneath(item, i, local, pxPerMm, content) else null)
         }
@@ -146,8 +155,8 @@ class TileRenderer(
         c.scale(pxPerMm.toFloat(), pxPerMm.toFloat()); c.translate(-r.minX.toFloat(), -r.minY.toFloat())
         content.outline?.takeIf { !it.isRectangle }?.let { c.clipPath(it.toPath()) }
         drawLayers(c, r, pxPerMm, content)
-        content.above?.let { drawLayers(c, r, pxPerMm, it) }
-        val seen = Beneath(bmp, r, pxPerMm)
+        content.above?.let { drawLayers(c, r, pxPerMm, it, content.edge) }
+        val seen = Beneath(bmp, r, pxPerMm, content.edge?.behindArgb)
         for (item in content.lying) if (item.area.intersects(r)) item.draw(c, r, pxPerMm, this, if (item.seeThrough) seen else null)
         canvas.save()
         canvas.clipRect(local.minX.toFloat(), local.minY.toFloat(), local.maxX.toFloat(), local.maxY.toFloat())
@@ -172,20 +181,30 @@ class TileRenderer(
         c.scale(k.toFloat(), k.toFloat()); c.translate(-r.minX.toFloat(), -r.minY.toFloat())
         val raster = if (vectorInk) plain else this
         raster.drawLayers(c, r, k, content)
-        content.above?.let { raster.drawLayers(c, r, k, it) }
+        content.above?.let { raster.drawLayers(c, r, k, it, content.edge) }
         for (i in 0 until index) {
             val under = content.lying[i]
             if (!under.area.intersects(r)) continue
             // Those beneath read what is already drawn here instead of drawing it all again.
-            under.draw(c, r, k, raster, if (under.seeThrough) Beneath(bmp, r, k) else null)
+            under.draw(c, r, k, raster, if (under.seeThrough) Beneath(bmp, r, k, content.edge?.behindArgb) else null)
         }
-        return Beneath(bmp, r, k)
+        return Beneath(bmp, r, k, content.edge?.behindArgb)
     }
 
     /** For a PDF, what shows through a piece is a picture, so it is drawn as the screen draws it. */
     private val plain by lazy { TileRenderer(meshes) }
 
-    private fun drawLayers(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
+    private fun drawLayers(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent, edge: PaperEdge? = content.edge) {
+        if (edge == null || edge.covers(local)) { drawPaperAndInk(canvas, local, pxPerMm, content); return }
+        val p = edge.paper
+        if (!p.intersects(local)) return
+        canvas.save()
+        canvas.clipRect(p.minX.toFloat(), p.minY.toFloat(), p.maxX.toFloat(), p.maxY.toFloat())
+        drawPaperAndInk(canvas, local, pxPerMm, content)
+        canvas.restore()
+    }
+
+    private fun drawPaperAndInk(canvas: Canvas, local: MmRect, pxPerMm: Double, content: TileContent) {
         content.art?.drawPaper(canvas, local, pxPerMm)
 
         val tints = content.ink.filter { it.second.isTint }.map { (p, s) -> p to DarkPaper.on(content.paperArgb, s) }

@@ -27,6 +27,7 @@ import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.ink.PageDrawing
+import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
@@ -106,7 +107,9 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         fun start(from: Double, to: Double, want: Double, end: Double?): Double {
             // Something longer than the picture shows from its beginning.
             val at = if (to - from + ROUND_MM > want) from - ROUND_MM / 2 else (from + to - want) / 2
-            return if (end == null || end >= FAR) at else if (end < want) (end - want) / 2 else at.coerceIn(0.0, end - want)
+            return if (end == null || end >= FAR) at else if (end < want) (end - want) / 2
+                // On the paper, unless the uses are on something hanging off its edge (OBJECT-27).
+                else at.coerceIn(minOf(0.0, from - ROUND_MM / 3), maxOf(end - want, to + ROUND_MM / 3 - want))
         }
         val open = r.paper?.kind == SurfaceKind.PAGE
         var x = start(r.box.minX, r.box.maxX, w, size?.first); var y = start(r.box.minY, r.box.maxY, h, size?.second)
@@ -127,11 +130,10 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         val lying = LyingArtist(clipArt, graph.objectArt, bag, p.argb, ::ink).art(p.lying, p.fastening, area)
         // Beyond the edge of a small page is the desk, not more page.
         c.drawColor(Ui.DESK)
-        val shown = p.size?.let { (pw, ph) -> MmRect(maxOf(0.0, area.minX), maxOf(0.0, area.minY), minOf(pw, area.maxX), minOf(ph, area.maxY)) }?.takeIf { p.size.first < FAR && p.size.second < FAR } ?: area
-        c.translate(((shown.minX - area.minX) * k).toFloat(), ((shown.minY - area.minY) * k).toFloat())
-        val content = if (p.binding != null) pageContent(surface.id, p.art as NotebookArt, p.binding, shown, p.heads, lying, reach, surface.outline, ::ink)
-            else TileContent(p.art, ink(surface.id, reach), lying = lying)
-        PageDrawing.draw(c, renderer, shown, k, content)
+        val edge = p.size?.takeIf { (pw, ph) -> pw < FAR && ph < FAR }?.let { (pw, ph) -> PaperEdge(MmRect(0.0, 0.0, pw, ph), Ui.DESK) }
+        val content = if (p.binding != null) pageContent(surface.id, p.art as NotebookArt, p.binding, area, p.heads, lying, reach, surface.outline, edge, ::ink)
+            else TileContent(p.art, ink(surface.id, reach), lying = lying, edge = edge)
+        PageDrawing.draw(c, renderer, area, k, content)
         return bmp
     }
 
