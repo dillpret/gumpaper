@@ -32,7 +32,7 @@ import kotlin.math.pow
 
 /**
  * Stickers, tape, photos and lettering on the bag's own things (BAG-14, BAG-17, LETTER-01): book
- * covers and spines, the flap and the dividers' faces. They are drawn by the very code that draws
+ * covers and spines and the dividers' faces. They are drawn by the very code that draws
  * them on pages, so a sticker looks the same wherever it is stuck, and then kept as one picture
  * for each thing that wears them: the bag redraws often, and a stack of shadows and cut edges is
  * too much to draw each time. Safe on any thread (a Keepsake's crops draw covers on theirs).

@@ -56,6 +56,8 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         val workspace: Id,
         val painters: () -> List<ClipPainter?>,
         val chromeTop: () -> Float,
+        /** [now], a piece that grew where it lies, moved in if its paper would otherwise hide some of it. */
+        val inside: (was: Placed, now: Placed) -> Placed = { _, now -> now },
         /** Where a let-go clipping really lies (maybe another page) with ops to run first; null puts it back. */
         val settle: (from: Placed, to: Placed) -> Pair<Placed, List<Op>>?,
     ) {
@@ -73,7 +75,9 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
 
     /** A note's margin section: a clipping stays in its section's writing area. */
     fun marginPlace() =
-        ClipPlace(margin.clipGestures, margin.layer, doc, bible.id, { listOf(page.clipPainter, margin.clipPainter) }, { page.chromeTopPx }) settle@{ _, to ->
+        ClipPlace(margin.clipGestures, margin.layer, doc, bible.id, { listOf(page.clipPainter, margin.clipPainter) }, { page.chromeTopPx },
+            // A frame put on a clipping beside the divider or under a ruled line would be cut off there.
+            Overhang::clearOfCorner) settle@{ _, to ->
             val c = to.centre
             if (c.x < 0 || c.y < 0) null else to to emptyList()
         }
@@ -400,7 +404,8 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
             is ScriptureClip -> {
                 val l = clipArt.layout(p) ?: return
                 val size = MmSize(l.widthMm, l.heightMm)
-                LookCard(context, "Shape and frame", size, p.look, p.scale, shapes.take(2), canCrop = false, swatches, draw = { c, look, k, _ ->
+                LookCard(context, "Shape and frame", size, p.look, p.scale, shapes.take(2), canCrop = false, swatches, draw = { c, chosen, k, _ ->
+                    val look = chosen.roundWords()
                     // Clippings draw in pixels from their padded corner.
                     val pad = clipArt.padOf(look).toFloat()
                     c.save(); c.translate(-pad, -pad); c.scale((1 / k).toFloat(), (1 / k).toFloat())
@@ -424,8 +429,8 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         closeLookCard()
         // As it lies now: it may have been undone or moved meanwhile.
         when (val cur = place.host.clipById(p.id)) {
-            is ScriptureClip -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
-            is PlacedObject -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
+            is ScriptureClip -> if (cur.look != look.roundWords()) commitClip(place, cur, place.inside(cur, cur.looking(look)))
+            is PlacedObject -> if (cur.look != look) commitClip(place, cur, place.inside(cur, cur.looking(look)))
             else -> Unit
         }
     }

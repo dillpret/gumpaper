@@ -216,20 +216,6 @@ class WorkshopView(
     }
     private var afterBoard: (() -> Unit)? = null
 
-    internal fun decorateFlap(): DecorBoard? {
-        satchelPicker?.dismiss()
-        val h = CoverFlap.H; val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }); var working = false
-        return openDecorBoard(DecorBoard.Wearer(contents.bag, DecorBoard.Kind.FLAP, CoverFlap.W, h, RectF(3f, 3f, CoverFlap.W - 3f, h - 3f), satchelLook().argb,
-            covered = { x, y -> CoverFlap.onBuckle(x, y - h) || CoverFlap.slotAt(x, y - h) in contents.quickSlots.indices },
-            ink = DecorBoard.Ink(meshes, { _, _ -> DecorBoard.Spot(contents.bag, CoverFlap.inkOn(CoverFlap.label(contents))) { x, y -> floatArrayOf(x, y) } }) { owner, base, stroke, decor -> working = owner != null; face.setWorking(owner, base, stroke, decor) }) { c, k, d ->
-            face.pxPerMm = k
-            c.save(); c.translate(0f, h)
-            CoverFlap.draw(c, contents.quickSlots, satchelLook(), styleOf, label = CoverFlap.label(contents), face = face,
-                things = Triple(contents.bag, if (working) face.shown(contents.bag, contents.decorOn(contents.bag)) else d, k))
-            c.restore()
-        })
-    }
-
     /** Every book in the bag. */
     private fun allBooks(): List<BookCover> = desk?.let { it.covers() + it.notebooks() } ?: emptyList()
 
@@ -452,18 +438,11 @@ class WorkshopView(
     }
 
     fun openSatchelPicker() {
-        // BAG-17: the flap's drawn label identifies the bag; it is written from the same picker.
         satchelPicker?.dismiss()
         // Hung from the buckle it belongs to.
         val at = table.toView(CoverFlap.STAR_W / 2f, HINGE + 9f)
         val origin = IntArray(2).also(table::getLocationOnScreen)
-        satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook, onDecorateFlap = if (pictures == null) null else ({ decorateFlap(); Unit }), onWriteFlap = ::writeOnFlap)
-    }
-
-    /** The bag's name goes on the label strip, until something is written straight on the flap: then more goes there with the same pens, so nothing written is lost. */
-    internal fun writeOnFlap() {
-        val ink = CoverFlap.label(contents)
-        if (ink.space == LabelInk.Space.OBJECT && ink.hasInk) decorateFlap()?.startWriting() else openLabelPad(workshop.bag, satchelLook().argb)
+        satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook)
     }
 
     fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
@@ -472,7 +451,7 @@ class WorkshopView(
     var labelPad: LabelPad? = null
         private set
 
-    /** Opens the label strip for [owner] (a divider, a tool or the bag's flap) over the worktable. */
+    /** Opens the label strip for [owner] (a divider or a tool) over the worktable. */
     fun openLabelPad(owner: Id, surfaceArgb: Int): LabelPad {
         closeLabelPad()
         satchelPicker?.dismiss()
@@ -922,7 +901,7 @@ class WorkshopView(
             layoutFace()
             val out = ArrayList<SpokenParts.Part>()
             fun view(r: RectF) = RectF(fx + r.left * k, fy + r.top * k, fx + r.right * k, fy + r.bottom * k)
-            out += SpokenParts.Part("buckle", "The bag's look and name", view(CoverFlap.starRect().apply { offset(0f, HINGE) }))
+            out += SpokenParts.Part("buckle", "The bag's look", view(CoverFlap.starRect().apply { offset(0f, HINGE) }))
             for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, BagWords.tool(it, it.stationery.style?.let(styleOf)) + ", on the flap", view(RectF(r).apply { offset(0f, HINGE) }))
             out += BagWords.face(contents, face, divider, openContainer, books, styleOf, held.takeIf { decorating }, addTab = true, ::view)
             out += SpokenParts.Part("bin", "Wastebasket", RectF(bin))
@@ -979,7 +958,7 @@ class WorkshopView(
             canvas.save(); canvas.translate(0f, HINGE)
             slotRects.clear()
             slotRects += CoverFlap.draw(canvas, contents.quickSlots, satchelLook(), styleOf, ghost = if (decorating) heldTool()?.stationery?.id else null,
-                skip = skip, dropAt = -1, label = CoverFlap.label(contents), things = Triple(contents.bag, DecorArt.decor(contents.bag, contents.decorOn(contents.bag)), k), face = face)
+                skip = skip, dropAt = -1)
             canvas.restore()
         }
 
@@ -1307,7 +1286,7 @@ class WorkshopView(
             val (x, y) = a.local(mx, my).map { it.toDouble() }
             val there = DecorArt.decor(a.id, contents.decorOn(a.id)).pieces.lastOrNull { p -> p.item.placement.toLocal(x, y).let { p.item.holds(it.x, it.y) } } ?: return false
             val book = a.book?.cover
-            val board = if (book != null) decorateBook(book, book.spineOut) else if (my < 0f) decorateFlap() else divider?.let(contents::divider)?.let(::decorateDivider)
+            val board = if (book != null) decorateBook(book, book.spineOut) else divider?.let(contents::divider)?.let(::decorateDivider)
             board?.show(there.id)
             return board != null
         }
@@ -1315,7 +1294,7 @@ class WorkshopView(
         /** What is laid on the bag up close instead of drawn on it here. */
         private fun ToolType?.isLaid() = this == ToolType.LETTERING || this in SHEET_TOOLS
 
-        /** With lettering, a sticker, paper or tape in hand, takes it to the book, flap or divider tapped (BAG-19). */
+        /** With lettering, a sticker, paper or tape in hand, takes it to the book or divider tapped (BAG-19). */
         private fun layAt(mx: Float, my: Float): Boolean {
             if (heldTool()?.stationery?.tool == ToolType.TAPE) { if (acrossAt(mx, my) != null && face.containerAt(contents, divider, openContainer, mx, my) == null) { note("Pull the tape from where it starts to where it ends."); return true }; return false }
             val held = heldTool()?.takeIf { it.stationery.tool.isLaid() } ?: return false
@@ -1324,7 +1303,6 @@ class WorkshopView(
             val book = face.bookAt(contents, divider, openContainer, books, mx, my)
             val (board, x, y) = when {
                 book != null -> book.local(mx, my).let { Triple(decorateBook(book.cover, book.cover.spineOut), it[0], it[1]) }
-                my in HINGE - CoverFlap.H..HINGE && mx in 0f..FACE_W.toFloat() -> Triple(decorateFlap(), mx, my - HINGE + CoverFlap.H)
                 mx in 0f..FACE_W.toFloat() && my in 0f..FACE_H.toFloat() -> Triple(divider?.let(contents::divider)?.let(::decorateDivider), mx, my)
                 else -> return false
             }
@@ -1337,14 +1315,14 @@ class WorkshopView(
         }
 
         /** A part of the bag that tape is pulled across: its key and size, its colour, and the [book] it is or where it stands on the face. */
-        private inner class Across(val id: Id, val widthMm: Float, val heightMm: Float, val argb: Int, val book: BagBook? = null, val top: Float = 0f) {
+        private inner class Across(val id: Id, val widthMm: Float, val heightMm: Float, val argb: Int, val book: BagBook? = null) {
             /** A Keepsake counts only on a cover. */
             val cover get() = book != null && !book.cover.spineOut
             /** A face point in its own millimetres. */
-            fun local(mx: Float, my: Float): FloatArray = book?.local(mx, my) ?: floatArrayOf(mx, my - top)
+            fun local(mx: Float, my: Float): FloatArray = book?.local(mx, my) ?: floatArrayOf(mx, my)
             /** Turns a canvas in face millimetres to its own. */
             fun into(canvas: Canvas) {
-                if (book == null) { canvas.translate(0f, top); return }
+                if (book == null) return
                 canvas.translate(book.place.xMm.toFloat(), book.place.yMm.toFloat()); canvas.rotate(book.place.rotDeg); canvas.translate(-widthMm / 2, 0f)
             }
         }
@@ -1354,7 +1332,6 @@ class WorkshopView(
                 return Across(if (b.cover.spineOut) BagInk.spineOf(b.id) else b.id, b.wMm, BookArt.H, b.cover.coverArgb, b)
             }
             if (mx !in 0f..FACE_W.toFloat()) return null
-            if (my in HINGE - CoverFlap.H..HINGE) return Across(contents.bag, CoverFlap.W, CoverFlap.H, satchelLook().argb, top = HINGE - CoverFlap.H)
             if (my !in 0f..FACE_H.toFloat()) return null
             val d = divider?.let(contents::divider) ?: return null
             return Across(BagInk.faceOf(d.id), FACE_W.toFloat(), FACE_H.toFloat(), d.argb)

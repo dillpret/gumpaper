@@ -84,4 +84,23 @@ class OverhangTest {
         assertEquals(page, s.ownerAt(20.0, 20.0)?.surface)
         assertNull(s.ownerAt(60.0, 20.0))
     }
+
+    @Test fun aFrameByTheCornerPushesThePieceClear() {
+        val was = note(1.0, 20.0); val framed = was.looking(ObjectLook(frame = FrameStyle.PRINT, frameMm = 4.0))
+        val now = Overhang.clearOfCorner(was, framed)
+        assertEquals(Overhang.CLEAR_MM, now.area().minX, 1e-9, "the frame shows beside the divider")
+        assertEquals(framed.yMm, now.yMm, 1e-9, "only as far as it must")
+        // With room to spare, and where it hung over already, nothing moves that need not.
+        val free = note(20.0, 20.0); assertEquals(20.0, Overhang.clearOfCorner(free, free.looking(framed.look)).xMm, 1e-9)
+        val over = note(-9.0, 20.0); assertEquals(over, Overhang.clearOfCorner(over, over))
+    }
+
+    @Test fun anEdgeCutRoundWordsLeavesThemWhole() {
+        for (e in CutEdge.entries) for (seed in 1..20) {
+            val o = ObjectShape.outline(MmSize(60.0, 30.0), ObjectLook(edge = e, seed = seed).roundWords()) ?: continue
+            // A millimetre in from the clipping's side is still short of its print.
+            for (i in 0..58) for ((x, y) in listOf(1.0 + i to 1.0, 1.0 + i to 29.0)) assertTrue(o.contains(x, y), "$e $seed cuts at $x, $y")
+            for (i in 0..28) for ((x, y) in listOf(1.0 to 1.0 + i, 59.0 to 1.0 + i)) assertTrue(o.contains(x, y), "$e $seed cuts at $x, $y")
+        }
+    }
 }

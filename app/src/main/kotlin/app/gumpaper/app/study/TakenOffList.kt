@@ -18,7 +18,7 @@ import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
 
 /** Everything in [bag]'s wastebasket that was taken off paper or off the bag, with its words (SAFE-16). Reads what is saved. */
-class TakenOffList(private val graph: AppGraph, private val bag: Id, private val workshop: Workshop, private val flapArgb: Int) {
+class TakenOffList(private val graph: AppGraph, private val bag: Id, private val workshop: Workshop) {
     fun all(): List<Kept> = (onPaper() + onBag() + NotebookShelf.binnedPages(graph.reader, bag).map(::TakenOffPage)).sortedByDescending { it.at }
 
     private fun onPaper(): List<TakenOffThing> {
@@ -53,8 +53,8 @@ class TakenOffList(private val graph: AppGraph, private val bag: Id, private val
             covers[b.id] = "from the cover of $name" to argb; covers[BagInk.spineOf(b.id)] = "from the spine of $name" to argb
         }
         for (d in workshop.contents.liveDividers) covers[BagInk.faceOf(d.id)] = "from a divider" to d.argb
-        return workshop.takenOff(books.map { it.id }).map { t ->
-            val (where, argb) = covers[t.wearer] ?: ("from the bag's flap" to flapArgb)
+        return workshop.takenOff(books.map { it.id }).mapNotNull { t ->
+            val (where, argb) = covers[t.wearer] ?: return@mapNotNull null
             TakenOffThing(t.piece.item, t.at, TakenOffThing.nameOf(t.piece.item.surface.kind), where, argb or OPAQUE, onBag = t)
         }
     }

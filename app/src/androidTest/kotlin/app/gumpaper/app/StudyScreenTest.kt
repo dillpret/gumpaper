@@ -537,7 +537,7 @@ class StudyScreenTest {
             on(s) { _ -> w.openSatchelPicker() }
             Thread.sleep(400)
             shot("03t-satchel-picker")
-            // TOOL-05, BAG-02, BAG-17: handwritten labels on a tab, a tool's name tape and the flap; each is one undo step.
+            // TOOL-05, BAG-02, BAG-17: handwritten labels on a tab, and a tool's name tape; each is one undo step.
             val pensWord = listOf(
                 floatArrayOf(6f, 6f, 6f, 18f), floatArrayOf(6f, 7f, 10f, 5.5f, 12f, 8f, 10.5f, 11f, 6f, 11f),
                 floatArrayOf(15f, 10f, 19f, 9.5f, 19.5f, 7f, 16.5f, 6.5f, 14.5f, 9f, 15f, 12f, 18f, 13f, 21f, 11.5f),
@@ -548,11 +548,10 @@ class StudyScreenTest {
             shot("03u-label-pad")
             on(s) { _ -> w.labelPad!!.done() }
             assertTrue("the tab wears its label", on(s) { _ -> w.workshop.contents.label(w.divider!!).strokes.size == 5 })
-            on(s) { _ -> val tool = w.workshop.contents.itemsOn(w.divider!!).first().stationery.id; val pad = w.openLabelPad(tool, LabelArt.TAPE); pensWord.forEach { pad.write(*it) }; pad.done()
-                val pad2 = w.openLabelPad(w.workshop.bag, SatchelLook.COLOURS[4]); pensWord.forEach { pad2.write(*it) }; pad2.done() }
+            on(s) { _ -> val tool = w.workshop.contents.itemsOn(w.divider!!).first().stationery.id; val pad = w.openLabelPad(tool, LabelArt.TAPE); pensWord.forEach { pad.write(*it) }; pad.done() }
             shot("03v-labels-on-tab-and-tool")
             on(s) { _ -> w.workshop.undo() }
-            assertTrue("undo takes the flap label back", on(s) { _ -> w.workshop.contents.label(w.workshop.bag).isEmpty })
+            assertTrue("undo takes the name tape back", on(s) { _ -> w.workshop.contents.label(w.workshop.contents.itemsOn(w.divider!!).first().stationery.id).isEmpty })
             on(s) { _ -> w.workshop.redo() }
             // Owner, 2026-12-19: real stationery on the bag in Decorate mode. Off, a pen does nothing to
             // the bag; on, it writes on the face and a tool's name tape, a finger draws too and nothing

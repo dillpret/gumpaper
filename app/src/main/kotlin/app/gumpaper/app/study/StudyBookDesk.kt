@@ -126,7 +126,7 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
 
     override fun takenOff(): List<Kept> {
         graph.onSaveThread { graph.saves.flush() }
-        return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
+        return TakenOffList(graph, bible.bag, bagTools).all()
     }
 
     override fun putBack(t: Kept) {

@@ -67,7 +67,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * A cover, a spine, the flap or a divider's face brought up close to decorate it (BAG-14, BAG-17,
+ * A cover, a spine or a divider's face brought up close to decorate it (BAG-14, BAG-17,
  * LETTER-01), as if it were a page of a notebook (owner, 2026-12-23): the satchel hangs over it with
  * the quick slots, the eraser and the whole bag behind its buckle, and whatever is picked from it
  * works here as it does on paper. The pen in hand writes and rubs out, tape is pulled, stickers and
@@ -93,7 +93,7 @@ internal class DecorBoard(
     private val styleOf: (Id) -> ToolLook? get() = bag.styleOf
     private fun styles(): List<LetterStyle> = workshop.contents.lettering().mapNotNull { it.stationery.style?.let(styleOf) as? LetterStyle }
 
-    enum class Kind { COVER, SPINE, FLAP, FACE }
+    enum class Kind { COVER, SPINE, FACE }
 
     /** What is decorated: its key, its size and colour, where things go on it, and how it is drawn with what lies on it. */
     class Wearer(val id: Id, val kind: Kind, val widthMm: Float, val heightMm: Float, val area: RectF, val argb: Int,
@@ -324,7 +324,7 @@ internal class DecorBoard(
         var x = xMm ?: near?.first?.coerceIn(a.left.toDouble(), a.right.toDouble()) ?: a.centerX().toDouble()
         var y = yMm ?: near?.second?.coerceIn(a.top.toDouble(), a.bottom.toDouble()) ?: a.centerY().toDouble(); var fit = 1f
         if (xMm == null) {
-            if (near == null && (on.kind == Kind.FACE || on.kind == Kind.FLAP)) listOf(1f, 0.75f, 0.5f).firstNotNullOfOrNull { s -> clear(w.toFloat() * s + 2, h.toFloat() * s + 2)?.let { s to it } }?.let { (s, at) ->
+            if (near == null && on.kind == Kind.FACE) listOf(1f, 0.75f, 0.5f).firstNotNullOfOrNull { s -> clear(w.toFloat() * s + 2, h.toFloat() * s + 2)?.let { s to it } }?.let { (s, at) ->
                 // Smaller, where only that lies clear of the tools.
                 fit = s; x = at.centerX().toDouble(); y = at.centerY().toDouble()
             }

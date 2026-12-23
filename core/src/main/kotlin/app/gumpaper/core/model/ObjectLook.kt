@@ -117,6 +117,18 @@ data class ObjectLook(
     fun onPaper(p: ObjectLook) = copy(paperArgb = p.paperArgb, texture = p.texture, ruling = p.ruling, rulingMm = p.rulingMm,
         pattern = p.pattern, patternArgb = p.patternArgb, patternMm = p.patternMm, seed = p.seed)
 
+    /**
+     * This look round printed words (OBJECT-18): an edge that bites into the paper is cut a little
+     * further out, so it never takes a verse number or the reference with it.
+     */
+    fun roundWords() = copy(borderMm = if (frame != FrameStyle.NONE && frameMm > 0) 0.0 else when (edge) {
+        CutEdge.STRAIGHT -> 0.0
+        CutEdge.DECKLED -> 0.6
+        CutEdge.PINKED -> 0.8
+        CutEdge.SCALLOPED -> 1.2
+        CutEdge.TORN -> 1.8
+    })
+
     val opaque: Boolean get() = seeThrough <= 0.004f
 
     /** The picture it shows as itself, rather than one its paper is only patterned with. */

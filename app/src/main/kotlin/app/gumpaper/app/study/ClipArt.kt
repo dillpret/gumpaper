@@ -139,7 +139,7 @@ class ClipArt(private val graph: AppGraph) {
 
     /** Room round a clipping's text on every side: its shadow, and its frame when it has one (OBJECT-19). */
     fun padOf(cut: ObjectLook): Double = ClipFade.PAD_MM + when (cut.frame) {
-        FrameStyle.NONE -> 0.0
+        FrameStyle.NONE -> cut.borderMm
         FrameStyle.POLAROID -> cut.frameMm * ObjectLook.POLAROID_FOOT
         else -> cut.frameMm
     }
@@ -182,7 +182,8 @@ class ClipArt(private val graph: AppGraph) {
         val plain = cut.copy(paperArgb = PLAIN.paperArgb, texture = 0f, ruling = PLAIN.ruling, rulingMm = PLAIN.rulingMm, pattern = PLAIN.pattern, patternArgb = PLAIN.patternArgb, patternMm = PLAIN.patternMm, seed = 0) == PLAIN
         val framed = cut.frame != FrameStyle.NONE && cut.frameMm > 0
         // A plain scrap keeps its uneven scissor cut; a chosen shape, edge or frame is drawn as chosen, in millimetres.
-        val outline = if (plain) null else (ObjectShape.outline(size, cut) ?: Outline.rect(size.width, size.height)).toPath()
+        val shape = if (plain) null else ObjectShape.outline(size, cut) ?: Outline.rect(size.width, size.height)
+        val outline = shape?.toPath()
         val dark = BibleBinding.dark(look.paperArgb)
         if (outline == null) ClipFade.drawShadow(c, f, k, behindArgb, lift)
         c.save()
@@ -201,6 +202,9 @@ class ClipArt(private val graph: AppGraph) {
         val window = if (framed) ObjectShape.window(size, cut).toPath() else null
         fun inWindow(draw: () -> Unit) { if (window == null) draw() else { c.save(); c.clipPath(window); draw(); c.restore() } }
         if (window != null) c.drawColor(cut.frameArgb or 0xFF000000.toInt())
+        // OBJECT-18: a tear is in the clipping's own paper (or its frame's), under the print, never a border round it.
+        fun torn(argb: Int) { if (cut.edge == CutEdge.TORN) CutArt.drawTornPaper(c, outline!!, shape!!, argb, k.toDouble()) }
+        if (window != null) torn(cut.frameArgb)
         inWindow {
             art.drawPaper(c, region, k.toDouble())
             // A scrap lifted off paper like its own catches a little more light, so it reads as a
@@ -208,12 +212,12 @@ class ClipArt(private val graph: AppGraph) {
             c.drawColor(if (dark) 0x14FFFFFF else 0x0AFFFFFF)
             // Printed on one of the bag's papers: its pattern, ruling and fibres lie under the words (PASTE-01).
             SheetArt.draw(c, cut, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble()) { _, _ -> null }
+            if (window == null) torn(look.paperArgb)
         }
         val (tints, inks) = if (renderer == null) emptyList<Pair<InkPortion, BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, tints, paperArgb = look.paperArgb))
         inWindow { art.drawPrinted(c, region, k.toDouble()); reference?.let { drawReference(c, layout, look, it, plain) } }
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
-        if (cut.edge == CutEdge.TORN) CutArt.drawTear(c, outline!!, ObjectShape.tornFace(size, cut).toPath())
         // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
         if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, inks))
         if (outline != null) { c.restore(); CutArt.drawCut(c, outline, k.toDouble()) }

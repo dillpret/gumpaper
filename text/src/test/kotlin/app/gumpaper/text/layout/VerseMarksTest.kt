@@ -40,6 +40,21 @@ class VerseMarksTest {
         assertEquals(listOf(Verse(24, w.run.verse)), VerseMarks.verses(layout, listOf(use)))
     }
 
+    @Test fun aStickerInTheMarginStandsForAllOfTheVersesBesideIt() {
+        fun lines(c: Int, v: Int) = words.filter { it.run.chapter == c && it.run.verse == v }
+        val verse = (1..6).map { lines(23, it) }.first { w -> w.map { it.line }.distinct().size > 1 }
+        val last = verse.last().line
+        // Small, beside the last line only: the verse's first line comes along.
+        val thing = Clipping.Box(layout.widthMm - 3, last.top + 0.5, layout.widthMm, last.baseline - 0.5)
+        val b = VerseMarks.withVerses(layout, thing)
+        assertTrue(b.minY <= verse.first().line.top && b.maxY >= last.bottom)
+        assertTrue(b.minX <= verse.minOf { it.run.x } && b.maxX >= thing.maxX)
+        // Tall, it brings the whole of the verse at each end.
+        val first = lines(23, 1).last().line; val end = lines(23, 3).first().line
+        val tall = VerseMarks.withVerses(layout, Clipping.Box(0.0, first.top + 0.5, 3.0, end.bottom - 0.5))
+        assertTrue(tall.minY <= lines(23, 1).first().line.top && tall.maxY >= lines(23, 3).last().line.bottom)
+    }
+
     @Test fun referencesReadAsRanges() {
         fun ref(vararg v: Pair<Int, Int>) = VerseMarks.reference(v.map { Verse(it.first, it.second) }, "Psalm")
         assertNull(ref())
