@@ -153,7 +153,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
 
     private fun tx(d: Divider): Float = tabOverride?.takeIf { it.first == d.id }?.second ?: d.tabX
 
-    fun draw(canvas: Canvas, contents: BagContents, divider: Id?, skip: Id? = null, addTab: Boolean = false, open: Id? = null) {
+    fun draw(canvas: Canvas, contents: BagContents, divider: Id?, skip: Id? = null, addTab: Boolean = false, open: Id? = null, books: List<BagBook> = emptyList()) {
         labelOf = contents::label
         val dividers = contents.liveDividers
         val cur = dividers.firstOrNull { it.id == divider }
@@ -178,7 +178,9 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         }
         if (cur != null) tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id), cur.id)
         if (divider == null) return
-        // Closed containers sit on the backing under loose tools; the open one lies over everything.
+        // Books lie on the backing, closed containers over them and loose tools over those, so nothing
+        // small is lost under a book; the open container lies over everything (owner, 2026-12-23).
+        for (b in books) if (b.id != skip) b.draw(canvas, this)
         val holders = contents.containersOn(divider)
         // Pockets and loops never close: they are drawn with the tools they hold.
         for (h in holders) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, h.container.kind.alwaysOpen, skip)
@@ -845,6 +847,10 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val tw = s.widthMm * 1.04f; val top = s.lengthMm * 0.46f
         return out.apply { set(-tw / 2, top, tw / 2, top + s.lengthMm * 0.34f) }
     }
+
+    /** The book of [books] a tap at ([mx], [my]) reaches: the topmost there, unless a tool or a holder lies over it. */
+    fun bookAt(contents: BagContents, divider: Id?, open: Id?, books: List<BagBook>, mx: Float, my: Float): BagBook? =
+        books.lastOrNull { it.contains(mx, my) }?.takeIf { itemInOpen(contents, divider, open, mx, my) == null && containerAt(contents, divider, open, mx, my) == null && itemAt(contents, divider, mx, my) == null }
 
     /** The item under ([mx], [my]) face millimetres, topmost first. */
     fun itemAt(contents: BagContents, divider: Id?, mx: Float, my: Float): BagContents.Item? =

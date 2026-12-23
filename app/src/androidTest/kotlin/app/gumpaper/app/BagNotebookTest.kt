@@ -98,6 +98,7 @@ class BagNotebookTest {
             val spine = BagInk.spineOf(bible.id); val spineWas = w { workshop.contents.label(spine) }
             val books = w { workshop.contents.liveDividers.first { it.icon == "book" } }; val divider = w { workshop.contents.liveDividers.first { it.icon != "book" } }
             val face = BagInk.faceOf(divider.id); val faceWas = w { workshop.contents.label(face) }
+            val coverWas = w { DecorArt.decor(bible.id, workshop.contents.decorOn(bible.id)) to booksOn(books.id).firstOrNull { it.id == bible.id } }
             var made: Id? = null
             try {
                 // Up close, the satchel hangs over what is decorated: its eraser rubs out, its buckle opens the bag.
@@ -151,6 +152,17 @@ class BagNotebookTest {
                 assertNotNull(w { decorBoard }); assertEquals(strip.id, board { gestures.host.selected })
                 w { closeDecorBoard(); setDecorating(false) }
 
+                // On a book that lies turned, tape follows the cover it is pulled across (BAG-03).
+                w { showDivider(books.id); if (booksOn(books.id).first { it.id == bible.id }.cover.spineOut) workshop.placeBook(bible.id, booksOn(books.id).first { it.id == bible.id }.place, emptyList(), spineOut = false) }; Thread.sleep(200)
+                w { turnBook(booksOn(books.id).first { it.id == bible.id }, 90f); setDecorating(true); hold(tape.stationery.id) }; Thread.sleep(300)
+                val lying = w { booksOn(books.id).first { it.id == bible.id }.box }; val onCover = things(bible.id).size
+                w { penOnTable((0..20).map { floatArrayOf(lying.left + 20f + it * 2, lying.top + 12f) }) }; Thread.sleep(200)
+                assertEquals(onCover + 1, things(bible.id).size)
+                val along = things(bible.id).last().item
+                assertEquals("down the cover, as the book lies on its side", 0.0, Math.cos(Math.toRadians(along.rotDeg.toDouble())), 0.05)
+                shot("132-tape-on-a-turned-book")
+                w { setDecorating(false) }
+
                 // Thrown away for good, a pocket takes its label along.
                 w { workshop.trash(copy) }; Thread.sleep(100)
                 w { workshop.dispose(workshop.contents.trashed().first { t -> t is BagContents.Trashed.Box && t.holder.container.id == pocket || t is BagContents.Trashed.Tool && t.item.stationery.id == copy }.id) }
@@ -158,7 +170,8 @@ class BagNotebookTest {
             } finally {
                 w { closeDecorBoard(); setDecorating(false)
                     for (o in listOf(spine, face)) workshop.setDecor(o, Decor.NONE)
-                    workshop.setLabel(spine, spineWas); workshop.setLabel(face, faceWas); made?.let { workshop.trashContainer(it) } }
+                    workshop.setLabel(spine, spineWas); workshop.setLabel(face, faceWas); workshop.setDecor(bible.id, coverWas.first)
+                    coverWas.second?.let { workshop.placeBook(bible.id, it.place, emptyList(), it.cover.spineOut) }; made?.let { workshop.trashContainer(it) } }
                 on(s) { a -> a.study!!.bag.closeWorkshop() }
             }
         }

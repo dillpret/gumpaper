@@ -3,6 +3,7 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.BookPlace
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.bag.TabRow
@@ -433,6 +434,20 @@ class Workshop(
 
     /** Stands [book] spine out or front out on the book divider (BAG-03). */
     fun standSpineOut(book: Id, out: Boolean) { change(BagInk.standOf(book), if (out) byteArrayOf(1) else null)?.let { perform(it) } }
+
+    /**
+     * Puts [book] at [to] on top of the other books, standing [spineOut] if that changes too, as
+     * one undo step (BAG-02, BAG-03). [others] are the books round it and where they are: any
+     * that was never moved keeps its place from now on, so nothing shuffles up (BAG-04).
+     */
+    fun placeBook(book: Id, to: Place, others: List<Pair<Id, Place>>, spineOut: Boolean? = null) {
+        val all = others.filter { it.first != book }.distinctBy { it.first }
+        val top = all.maxOfOrNull { contents.bookPlace(it.first)?.order ?: 0 } ?: 0
+        val ops = all.filter { contents.bookPlace(it.first)?.place != it.second }.mapNotNull { (id, p) -> change(BagInk.placeOf(id), BookPlace(p, 0).encode()) } +
+            listOfNotNull(change(BagInk.placeOf(book), BookPlace(to, top + 1).encode()),
+                spineOut?.let { change(BagInk.standOf(book), if (it) byteArrayOf(1) else null) })
+        if (ops.isNotEmpty()) perform(*ops.toTypedArray())
+    }
 
     /** Keeping [to] under [key], or null when that is what is kept already. */
     private fun change(key: Id, to: ByteArray?): Op.SetLabel? {

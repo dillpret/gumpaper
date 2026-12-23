@@ -97,7 +97,7 @@ class CoverDecorTest {
                 val picture = graph.pictures.keepBitmap(bible.bag, photo(), System.currentTimeMillis())
                 w { decorateBook(desk!!.covers().first { it.book.id == bible.id }, spine = false) }; Thread.sleep(600)
                 board { lay(picture) }; Thread.sleep(200)
-                board { lay(marked, 21.0, 55.0) }; Thread.sleep(200)
+                board { lay(marked, 32.0, 50.0) }; Thread.sleep(200)
                 assertEquals(listOf(SurfaceKind.PHOTO, SurfaceKind.STICKER), things(bible.id).map { it.item.surface.kind })
                 assertEquals("the sticker counts for its Keepsake", keepsake, things(bible.id)[1].item.keepsake)
                 shot("120-cover")
@@ -120,7 +120,7 @@ class CoverDecorTest {
                 // Ink goes on what is on top, and the eraser reaches it there (OBJECT-01, OBJECT-07).
                 w { showDivider(workshop.contents.liveDividers.first { it.icon == "book" }.id); setDecorating(true); hold(workshop.contents.items.first { it.stationery.tool == ToolType.PEN }.stationery.id) }; Thread.sleep(300)
                 fun line(y: Double, eraser: Boolean) = w {
-                    val at = BookArt.spots(desk!!.covers() + desk!!.notebooks(), raise = false)[desk!!.covers().indexOfFirst { it.book.id == bible.id }]
+                    val at = booksOn(this.divider).first { it.id == bible.id }.box
                     penOnTable((0..24).map { floatArrayOf(at.left + 8f + it, at.top + y.toFloat()) }, eraser = eraser)
                 }
                 val low = things(bible.id).first { it.id == p.id }.item.area().maxY - 1.5

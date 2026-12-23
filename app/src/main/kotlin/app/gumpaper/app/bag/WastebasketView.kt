@@ -123,7 +123,7 @@ class WastebasketView(
         background = GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         addView(object : View(context) {
             override fun onDraw(canvas: Canvas) {
-                val k = height / 120f
+                val k = height / (BookArt.H + 10f)
                 canvas.save(); canvas.translate(width / 2f, 4f); canvas.scale(k, k)
                 BookArt.draw(canvas, b, -BookArt.W / 2, 0f)
                 canvas.restore()

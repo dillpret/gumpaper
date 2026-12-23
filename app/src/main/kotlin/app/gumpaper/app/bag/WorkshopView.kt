@@ -43,6 +43,7 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.BookRow
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.bag.TabRow
@@ -225,12 +226,33 @@ class WorkshopView(
         })
     }
 
-    /** The books standing on [divider] and where (BAG-02, BAG-18): Bibles on theirs, notebooks on theirs. */
-    internal fun booksOn(divider: Id?): List<Pair<BookCover, RectF>> {
-        val desk = desk ?: return emptyList()
-        if (divider == null) return emptyList()
-        val all = (if (divider == contents.bibleDivider) desk.covers() else emptyList()) + (if (divider == contents.notebookDivider) desk.notebooks() else emptyList())
-        return all.zip(BookArt.spots(all, raise = false))
+    /** Every book in the bag. */
+    private fun allBooks(): List<BookCover> = desk?.let { it.covers() + it.notebooks() } ?: emptyList()
+
+    /** The books on [divider] and where (BAG-02, BAG-18), the topmost last. */
+    internal fun booksOn(divider: Id?): List<BagBook> = if (divider == null) emptyList() else BagBook.on(contents, divider, allBooks())
+
+    /** Puts [b] at [to], perhaps on another divider or [spineOut]; the books round it stay as they are. */
+    internal fun placeBook(b: BagBook, to: Place, spineOut: Boolean? = null) =
+        workshop.placeBook(b.id, to, (booksOn(b.place.divider) + booksOn(to.divider)).map { it.id to it.place }, spineOut)
+
+    /** Moves [b] to a clear spot on [divider], turned as it was. */
+    private fun bookToDivider(b: BagBook, divider: Id) {
+        val w = b.wMm.toDouble(); val h = BookArt.H.toDouble()
+        val spot = BookRow.freeOn(contents, divider, BagBook.standing(b.cover), allBooks().map(BagBook::standing), h, FACE_W)
+        placeBook(b, onFace(Arrange.turnedAbout(spot, w, h, b.place.rotDeg), w, h))
+    }
+
+    /** [p] pushed back inside the divider's edges, for something [w] by [h] turned as it is. */
+    private fun onFace(p: Place, w: Double, h: Double): Place {
+        val b = Arrange.turnedBox(p.xMm, p.yMm, w, h, p.rotDeg)
+        return p.copy(xMm = p.xMm + maxOf(0.0, -b.minX) - maxOf(0.0, b.maxX - FACE_W), yMm = p.yMm + maxOf(0.0, -b.minY) - maxOf(0.0, b.maxY - FACE_H))
+    }
+
+    /** Turns [b] to [deg] about its middle (its menu's quarter turn). */
+    internal fun turnBook(b: BagBook, deg: Float) {
+        val w = b.wMm.toDouble(); val h = BookArt.H.toDouble()
+        placeBook(b, onFace(Arrange.turnedAbout(b.place, w, h, deg), w, h))
     }
 
     internal fun decorateDivider(d: Divider): DecorBoard? {
@@ -239,11 +261,10 @@ class WorkshopView(
         openContainer = null
         var on: Id? = null
         return openDecorBoard(DecorBoard.Wearer(BagInk.faceOf(d.id), DecorBoard.Kind.FACE, FACE_W.toFloat(), FACE_H.toFloat(), RectF(4f, 4f, FACE_W.toFloat() - 4f, FACE_H.toFloat() - 4f), d.argb, TAB_H.toFloat(),
-            covered = { x, y -> face.itemAt(contents, d.id, x, y) != null || face.containerAt(contents, d.id, null, x, y) != null || books.any { it.second.contains(x, y) } },
+            covered = { x, y -> face.itemAt(contents, d.id, x, y) != null || face.containerAt(contents, d.id, null, x, y) != null || books.any { it.contains(x, y) } },
             // What stands on it is written on here just as on the open bag: tabs, covers, pockets and name tapes.
             ink = DecorBoard.Ink(meshes, { x, y -> table.wearerAt(x, y)?.let { DecorBoard.Spot(it.owner, it.base, it.local) } }) { owner, base, stroke, decor -> on = owner; face.setWorking(owner, base, stroke, decor) }) { c, k, laid ->
-            face.pxPerMm = k; face.things = if (on == BagInk.faceOf(d.id)) null else laid; face.draw(c, contents, d.id)
-            for ((b, at) in books) BookArt.draw(c, b, at.left, at.top, face)
+            face.pxPerMm = k; face.things = if (on == BagInk.faceOf(d.id)) null else laid; face.draw(c, contents, d.id, books = books)
         })
     }
 
@@ -360,13 +381,26 @@ class WorkshopView(
             onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }, storage = pictures?.storage))
     }
 
-    /** A finger drag across the worktable between two face points (millimetres), for checks. */
-    internal fun dragOnTable(fromMm: FloatArray, toMm: FloatArray) {
+    /** A finger drag across the worktable between two face points (millimetres), for checks; a second finger turns what is lifted by [turnDeg]. */
+    internal fun dragOnTable(fromMm: FloatArray, toMm: FloatArray, turnDeg: Float = 0f) {
         val a = table.toView(fromMm[0], fromMm[1]); val b = table.toView(toMm[0], toMm[1])
         val t = SystemClock.uptimeMillis()
         fun send(action: Int, x: Float, y: Float, dt: Long) = MotionEvent.obtain(t, t + dt, action, x, y, 0).also { table.dispatchTouchEvent(it); it.recycle() }
         send(MotionEvent.ACTION_DOWN, a[0], a[1], 0)
         for (i in 1..12) send(MotionEvent.ACTION_MOVE, a[0] + (b[0] - a[0]) * i / 12f, a[1] + (b[1] - a[1]) * i / 12f, i * 16L)
+        if (turnDeg != 0f) {
+            val props = Array(2) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+            val far = Ui.dp(context, 150f)
+            fun two(action: Int, deg: Float, dt: Long) {
+                val r = Math.toRadians(deg.toDouble())
+                val at = arrayOf(MotionEvent.PointerCoords().apply { x = b[0]; y = b[1] }, MotionEvent.PointerCoords().apply { x = b[0] + far * Math.cos(r).toFloat(); y = b[1] + far * Math.sin(r).toFloat() })
+                MotionEvent.obtain(t, t + dt, action, 2, props, at, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0).also { table.dispatchTouchEvent(it); it.recycle() }
+            }
+            val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+            two(MotionEvent.ACTION_POINTER_DOWN or second, 0f, 200)
+            for (i in 1..6) two(MotionEvent.ACTION_MOVE, turnDeg * i / 6f, 200 + i * 2L)
+            two(MotionEvent.ACTION_POINTER_UP or second, turnDeg, 214)
+        }
         send(MotionEvent.ACTION_UP, b[0], b[1], 220)
     }
 
@@ -759,7 +793,7 @@ class WorkshopView(
     private fun freeSpot(d: Id, tool: ToolType): Place {
         val w = ToolArt.size(tool)
         val taken = contents.itemsOn(d)
-        val boxes = contents.containersOn(d).map { face0.bounds(contents, it, false) }
+        val boxes = contents.containersOn(d).map { face0.bounds(contents, it, false) } + booksOn(d).map { it.box }
         for (row in 0 until 3) for (col in 0 until 20) {
             val x = 20.0 + col * 20.0; val y = 20.0 + row * 112.0
             if (x + w.widthMm > FACE_W) break
@@ -809,7 +843,10 @@ class WorkshopView(
         private var pressedKeepsake: Id? = null
         /** A divider tab held to slide it along the top edge (owner, 2026-12-18: hold and drag). */
         private var tabDrag: Divider? = null
-        private val books = ArrayList<Pair<RectF, BookCover>>()
+        /** The books on this divider as last drawn, and the one pressed or carried. */
+        private var books: List<BagBook> = emptyList()
+        private var pressedBook: BagBook? = null
+        private fun book(id: Id?) = pressedBook?.takeIf { it.id == id }
         /** The cover flap in screen pixels, for drops and taps (BAG-06). */
         val strip = RectF()
         /** Each filled quick slot's cell in face millimetres (flap's own y), from the last draw. */
@@ -906,6 +943,7 @@ class WorkshopView(
             val mx = ((dragX - fx) / k - dragDx + snapDx).toFloat(); val my = ((dragY - fy) / k - dragDy + snapDy).toFloat()
             contents.item(lifted)?.let { face.drawItem(canvas, it.stationery.tool, it.stationery.style, mx, my, dragRot, true, contents.label(lifted), lifted) }
             contents.container(lifted)?.let { face.drawLifted(canvas, contents, it, lifted == openContainer, mx, my) }
+            book(lifted)?.let { b -> b.draw(canvas, face, b.place.copy(xMm = mx.toDouble(), yMm = my.toDouble(), rotDeg = dragRot), lifted = true) }
             canvas.restore()
         }
 
@@ -916,16 +954,12 @@ class WorkshopView(
             // While decorating, the tool in hand is out beside the bag and faded in its home spot.
             val inHand = if (decorating) heldTool() else null
             face.ghost = inHand?.stationery?.id
-            face.draw(canvas, contents, divider, skip = skip, addTab = true, open = openContainer)
+            books = booksOn(divider)
+            face.draw(canvas, contents, divider, skip = skip, addTab = true, open = openContainer, books = books)
             drawStrip(canvas, skip)
             if (inHand != null) {
                 val s = ToolArt.size(inHand.stationery.tool)
                 CoverFlap.drawActive(canvas, inHand, styleOf, FACE_W.toFloat() + 6f + s.widthMm / 2, HINGE - CoverFlap.H + s.lengthMm)
-            }
-            books.clear()
-            for ((b, at) in booksOn(divider)) {
-                BookArt.draw(canvas, b, at.left, at.top, face)
-                books += at to b
             }
             canvas.restore()
         }
@@ -1006,7 +1040,7 @@ class WorkshopView(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.x; downY = e.y; moved = false; dragX = e.x; dragY = e.y
-                    snapDx = 0.0; snapDy = 0.0; guides = emptyList(); dragRot = 0f; pillTap = null; pressedKeepsake = null
+                    snapDx = 0.0; snapDy = 0.0; guides = emptyList(); dragRot = 0f; pillTap = null; pressedKeepsake = null; pressedBook = null
                     // Every move is delivered as it happens rather than batched per frame, so the
                     // lifted thing keeps up with the finger.
                     requestUnbufferedDispatch(e)
@@ -1033,6 +1067,7 @@ class WorkshopView(
                         open != null -> { val b = face.bounds(contents, open, true); dragging = open.container.id; dragDx = mx - b.left; dragDy = my - b.top }
                         else -> face.itemAt(contents, divider, mx, my)?.let { dragging = it.stationery.id; dragDx = mx - it.place.xMm.toFloat(); dragDy = my - it.place.yMm.toFloat(); dragRot = it.place.rotDeg }
                             ?: face.containerAt(contents, divider, openContainer, mx, my)?.let { val b = face.bounds(contents, it, false); dragging = it.container.id; dragDx = mx - b.left; dragDy = my - b.top }
+                            ?: face.bookAt(contents, divider, openContainer, books, mx, my)?.let { pressedBook = it; dragging = it.id; dragDx = mx - it.place.xMm.toFloat(); dragDy = my - it.place.yMm.toFloat(); dragRot = it.place.rotDeg }
                     }
                     tabDrag = if (dragging == null && pillTap == null) tabAt(e.x, e.y) as? Divider else null
                 }
@@ -1072,12 +1107,12 @@ class WorkshopView(
                             id == openContainer -> openContainer = null
                             else -> openContainer = id
                         }
-                    } else if (id != null) itemMenu(id, e.x, e.y)
+                    } else if (id != null && book(id) != null) bookMenu(book(id)!!, e.x, e.y)
+                    else if (id != null) itemMenu(id, e.x, e.y)
                     else if (bin.contains(e.x, e.y)) openWastebasket()
                     // The buckle fastens the bag: its look and name.
                     else if (!moved && CoverFlap.onBuckle(mx, my - HINGE)) openSatchelPicker()
                     else if (!moved && strip.contains(e.x, e.y)) {}
-                    else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
                         "+" -> addDivider()
                         is Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
@@ -1115,6 +1150,7 @@ class WorkshopView(
                     val s = ToolArt.size(item.stationery.tool)
                     Arrange.turnedBox(left, top, s.widthMm.toDouble(), s.lengthMm.toDouble(), dragRot)
                 }
+                book(id) != null -> Arrange.turnedBox(left, top, book(id)!!.wMm.toDouble(), BookArt.H.toDouble(), dragRot)
                 holder != null -> face.bounds(contents, holder, id == openContainer).let { b -> MmRect(left, top, left + b.width(), top + b.height()) }
                 else -> return
             }
@@ -1126,6 +1162,7 @@ class WorkshopView(
             for (h in contents.containersOn(d)) if (h.container.id != id) face.bounds(contents, h, h.container.id == openContainer).let { b ->
                 others += MmRect(b.left.toDouble(), b.top.toDouble(), b.right.toDouble(), b.bottom.toDouble())
             }
+            for (b in books) if (b.id != id) others += Arrange.turnedBox(b.place.xMm, b.place.yMm, b.wMm.toDouble(), BookArt.H.toDouble(), b.place.rotDeg)
             // About a fingertip's wobble on screen, and never more than 2.5 mm.
             val pull = (SNAP_PX * resources.displayMetrics.density / k).toDouble().coerceAtMost(2.5)
             val snap = Arrange.snap(box, others, pull)
@@ -1134,7 +1171,7 @@ class WorkshopView(
         }
 
         /**
-         * A second finger: while a loose tool is lifted, the two fingers turn it about the first
+         * A second finger: while a loose tool or a book is lifted, the two fingers turn it about the first
          * (with a gentle pull to upright and sideways); otherwise they pinch and pan the
          * worktable (owner, 2026-12-20). A finger stroke being drawn is dropped for the pinch;
          * a pen stroke carries on (the second touch is the hand). Returns whether it took [e].
@@ -1147,7 +1184,7 @@ class WorkshopView(
                     if (writing != null && e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) return false
                     val id = dragging
                     val item = id?.let(contents::item)
-                    if (item != null && !decorating && item.stationery.tool != ToolType.ERASER) {
+                    if (!decorating && (item != null && item.stationery.tool != ToolType.ERASER || book(id) != null)) {
                         twisting = true; moved = true
                         angle0 = angleOf(e); rot0 = dragRot; v0x = -dragDx; v0y = -dragDy
                         return true
@@ -1222,9 +1259,10 @@ class WorkshopView(
                 val x0 = (FACE_W - BagFace.TAB_W).toFloat() * d.tabX
                 return Wearer(d.id, contents.label(d.id).toObject(1.5f, 1f, BagFace.TAB_W.toFloat() - 1.5f, BagFace.TAB_H.toFloat() + 1f)) { x, y -> floatArrayOf(x - x0, y + BagFace.TAB_H.toFloat()) }
             }
-            books.firstOrNull { it.first.contains(mx, my) }?.let { (at, b) ->
-                if (b.spineOut) return Wearer(BagInk.spineOf(b.book.id), b.spineLabel.toObject(1f, 1f, 2f, 2f)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
-                return Wearer(b.book.id, BookArt.inkOn(b.label)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
+            face.bookAt(contents, divider, openContainer, books, mx, my)?.let { at ->
+                val b = at.cover
+                if (b.spineOut) return Wearer(BagInk.spineOf(b.book.id), b.spineLabel.toObject(1f, 1f, 2f, 2f), at::local)
+                return Wearer(b.book.id, BookArt.inkOn(b.label), at::local)
             }
             val open = face.itemInOpen(contents, divider, openContainer, mx, my)
             val item = open ?: face.itemAt(contents, divider, mx, my)
@@ -1260,10 +1298,10 @@ class WorkshopView(
         private fun reach(mx: Float, my: Float): Boolean {
             val a = acrossAt(mx, my) ?: return false
             if (face.containerAt(contents, divider, openContainer, mx, my) != null) return false
-            val x = (mx - a.left).toDouble(); val y = (my - a.top).toDouble()
+            val (x, y) = a.local(mx, my).map { it.toDouble() }
             val there = DecorArt.decor(a.id, contents.decorOn(a.id)).pieces.lastOrNull { p -> p.item.placement.toLocal(x, y).let { p.item.holds(it.x, it.y) } } ?: return false
-            val book = books.firstOrNull { it.first.contains(mx, my) }
-            val board = if (book != null) decorateBook(book.second, book.second.spineOut) else if (my < 0f) decorateFlap() else divider?.let(contents::divider)?.let(::decorateDivider)
+            val book = a.book?.cover
+            val board = if (book != null) decorateBook(book, book.spineOut) else if (my < 0f) decorateFlap() else divider?.let(contents::divider)?.let(::decorateDivider)
             board?.show(there.id)
             return board != null
         }
@@ -1277,9 +1315,9 @@ class WorkshopView(
             val held = heldTool()?.takeIf { it.stationery.tool.isLaid() } ?: return false
             val style = held.stationery.style?.let(styleOf) ?: return false
             if (face.containerAt(contents, divider, openContainer, mx, my) != null) return false
-            val book = books.firstOrNull { it.first.contains(mx, my) }
+            val book = face.bookAt(contents, divider, openContainer, books, mx, my)
             val (board, x, y) = when {
-                book != null -> Triple(decorateBook(book.second, book.second.spineOut), mx - book.first.left, my - book.first.top)
+                book != null -> book.local(mx, my).let { Triple(decorateBook(book.cover, book.cover.spineOut), it[0], it[1]) }
                 my in HINGE - CoverFlap.H..HINGE && mx in 0f..FACE_W.toFloat() -> Triple(decorateFlap(), mx, my - HINGE + CoverFlap.H)
                 mx in 0f..FACE_W.toFloat() && my in 0f..FACE_H.toFloat() -> Triple(divider?.let(contents::divider)?.let(::decorateDivider), mx, my)
                 else -> return false
@@ -1292,42 +1330,56 @@ class WorkshopView(
             return true
         }
 
-        /** A part of the bag that tape is pulled across: its key and size, where it stands on the face, its colour, and whether a Keepsake counts there. */
-        private inner class Across(val id: Id, val widthMm: Float, val heightMm: Float, val left: Float, val top: Float, val argb: Int, val cover: Boolean)
+        /** A part of the bag that tape is pulled across: its key and size, its colour, and the [book] it is or where it stands on the face. */
+        private inner class Across(val id: Id, val widthMm: Float, val heightMm: Float, val argb: Int, val book: BagBook? = null, val top: Float = 0f) {
+            /** A Keepsake counts only on a cover. */
+            val cover get() = book != null && !book.cover.spineOut
+            /** A face point in its own millimetres. */
+            fun local(mx: Float, my: Float): FloatArray = book?.local(mx, my) ?: floatArrayOf(mx, my - top)
+            /** Turns a canvas in face millimetres to its own. */
+            fun into(canvas: Canvas) {
+                if (book == null) { canvas.translate(0f, top); return }
+                canvas.translate(book.place.xMm.toFloat(), book.place.yMm.toFloat()); canvas.rotate(book.place.rotDeg); canvas.translate(-widthMm / 2, 0f)
+            }
+        }
 
         private fun acrossAt(mx: Float, my: Float): Across? {
-            books.firstOrNull { it.first.contains(mx, my) }?.let { (at, b) ->
-                return if (b.spineOut) Across(BagInk.spineOf(b.book.id), BookArt.SPINE_W, BookArt.H, at.left, at.top, b.coverArgb, false) else Across(b.book.id, BookArt.W, BookArt.H, at.left, at.top, b.coverArgb, true)
+            books.lastOrNull { it.contains(mx, my) }?.let { b ->
+                return Across(if (b.cover.spineOut) BagInk.spineOf(b.id) else b.id, b.wMm, BookArt.H, b.cover.coverArgb, b)
             }
             if (mx !in 0f..FACE_W.toFloat()) return null
-            if (my in HINGE - CoverFlap.H..HINGE) return Across(contents.bag, CoverFlap.W, CoverFlap.H, 0f, HINGE - CoverFlap.H, satchelLook().argb, false)
+            if (my in HINGE - CoverFlap.H..HINGE) return Across(contents.bag, CoverFlap.W, CoverFlap.H, satchelLook().argb, top = HINGE - CoverFlap.H)
             if (my !in 0f..FACE_H.toFloat()) return null
             val d = divider?.let(contents::divider) ?: return null
-            return Across(BagInk.faceOf(d.id), FACE_W.toFloat(), FACE_H.toFloat(), 0f, 0f, d.argb, false)
+            return Across(BagInk.faceOf(d.id), FACE_W.toFloat(), FACE_H.toFloat(), d.argb)
         }
 
         private val tape = BagTape(this)
         private var across: Across? = null
+        /** A pull that began on a holder, which takes no tape. */
+        private var overHolder = false
         private val floating by lazy { DecorArt.kit?.let { Floating(it.objects, it.bag, it.meshes) { emptyList() } } }
 
         /** With a roll in hand, a strip is pulled straight across the bag, as over a page (BAG-19); a tap still turns tabs and picks tools. */
         private fun pullTape(e: MotionEvent, mx: Float, my: Float) {
             val a = across
-            fun x() = (mx - a!!.left).toDouble()
-            fun y() = (my - a!!.top).toDouble()
+            fun x() = a!!.local(mx, my)[0].toDouble()
+            fun y() = a!!.local(mx, my)[1].toDouble()
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = e.x; downY = e.y; across = null
+                    downX = e.x; downY = e.y; across = null; overHolder = false
                     requestUnbufferedDispatch(e)
                     val roll = heldTool()?.stationery?.style?.let(styleOf) as? Sheet ?: return
                     val on = acrossAt(mx, my) ?: return
-                    across = on; tape.down(on.id, roll, on.widthMm, on.heightMm, (mx - on.left).toDouble(), (my - on.top).toDouble())
+                    if (face.containerAt(contents, divider, openContainer, mx, my) != null) { overHolder = true; return }
+                    across = on; on.local(mx, my).let { tape.down(on.id, roll, on.widthMm, on.heightMm, it[0].toDouble(), it[1].toDouble()) }
                 }
                 MotionEvent.ACTION_MOVE -> if (a != null && (tape.strip != null || hypot(e.x - downX, e.y - downY) > Ui.dp(context, 12f))) { tape.move(x(), y()); invalidate() }
                 MotionEvent.ACTION_UP -> {
                     val tapped = hypot(e.x - downX, e.y - downY) < Ui.dp(context, 12f)
                     if (tapped) { endTape(); replayTap(downX, downY, e.x, e.y, finger = e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) }
                     else if (a != null) { tape.up(x(), y())?.let { layTape(a, it) }; endTape() }
+                    else if (overHolder) note("Tape sticks to the bag and to covers. Start beside the holder.")
                 }
                 MotionEvent.ACTION_CANCEL -> endTape()
             }
@@ -1346,7 +1398,7 @@ class WorkshopView(
         /** The strip being pulled, over the bag as it was. */
         private fun drawStripPulled(canvas: Canvas) {
             val a = across ?: return; val o = tape.strip ?: return
-            canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k); canvas.translate(a.left + o.xMm.toFloat(), a.top + o.yMm.toFloat()); canvas.rotate(o.rotDeg)
+            canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k); a.into(canvas); canvas.translate(o.xMm.toFloat(), o.yMm.toFloat()); canvas.rotate(o.rotDeg)
             floating?.draw(canvas, o, k, lifted = true, moving = true, BibleBinding.dark(a.argb), a.argb)
             canvas.restore()
         }
@@ -1366,7 +1418,7 @@ class WorkshopView(
         private val bagLive = LiveInk(this, meshes, null)
         private val writer = PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") }
 
-        private inner class BagTarget(val w: Wearer, pen: Pen?) : BagInkTarget(workshop, w.owner, w.base, bagLive, pen, cover = books.any { it.second.book.id == w.owner }) {
+        private inner class BagTarget(val w: Wearer, pen: Pen?) : BagInkTarget(workshop, w.owner, w.base, bagLive, pen, cover = books.any { it.id == w.owner }) {
             override val pxPerMm get() = k
             // The wearer's own millimetres may be turned (a tool's name tape): three points fix the map.
             private val toLocal = Matrix().apply {
@@ -1457,6 +1509,7 @@ class WorkshopView(
         fun toView(mx: Float, my: Float): FloatArray { layoutFace(); return floatArrayOf(fx + mx * k, fy + my * k) }
 
         private fun drop(id: Id, x: Float, y: Float, mx: Float, my: Float) {
+            book(id)?.let { dropBook(it, x, y, mx, my); return }
             val holder = contents.container(id)
             // Pulled up to the cover flap, a pocket stays where it is and its Keepsake is clipped in (BAG-06).
             val kept = if (holder?.container?.kind == ContainerKind.KEEPSAKE) contents.keepsake(id) else null
@@ -1529,6 +1582,16 @@ class WorkshopView(
             else workshop.move(id, item.place.copy(xMm = px, yMm = py, rotDeg = dragRot))
         }
 
+        /** Lets go of a carried book: on the bin it asks, on another tab it moves there, else it lies where it is (BAG-02). */
+        private fun dropBook(b: BagBook, x: Float, y: Float, mx: Float, my: Float) {
+            val to = face.hoverTab
+            when {
+                bin.contains(x, y) -> if (b.cover.book.kind == BookKind.NOTEBOOK) confirmTrashNotebook(b.cover.book) else confirmTrashBible(b.cover.book)
+                to != null -> bookToDivider(b, to)
+                else -> placeBook(b, onFace(b.place.copy(xMm = (mx - dragDx).toDouble(), yMm = (my - dragDy).toDouble(), rotDeg = dragRot), b.wMm.toDouble(), BookArt.H.toDouble()))
+            }
+        }
+
         fun pickStyle(x: Float, y: Float, colours: List<Int>, current: Int, icons: List<String>? = null, icon: String? = null,
                               onIcon: ((String) -> Unit)? = null, onColour: (Int) -> Unit) {
             stylePicker?.dismiss()
@@ -1591,26 +1654,20 @@ class WorkshopView(
         fun turn(id: Id, deg: Float) {
             val item = contents.item(id) ?: return
             val s = ToolArt.size(item.stationery.tool)
-            // Turn about the tool's middle, not its top, so it stays where it was.
-            val before = Arrange.turnedBox(item.place.xMm, item.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), item.place.rotDeg)
-            val after0 = Arrange.turnedBox(item.place.xMm, item.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), deg)
-            var px = item.place.xMm + (before.minX + before.maxX) / 2 - (after0.minX + after0.maxX) / 2
-            var py = item.place.yMm + (before.minY + before.maxY) / 2 - (after0.minY + after0.maxY) / 2
-            val b = Arrange.turnedBox(px, py, s.widthMm.toDouble(), s.lengthMm.toDouble(), deg)
-            px += maxOf(0.0, -b.minX) - maxOf(0.0, b.maxX - FACE_W)
-            py += maxOf(0.0, -b.minY) - maxOf(0.0, b.maxY - FACE_H)
-            workshop.move(id, item.place.copy(xMm = px, yMm = py, rotDeg = deg))
+            val w = s.widthMm.toDouble(); val h = s.lengthMm.toDouble()
+            workshop.move(id, onFace(Arrange.turnedAbout(item.place, w, h, deg), w, h))
         }
 
-        private fun bibleMenu(b: BookCover, x: Float, y: Float) {
+        private fun bookMenu(at: BagBook, x: Float, y: Float) {
             val desk = desk ?: return
-            if (b.book.kind == BookKind.NOTEBOOK) { notebookMenu(b, x, y); return }
+            val b = at.cover
+            if (b.book.kind == BookKind.NOTEBOOK) { notebookMenu(at, x, y); return }
             val isDefault = desk.defaultId() == b.book.id
             menu(x, y, "Bible", listOf(
                 item(IconDrawable.Icon.DONE, if (isDefault) "Your default Bible" else "Make default Bible", enabled = !isDefault) { desk.setDefault(b.book.id); invalidate() },
                 // CREATE-07: covers stay decoratable after binding.
                 item(IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) } },
-                *standing(b),
+                *standing(at),
                 // WU-20: a separate Bible full of test notes, for checking speed on heavy data (PERF-11).
                 item(IconDrawable.Icon.COPY, "Make a test copy with heavy data") { confirmTestBible(b.book) },
                 item(IconDrawable.Icon.THROW_AWAY, "Delete Bible", danger = true) { confirmTrashBible(b.book) },
@@ -1618,18 +1675,25 @@ class WorkshopView(
         }
 
         /** Decorating a book and turning it on the divider (BAG-17, LETTER-01, BAG-03). */
-        private fun standing(b: BookCover) = arrayOf(
+        private fun standing(at: BagBook) = at.cover.let { b -> listOfNotNull(
             item(IconDrawable.Icon.STICKER, "Decorate the cover") { decorateBook(b, spine = false) },
             item(IconDrawable.Icon.ALONG, "Decorate the spine") { decorateBook(b, spine = true) },
-            item(IconDrawable.Icon.SPINE, if (b.spineOut) "Stand it front out" else "Stand it spine out") { workshop.standSpineOut(b.book.id, !b.spineOut) },
-        )
+            item(IconDrawable.Icon.SPINE, if (b.spineOut) "Stand it front out" else "Stand it spine out") {
+                // About its middle, and inside the edges when it grows.
+                val w = if (b.spineOut) BookArt.W else BookArt.SPINE_W
+                placeBook(at, onFace(at.place, w.toDouble(), BookArt.H.toDouble()), spineOut = !b.spineOut)
+            },
+            item(IconDrawable.Icon.REDO, "Turn a quarter") { turnBook(at, Arrange.snapAngle(at.place.rotDeg + 90f)) },
+            item(IconDrawable.Icon.UNDO, "Stand upright") { turnBook(at, 0f) }.takeIf { at.place.rotDeg != 0f },
+        ).toTypedArray() }
 
         /** A notebook in the bag: its cover colour (CREATE-07) and deleting it (SAFE-09). */
-        private fun notebookMenu(b: BookCover, x: Float, y: Float) {
+        private fun notebookMenu(at: BagBook, x: Float, y: Float) {
             val desk = desk ?: return
+            val b = at.cover
             menu(x, y, "Notebook", listOf(
                 item(IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleNotebookCover(b.book.id, c); postDelayed({ invalidate() }, 120) } },
-                *standing(b),
+                *standing(at),
                 item(IconDrawable.Icon.THROW_AWAY, "Delete notebook", danger = true) { confirmTrashNotebook(b.book) },
             ))
         }
