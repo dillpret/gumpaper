@@ -2,6 +2,7 @@ package app.gumpaper.app.surface
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
@@ -50,6 +51,9 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     val under get() = style.isTint
 
     val isEmpty get() = n == 0
+
+    /** Where it may show, in the surface's millimetres, or null for anywhere the surface draws. */
+    var clip: Path? = null
 
     fun add(xMm: Float, yMm: Float, pressure: Float, timeMs: Long) {
         if (tail > 0) { tail = 0; version++ }
@@ -125,6 +129,12 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     companion object {
         /** Tools whose wet ink the page draws itself instead of Ink's wet layer. */
         fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL || s.texturedEdges
+
+        /** The finished [stroke] of Ink's wet layer, whose points are [input], for the surface to go on drawing. */
+        fun finished(surface: Id, style: BrushStyle, input: StrokeInput, stroke: Stroke) = WetInk(surface, style).apply {
+            for (i in 0 until input.size) add(input.xs[i].toFloat(), input.ys[i].toFloat(), input.pressure?.get(i) ?: 0.5f, input.timeMs?.get(i)?.toLong() ?: 0L)
+            built = stroke; builtVersion = version; builtArgb = style.argb
+        }
 
         private val grain = GrainRenderer()
         private val edges = EdgeTexture()
