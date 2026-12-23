@@ -32,6 +32,7 @@ import app.gumpaper.app.AppGraph
 import app.gumpaper.app.HelpDot
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
+import app.gumpaper.app.surface.BuildInTurn
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
@@ -88,6 +89,7 @@ class BindingWorkshop(
 
     val preview = Preview()
     private val options = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val inTurn = BuildInTurn(options, atOnce = 2)
     private val scroll = ScrollView(context).apply { addView(options); isVerticalScrollBarEnabled = true }
     private val gap = Ui.dp(context, 10f).toInt()
     private val refreshers = ArrayList<() -> Unit>()
@@ -154,6 +156,7 @@ class BindingWorkshop(
 
     /** Opens the "?" help of option [name] and scrolls it into view (for checks and screenshots). */
     internal fun openHelp(name: String) {
+        inTurn.finish()
         for (i in 0 until options.childCount) {
             val row = options.getChildAt(i) as? LinearLayout ?: continue
             for (j in 0 until row.childCount) {
@@ -242,66 +245,75 @@ class BindingWorkshop(
         options.setPadding(gap * 2, 0, gap * 2, gap * 3)
         // Owner rule (2026-12-18): words where a choice is permanent and not obvious; each option
         // has a text heading, a faint "?" that explains it, and samples or swatches to pick from.
-        group("Cover")
-        swatches("Cover colour", "The colour of the book in your bag, and the thin edge of cover that peeks out behind the pages while you read. Covers can still be decorated after binding.", COVER_COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
-        choice("material", "Cover material", "What the cover is made of. It changes the cover's grain in your bag and behind the pages.",
-            listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
-        choice("edges", "Page edges", "The edges of the pages, seen down the side of the page as you read and on the closed book: plain paper, gilt gold, or a colour of your choice.",
-            listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
-        swatches("Edge colour", "Used when the page edges are coloured.", EDGE_COLOURS, { it.edgeArgb }, enabled = { it.pageEdges == "coloured" }) { b, c -> b.copy(edgeArgb = c) }
+        group("Cover") {
+            swatches("Cover colour", "The colour of the book in your bag, and the thin edge of cover that peeks out behind the pages while you read. Covers can still be decorated after binding.", COVER_COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
+            choice("material", "Cover material", "What the cover is made of. It changes the cover's grain in your bag and behind the pages.",
+                listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
+            choice("edges", "Page edges", "The edges of the pages, seen down the side of the page as you read and on the closed book: plain paper, gilt gold, or a colour of your choice.",
+                listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
+            swatches("Edge colour", "Used when the page edges are coloured.", EDGE_COLOURS, { it.edgeArgb }, enabled = { it.pageEdges == "coloured" }) { b, c -> b.copy(edgeArgb = c) }
+        }
 
-        group("Paper")
-        swatches("Paper colour", "The colour of every page. Picking a dark paper switches the print to light ink so it stays readable.", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
-        choice("texture", "Paper texture", "A faint grain in the paper, like real paper stock. Smooth has none.",
-            PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+        group("Paper") {
+            swatches("Paper colour", "The colour of every page. Picking a dark paper switches the print to light ink so it stays readable.", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
+            choice("texture", "Paper texture", "A faint grain in the paper, like real paper stock. Smooth has none.",
+                PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+        }
 
-        group("Type")
-        choice("family", "Body typeface", "The typeface for the Bible text. Atkinson Hyperlegible and Lexend are designed to be easy to read, including with dyslexia.",
-            FAMILIES, { it.bodyFamily }) { b, v -> b.copy(bodyFamily = v) }
-        choice("family", "Heading typeface", "The typeface for section headings and Psalm titles.", FAMILIES, { it.headingFamily }) { b, v -> b.copy(headingFamily = v) }
-        slider("Text size", "How big the Bible text is printed. You can still zoom in and out while reading; this sets the size of the print itself.", 2.6, 5.4, 0.05, { it.bodySizeMm.toDouble() }, { "%.1f pt".format(it / 0.3528) }) { b, v -> b.copy(bodySizeMm = v.toFloat()) }
-        slider("Line spacing", "The space between lines of text. More space leaves room to underline and write between the lines.", 1.1, 1.9, 0.02, { it.lineSpacing }, { "%.2f".format(it) }) { b, v -> b.copy(lineSpacing = v) }
+        group("Type") {
+            choice("family", "Body typeface", "The typeface for the Bible text. Atkinson Hyperlegible and Lexend are designed to be easy to read, including with dyslexia.",
+                FAMILIES, { it.bodyFamily }) { b, v -> b.copy(bodyFamily = v) }
+            choice("family", "Heading typeface", "The typeface for section headings and Psalm titles.", FAMILIES, { it.headingFamily }) { b, v -> b.copy(headingFamily = v) }
+            slider("Text size", "How big the Bible text is printed. You can still zoom in and out while reading; this sets the size of the print itself.", 2.6, 5.4, 0.05, { it.bodySizeMm.toDouble() }, { "%.1f pt".format(it / 0.3528) }) { b, v -> b.copy(bodySizeMm = v.toFloat()) }
+            slider("Line spacing", "The space between lines of text. More space leaves room to underline and write between the lines.", 1.1, 1.9, 0.02, { it.lineSpacing }, { "%.2f".format(it) }) { b, v -> b.copy(lineSpacing = v) }
+        }
 
-        group("Lines and paragraphs")
-        choice("lines", "Line endings", "Justified: both edges of the text are straight, as in most printed Bibles. Ragged right: words are evenly spaced and the right edge is uneven.",
-            listOf("j" to "Justified", "r" to "Ragged right"), { if (it.justify) "j" else "r" }) { b, v -> b.copy(justify = v == "j") }
-        toggle("Hyphenation", "Breaks long words at the end of a line with a hyphen, so lines have fewer wide gaps.", { it.hyphenate }) { b, v -> b.copy(hyphenate = v) }
-        choice("paragraphs", "Paragraphs", "Indented: the first line of each paragraph starts a little further in. Spaced: a small gap between paragraphs instead.",
-            listOf("i" to "Indented", "s" to "Spaced"), { if (it.paragraphIndent) "i" else "s" }) { b, v -> b.copy(paragraphIndent = v == "i") }
+        group("Lines and paragraphs") {
+            choice("lines", "Line endings", "Justified: both edges of the text are straight, as in most printed Bibles. Ragged right: words are evenly spaced and the right edge is uneven.",
+                listOf("j" to "Justified", "r" to "Ragged right"), { if (it.justify) "j" else "r" }) { b, v -> b.copy(justify = v == "j") }
+            toggle("Hyphenation", "Breaks long words at the end of a line with a hyphen, so lines have fewer wide gaps.", { it.hyphenate }) { b, v -> b.copy(hyphenate = v) }
+            choice("paragraphs", "Paragraphs", "Indented: the first line of each paragraph starts a little further in. Spaced: a small gap between paragraphs instead.",
+                listOf("i" to "Indented", "s" to "Spaced"), { if (it.paragraphIndent) "i" else "s" }) { b, v -> b.copy(paragraphIndent = v == "i") }
+        }
 
-        group("Verses and chapters")
-        choice("verseNumbers", "Verse numbers", "In the text: small raised numbers before each verse. In the margin: numbers sit in the page margin beside the line where the verse starts.",
-            listOf("SUPERSCRIPT" to "In the text", "MARGIN" to "In the margin"), { it.verseNumbers.name }) { b, v -> b.copy(verseNumbers = BibleBinding.VerseNumbers.valueOf(v)) }
-        toggle("Large chapter numbers", "Starts each chapter with a big number, two lines tall, instead of a small one.", { it.dropChapterNumeral }) { b, v -> b.copy(dropChapterNumeral = v) }
-        choice("verseLayout", "Verse layout", "Paragraphs: verses run on as in a printed Bible. One verse per line: every verse starts on a new line, which makes verses easy to find and mark.",
-            listOf("PARAGRAPHS" to "Paragraphs", "VERSE_PER_LINE" to "One per line"), { it.verseLayout.name }) { b, v -> b.copy(verseLayout = BibleBinding.VerseLayout.valueOf(v)) }
-        slider("Space between verses", "Extra space between verses. Used only with one verse per line.", 0.0, 5.0, 0.1, { it.verseGapMm }, { "%.1f mm".format(it) }, enabled = { it.verseLayout == BibleBinding.VerseLayout.VERSE_PER_LINE }) { b, v -> b.copy(verseGapMm = v) }
-        choice("chapterPages", "Scroll or pages", "One scroll: each book is one long page you scroll through. Pages: every chapter is its own page with an end, and arrows by the reference move between chapters.",
-            listOf("off" to "One scroll", "on" to "Chapter pages"), { if (it.chapterPages) "on" else "off" }) { b, v -> b.copy(chapterPages = v == "on") }
+        group("Verses and chapters") {
+            choice("verseNumbers", "Verse numbers", "In the text: small raised numbers before each verse. In the margin: numbers sit in the page margin beside the line where the verse starts.",
+                listOf("SUPERSCRIPT" to "In the text", "MARGIN" to "In the margin"), { it.verseNumbers.name }) { b, v -> b.copy(verseNumbers = BibleBinding.VerseNumbers.valueOf(v)) }
+            toggle("Large chapter numbers", "Starts each chapter with a big number, two lines tall, instead of a small one.", { it.dropChapterNumeral }) { b, v -> b.copy(dropChapterNumeral = v) }
+            choice("verseLayout", "Verse layout", "Paragraphs: verses run on as in a printed Bible. One verse per line: every verse starts on a new line, which makes verses easy to find and mark.",
+                listOf("PARAGRAPHS" to "Paragraphs", "VERSE_PER_LINE" to "One per line"), { it.verseLayout.name }) { b, v -> b.copy(verseLayout = BibleBinding.VerseLayout.valueOf(v)) }
+            slider("Space between verses", "Extra space between verses. Used only with one verse per line.", 0.0, 5.0, 0.1, { it.verseGapMm }, { "%.1f mm".format(it) }, enabled = { it.verseLayout == BibleBinding.VerseLayout.VERSE_PER_LINE }) { b, v -> b.copy(verseGapMm = v) }
+            choice("chapterPages", "Scroll or pages", "One scroll: each book is one long page you scroll through. Pages: every chapter is its own page with an end, and arrows by the reference move between chapters.",
+                listOf("off" to "One scroll", "on" to "Chapter pages"), { if (it.chapterPages) "on" else "off" }) { b, v -> b.copy(chapterPages = v == "on") }
+        }
 
-        group("Page layout")
-        slider("Text column", "How wide the column of text is. Narrower columns mean shorter lines and a longer book.", 70.0, 170.0, 1.0, { it.columnWidthMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(columnWidthMm = v) }
-        slider("Left margin", "Blank paper to the left of the text, on the page itself. Handy for notes and drawings right beside the verses.", 6.0, 50.0, 1.0, { it.marginLeftMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginLeftMm = v) }
-        slider("Right margin", "Blank paper to the right of the text, on the page itself. The magic margin beside the page is separate and always there.", 6.0, 50.0, 1.0, { it.marginRightMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginRightMm = v) }
+        group("Page layout") {
+            slider("Text column", "How wide the column of text is. Narrower columns mean shorter lines and a longer book.", 70.0, 170.0, 1.0, { it.columnWidthMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(columnWidthMm = v) }
+            slider("Left margin", "Blank paper to the left of the text, on the page itself. Handy for notes and drawings right beside the verses.", 6.0, 50.0, 1.0, { it.marginLeftMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginLeftMm = v) }
+            slider("Right margin", "Blank paper to the right of the text, on the page itself. The magic margin beside the page is separate and always there.", 6.0, 50.0, 1.0, { it.marginRightMm }, { "${it.roundToInt()} mm" }) { b, v -> b.copy(marginRightMm = v) }
+        }
 
-        group("Printed in the text")
-        toggle("Section headings and Psalm titles", "Headings such as \"The Beatitudes\" and the titles above Psalms. They are not part of the original text.", { it.showHeadings }) { b, v -> b.copy(showHeadings = v) }
-        toggle("Small caps for LORD", "Prints LORD in small capitals where the Hebrew has God's name, as most English Bibles do.", { it.smallCapsLord }) { b, v -> b.copy(smallCapsLord = v) }
-        toggle("Words of Christ in red", "Prints the words Jesus speaks in red, as in a red-letter Bible.", { it.redLetters }) { b, v -> b.copy(redLetters = v) }
-        toggle("Footnote markers", "Small raised letters where the translation has a footnote, for example about another reading. Press and hold one with your finger to read its footnote; try it on the sample page.", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
-        toggle("Cross-reference letters", "Small raised letters, as in a printed reference Bible, marking words where related verses are listed. Press and hold one with your finger to see its list; try it on the sample page.", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
+        group("Printed in the text") {
+            toggle("Section headings and Psalm titles", "Headings such as \"The Beatitudes\" and the titles above Psalms. They are not part of the original text.", { it.showHeadings }) { b, v -> b.copy(showHeadings = v) }
+            toggle("Small caps for LORD", "Prints LORD in small capitals where the Hebrew has God's name, as most English Bibles do.", { it.smallCapsLord }) { b, v -> b.copy(smallCapsLord = v) }
+            toggle("Words of Christ in red", "Prints the words Jesus speaks in red, as in a red-letter Bible.", { it.redLetters }) { b, v -> b.copy(redLetters = v) }
+            toggle("Footnote markers", "Small raised letters where the translation has a footnote, for example about another reading. Press and hold one with your finger to read its footnote; try it on the sample page.", { it.footnoteMarkers }) { b, v -> b.copy(footnoteMarkers = v) }
+            toggle("Cross-reference letters", "Small raised letters, as in a printed reference Bible, marking words where related verses are listed. Press and hold one with your finger to see its list; try it on the sample page.", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
+        }
 
-        group("Ink colours")
-        swatches("Text", "The colour of the Bible text.", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
-        swatches("Verse numbers", "The colour of verse numbers.", ACCENT_COLOURS, { it.verseNumberArgb }) { b, c -> b.copy(verseNumberArgb = c) }
-        swatches("Headings", "The colour of section headings and Psalm titles.", TEXT_COLOURS + ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
-        swatches("Words of Christ", "The colour used when words of Christ are printed in red.", RED_COLOURS, { it.christArgb }, enabled = { it.redLetters }) { b, c -> b.copy(christArgb = c) }
-        swatches("Chapter numbers", "The colour of chapter numbers.", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
+        group("Ink colours") {
+            swatches("Text", "The colour of the Bible text.", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
+            swatches("Verse numbers", "The colour of verse numbers.", ACCENT_COLOURS, { it.verseNumberArgb }) { b, c -> b.copy(verseNumberArgb = c) }
+            swatches("Headings", "The colour of section headings and Psalm titles.", TEXT_COLOURS + ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
+            swatches("Words of Christ", "The colour used when words of Christ are printed in red.", RED_COLOURS, { it.christArgb }, enabled = { it.redLetters }) { b, c -> b.copy(christArgb = c) }
+            swatches("Chapter numbers", "The colour of chapter numbers.", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
+        }
 
-        group("Magic margin")
-        options.addView(explain("The magic margin is the strip of note paper beside your Bible where notes are written; each note shows a clipping of the verses it is about."))
-        swatches("Margin paper", "The colour of the magic margin's paper.", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
-        choice("ruling", "Margin ruling", "Blank, dotted or lined note paper in the magic margin.", listOf("blank" to "Blank", "dots" to "Dots", "lines" to "Lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
+        group("Magic margin") {
+            options.addView(explain("The magic margin is the strip of note paper beside your Bible where notes are written; each note shows a clipping of the verses it is about."))
+            swatches("Margin paper", "The colour of the magic margin's paper.", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }) { b, c -> b.copy(marginPaperArgb = c) }
+            choice("ruling", "Margin ruling", "Blank, dotted or lined note paper in the magic margin.", listOf("blank" to "Blank", "dots" to "Dots", "lines" to "Lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
+        }
     }
 
     /**
@@ -323,9 +335,10 @@ class BindingWorkshop(
     }
 
     /** A group heading in words (owner, 2026-12-18). */
-    private fun group(title: String) {
+    private fun group(title: String, rows: () -> Unit) = inTurn.add {
         options.addView(TextView(context).apply { typeface = Ui.font(context); textSize = 19f; setTextColor(Ui.INK); text = title },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 + gap / 2 })
+        rows()
     }
 
     private fun explain(text: String) = TextView(context).apply {

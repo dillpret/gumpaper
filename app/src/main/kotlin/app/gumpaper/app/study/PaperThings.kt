@@ -39,6 +39,7 @@ import kotlin.concurrent.thread
  * all three.
  */
 internal class PaperThings(study: StudyScreen) : StudyPart(study) {
+    /** The open clipping menu's buttons, for tests. */
     val clipMenuView: View? get() = clipMenu?.takeIf { it.isShowing }?.contentView
     var clipMenu: PopupWindow? = null
 

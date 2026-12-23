@@ -268,8 +268,8 @@ class BookPicker(
         return ref + tail
     }
 
-    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = WholeWords(context).apply { typeface = Ui.font(context);
-        text = label
+    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = WholeWords(context).apply {
+        typeface = Ui.font(context); text = label
         textSize = 16f
         setTextColor(if (highlighted) Ui.ACCENT else Ui.INK)
         gravity = Gravity.CENTER
@@ -294,8 +294,8 @@ class BookPicker(
         })
     }
 
-    private fun heading(text: String) = TextView(context).apply { typeface = Ui.font(context);
-        this.text = text; tag = HEADING; textSize = 14f; setTextColor(Ui.ACCENT)
+    private fun heading(text: String) = TextView(context).apply {
+        typeface = Ui.font(context); this.text = text; tag = HEADING; textSize = 14f; setTextColor(Ui.ACCENT)
         setPadding(Ui.dp(context, 4f).toInt(), Ui.dp(context, 4f).toInt(), 0, Ui.dp(context, 2f).toInt())
     }
 

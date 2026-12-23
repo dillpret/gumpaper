@@ -175,6 +175,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             set(v) { layer.selected = v }
         override val loose get() = layer.loose
     }
+
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and in notebooks. */
     val clipGestures = ClipGestures(clipHost)
     private val ripple = PressRipple(this)

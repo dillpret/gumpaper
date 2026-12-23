@@ -112,8 +112,8 @@ object Ui {
 
     fun dp(ctx: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics)
 
-    fun pill(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply { typeface = Ui.font(context);
-        text = label
+    fun pill(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply {
+        typeface = Ui.font(context); text = label
         setTextColor(INK)
         textSize = 16f
         gravity = Gravity.CENTER
@@ -204,7 +204,7 @@ object Ui {
         return maxOf(r.systemWindowInsetBottom, v.rootView.height - seen.bottom)
     }
 
-    fun title(ctx: Context, text: String, sizeSp: Float = 22f) = TextView(ctx).apply { typeface = Ui.font(context);
+    fun title(ctx: Context, text: String, sizeSp: Float = 22f) = TextView(ctx).apply {
         this.text = text; textSize = sizeSp; setTextColor(INK); gravity = Gravity.CENTER; typeface = font(ctx)
     }
 

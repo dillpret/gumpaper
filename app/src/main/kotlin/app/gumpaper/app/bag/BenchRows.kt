@@ -14,6 +14,7 @@ import android.widget.TextView
 import app.gumpaper.app.HelpDot
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
+import app.gumpaper.app.surface.BuildInTurn
 
 /** The rows of controls on a stationery bench (UX-14), shared by the pens' bench and the pads'. */
 class BenchRows(private val context: Context, private val controls: LinearLayout) {
@@ -21,10 +22,16 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
     var target: LinearLayout = controls
         private set
 
-    fun clear() { controls.removeAllViews(); target = controls }
+    private val inTurn = BuildInTurn(controls, atOnce = 2)
+    private var opened = false
 
-    /** Starts a named group: a paper card on the bench that the next rows go into (F9). */
-    fun group(name: String) {
+    /** Empties the bench for new controls. The first time they appear in turn, top first; a rebuild is all at once. */
+    fun clear() { if (opened) inTurn.restart(); opened = true; controls.removeAllViews(); target = controls }
+
+    /** A named group: a paper card on the bench that holds the [rows] added in it (F9). */
+    fun group(name: String, rows: () -> Unit) = inTurn.add { startGroup(name); rows() }
+
+    private fun startGroup(name: String) {
         val pad = Ui.dp(context, 14f).toInt()
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

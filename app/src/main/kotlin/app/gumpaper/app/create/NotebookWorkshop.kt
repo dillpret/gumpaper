@@ -20,6 +20,7 @@ import android.widget.Switch
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
+import app.gumpaper.app.surface.BuildInTurn
 import app.gumpaper.app.notebook.NotebookArt
 import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.Id
@@ -50,6 +51,7 @@ class NotebookWorkshop(
     var binding: NotebookBinding = NotebookShelf.binding(graph.reader, draft.id) ?: NotebookBinding()
         private set
     private val options = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val inTurn = BuildInTurn(options, atOnce = 2)
     private val gap = Ui.dp(context, 10f).toInt()
     private val refreshers = ArrayList<() -> Unit>()
     val preview = Preview()
@@ -88,56 +90,60 @@ class NotebookWorkshop(
     }
 
     private fun buildOptions() {
-        group("Look")
-        choice("Light or dark", "Cream paper with dark ruling, or grey paper with light ruling for light inks. Only colours change, and each can still be changed.",
-            listOf("light" to "Light", "dark" to "Dark"), { if (it.night) "dark" else "light" }) { b, v ->
-            val d = if (v == "dark") NotebookBinding.dark() else NotebookBinding()
-            b.copy(paperArgb = d.paperArgb, rulingArgb = d.rulingArgb, marginLineArgb = d.marginLineArgb)
+        group("Look") {
+            choice("Light or dark", "Cream paper with dark ruling, or grey paper with light ruling for light inks. Only colours change, and each can still be changed.",
+                listOf("light" to "Light", "dark" to "Dark"), { if (it.night) "dark" else "light" }) { b, v ->
+                val d = if (v == "dark") NotebookBinding.dark() else NotebookBinding()
+                b.copy(paperArgb = d.paperArgb, rulingArgb = d.rulingArgb, marginLineArgb = d.marginLineArgb)
+            }
         }
 
-        group("Pages")
-        choice("Pages or one canvas", "Separate pages one under another, or one continuous canvas you can keep extending, for mind maps and long notes. This is fixed at binding.",
-            listOf("paged" to "Pages", "canvas" to "One canvas"), { if (it.paged) "paged" else "canvas" }) { b, v ->
-            if (v == "paged") b.copy(paged = true, widthMm = b.widthMm ?: sized(b).widthMm, heightMm = b.heightMm ?: sized(b).heightMm) else b.copy(paged = false)
+        group("Pages") {
+            choice("Pages or one canvas", "Separate pages one under another, or one continuous canvas you can keep extending, for mind maps and long notes. This is fixed at binding.",
+                listOf("paged" to "Pages", "canvas" to "One canvas"), { if (it.paged) "paged" else "canvas" }) { b, v ->
+                if (v == "paged") b.copy(paged = true, widthMm = b.widthMm ?: sized(b).widthMm, heightMm = b.heightMm ?: sized(b).heightMm) else b.copy(paged = false)
+            }
+            choice("Page size", "Paper sizes as in a stationery shop. Screen matches this tablet held sideways.",
+                PageSize.entries.map { it.code to it.label }, { it.sizeCode }, enabled = { it.paged || it.widthMm != null || it.heightMm != null }) { b, v ->
+                b.withSize(PageSize.entries.first { it.code == v }, screenMm).let { n -> if (n.widthMm == null || n.heightMm == null) n.copy(widthMm = n.widthMm ?: 148.0, heightMm = n.heightMm ?: 210.0) else n }
+            }
+            choice("Orientation", "Upright (portrait) or sideways (landscape) pages.",
+                listOf("portrait" to "Upright", "landscape" to "Sideways"), { if (it.landscape) "landscape" else "portrait" }, enabled = { it.sizeCode != PageSize.SCREEN.code }) { b, v ->
+                b.withLandscape(v == "landscape")
+            }
+            slider("Custom width", "Any width in millimetres.", 50.0, 600.0, 5.0, { it.widthMm ?: 0.0 }, { "${it.roundToInt()} mm" },
+                enabled = { it.sizeCode == PageSize.CUSTOM.code && it.widthMm != null }) { b, v -> b.copy(widthMm = v) }
+            slider("Custom height", "Any height in millimetres.", 50.0, 900.0, 5.0, { it.heightMm ?: 0.0 }, { "${it.roundToInt()} mm" },
+                enabled = { it.sizeCode == PageSize.CUSTOM.code && it.heightMm != null }) { b, v -> b.copy(heightMm = v) }
+            choice("Canvas width", "A canvas can stop at the page width or go on sideways for ever.",
+                listOf("finite" to "Page width", "infinite" to "Endless"), { if (it.widthMm == null) "infinite" else "finite" }, enabled = { !it.paged }) { b, v ->
+                b.copy(widthMm = if (v == "infinite") null else sized(b).widthMm)
+            }
+            choice("Canvas height", "A canvas can stop at the page height or go on downwards for ever.",
+                listOf("finite" to "Page height", "infinite" to "Endless"), { if (it.heightMm == null) "infinite" else "finite" }, enabled = { !it.paged }) { b, v ->
+                b.copy(heightMm = if (v == "infinite") null else sized(b).heightMm)
+            }
+            toggle("Page numbers", "Small numbers at the foot of each page.", { it.pageNumbers }, enabled = { it.paged }) { b, v -> b.copy(pageNumbers = v) }
         }
-        choice("Page size", "Paper sizes as in a stationery shop. Screen matches this tablet held sideways.",
-            PageSize.entries.map { it.code to it.label }, { it.sizeCode }, enabled = { it.paged || it.widthMm != null || it.heightMm != null }) { b, v ->
-            b.withSize(PageSize.entries.first { it.code == v }, screenMm).let { n -> if (n.widthMm == null || n.heightMm == null) n.copy(widthMm = n.widthMm ?: 148.0, heightMm = n.heightMm ?: 210.0) else n }
-        }
-        choice("Orientation", "Upright (portrait) or sideways (landscape) pages.",
-            listOf("portrait" to "Upright", "landscape" to "Sideways"), { if (it.landscape) "landscape" else "portrait" }, enabled = { it.sizeCode != PageSize.SCREEN.code }) { b, v ->
-            b.withLandscape(v == "landscape")
-        }
-        slider("Custom width", "Any width in millimetres.", 50.0, 600.0, 5.0, { it.widthMm ?: 0.0 }, { "${it.roundToInt()} mm" },
-            enabled = { it.sizeCode == PageSize.CUSTOM.code && it.widthMm != null }) { b, v -> b.copy(widthMm = v) }
-        slider("Custom height", "Any height in millimetres.", 50.0, 900.0, 5.0, { it.heightMm ?: 0.0 }, { "${it.roundToInt()} mm" },
-            enabled = { it.sizeCode == PageSize.CUSTOM.code && it.heightMm != null }) { b, v -> b.copy(heightMm = v) }
-        choice("Canvas width", "A canvas can stop at the page width or go on sideways for ever.",
-            listOf("finite" to "Page width", "infinite" to "Endless"), { if (it.widthMm == null) "infinite" else "finite" }, enabled = { !it.paged }) { b, v ->
-            b.copy(widthMm = if (v == "infinite") null else sized(b).widthMm)
-        }
-        choice("Canvas height", "A canvas can stop at the page height or go on downwards for ever.",
-            listOf("finite" to "Page height", "infinite" to "Endless"), { if (it.heightMm == null) "infinite" else "finite" }, enabled = { !it.paged }) { b, v ->
-            b.copy(heightMm = if (v == "infinite") null else sized(b).heightMm)
-        }
-        toggle("Page numbers", "Small numbers at the foot of each page.", { it.pageNumbers }, enabled = { it.paged }) { b, v -> b.copy(pageNumbers = v) }
 
-        group("Paper")
-        swatches("Paper colour", "The colour of every page.", PAPERS, { it.paperArgb }) { b, c -> b.copy(paperArgb = c) }
-        choice("Paper texture", "A faint grain fixed to the paper.", PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
-        choice("Ruling", "Blank, lined, squared or dotted paper. No other templates.",
-            listOf("blank" to "Blank", "lines" to "Lines", "grid" to "Grid", "dots" to "Dots"), { it.ruling }) { b, v -> b.copy(ruling = v) }
-        slider("Ruling spacing", "Distance between lines, squares or dots.", 4.0, 12.0, 0.5, { it.rulingSpacingMm }, { "%.1f mm".format(it) },
-            enabled = { it.ruling != "blank" }) { b, v -> b.copy(rulingSpacingMm = v) }
-        swatches("Ruling colour", "The colour of the lines, squares or dots.", RULINGS, { it.rulingArgb }, enabled = { it.ruling != "blank" }) { b, c -> b.copy(rulingArgb = c) }
-        toggle("Margin line", "A coloured line down the left of each page.", { it.marginLine }) { b, v -> b.copy(marginLine = v) }
+        group("Paper") {
+            swatches("Paper colour", "The colour of every page.", PAPERS, { it.paperArgb }) { b, c -> b.copy(paperArgb = c) }
+            choice("Paper texture", "A faint grain fixed to the paper.", PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+            choice("Ruling", "Blank, lined, squared or dotted paper. No other templates.",
+                listOf("blank" to "Blank", "lines" to "Lines", "grid" to "Grid", "dots" to "Dots"), { it.ruling }) { b, v -> b.copy(ruling = v) }
+            slider("Ruling spacing", "Distance between lines, squares or dots.", 4.0, 12.0, 0.5, { it.rulingSpacingMm }, { "%.1f mm".format(it) },
+                enabled = { it.ruling != "blank" }) { b, v -> b.copy(rulingSpacingMm = v) }
+            swatches("Ruling colour", "The colour of the lines, squares or dots.", RULINGS, { it.rulingArgb }, enabled = { it.ruling != "blank" }) { b, c -> b.copy(rulingArgb = c) }
+            toggle("Margin line", "A coloured line down the left of each page.", { it.marginLine }) { b, v -> b.copy(marginLine = v) }
+        }
 
-        group("Cover")
-        swatches("Cover colour", "Shows in the bag and peeks out behind the first page. Can be changed after binding.", COVERS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
-        choice("Cover material", "Leather, cloth, linen or kraft card.",
-            listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
-        choice("Page edges", "Plain, gilt or coloured, seen in the bag.",
-            listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
+        group("Cover") {
+            swatches("Cover colour", "Shows in the bag and peeks out behind the first page. Can be changed after binding.", COVERS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
+            choice("Cover material", "Leather, cloth, linen or kraft card.",
+                listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
+            choice("Page edges", "Plain, gilt or coloured, seen in the bag.",
+                listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
+        }
     }
 
     /** [b]'s size code as a finite page, for switching a canvas back to finite. */
@@ -155,9 +161,10 @@ class NotebookWorkshop(
 
     // ---- Option rows ----
 
-    private fun group(title: String) {
+    private fun group(title: String, rows: () -> Unit) = inTurn.add {
         options.addView(TextView(context).apply { typeface = Ui.font(context); textSize = 19f; setTextColor(Ui.INK); text = title },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 })
+        rows()
     }
 
     private fun heading(name: String, help: String, end: View? = null): View {

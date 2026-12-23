@@ -130,8 +130,8 @@ class WastebasketView(
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
         addView(TextView(context).apply { typeface = Ui.font(context); text = if (b.isNotebook) "Notebook, with its pages and ink" else "Bible, with its notes and ink"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
-        addView(TextView(context).apply { typeface = Ui.font(context);
-            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
+        addView(TextView(context).apply {
+            typeface = Ui.font(context); text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.book.trashedAt ?: 0L)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
         })
         addView(choices(onPutBack = { desk?.restore(b.book.id); refresh() }) { confirmDisposeBible(b) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }
@@ -155,8 +155,8 @@ class WastebasketView(
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
         addView(TextView(context).apply { typeface = Ui.font(context); text = if (n.bookName.isEmpty()) "Note" else "Note beside ${n.bookName}"; textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER })
-        addView(TextView(context).apply { typeface = Ui.font(context);
-            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
+        addView(TextView(context).apply {
+            typeface = Ui.font(context); text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(n.at)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
         })
         addView(choices(onPutBack = { desk?.restoreNote(n); refresh() }) {
             AlertDialog.Builder(context).setMessage("Throw this note away for good? Its writing is lost and can't be undone. The marks on the Bible stay as plain marks.")
@@ -208,11 +208,11 @@ class WastebasketView(
         setPadding(gap, gap, gap, gap)
         background = GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 12f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         addView(Art(t), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
-        addView(TextView(context).apply { typeface = Ui.font(context);
-            text = describe(t); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
+        addView(TextView(context).apply {
+            typeface = Ui.font(context); text = describe(t); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
         })
-        addView(TextView(context).apply { typeface = Ui.font(context);
-            text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
+        addView(TextView(context).apply {
+            typeface = Ui.font(context); text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t.at)); textSize = 12f; setTextColor(Ui.INK); alpha = 0.72f; gravity = Gravity.CENTER
         })
         addView(choices(onPutBack = { workshop.restore(t.id) }) { confirmDispose(t) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap / 2 })
     }

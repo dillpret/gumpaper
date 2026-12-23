@@ -228,6 +228,9 @@ internal class ClippingInHand(study: StudyScreen) : StudyPart(study) {
     /** The Bibles that can be cut from, in shelf order. */
     fun clipBibles(): List<Book> = BibleShelf.bibles(graph.reader, bible.bag).filter { it.textSource != null }
 
+    /** A passage of one Bible book: first and last chapter and verse. */
+    internal data class ClipRange(val code: String, val fc: Int, val fv: Int, val tc: Int, val tv: Int)
+
     /**
      * CLIP-02: a compact book, chapter and verse picker over the page (the page and the writing
      * position stay as they are). Verses are chosen as a range, like days in a date range picker
@@ -237,9 +240,6 @@ internal class ClippingInHand(study: StudyScreen) : StudyPart(study) {
      * verses of a held or placed clipping) from Bible [fixedSource]; [onRange] gets the new range
      * instead of holding it.
      */
-    /** A passage of one Bible book: first and last chapter and verse. */
-    internal data class ClipRange(val code: String, val fc: Int, val fv: Int, val tc: Int, val tv: Int)
-
     fun openClipPicker(
         initial: ClipRange? = null,
         fixedSource: Id? = null,

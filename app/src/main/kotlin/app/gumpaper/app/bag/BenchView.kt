@@ -101,44 +101,48 @@ class BenchView(
         (swatches.parent as? ViewGroup)?.removeView(swatches)
         rows.clear()
         val s = draft
-        rows.group("Colour")
-        target.addView(swatches, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        rows.mixer({ draft.argb }, { c -> draft = draft.copy(argb = c); scratch.invalidate(); preview.invalidate() }) { c ->
-            workshop.addSwatch(c); commit(draft.copy(argb = c)); swatches.requestLayout()
+        rows.group("Colour") {
+            target.addView(swatches, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            rows.mixer({ draft.argb }, { c -> draft = draft.copy(argb = c); scratch.invalidate(); preview.invalidate() }) { c ->
+                workshop.addSwatch(c); commit(draft.copy(argb = c)); swatches.requestLayout()
+            }
         }
-        rows.group(if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) "Line and nib" else "Line")
-        val (lo, hi) = when (s.tool) { ToolType.PEN -> 0.2f to 3f; ToolType.PENCIL -> 0.3f to 2f; ToolType.HIGHLIGHTER -> 2f to 8f; else -> 1f to 5f }
-        rows.slider(I.SIZE, "Size", lo, hi, s.sizeMm, "%.1f mm") { v, done -> update(draft.copy(sizeMm = v), done) }
-        when (s.tool) {
-            ToolType.PEN -> {
-                rows.slider(I.OPACITY, "Opacity", 0.2f, 1f, s.opacity, "%.0f%%", 100f) { v, done -> update(draft.copy(opacity = v), done) }
-                choice(I.NIB, "Nib", listOf("Round nib" to Sample.ROUND_NIB, "Chisel nib" to Sample.CHISEL_NIB), if (s.nib == Nib.CHISEL) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.CHISEL else Nib.ROUND)); buildControls() }
-                if (s.nib == Nib.CHISEL) rows.slider(I.NIB, "Nib angle", 0f, 180f, s.nibAngleDeg, "%.0f°") { v, done -> update(draft.copy(nibAngleDeg = v), done) }
-                choice(I.PRESSURE, "Pressure", listOf("Fixed width" to Sample.FIXED, "Width follows pressure" to Sample.PRESSURE), if (s.pressureWidth) 1 else 0) { i -> commit(draft.copy(pressureWidth = i == 1)) }
+        rows.group(if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) "Line and nib" else "Line") {
+            val (lo, hi) = when (s.tool) { ToolType.PEN -> 0.2f to 3f; ToolType.PENCIL -> 0.3f to 2f; ToolType.HIGHLIGHTER -> 2f to 8f; else -> 1f to 5f }
+            rows.slider(I.SIZE, "Size", lo, hi, s.sizeMm, "%.1f mm") { v, done -> update(draft.copy(sizeMm = v), done) }
+            when (s.tool) {
+                ToolType.PEN -> {
+                    rows.slider(I.OPACITY, "Opacity", 0.2f, 1f, s.opacity, "%.0f%%", 100f) { v, done -> update(draft.copy(opacity = v), done) }
+                    choice(I.NIB, "Nib", listOf("Round nib" to Sample.ROUND_NIB, "Chisel nib" to Sample.CHISEL_NIB), if (s.nib == Nib.CHISEL) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.CHISEL else Nib.ROUND)); buildControls() }
+                    if (s.nib == Nib.CHISEL) rows.slider(I.NIB, "Nib angle", 0f, 180f, s.nibAngleDeg, "%.0f°") { v, done -> update(draft.copy(nibAngleDeg = v), done) }
+                    choice(I.PRESSURE, "Pressure", listOf("Fixed width" to Sample.FIXED, "Width follows pressure" to Sample.PRESSURE), if (s.pressureWidth) 1 else 0) { i -> commit(draft.copy(pressureWidth = i == 1)) }
+                }
+                ToolType.PENCIL -> {
+                    rows.slider(I.HARDNESS, "Hardness, H to B", 0f, 1f, s.hardness, "%.0f%%", 100f) { v, done -> update(draft.copy(hardness = v), done) }
+                    rows.slider(I.GRAIN, "Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
+                }
+                ToolType.HIGHLIGHTER -> choice(I.NIB, "Nib", listOf("Round nib" to Sample.ROUND_NIB, "Flat nib" to Sample.FLAT_NIB), if (s.nib == Nib.RECTANGLE) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.RECTANGLE else Nib.ROUND)) }
+                ToolType.WAX -> {
+                    rows.slider(I.GRAIN, "Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
+                    rows.slider(I.STRENGTH, "Strongest colour", 0.3f, 1f, s.saturationCap, "%.0f%%", 100f) { v, done -> update(draft.copy(saturationCap = v), done) }
+                }
+                else -> Unit
             }
-            ToolType.PENCIL -> {
-                rows.slider(I.HARDNESS, "Hardness, H to B", 0f, 1f, s.hardness, "%.0f%%", 100f) { v, done -> update(draft.copy(hardness = v), done) }
-                rows.slider(I.GRAIN, "Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
-            }
-            ToolType.HIGHLIGHTER -> choice(I.NIB, "Nib", listOf("Round nib" to Sample.ROUND_NIB, "Flat nib" to Sample.FLAT_NIB), if (s.nib == Nib.RECTANGLE) 1 else 0) { i -> commit(draft.copy(nib = if (i == 1) Nib.RECTANGLE else Nib.ROUND)) }
-            ToolType.WAX -> {
-                rows.slider(I.GRAIN, "Grain", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
-                rows.slider(I.STRENGTH, "Strongest colour", 0.3f, 1f, s.saturationCap, "%.0f%%", 100f) { v, done -> update(draft.copy(saturationCap = v), done) }
-            }
-            else -> Unit
         }
         if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) {
             // TOOL-09: the sides and ends can break up, from smooth to scrungly, splotchy or dry.
-            rows.group("Texture")
-            rows.slider(I.GRAIN, "Edge texture", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
-            choice(I.GRAIN, "Kind of texture", listOf("Paper tooth" to Sample.TOOTH, "Splotchy" to Sample.SPLOTCHY, "Dry marker" to Sample.DRY), s.texture.ordinal) { i ->
-                commit(draft.copy(texture = InkTexture.entries[i], grain = if (draft.grain > 0.004f) draft.grain else 0.5f)); buildControls()
+            rows.group("Texture") {
+                rows.slider(I.GRAIN, "Edge texture", 0f, 1f, s.grain, "%.0f%%", 100f) { v, done -> update(draft.copy(grain = v), done) }
+                choice(I.GRAIN, "Kind of texture", listOf("Paper tooth" to Sample.TOOTH, "Splotchy" to Sample.SPLOTCHY, "Dry marker" to Sample.DRY), s.texture.ordinal) { i ->
+                    commit(draft.copy(texture = InkTexture.entries[i], grain = if (draft.grain > 0.004f) draft.grain else 0.5f)); buildControls()
+                }
             }
         }
         if (s.tool in BrushStyle.INK_TOOLS) {
-            rows.group(if (s.tool == ToolType.PEN) "Body and finish" else "Body")
-            bodyChoice(s)
-            if (s.tool == ToolType.PEN) choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
+            rows.group(if (s.tool == ToolType.PEN) "Body and finish" else "Body") {
+                bodyChoice(s)
+                if (s.tool == ToolType.PEN) choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
+            }
         }
     }
 

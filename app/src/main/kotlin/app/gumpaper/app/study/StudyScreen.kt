@@ -158,7 +158,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     internal var clusterView: View? = null
     private val undoButton = Ui.iconPill(context, IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redoButton = Ui.iconPill(context, IconDrawable.Icon.REDO, "Redo") { redo() }
-    private val debug = TextView(context).apply { typeface = Ui.font(context);
+    private val debug = TextView(context).apply {
         textSize = 11f; typeface = Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
     }

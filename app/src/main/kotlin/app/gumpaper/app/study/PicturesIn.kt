@@ -40,7 +40,6 @@ import kotlin.concurrent.thread
  * (OBJECT-16).
  */
 internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
-    /** The open clipping menu's buttons, for tests. */
     /** What the placing card says, or null when it is away (test hook). */
     val placeBarText: String? get() = placeBar?.text
 

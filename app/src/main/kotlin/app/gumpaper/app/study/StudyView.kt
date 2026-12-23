@@ -539,8 +539,6 @@ class StudyView(
     fun startRipple(x: Float, y: Float, ms: Long) = ripple.start(x, y, ms)
     fun stopRipple() = ripple.stop()
 
-    /** The paper is dark (LiveInk keeps the paper colour since #58). */
-
     private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperDark)) postInvalidateOnAnimation() }
 
     /** The lit verse's boxes in scroll mm (XREF-10), and how lit it is (0..1, animated by the slip). */
@@ -740,7 +738,6 @@ class StudyView(
         }
     }
 
-    /** The note whose label is under screen point ([sx], [sy]), or null. */
     /** CTRL-02: the margin, and so the note labels, sit on the left for left-handed use. */
     var leftHanded = false
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -767,6 +764,7 @@ class StudyView(
     /** Whether a tap at ([sx], [sy]) lands on a label. */
     fun onLabel(sx: Float, sy: Float) = labelAt(sx, sy) != null
 
+    /** The note whose label is under screen point ([sx], [sy]), or null. */
     fun labelAt(sx: Float, sy: Float): Id? {
         val (x, y) = toSurface(sx, sy)
         val slop = 2.0
