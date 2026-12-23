@@ -126,16 +126,18 @@ class DataSwap(private val live: File, private val picture: (Id, String) -> File
 
     private fun move(from: File, to: File) {
         if (!from.exists()) return
-        check(from.renameTo(to)) { "cannot move ${from.name}" }
+        replace(from, to)
     }
 
     /** Written whole beside its place, so the note is never half a word. */
     private fun step(s: String) {
         val part = File(home, "step.part")
         FileOutputStream(part).use { it.write(s.encodeToByteArray()); it.fd.sync() }
-        // File.renameTo does not replace a file everywhere: not on Windows, where the tests run too.
-        Files.move(part.toPath(), note.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        replace(part, note)
     }
+
+    /** File.renameTo does not take the place of another file everywhere: not on Windows, where the tests run too. */
+    private fun replace(from: File, to: File) { Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) }
 
     private fun done() { note.delete() }
 
