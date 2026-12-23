@@ -1,6 +1,7 @@
 package app.gumpaper.app.bag
 
 import android.graphics.Bitmap
+import app.gumpaper.app.pictures.BagStorage
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Picture
@@ -11,7 +12,7 @@ interface PictureDesk {
     val bag: Id
     val art: ObjectArt
     /** What the bag takes on the tablet, for its settings card. */
-    val storage: app.gumpaper.app.pictures.BagStorage
+    val storage: BagStorage
     /** Asks for a picture from the tablet and keeps it in the bag; not called back when none is chosen. */
     fun pick(got: (Picture) -> Unit)
     /** Brings in the picture that was copied in another app (BAG-14), or null when none is. */

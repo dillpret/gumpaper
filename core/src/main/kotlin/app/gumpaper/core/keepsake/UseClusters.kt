@@ -1,6 +1,7 @@
 package app.gumpaper.core.keepsake
 
 import app.gumpaper.core.MmRect
+import kotlin.math.hypot
 
 /**
  * Which uses of a Keepsake on one paper make one result (TAG-09): the ones near each other, about
@@ -38,5 +39,5 @@ object UseClusters {
 
     /** The space between two boxes, 0 when they touch. */
     fun gap(a: MmRect, b: MmRect): Double =
-        kotlin.math.hypot(maxOf(0.0, a.minX - b.maxX, b.minX - a.maxX), maxOf(0.0, a.minY - b.maxY, b.minY - a.maxY))
+        hypot(maxOf(0.0, a.minX - b.maxX, b.minX - a.maxX), maxOf(0.0, a.minY - b.maxY, b.minY - a.maxY))
 }

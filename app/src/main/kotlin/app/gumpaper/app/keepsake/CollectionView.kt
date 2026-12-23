@@ -3,7 +3,11 @@ package app.gumpaper.app.keepsake
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -11,7 +15,6 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
-import app.gumpaper.app.IconDrawable.Icon
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.BookCover
@@ -95,7 +98,7 @@ class CollectionView(
         graph.saves.flush()
         if (!released) runCatching { loader.execute {
             val found = runCatching { KeepsakeUses.results(graph.reader, tool.bag, keepsake) }
-            post { if (!released) found.onSuccess { all = it; loaded = true; choose(book, scrollCode, rows) }.onFailure { say("The clippings could not be read. Close this and open it again to try once more."); android.util.Log.w("GumPaper", "a collection could not be read", it) } }
+            post { if (!released) found.onSuccess { all = it; loaded = true; choose(book, scrollCode, rows) }.onFailure { say("The clippings could not be read. Close this and open it again to try once more."); Log.w("GumPaper", "a collection could not be read", it) } }
         } }
     }
 
@@ -157,7 +160,7 @@ class CollectionView(
     }
 
     /** A book's cover as a chip's icon. */
-    private inner class Little(private val b: BookCover) : android.graphics.drawable.Drawable() {
+    private inner class Little(private val b: BookCover) : Drawable() {
         private val h = Ui.dp(context, 26f).toInt()
         override fun getIntrinsicHeight() = h
         override fun getIntrinsicWidth() = (h * 0.72f).toInt()
@@ -167,8 +170,8 @@ class CollectionView(
             canvas.save(); canvas.clipRect(bounds); canvas.translate(bounds.left.toFloat(), bounds.top.toFloat()); canvas.scale(k, k); BookArt.draw(canvas, b, 0f, 0f); canvas.restore()
         }
         override fun setAlpha(alpha: Int) = Unit
-        override fun setColorFilter(c: android.graphics.ColorFilter?) = Unit
-        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        override fun setColorFilter(c: ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
     fun release() { released = true; loader.shutdownNow(); grid.release() }

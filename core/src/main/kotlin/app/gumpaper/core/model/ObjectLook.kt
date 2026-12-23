@@ -1,6 +1,8 @@
 package app.gumpaper.core.model
 
+import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 
 /** The shapes a photo, scrap or clipping can be cut to (OBJECT-17). */
 enum class CutShape(override val code: String) : Coded {
@@ -103,7 +105,7 @@ data class ObjectLook(
      * Set on lettering only (LETTER-04): the id of its words and their stored layout. It has no
      * paper, takes no ink and covers only its letters.
      */
-    val letters: app.gumpaper.core.Id? = null,
+    val letters: Id? = null,
 ) {
     init {
         require(shape != CutShape.FREE || cut != null) { "a freehand shape has its cut" }
@@ -144,10 +146,10 @@ data class ObjectLook(
  * What a sticky pad, a paper pad or a sticker in the bag gives: pieces that look like [look], cut
  * from a sheet of [size] (Section 9.2). Placed pieces copy it, so editing it changes only new ones.
  */
-data class Sheet(val look: ObjectLook, val size: app.gumpaper.core.MmSize) : ToolLook {
+data class Sheet(val look: ObjectLook, val size: MmSize) : ToolLook {
     init { require(size.width in MIN_MM..MAX_MM && size.height in MIN_MM..MAX_MM) { "a sheet is $MIN_MM mm to $MAX_MM mm a side" } }
     /** The same piece made [k] times as large. */
-    fun times(k: Double) = Sheet(look.onSheet(k), app.gumpaper.core.MmSize(size.width * k, size.height * k))
+    fun times(k: Double) = Sheet(look.onSheet(k), MmSize(size.width * k, size.height * k))
 
     companion object { const val MIN_MM = 5.0; const val MAX_MM = 400.0 }
 }

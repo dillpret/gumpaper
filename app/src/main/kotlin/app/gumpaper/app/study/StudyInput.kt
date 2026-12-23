@@ -1,10 +1,20 @@
 package app.gumpaper.app.study
 
+import android.graphics.Matrix
+import android.graphics.RectF
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import androidx.ink.authoring.InProgressStrokesView
+import app.gumpaper.app.Ui
+import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.LetterPen
+import app.gumpaper.app.surface.Pen
+import app.gumpaper.app.surface.PenWriter
+import app.gumpaper.app.surface.TapePull
+import app.gumpaper.app.surface.WriteTarget
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Op
@@ -12,12 +22,15 @@ import app.gumpaper.core.ink.Placement2D
 import app.gumpaper.core.ink.Region
 import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
-import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.input.PalmRule
+import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.notes.NoteFocus
+import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.ink.Brushes
 import app.gumpaper.store.Document
-import app.gumpaper.app.surface.PenWriter
-import app.gumpaper.app.surface.WriteTarget
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -38,7 +51,7 @@ class StudyInput(
 
     var tool = Tool.PEN
     /** The pen's brush and its stored style id. */
-    var pen: app.gumpaper.app.surface.Pen? = null
+    var pen: Pen? = null
     /** Eraser radius in screen pixels (the prototype's fine eraser). */
     var eraserRadiusPx = 9f
     var onEdited: (() -> Unit)? = null
@@ -75,7 +88,7 @@ class StudyInput(
     private var held = false
 
     /** Holding, carrying, twisting and resizing clippings on the page: the same gestures as in the margin and notebooks. */
-    val clipGestures = app.gumpaper.app.surface.ClipGestures(view.clipHost)
+    val clipGestures = ClipGestures(view.clipHost)
     /**
      * The pen lands on study paper. [onLoose] when it landed on an unfinished clipping, which takes no
      * ink; anywhere else that clipping is finished first, and the stroke goes on (CLIP-14).
@@ -97,7 +110,7 @@ class StudyInput(
         if (canHold?.invoke(tapX, tapY) == true) onTapElsewhere?.invoke()
         if (onHold?.invoke(tapX, tapY) == true) {
             held = true
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
     }
     private val rippleStart = Runnable {
@@ -113,7 +126,7 @@ class StudyInput(
     var onSectionWriting: ((MarginView.Section, Double?) -> Unit)? = null
 
     /** Which note new marks join (Section 6). */
-    var notes: app.gumpaper.core.notes.NoteFocus? = null
+    var notes: NoteFocus? = null
 
     /** The pen is down, writing or erasing: anything that can wait should. */
     val penBusy get() = mode == Mode.PEN
@@ -131,12 +144,12 @@ class StudyInput(
     private val writer = PenWriter(ipv, doc, workspace) { view.style(it) }
 
     /** Laying tape while a roll is in hand. */
-    val tape = app.gumpaper.app.surface.TapePull(doc, workspace)
+    val tape = TapePull(doc, workspace)
     /** Beginning lettering while a style is in hand. */
-    val letters = app.gumpaper.app.surface.LetterPen()
+    val letters = LetterPen()
     /** A finger tapped with a lettering style in hand: at view (x, y), in the margin or not; true when typing began there. */
     var fingerLetters: ((Float, Float, Boolean) -> Boolean)? = null
-    private val slop get() = app.gumpaper.app.Ui.dp(view.context, 10f)
+    private val slop get() = Ui.dp(view.context, 10f)
 
     private fun isStylus(e: MotionEvent, i: Int) = e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
 
@@ -179,7 +192,7 @@ class StudyInput(
 
     /** The tweezers are in hand: the stylus takes hold of things at once and leaves no ink. */
     var arranging = false
-    private var tweezing: app.gumpaper.app.surface.ClipGestures? = null
+    private var tweezing: ClipGestures? = null
     private var tweezeX = 0f
 
     private fun arrange(e: MotionEvent): Boolean {
@@ -269,21 +282,21 @@ class StudyInput(
             return SurfaceStack(view.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))))
         }
         override val paper get() = view.layout!!.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) }
-        override fun newMark(action: Id, pen: app.gumpaper.app.surface.Pen): Pair<Mark, List<Op>> {
+        override fun newMark(action: Id, pen: Pen): Pair<Mark, List<Op>> {
             if (onClip) return Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to emptyList()
             // ANNO-05, ANNO-11: the mark joins the focused note, or creates the armed one.
-            val target = notes?.targetForNewMark() ?: app.gumpaper.core.notes.NoteFocus.Target.Standalone
-            val newNote = if (target == app.gumpaper.core.notes.NoteFocus.Target.CreateNote) newNote(Brushes.argb(pen.style)) else null
-            val noteId = newNote?.first?.id ?: (target as? app.gumpaper.core.notes.NoteFocus.Target.Join)?.note
+            val target = notes?.targetForNewMark() ?: NoteFocus.Target.Standalone
+            val newNote = if (target == NoteFocus.Target.CreateNote) newNote(Brushes.argb(pen.style)) else null
+            val noteId = newNote?.first?.id ?: (target as? NoteFocus.Target.Join)?.note
             return Mark(Id.new(), action, pen.styleId, annotation = noteId, keepsake = pen.keepsake) to listOfNotNull(newNote?.let { (a, sec) -> Op.AddAnnotation(a, sec) })
         }
         override fun edited() { statsFromWriter(); onEdited?.invoke() }
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { view.eraser = at?.let { Triple(it.first - view.left, it.second, it.third) }; statsFromWriter(); view.invalidate() }
         // The page within the Bible panel, as stack() allows: wet ink never shows over the margin.
-        override fun wetArea(): android.graphics.RectF {
+        override fun wetArea(): RectF {
             val l = view.layout!!
-            val inv = android.graphics.Matrix().also { viewToSurface().invert(it) }
-            val r = android.graphics.RectF(0f, 0f, l.widthMm.toFloat(), l.heightMm.toFloat()).also { inv.mapRect(it) }
+            val inv = Matrix().also { viewToSurface().invert(it) }
+            val r = RectF(0f, 0f, l.widthMm.toFloat(), l.heightMm.toFloat()).also { inv.mapRect(it) }
             if (!r.intersect(view.left.toFloat(), view.top.toFloat(), view.right.toFloat(), view.bottom.toFloat())) r.setEmpty()
             return r
         }
@@ -304,7 +317,7 @@ class StudyInput(
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { m.eraser = at?.let { Triple(it.first - marginLeft, it.second, it.third) }; m.invalidate() }
         // The writing area right of the vertical rule, or under the clipping when it sits above
         // (the section grows downwards while writing, so the bottom stays open).
-        override fun wetArea() = android.graphics.RectF(
+        override fun wetArea() = RectF(
             marginLeft + maxOf(0f, m.screenX(sec.originX)), maxOf(0f, m.screenY(sec.originY)),
             minOf(marginRight, marginLeft + m.width), 1e6f,
         )
@@ -316,12 +329,12 @@ class StudyInput(
     }
 
     /** A new note on the scroll on screen with its (still empty) margin section, coloured like the tool (LABEL-02). */
-    private fun newNote(argb: Int): Pair<app.gumpaper.core.model.Annotation, app.gumpaper.core.model.Surface> {
+    private fun newNote(argb: Int): Pair<Annotation, Surface> {
         val now = System.currentTimeMillis()
         val scroll = view.surface!!
-        val section = app.gumpaper.core.model.Surface(Id.new(now), workspace, app.gumpaper.core.model.SurfaceKind.MARGIN_SECTION,
+        val section = Surface(Id.new(now), workspace, SurfaceKind.MARGIN_SECTION,
             parent = scroll, orderKey = "", size = null, createdAt = now, modifiedAt = now)
-        return app.gumpaper.core.model.Annotation(Id.new(now), workspace, scroll, section.id, null, argb or 0xFF000000.toInt(), now) to section
+        return Annotation(Id.new(now), workspace, scroll, section.id, null, argb or 0xFF000000.toInt(), now) to section
     }
 
     // ---- Fingers ----
@@ -330,7 +343,7 @@ class StudyInput(
         val now = SystemClock.uptimeMillis()
         val action = e.actionMasked
         // CTRL-04: a contact while the pen hovers or just lifted, or one wider than a fingertip, is a palm.
-        if (action == MotionEvent.ACTION_DOWN && app.gumpaper.core.input.PalmRule.isPalm(now, lastStylusAt, penHovering && now - lastStylusAt < 3_000, contactMm(e, 0))) { mode = Mode.IGNORE; return true }
+        if (action == MotionEvent.ACTION_DOWN && PalmRule.isPalm(now, lastStylusAt, penHovering && now - lastStylusAt < 3_000, contactMm(e, 0))) { mode = Mode.IGNORE; return true }
         if (mode == Mode.IGNORE) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mode = Mode.NONE
             return true
@@ -360,7 +373,7 @@ class StudyInput(
                 view.removeCallbacks(hold); view.removeCallbacks(rippleStart); view.stopRipple()
                 if (isStylus(e, e.actionIndex)) return true
                 baseline(e, -1)
-                view.gestureLevel = app.gumpaper.core.tiles.TileGrid.levelFor(view.pxPerMm.toDouble())
+                view.gestureLevel = TileGrid.levelFor(view.pxPerMm.toDouble())
             }
             MotionEvent.ACTION_POINTER_UP -> baseline(e, e.actionIndex)
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PAN) {

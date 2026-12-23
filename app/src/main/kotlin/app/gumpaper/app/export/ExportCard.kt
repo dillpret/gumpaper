@@ -2,10 +2,12 @@ package app.gumpaper.app.export
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.util.Log
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.export.ExportPlan
 import app.gumpaper.core.export.ExportPlan.Format
@@ -61,7 +63,7 @@ class ExportCard(
     private val photoRow = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val about = text(14f, 0.75f)
     private val status = text(14f, 0.85f)
-    private val share = Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { go() }
+    private val share = Ui.iconTextPill(context, IconDrawable.Icon.SHARE, "Share") { go() }
 
     init {
         setBackgroundColor(0x66000000)
@@ -160,7 +162,7 @@ class ExportCard(
                     else context.startActivity(Exporter.shareIntent(context, files, f))
                     close()
                 }.onFailure { e ->
-                    android.util.Log.w("GumPaper", "export failed", e)
+                    Log.w("GumPaper", "export failed", e)
                     share.isEnabled = true; share.alpha = 1f
                     status.text = "That didn't work. Nothing was changed; try again."
                 }

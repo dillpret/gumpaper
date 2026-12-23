@@ -35,11 +35,13 @@ import app.gumpaper.ink.text.PrintedText
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.VerseMarks
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.floor
 
 /** The verses of a scripture clipping, such as "Psalm 23:1-3", after [bookName]. */
 fun ScriptureClip.reference(bookName: String): String =
@@ -90,7 +92,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
             return Paper(NotebookArt(b), b.paperArgb or OPAQUE, (b.widthMm ?: FAR) to (b.heightMm ?: FAR), lying, binding = b,
                 heads = db.headings(r.book.id).filter { it.page == s.id && it.trashedAt == null })
         }
-        val b = BibleShelf.binding(db, r.book.id) ?: app.gumpaper.text.layout.BibleBinding()
+        val b = BibleShelf.binding(db, r.book.id) ?: BibleBinding()
         if (s.kind == SurfaceKind.MARGIN_SECTION) return Paper(MarginPaper(b.marginPaperArgb or OPAQUE, b.marginRuling), b.marginPaperArgb or OPAQUE, null, lying)
         val l = synchronized(layouts) { layouts.getOrPut(s.id) { BibleShelf.layout(db, s) ?: error("a Bible scroll has no layout") } }
         return Paper(BibleArt(PrintedText(l, graph.fonts, b.textColours()), b.paperArgb or OPAQUE, b.paperTexture), b.paperArgb or OPAQUE, l.widthMm to l.heightMm, lying, layout = l)
@@ -196,10 +198,10 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             canvas.drawColor(argb)
             if (ruling == "blank") return
-            var y = (kotlin.math.floor(local.minY / MarginView.RULING_PITCH_MM).coerceAtLeast(0.0) + 1) * MarginView.RULING_PITCH_MM
+            var y = (floor(local.minY / MarginView.RULING_PITCH_MM).coerceAtLeast(0.0) + 1) * MarginView.RULING_PITCH_MM
             while (y < local.maxY) {
                 if (ruling == "lines") canvas.drawLine(local.minX.toFloat(), y.toFloat(), local.maxX.toFloat(), y.toFloat(), line)
-                else { var x = kotlin.math.floor(local.minX / 5) * 5 + 2; while (x < local.maxX) { canvas.drawCircle(x.toFloat(), y.toFloat(), 0.25f, dot); x += 5.0 } }
+                else { var x = floor(local.minX / 5) * 5 + 2; while (x < local.maxX) { canvas.drawCircle(x.toFloat(), y.toFloat(), 0.25f, dot); x += 5.0 } }
                 y += MarginView.RULING_PITCH_MM
             }
         }

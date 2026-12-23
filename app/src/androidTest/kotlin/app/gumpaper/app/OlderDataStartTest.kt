@@ -12,14 +12,14 @@ import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Schema
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.security.MessageDigest
-import java.util.zip.GZIPInputStream
 
 /**
  * Starts the app on data saved by earlier builds, as after an update: the tablet's own SQLite

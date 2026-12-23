@@ -1,17 +1,29 @@
 package app.gumpaper.app.bag
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
+import android.view.View
+import app.gumpaper.app.letters.StyleSample
+import app.gumpaper.app.surface.MovingPart
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BrushStyle
-import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.decor.Decor
 
@@ -33,7 +45,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     var liveBase: LabelInk? = null
     private var liveOwner: Id? = null
     /** Where the line under the pen is in the scene, so that each point redraws only it. */
-    val moving = app.gumpaper.app.surface.MovingPart("line")
+    val moving = MovingPart("line")
     private var liveDecor: Decor? = null
 
     /** What [owner] shows now: its working copy while the pen is on it, else [label]. */
@@ -279,18 +291,18 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         private set
     var openness = 1f
         private set
-    private var anim: android.animation.ValueAnimator? = null
+    private var anim: ValueAnimator? = null
 
     /** Plays [id] opening or closing in [view] over a quarter second; instant with animations off (ACC-01). */
-    fun animate(view: android.view.View, id: Id, opening: Boolean) {
+    fun animate(view: View, id: Id, opening: Boolean) {
         anim?.cancel(); anim = null
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { animating = null; view.invalidate(); return }
+        if (!ValueAnimator.areAnimatorsEnabled()) { animating = null; view.invalidate(); return }
         animating = id; openness = if (opening) 0f else 1f
-        anim = android.animation.ValueAnimator.ofFloat(openness, if (opening) 1f else 0f).apply {
+        anim = ValueAnimator.ofFloat(openness, if (opening) 1f else 0f).apply {
             duration = 240
             addUpdateListener { openness = it.animatedValue as Float; view.invalidate() }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) { if (anim === a) { animating = null; anim = null; view.invalidate() } }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: Animator) { if (anim === a) { animating = null; anim = null; view.invalidate() } }
             })
             start()
         }
@@ -375,7 +387,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         cord.color = 0xFFF1D68A.toInt(); cord.strokeWidth = 0.5f; canvas.drawArc(cx - 5.9f, b.top + 1.1f, cx + 5.3f, b.top + 12.3f, 170f, 110f, false, cord)
         r.set(cx - 4f, b.top + 9.5f, cx + 4f, b.bottom - 1f); canvas.drawRoundRect(r, 3f, 3f, bagPaint)
         r.set(cx - 2.8f, b.top + 11f, cx + 2.8f, b.bottom - 2.4f); canvas.drawRoundRect(r, 2f, 2f, stitch)
-        val rolls = inside.mapNotNull { it.stationery.style?.let(styleOf) as? app.gumpaper.core.model.Sheet }
+        val rolls = inside.mapNotNull { it.stationery.style?.let(styleOf) as? Sheet }
         val room = RING_H - 20f - 2 * ToolArt.ROLL_RY
         var tall = 0f; val shown = rolls.takeWhile { s -> tall += ToolArt.rollHeight(s) * RING_SCALE + 0.5f; tall <= room / 1f }
         var y = b.bottom - 4f - ToolArt.ROLL_RY * RING_SCALE
@@ -397,7 +409,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val wood = h.container.argb; val lit = ToolArt.mix(wood, 0xFFFFFFFF.toInt(), 0.22f)
         canvas.drawRoundRect(b, 2.4f, 2.4f, bagPaint)
         // Grain, along the length of the wood.
-        canvas.save(); leafPath.reset(); leafPath.addRoundRect(b, 2.4f, 2.4f, android.graphics.Path.Direction.CW); canvas.clipPath(leafPath)
+        canvas.save(); leafPath.reset(); leafPath.addRoundRect(b, 2.4f, 2.4f, Path.Direction.CW); canvas.clipPath(leafPath)
         for (i in 0 until (b.height() / 2.3f).toInt()) {
             val y = b.top + 1.2f + i * 2.3f; cord.color = ((if (i % 3 == 0) 0xFFFFFF else 0x2A1608) or 0x1C000000); cord.strokeWidth = 0.35f + (i * 7 % 5) * 0.12f
             leafPath.reset(); leafPath.moveTo(b.left, y); leafPath.cubicTo(b.left + b.width() * 0.3f, y + (i % 4 - 1.5f) * 0.9f, b.left + b.width() * 0.7f, y - (i % 3 - 1f), b.right, y + 0.4f); canvas.drawPath(leafPath, cord)
@@ -409,8 +421,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             cord.color = darker.color; cord.strokeWidth = 0.6f; r.set(b.left + 2.6f, b.top + 2.6f, b.right - 2.6f, b.bottom - 2.6f); canvas.drawRoundRect(r, 1.4f, 1.4f, cord)
             val cx = b.centerX()
             page.color = 0xFFB98F3C.toInt(); r.set(cx - 14f, b.top + 5.5f, cx + 14f, b.top + 24f); canvas.drawRoundRect(r, 1.4f, 1.4f, page)
-            val first = inside.firstOrNull()?.stationery?.style?.let(styleOf) as? app.gumpaper.core.model.LetterStyle
-            page.color = first?.let(app.gumpaper.app.letters.StyleSample::paperFor) ?: 0xFFF6F0E2.toInt(); r.inset(1.5f, 1.5f); canvas.drawRoundRect(r, 0.6f, 0.6f, page)
+            val first = inside.firstOrNull()?.stationery?.style?.let(styleOf) as? LetterStyle
+            page.color = first?.let(StyleSample::paperFor) ?: 0xFFF6F0E2.toInt(); r.inset(1.5f, 1.5f); canvas.drawRoundRect(r, 0.6f, 0.6f, page)
             if (first != null) { canvas.save(); canvas.clipRect(r); canvas.translate(cx, r.top - 3.6f); ToolArt.draw(canvas, ToolType.LETTERING, first); canvas.restore() }
             leafPath.reset(); leafPath.moveTo(cx - 8f, b.top + 27.5f); leafPath.lineTo(cx + 8f, b.top + 27.5f); leafPath.quadTo(cx + 7.4f, b.top + 34f, cx, b.top + 34f); leafPath.quadTo(cx - 7.4f, b.top + 34f, cx - 8f, b.top + 27.5f); leafPath.close()
             canvas.save(); canvas.translate(0.5f, 0.9f); canvas.drawPath(leafPath, shadow); canvas.restore()
@@ -471,7 +483,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             for (e in 2 downTo 1) { page.color = ToolArt.mix(0xFFF8F3E7.toInt(), 0xFF000000.toInt(), 0.05f * e); r.set(l - (if (side == 0) e * 0.5f else 0f), b.top + 2.2f + e * 0.3f, rt + (if (side == 1) e * 0.5f else 0f), b.bottom - 2.2f + e * 0.3f); canvas.drawRoundRect(r, 1.4f, 1.4f, page) }
             page.color = 0xFFF8F3E7.toInt(); r.set(l, b.top + 2.2f, rt, b.bottom - 2.2f); canvas.drawRoundRect(r, 1.4f, 1.4f, page)
         }
-        page.shader = android.graphics.LinearGradient(mid - 9f, 0f, mid + 9f, 0f, intArrayOf(0, 0x2A3A2A1A, 0), null, android.graphics.Shader.TileMode.CLAMP)
+        page.shader = LinearGradient(mid - 9f, 0f, mid + 9f, 0f, intArrayOf(0, 0x2A3A2A1A, 0), null, Shader.TileMode.CLAMP)
         canvas.drawRect(mid - 9f, b.top + 2.2f, mid + 9f, b.bottom - 2.2f, page); page.shader = null
         if (inside.isEmpty()) hollow(canvas, b)
         inside.forEachIndexed { i, it ->
@@ -505,7 +517,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     }
 
     private val page = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val leafPath = android.graphics.Path()
+    private val leafPath = Path()
 
     private val cb = RectF()
     private val darker = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -630,7 +642,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val cx = p.left + 5.5f; val cy = p.centerY()
         canvas.save(); canvas.rotate(-45f, cx, cy)
         canvas.drawRoundRect(RectF(cx - 3f, cy - 0.9f, cx + 2f, cy + 0.9f), 0.4f, 0.4f, pillPen)
-        val tip = android.graphics.Path().apply { moveTo(cx + 2f, cy - 0.9f); lineTo(cx + 3.6f, cy); lineTo(cx + 2f, cy + 0.9f) }
+        val tip = Path().apply { moveTo(cx + 2f, cy - 0.9f); lineTo(cx + 3.6f, cy); lineTo(cx + 2f, cy + 0.9f) }
         canvas.drawPath(tip, pillPen)
         canvas.restore()
         pillPaint.color = 0xFF4A3A2C.toInt()
@@ -773,14 +785,14 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         canvas.save(); canvas.clipPath(tapePath)
         if (owner != null) drawInk(canvas, owner, label) else label.strokes.forEach { LabelArt.stroke(canvas, it) }
         // Light from the upper left: a bright band, then the barrel turning away into shade.
-        tapePaint.shader = android.graphics.LinearGradient(t.left, 0f, t.right, 0f,
-            intArrayOf(0x40000000, 0x00000000, 0x30FFFFFF, 0x00000000, 0x48000000), floatArrayOf(0f, 0.18f, 0.32f, 0.62f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        tapePaint.shader = LinearGradient(t.left, 0f, t.right, 0f,
+            intArrayOf(0x40000000, 0x00000000, 0x30FFFFFF, 0x00000000, 0x48000000), floatArrayOf(0f, 0.18f, 0.32f, 0.62f, 1f), Shader.TileMode.CLAMP)
         canvas.drawPath(tapePath, tapePaint); tapePaint.shader = null
         canvas.restore()
     }
 
     private val tape = RectF()
-    private val tapePath = android.graphics.Path()
+    private val tapePath = Path()
     private val tapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean, stored: LabelInk, owner: Id? = null) {
@@ -812,7 +824,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         contents.itemsOn(divider ?: return null).lastOrNull {
             val s = ToolArt.size(it.stationery.tool)
             // In the tool's own millimetres, so a turned tool is hit where it is drawn.
-            val (lx, ly) = app.gumpaper.core.bag.Arrange.toLocal(it.place.xMm, it.place.yMm, it.place.rotDeg, mx.toDouble(), my.toDouble())
+            val (lx, ly) = Arrange.toLocal(it.place.xMm, it.place.yMm, it.place.rotDeg, mx.toDouble(), my.toDouble())
             lx >= -s.widthMm / 2 - 3 && lx <= s.widthMm / 2 + 3 && ly >= -2 && ly <= s.lengthMm + 2
         }
 

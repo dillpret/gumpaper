@@ -16,6 +16,7 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.ink.Region
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
 import app.gumpaper.ink.Beneath
@@ -154,7 +155,7 @@ object DecorArt {
     fun piece(p: Decor.Piece): LetterArt.Piece = kit!!.letters.of(p.item.letters!!) { p.lettering!! }
 
     /** Where the letters of [p] are, in its own millimetres. */
-    fun onLetters(p: Decor.Piece) = app.gumpaper.core.ink.Region { x, y -> piece(p).shapes.on(x, y) }
+    fun onLetters(p: Decor.Piece) = Region { x, y -> piece(p).shapes.on(x, y) }
 
     /** The longest side of a kept picture. */
     private const val MOST_PX = 3000f

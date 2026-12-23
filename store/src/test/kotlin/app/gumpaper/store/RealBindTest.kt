@@ -5,6 +5,8 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.FontRef
+import app.gumpaper.text.layout.TextMeasurer
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -12,8 +14,8 @@ import kotlin.test.assertEquals
 
 /** The whole real text binds with the defaults and with each layout choice (runs when GUMPAPER_ESV_DIR is set). */
 class RealBindTest {
-    private object HalfEm : app.gumpaper.text.layout.TextMeasurer {
-        override fun advance(text: String, font: app.gumpaper.text.layout.FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
+    private object HalfEm : TextMeasurer {
+        override fun advance(text: String, font: FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
     }
 
     @Test fun realTextBindsWithEveryLayoutChoice() {

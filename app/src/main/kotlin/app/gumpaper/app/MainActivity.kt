@@ -2,21 +2,37 @@ package app.gumpaper.app
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsetsController
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.BuildConfig
+import app.gumpaper.app.create.BindingWorkshop
+import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.notes.NoteFocus
+import app.gumpaper.store.NewerSchemaException
+import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.SaveStatus
+import app.gumpaper.text.layout.NotebookBinding
 
 /** Opens the default Bible, or the first-launch import when there is none yet. */
 class MainActivity : Activity() {
     private lateinit var graph: AppGraph
     internal var study: StudyScreen? = null
         private set
-    internal var binding: app.gumpaper.app.create.BindingWorkshop? = null
+    internal var binding: BindingWorkshop? = null
         private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,22 +41,22 @@ class MainActivity : Activity() {
         Ui.applyTheme(this)
         window.decorView // makes the window's insets controller available
         @Suppress("DEPRECATION")
-        if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
-            if (Ui.palette.dark) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
+            if (Ui.palette.dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         // Edge to edge on every Android version: the window is the whole screen and never
         // resizes when system bars or the taskbar appear. Jetpack Ink rebuilds its front buffer
         // when the ink view changes size, and a resize during a stroke can crash its render
         // thread (seen on the Android 14 emulator), so the ink view's size must stay put.
         @Suppress("DEPRECATION")
-        if (android.os.Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        else window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         @Suppress("DEPRECATION") run {
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
         }
-        graph = try { AppGraph.get(this) } catch (e: app.gumpaper.store.NewerSchemaException) {
+        graph = try { AppGraph.get(this) } catch (e: NewerSchemaException) {
             // ENG-05: a file from a newer GumPaper is refused, never opened or changed.
             showMessage("Your GumPaper data was saved by a newer version of GumPaper (data version ${e.found}; this app reads up to ${e.supported}). " +
                 "Nothing has been opened or changed. Install the newer GumPaper to carry on.")
@@ -73,12 +89,12 @@ class MainActivity : Activity() {
     }
 
     // CTRL-05: a stylus touching or hovering anywhere in the app means the hint is never needed.
-    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { noteStylus(e); return super.dispatchTouchEvent(e) }
-    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean { noteStylus(e); return super.dispatchGenericMotionEvent(e) }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { noteStylus(e); return super.dispatchTouchEvent(e) }
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean { noteStylus(e); return super.dispatchGenericMotionEvent(e) }
 
-    private fun noteStylus(e: android.view.MotionEvent) {
+    private fun noteStylus(e: MotionEvent) {
         if (!::graph.isInitialized || graph.stylusHint.stylusUsed) return
-        if (e.getToolType(0).let { it == android.view.MotionEvent.TOOL_TYPE_STYLUS || it == android.view.MotionEvent.TOOL_TYPE_ERASER }) graph.stylusHint.usedStylus()
+        if (e.getToolType(0).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }) graph.stylusHint.usedStylus()
     }
 
     override fun onResume() {
@@ -90,13 +106,13 @@ class MainActivity : Activity() {
     internal fun showBinding(draft: Book, firstLaunch: Boolean) {
         study?.remember(); study?.release(); study = null
         binding?.release()
-        binding = app.gumpaper.app.create.BindingWorkshop(this, graph, draft, firstLaunch,
+        binding = BindingWorkshop(this, graph, draft, firstLaunch,
             onBound = { openStudy(it); study?.finishCover(it) },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
         ).also { show(it); it.requestApplyInsets() }
     }
 
-    internal var notebookBinding: app.gumpaper.app.create.NotebookWorkshop? = null
+    internal var notebookBinding: NotebookWorkshop? = null
         private set
 
     /**
@@ -105,11 +121,11 @@ class MainActivity : Activity() {
      */
     internal fun showNotebookBinding(over: Book) {
         val draft = graph.onSaveThread { store ->
-            app.gumpaper.store.NotebookShelf.drafts(store, over.bag).firstOrNull()
-                ?: app.gumpaper.store.NotebookShelf.newDraft(store, over.bag, app.gumpaper.text.layout.NotebookBinding(), System.currentTimeMillis(), app.gumpaper.core.Id::new)
+            NotebookShelf.drafts(store, over.bag).firstOrNull()
+                ?: NotebookShelf.newDraft(store, over.bag, NotebookBinding(), System.currentTimeMillis(), Id::new)
         }
         study?.remember(); study?.release(); study = null
-        notebookBinding = app.gumpaper.app.create.NotebookWorkshop(this, graph, draft,
+        notebookBinding = NotebookWorkshop(this, graph, draft,
             onBound = { nb -> notebookBinding = null; openStudy(over); study?.run { openNotebook(nb); finishCover(nb) } },
             onLater = { notebookBinding = null; openStudy(over) },
         ).also { show(it); it.requestApplyInsets() }
@@ -126,7 +142,7 @@ class MainActivity : Activity() {
         val button = Ui.pill(this, "Choose file") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_PACKAGE)
         }
-        val version = TextView(this).apply { typeface = app.gumpaper.app.Ui.font(context);
+        val version = TextView(this).apply { typeface = Ui.font(context);
             text = "GumPaper ${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT})"; textSize = 12f; setTextColor(0x88000000.toInt()); gravity = Gravity.CENTER
         }
         show(LinearLayout(this).apply {
@@ -156,7 +172,7 @@ class MainActivity : Activity() {
     }
 
     /** Reads the chosen file, whatever its name (TEXT-06), and goes on to the binding workshop or says why not. */
-    internal fun importBible(uri: android.net.Uri) {
+    internal fun importBible(uri: Uri) {
         // SAVE-06: while storage is full, new imports are refused first.
         if (graph.saves.refuseImports) { setupSays("Storage is full, so nothing new can be imported until space is freed. Your writing is safe in memory and keeps retrying."); return }
         setupSays("Reading your Bible text file…")
@@ -167,7 +183,7 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 result.onSuccess { showBinding(it, firstLaunch = true) }.onFailure {
-                    android.util.Log.w("GumPaper", "Bible text file refused", it)
+                    Log.w("GumPaper", "Bible text file refused", it)
                     showSetup(BibleSetup.refusal(it))
                 }
             }
@@ -185,7 +201,7 @@ class MainActivity : Activity() {
         study?.finishLetters()
         study?.workshop?.decorBoard?.finishTyping()
         // ANNO-16: backgrounding or locking, even briefly, ends the annotation.
-        study?.notes?.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACKGROUND)
+        study?.notes?.clear(NoteFocus.Reason.BACKGROUND)
     }
 
     @Deprecated("Back handling without AndroidX")
@@ -208,16 +224,16 @@ class MainActivity : Activity() {
 
     /** SAVE-06: a persistent, non-blocking notice while saving fails; nothing when saving normally (SAVE-05). */
     internal val saveWarning by lazy { SaveWarning(this) }
-    private val saveListener: (app.gumpaper.store.SaveStatus) -> Unit = { saveWarning.show(it) }
+    private val saveListener: (SaveStatus) -> Unit = { saveWarning.show(it) }
 
     /** Shows [v] with the save notice floating above it. */
     private fun show(v: View) {
         // The study screen matches its paper from the first frame; every other screen has the theme's colours.
         StatusBarInk.icons(this, dark = !Ui.palette.dark)
         setContentView(v)
-        (saveWarning.parent as? android.view.ViewGroup)?.removeView(saveWarning)
-        addContentView(saveWarning, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(this@MainActivity, 36f).toInt() })
+        (saveWarning.parent as? ViewGroup)?.removeView(saveWarning)
+        addContentView(saveWarning, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(this@MainActivity, 36f).toInt() })
         saveWarning.show(graph.saves.status)
     }
 

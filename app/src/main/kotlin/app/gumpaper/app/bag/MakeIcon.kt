@@ -3,11 +3,15 @@ package app.gumpaper.app.bag
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.store.StarterBag
 
 /**
  * The picture on a "make a new ..." control in the workshop (UX-13): the thing itself, lying
@@ -18,13 +22,13 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
     class Tool(val tool: ToolType) : What
     object StickerBook : What
     /** A pad or a sticker made that way. */
-    class Piece(val tool: ToolType, val sheet: app.gumpaper.core.model.Sheet) : What
+    class Piece(val tool: ToolType, val sheet: Sheet) : What
     object DrawSticker : What
     object PictureSticker : What
     object Pouch : What
     object TapeRing : What
     object TypeCase : What
-    class Letters(val style: app.gumpaper.core.model.LetterStyle) : What
+    class Letters(val style: LetterStyle) : What
     object PenRoll : What
     object Pocket : What
     object Loop : What
@@ -66,14 +70,14 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 p.color = 0xFFFDFCF8.toInt(); r.set(w * 0.24f, h * 0.06f, w * 0.64f, h * 0.94f); canvas.drawRoundRect(r, h * 0.14f, h * 0.14f, p)
                 p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.02f; p.color = 0x33000000; canvas.drawRoundRect(r, h * 0.14f, h * 0.14f, p)
                 p.strokeWidth = h * 0.08f; p.strokeCap = Paint.Cap.ROUND; p.color = 0xFF2F6B6B.toInt()
-                canvas.drawPath(android.graphics.Path().apply { moveTo(w * 0.32f, h * 0.62f); cubicTo(w * 0.36f, h * 0.2f, w * 0.46f, h * 0.24f, w * 0.44f, h * 0.5f); cubicTo(w * 0.42f, h * 0.8f, w * 0.52f, h * 0.76f, w * 0.56f, h * 0.42f) }, p)
+                canvas.drawPath(Path().apply { moveTo(w * 0.32f, h * 0.62f); cubicTo(w * 0.36f, h * 0.2f, w * 0.46f, h * 0.24f, w * 0.44f, h * 0.5f); cubicTo(w * 0.42f, h * 0.8f, w * 0.52f, h * 0.76f, w * 0.56f, h * 0.42f) }, p)
                 p.style = Paint.Style.FILL
             }
             PictureSticker -> {
                 // A little landscape with a white cut round it.
                 p.color = 0xFFFDFCF8.toInt(); r.set(w * 0.2f, h * 0.08f, w * 0.7f, h * 0.92f); canvas.drawOval(r, p)
                 p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.02f; p.color = 0x33000000; canvas.drawOval(r, p); p.style = Paint.Style.FILL
-                canvas.save(); canvas.clipPath(android.graphics.Path().apply { addOval(w * 0.24f, h * 0.15f, w * 0.66f, h * 0.85f, android.graphics.Path.Direction.CW) })
+                canvas.save(); canvas.clipPath(Path().apply { addOval(w * 0.24f, h * 0.15f, w * 0.66f, h * 0.85f, Path.Direction.CW) })
                 p.color = 0xFF9CC3D9.toInt(); canvas.drawRect(0f, 0f, w, h, p)
                 p.color = 0xFFF7D774.toInt(); canvas.drawCircle(w * 0.54f, h * 0.36f, h * 0.09f, p)
                 p.color = 0xFF6F8F6A.toInt(); canvas.drawCircle(w * 0.36f, h * 1.02f, h * 0.44f, p); p.color = 0xFF4E7059.toInt(); canvas.drawCircle(w * 0.6f, h * 1.08f, h * 0.44f, p)
@@ -81,7 +85,7 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
             }
             TapeRing -> {
                 // Three rolls on a strap, each showing its edge.
-                val tapes = app.gumpaper.store.StarterBag.TAPES
+                val tapes = StarterBag.TAPES
                 p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.05f; p.color = 0xFFB98F3C.toInt(); canvas.drawCircle(w * 0.44f, h * 0.11f, h * 0.08f, p); p.style = Paint.Style.FILL
                 val k = h * 0.026f; var y = h * 0.86f
                 for (t2 in listOf(tapes[5], tapes[1], tapes[0])) { y -= ToolArt.rollHeight(t2) * k * 0.72f; canvas.save(); canvas.translate(w * 0.44f, y); canvas.scale(k, k); ToolArt.drawRollBody(canvas, t2); canvas.restore() }

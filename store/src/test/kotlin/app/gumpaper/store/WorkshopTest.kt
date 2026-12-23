@@ -3,6 +3,8 @@ package app.gumpaper.store
 // Spec: SAFE-09, SAFE-10, SAFE-11, SAFE-12, SAFE-13, TOOL-01, BAG-11, TOOL-03, BAG-03, BAG-04, BAG-06, BAG-16, BAG-18, UX-14, SCRAP-01, SCRAP-02, IMPORT-04
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.Op
@@ -11,11 +13,17 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.SHEET_TOOLS
+import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
+import app.gumpaper.core.model.StickerCuts
 import app.gumpaper.core.model.ToolType
 import java.io.File
 import java.nio.file.Files
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -135,7 +143,7 @@ class WorkshopTest {
         val loose = w.contents.items.filter { it.place.container == null }.map { it.stationery.tool }
         assertEquals(1, loose.count { it == ToolType.STICKY_NOTE }); assertEquals(1, loose.count { it == ToolType.SCRAP })
         // A bag from before Phase 3 is given them once; one emptied on purpose stays empty.
-        for (i in w.contents.items.filter { it.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS }) w.trash(i.stationery.id)
+        for (i in w.contents.items.filter { it.stationery.tool in SHEET_TOOLS }) w.trash(i.stationery.id)
         s.sched.runAll()
         assertTrue(!StarterBag.seedIfEmpty(s.writer, s.bag, Id::new, t)); StarterBag.seedPaperOnce(s.writer, s.bag, Id::new, t)
         assertEquals(0, s.reload().contents.itemsIn(book).size)
@@ -176,7 +184,7 @@ class WorkshopTest {
         val pad = w.contents.items.first { it.stationery.tool == ToolType.STICKY_NOTE }.stationery.id
         assertTrue(!w.putIn(pen, book)); assertTrue(!w.putIn(pad, book)); assertTrue(!w.putIn(w.contents.itemsIn(book)[0].stationery.id, roll))
         // A new sticker is stuck in at the end, and one undo takes it out again.
-        val heart = app.gumpaper.core.model.StickerCuts.sheet(app.gumpaper.core.model.StickerCuts.HEART, -1)
+        val heart = StickerCuts.sheet(StickerCuts.HEART, -1)
         val spot = Place(w.contents.liveDividers[0].id, 30.0, 30.0)
         val id = w.keepSticker(heart, spot)
         assertEquals(id, w.contents.itemsIn(book).last().stationery.id)
@@ -188,10 +196,10 @@ class WorkshopTest {
 
     @Test fun aStickersPictureIsKeptWhileAnythingCanBringItBack() {
         val s = setup(); val w = s.workshop()
-        fun pic(hash: String) = app.gumpaper.core.model.Picture(s.bag, hash, "image/png", 100, 80, 1000, t).also { s.writer.insertPicture(it) }
+        fun pic(hash: String) = Picture(s.bag, hash, "image/png", 100, 80, 1000, t).also { s.writer.insertPicture(it) }
         fun unused() = s.sched.runAll().let { s.writer.unusedPictures(s.bag).map { it.hash } }
         pic("aa"); pic("bb")
-        val of = { hash: String -> app.gumpaper.core.model.Sheet(app.gumpaper.core.model.ObjectLook(picture = hash), app.gumpaper.core.MmSize(40.0, 32.0)) }
+        val of = { hash: String -> Sheet(ObjectLook(picture = hash), MmSize(40.0, 32.0)) }
         val id = w.keepSticker(of("aa"), Place(w.contents.liveDividers[0].id, 30.0, 30.0))
         assertEquals(listOf("bb"), unused())
         // Its look changes to the other picture: undo can still bring the first back.
@@ -215,7 +223,7 @@ class WorkshopTest {
         val roll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }.container.id
         w.trashContainer(roll)
         assertEquals(listOf(roll, tints.id, pen), w.contents.trashed().map { it.id }, "newest first, contents go with their divider or container")
-        assertEquals(6, (w.contents.trashed()[1] as app.gumpaper.core.bag.BagContents.Trashed.Panel).items.size)
+        assertEquals(6, (w.contents.trashed()[1] as BagContents.Trashed.Panel).items.size)
         // Restoring a tool goes back where it was.
         w.restore(pen)
         assertEquals(pens.id, w.contents.item(pen)!!.place.divider)
@@ -368,7 +376,7 @@ class WorkshopTest {
         val before = w.contents.liveDividers.associate { it.id to it.tabX }
         val id = w.addDivider(0xFF7A3E5F.toInt(), "star")
         val x = w.contents.divider(id)!!.tabX
-        assertTrue(before.values.all { kotlin.math.abs(it - x) > 0.126f }, "a tab at $x clear of ${before.values}")
+        assertTrue(before.values.all { abs(it - x) > 0.126f }, "a tab at $x clear of ${before.values}")
         assertEquals(before, w.contents.liveDividers.filter { it.id != id }.associate { it.id to it.tabX }, "no other tab moves (BAG-04)")
         w.undo()
         assertEquals(before.keys, w.contents.liveDividers.map { it.id }.toSet())

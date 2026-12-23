@@ -3,11 +3,11 @@ package app.gumpaper.text.paste
 // Spec: PASTE-01, PASTE-04, ENG-16
 
 import app.gumpaper.text.paste.TypedText.Kind
-import org.junit.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class PasteReaderTest {
     private fun html(s: String) = PasteReader.read(s, null)

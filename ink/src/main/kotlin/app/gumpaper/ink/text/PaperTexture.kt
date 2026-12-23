@@ -5,6 +5,7 @@ import android.graphics.BitmapShader
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -31,7 +32,7 @@ object PaperTexture {
                     "linen" -> (if (x % 3 == 0) 0.035f else 0f) + (if (y % 3 == 0) 0.035f else 0f) + (r.nextFloat() - 0.5f) * 0.05f
                     else -> 0f
                 }
-                val a = (kotlin.math.abs(v) * 255).toInt().coerceIn(0, 255)
+                val a = (abs(v) * 255).toInt().coerceIn(0, 255)
                 px[y * SIZE + x] = (a shl 24) or (if (v > 0) 0x3A2E1E else 0xFFFFFF)
             }
             Bitmap.createBitmap(px, SIZE, SIZE, Bitmap.Config.ARGB_8888)

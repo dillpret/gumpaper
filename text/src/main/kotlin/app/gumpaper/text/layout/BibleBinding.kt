@@ -1,5 +1,10 @@
 package app.gumpaper.text.layout
 
+import app.gumpaper.core.model.DarkPaper
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
 /**
  * The binding choices that decide where every glyph goes (CREATE-08). Frozen at binding with the
  * layout (ADR 0007); colours, paper and ruling are not here because they never move text.
@@ -64,7 +69,7 @@ data class BibleBinding(
         )
 
         /** True for a paper or ink dark enough to need light marks on it. */
-        fun dark(argb: Int): Boolean = app.gumpaper.core.model.DarkPaper.isDark(argb)
+        fun dark(argb: Int): Boolean = DarkPaper.isDark(argb)
     }
     enum class VerseLayout { PARAGRAPHS, VERSE_PER_LINE }
 
@@ -97,12 +102,12 @@ data class BibleBinding(
  * read: a missing key takes its default).
  */
 object BibleBindingJson {
-    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(b: BibleBinding): String = kotlinx.serialization.json.buildJsonObject {
-        fun p(k: String, v: Number) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
-        fun p(k: String, v: Boolean) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
-        fun p(k: String, v: String) = put(k, kotlinx.serialization.json.JsonPrimitive(v))
+        fun p(k: String, v: Number) = put(k, JsonPrimitive(v))
+        fun p(k: String, v: Boolean) = put(k, JsonPrimitive(v))
+        fun p(k: String, v: String) = put(k, JsonPrimitive(v))
         p("columnWidthMm", b.columnWidthMm); p("marginLeftMm", b.marginLeftMm); p("marginRightMm", b.marginRightMm); p("topMm", b.topMm)
         p("bodyFamily", b.bodyFamily); p("headingFamily", b.headingFamily); p("bodySizeMm", b.bodySizeMm); p("lineSpacing", b.lineSpacing)
         p("justify", b.justify); p("hyphenate", b.hyphenate); p("paragraphIndent", b.paragraphIndent); p("indentMm", b.indentMm)
@@ -117,9 +122,9 @@ object BibleBindingJson {
     }.toString()
 
     fun decode(s: String): BibleBinding {
-        val o = json.parseToJsonElement(s) as kotlinx.serialization.json.JsonObject
+        val o = json.parseToJsonElement(s) as JsonObject
         val d = BibleBinding()
-        fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        fun str(k: String) = (o[k] as? JsonPrimitive)?.content
         fun dbl(k: String, def: Double) = str(k)?.toDoubleOrNull() ?: def
         fun bool(k: String, def: Boolean) = str(k)?.toBooleanStrictOrNull() ?: def
         fun int(k: String, def: Int) = str(k)?.toLongOrNull()?.toInt() ?: def

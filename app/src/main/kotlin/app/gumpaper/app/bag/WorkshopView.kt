@@ -2,34 +2,75 @@ package app.gumpaper.app.bag
 
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
+import android.widget.Toast
+import app.gumpaper.app.CrashLogView
+import app.gumpaper.app.IconDrawable
+import app.gumpaper.app.SettingsCard
+import app.gumpaper.app.SpokenParts
 import app.gumpaper.app.Ui
+import app.gumpaper.app.create.BindingWorkshop
+import app.gumpaper.app.letters.LetterBench
+import app.gumpaper.app.pictures.LookCard
+import app.gumpaper.app.surface.HoldMenu
+import app.gumpaper.app.surface.LiveInk
+import app.gumpaper.app.surface.Pen
+import app.gumpaper.app.surface.PenWriter
+import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.Id
-import app.gumpaper.store.StarterBag
-import app.gumpaper.core.model.Sheet
-import app.gumpaper.core.model.LetterStyle
-import app.gumpaper.core.model.Picture
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.SatchelLook
+import app.gumpaper.core.bag.TabRow
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
-import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ContainerKind
+import app.gumpaper.core.model.Contour
+import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.KEEPSAKE_TOOLS
+import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.SHEET_TOOLS
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
+import app.gumpaper.store.StarterBag
 import app.gumpaper.store.Workshop
+import app.gumpaper.text.decor.Decor
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.min
 
 /**
@@ -55,8 +96,8 @@ class WorkshopView(
     private val leftHanded: Boolean = false,
     private val onHandChoice: (Boolean) -> Unit = {},
     /** BAG-17: the satchel's material and colour. */
-    private val satchelLook: () -> app.gumpaper.core.bag.SatchelLook = { app.gumpaper.core.bag.SatchelLook() },
-    private val onSatchelLook: (app.gumpaper.core.bag.SatchelLook) -> Unit = {},
+    private val satchelLook: () -> SatchelLook = { SatchelLook() },
+    private val onSatchelLook: (SatchelLook) -> Unit = {},
     /** Making pads and stickers, some of them from pictures (Section 9.2). */
     private val pictures: PictureDesk? = null,
     /** Opens a Keepsake's collection (TAG-06). */
@@ -74,12 +115,12 @@ class WorkshopView(
     /** The open bench for a pad or a sticker, and the desk for drawing one (test hooks). */
     internal var padBench: PadBench? = null
         private set
-    internal var letterBench: app.gumpaper.app.letters.LetterBench? = null
+    internal var letterBench: LetterBench? = null
         private set
     internal var stickerDesk: StickerDesk? = null
         private set
     /** Cutting a sticker out of a picture (test hook). */
-    internal var cutting: app.gumpaper.app.pictures.LookCard? = null
+    internal var cutting: LookCard? = null
         private set
     /** A cover, spine, flap or divider being decorated up close (BAG-17, LETTER-01), if any. */
     internal var decorBoard: DecorBoard? = null
@@ -95,9 +136,9 @@ class WorkshopView(
         }
 
     private val table = TableView()
-    private lateinit var settingsPill: android.view.View
+    private lateinit var settingsPill: View
     private lateinit var makePill: View
-    private lateinit var decoratePill: android.widget.TextView
+    private lateinit var decoratePill: TextView
     private lateinit var decorateHint: View
 
     /** Decorate mode: touches draw on the bag with the tool in hand instead of moving things. */
@@ -132,7 +173,7 @@ class WorkshopView(
     private fun boardFor(b: BookCover, spine: Boolean): DecorBoard.Wearer {
         val h = BookArt.H; val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle })
         // As it is now: its colour or ink may have changed since it was drawn.
-        return if (spine) DecorBoard.Wearer(app.gumpaper.core.bag.BagInk.spineOf(b.book.id), DecorBoard.Kind.SPINE, BookArt.SPINE_W, h, RectF(0f, 14f, BookArt.SPINE_W, h - 14f), b.coverArgb) { c, k, d -> face.pxPerMm = k; BookArt.spine(c, b, 0f, 0f, face, d) }
+        return if (spine) DecorBoard.Wearer(BagInk.spineOf(b.book.id), DecorBoard.Kind.SPINE, BookArt.SPINE_W, h, RectF(0f, 14f, BookArt.SPINE_W, h - 14f), b.coverArgb) { c, k, d -> face.pxPerMm = k; BookArt.spine(c, b, 0f, 0f, face, d) }
             else {
                 // Written on up close, its ink changes while it is shown.
                 var bytes = contents.labelBytes(b.book.id); var now = b.label
@@ -152,7 +193,7 @@ class WorkshopView(
      * [onLeft] runs when its board goes, whether anything was put on it or not.
      */
     fun finishBook(b: BookCover, onLeft: () -> Unit) {
-        val board = openDecorBoard(boardFor(b, spine = false), finishing = if (b.book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) "notebook" else "Bible")
+        val board = openDecorBoard(boardFor(b, spine = false), finishing = if (b.book.kind == BookKind.NOTEBOOK) "notebook" else "Bible")
         if (board == null) onLeft() else afterBoard = onLeft
     }
     private var afterBoard: (() -> Unit)? = null
@@ -176,9 +217,9 @@ class WorkshopView(
         return all.zip(BookArt.spots(all, raise = false))
     }
 
-    fun decorateDivider(d: app.gumpaper.core.model.Divider): DecorBoard? {
+    fun decorateDivider(d: Divider): DecorBoard? {
         val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }); val books = booksOn(d.id)
-        return openDecorBoard(DecorBoard.Wearer(app.gumpaper.core.bag.BagInk.faceOf(d.id), DecorBoard.Kind.FACE, FACE_W.toFloat(), FACE_H.toFloat(), RectF(4f, 4f, FACE_W.toFloat() - 4f, FACE_H.toFloat() - 4f), d.argb, TAB_H.toFloat(),
+        return openDecorBoard(DecorBoard.Wearer(BagInk.faceOf(d.id), DecorBoard.Kind.FACE, FACE_W.toFloat(), FACE_H.toFloat(), RectF(4f, 4f, FACE_W.toFloat() - 4f, FACE_H.toFloat() - 4f), d.argb, TAB_H.toFloat(),
             covered = { x, y -> face.itemAt(contents, d.id, x, y) != null || face.containerAt(contents, d.id, null, x, y) != null || books.any { it.second.contains(x, y) } }) { c, k, on ->
             face.pxPerMm = k; face.things = on; face.draw(c, contents, d.id)
             for ((b, at) in books) BookArt.draw(c, b, at.left, at.top, face)
@@ -201,17 +242,17 @@ class WorkshopView(
     fun closeDecorBoard() { decorBoard?.let { it.finishTyping(); removeView(it) }; decorBoard = null; table.refresh(); afterBoard?.let { afterBoard = null; it() } }
 
     /** A short note over the worktable, for a drop that can't happen (a full loop, the eraser's slot). */
-    private fun note(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
+    private fun note(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
     /** A stylus line across the worktable through face points (millimetres), for checks. */
     internal fun penOnTable(pointsMm: List<FloatArray>, eraser: Boolean = false, finger: Boolean = false) {
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (eraser) MotionEvent.TOOL_TYPE_ERASER else if (finger) MotionEvent.TOOL_TYPE_FINGER else MotionEvent.TOOL_TYPE_STYLUS })
-        val t0 = android.os.SystemClock.uptimeMillis()
+        val t0 = SystemClock.uptimeMillis()
         pointsMm.forEachIndexed { i, mm ->
             val v = table.toView(mm[0], mm[1])
             val c = MotionEvent.PointerCoords().apply { x = v[0]; y = v[1]; pressure = 0.6f; size = 0.01f }
             val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; pointsMm.size - 1 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
-            MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_STYLUS, 0).also { table.dispatchTouchEvent(it); it.recycle() }
+            MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0).also { table.dispatchTouchEvent(it); it.recycle() }
         }
     }
     private val listener: () -> Unit = { post {
@@ -229,23 +270,23 @@ class WorkshopView(
         val gap = Ui.dp(context, 10f).toInt()
         val make = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-            addView(Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
+            addView(Ui.iconPill(context, IconDrawable.Icon.UNDO, "Undo") { workshop.undo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+            addView(Ui.iconPill(context, IconDrawable.Icon.REDO, "Redo") { workshop.redo() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap * 4 })
             // One "Make new" button opens a card of everything that can be made, grouped (owner,
             // 2026-12-19: a row of make buttons won't scale as stationery types are added).
-            makePill = Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.MAKE, "Make new") { openMakeCard() }
+            makePill = Ui.iconTextPill(context, IconDrawable.Icon.MAKE, "Make new") { openMakeCard() }
             addView(makePill)
-            decoratePill = Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.EDIT, "Decorate") { setDecorating(!decorating) }
+            decoratePill = Ui.iconTextPill(context, IconDrawable.Icon.EDIT, "Decorate") { setDecorating(!decorating) }
             addView(decoratePill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         }
         make.elevation = Ui.dp(context, 4f)
         addView(make, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
         // Decorate mode (owner, 2026-12-19): while it is on, finger or pen draws on the bag with the
         // tool picked in the quick-slot strip and nothing moves; off, the workshop arranges as before.
-        decorateHint = android.widget.TextView(context).apply {
+        decorateHint = TextView(context).apply {
             typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
             text = "Tap a tool to take it in hand, then draw on the bag, its tabs, name tapes and covers. Stickers, tape and lettering go where you tap. Nothing moves until you tap Decorate again."
-            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
+            background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
             val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
         }
         // On an upright screen it is narrower, to stay clear of Settings and Done in the corner.
@@ -254,7 +295,7 @@ class WorkshopView(
         // BAG-17: the satchel's material, colour and name come from tapping its buckle on the flap
         // (owner, 2026-12-20: a separate satchel button did the same thing twice).
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
-        settingsPill = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
+        settingsPill = Ui.iconPill(context, IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
         val leave = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; clipToPadding = false; clipChildren = false
             addView(settingsPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
@@ -267,24 +308,24 @@ class WorkshopView(
 
 
     /** The open settings card, if any. */
-    internal var settings: android.widget.PopupWindow? = null
+    internal var settings: PopupWindow? = null
     /** The open menu of a tool, holder, book or divider (UX-15; tests). */
-    internal var menuShown: android.widget.PopupWindow? = null
+    internal var menuShown: PopupWindow? = null
         private set
 
     fun openSettings() {
         settings?.dismiss()
-        settings = app.gumpaper.app.SettingsCard.show(settingsPill, app.gumpaper.app.SettingsCard(context, Ui.themeChoice(context), leftHanded,
+        settings = SettingsCard.show(settingsPill, SettingsCard(context, Ui.themeChoice(context), leftHanded,
             onTheme = { settings?.dismiss(); onThemeChoice(it) },
             onHand = { settings?.dismiss(); onHandChoice(it) },
-            onCrashLogs = { settings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) },
+            onCrashLogs = { settings?.dismiss(); CrashLogView.open(context) },
             onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }, storage = pictures?.storage))
     }
 
     /** A finger drag across the worktable between two face points (millimetres), for checks. */
     internal fun dragOnTable(fromMm: FloatArray, toMm: FloatArray) {
         val a = table.toView(fromMm[0], fromMm[1]); val b = table.toView(toMm[0], toMm[1])
-        val t = android.os.SystemClock.uptimeMillis()
+        val t = SystemClock.uptimeMillis()
         fun send(action: Int, x: Float, y: Float, dt: Long) = MotionEvent.obtain(t, t + dt, action, x, y, 0).also { table.dispatchTouchEvent(it); it.recycle() }
         send(MotionEvent.ACTION_DOWN, a[0], a[1], 0)
         for (i in 1..12) send(MotionEvent.ACTION_MOVE, a[0] + (b[0] - a[0]) * i / 12f, a[1] + (b[1] - a[1]) * i / 12f, i * 16L)
@@ -309,7 +350,7 @@ class WorkshopView(
     }
 
     /** Whether [d]'s tab picture stays as it is: the books standing on it are found by it. */
-    private fun pictureKept(d: app.gumpaper.core.model.Divider) = d.icon == "book" || (d.icon == "notebook" && booksOn(d.id).isNotEmpty())
+    private fun pictureKept(d: Divider) = d.icon == "book" || (d.icon == "notebook" && booksOn(d.id).isNotEmpty())
 
     /** Opens the current divider's colour and tab-picture card (as its menu does). */
     internal fun openDividerStyle() {
@@ -320,15 +361,15 @@ class WorkshopView(
     }
 
     /** The open colour/picture picker card, if any. */
-    internal var stylePicker: android.widget.PopupWindow? = null
+    internal var stylePicker: PopupWindow? = null
 
     /** The open satchel picker, if any (BAG-17). */
-    internal var satchelPicker: android.widget.PopupWindow? = null
+    internal var satchelPicker: PopupWindow? = null
         private set
 
     /** CREATE-07: the next cover colour for a bound Bible. */
     fun nextCover(b: BookCover) {
-        val colours = app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS
+        val colours = BindingWorkshop.COVER_COLOURS
         desk?.restyleCover(b.book.id, coverArgb = colours[(colours.indexOf(b.coverArgb) + 1).mod(colours.size)])
     }
 
@@ -424,10 +465,10 @@ class WorkshopView(
         if (it.stationery.tool == ToolType.LETTERING) {
             if (desk == null || styleOf(style) !is LetterStyle) return
             closeBench()
-            letterBench = show(app.gumpaper.app.letters.LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen()) { closeBench() })
+            letterBench = show(LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen()) { closeBench() })
             return
         }
-        if (it.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) {
+        if (it.stationery.tool in SHEET_TOOLS) {
             if (desk == null || styleOf(style) !is Sheet) return
             closeBench()
             padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen(), keepsakeOffer(item)) { closeBench() })
@@ -440,7 +481,7 @@ class WorkshopView(
     // ---- Keepsakes (TOOL-06, TAG-05) ----
 
     private fun keepsakeOffer(id: Id): (() -> Unit)? =
-        if (contents.item(id)?.stationery?.tool in app.gumpaper.core.model.KEEPSAKE_TOOLS) ({ confirmKeepsake(id) }) else null
+        if (contents.item(id)?.stationery?.tool in KEEPSAKE_TOOLS) ({ confirmKeepsake(id) }) else null
 
     /** TOOL-06: says what a Keepsake is and that it is for good, then makes it one. */
     internal fun confirmKeepsake(id: Id): AlertDialog? {
@@ -483,7 +524,7 @@ class WorkshopView(
             var x = BagFace.EDGE + 2f
             while (x <= FACE_W - BagFace.EDGE - w) {
                 // Covering nothing matters most, then staying close to where the tool was.
-                val c = covered(x, y) * 1000 + kotlin.math.hypot((x - x0).toDouble(), (y - y0).toDouble())
+                val c = covered(x, y) * 1000 + hypot((x - x0).toDouble(), (y - y0).toDouble())
                 if (c < cost) { cost = c; best = x to y }
                 x += 4f
             }
@@ -544,7 +585,7 @@ class WorkshopView(
         val desk = pictures ?: return
         closeBench()
         stickerDesk = show(StickerDesk(context, contents.inkTools(), { styleOf(it) as? BrushStyle }, meshes, onMade = { drawn, size ->
-            desk.keep(drawn) { p -> desk.outline(p) { rings -> closeBench(); keepSticker(Sheet(cutTo(p, app.gumpaper.core.model.Contour.outside(rings), size).copy(borderMm = 1.5), size)) } }
+            desk.keep(drawn) { p -> desk.outline(p) { rings -> closeBench(); keepSticker(Sheet(cutTo(p, Contour.outside(rings), size).copy(borderMm = 1.5), size)) } }
         }, onCancel = { closeBench() }))
     }
 
@@ -558,16 +599,16 @@ class WorkshopView(
         val desk = pictures ?: return
         val k = STICKER_MM / maxOf(p.widthPx, p.heightPx); val size = MmSize(maxOf(Sheet.MIN_MM, p.widthPx * k), maxOf(Sheet.MIN_MM, p.heightPx * k))
         closeBench()
-        cutting = show(app.gumpaper.app.pictures.LookCard(context, "Cut your sticker", size, cutTo(p, rings, size), 1f, app.gumpaper.core.model.CutShape.entries, canCrop = true, contents.swatches,
-            draw = { c, look, px, _ -> desk.art.drawPiece(c, Sheet(look, size), app.gumpaper.core.model.SurfaceKind.STICKER, desk.bag, px) },
+        cutting = show(LookCard(context, "Cut your sticker", size, cutTo(p, rings, size), 1f, CutShape.entries, canCrop = true, contents.swatches,
+            draw = { c, look, px, _ -> desk.art.drawPiece(c, Sheet(look, size), SurfaceKind.STICKER, desk.bag, px) },
             onDone = { look -> closeBench(); keepSticker(Sheet(look, size)) }, onClose = { closeBench() }))
     }
 
     /** Picture [p] at [size], cut along [rings] (in shares of it) when it has clear parts. */
-    private fun cutTo(p: Picture, rings: List<DoubleArray>, size: MmSize): app.gumpaper.core.model.ObjectLook {
+    private fun cutTo(p: Picture, rings: List<DoubleArray>, size: MmSize): ObjectLook {
         val cut = rings.map { r -> DoubleArray(r.size) { i -> r[i] * if (i % 2 == 0) size.width else size.height } }
-        return if (cut.isEmpty()) app.gumpaper.core.model.ObjectLook(picture = p.hash)
-        else app.gumpaper.core.model.ObjectLook(picture = p.hash, shape = app.gumpaper.core.model.CutShape.FREE, cut = app.gumpaper.core.model.Outline(cut))
+        return if (cut.isEmpty()) ObjectLook(picture = p.hash)
+        else ObjectLook(picture = p.hash, shape = CutShape.FREE, cut = Outline(cut))
     }
 
     /** The open "Make new" card, if any: laid over the worktable above the button, closed by tapping outside it. */
@@ -717,7 +758,7 @@ class WorkshopView(
         /** The Keepsake pressed in its pocket: dragging takes the whole pocket along, a tap is on the tool. */
         private var pressedKeepsake: Id? = null
         /** A divider tab held to slide it along the top edge (owner, 2026-12-18: hold and drag). */
-        private var tabDrag: app.gumpaper.core.model.Divider? = null
+        private var tabDrag: Divider? = null
         private val books = ArrayList<Pair<RectF, BookCover>>()
         /** The cover flap in screen pixels, for drops and taps (BAG-06). */
         val strip = RectF()
@@ -741,9 +782,9 @@ class WorkshopView(
         private var snapDx = 0.0; private var snapDy = 0.0
         private var guides: List<Arrange.Guide> = emptyList()
         /** Everything but the lifted thing, kept as one picture while dragging. */
-        private val still = app.gumpaper.app.surface.StillScene("worktable")
+        private val still = StillScene("worktable")
         /** The worktable under a line being written, which alone is drawn again for each point. */
-        private val written = app.gumpaper.app.surface.StillScene("written on", picture = false)
+        private val written = StillScene("written on", picture = false)
         /** An open holder's edit pill pressed, waiting for the finger to lift. */
         private var pillTap: Id? = null
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.35f; color = 0xCCFFF3D6.toInt(); pathEffect = DashPathEffect(floatArrayOf(1.6f, 1.2f), 0f) }
@@ -784,14 +825,14 @@ class WorkshopView(
         private fun flapSlotAt(mx: Float, my: Float) = CoverFlap.slotAt(mx, my - HINGE)
 
         /** The worktable for screen readers: the flap, the tabs, what lies on the divider and the wastebasket. */
-        internal val spoken = app.gumpaper.app.SpokenParts(this) {
+        internal val spoken = SpokenParts(this) {
             layoutFace()
-            val out = ArrayList<app.gumpaper.app.SpokenParts.Part>()
+            val out = ArrayList<SpokenParts.Part>()
             fun view(r: RectF) = RectF(fx + r.left * k, fy + r.top * k, fx + r.right * k, fy + r.bottom * k)
-            out += app.gumpaper.app.SpokenParts.Part("buckle", "The bag's look and name", view(CoverFlap.starRect().apply { offset(0f, HINGE) }))
-            for ((r, it) in slotRects) out += app.gumpaper.app.SpokenParts.Part("slot" to it.stationery.id, BagWords.tool(it, it.stationery.style?.let(styleOf)) + ", on the flap", view(RectF(r).apply { offset(0f, HINGE) }))
+            out += SpokenParts.Part("buckle", "The bag's look and name", view(CoverFlap.starRect().apply { offset(0f, HINGE) }))
+            for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, BagWords.tool(it, it.stationery.style?.let(styleOf)) + ", on the flap", view(RectF(r).apply { offset(0f, HINGE) }))
             out += BagWords.face(contents, face, divider, openContainer, books, styleOf, held.takeIf { decorating }, addTab = true, ::view)
-            out += app.gumpaper.app.SpokenParts.Part("bin", "Wastebasket", RectF(bin))
+            out += SpokenParts.Part("bin", "Wastebasket", RectF(bin))
             out
         }
 
@@ -856,7 +897,7 @@ class WorkshopView(
         private fun lidOpen(): Float {
             if (dragging == null || !moved) return 0f
             if (overBin) return 1f
-            val d = kotlin.math.hypot(dragX - bin.centerX(), dragY - bin.centerY())
+            val d = hypot(dragX - bin.centerX(), dragY - bin.centerY())
             return (1f - (d - bin.width()) / (bin.width() * 5f)).coerceIn(0f, 0.8f)
         }
 
@@ -865,10 +906,10 @@ class WorkshopView(
             val open = lidOpen()
             val base = if (overBin) 0xFF8C6A42.toInt() else 0xFFB08A5A.toInt()
             val inset = bin.width() * 0.12f
-            val body = android.graphics.Path().apply {
+            val body = Path().apply {
                 moveTo(bin.left, bin.top); lineTo(bin.right, bin.top); lineTo(bin.right - inset, bin.bottom); lineTo(bin.left + inset, bin.bottom); close()
             }
-            canvas.drawPath(android.graphics.Path(body).apply { offset(3f, 4f) }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 })
+            canvas.drawPath(Path(body).apply { offset(3f, 4f) }, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 })
             bagPaint.color = base; canvas.drawPath(body, bagPaint)
             canvas.save(); canvas.clipPath(body)
             // Weave: alternating darker bands, and slats that lean with the taper.
@@ -904,7 +945,7 @@ class WorkshopView(
             if (decorating && !replaying && heldTool()?.stationery?.tool.isLaid()) {
                 // Lettering and stickers aren't drawn with: a tap says where they go, or does what a tap always does here.
                 if (e.actionMasked == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y }
-                if (e.actionMasked == MotionEvent.ACTION_UP && kotlin.math.hypot(e.x - downX, e.y - downY) < Ui.dp(context, 12f)) replayTap(downX, downY, e.x, e.y)
+                if (e.actionMasked == MotionEvent.ACTION_UP && hypot(e.x - downX, e.y - downY) < Ui.dp(context, 12f)) replayTap(downX, downY, e.x, e.y)
                 return true
             }
             if (decorating && !replaying) {
@@ -942,21 +983,21 @@ class WorkshopView(
                         else -> face.itemAt(contents, divider, mx, my)?.let { dragging = it.stationery.id; dragDx = mx - it.place.xMm.toFloat(); dragDy = my - it.place.yMm.toFloat(); dragRot = it.place.rotDeg }
                             ?: face.containerAt(contents, divider, openContainer, mx, my)?.let { val b = face.bounds(contents, it, false); dragging = it.container.id; dragDx = mx - b.left; dragDy = my - b.top }
                     }
-                    tabDrag = if (dragging == null && pillTap == null) tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider else null
+                    tabDrag = if (dragging == null && pillTap == null) tabAt(e.x, e.y) as? Divider else null
                 }
                 MotionEvent.ACTION_MOVE -> if (dragging != null) {
                     if (abs(e.x - downX) + abs(e.y - downY) > 12) moved = true
                     dragX = e.x; dragY = e.y; overBin = moved && bin.contains(e.x, e.y)
                     val slotNow = if (moved && (contents.item(dragging!!) ?: contents.keepsake(dragging!!)) != null) flapSlotAt(mx, my).takeIf { my < HINGE + CoverFlap.POKE + 4f } ?: -1 else -1
                     // Dragging a tool or pouch up onto another divider's tab moves it to that divider.
-                    val tabNow = if (moved) (tabAt(e.x, e.y) as? app.gumpaper.core.model.Divider)?.id?.takeIf { it != divider } else null
+                    val tabNow = if (moved) (tabAt(e.x, e.y) as? Divider)?.id?.takeIf { it != divider } else null
                     if (tabNow != face.hoverTab) { face.hoverTab = tabNow; still.invalidate() }
                     dropSlot = slotNow
                     alignLifted(mx, my)
                     invalidate()
                 } else tabDrag?.let { t ->
                     if (abs(e.x - downX) > 12) moved = true
-                    if (moved) { face.tabOverride = t.id to (t.tabX + (e.x - downX) / k / (FACE_W - BagFace.TAB_W).toFloat()).coerceIn(0f, app.gumpaper.core.bag.TabRow.LAST); invalidate() }
+                    if (moved) { face.tabOverride = t.id to (t.tabX + (e.x - downX) / k / (FACE_W - BagFace.TAB_W).toFloat()).coerceIn(0f, TabRow.LAST); invalidate() }
                 }
                 MotionEvent.ACTION_UP -> {
                     val slid = tabDrag; tabDrag = null
@@ -988,7 +1029,7 @@ class WorkshopView(
                     else if (!moved && books.any { it.first.contains(mx, my) }) bibleMenu(books.first { it.first.contains(mx, my) }.second, e.x, e.y)
                     else when (val t = tabAt(e.x, e.y)) {
                         "+" -> addDivider()
-                        is app.gumpaper.core.model.Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
+                        is Divider -> if (t.id == divider) dividerMenu(t, e.x, e.y) else { divider = t.id; openContainer = null }
                         else -> openContainer = null
                     }
                     endLift()
@@ -1023,22 +1064,22 @@ class WorkshopView(
                     val s = ToolArt.size(item.stationery.tool)
                     Arrange.turnedBox(left, top, s.widthMm.toDouble(), s.lengthMm.toDouble(), dragRot)
                 }
-                holder != null -> face.bounds(contents, holder, id == openContainer).let { b -> app.gumpaper.core.MmRect(left, top, left + b.width(), top + b.height()) }
+                holder != null -> face.bounds(contents, holder, id == openContainer).let { b -> MmRect(left, top, left + b.width(), top + b.height()) }
                 else -> return
             }
-            val others = ArrayList<app.gumpaper.core.MmRect>()
+            val others = ArrayList<MmRect>()
             for (o in contents.itemsOn(d)) if (o.stationery.id != id) {
                 val s = ToolArt.size(o.stationery.tool)
                 others += Arrange.turnedBox(o.place.xMm, o.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), o.place.rotDeg)
             }
             for (h in contents.containersOn(d)) if (h.container.id != id) face.bounds(contents, h, h.container.id == openContainer).let { b ->
-                others += app.gumpaper.core.MmRect(b.left.toDouble(), b.top.toDouble(), b.right.toDouble(), b.bottom.toDouble())
+                others += MmRect(b.left.toDouble(), b.top.toDouble(), b.right.toDouble(), b.bottom.toDouble())
             }
             // About a fingertip's wobble on screen, and never more than 2.5 mm.
             val pull = (SNAP_PX * resources.displayMetrics.density / k).toDouble().coerceAtMost(2.5)
             val snap = Arrange.snap(box, others, pull)
             snapDx = snap.dx; snapDy = snap.dy; guides = snap.guides
-            if (!was && guides.isNotEmpty()) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            if (!was && guides.isNotEmpty()) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
 
         /**
@@ -1076,7 +1117,7 @@ class WorkshopView(
                     }
                     if (twisting && e.pointerCount >= 2) {
                         val rot = Arrange.snapAngle(rot0 + (angleOf(e) - angle0))
-                        if (rot != dragRot && rot % 90f == 0f) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        if (rot != dragRot && rot % 90f == 0f) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         // Turn the tool about the first finger: its place swings round with it.
                         val a = Math.toRadians((rot - rot0).toDouble()); val c = Math.cos(a).toFloat(); val s = Math.sin(a).toFloat()
                         dragDx = -(v0x * c - v0y * s); dragDy = -(v0x * s + v0y * c); dragRot = rot
@@ -1108,8 +1149,8 @@ class WorkshopView(
             return swallow
         }
 
-        private fun spanOf(e: MotionEvent) = kotlin.math.hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
-        private fun angleOf(e: MotionEvent) = Math.toDegrees(kotlin.math.atan2((e.getY(1) - e.getY(0)).toDouble(), (e.getX(1) - e.getX(0)).toDouble())).toFloat()
+        private fun spanOf(e: MotionEvent) = hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
+        private fun angleOf(e: MotionEvent) = Math.toDegrees(atan2((e.getY(1) - e.getY(0)).toDouble(), (e.getX(1) - e.getX(0)).toDouble())).toFloat()
 
         /** The tool under a face point: in a quick slot, in a holder that shows its tools, or loose. */
         fun toolUnder(mx: Float, my: Float): BagContents.Item? {
@@ -1125,12 +1166,12 @@ class WorkshopView(
         inner class Wearer(val owner: Id, val base: LabelInk, val local: (Float, Float) -> FloatArray)
 
         fun wearerAt(mx: Float, my: Float): Wearer? {
-            (face.tabAt(contents, mx, my, addTab = false) as? app.gumpaper.core.model.Divider)?.let { d ->
+            (face.tabAt(contents, mx, my, addTab = false) as? Divider)?.let { d ->
                 val x0 = (FACE_W - BagFace.TAB_W).toFloat() * d.tabX
                 return Wearer(d.id, contents.label(d.id).toObject(1.5f, 1f, BagFace.TAB_W.toFloat() - 1.5f, BagFace.TAB_H.toFloat() + 1f)) { x, y -> floatArrayOf(x - x0, y + BagFace.TAB_H.toFloat()) }
             }
             books.firstOrNull { it.first.contains(mx, my) }?.let { (at, b) ->
-                if (b.spineOut) return Wearer(app.gumpaper.core.bag.BagInk.spineOf(b.book.id), b.spineLabel.toObject(1f, 1f, 2f, 2f)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
+                if (b.spineOut) return Wearer(BagInk.spineOf(b.book.id), b.spineLabel.toObject(1f, 1f, 2f, 2f)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
                 return Wearer(b.book.id, BookArt.inkOn(b.label)) { x, y -> floatArrayOf(x - at.left, y - at.top) }
             }
             val open = face.itemInOpen(contents, divider, openContainer, mx, my)
@@ -1155,12 +1196,12 @@ class WorkshopView(
             }
             val d = divider ?: return null
             if (mx !in 0f..FACE_W.toFloat() || my !in 0f..FACE_H.toFloat()) return null
-            val faceOwner = app.gumpaper.core.bag.BagInk.faceOf(d)
+            val faceOwner = BagInk.faceOf(d)
             return Wearer(faceOwner, contents.label(faceOwner).toObject(0f, 0f, 1f, 1f)) { x, y -> floatArrayOf(x, y) }
         }
 
         /** What is laid on the bag up close instead of drawn on it here. */
-        private fun ToolType?.isLaid() = this == ToolType.LETTERING || this in app.gumpaper.core.model.SHEET_TOOLS
+        private fun ToolType?.isLaid() = this == ToolType.LETTERING || this in SHEET_TOOLS
 
         /** With lettering, a sticker, paper or tape in hand, takes it to the book, flap or divider tapped (BAG-19). */
         private fun layAt(mx: Float, my: Float): Boolean {
@@ -1192,21 +1233,21 @@ class WorkshopView(
          * sections (owner 2026-12-20): the same wet ink, the same eraser cutting strokes instead of
          * rubbing them out whole. Bag ink is still kept as label ink on the wearer.
          */
-        private val bagLive = app.gumpaper.app.surface.LiveInk(this, meshes, null)
-        private val writer = app.gumpaper.app.surface.PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") }
+        private val bagLive = LiveInk(this, meshes, null)
+        private val writer = PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") }
 
-        private inner class BagTarget(val w: Wearer, pen: app.gumpaper.app.surface.Pen?) : BagInkTarget(workshop, w.owner, w.base, bagLive, pen, cover = books.any { it.second.book.id == w.owner }) {
+        private inner class BagTarget(val w: Wearer, pen: Pen?) : BagInkTarget(workshop, w.owner, w.base, bagLive, pen, cover = books.any { it.second.book.id == w.owner }) {
             override val pxPerMm get() = k
             // The wearer's own millimetres may be turned (a tool's name tape): three points fix the map.
-            private val toLocal = android.graphics.Matrix().apply {
+            private val toLocal = Matrix().apply {
                 val src = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
                 val dst = FloatArray(6)
                 for (i in 0 until 3) { val q = w.local(mxOf(src[i * 2]), myOf(src[i * 2 + 1])); dst[i * 2] = q[0]; dst[i * 2 + 1] = q[1] }
                 setPolyToPoly(src, 0, dst, 0, 3)
             }
-            override fun viewToSurface() = android.graphics.Matrix(toLocal)
+            override fun viewToSurface() = Matrix(toLocal)
             override fun eraserCursor(at: Triple<Float, Float, Float>?) { invalidate() }
-            override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: app.gumpaper.text.decor.Decor?) {
+            override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) {
                 val same = stroke != null && decor == null && face.liveBase === base && face.live?.first == w.owner
                 face.setWorking(w.owner, base, stroke, decor)
                 if (same) face.moving.again() else written.invalidate()
@@ -1220,7 +1261,7 @@ class WorkshopView(
                 // While decorating a tap only turns to another divider or opens or closes a holder.
                 val mx = mxOf(x1); val my = myOf(y1)
                 when (val t = face.tabAt(contents, mx, my, addTab = false)) {
-                    is app.gumpaper.core.model.Divider -> { if (t.id != divider) { divider = t.id; openContainer = null }; invalidate(); return }
+                    is Divider -> { if (t.id != divider) { divider = t.id; openContainer = null }; invalidate(); return }
                 }
                 // A tap on any tool takes it in hand (owner, 2026-12-20).
                 toolUnder(mx, my)?.let { hold(it.stationery.id); return }
@@ -1229,7 +1270,7 @@ class WorkshopView(
                 return
             }
             replaying = true
-            val t = android.os.SystemClock.uptimeMillis()
+            val t = SystemClock.uptimeMillis()
             MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x0, y0, 0).also { onTouchEvent(it); it.recycle() }
             MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x1, y1, 0).also { onTouchEvent(it); it.recycle() }
             replaying = false
@@ -1252,7 +1293,7 @@ class WorkshopView(
                     val w = wearerAt(mx, my) ?: return
                     penDownX = e.x; penDownY = e.y; writeT0 = e.eventTime
                     val rubbing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || heldTool()?.stationery?.tool == ToolType.ERASER
-                    val pen = heldTool()?.stationery?.let { s -> s.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { app.gumpaper.app.surface.Pen(it, id, s.keepsake) } } }
+                    val pen = heldTool()?.stationery?.let { s -> s.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { Pen(it, id, s.keepsake) } } }
                     if (!writer.down(this, e, BagTarget(w, pen), pen, rubbing, 9f)) return
                     writing = w
                     parent?.requestDisallowInterceptTouchEvent(true)
@@ -1260,7 +1301,7 @@ class WorkshopView(
                 MotionEvent.ACTION_MOVE -> if (writing != null) writer.move(e)
                 MotionEvent.ACTION_UP -> if (writing != null) {
                     // A quick pen tap acts like a finger tap (switch tab, take a tool), not a dot.
-                    if (e.eventTime - writeT0 < 250 && kotlin.math.hypot(e.x - penDownX, e.y - penDownY) < 1.5f * k) {
+                    if (e.eventTime - writeT0 < 250 && hypot(e.x - penDownX, e.y - penDownY) < 1.5f * k) {
                         writer.cancel(); endWriting(); replayTap(penDownX, penDownY, e.x, e.y); return
                     }
                     writer.up(e); endWriting()
@@ -1356,24 +1397,24 @@ class WorkshopView(
         }
 
         /** The shared menu (UX-15) beside the finger at ([x], [y]) on the worktable. */
-        private fun menu(x: Float, y: Float, title: String, items: List<app.gumpaper.app.surface.HoldMenu.Item>) {
+        private fun menu(x: Float, y: Float, title: String, items: List<HoldMenu.Item>) {
             val r = Ui.dp(context, 26f)
-            menuShown = app.gumpaper.app.surface.HoldMenu.show(this@WorkshopView, android.graphics.RectF(x - r, y - r, x + r, y + r), title, items)
+            menuShown = HoldMenu.show(this@WorkshopView, RectF(x - r, y - r, x + r, y + r), title, items)
         }
-        private fun item(icon: app.gumpaper.app.IconDrawable.Icon?, label: String, danger: Boolean = false, enabled: Boolean = true, act: () -> Unit) = app.gumpaper.app.surface.HoldMenu.Item(icon, label, danger, enabled, act)
+        private fun item(icon: IconDrawable.Icon?, label: String, danger: Boolean = false, enabled: Boolean = true, act: () -> Unit) = HoldMenu.Item(icon, label, danger, enabled, act)
 
         private fun containerMenu(id: Id, x: Float, y: Float) {
             val h = contents.container(id) ?: return
             val kept = h.container.kind == ContainerKind.KEEPSAKE
             val colours = if (kept) POCKET_COLOURS else if (h.container.kind == ContainerKind.PEN_ROLL || h.container.kind == ContainerKind.LOOP || h.container.kind == ContainerKind.TAPE_RING) ROLL_COLOURS else if (h.container.kind == ContainerKind.TYPE_CASE) WOOD_COLOURS else if (h.container.kind == ContainerKind.STICKER_BOOK) BOOK_COLOURS else POUCH_COLOURS
-            val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
-            if (kept) items += item(app.gumpaper.app.IconDrawable.Icon.KEEPSAKE, "See its clippings") { onCollection(id) }
-            if (!h.container.kind.alwaysOpen) items += item(app.gumpaper.app.IconDrawable.Icon.CLOSE, "Close it") { openContainer = null }
-            items += item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Colour") { pickStyle(x, y, colours, h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } } }
-            if (h.container.kind == ContainerKind.POUCH) items += item(app.gumpaper.app.IconDrawable.Icon.FINISH, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh") {
+            val items = ArrayList<HoldMenu.Item>()
+            if (kept) items += item(IconDrawable.Icon.KEEPSAKE, "See its clippings") { onCollection(id) }
+            if (!h.container.kind.alwaysOpen) items += item(IconDrawable.Icon.CLOSE, "Close it") { openContainer = null }
+            items += item(IconDrawable.Icon.COLOUR, "Colour") { pickStyle(x, y, colours, h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } } }
+            if (h.container.kind == ContainerKind.POUCH) items += item(IconDrawable.Icon.FINISH, if (h.container.material == "mesh") "Make it canvas" else "Make it clear mesh") {
                 workshop.restyleContainer(id, if (h.container.material == "mesh") "canvas" else "mesh", h.container.argb)
             }
-            items += item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) {
+            items += item(IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) {
                 val n = contents.itemsIn(id).size
                 if (n == 0 || kept) workshop.trashContainer(id)
                 else AlertDialog.Builder(context).setMessage("Move this ${h.container.kind.label()} and the $n things in it to the wastebasket?")
@@ -1386,22 +1427,22 @@ class WorkshopView(
             val item = contents.item(id) ?: return
             val eraser = item.stationery.tool == ToolType.ERASER
             val inSlots = id in contents.quickSlotIds
-            val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
+            val items = ArrayList<HoldMenu.Item>()
             val keepsake = item.stationery.keepsake
-            if (keepsake != null) items += item(app.gumpaper.app.IconDrawable.Icon.KEEPSAKE, "See its clippings") { onCollection(keepsake) }
-            if (!eraser && item.stationery.style != null && keepsake == null) items += item(app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit") { openBench(id) }
-            if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.COPY, "Duplicate") { workshop.duplicate(id) }
-            items += item(app.gumpaper.app.IconDrawable.Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots",
+            if (keepsake != null) items += item(IconDrawable.Icon.KEEPSAKE, "See its clippings") { onCollection(keepsake) }
+            if (!eraser && item.stationery.style != null && keepsake == null) items += item(IconDrawable.Icon.EDIT, "Edit") { openBench(id) }
+            if (!eraser) items += item(IconDrawable.Icon.COPY, "Duplicate") { workshop.duplicate(id) }
+            items += item(IconDrawable.Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots",
                 enabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS) { workshop.toggleQuickSlot(id) }
             // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
             val taped = !contents.label(id).isEmpty
-            val flat = item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS || item.stationery.tool == ToolType.LETTERING
-            if (!eraser && !flat) items += item(app.gumpaper.app.IconDrawable.Icon.LABEL, if (taped) "Peel off the name tape" else "Wrap a name tape") { workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK) }
+            val flat = item.stationery.tool in SHEET_TOOLS || item.stationery.tool == ToolType.LETTERING
+            if (!eraser && !flat) items += item(IconDrawable.Icon.LABEL, if (taped) "Peel off the name tape" else "Wrap a name tape") { workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK) }
             // Turning: two fingers while dragging, or a quarter turn at a time from here.
             val loose = !eraser && !inSlots && item.place.container == null
-            if (loose) items += item(app.gumpaper.app.IconDrawable.Icon.REDO, "Turn a quarter") { turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)) }
-            if (loose && item.place.rotDeg != 0f) items += item(app.gumpaper.app.IconDrawable.Icon.UNDO, "Stand upright") { turn(id, 0f) }
-            if (!eraser) items += item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) { workshop.trash(id) }
+            if (loose) items += item(IconDrawable.Icon.REDO, "Turn a quarter") { turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)) }
+            if (loose && item.place.rotDeg != 0f) items += item(IconDrawable.Icon.UNDO, "Stand upright") { turn(id, 0f) }
+            if (!eraser) items += item(IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) { workshop.trash(id) }
             menu(x, y, if (keepsake != null) item.stationery.tool.keepsakeTitle() else item.stationery.tool.title(), items)
         }
 
@@ -1422,45 +1463,45 @@ class WorkshopView(
 
         private fun bibleMenu(b: BookCover, x: Float, y: Float) {
             val desk = desk ?: return
-            if (b.book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) { notebookMenu(b, x, y); return }
+            if (b.book.kind == BookKind.NOTEBOOK) { notebookMenu(b, x, y); return }
             val isDefault = desk.defaultId() == b.book.id
             menu(x, y, "Bible", listOf(
-                item(app.gumpaper.app.IconDrawable.Icon.DONE, if (isDefault) "Your default Bible" else "Make default Bible", enabled = !isDefault) { desk.setDefault(b.book.id); invalidate() },
+                item(IconDrawable.Icon.DONE, if (isDefault) "Your default Bible" else "Make default Bible", enabled = !isDefault) { desk.setDefault(b.book.id); invalidate() },
                 // CREATE-07: covers stay decoratable after binding.
-                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) } },
+                item(IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleCover(b.book.id, coverArgb = c); postDelayed({ invalidate() }, 120) } },
                 *standing(b),
                 // WU-20: a separate Bible full of test notes, for checking speed on heavy data (PERF-11).
-                item(app.gumpaper.app.IconDrawable.Icon.COPY, "Make a test copy with heavy data") { confirmTestBible(b.book) },
-                item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete Bible", danger = true) { confirmTrashBible(b.book) },
+                item(IconDrawable.Icon.COPY, "Make a test copy with heavy data") { confirmTestBible(b.book) },
+                item(IconDrawable.Icon.THROW_AWAY, "Delete Bible", danger = true) { confirmTrashBible(b.book) },
             ))
         }
 
         /** Decorating a book and turning it on the divider (BAG-17, LETTER-01, BAG-03). */
         private fun standing(b: BookCover) = arrayOf(
-            item(app.gumpaper.app.IconDrawable.Icon.STICKER, "Decorate the cover") { decorateBook(b, spine = false) },
-            item(app.gumpaper.app.IconDrawable.Icon.ALONG, "Decorate the spine") { decorateBook(b, spine = true) },
-            item(app.gumpaper.app.IconDrawable.Icon.SPINE, if (b.spineOut) "Stand it front out" else "Stand it spine out") { workshop.standSpineOut(b.book.id, !b.spineOut) },
+            item(IconDrawable.Icon.STICKER, "Decorate the cover") { decorateBook(b, spine = false) },
+            item(IconDrawable.Icon.ALONG, "Decorate the spine") { decorateBook(b, spine = true) },
+            item(IconDrawable.Icon.SPINE, if (b.spineOut) "Stand it front out" else "Stand it spine out") { workshop.standSpineOut(b.book.id, !b.spineOut) },
         )
 
         /** A notebook in the bag: its cover colour (CREATE-07) and deleting it (SAFE-09). */
         private fun notebookMenu(b: BookCover, x: Float, y: Float) {
             val desk = desk ?: return
             menu(x, y, "Notebook", listOf(
-                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, app.gumpaper.app.create.BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleNotebookCover(b.book.id, c); postDelayed({ invalidate() }, 120) } },
+                item(IconDrawable.Icon.COLOUR, "Cover colour") { pickStyle(x, y, BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> desk.restyleNotebookCover(b.book.id, c); postDelayed({ invalidate() }, 120) } },
                 *standing(b),
-                item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete notebook", danger = true) { confirmTrashNotebook(b.book) },
+                item(IconDrawable.Icon.THROW_AWAY, "Delete notebook", danger = true) { confirmTrashNotebook(b.book) },
             ))
         }
 
-        private fun dividerMenu(d: app.gumpaper.core.model.Divider, x: Float, y: Float) {
+        private fun dividerMenu(d: Divider, x: Float, y: Float) {
             // Tabs slide by holding and dragging them; colour and picture come from a picker card.
             menu(x, y, "Divider", listOf(
-                item(app.gumpaper.app.IconDrawable.Icon.COLOUR, if (pictureKept(d)) "Colour" else "Colour and tab picture") {
+                item(IconDrawable.Icon.COLOUR, if (pictureKept(d)) "Colour" else "Colour and tab picture") {
                     pickStyle(x, y, DIVIDER_COLOURS, d.argb, if (pictureKept(d)) null else TabIcons.CHOICES, d.icon,
                         onIcon = { i -> workshop.restyleDivider(d.id, icon = i) }) { c -> workshop.restyleDivider(d.id, argb = c) }
                 },
-                item(app.gumpaper.app.IconDrawable.Icon.STICKER, "Decorate it") { decorateDivider(d) },
-                item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete divider", danger = true) {
+                item(IconDrawable.Icon.STICKER, "Decorate it") { decorateDivider(d) },
+                item(IconDrawable.Icon.THROW_AWAY, "Delete divider", danger = true) {
                     val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
                     val books = booksOn(d.id).size
                     // BAG-03: deleting a divider with contents asks first.
@@ -1473,7 +1514,7 @@ class WorkshopView(
     }
 
     /** WU-20: asks first, then makes the heavy test Bible in the background with a waiting note. */
-    fun confirmTestBible(like: app.gumpaper.core.model.Book): AlertDialog? {
+    fun confirmTestBible(like: Book): AlertDialog? {
         val desk = desk ?: return null
         return AlertDialog.Builder(context).setTitle("Make a test Bible?")
             .setMessage("This binds a separate copy of this Bible and fills it with years of made-up marks and 3,000 notes, for performance testing. Your own Bibles are not changed. It can take a few minutes, and you can delete the copy from its menu afterwards.")
@@ -1488,7 +1529,7 @@ class WorkshopView(
     }
 
     /** SAFE-09: a notebook goes to the wastebasket with its pages; it can be put back from there. */
-    fun confirmTrashNotebook(book: app.gumpaper.core.model.Book): AlertDialog? {
+    fun confirmTrashNotebook(book: Book): AlertDialog? {
         val desk = desk ?: return null
         return AlertDialog.Builder(context).setTitle("Delete this notebook?")
             .setMessage("It goes to the wastebasket with all its pages, headings, clippings and ink, and you can put it back from there. Its clippings stop showing beside their verses until then.")
@@ -1499,7 +1540,7 @@ class WorkshopView(
      * BIBLE-08 to BIBLE-10: the last Bible can't go (and says why); deleting warns that its notes
      * and ink are lost once it is thrown away, and deleting the default picks the next default.
      */
-    fun confirmTrashBible(book: app.gumpaper.core.model.Book): AlertDialog? {
+    fun confirmTrashBible(book: Book): AlertDialog? {
         val desk = desk ?: return null
         if (!desk.canTrash(book)) return AlertDialog.Builder(context).setTitle("This is your only Bible")
             .setMessage("A bag with Bibles always keeps at least one. Make another Bible first if you want to replace this one.")
@@ -1518,12 +1559,12 @@ class WorkshopView(
         val pad = Ui.dp(context, 20f).toInt()
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0)
-            addView(android.widget.TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context); text = "$warning\n\nThis is your default Bible. Which one should be the default instead?"; setTextColor(Ui.INK); textSize = 15f })
-            addView(android.widget.RadioGroup(context).apply {
+            addView(TextView(context).apply { typeface = Ui.font(context); text = "$warning\n\nThis is your default Bible. Which one should be the default instead?"; setTextColor(Ui.INK); textSize = 15f })
+            addView(RadioGroup(context).apply {
                 others.forEachIndexed { i, c ->
-                    addView(android.widget.RadioButton(context).apply {
+                    addView(RadioButton(context).apply {
                         id = View.generateViewId(); text = "Bible ${desk.covers().indexOfFirst { it.book.id == c.book.id } + 1}"
-                        buttonTintList = android.content.res.ColorStateList.valueOf(c.coverArgb); isChecked = i == 0
+                        buttonTintList = ColorStateList.valueOf(c.coverArgb); isChecked = i == 0
                         setOnCheckedChangeListener { _, on -> if (on) chosen = c.book.id }
                     })
                 }

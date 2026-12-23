@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import app.gumpaper.core.export.ExportPlan
 import app.gumpaper.core.export.ExportPlan.Format
+import app.gumpaper.ink.PhotoDetail
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
 import java.io.File
@@ -54,7 +55,7 @@ object Exporter {
     }
 
     fun pdf(meshes: Strokes.MeshCache, sheets: List<Sheet>, out: File, quality: ExportPlan.Quality = ExportPlan.Quality.PRINT, photos: Int = 1) {
-        val renderer = TileRenderer(meshes, vectorInk = true, photos = app.gumpaper.ink.PhotoDetail(quality.dpi / 25.4, ExportPlan.photoPixels(photos)))
+        val renderer = TileRenderer(meshes, vectorInk = true, photos = PhotoDetail(quality.dpi / 25.4, ExportPlan.photoPixels(photos)))
         val doc = PdfDocument()
         try {
             val k = ExportPlan.PX_PER_MM

@@ -5,14 +5,21 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.core.Id
@@ -20,8 +27,10 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Surface
 import app.gumpaper.ink.PageDrawing
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.store.Document
 import app.gumpaper.store.NotebookShelf
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * The page overview of a paged notebook (NOTE-05): a sheet of page thumbnails laid out on the
@@ -51,7 +60,7 @@ class PageOverview(
     private val renderer = TileRenderer(mode.view.meshes)
     private val thumbs = HashMap<Id, Bitmap>()
     private val pagesChanged: () -> Unit = { post { rebuild() } }
-    private val inkChanged = app.gumpaper.store.Document.Listener { s, _ -> post { thumbs.remove(mode.view.heading(s)?.page ?: s); rebuild() } }
+    private val inkChanged = Document.Listener { s, _ -> post { thumbs.remove(mode.view.heading(s)?.page ?: s); rebuild() } }
 
     init {
         setBackgroundColor(0x66000000)
@@ -68,7 +77,7 @@ class PageOverview(
             typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.9f
             text = "Tap a page to open it. Hold a page to drag it somewhere else, or let go for more."
         })
-        head.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { onShare(mode.view.currentPage) },
+        head.addView(Ui.iconTextPill(context, IconDrawable.Icon.SHARE, "Share") { onShare(mode.view.currentPage) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         head.addView(Ui.donePill(context) { onClose() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         card.addView(head)
@@ -124,17 +133,17 @@ class PageOverview(
         seenY = scroll.scrollY
         val middle = seenY + h / 2
         cells.filter { (c, _) -> c.bottom > scroll.scrollY - h && c.top < scroll.scrollY + 2 * h }
-            .sortedBy { (c, _) -> kotlin.math.abs((c.top + c.bottom) / 2 - middle) }.forEach { (_, t) -> t.ask() }
+            .sortedBy { (c, _) -> abs((c.top + c.bottom) / 2 - middle) }.forEach { (_, t) -> t.ask() }
     }
 
     private fun accessibilityActions(v: View, acts: List<Pair<String, () -> Unit>>) {
         val ids = acts.map { View.generateViewId() to it }
         v.accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
-                ids.forEach { (k, a) -> info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(k, a.first)) }
+                ids.forEach { (k, a) -> info.addAction(AccessibilityNodeInfo.AccessibilityAction(k, a.first)) }
             }
-            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean =
+            override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean =
                 ids.firstOrNull { it.first == action }?.let { it.second.second(); true } ?: super.performAccessibilityAction(host, action, args)
         }
     }
@@ -152,11 +161,11 @@ class PageOverview(
         val stored = mode.stored
         val loc = IntArray(2); anchor.getLocationInWindow(loc)
         val me = IntArray(2); getLocationInWindow(me)
-        val r = android.graphics.RectF((loc[0] - me[0]).toFloat(), (loc[1] - me[1]).toFloat(), (loc[0] - me[0] + anchor.width).toFloat(), (loc[1] - me[1] + anchor.height).toFloat())
+        val r = RectF((loc[0] - me[0]).toFloat(), (loc[1] - me[1]).toFloat(), (loc[0] - me[0] + anchor.width).toFloat(), (loc[1] - me[1] + anchor.height).toFloat())
         menuShown = HoldMenu.show(this, r, "Page ${i + 1}", listOf(
-            HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.COPY, "Duplicate") { NotebookShelf.duplicate(mode.doc, mode.book.id, stored, s.id, System.currentTimeMillis(), Id::new) },
-            HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.SHARE, "Share…") { onShare(i) },
-            HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.THROW_AWAY, "Delete page", danger = true) { delete(s, i) },
+            HoldMenu.Item(IconDrawable.Icon.COPY, "Duplicate") { NotebookShelf.duplicate(mode.doc, mode.book.id, stored, s.id, System.currentTimeMillis(), Id::new) },
+            HoldMenu.Item(IconDrawable.Icon.SHARE, "Share…") { onShare(i) },
+            HoldMenu.Item(IconDrawable.Icon.THROW_AWAY, "Delete page", danger = true) { delete(s, i) },
         ))
     }
 
@@ -167,7 +176,7 @@ class PageOverview(
     }
 
     /** The open page menu (tests). */
-    var menuShown: android.widget.PopupWindow? = null
+    var menuShown: PopupWindow? = null
         private set
 
     /**
@@ -184,18 +193,18 @@ class PageOverview(
         private val lift = Runnable {
             lifted = true; moved = false
             cell.parent?.requestDisallowInterceptTouchEvent(true)
-            cell.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             cell.animate().scaleX(1.06f).scaleY(1.06f).translationZ(Ui.dp(context, 12f)).setDuration(120).start()
         }
 
-        override fun onTouch(v: View, e: android.view.MotionEvent): Boolean {
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
+                MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY; lifted = false; moved = false
                     v.isPressed = true
                     v.postDelayed(lift, HOLD_MS)
                 }
-                android.view.MotionEvent.ACTION_MOVE -> {
+                MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     if (!lifted) {
                         if (Math.hypot(dx.toDouble(), dy.toDouble()) > Ui.dp(context, 10f)) { v.removeCallbacks(lift); v.isPressed = false }
@@ -204,9 +213,9 @@ class PageOverview(
                         if (moved) { cell.translationX = dx; cell.translationY = dy; mark(dropIndex(e.rawX, e.rawY)) }
                     }
                 }
-                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.removeCallbacks(lift); v.isPressed = false
-                    val up = e.actionMasked == android.view.MotionEvent.ACTION_UP
+                    val up = e.actionMasked == MotionEvent.ACTION_UP
                     if (lifted) {
                         val to = if (moved) dropIndex(e.rawX, e.rawY) else -1
                         mark(-1)
@@ -267,7 +276,7 @@ class PageOverview(
             canvas.drawRect(3f, 4f, width.toFloat(), height.toFloat(), shadow)
             canvas.drawRect(0f, 0f, width - 3f, height - 4f, paper)
             val b = thumbs[s.id]
-            if (b != null) canvas.drawBitmap(b, null, android.graphics.RectF(0f, 0f, width - 3f, height - 4f), bmpPaint)
+            if (b != null) canvas.drawBitmap(b, null, RectF(0f, 0f, width - 3f, height - 4f), bmpPaint)
         }
 
         fun ask() {

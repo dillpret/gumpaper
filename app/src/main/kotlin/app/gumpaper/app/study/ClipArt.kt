@@ -2,31 +2,43 @@ package app.gumpaper.app.study
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import app.gumpaper.app.AppGraph
-import app.gumpaper.core.Id
 import app.gumpaper.app.keepsake.reference
 import app.gumpaper.app.pictures.CutArt
+import app.gumpaper.app.pictures.SheetArt
+import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.CutEdge
+import app.gumpaper.core.model.FrameStyle
+import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
-import app.gumpaper.ink.toPath
+import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.ink.TileContent
+import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.text.BibleArt
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.ink.text.PrintedText
 import app.gumpaper.ink.text.TextColours
+import app.gumpaper.ink.toPath
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
-import app.gumpaper.text.paste.PasteStyle
-import app.gumpaper.text.paste.PasteTypesetter
-import app.gumpaper.text.paste.TypedText
 import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BibleTypesetter
 import app.gumpaper.text.layout.BundledFonts
 import app.gumpaper.text.layout.ClipText
 import app.gumpaper.text.layout.Clipping
+import app.gumpaper.text.layout.FontRef
 import app.gumpaper.text.layout.FrozenLayout
+import app.gumpaper.text.paste.PasteStyle
+import app.gumpaper.text.paste.PasteTypesetter
+import app.gumpaper.text.paste.TypedText
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
@@ -110,8 +122,8 @@ class ClipArt(private val graph: AppGraph) {
      */
     fun render(
         layout: FrozenLayout, look: BibleBinding, k0: Float, behindArgb: Int,
-        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
-        renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN, reference: String? = null,
+        ink: List<Pair<InkPortion, BrushStyle>> = emptyList(),
+        renderer: TileRenderer? = null, cut: ObjectLook = PLAIN, reference: String? = null,
     ): Bitmap {
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = padOf(cut)
@@ -127,8 +139,8 @@ class ClipArt(private val graph: AppGraph) {
 
     /** Room round a clipping's text on every side: its shadow, and its frame when it has one (OBJECT-19). */
     fun padOf(cut: ObjectLook): Double = ClipFade.PAD_MM + when (cut.frame) {
-        app.gumpaper.core.model.FrameStyle.NONE -> 0.0
-        app.gumpaper.core.model.FrameStyle.POLAROID -> cut.frameMm * ObjectLook.POLAROID_FOOT
+        FrameStyle.NONE -> 0.0
+        FrameStyle.POLAROID -> cut.frameMm * ObjectLook.POLAROID_FOOT
         else -> cut.frameMm
     }
 
@@ -138,7 +150,7 @@ class ClipArt(private val graph: AppGraph) {
      */
     fun renderBand(
         layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int, topMm: Double, bottomMm: Double,
-        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>, renderer: app.gumpaper.ink.TileRenderer, cut: ObjectLook = PLAIN,
+        ink: List<Pair<InkPortion, BrushStyle>>, renderer: TileRenderer, cut: ObjectLook = PLAIN,
         reference: String? = null,
     ): Bitmap {
         val w = ((layout.widthMm + 2 * padOf(cut)) * k).toInt().coerceIn(1, 4096); val h = ((bottomMm - topMm) * k).toInt().coerceIn(1, 4096)
@@ -155,30 +167,30 @@ class ClipArt(private val graph: AppGraph) {
      */
     fun drawScrap(
         c: Canvas, layout: FrozenLayout, look: BibleBinding, k: Float, behindArgb: Int,
-        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
-        renderer: app.gumpaper.ink.TileRenderer? = null, cut: ObjectLook = PLAIN,
+        ink: List<Pair<InkPortion, BrushStyle>> = emptyList(),
+        renderer: TileRenderer? = null, cut: ObjectLook = PLAIN,
         /** How far it stands off the paper; what tape holds lies flatter. */
         lift: Float = 1f,
         /** Scripture's reference, printed small under its last verse (CLIP-13); null for pasted text. */
         reference: String? = null,
     ) {
-        val clip = android.graphics.Rect()
+        val clip = Rect()
         val f = Clipping.Fragment(0, (layout.lines.size - 1).coerceAtLeast(0), 0.0, 0.0, layout.widthMm, layout.heightMm)
         val pad = padOf(cut)
-        val size = app.gumpaper.core.MmSize(layout.widthMm, layout.heightMm)
+        val size = MmSize(layout.widthMm, layout.heightMm)
         // What is printed on its paper leaves its cut alone.
         val plain = cut.copy(paperArgb = PLAIN.paperArgb, texture = 0f, ruling = PLAIN.ruling, rulingMm = PLAIN.rulingMm, pattern = PLAIN.pattern, patternArgb = PLAIN.patternArgb, patternMm = PLAIN.patternMm, seed = 0) == PLAIN
-        val framed = cut.frame != app.gumpaper.core.model.FrameStyle.NONE && cut.frameMm > 0
+        val framed = cut.frame != FrameStyle.NONE && cut.frameMm > 0
         // A plain scrap keeps its uneven scissor cut; a chosen shape, edge or frame is drawn as chosen, in millimetres.
-        val outline = if (plain) null else (ObjectShape.outline(size, cut) ?: app.gumpaper.core.model.Outline.rect(size.width, size.height)).toPath()
-        val dark = app.gumpaper.text.layout.BibleBinding.dark(look.paperArgb)
+        val outline = if (plain) null else (ObjectShape.outline(size, cut) ?: Outline.rect(size.width, size.height)).toPath()
+        val dark = BibleBinding.dark(look.paperArgb)
         if (outline == null) ClipFade.drawShadow(c, f, k, behindArgb, lift)
         c.save()
         if (outline == null) c.clipPath(ClipFade.scrapPath(f, k))
         c.translate((pad * k).toFloat(), (pad * k).toFloat())
         c.scale(k, k)
         if (outline != null) {
-            CutArt.drawShadow(c, outline, k.toDouble(), app.gumpaper.text.layout.BibleBinding.dark(behindArgb), lift, 1f, 0f)
+            CutArt.drawShadow(c, outline, k.toDouble(), BibleBinding.dark(behindArgb), lift, 1f, 0f)
             c.save(); c.clipPath(outline)
         }
         val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
@@ -195,15 +207,15 @@ class ClipArt(private val graph: AppGraph) {
             // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
             c.drawColor(if (dark) 0x14FFFFFF else 0x0AFFFFFF)
             // Printed on one of the bag's papers: its pattern, ruling and fibres lie under the words (PASTE-01).
-            app.gumpaper.app.pictures.SheetArt.draw(c, cut, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble()) { _, _ -> null }
+            SheetArt.draw(c, cut, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble()) { _, _ -> null }
         }
-        val (tints, inks) = if (renderer == null) emptyList<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
-        if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, tints, paperArgb = look.paperArgb))
+        val (tints, inks) = if (renderer == null) emptyList<Pair<InkPortion, BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
+        if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, tints, paperArgb = look.paperArgb))
         inWindow { art.drawPrinted(c, region, k.toDouble()); reference?.let { drawReference(c, layout, look, it, plain) } }
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
-        if (cut.edge == app.gumpaper.core.model.CutEdge.TORN) CutArt.drawTear(c, outline!!, ObjectShape.tornFace(size, cut).toPath())
+        if (cut.edge == CutEdge.TORN) CutArt.drawTear(c, outline!!, ObjectShape.tornFace(size, cut).toPath())
         // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
-        if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
+        if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, inks))
         if (outline != null) { c.restore(); CutArt.drawCut(c, outline, k.toDouble()) }
         c.restore()
         if (outline == null) ClipFade.drawEdge(c, f, k, look.paperArgb)
@@ -215,9 +227,9 @@ class ClipArt(private val graph: AppGraph) {
      * Bible, margin or notebook, this one way). Typesets it if needed.
      */
     fun drawPlaced(
-        c: Canvas, clip: app.gumpaper.core.model.ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int,
-        ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
-        renderer: app.gumpaper.ink.TileRenderer? = null,
+        c: Canvas, clip: ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int,
+        ink: List<Pair<InkPortion, BrushStyle>> = emptyList(),
+        renderer: TileRenderer? = null,
         /** Held down by tape: it lies flatter (OBJECT-11). */
         held: Boolean = false,
     ) {
@@ -240,8 +252,8 @@ class ClipArt(private val graph: AppGraph) {
      * corners may be gone. A long one shrinks to fit.
      */
     private fun drawReference(c: Canvas, layout: FrozenLayout, look: BibleBinding, text: String, plain: Boolean) {
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.SUBPIXEL_TEXT_FLAG or android.graphics.Paint.LINEAR_TEXT_FLAG)
-        p.typeface = graph.fonts.typeface(app.gumpaper.text.layout.FontRef(look.bodyFamily))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
+        p.typeface = graph.fonts.typeface(FontRef(look.bodyFamily))
         p.color = look.verseNumberArgb
         // Set at the size text is measured at everywhere, then scaled: tiny sizes round their advances.
         p.textSize = PaintMeasurer.REF_SIZE

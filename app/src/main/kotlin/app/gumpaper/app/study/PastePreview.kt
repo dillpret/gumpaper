@@ -2,8 +2,12 @@ package app.gumpaper.app.study
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -41,6 +45,7 @@ import app.gumpaper.text.paste.PasteStyle
 import app.gumpaper.text.paste.TypedText
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /**
  * The paste box (PASTE-01): pasted words on the paper they will be printed on, where they can be
@@ -116,16 +121,16 @@ class PastePreview(
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         isSingleLine = true
         imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        filters = arrayOf(android.text.InputFilter.LengthFilter(MAX_SOURCE))
+        filters = arrayOf(InputFilter.LengthFilter(MAX_SOURCE))
         val p = Ui.dp(context, 12f).toInt(); setPadding(p, 0, p, 0)
         minHeight = Ui.dp(context, 48f).toInt()
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.cell); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         setText(this@PastePreview.style.source)
         setOnEditorActionListener { _, _, _ -> hideKeyboard(); true }
-        addTextChangedListener(object : android.text.TextWatcher {
+        addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun afterTextChanged(s: android.text.Editable?) { change { it.copy(source = s?.toString().orEmpty().trim()) } }
+            override fun afterTextChanged(s: Editable?) { change { it.copy(source = s?.toString().orEmpty().trim()) } }
         })
     }
     private val place = Ui.pill(context, if (editing) "Done" else "Place it") { place() }.apply { contentDescription = if (editing) "Done" else "Place it"; Ui.selected(this, true) }
@@ -262,7 +267,7 @@ class PastePreview(
     /** Each typeface is offered in its own letters. */
     private fun typefaces() = pills("Typeface", BundledFonts.all.map { Triple(it.id, it.displayName, fonts.typeface(FontRef(it.id))) }, { it.family }) { s, v -> s.copy(family = v) }
 
-    private fun pills(name: String, values: List<Triple<String, String, android.graphics.Typeface?>>, get: (PasteStyle) -> String, set: (PasteStyle, String) -> PasteStyle) {
+    private fun pills(name: String, values: List<Triple<String, String, Typeface?>>, get: (PasteStyle) -> String, set: (PasteStyle, String) -> PasteStyle) {
         heading(name)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, gap / 4, gap, gap / 2); isBaselineAligned = false }
         val pills = values.map { (v, caption, face) -> v to Ui.pill(context, caption) { change { set(it, v) } }.apply { contentDescription = caption; elevation = 0f; face?.let { typeface = it } } }
@@ -305,7 +310,7 @@ class PastePreview(
     private fun printable(look: ObjectLook) = ObjectLook(
         shape = if (look.shape == CutShape.ROUNDED) CutShape.ROUNDED else CutShape.RECT, cornerMm = look.cornerMm, edge = look.edge,
         paperArgb = look.paperArgb, texture = look.texture, ruling = look.ruling, rulingMm = look.rulingMm,
-        pattern = look.pattern, patternArgb = look.patternArgb, patternMm = look.patternMm, seed = 1 + kotlin.random.Random.nextInt(1_000_000),
+        pattern = look.pattern, patternArgb = look.patternArgb, patternMm = look.patternMm, seed = 1 + Random.nextInt(1_000_000),
     )
 
     private fun slider(name: String, min: Double, max: Double, step: Double, get: (PasteStyle) -> Double, show: (Double) -> String, set: (PasteStyle, Double) -> PasteStyle) {

@@ -1,21 +1,39 @@
 package app.gumpaper.app.study
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.BlendMode
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.CornerPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Rect
+import android.graphics.Path
 import android.graphics.RectF
+import android.util.Log
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.OverScroller
 import app.gumpaper.app.Ui
+import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.LiveInk
+import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.surface.TilePainter
+import app.gumpaper.app.surface.WetInk
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.nav.DividerFollow
+import app.gumpaper.core.notes.LabelFan
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
+import app.gumpaper.core.tiles.TilePlan
+import app.gumpaper.ink.PerfFlags
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileCache
@@ -23,8 +41,11 @@ import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileSource
 import app.gumpaper.store.Document
 import app.gumpaper.store.Store
+import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.FrozenLayout
+import app.gumpaper.text.layout.VerseHit
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -50,20 +71,20 @@ class StudyView(
         private set
 
     /** The shown surface's outline when it is not simply its page rectangle (ENG-15). */
-    var outline: app.gumpaper.core.model.Outline? = null
+    var outline: Outline? = null
 
     /** The bound cover colour peeking around the page (null: none) and the page-edge colour. */
     var coverArgb: Int? = null
         set(v) { field = v; invalidate() }
     var edgeArgb: Int = 0xFFE7DFCF.toInt()
-    private val coverPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Screen pixels per millimetre; 0 until the first layout pass fits the page width. */
     var pxPerMm = 0f
         private set
     var ox = 0.0
         private set(v) {
-            if (traceOx && kotlin.math.abs(v - field) > 20.0) android.util.Log.i("GumPaper", "ox $field -> $v", Throwable("ox jump"))
+            if (traceOx && abs(v - field) > 20.0) Log.i("GumPaper", "ox $field -> $v", Throwable("ox jump"))
             field = v
         }
     /** Debug: logs where large horizontal camera jumps come from. */
@@ -90,12 +111,12 @@ class StudyView(
     val tiles: TileCache = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> layout?.takeIf { id == surface }?.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) } }) { key ->
         // Only the view showing the tile's surface redraws: a margin tile arriving must not redraw
         // the page mid-scroll, nor a page tile the margin.
-        if (!app.gumpaper.ink.PerfFlags.tuned || key.surface == surface) postInvalidateOnAnimation()
+        if (!PerfFlags.tuned || key.surface == surface) postInvalidateOnAnimation()
         onTilesReady?.invoke(); tileListeners.forEach { it(key) }
     }
     var onTilesReady: (() -> Unit)? = null
     /** Other views drawing from [tiles] (the margin), told when a tile is ready. */
-    val tileListeners = java.util.concurrent.CopyOnWriteArrayList<(TileKey) -> Unit>()
+    val tileListeners = CopyOnWriteArrayList<(TileKey) -> Unit>()
 
     /** Surfaces tiled without printed art (margin sections), drawn by other views through [painter]. */
     val inkOnly: MutableSet<Id> = ConcurrentHashMap.newKeySet()
@@ -104,16 +125,16 @@ class StudyView(
     @Volatile var marginPaperArgb: Int? = null
 
     /** Draws tiles the same way for the page and the margin (shared stand-ins, fade-in, last frame). */
-    val painter = app.gumpaper.app.surface.TilePainter(tiles, budget)
+    val painter = TilePainter(tiles, budget)
     /** Wet and fresh ink on the page, drawn the same way as in the margin. */
-    val live = app.gumpaper.app.surface.LiveInk(this, meshes, painter)
+    val live = LiveInk(this, meshes, painter)
     /** Clippings, photos, stickers, notes and scraps lying on the page (OBJECT-09), as in notebooks. */
-    val layer: app.gumpaper.app.surface.LyingLayer = app.gumpaper.app.surface.LyingLayer(this, tiles, painter, live, doc, { style(it) }, { paper, x, y ->
+    val layer: LyingLayer = LyingLayer(this, tiles, painter, live, doc, { style(it) }, { paper, x, y ->
         if (paper == surface) ((x - ox) * pxPerMm).toFloat() to ((y - oy) * pxPerMm).toFloat() else null
     })
     /** What lies on paper that other views draw from [tiles] (the margin's sections). */
-    val otherLayers = java.util.concurrent.CopyOnWriteArrayList<app.gumpaper.app.surface.LyingLayer>()
-    private val frame = app.gumpaper.app.surface.TilePainter.Frame()
+    val otherLayers = CopyOnWriteArrayList<LyingLayer>()
+    private val frame = TilePainter.Frame()
     /** The sign of the last vertical camera move, so tiles are fetched ahead of a scroll. */
     private var dirY = 0
     private var aheadOf: Any? = null
@@ -279,7 +300,7 @@ class StudyView(
         ox = mx - fx / pxPerMm; oy = my - fy / pxPerMm
         // A pinch holds the tile level steady, but never more than one step from the true one
         // (far too many or far too coarse tiles otherwise).
-        gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (kotlin.math.abs(t - g) > 1) gestureLevel = t }
+        gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (abs(t - g) > 1) gestureLevel = t }
         if (fits(l)) ox = centredOx(l)
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
@@ -424,8 +445,8 @@ class StudyView(
         canvas.save()
         canvas.clipRect(page)
         // Stand-ins kept ready round the screen, so a fling faster than the tiles still finds a blurry page.
-        val cell = Triple(s, l, floor((visible.minY + visible.maxY) / 2 / app.gumpaper.core.tiles.TileGrid.mmSize(app.gumpaper.core.tiles.TilePlan.FLOOR_LEVEL)))
-        if (cell != aheadOf) { aheadOf = cell; tiles.ahead(app.gumpaper.core.tiles.TilePlan.around(s, visible, MmRect(0.0, 0.0, l.widthMm, l.heightMm), 8000.0)) }
+        val cell = Triple(s, l, floor((visible.minY + visible.maxY) / 2 / TileGrid.mmSize(TilePlan.FLOOR_LEVEL)))
+        if (cell != aheadOf) { aheadOf = cell; tiles.ahead(TilePlan.around(s, visible, MmRect(0.0, 0.0, l.widthMm, l.heightMm), 8000.0)) }
         painter.beginFrame()
         painter.draw(canvas, s, MmRect(0.0, 0.0, l.widthMm, l.heightMm), visible, level, k, ox, oy, dirY, frame)
         // Ink committed since its tiles were drawn, and the stroke under the pen.
@@ -451,10 +472,10 @@ class StudyView(
         onFrame?.invoke()
     }
 
-    // ---- Fresh and wet ink (shared with the margin: app.gumpaper.app.surface.LiveInk) ----
+    // ---- Fresh and wet ink (shared with the margin: LiveInk) ----
 
     /** Hands just-committed ink to the live layer; [ready] runs in the frame it first draws. */
-    fun addFresh(ink: List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>, ready: () -> Unit) = live.addFresh(ink, ready)
+    fun addFresh(ink: List<Pair<InkPortion, BrushStyle>>, ready: () -> Unit) = live.addFresh(ink, ready)
 
     /** Drops fresh ink (after undo, redo or erasing, the tiles are the truth again). */
     fun clearFresh() = live.clearFresh()
@@ -464,7 +485,7 @@ class StudyView(
         get() = live.paperArgb
         set(v) { live.paperArgb = v; layer.paperArgb = v }
     /** True on dark paper (night bindings): the hold ripple and the lit verse adapt. */
-    private val paperDark: Boolean get() = app.gumpaper.text.layout.BibleBinding.dark(paperArgb)
+    private val paperDark: Boolean get() = BibleBinding.dark(paperArgb)
 
     /** The stroke being written when the page draws it itself (tints, pencil), else null. */
     val wet get() = live.wet
@@ -477,7 +498,7 @@ class StudyView(
 
     fun endWet() = live.endWet()
     fun releaseWet() = live.releaseWet()
-    fun dropWet(w: app.gumpaper.app.surface.WetInk?) = live.dropWet(w)
+    fun dropWet(w: WetInk?) = live.dropWet(w)
 
 
     // ---- Cross references (XREF-01, XREF-10) and placed clippings ----
@@ -485,26 +506,26 @@ class StudyView(
     /** Draws a held clipping; set by the study screen. */
     var clipPainter: ClipPainter? by layer::clipPainter
     /** The clippings on the scroll on screen, lowest first. */
-    val clips: List<app.gumpaper.core.model.ScriptureClip> get() = surface?.let { s -> layer.on(s).filterIsInstance<app.gumpaper.core.model.ScriptureClip>() }.orEmpty()
+    val clips: List<ScriptureClip> get() = surface?.let { s -> layer.on(s).filterIsInstance<ScriptureClip>() }.orEmpty()
 
     /** Everything lying under view point ([x], [y]), topmost first (turned and scaled as it lies). */
-    fun lyingAt(x: Float, y: Float): List<app.gumpaper.core.model.Placed> {
+    fun lyingAt(x: Float, y: Float): List<Placed> {
         val (mx, my) = toSurface(x, y)
         return surface?.let { layer.at(it, mx, my) }.orEmpty()
     }
 
     /** The page's clippings for the shared finger gestures (move, twist, resize, menu). */
-    val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
+    val clipHost = object : ClipGestures.Host {
         override val view get() = this@StudyView
         override val pxPerMm get() = this@StudyView.pxPerMm
         override fun clipAt(x: Float, y: Float) = lyingAt(x, y).firstOrNull()
         override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
         override fun clipById(id: Id) = layer.item(id)
-        override fun fixed(c: app.gumpaper.core.model.Placed) = layer.fixed(c)
-        override fun ready(c: app.gumpaper.core.model.Placed) = layer.ready(c)
-        override fun toParent(c: app.gumpaper.core.model.Placed, x: Float, y: Float) = toSurface(x, y)
-        override fun toView(c: app.gumpaper.core.model.Placed, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
-        override var held: app.gumpaper.core.model.Placed?
+        override fun fixed(c: Placed) = layer.fixed(c)
+        override fun ready(c: Placed) = layer.ready(c)
+        override fun toParent(c: Placed, x: Float, y: Float) = toSurface(x, y)
+        override fun toView(c: Placed, xMm: Double, yMm: Double) = ((xMm - ox) * pxPerMm).toFloat() to ((yMm - oy) * pxPerMm).toFloat()
+        override var held: Placed?
             get() = layer.held
             set(v) { layer.carry(v) }
         override var selected: Id?
@@ -524,7 +545,7 @@ class StudyView(
     private fun drawRipple(canvas: Canvas) { if (ripple.draw(canvas, paperDark)) postInvalidateOnAnimation() }
 
     /** The lit verse's boxes in scroll mm (XREF-10), and how lit it is (0..1, animated by the slip). */
-    var lit: List<app.gumpaper.text.layout.VerseHit.Box> = emptyList()
+    var lit: List<VerseHit.Box> = emptyList()
         set(v) { field = v; invalidate() }
     var litLevel = 0f
         set(v) { field = v; invalidate() }
@@ -538,8 +559,8 @@ class StudyView(
         surface?.let { layer.clipOut(canvas, it, k) }
         // Warm lamplight on the paper: multiplied on light paper, added on dark, so print stays crisp.
         litPaint.color = if (paperDark) ((0x30 * litLevel).toInt() shl 24) or 0xFFE7B0 else ((0x55 * litLevel).toInt() shl 24) or 0xFFD36E
-        litPaint.blendMode = if (paperDark) android.graphics.BlendMode.SCREEN else android.graphics.BlendMode.MULTIPLY
-        litPaint.maskFilter = android.graphics.BlurMaskFilter((0.8f * k).coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        litPaint.blendMode = if (paperDark) BlendMode.SCREEN else BlendMode.MULTIPLY
+        litPaint.maskFilter = BlurMaskFilter((0.8f * k).coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
         for (b in lit) {
             litRect.set(((b.left - 0.8 - ox) * k).toFloat(), ((b.top - oy) * k).toFloat(), ((b.right + 0.8 - ox) * k).toFloat(), ((b.bottom - oy) * k).toFloat())
             canvas.drawRoundRect(litRect, 0.8f * k, 0.8f * k, litPaint)
@@ -568,7 +589,7 @@ class StudyView(
     private fun linkSteps(): List<Double> {
         if (linkFanFor !== backlinks) {
             // Crowding fans out like note labels (CLIP-08).
-            linkFan = app.gumpaper.core.notes.LabelFan.offsets(backlinks.map { it.yMm }, LINK_H_MM, LINK_W_MM, null)
+            linkFan = LabelFan.offsets(backlinks.map { it.yMm }, LINK_H_MM, LINK_W_MM, null)
             linkFanFor = backlinks
         }
         return linkFan
@@ -582,13 +603,13 @@ class StudyView(
         val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
         val step = linkSteps().getOrElse(index) { 0.0 }
         val x0 = if (leftHanded) min(layout.widthMm - 1.0, ox + width / pxPerMm - 1.0) - LINK_W_MM - step
-            else kotlin.math.max(1.0, ox + 1.0) + step
+            else max(1.0, ox + 1.0) + step
         return MmRect(x0, l.yMm, x0 + LINK_W_MM, l.yMm + LINK_H_MM)
     }
 
     private val linkPaper = Paint(Paint.ANTI_ALIAS_FLAG)
     private val linkPrint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
-    private val linkPath = android.graphics.Path()
+    private val linkPath = Path()
 
     /** Each backlink is a tiny scissor-cut scrap of print (a pinked foot), tinted with where it went. */
     private fun drawBacklinks(canvas: Canvas) {
@@ -609,7 +630,7 @@ class StudyView(
             canvas.restore()
             linkPaper.color = l.argb or 0xFF000000.toInt(); canvas.drawPath(linkPath, linkPaper)
             // Two lines of "print" on the scrap, in a contrasting ink.
-            val dark = app.gumpaper.text.layout.BibleBinding.dark(l.argb)
+            val dark = BibleBinding.dark(l.argb)
             linkPrint.color = if (dark) 0xCCFFFFFF.toInt() else 0x99000000.toInt()
             linkPrint.strokeWidth = ((y1 - y0) * 0.11f).coerceAtLeast(1f)
             val px0 = x0 + (x1 - x0) * 0.2f; val px1 = x1 - (x1 - x0) * 0.2f
@@ -638,7 +659,7 @@ class StudyView(
 
     private val flagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val flagShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30000000 }
-    private val flagPath = android.graphics.Path()
+    private val flagPath = Path()
     private val flagEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
 
     /** [argb] darkened to [f] of its brightness, opaque. */
@@ -655,7 +676,7 @@ class StudyView(
     private fun fanSteps(): List<Double> {
         val key = labels to spreadY
         if (fanFor?.first !== labels || fanFor?.second != spreadY) {
-            fan = app.gumpaper.core.notes.LabelFan.offsets(labels.map { it.yMm }, FLAG_H_MM, FLAG_W_MM, spreadY)
+            fan = LabelFan.offsets(labels.map { it.yMm }, FLAG_H_MM, FLAG_W_MM, spreadY)
             fanFor = key
         }
         return fan
@@ -668,7 +689,7 @@ class StudyView(
         val step = fanSteps()[index]
         // In the outer margin on the margin side (CTRL-02 mirrors it for left-handed use), but
         // never hidden behind the divider when the Bible panel is narrow.
-        val x0 = if (leftHanded) kotlin.math.max(3.0, ox + 1.5) + step
+        val x0 = if (leftHanded) max(3.0, ox + 1.5) + step
             else min(layout.widthMm - 3.0, ox + width / pxPerMm - 1.5) - FLAG_W_MM - step
         return MmRect(x0 - 0.0, l.yMm, x0 + FLAG_W_MM, l.yMm + FLAG_H_MM)
     }
@@ -680,7 +701,7 @@ class StudyView(
     }
 
     private var softRadius = -1f
-    private var softEffect: android.graphics.CornerPathEffect? = null
+    private var softEffect: CornerPathEffect? = null
 
     private fun drawLabels(canvas: Canvas) {
         val k = pxPerMm
@@ -694,7 +715,7 @@ class StudyView(
             val point = (y1 - y0) * 0.45f
             // Soft corners: a sticky tab is cut paper, never a sharp point (owner, 2026-12-18).
             val radius = (y1 - y0) * 0.22f
-            if (radius != softRadius) { softRadius = radius; softEffect = android.graphics.CornerPathEffect(radius) }
+            if (radius != softRadius) { softRadius = radius; softEffect = CornerPathEffect(radius) }
             val soft = softEffect!!
             flagPaint.pathEffect = soft; flagShadow.pathEffect = soft
             flagPath.reset()
@@ -740,7 +761,7 @@ class StudyView(
         if (l == null) { spreadY = null; return null }
         val ys = labels.map { it.yMm }
         val spread = spreadY?.let { abs(it - l.yMm) < FLAG_H_MM } == true
-        if (!spread && app.gumpaper.core.notes.LabelFan.stackSize(ys, l.yMm, FLAG_H_MM) > 1) { spreadY = l.yMm; return null }
+        if (!spread && LabelFan.stackSize(ys, l.yMm, FLAG_H_MM) > 1) { spreadY = l.yMm; return null }
         return note
     }
 
@@ -753,16 +774,16 @@ class StudyView(
         return labels.indices.reversed().firstOrNull { i -> val b = flagBox(labels[i], i); x >= b.minX - slop && x <= b.maxX + slop && y >= b.minY - slop && y <= b.maxY + slop }?.let { labels[it].note }
     }
 
-    private var glide: android.animation.ValueAnimator? = null
+    private var glide: ValueAnimator? = null
 
     /** Glides (UX-05) so surface y [yMm] sits at screen y [screenY]; instant with reduced motion. */
     fun glideTo(yMm: Double, screenY: Float) {
         val target = yMm - screenY / pxPerMm
         glide?.cancel()
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { jumpTo(target); return }
+        if (!ValueAnimator.areAnimatorsEnabled()) { jumpTo(target); return }
         val from = oy
-        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = MarginView.GLIDE_MS; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = MarginView.GLIDE_MS; interpolator = DecelerateInterpolator(1.6f)
             addUpdateListener { oy = from + (target - from) * (it.animatedValue as Float); clamp(); invalidate(); onCameraChanged?.invoke() }
             start()
         }

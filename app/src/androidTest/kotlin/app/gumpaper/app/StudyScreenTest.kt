@@ -2,23 +2,47 @@ package app.gumpaper.app
 
 // Spec: TOOL-05, CREATE-07, BAG-17, CTRL-02, AC-38, AC-40, AC-41, ENG-09, SAFE-10, SAVE-05, SAVE-06, LABEL-02, LABEL-05, MARGIN-04, CTRL-01, MARGIN-03, AC-05, SAFE-07, AC-36, BAG-08, BAG-13, ACC-01, SAFE-06, ENG-08, UX-10, UX-11, SAFE-09, SAFE-15, CREATE-04, CREATE-05, CREATE-06, BAG-02, NAV-02, NAV-03, NAV-04, NAV-07, NAV-11, AC-26, AC-30, AC-32, BAG-01, BAG-05, BAG-06, BAG-07, BAG-11, BAG-15, BAG-16, TOOL-01, TOOL-02, ANNO-11, MARGIN-10, BIBLE-08, BIBLE-09, BIBLE-10, NAV-10, AC-34, SAFE-09, BIBLE-03, CREATE-08, CREATE-11
 
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.bag.BookArt
+import app.gumpaper.app.bag.CoverFlap
+import app.gumpaper.app.bag.LabelArt
+import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.create.BindingWorkshop
+import app.gumpaper.app.study.BibleSheets
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.CoverPen
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.assertFalse
-import org.junit.Test
-import org.junit.runner.RunWith
+import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.SatchelLook
+import app.gumpaper.core.export.ExportPlan
+import app.gumpaper.core.model.ContainerKind
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.ToolType
+import app.gumpaper.core.nav.BackPriority
+import app.gumpaper.store.SaveStatus
+import app.gumpaper.text.layout.Clipping
+import app.gumpaper.text.layout.Markers
 import java.io.File
 import java.io.FileOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * End to end on an emulator: bind a sample Bible, open the study screen, write with an injected
@@ -44,7 +68,7 @@ class StudyScreenTest {
     private fun shot(name: String) {
         try {
             for (cmd in listOf("settings put global hide_error_dialogs 1", "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS"))
-                android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
+                ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
         } catch (_: Throwable) {}
         inst.waitForIdleSync(); Thread.sleep(500)
         val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
@@ -86,29 +110,29 @@ class StudyScreenTest {
     }
 
     /** Visible views with a click handler smaller than 48 dp either way, described for the failure message. */
-    private fun smallTargets(root: android.view.View): List<String> {
+    private fun smallTargets(root: View): List<String> {
         val min = 48f * root.resources.displayMetrics.density - 1f
         val out = ArrayList<String>()
-        fun walk(v: android.view.View) {
-            if (v.visibility != android.view.View.VISIBLE) return
+        fun walk(v: View) {
+            if (v.visibility != View.VISIBLE) return
             if (v.hasOnClickListeners() && (v.width < min || v.height < min))
-                out += "${v.javaClass.simpleName}(${v.contentDescription ?: (v as? android.widget.TextView)?.text}) ${v.width}x${v.height}"
-            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                out += "${v.javaClass.simpleName}(${v.contentDescription ?: (v as? TextView)?.text}) ${v.width}x${v.height}"
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         walk(root)
         return out
     }
 
-    private fun undoCentreX(root: android.view.View): Int {
+    private fun undoCentreX(root: View): Int {
         if (root.contentDescription == "Undo" && root.isShown) { val l = IntArray(2).also(root::getLocationOnScreen); return l[0] + root.width / 2 }
-        if (root is android.view.ViewGroup) for (i in 0 until root.childCount) undoCentreX(root.getChildAt(i)).let { if (it > 0) return it }
+        if (root is ViewGroup) for (i in 0 until root.childCount) undoCentreX(root.getChildAt(i)).let { if (it > 0) return it }
         return 0
     }
 
-    private fun visibleWith(root: android.view.View, description: String): Boolean {
-        if (root.visibility != android.view.View.VISIBLE) return false
+    private fun visibleWith(root: View, description: String): Boolean {
+        if (root.visibility != View.VISIBLE) return false
         if (root.contentDescription == description && root.isShown && root.width > 0) return true
-        return root is android.view.ViewGroup && (0 until root.childCount).any { visibleWith(root.getChildAt(it), description) }
+        return root is ViewGroup && (0 until root.childCount).any { visibleWith(root.getChildAt(it), description) }
     }
 
     @Test fun bindReadWriteUndoJumpZoom() {
@@ -131,7 +155,7 @@ class StudyScreenTest {
             // SAFE-06: Undo and Redo are always on screen.
             assertTrue(on(s) { a -> listOf("Undo", "Redo").all { d -> visibleWith(a.window.decorView, d) } })
             // ENG-08: Android Auto Backup never copies the documents.
-            assertEquals(0, inst.targetContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
+            assertEquals(0, inst.targetContext.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
             on(s) { a -> a.study!!.openPicker() }
             assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
             shot("01b-book-picker")
@@ -280,9 +304,9 @@ class StudyScreenTest {
             on(s) { _ -> study.openBibleExport() }
             shot("03h5-share-chapters-card")
             val chapter = on(s) { _ -> page.layout!!.chapters.indexOfFirst { it.chapter == study.currentChapter() } + 1 }
-            on(s) { _ -> study.exportCard!!.choose(chapter, chapter, app.gumpaper.core.export.ExportPlan.Format.PDF, withOption = true) }
+            on(s) { _ -> study.exportCard!!.choose(chapter, chapter, ExportPlan.Format.PDF, withOption = true) }
             shot("03h6-share-chapters-with-notes")
-            val bibleSheets = on(s) { _ -> app.gumpaper.app.study.BibleSheets.chapters(page, m, chapter..chapter, true) }
+            val bibleSheets = on(s) { _ -> BibleSheets.chapters(page, m, chapter..chapter, true) }
             var bibleFiles: List<File>? = null
             on(s) { _ -> study.exportCard!!.onWritten = { bibleFiles = it }; study.exportCard!!.go() }
             waitFor("bible pdf", 60_000) { bibleFiles != null }
@@ -292,7 +316,7 @@ class StudyScreenTest {
             assertTrue("bible PDF has its print: ${br.darkPdf} vs ${br.darkPng}", br.darkPdf.zip(br.darkPng).all { (p, q) -> q > 100 && p > q / 2 })
             assertTrue("bible PDF differs by ${br.meanDiff}", br.meanDiff.all { it < 10.0 })
             // MARGIN-07: a reference line names the verses under the clipping.
-            assertTrue(on(s) { _ -> app.gumpaper.text.layout.Clipping.reference(page.layout!!, m.sections[0].fragments[0], m.bookName) }!!.startsWith("Genesis 1:"))
+            assertTrue(on(s) { _ -> Clipping.reference(page.layout!!, m.sections[0].fragments[0], m.bookName) }!!.startsWith("Genesis 1:"))
             // AC-38, AC-41: tapping the clipping glides the Bible so the passage lines up with it; neither zoom changes.
             val zooms = on(s) { _ -> page.pxPerMm to m.pxPerMm }
             on(s) { _ -> page.jumpTo(page.oy + 30.0); m.onSectionTapped!!.invoke(m.sections[0], 0) }
@@ -376,7 +400,7 @@ class StudyScreenTest {
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
 
             // WU-11: the bag workshop. Make a pen, restyle it on the bench, try it on the sheet.
-            val penCount = { on(s) { a -> a.study!!.openWorkshop().workshop.contents.items.count { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } } }
+            val penCount = { on(s) { a -> a.study!!.openWorkshop().workshop.contents.items.count { it.stationery.tool == ToolType.PEN } } }
             val pensBefore = penCount()
             Thread.sleep(600) // the workshop slides in; the shot used to catch the study screen
             shot("03i-workshop")
@@ -385,7 +409,7 @@ class StudyScreenTest {
             Thread.sleep(500)
             shot("03i2-divider-style-card")
             on(s) { _ -> w.stylePicker?.dismiss() }
-            val made = on(s) { _ -> w.makeTool(app.gumpaper.core.model.ToolType.PEN)!! }
+            val made = on(s) { _ -> w.makeTool(ToolType.PEN)!! }
             on(s) { _ -> val st = graph.reader.style(w.workshop.contents.item(made)!!.stationery.style!!)!!; w.bench!!.commit(st.copy(argb = 0xFF2F6B4F.toInt(), sizeMm = 1.4f)) }
             assertEquals(pensBefore + 1, penCount())
             val k = inst.targetContext.resources.displayMetrics.xdpi / 25.4f
@@ -413,15 +437,15 @@ class StudyScreenTest {
             shot("03k3-make-card")
             on(s) { _ -> w.makeCard!!.dismiss() }
             // UX-15: a tool's menu is the shared hold menu, with words.
-            on(s) { _ -> w.openItemMenu(w.workshop.contents.items.last { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.stationery.id) }
+            on(s) { _ -> w.openItemMenu(w.workshop.contents.items.last { it.stationery.tool == ToolType.PEN }.stationery.id) }
             Thread.sleep(400)
             assertTrue("tool menu open", on(s) { _ -> w.menuShown?.isShowing == true })
             shot("03k4-tool-menu")
             on(s) { _ -> w.menuShown!!.dismiss() }
             // BAG-16: the starter pen roll opens in place; a new pouch takes a pencil.
-            val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.PEN_ROLL }.container.id }
-            val pouch = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POUCH)!! }
-            on(s) { _ -> w.workshop.putIn(w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL }.stationery.id, pouch) }
+            val roll = on(s) { _ -> w.workshop.contents.containers.first { it.container.kind == ContainerKind.PEN_ROLL }.container.id }
+            val pouch = on(s) { _ -> w.makeContainer(ContainerKind.POUCH)!! }
+            on(s) { _ -> w.workshop.putIn(w.workshop.contents.inkTools().first { it.stationery.tool == ToolType.PENCIL }.stationery.id, pouch) }
             Thread.sleep(400)
             shot("03m-workshop-pouch-open")
             // A pouch opens and closes without moving where it sits (owner, 2026-12-19).
@@ -434,7 +458,7 @@ class StudyScreenTest {
             shot("03n-workshop-pen-roll-open")
             assertEquals(3, on(s) { _ -> w.workshop.contents.itemsIn(roll).size })
             // WU-18: deleting a tool and the new pouch puts them in the wastebasket; the bin opens it.
-            val gone = on(s) { _ -> w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.WAX }.stationery.id }
+            val gone = on(s) { _ -> w.workshop.contents.inkTools().first { it.stationery.tool == ToolType.WAX }.stationery.id }
             val binnedBefore = on(s) { _ -> w.workshop.contents.trashed().size } // what other tests threw away
             on(s) { _ -> w.workshop.trash(gone); w.workshop.trashContainer(pouch) }
             on(s) { _ -> w.openWastebasket() }
@@ -444,23 +468,23 @@ class StudyScreenTest {
             shot("03q-wastebasket")
             on(s) { _ -> w.workshop.restore(gone) }
             assertEquals(binnedBefore + 1, on(s) { _ -> w.wastebasket!!.entries.size })
-            assertTrue("Back closes the wastebasket first", on(s) { a -> a.study!!.back() == app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY && w.wastebasket == null })
+            assertTrue("Back closes the wastebasket first", on(s) { a -> a.study!!.back() == BackPriority.Action.DISMISS_OVERLAY && w.wastebasket == null })
             // BAG-06 (owner, 2026-12-20): quick slots are loops on the cover flap. Drag a pen off the
             // face into the flap, and a slotted one out onto the face; pockets and loops hold tools.
-            val hinge = app.gumpaper.app.bag.WorkshopView.HINGE
-            val loosePen = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).first { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN } }
+            val hinge = WorkshopView.HINGE
+            val loosePen = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).first { it.stationery.tool == ToolType.PEN } }
             val slotsBefore = on(s) { _ -> w.workshop.contents.quickSlots.size }
-            on(s) { _ -> w.dragOnTable(floatArrayOf(loosePen.place.xMm.toFloat(), loosePen.place.yMm.toFloat() + 40f), floatArrayOf(app.gumpaper.app.bag.CoverFlap.slotX(1), hinge - 4f)) }
+            on(s) { _ -> w.dragOnTable(floatArrayOf(loosePen.place.xMm.toFloat(), loosePen.place.yMm.toFloat() + 40f), floatArrayOf(CoverFlap.slotX(1), hinge - 4f)) }
             assertEquals("the pen went into the flap's second slot", loosePen.stationery.id, on(s) { _ -> w.workshop.contents.quickSlots[1].stationery.id })
             assertEquals(slotsBefore + 1, on(s) { _ -> w.workshop.contents.quickSlots.size })
-            on(s) { _ -> w.dragOnTable(floatArrayOf(app.gumpaper.app.bag.CoverFlap.slotX(1), hinge - 4f), floatArrayOf(200f, 60f)) }
+            on(s) { _ -> w.dragOnTable(floatArrayOf(CoverFlap.slotX(1), hinge - 4f), floatArrayOf(200f, 60f)) }
             assertTrue("and back out onto the face", on(s) { _ -> !w.workshop.contents.inQuickSlot(loosePen.stationery.id) && w.workshop.contents.item(loosePen.stationery.id)!!.place.divider == w.divider })
-            val eraserSlot = on(s) { _ -> w.workshop.contents.quickSlots.indexOfFirst { it.stationery.tool == app.gumpaper.core.model.ToolType.ERASER } }
-            on(s) { _ -> w.dragOnTable(floatArrayOf(app.gumpaper.app.bag.CoverFlap.slotX(eraserSlot), hinge - 4f), floatArrayOf(120f, 80f)) }
+            val eraserSlot = on(s) { _ -> w.workshop.contents.quickSlots.indexOfFirst { it.stationery.tool == ToolType.ERASER } }
+            on(s) { _ -> w.dragOnTable(floatArrayOf(CoverFlap.slotX(eraserSlot), hinge - 4f), floatArrayOf(120f, 80f)) }
             assertTrue("the eraser always keeps a slot", on(s) { _ -> w.workshop.contents.inQuickSlot(w.workshop.contents.eraser!!.stationery.id) })
             on(s) { _ -> w.showDivider(w.workshop.contents.liveDividers[1].id) }
-            val pocket = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.POCKET)!! }
-            val loop = on(s) { _ -> w.makeContainer(app.gumpaper.core.model.ContainerKind.LOOP)!! }
+            val pocket = on(s) { _ -> w.makeContainer(ContainerKind.POCKET)!! }
+            val loop = on(s) { _ -> w.makeContainer(ContainerKind.LOOP)!! }
             on(s) { _ -> w.workshop.move(pocket, w.workshop.contents.container(pocket)!!.place.copy(xMm = 20.0, yMm = 20.0)); w.workshop.move(loop, w.workshop.contents.container(loop)!!.place.copy(xMm = 120.0, yMm = 20.0))
                 val tints = w.workshop.contents.liveDividers[3].id
                 val loose = w.workshop.contents.itemsOn(tints)
@@ -471,23 +495,23 @@ class StudyScreenTest {
             shot("03r-workshop-flap-pocket-loop")
             on(s) { _ -> w.showDivider(w.workshop.contents.liveDividers[2].id) }
             // SAVE-06: a failing save shows a persistent, non-blocking notice; normal saving shows none (SAVE-05).
-            assertEquals(android.view.View.GONE, on(s) { a -> a.saveWarning.visibility })
-            on(s) { a -> a.saveWarning.show(app.gumpaper.store.SaveStatus.Failing(3, 0, "disk is full", diskFull = true)) }
-            assertEquals(android.view.View.VISIBLE, on(s) { a -> a.saveWarning.visibility })
+            assertEquals(View.GONE, on(s) { a -> a.saveWarning.visibility })
+            on(s) { a -> a.saveWarning.show(SaveStatus.Failing(3, 0, "disk is full", diskFull = true)) }
+            assertEquals(View.VISIBLE, on(s) { a -> a.saveWarning.visibility })
             // The notice is large enough to notice at arm's length (critique 2026-12-19).
             assertTrue(on(s) { a -> a.saveWarning.textSize >= 18f * a.resources.displayMetrics.scaledDensity })
             shot("03s-save-warning")
-            on(s) { a -> a.saveWarning.show(app.gumpaper.store.SaveStatus.Saved) }
-            assertEquals(android.view.View.GONE, on(s) { a -> a.saveWarning.visibility })
+            on(s) { a -> a.saveWarning.show(SaveStatus.Saved) }
+            assertEquals(View.GONE, on(s) { a -> a.saveWarning.visibility })
             // ENG-09: crash logs are listed newest first and shared by hand as plain text.
             on(s) { a ->
-                java.io.File(CrashLog.dir(a), "gumpaper-crash-2026-01-01-000000.txt").writeText("old")
-                java.io.File(CrashLog.dir(a), "gumpaper-crash-2026-02-01-000000.txt").writeText("newer trace")
+                File(CrashLog.dir(a), "gumpaper-crash-2026-01-01-000000.txt").writeText("old")
+                File(CrashLog.dir(a), "gumpaper-crash-2026-02-01-000000.txt").writeText("newer trace")
             }
             val logs = on(s) { a -> CrashLogView.logs(a) }
             assertEquals("gumpaper-crash-2026-02-01-000000.txt", logs.first().name)
             val share = CrashLogView.shareIntent(logs.first().name, logs.first().readText())
-            assertEquals("newer trace", share.getStringExtra(android.content.Intent.EXTRA_TEXT))
+            assertEquals("newer trace", share.getStringExtra(Intent.EXTRA_TEXT))
             on(s) { _ -> logs.forEach { it.delete() } }
             // BAG-17: the satchel's material and colour are chosen in the workshop, with no words.
             on(s) { _ -> w.openSatchelPicker() }
@@ -504,8 +528,8 @@ class StudyScreenTest {
             shot("03u-label-pad")
             on(s) { _ -> w.labelPad!!.done() }
             assertTrue("the tab wears its label", on(s) { _ -> w.workshop.contents.label(w.divider!!).strokes.size == 5 })
-            on(s) { _ -> val tool = w.workshop.contents.itemsOn(w.divider!!).first().stationery.id; val pad = w.openLabelPad(tool, app.gumpaper.app.bag.LabelArt.TAPE); pensWord.forEach { pad.write(*it) }; pad.done()
-                val pad2 = w.openLabelPad(w.workshop.bag, app.gumpaper.core.bag.SatchelLook.COLOURS[4]); pensWord.forEach { pad2.write(*it) }; pad2.done() }
+            on(s) { _ -> val tool = w.workshop.contents.itemsOn(w.divider!!).first().stationery.id; val pad = w.openLabelPad(tool, LabelArt.TAPE); pensWord.forEach { pad.write(*it) }; pad.done()
+                val pad2 = w.openLabelPad(w.workshop.bag, SatchelLook.COLOURS[4]); pensWord.forEach { pad2.write(*it) }; pad2.done() }
             shot("03v-labels-on-tab-and-tool")
             on(s) { _ -> w.workshop.undo() }
             assertTrue("undo takes the flap label back", on(s) { _ -> w.workshop.contents.label(w.workshop.bag).isEmpty })
@@ -513,8 +537,8 @@ class StudyScreenTest {
             // Owner, 2026-12-19: real stationery on the bag in Decorate mode. Off, a pen does nothing to
             // the bag; on, it writes on the face and a tool's name tape, a finger draws too and nothing
             // moves; the eraser rubs bag ink out; all undoable.
-            val face = on(s) { _ -> app.gumpaper.core.bag.BagInk.faceOf(w.divider!!) }
-            assertTrue("tab pictures are starter ink", on(s) { _ -> w.workshop.contents.label(w.workshop.contents.liveDividers[3].id).let { it.space == app.gumpaper.core.bag.LabelInk.Space.OBJECT && it.hasInk } })
+            val face = on(s) { _ -> BagInk.faceOf(w.divider!!) }
+            assertTrue("tab pictures are starter ink", on(s) { _ -> w.workshop.contents.label(w.workshop.contents.liveDividers[3].id).let { it.space == LabelInk.Space.OBJECT && it.hasInk } })
             on(s) { _ -> w.openContainer = null }
             val swirl = (0..30).map { i -> floatArrayOf(120f + i * 3f, 140f + (Math.sin(i / 3.0) * 5).toFloat()) }
             on(s) { _ -> w.penOnTable(swirl) }
@@ -525,14 +549,14 @@ class StudyScreenTest {
             assertEquals(1, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
             assertTrue("bag ink keeps the tool's look", on(s) { _ -> w.workshop.contents.label(face).strokes[0].style != null })
             // A pencil laid loose on this face (the drags above may have clipped it onto the flap).
-            val tapeTool = on(s) { _ -> val c = w.workshop.contents; val p = c.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL }.stationery.id
-                w.workshop.move(p, app.gumpaper.core.model.Place(w.divider!!, 134.0, 30.0)); c.item(p)!! }
-            on(s) { _ -> w.workshop.setLabel(tapeTool.stationery.id, app.gumpaper.core.bag.LabelInk.BLANK) }
-            val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + app.gumpaper.app.bag.ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
+            val tapeTool = on(s) { _ -> val c = w.workshop.contents; val p = c.inkTools().first { it.stationery.tool == ToolType.PENCIL }.stationery.id
+                w.workshop.move(p, Place(w.divider!!, 134.0, 30.0)); c.item(p)!! }
+            on(s) { _ -> w.workshop.setLabel(tapeTool.stationery.id, LabelInk.BLANK) }
+            val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
             on(s) { _ -> w.penOnTable((0..10).map { i -> floatArrayOf(tx - 2.5f + i * 0.5f, ty + (i % 3) * 0.6f) }) }
             assertTrue("the pen wrote on the name tape", on(s) { _ -> w.workshop.contents.label(tapeTool.stationery.id).hasInk })
             // Starts on the second starter pen (no name tape) and runs down-right, well clear of the swirl.
-            val fingerTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).filter { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.minByOrNull { Math.abs(it.place.xMm - 46.0) + Math.abs(it.place.yMm - 30.0) }!! }
+            val fingerTool = on(s) { _ -> w.workshop.contents.itemsOn(w.divider!!).filter { it.stationery.tool == ToolType.PEN }.minByOrNull { Math.abs(it.place.xMm - 46.0) + Math.abs(it.place.yMm - 30.0) }!! }
             val fx0 = fingerTool.place.xMm.toFloat()
             on(s) { _ -> w.penOnTable((0..12).map { i -> floatArrayOf(fx0 + i * 2f, 110f + i * 2.5f) }, finger = true) }
             assertEquals("a finger draws in Decorate mode", 2, on(s) { _ -> w.workshop.contents.label(face).strokes.size })
@@ -558,8 +582,8 @@ class StudyScreenTest {
             // BAG-20: tools turn (a quarter turn from the menu, or two fingers), and a dragged tool lines
             // up gently with its neighbours. Tried on a spare divider so the starter layout is kept.
             val spare = on(s) { _ -> w.workshop.addDivider(0xFF6E8FA8.toInt(), "star").also { w.showDivider(it) } }
-            val (penA, penB) = on(s) { _ -> w.workshop.contents.inkTools().filter { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN && !w.workshop.contents.inQuickSlot(it.stationery.id) }.take(2).let { it[0] to it[1] } }
-            on(s) { _ -> w.workshop.move(penA.stationery.id, app.gumpaper.core.model.Place(spare, 40.0, 30.0)); w.workshop.move(penB.stationery.id, app.gumpaper.core.model.Place(spare, 90.0, 38.0)) }
+            val (penA, penB) = on(s) { _ -> w.workshop.contents.inkTools().filter { it.stationery.tool == ToolType.PEN && !w.workshop.contents.inQuickSlot(it.stationery.id) }.take(2).let { it[0] to it[1] } }
+            on(s) { _ -> w.workshop.move(penA.stationery.id, Place(spare, 40.0, 30.0)); w.workshop.move(penB.stationery.id, Place(spare, 90.0, 38.0)) }
             on(s) { _ -> w.dragOnTable(floatArrayOf(90f, 88f), floatArrayOf(90f, 80.8f)) }
             assertEquals("the dragged pen lined up with its neighbour's top", 30.0, on(s) { _ -> w.workshop.contents.item(penB.stationery.id)!!.place.yMm }, 0.01)
             on(s) { _ -> w.turnTool(penB.stationery.id, 90f) }
@@ -568,10 +592,10 @@ class StudyScreenTest {
             shot("03w3-turned-and-aligned")
             on(s) { _ -> w.workshop.move(penA.stationery.id, penA.place); w.workshop.move(penB.stationery.id, penB.place); w.workshop.trashDivider(spare); w.showDivider(w.workshop.contents.liveDividers[2].id) }
             // The buckle on the flap opens the satchel's look (it replaced the separate satchel button).
-            on(s) { _ -> w.dragOnTable(floatArrayOf(13.5f, app.gumpaper.app.bag.WorkshopView.HINGE + 2f), floatArrayOf(13.5f, app.gumpaper.app.bag.WorkshopView.HINGE + 2f)) }
+            on(s) { _ -> w.dragOnTable(floatArrayOf(13.5f, WorkshopView.HINGE + 2f), floatArrayOf(13.5f, WorkshopView.HINGE + 2f)) }
             assertTrue("the buckle opens the satchel picker", on(s) { _ -> w.satchelPicker?.isShowing == true })
             on(s) { _ -> w.satchelPicker!!.dismiss() }
-            on(s) { a -> a.study!!.satchel.look = app.gumpaper.core.bag.SatchelLook(app.gumpaper.core.bag.SatchelLook.Material.FELT, app.gumpaper.core.bag.SatchelLook.COLOURS[4]) }
+            on(s) { a -> a.study!!.satchel.look = SatchelLook(SatchelLook.Material.FELT, SatchelLook.COLOURS[4]) }
             // Done goes back to the open bag, not the page (owner, 2026-12-20).
             on(s) { a -> a.study!!.backToBag() }
             assertTrue("Done returns to the bag", on(s) { a -> a.study!!.workshop == null && a.study!!.openBagView != null })
@@ -606,7 +630,7 @@ class StudyScreenTest {
             assertEquals(inkBefore, on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 2000.0)).size })
             assertEquals(focusBefore, on(s) { a -> a.study!!.notes.state })
             on(s) { a -> a.study!!.openBag() }
-            on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == app.gumpaper.core.model.ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
+            on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
             assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })
             // A tool in hand that is not in a quick slot hangs beside them, raised (owner, 2026-12-20),
             // and stands beside the open bag with its home spot faded.
@@ -721,13 +745,13 @@ class StudyScreenTest {
             waitFor("its cover") { on(s) { a -> a.study!!.workshop?.decorBoard?.let { it.width > 0 } == true } }
             assertTrue("a pen that can be read there", on(s) { a -> CoverPen.shows(graph.reader.style(a.study!!.workshop!!.decorBoard!!.writing!!.stationery.style!!)!!, 0xFF2D4A3E.toInt()) })
             shot("09j-bound-cover")
-            on(s) { a -> val v = ArrayList<android.view.View>(); a.study!!.workshop!!.findViewsWithText(v, "Not now", android.view.View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
+            on(s) { a -> val v = ArrayList<View>(); a.study!!.workshop!!.findViewsWithText(v, "Not now", View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
             assertTrue("open to read", on(s) { a -> a.study!!.workshop == null && a.study!!.bible.id == newBible })
             tilesSettled(s)
             // Owner (2026-12-19): holding a finger on a marker in the Bible shows what it stands for.
             assertTrue("a held marker opens its slip", on(s) { a ->
                 val p = a.study!!.page; val l = p.layout!!
-                val m = l.runs.first { app.gumpaper.text.layout.Markers.isMarker(l, it) }
+                val m = l.runs.first { Markers.isMarker(l, it) }
                 val li = l.lines.first { l.runs.indexOf(m) in it.firstRun until it.firstRun + it.runCount }
                 a.study!!.showMarker(((m.x + m.width / 2 - p.ox) * p.pxPerMm).toFloat(), ((li.top + 0.5 - p.oy) * p.pxPerMm).toFloat())
             })
@@ -775,7 +799,7 @@ class StudyScreenTest {
             val esv = listOf(floatArrayOf(6f, 5f, 6f, 15f), floatArrayOf(6f, 5f, 12f, 5f), floatArrayOf(6f, 10f, 11f, 10f), floatArrayOf(6f, 15f, 12f, 15f),
                 floatArrayOf(22f, 6f, 18f, 5f, 16f, 7f, 18f, 9.5f, 22f, 11f, 23f, 13.5f, 20f, 15.5f, 16f, 14.5f), floatArrayOf(26f, 5f, 30f, 15f, 34f, 5f))
             on(s) { a -> val st = a.study!!; val w = st.workshop!!; val book = st.bibleCovers().first().book.id
-                val pad = w.openLabelPad(book, app.gumpaper.app.bag.BookArt.PLATE); esv.forEach { pad.write(*it) } }
+                val pad = w.openLabelPad(book, BookArt.PLATE); esv.forEach { pad.write(*it) } }
             Thread.sleep(400)
             shot("11a-cover-name-pad")
             on(s) { a -> a.study!!.workshop!!.labelPad!!.done() }
@@ -819,7 +843,7 @@ class StudyScreenTest {
             val before = paperPatch(s)
             shell("cmd uimode night yes")
             try {
-                waitFor("dark chrome") { on(s) { a -> app.gumpaper.app.Ui.palette.dark && a.study != null } }
+                waitFor("dark chrome") { on(s) { a -> Ui.palette.dark && a.study != null } }
                 tilesSettled(s)
                 restingShot(s, "12-dark-chrome")
                 val after = paperPatch(s)
@@ -831,7 +855,7 @@ class StudyScreenTest {
                 on(s) { a -> a.study!!.onNewBible!!.invoke() }
                 waitFor("night binding") { on(s) { a -> a.binding?.preview?.pages?.isNotEmpty() == true } }
                 on(s) { a -> a.binding!!.change { b -> a.binding!!.nightOrDay(b.copy(paperArgb = 0xFF232838.toInt(), coverArgb = 0xFF2D3E5A.toInt(), marginRuling = "dots")) } }
-                assertTrue(on(s) { a -> !app.gumpaper.app.create.BindingWorkshop.isDark(a.binding!!.binding.bodyArgb) })
+                assertTrue(on(s) { a -> !BindingWorkshop.isDark(a.binding!!.binding.bodyArgb) })
                 Thread.sleep(1500)
                 shot("12b-dark-binding")
                 val night = on(s) { a -> a.binding!!.draft.id }
@@ -845,8 +869,8 @@ class StudyScreenTest {
                 // Light inks: a white gel pen and an ice-blue pencil, in the Soft and Academia bodies.
                 on(s) { a ->
                     val w = a.study!!.openWorkshop().workshop
-                    val pen = w.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }
-                    val pencil = w.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PENCIL }
+                    val pen = w.contents.inkTools().first { it.stationery.tool == ToolType.PEN }
+                    val pencil = w.contents.inkTools().first { it.stationery.tool == ToolType.PENCIL }
                     w.setStyle(pen.stationery.id, graph.reader.style(pen.stationery.style!!)!!.copy(argb = 0xFFF7F4EC.toInt(), sizeMm = 0.6f))
                     w.setStyle(pencil.stationery.id, graph.reader.style(pencil.stationery.style!!)!!.copy(argb = 0xFFCFE3F5.toInt()))
                     a.study!!.closeWorkshop()
@@ -866,7 +890,7 @@ class StudyScreenTest {
                 on(s) { a -> a.study!!.openBag() }
                 Thread.sleep(600)
                 shot("12d-dark-bag")
-                on(s) { a -> a.study!!.closeBag(); val w = a.study!!.openWorkshop(); w.openBench(w.workshop.contents.inkTools().first { it.stationery.tool == app.gumpaper.core.model.ToolType.PEN }.stationery.id) }
+                on(s) { a -> a.study!!.closeBag(); val w = a.study!!.openWorkshop(); w.openBench(w.workshop.contents.inkTools().first { it.stationery.tool == ToolType.PEN }.stationery.id) }
                 Thread.sleep(600)
                 shot("12e-dark-bench-bodies")
                 on(s) { a -> a.study!!.workshop!!.closeBench() }
@@ -879,7 +903,7 @@ class StudyScreenTest {
             } finally { shell("cmd uimode night no") }
 
             // ACC-01: chrome text follows the system font size; the page's scale does not.
-            waitFor("light chrome") { on(s) { a -> !app.gumpaper.app.Ui.palette.dark && a.study != null } }
+            waitFor("light chrome") { on(s) { a -> !Ui.palette.dark && a.study != null } }
             tilesSettled(s)
             val textBefore = on(s) { a -> chromeTextPx(a.window.decorView, a.study!!.referenceText) }
             val scaleBefore = on(s) { a -> a.study!!.page.pxPerMm }
@@ -894,7 +918,7 @@ class StudyScreenTest {
 
             // CTRL-01, CTRL-02: left-handed use mirrors the margin, labels, satchel and cluster; content never mirrors.
             waitFor("normal text again") { on(s) { a -> a.study != null } }
-            on(s) { a -> app.gumpaper.app.Ui.setLeftHanded(a, true); a.recreate() }
+            on(s) { a -> Ui.setLeftHanded(a, true); a.recreate() }
             try {
                 waitFor("left-handed study") { on(s) { a -> a.study?.leftHanded == true && a.study!!.width > 0 } }
                 on(s) { a -> a.study!!.openMargin() }
@@ -914,7 +938,7 @@ class StudyScreenTest {
                     assertTrue("margin left of the Bible", st.margin.right <= st.page.left)
                 }
             } finally {
-                on(s) { a -> app.gumpaper.app.Ui.setLeftHanded(a, false); a.recreate() }
+                on(s) { a -> Ui.setLeftHanded(a, false); a.recreate() }
                 waitFor("right-handed again") { on(s) { a -> a.study?.leftHanded == false } }
             }
         }
@@ -922,20 +946,20 @@ class StudyScreenTest {
     }
 
     /** Text size in pixels of the chrome label showing [text] (the reference pill), or 0. */
-    private fun chromeTextPx(root: android.view.View, text: String): Float {
-        if (root is android.widget.TextView && root.text.toString() == text && root.isShown) return root.textSize
-        if (root is android.view.ViewGroup) for (i in 0 until root.childCount) chromeTextPx(root.getChildAt(i), text).let { if (it > 0f) return it }
+    private fun chromeTextPx(root: View, text: String): Float {
+        if (root is TextView && root.text.toString() == text && root.isShown) return root.textSize
+        if (root is ViewGroup) for (i in 0 until root.childCount) chromeTextPx(root.getChildAt(i), text).let { if (it > 0f) return it }
         return 0f
     }
 
     private fun shell(cmd: String) {
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
+        ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
     }
 
     /** The mean colour of a small patch of blank Bible paper, in the strip left of the text half way down, clear of the controls along the top. */
     private fun paperPatch(s: ActivityScenario<MainActivity>): IntArray {
         val (cx, cy) = on(s) { a -> val p = a.study!!.page; val loc = IntArray(2).also(p::getLocationOnScreen)
-            (loc[0] + app.gumpaper.app.Ui.dp(a, 6f).toInt()) to (loc[1] + (p.height * 0.5).toInt()) }
+            (loc[0] + Ui.dp(a, 6f).toInt()) to (loc[1] + (p.height * 0.5).toInt()) }
         try { shell("settings put global hide_error_dialogs 1"); shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS") } catch (_: Throwable) {}
         inst.waitForIdleSync(); Thread.sleep(500)
         val bmp = inst.uiAutomation.takeScreenshot()!!
@@ -945,7 +969,7 @@ class StudyScreenTest {
     }
 
     /** A stylus stroke sent straight to [view] in its own coordinates. */
-    private fun touch(s: ActivityScenario<MainActivity>, view: () -> android.view.View, pts: List<FloatArray>) {
+    private fun touch(s: ActivityScenario<MainActivity>, view: () -> View, pts: List<FloatArray>) {
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
         val t0 = SystemClock.uptimeMillis()
         fun ev(action: Int, i: Int) = MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props,
@@ -966,7 +990,7 @@ class StudyScreenTest {
             val c = MotionEvent.PointerCoords().apply { x = screen[i][0]; y = screen[i][1]; pressure = 0.6f; size = 0.01f }
             return MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
         }
-        var target: android.view.View? = null
+        var target: View? = null
         on(s) { a ->
             target = a.study!!.ipv
             target!!.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 0))

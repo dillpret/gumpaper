@@ -2,6 +2,7 @@ package app.gumpaper.app
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.CornerPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -63,7 +64,7 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
     private val path = Path()
     private val r = RectF()
     /** Soft corners on every shape: no sharp points (owner, 2026-12-18). */
-    private val soft = android.graphics.CornerPathEffect(1.6f)
+    private val soft = CornerPathEffect(1.6f)
 
     override fun getIntrinsicWidth() = sizePx
     override fun getIntrinsicHeight() = sizePx
@@ -146,7 +147,7 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 path.close()
-                stroke.pathEffect = android.graphics.CornerPathEffect(1.8f); canvas.drawPath(path, stroke); stroke.pathEffect = soft
+                stroke.pathEffect = CornerPathEffect(1.8f); canvas.drawPath(path, stroke); stroke.pathEffect = soft
                 canvas.drawCircle(12f, 12f, 2.8f, stroke)
             }
             Icon.EDIT -> {

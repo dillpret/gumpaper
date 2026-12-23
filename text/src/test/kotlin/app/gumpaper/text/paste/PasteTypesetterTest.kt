@@ -7,12 +7,12 @@ import app.gumpaper.text.layout.ClipText
 import app.gumpaper.text.layout.FixedMeasurer
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.renderPng
-import org.junit.Test
 import java.io.File
-import java.security.MessageDigest
+import java.util.Base64
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class PasteTypesetterTest {
     private val style = PasteStyle(widthMm = 60.0, sizeMm = 4f)
@@ -99,7 +99,7 @@ In the forests of the night;"""
      * the layout is all a placed clipping is drawn from.
      */
     @Test fun `ENG-16 a clipping stored by the first version keeps every word where it was`() {
-        val stored = java.util.Base64.getDecoder().decode(GOLDEN)
+        val stored = Base64.getDecoder().decode(GOLDEN)
         val l = FrozenLayout.decode(stored)
         assertEquals(listOf(Triple("Be", 2.0, 4.0), Triple("still", 8.0, 10.0)), l.runs.map { Triple(it.text, it.x, it.width) })
         assertEquals(listOf(400, 700), l.runs.map { l.styles[it.style].font.weight })

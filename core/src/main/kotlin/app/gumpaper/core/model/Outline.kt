@@ -1,5 +1,6 @@
 package app.gumpaper.core.model
 
+import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.ink.Region
 import java.io.ByteArrayInputStream
@@ -86,7 +87,7 @@ class Outline(rings: List<DoubleArray>) {
  * A picture file owned by a bag (ENG-14, ADR 0025): immutable, stored once outside the database
  * under its content [hash] (lowercase hex SHA-256), however many things use it.
  */
-data class Picture(val bag: app.gumpaper.core.Id, val hash: String, val mime: String, val widthPx: Int, val heightPx: Int, val bytes: Long, val addedAt: Long) {
+data class Picture(val bag: Id, val hash: String, val mime: String, val widthPx: Int, val heightPx: Int, val bytes: Long, val addedAt: Long) {
     /** Where the file lives, relative to the app's files folder. */
     val relativePath: String get() = "pictures/$bag/$hash"
 }

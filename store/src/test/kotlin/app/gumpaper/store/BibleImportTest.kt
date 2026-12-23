@@ -4,6 +4,10 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.text.BiblePackage
+import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.BibleBindingJson
+import app.gumpaper.text.layout.FontRef
+import app.gumpaper.text.layout.TextMeasurer
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -50,8 +54,8 @@ class BibleImportTest {
         assertTrue("\"kind\":\"superscription\"" in ps23 && "\"sc\":1" in ps23)
     }
 
-    private object HalfEm : app.gumpaper.text.layout.TextMeasurer {
-        override fun advance(text: String, font: app.gumpaper.text.layout.FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
+    private object HalfEm : TextMeasurer {
+        override fun advance(text: String, font: FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
     }
 
     @Test fun bindsABibleOfOneScrollPerBook() {
@@ -60,7 +64,7 @@ class BibleImportTest {
         val bag = BibleShelf.firstBag(s, Id::new, 5)
         assertEquals(bag, BibleShelf.firstBag(s, Id::new, 6))
         val steps = ArrayList<Int>()
-        val book = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(redLetters = true), HalfEm, 7, Id::new) { d, _ -> steps += d }
+        val book = BibleShelf.bind(s, bag.id, source, BibleBinding(redLetters = true), HalfEm, 7, Id::new) { d, _ -> steps += d }
         assertEquals(listOf(1, 2), steps)
         assertEquals(listOf(book), BibleShelf.bibles(s, bag.id))
         val scrolls = BibleShelf.scrolls(s, book)
@@ -76,14 +80,14 @@ class BibleImportTest {
         val s = store()
         val source = BibleImport.import(s, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), 5)
         val bag = BibleShelf.firstBag(s, Id::new, 5)
-        val book = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(chapterPages = true), HalfEm, 7, Id::new)
+        val book = BibleShelf.bind(s, bag.id, source, BibleBinding(chapterPages = true), HalfEm, 7, Id::new)
         val scrolls = BibleShelf.scrolls(s, book)
         assertEquals(listOf("GEN/1", "GEN/2", "EXO/1", "EXO/2"), scrolls.map { it.key })
         assertEquals(listOf("Genesis", "Genesis", "Exodus", "Exodus"), scrolls.map { it.name })
         scrolls.forEach { sc -> assertEquals(listOf(sc.chapter), BibleShelf.layout(s, sc.surface)!!.chapters.map { it.chapter }) }
         assertTrue(BibleShelf.binding(s, book.id)!!.chapterPages)
         // A whole-book binding keeps book keys.
-        val whole = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(), HalfEm, 8, Id::new)
+        val whole = BibleShelf.bind(s, bag.id, source, BibleBinding(), HalfEm, 8, Id::new)
         assertEquals(listOf("GEN", "EXO"), BibleShelf.scrolls(s, whole).map { it.key })
     }
 
@@ -92,7 +96,7 @@ class BibleImportTest {
         val s = store()
         val source = BibleImport.import(s, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), 5)
         val bag = BibleShelf.firstBag(s, Id::new, 5)
-        val first = BibleShelf.bind(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(), HalfEm, 7, Id::new)
+        val first = BibleShelf.bind(s, bag.id, source, BibleBinding(), HalfEm, 7, Id::new)
         assertEquals(first, BibleShelf.defaultBible(s, bag.id))
         // A second Bible starts as a draft with the first one's settings and no content.
         val draft = BibleShelf.newDraft(s, bag.id, source, BibleShelf.binding(s, first.id)!!.copy(paperArgb = 0xFFEFE6D2.toInt()), 8, Id::new)
@@ -121,9 +125,9 @@ class BibleImportTest {
 
     /** Old drafts without the appearance keys read with defaults; every option round-trips. */
     @Test fun bindingOptionsRoundTripAndOldJsonReads() {
-        val b = app.gumpaper.text.layout.BibleBinding(paperArgb = 0xFF101010.toInt(), coverMaterial = "linen", pageEdges = "gilt", marginRuling = "dots", christArgb = 0xFFAA0000.toInt())
-        assertEquals(b, app.gumpaper.text.layout.BibleBindingJson.decode(app.gumpaper.text.layout.BibleBindingJson.encode(b)))
-        assertEquals(app.gumpaper.text.layout.BibleBinding(), app.gumpaper.text.layout.BibleBindingJson.decode("""{"columnWidthMm":120.0}"""))
+        val b = BibleBinding(paperArgb = 0xFF101010.toInt(), coverMaterial = "linen", pageEdges = "gilt", marginRuling = "dots", christArgb = 0xFFAA0000.toInt())
+        assertEquals(b, BibleBindingJson.decode(BibleBindingJson.encode(b)))
+        assertEquals(BibleBinding(), BibleBindingJson.decode("""{"columnWidthMm":120.0}"""))
     }
 
     /**
@@ -137,7 +141,7 @@ class BibleImportTest {
         val source = BibleImport.import(s, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), 5)
         val bag = BibleShelf.firstBag(s, Id::new, 5)
         assertTrue(BibleShelf.drafts(s, bag.id).isEmpty())
-        val draft = BibleShelf.newDraft(s, bag.id, source, app.gumpaper.text.layout.BibleBinding(), 6, Id::new)
+        val draft = BibleShelf.newDraft(s, bag.id, source, BibleBinding(), 6, Id::new)
         val defaults = BibleShelf.binding(s, draft.id)!!
         assertTrue(defaults.marginPaperArgb != 0 && defaults.marginRuling.isNotEmpty(), "the margin comes with the binding")
         val bound = BibleShelf.bindDraft(s, draft.id, HalfEm, 7, Id::new)

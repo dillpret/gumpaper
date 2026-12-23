@@ -2,7 +2,6 @@ package app.gumpaper.app.bag
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -27,6 +26,7 @@ import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
 import app.gumpaper.store.Workshop
+import kotlin.math.abs
 
 /**
  * The bench for a sticky pad, a paper pad or a sticker (TOOL-02, Section 9.2). A piece of it lies
@@ -235,7 +235,7 @@ class PadBench(
         val TAPE_SAMPLE = MmSize(34.0, 15.0)
         val TAPES = listOf(Material.WASHI to "Washi", Material.MASKING to "Masking", Material.CLEAR to "Clear", Material.FROSTED to "Frosted", Material.FABRIC to "Cloth", Material.VINYL to "Vinyl")
         val ENDS = listOf(TapeEnd.JAGGED to "Jagged", TapeEnd.SQUARE to "Straight", TapeEnd.SKEW to "Slanted", TapeEnd.ROUND to "Round")
-        fun near(a: MmSize, b: MmSize) = kotlin.math.abs(a.width - b.width) < 0.5 && kotlin.math.abs(a.height - b.height) < 0.5
+        fun near(a: MmSize, b: MmSize) = abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
         val NOTES = listOf(MmSize(76.0, 76.0) to "76 \u00D7 76", MmSize(76.0, 127.0) to "76 \u00D7 127", MmSize(38.0, 51.0) to "38 \u00D7 51")
         val PAPERS = listOf(MmSize(50.0, 50.0) to "Small", MmSize(70.0, 95.0) to "Card", MmSize(105.0, 148.0) to "Postcard", MmSize(148.0, 210.0) to "Half page")
         val RULINGS = listOf(SheetRuling.BLANK to "Blank", SheetRuling.LINES to "Lines", SheetRuling.GRID to "Grid", SheetRuling.DOTS to "Dots")

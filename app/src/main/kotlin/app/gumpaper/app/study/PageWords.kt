@@ -5,7 +5,7 @@ import android.view.MotionEvent
 import android.view.View
 import app.gumpaper.app.SpokenParts
 import app.gumpaper.app.notebook.NotebookMode
-import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.ColourName
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
@@ -13,6 +13,7 @@ import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.SpokenPage
+import kotlin.math.abs
 
 /**
  * What screen readers find on the papers of the study screen: every verse in view with its words,
@@ -28,7 +29,7 @@ class PageWords(private val screen: StudyScreen) {
     private fun turn(view: View, forward: Boolean, at: () -> Double, pan: (Float) -> Unit): Boolean {
         val was = at()
         pan(view.height * (if (forward) -0.8f else 0.8f))
-        return kotlin.math.abs(at() - was) > 0.5
+        return abs(at() - was) > 0.5
     }
 
     internal val bible = SpokenParts(page, screen.ipv, { f -> turn(page, f, { page.oy }) { page.panBy(0f, it) } }) { onPage() }
@@ -96,7 +97,7 @@ class PageWords(private val screen: StudyScreen) {
             val r = v.pageBox(i)
             if (r.bottom < 0 || r.top > v.height) continue
             val lying = v.layer.on(p.id); val heads = v.headingsOn(p.id)
-            val written = n.doc.inkIn(p.id, app.gumpaper.core.MmRect(-1e6, -1e6, 1e6, 1e6)).isNotEmpty()
+            val written = n.doc.inkIn(p.id, MmRect(-1e6, -1e6, 1e6, 1e6)).isNotEmpty()
             val what = if (written) "handwriting on it" else if (lying.isEmpty() && heads.isEmpty()) "empty" else "no handwriting on it"
             out += SpokenParts.Part(p.id, (if (n.binding.paged) "Page ${i + 1} of ${v.pages.size}, " else "Endless page, ") + what, r, tappable = false)
             heads.forEach { h -> out += SpokenParts.Part(h.id, "Heading ${h.level}, handwritten", RectF(l + (h.xMm * k).toFloat(), t + (h.yMm * k).toFloat(), l + ((h.xMm + h.rect.width) * k).toFloat(), t + ((h.yMm + h.rect.height) * k).toFloat()), heading = true, tappable = false) }

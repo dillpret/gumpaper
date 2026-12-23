@@ -1,6 +1,8 @@
 package app.gumpaper.app.surface
 
 import android.graphics.Matrix
+import android.graphics.Path
+import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import androidx.ink.authoring.InProgressStrokeId
@@ -9,12 +11,15 @@ import androidx.ink.authoring.InProgressStrokesView
 import androidx.ink.strokes.Stroke
 import androidx.input.motionprediction.MotionEventPredictor
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.ink.EraseSession
+import app.gumpaper.core.ink.StrokeInput
 import app.gumpaper.core.ink.StrokeSplitter
 import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
 import app.gumpaper.ink.Brushes
 import app.gumpaper.ink.Strokes
@@ -62,10 +67,10 @@ abstract class WriteTarget {
      * Where just-committed [portions] draw as fresh ink: by default where they are stored. A
      * surface drawn by another's tiles (a notebook heading, drawn by its page) maps them there.
      */
-    open fun freshOn(portions: List<app.gumpaper.core.model.InkPortion>): List<app.gumpaper.core.model.InkPortion> = portions
+    open fun freshOn(portions: List<InkPortion>): List<InkPortion> = portions
 
     /** The paper itself, in its own millimetres: a strip of tape ends at its edge. */
-    open val paper: app.gumpaper.core.MmRect get() = app.gumpaper.core.MmRect(-1e9, -1e9, 1e9, 1e9)
+    open val paper: MmRect get() = MmRect(-1e9, -1e9, 1e9, 1e9)
 
     /** Any ops that go before something laid on this surface in the same step (the waiting blank page is kept). */
     open fun before(): List<Op> = emptyList()
@@ -82,7 +87,7 @@ abstract class WriteTarget {
      * Ink's wet layer hides the stroke outside it, so wet ink never shows where the dry ink would
      * be cut off (owner 2026-12-20: ink drawn into the dead space by a clipping showed, then vanished).
      */
-    open fun wetArea(): android.graphics.RectF? = null
+    open fun wetArea(): RectF? = null
 }
 
 /**
@@ -93,11 +98,11 @@ abstract class WriteTarget {
 interface OwnInk {
     fun eraser(radiusMm: Double): EraseSession
     /** Shows the erase so far while the pen is down. */
-    fun previewErase(removed: Collection<app.gumpaper.core.model.InkPortion>, added: Collection<app.gumpaper.core.model.InkPortion>)
+    fun previewErase(removed: Collection<InkPortion>, added: Collection<InkPortion>)
     /** The eraser lifted: [op] is what it changed, or null when nothing (or cancelled). */
     fun commitErase(op: Op.ReplacePortions?)
     /** A finished stroke, in the surface's millimetres. */
-    fun commitStroke(input: app.gumpaper.core.ink.StrokeInput, pen: Pen)
+    fun commitStroke(input: StrokeInput, pen: Pen)
 }
 
 /**
@@ -176,10 +181,10 @@ class PenWriter(
         // them itself (W1, WetInk); Ink's wet layer only records the stroke.
         val byPage = WetInk.drawnByPage(p.style)
         ipv.maskPath = t.wetArea()?.let { a ->
-            android.graphics.Path().apply {
-                fillType = android.graphics.Path.FillType.EVEN_ODD
-                addRect(-1e6f, -1e6f, 1e6f, 1e6f, android.graphics.Path.Direction.CW)
-                addRect(a, android.graphics.Path.Direction.CW)
+            Path().apply {
+                fillType = Path.FillType.EVEN_ODD
+                addRect(-1e6f, -1e6f, 1e6f, 1e6f, Path.Direction.CW)
+                addRect(a, Path.Direction.CW)
             }
         }
         val id = ipv.startStroke(e, pointer, if (byPage) Brushes.invisible(p.style) else Brushes.brush(p.style), t.viewToSurface(), Matrix())
@@ -317,7 +322,7 @@ class PenWriter(
      * ink is ready to draw in its place, in the same frame (a gap of even one frame made
      * highlighters and wax blink as they dried).
      */
-    private fun commit(live: Live, input: app.gumpaper.core.ink.StrokeInput, wet: WetInk?, inkId: InProgressStrokeId?) {
+    private fun commit(live: Live, input: StrokeInput, wet: WetInk?, inkId: InProgressStrokeId?) {
         val t = live.target
         val t0 = System.nanoTime()
         fun done() { inkId?.let { ipv?.removeFinishedStrokes(setOf(it)) }; t.live.dropWet(wet) }

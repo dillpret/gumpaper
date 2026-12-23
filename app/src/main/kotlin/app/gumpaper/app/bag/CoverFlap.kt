@@ -2,13 +2,17 @@ package app.gumpaper.app.bag
 
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.text.decor.Decor
+import java.util.Random
 
 /**
  * The satchel's cover flap with the quick slots on it (BAG-06; owner, 2026-12-20): a strip of the
@@ -75,7 +79,7 @@ object CoverFlap {
     fun draw(
         canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> ToolLook?,
         visibleTop: Float = -H, chosen: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
-        showEmpty: Boolean = true, label: app.gumpaper.core.bag.LabelInk? = null,
+        showEmpty: Boolean = true, label: LabelInk? = null,
         /** The bag whose flap this is and what is laid on it (BAG-17), at so many pixels a millimetre. */
         things: Triple<Id, Decor, Float>? = null,
     ): List<Pair<RectF, BagContents.Item>> {
@@ -134,7 +138,7 @@ object CoverFlap {
     }
 
     /** The flap's leather with its stitching, its buckle and the bag's name. */
-    private fun bare(canvas: Canvas, look: SatchelLook, top: Float, right: Float, label: app.gumpaper.core.bag.LabelInk?) {
+    private fun bare(canvas: Canvas, look: SatchelLook, top: Float, right: Float, label: LabelInk?) {
         leather.color = look.argb
         darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
         r.set(0f, top - 6f, right, 0f); canvas.drawRoundRect(r, 6f, 6f, leather)
@@ -159,7 +163,7 @@ object CoverFlap {
             weave.color = 0x16FFFFFF
             var y = rect.top; while (y < rect.bottom) { canvas.drawLine(rect.left, y, rect.right, y, weave); y += 1.3f }
         } else {
-            val rnd = java.util.Random(7)
+            val rnd = Random(7)
             repeat((rect.width() * rect.height() / 1.6f).toInt().coerceAtMost(3000)) { i ->
                 val x = rect.left + rnd.nextFloat() * rect.width(); val y = rect.top + rnd.nextFloat() * rect.height()
                 val a = rnd.nextFloat() * 6.28f
@@ -197,14 +201,14 @@ object CoverFlap {
         r.set(l + 0.4f, t + 0.7f, rt + 0.4f, b + 0.7f); brass.shader = null; brass.color = 0x55000000; brass.style = Paint.Style.STROKE; brass.strokeWidth = 2.2f
         canvas.drawRoundRect(r, 2.4f, 2.4f, brass)
         brass.color = 0xFF000000.toInt() // the shader takes the paint's alpha: keep the brass solid
-        brass.shader = android.graphics.LinearGradient(l, t, rt, b, intArrayOf(0xFFF3D98B.toInt(), 0xFFC9A24E.toInt(), 0xFF8E6B2A.toInt()), floatArrayOf(0f, 0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        brass.shader = LinearGradient(l, t, rt, b, intArrayOf(0xFFF3D98B.toInt(), 0xFFC9A24E.toInt(), 0xFF8E6B2A.toInt()), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         r.set(l, t, rt, b); canvas.drawRoundRect(r, 2.4f, 2.4f, brass)
         // The centre bar and the prong through the strap's hole.
         brass.style = Paint.Style.FILL
         r.set(l, (t + b) / 2 - 0.55f, rt, (t + b) / 2 + 0.55f); canvas.drawRoundRect(r, 0.5f, 0.5f, brass)
         brass.shader = null; brass.color = 0xFF2A1A10.toInt(); canvas.drawCircle(cx, 3.6f, 0.9f, brass)
         brass.color = 0xFF000000.toInt()
-        brass.shader = android.graphics.LinearGradient(cx - 0.6f, 0f, cx + 0.6f, 0f, intArrayOf(0xFFF3D98B.toInt(), 0xFF8E6B2A.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        brass.shader = LinearGradient(cx - 0.6f, 0f, cx + 0.6f, 0f, intArrayOf(0xFFF3D98B.toInt(), 0xFF8E6B2A.toInt()), null, Shader.TileMode.CLAMP)
         r.set(cx - 0.6f, (t + b) / 2 - 0.4f, cx + 0.6f, 3.8f); canvas.drawRoundRect(r, 0.6f, 0.6f, brass)
         brass.shader = null; brass.style = Paint.Style.FILL
     }

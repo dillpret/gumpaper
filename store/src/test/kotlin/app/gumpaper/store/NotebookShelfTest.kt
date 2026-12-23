@@ -4,6 +4,7 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
@@ -13,15 +14,19 @@ import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.core.notes.Contents
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.NotebookBindingJson
 import app.gumpaper.text.layout.PageSize
 import java.io.File
 import java.nio.file.Files
+import java.util.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -190,7 +195,7 @@ class NotebookShelfTest {
         val p1 = NotebookShelf.bind(s.writer, book.id, t, Id::new)
         val doc = s.doc(book.id)
         // NOTE-07: drawn with the heading tool; a tap still makes a usable area.
-        val h = NotebookShelf.addHeading(doc, book.id, p1, 1, app.gumpaper.core.MmRect(20.0, 30.0, 22.0, 31.0), t)
+        val h = NotebookShelf.addHeading(doc, book.id, p1, 1, MmRect(20.0, 30.0, 22.0, 31.0), t)
         assertEquals(NotebookShelf.MIN_HEADING_W_MM, h.widthMm)
         assertEquals(listOf(h.id), doc.headings(book.id).map { it.id })
         assertTrue(NotebookShelf.hasInk(doc, book.id, p1.id), "a page with a heading asks before deleting")
@@ -229,7 +234,7 @@ class NotebookShelfTest {
         val p1 = NotebookShelf.bind(s.writer, book.id, t, Id::new)
         val doc = s.doc(book.id)
         fun stored() = doc.surfaces(book.id, SurfaceKind.PAGE)
-        val h = NotebookShelf.addHeading(doc, book.id, p1, 3, app.gumpaper.core.MmRect(10.0, 10.0, 60.0, 20.0), t)
+        val h = NotebookShelf.addHeading(doc, book.id, p1, 3, MmRect(10.0, 10.0, 60.0, 20.0), t)
         stroke(doc, s.style, h.id)
         NotebookShelf.duplicate(doc, book.id, stored(), p1.id, t, Id::new)
         val copy = stored()[1]
@@ -250,19 +255,19 @@ class NotebookShelfTest {
 
     @Test fun contentsReadPageThenTopThenLeftThenAge() {
         val page = listOf(Id.new(), Id.new())
-        fun h(p: Int, x: Double, y: Double, at: Long, level: Int = 1) = app.gumpaper.core.model.Heading(
-            app.gumpaper.core.model.Surface(Id.new(), Id.new(), SurfaceKind.HEADING, parent = page[p], orderKey = "", size = MmSize(20.0, 8.0), createdAt = at, modifiedAt = at),
+        fun h(p: Int, x: Double, y: Double, at: Long, level: Int = 1) = Heading(
+            Surface(Id.new(), Id.new(), SurfaceKind.HEADING, parent = page[p], orderKey = "", size = MmSize(20.0, 8.0), createdAt = at, modifiedAt = at),
             level, x, y)
         val a = h(1, 10.0, 10.0, 1); val b = h(0, 90.0, 50.0, 2, 2); val c = h(0, 20.0, 50.5, 3, 3); val d = h(0, 20.0, 20.0, 9); val e = h(0, 20.0, 20.0, 4)
         val gone = h(0, 0.0, 0.0, 0).copy(trashedAt = 5)
-        val order = app.gumpaper.core.notes.Contents.of(listOf(a, b, c, d, e, gone)) { page.indexOf(it).takeIf { i -> i >= 0 } }
+        val order = Contents.of(listOf(a, b, c, d, e, gone)) { page.indexOf(it).takeIf { i -> i >= 0 } }
         assertEquals(listOf(e, d, c, b, a).map { it.id }, order.map { it.heading.id }, "page, then top, then left (a row reads left to right), then age")
         assertEquals(listOf(1, 1, 3, 2, 1), order.map { it.level })
     }
 
     @Test fun orderKeysBetween() {
         val keys = mutableListOf("m")
-        val r = java.util.Random(4)
+        val r = Random(4)
         repeat(300) {
             val i = r.nextInt(keys.size + 1)
             val k = OrderKeys.between(keys.getOrNull(i - 1), keys.getOrNull(i))

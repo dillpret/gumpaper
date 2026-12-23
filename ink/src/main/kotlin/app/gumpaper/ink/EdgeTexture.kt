@@ -9,11 +9,13 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import androidx.ink.brush.Brush
 import androidx.ink.geometry.MutableVec
 import androidx.ink.strokes.Stroke
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkTexture
+import app.gumpaper.core.model.ToolType
 import java.util.WeakHashMap
 import kotlin.math.hypot
 import kotlin.math.min
@@ -80,7 +82,7 @@ class EdgeTexture {
         band.color = argb or (0xFF shl 24)
         // A felt or fibre tip pools a little ink where it touches down and lifts (owner's macro
         // photos of fineliners and markers, 2026-12-21): the ends are slightly wider blobs.
-        if (s.tool == app.gumpaper.core.model.ToolType.PEN && s.texture != InkTexture.DRY && pts.size > 1) {
+        if (s.tool == ToolType.PEN && s.texture != InkTexture.DRY && pts.size > 1) {
             fill.color = band.color
             for (i in intArrayOf(0, pts.size - 1)) {
                 val pr = if (s.pressureWidth) 0.6f + 0.5f * (pts.pressure?.get(i) ?: 0.5f) else 1f
@@ -137,7 +139,7 @@ class EdgeTexture {
     /** The same stroke with its brush [scale] times as wide (opaque: the layer clamps alpha anyway). */
     private fun core(stroke: Stroke, scale: Float): Stroke = cores.getOrPut(stroke) {
         val b = stroke.brush
-        Stroke(androidx.ink.brush.Brush.createWithColorIntArgb(b.family, b.colorIntArgb or (0xFF shl 24), b.size * scale, b.epsilon), stroke.inputs)
+        Stroke(Brush.createWithColorIntArgb(b.family, b.colorIntArgb or (0xFF shl 24), b.size * scale, b.epsilon), stroke.inputs)
     }
 
     /**

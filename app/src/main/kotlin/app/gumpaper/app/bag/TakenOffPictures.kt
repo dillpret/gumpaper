@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.LruCache
 import android.view.View
 import app.gumpaper.app.Ui
@@ -38,7 +39,7 @@ class TakenOffPictures(private val draw: (Kept, w: Int, h: Int, lifePx: Float) -
             if (width == 0 || !getLocalVisibleRect(seen) || !asked.add(t.id)) return
             val w = width; val h = height; val life = Ui.dp(context, LIFE_DP)
             worker.execute {
-                val made = runCatching { draw(t, w, h, life) }.onFailure { android.util.Log.w("GumPaper", "a thing in the wastebasket could not be drawn", it) }.getOrNull()
+                val made = runCatching { draw(t, w, h, life) }.onFailure { Log.w("GumPaper", "a thing in the wastebasket could not be drawn", it) }.getOrNull()
                 // One that can't be drawn is not asked for again: its card still says what it is.
                 main.post { if (made != null) { asked.remove(t.id); kept.put(t.id, made); shownOn[t.id]?.invalidate() } }
             }

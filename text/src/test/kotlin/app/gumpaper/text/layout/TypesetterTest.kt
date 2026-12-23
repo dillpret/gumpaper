@@ -2,13 +2,15 @@ package app.gumpaper.text.layout
 
 // Spec: ENG-01, BIBLE-01, CREATE-05, CREATE-08, ENG-10
 
+import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding.VerseLayout
 import app.gumpaper.text.layout.BibleBinding.VerseNumbers
-import org.junit.Test
+import java.io.File
 import java.security.MessageDigest
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class TypesetterTest {
     private val binding = BibleBinding(columnWidthMm = 90.0)
@@ -63,7 +65,7 @@ class TypesetterTest {
     /** CREATE-10: a press and hold on a marker finds what it stands for. */
     @Test fun aPressOnAMarkerFindsWhatItStandsFor() {
         val l = set(binding.copy(footnoteMarkers = true, xrefLetters = true))
-        val items = app.gumpaper.text.ScriptureItem.parseChapter(Samples.psalm23)
+        val items = ScriptureItem.parseChapter(Samples.psalm23)
         val d = l.runs.first { it.text == "d" && Markers.isMarker(l, it) }
         val di = l.runs.indexOf(d)
         val line = l.lines.first { di >= it.firstRun && di < it.firstRun + it.runCount }
@@ -135,13 +137,13 @@ class TypesetterTest {
     }
 
     @Test fun bundledFontFilesMatchTheirRecordedHashes() {
-        fun sha(f: java.io.File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        fun sha(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
         for (face in BundledFonts.lettering) {
-            assertEquals(face.regularSha256, sha(java.io.File(repoRoot, FONT_DIR + face.regularFile)), face.id)
-            assertEquals(face.italicSha256, sha(java.io.File(repoRoot, FONT_DIR + face.italicFile)), face.id)
-            face.boldFile?.let { assertEquals(face.boldSha256, sha(java.io.File(repoRoot, FONT_DIR + it)), face.id) }
-            face.boldItalicFile?.let { assertEquals(face.boldItalicSha256, sha(java.io.File(repoRoot, FONT_DIR + it)), face.id) }
-            assertTrue(java.io.File(repoRoot, FONT_DIR + face.licenceFile).exists())
+            assertEquals(face.regularSha256, sha(File(repoRoot, FONT_DIR + face.regularFile)), face.id)
+            assertEquals(face.italicSha256, sha(File(repoRoot, FONT_DIR + face.italicFile)), face.id)
+            face.boldFile?.let { assertEquals(face.boldSha256, sha(File(repoRoot, FONT_DIR + it)), face.id) }
+            face.boldItalicFile?.let { assertEquals(face.boldItalicSha256, sha(File(repoRoot, FONT_DIR + it)), face.id) }
+            assertTrue(File(repoRoot, FONT_DIR + face.licenceFile).exists())
         }
     }
 
@@ -153,7 +155,7 @@ class TypesetterTest {
 
     @Test fun realFontsPreview() {
         val l = BibleTypesetter(BibleBinding(), AwtMeasurer).typeset(listOf(Samples.chapter(23, Samples.psalm23), Samples.chapter(24, Samples.prose)))
-        renderPng(l, 0.0, minOf(l.heightMm, 200.0), java.io.File(repoRoot, "build/preview/samples.png"))
+        renderPng(l, 0.0, minOf(l.heightMm, 200.0), File(repoRoot, "build/preview/samples.png"))
     }
 
     private companion object {

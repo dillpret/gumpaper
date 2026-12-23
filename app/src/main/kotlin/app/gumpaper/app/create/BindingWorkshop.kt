@@ -1,31 +1,51 @@
 package app.gumpaper.app.create
 
+import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.HelpDot
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
+import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.StarterBag
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BundledFonts
+import app.gumpaper.text.layout.FontRef
 import app.gumpaper.text.layout.FrozenLayout
+import app.gumpaper.text.layout.Markers
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -56,7 +76,7 @@ class BindingWorkshop(
      * the width it really takes, and let it be resized). Starts where the reader last left it.
      */
     internal var marginShare: Double = run {
-        val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val saved = runCatching { graph.reader.meta("study.split." + if (portrait) "portrait" else "landscape") }.getOrNull()?.split(',')?.getOrNull(0)?.toDoubleOrNull()
         (saved ?: if (portrait) 0.5 else 2.0 / 3).coerceIn(MIN_SHARE, MAX_SHARE)
     }
@@ -105,7 +125,7 @@ class BindingWorkshop(
             // The one main action, filled so it never reads as disabled.
             it.background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 16f); setColor(Ui.ACCENT) }
             it.setTextColor(if (Ui.palette.dark) Ui.palette.desk else 0xFFFFFFFF.toInt())
-            it.typeface = android.graphics.Typeface.create(Ui.font(context), android.graphics.Typeface.BOLD)
+            it.typeface = Typeface.create(Ui.font(context), Typeface.BOLD)
         }
         actions.addView(bindPill)
         column.addView(actions, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -118,7 +138,7 @@ class BindingWorkshop(
         bar.addView(sizePill)
         bar.addView(Ui.pill(context, "Try it full screen") { showTryOut(true) }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         wipePill = Ui.pill(context, "Wipe the test writing") { preview.wipe() }
-        wipePill.setCompoundDrawablesRelativeWithIntrinsicBounds(app.gumpaper.app.IconDrawable(app.gumpaper.app.IconDrawable.Icon.SPONGE, Ui.dp(context, 22f).toInt()), null, null, null)
+        wipePill.setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(IconDrawable.Icon.SPONGE, Ui.dp(context, 22f).toInt()), null, null, null)
         wipePill.compoundDrawablePadding = gap / 2
         wipePill.visibility = View.GONE
         bar.addView(wipePill, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
@@ -184,7 +204,7 @@ class BindingWorkshop(
         if (!firstLaunch) return
         Ui.setThemeChoice(context, if (night) Ui.ThemeChoice.DARK else Ui.ThemeChoice.LIGHT)
         // Recreated once the draft is saved, so the workshop comes back as it was in the new colours.
-        if (Ui.palette.dark != night) graph.saveHandler.post { post { (context as? android.app.Activity)?.recreate() } }
+        if (Ui.palette.dark != night) graph.saveHandler.post { post { (context as? Activity)?.recreate() } }
     }
 
     /** A scrap of page in the light or dark look: paper, a few lines of print, a margin strip. */
@@ -233,7 +253,7 @@ class BindingWorkshop(
         group("Paper")
         swatches("Paper colour", "The colour of every page. Picking a dark paper switches the print to light ink so it stays readable.", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
         choice("texture", "Paper texture", "A faint grain in the paper, like real paper stock. Smooth has none.",
-            app.gumpaper.ink.text.PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+            PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
 
         group("Type")
         choice("family", "Body typeface", "The typeface for the Bible text. Atkinson Hyperlegible and Lexend are designed to be easy to read, including with dyslexia.",
@@ -334,9 +354,9 @@ class BindingWorkshop(
     }
 
     /** A drawn option sample (BindSample). */
-    inner class SampleView(val kind: String, val value: String, private val face: android.graphics.Typeface? = null) : View(context) {
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            val k = kotlin.math.min(width / BindSample.W, height / BindSample.H)
+    inner class SampleView(val kind: String, val value: String, private val face: Typeface? = null) : View(context) {
+        override fun onDraw(canvas: Canvas) {
+            val k = min(width / BindSample.W, height / BindSample.H)
             canvas.save()
             canvas.translate((width - BindSample.W * k) / 2, (height - BindSample.H * k) / 2); canvas.scale(k, k)
             BindSample.draw(canvas, kind, value, Ui.INK, face)
@@ -365,11 +385,11 @@ class BindingWorkshop(
         // Every chip in a row is the same width, and a row whose names need two lines gives them
         // all two (owner, 2026-12-19: captions were cut to "In the", and a longer typeface name
         // made its chip odd one out).
-        val captionPaint = android.text.TextPaint().apply { typeface = Ui.font(context); textSize = Ui.dp(context, 12.5f) }
+        val captionPaint = TextPaint().apply { typeface = Ui.font(context); textSize = Ui.dp(context, 12.5f) }
         val chipW = Ui.dp(context, 100f).toInt()
         val twoLines = values.any { captionPaint.measureText(it.second) > chipW - gap }
         val chips = values.map { (v, caption) ->
-            val face = if (kind == "family") runCatching { graph.fonts.typeface(app.gumpaper.text.layout.FontRef(v)) }.getOrNull() else null
+            val face = if (kind == "family") runCatching { graph.fonts.typeface(FontRef(v)) }.getOrNull() else null
             val chip = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
@@ -380,13 +400,13 @@ class BindingWorkshop(
                 addView(SampleView(kind, v, face), LinearLayout.LayoutParams(Ui.dp(context, 60f).toInt(), Ui.dp(context, 40f).toInt()))
                 addView(TextView(context).apply {
                     typeface = Ui.font(context); textSize = 12.5f; setTextColor(Ui.INK); text = caption; gravity = Gravity.CENTER
-                    maxLines = 2; setLines(if (twoLines) 2 else 1); ellipsize = android.text.TextUtils.TruncateAt.END
+                    maxLines = 2; setLines(if (twoLines) 2 else 1); ellipsize = TextUtils.TruncateAt.END
                 }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             }
             v to chip
         }
         chips.forEach { (_, c) -> row.addView(c, LinearLayout.LayoutParams(chipW, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap / 2 }) }
-        options.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+        options.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         val refresh = { chips.forEach { (v, c) -> val on = get(binding) == v; (c.background as GradientDrawable).setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line); c.isSelected = on } }
         refreshers += refresh; refresh()
     }
@@ -394,7 +414,7 @@ class BindingWorkshop(
     /** On and off: a switch, with the sample page showing the difference. */
     private fun toggle(name: String, help: String, get: (BibleBinding) -> Boolean, set: (BibleBinding, Boolean) -> BibleBinding) {
         @Suppress("UseSwitchCompatOrMaterialCode")
-        val sw = android.widget.Switch(context).apply { contentDescription = name; minimumWidth = Ui.dp(context, 48f).toInt() }
+        val sw = Switch(context).apply { contentDescription = name; minimumWidth = Ui.dp(context, 48f).toInt() }
         sw.setOnCheckedChangeListener { _, on -> change { b -> set(b, on) } }
         heading(name, help, end = sw)
         val refresh = { if (sw.isChecked != get(binding)) sw.isChecked = get(binding) }
@@ -433,15 +453,15 @@ class BindingWorkshop(
         val chips = colours.map { c ->
             c to View(context).apply {
                 contentDescription = "$name ${Integer.toHexString(c)}"
-                background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }, Ui.dp(context, 4f).toInt())
+                background = InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }, Ui.dp(context, 4f).toInt())
                 setOnClickListener { change { b -> set(b, c) } }
             }
         }
         chips.forEach { (_, v) -> row.addView(v, LinearLayout.LayoutParams(size, size)) }
-        val scroller = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        val scroller = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         options.addView(scroller)
         val refresh = {
-            chips.forEach { (c, v) -> (((v.background as android.graphics.drawable.InsetDrawable).drawable) as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else Ui.palette.line) }
+            chips.forEach { (c, v) -> (((v.background as InsetDrawable).drawable) as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else Ui.palette.line) }
             scroller.alpha = if (enabled(binding)) 1f else 0.4f
         }
         refreshers += refresh; refresh()
@@ -482,7 +502,7 @@ class BindingWorkshop(
                 }
                 if (graph.writer.meta("bible.default.${book.bag}").isNullOrEmpty()) BibleShelf.setDefaultBible(graph.writer, book.bag, (before ?: book).id)
                 // First launch: the starter pens suit the chosen look (owner, 2026-12-19).
-                if (firstLaunch) app.gumpaper.store.StarterBag.seedIfEmpty(graph.writer, book.bag, Id::new, System.currentTimeMillis(), night = b.night)
+                if (firstLaunch) StarterBag.seedIfEmpty(graph.writer, book.bag, Id::new, System.currentTimeMillis(), night = b.night)
                 book
             }
             post {
@@ -545,7 +565,7 @@ class BindingWorkshop(
         private var resizing = false
         private var touchedEdge = false
         private val r = RectF()
-        private val bookShadow = android.graphics.BlurMaskFilter(Ui.dp(context, 5f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        private val bookShadow = BlurMaskFilter(Ui.dp(context, 5f), BlurMaskFilter.Blur.NORMAL)
         /** A pressed marker's slip, until the next touch. */
         var slip: SampleArt.Slip? = null
             private set
@@ -674,14 +694,14 @@ class BindingWorkshop(
         internal fun pressMarker(x: Float, y: Float): Boolean {
             val (px, py) = toPage(x, y)
             slip = art.markerAt(px, py, tops) ?: return false
-            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             invalidate(); return true
         }
 
         /** For checks and screenshots: presses the first marker on the first sheet. */
         internal fun pressFirstMarker(): Boolean {
             val sh = art.sheets.firstOrNull() ?: return false
-            val run = sh.layout.runs.firstOrNull { app.gumpaper.text.layout.Markers.isMarker(sh.layout, it) } ?: return false
+            val run = sh.layout.runs.firstOrNull { Markers.isMarker(sh.layout, it) } ?: return false
             return pressMarker(drawnLeft + (run.x + run.width / 2).toFloat() * drawnScale, drawnTop + (tops[0] + run.baseline.toFloat() - 1f) * drawnScale)
         }
 
@@ -703,8 +723,8 @@ class BindingWorkshop(
                     downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false
                     when {
                         stylus -> live.down(e, ::toPage)
-                        kotlin.math.abs(e.x - (edgeX + gripPx * 0.4f)) < Ui.dp(context, 28f) -> { resizing = true; holdScale = true; touchedEdge = true }
-                        else -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                        abs(e.x - (edgeX + gripPx * 0.4f)) < Ui.dp(context, 28f) -> { resizing = true; holdScale = true; touchedEdge = true }
+                        else -> postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
                     }
                 }
                 MotionEvent.ACTION_MOVE -> when {
@@ -715,7 +735,7 @@ class BindingWorkshop(
                         lastX = e.x; lastY = e.y
                     }
                     else -> {
-                        if (kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
+                        if (hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
                         if (moved) {
                             val totalMm = art.totalMm(sheetGap(s))
                             scrollMm = (scrollMm + (lastY - e.y) / s).coerceIn(0f, (totalMm - height / 2f / s).coerceAtLeast(0f))
@@ -767,9 +787,9 @@ class BindingWorkshop(
             private var tops: List<Float> = emptyList()
             private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
             private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-            private val note = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = Ui.dp(context, 14f) }
+            private val note = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = Ui.dp(context, 14f) }
             private val r = RectF()
-            private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F3E3C8.toInt(); strokeWidth = Ui.dp(context, 1.2f); pathEffect = android.graphics.DashPathEffect(floatArrayOf(Ui.dp(context, 4f), Ui.dp(context, 3f)), 0f) }
+            private val stitch = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x99F3E3C8.toInt(); strokeWidth = Ui.dp(context, 1.2f); pathEffect = DashPathEffect(floatArrayOf(Ui.dp(context, 4f), Ui.dp(context, 3f)), 0f) }
             private val startTop get() = Ui.dp(context, 96f)
 
             override fun onDraw(canvas: Canvas) {
@@ -811,7 +831,7 @@ class BindingWorkshop(
                 val text = zoomNote(z) + " Drag the divider to try other widths; your pen writes on the page and nothing is kept."
                 val w = (panel - art.chromePx - Ui.dp(context, 32f)).toInt().coerceAtLeast(Ui.dp(context, 160f).toInt())
                 note.color = Ui.INK
-                val sl = android.text.StaticLayout.Builder.obtain(text, 0, text.length, note, w).build()
+                val sl = StaticLayout.Builder.obtain(text, 0, text.length, note, w).build()
                 val p = Ui.dp(context, 10f)
                 val x = art.chromePx; val y = Ui.dp(context, 16f)
                 r.set(x - p, y - p, x + sl.width + p, y + sl.height + p)
@@ -827,7 +847,7 @@ class BindingWorkshop(
                 if (moved) return@Runnable
                 val (x, y) = toPage(downX, downY)
                 slip = art.markerAt(x, y, tops) ?: return@Runnable
-                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); invalidate()
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); invalidate()
             }
 
             override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -840,14 +860,14 @@ class BindingWorkshop(
                         when {
                             e.x > panel - Ui.dp(context, 14f) && e.x < panel + art.dividerPx + Ui.dp(context, 14f) -> dragging = true
                             stylus && e.x < panel -> live.down(e, ::toPage)
-                            !stylus -> postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                            !stylus -> postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
                         }
                     }
                     MotionEvent.ACTION_MOVE -> when {
                         dragging -> marginShare = 1.0 - e.x / width.toDouble()
                         live.path != null -> live.move(e, ::toPage)
                         else -> {
-                            if (kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
+                            if (hypot(e.x - downX, e.y - downY) > Ui.dp(context, 8f)) { moved = true; removeCallbacks(hold) }
                             if (moved) {
                                 val total = art.totalMm(max(8f, Ui.dp(context, 30f) / z))
                                 scrollMm = (scrollMm + (lastY - e.y) / z).coerceIn(0f, (total - height / 2f / z).coerceAtLeast(0f))

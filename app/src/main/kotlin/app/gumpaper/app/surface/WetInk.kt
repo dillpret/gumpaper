@@ -2,14 +2,18 @@ package app.gumpaper.app.surface
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
+import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import androidx.ink.strokes.Stroke
 import app.gumpaper.core.Id
 import app.gumpaper.core.StrokePoints
+import app.gumpaper.core.ink.StrokeInput
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.EdgeTexture
 import app.gumpaper.ink.GrainRenderer
 import app.gumpaper.ink.Strokes
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 
 /**
  * A stroke still being written that the page or margin draws itself instead of Jetpack Ink's
@@ -19,7 +23,7 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
  * - Highlighters and wax go beneath printed text and ink while wet, exactly where they will dry.
  * - Pencil and wax show their paper grain while wet, drawn by the same [GrainRenderer] as dry ink.
  * - Pens and highlighters with textured edges (TOOL-09) show them while wet, drawn by the same
- *   [app.gumpaper.ink.EdgeTexture] as dry ink.
+ *   [EdgeTexture] as dry ink.
  * - A rectangular highlighter nib keeps its fixed angle to the paper while wet (Section 9.2): it
  *   is drawn with the very Ink brush its dry stroke uses, never as a path with square caps that
  *   turns with the pen.
@@ -38,7 +42,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
 
     /** Counts changes, so what was built from the points is built once for each. */
     private var version = 0
-    private var built: androidx.ink.strokes.Stroke? = null
+    private var built: Stroke? = null
     private var builtVersion = -1
     private var builtArgb = 0
 
@@ -80,7 +84,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     fun input() = input(n)
     /** The same with the points the pen is expected to pass next: to draw, never to keep. */
     fun inputAhead() = input(n + tail)
-    private fun input(n: Int) = app.gumpaper.core.ink.StrokeInput(DoubleArray(n) { xs[it].toDouble() }, DoubleArray(n) { ys[it].toDouble() }, ps.copyOf(n), ts.copyOf(n))
+    private fun input(n: Int) = StrokeInput(DoubleArray(n) { xs[it].toDouble() }, DoubleArray(n) { ys[it].toDouble() }, ps.copyOf(n), ts.copyOf(n))
 
     private fun points(from: Int, to: Int) = StrokePoints(xs.copyOfRange(from, to), ys.copyOfRange(from, to), ps.copyOfRange(from, to), ts.copyOfRange(from, to))
 
@@ -88,7 +92,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
      * Sets [out] to where the stroke may draw, in the surface's millimetres. Layers are kept to it:
      * one the size of the screen costs the tablet a good part of a frame, and a stroke needs one or two.
      */
-    fun boundsTo(out: android.graphics.RectF) {
+    fun boundsTo(out: RectF) {
         val reach = style.sizeMm * 1.1f + 1.5f
         out.set(minX - reach, minY - reach, maxX + reach, maxY + reach)
     }
@@ -123,9 +127,9 @@ class WetInk(val surface: Id, val style: BrushStyle) {
         fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL || s.texturedEdges
 
         private val grain = GrainRenderer()
-        private val edges = app.gumpaper.ink.EdgeTexture()
+        private val edges = EdgeTexture()
         private val strokes = CanvasStrokeRenderer.create()
         private val cap = Paint()
-        private val area = android.graphics.RectF()
+        private val area = RectF()
     }
 }

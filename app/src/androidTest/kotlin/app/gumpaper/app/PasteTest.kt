@@ -5,32 +5,37 @@ package app.gumpaper.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.util.Log
-import android.widget.EditText
-import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.text.layout.PageSize
-import org.junit.After
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.NotebookWorkshop
+import app.gumpaper.app.pictures.SheetCell
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.SheetPattern
+import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.PageSize
+import app.gumpaper.text.paste.PasteStyle
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.sin
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Pasted text end to end (WU-33, paste half): copied from a web page, previewed over the page,
@@ -127,7 +132,7 @@ class PasteTest {
         }
     }
 
-    private fun open(s: ActivityScenario<MainActivity>, book: app.gumpaper.core.model.Book) {
+    private fun open(s: ActivityScenario<MainActivity>, book: Book) {
         waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
         on(s) { a -> a.study!!.openNotebook(book) }
         waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
@@ -159,18 +164,18 @@ class PasteTest {
             on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { it.copy(family = "lexend", sizeMm = 5f) } } }
             waitPreview(s); shot("52-paste-preview-larger")
             // Dark paper turns the letters light, so they stay readable.
-            val dark = app.gumpaper.app.create.NotebookWorkshop.PAPERS.first { app.gumpaper.text.layout.BibleBinding.dark(it) }
+            val dark = NotebookWorkshop.PAPERS.first { BibleBinding.dark(it) }
             val chart = on(s) { a -> find(a.study!!.pastePreview) { it.contentDescription?.toString() == "Paper" }!! }
             on(s) { _ ->
-                val i = app.gumpaper.app.create.NotebookWorkshop.PAPERS.indexOf(dark)
+                val i = NotebookWorkshop.PAPERS.indexOf(dark)
                 val step = Ui.dp(chart.context, 38f); val per = ((chart.width + Ui.dp(chart.context, 8f)) / step).toInt()
                 t0 = SystemClock.uptimeMillis()
                 for (act in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) chart.dispatchTouchEvent(ev(act, (i % per) * step + step / 3, (i / per) * step + step / 3, t0))
             }
             assertEquals(dark, on(s) { a -> a.study!!.pastePreview!!.style.paperArgb })
-            assertTrue(on(s) { a -> !app.gumpaper.text.layout.BibleBinding.dark(a.study!!.pastePreview!!.style.inkArgb) })
+            assertTrue(on(s) { a -> !BibleBinding.dark(a.study!!.pastePreview!!.style.inkArgb) })
             shot("52b-paste-preview-dark-paper")
-            on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { app.gumpaper.text.paste.PasteStyle(source = it.source) } } }
+            on(s) { a -> a.study!!.pastePreview!!.let { p -> p.change { PasteStyle(source = it.source) } } }
             waitPreview(s)
             clickDesc(s, { it.study!!.pastePreview }, "Place it")
             // PASTE-02: it lies on the page at once, unfinished, with Done beside it.
@@ -193,7 +198,7 @@ class PasteTest {
                 v.pageScreen(v.indexOf(x.parent), p.x, p.y).let { (px, py) -> floatArrayOf(px, py) }
             }
             fun ink() = on(s) { a -> a.study!!.notebook!!.doc.inkIn(c.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
-            fun writeOnIt() { val m = centre(); stroke(s, (0..30).map { i -> floatArrayOf(m[0] - 120f + i * 8f, m[1] + 10f * kotlin.math.sin(i / 3f)) }) }
+            fun writeOnIt() { val m = centre(); stroke(s, (0..30).map { i -> floatArrayOf(m[0] - 120f + i * 8f, m[1] + 10f * sin(i / 3f)) }) }
             fun grip() = on(s) { a -> a.study!!.notebook!!.input.clipGestures.gripAt() }!!
             // PASTE-03: until it is finished the grip wraps its words again, with no hold first,
             // and the pen leaves nothing on it.
@@ -241,7 +246,7 @@ class PasteTest {
             // PASTE-01: printed on one of the bag's papers, which it keeps, pattern and all.
             clickDesc(s, { it.study }, "Paste")
             waitPreview(s)
-            on(s) { a -> find(a.study!!.pastePreview) { it is app.gumpaper.app.pictures.SheetCell }!!.performClick() }
+            on(s) { a -> find(a.study!!.pastePreview) { it is SheetCell }!!.performClick() }
             val paper = on(s) { a -> a.study!!.pastePreview!!.paper }!!
             assertEquals(paper.paperArgb, on(s) { a -> a.study!!.pastePreview!!.style.paperArgb })
             shot("57-paste-on-bag-paper")
@@ -251,7 +256,7 @@ class PasteTest {
             // PASTE-06: a touch of the page elsewhere finishes it.
             press(s, w * 0.95f, h * 0.6f, 40)
             waitFor("finished by touching elsewhere") { clips(s).none { it.unfinished } }
-            assertEquals(paper, d.look); assertTrue(paper.pattern != app.gumpaper.core.model.SheetPattern.PLAIN)
+            assertEquals(paper, d.look); assertTrue(paper.pattern != SheetPattern.PLAIN)
             drawn(s); shot("58-paste-laid-on-bag-paper")
             waitFor("its paper is saved") { graph.reader.clipById(d.id)?.look == paper }
         }

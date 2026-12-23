@@ -1,43 +1,57 @@
 package app.gumpaper.app.notebook
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.OverScroller
 import app.gumpaper.app.Ui
+import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.study.ClipPainter
 import app.gumpaper.app.study.FrameStats
+import app.gumpaper.app.study.PressRipple
+import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.LiveInk
+import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.surface.TilePainter
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
-import app.gumpaper.store.NotebookShelf
+import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TilePlan
 import app.gumpaper.ink.Strokes
+import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileCache
 import app.gumpaper.ink.TileContent
+import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.TileSource
-import app.gumpaper.ink.toPath
 import app.gumpaper.store.Document
+import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Store
 import app.gumpaper.text.layout.NotebookBinding
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.ceil
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * An extra notebook, full screen (NOTE-02), drawn from cached tiles through the same
- * [app.gumpaper.app.surface.TilePainter] and [app.gumpaper.app.surface.LiveInk] as the Bible and
+ * [TilePainter] and [LiveInk] as the Bible and
  * its margin, so writing, stand-ins and fade-in behave the same everywhere.
  *
  * A paged notebook shows its pages as separate sheets one under another with a small gap and
@@ -123,7 +137,7 @@ class NotebookView(
      * drawn over writing must not look as if it took that writing for its title, so the area
      * covers what is under it). Shared by tiles, thumbnails, export and the contents (ENG-15).
      */
-    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: app.gumpaper.core.model.Outline? = null, lifted: Set<Id> = layer.lifted): TileContent {
+    fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: Outline? = null, lifted: Set<Id> = layer.lifted): TileContent {
         val heads = headingsOn(page).filter { it.id != skip }
         return pageContent(page, art, binding, region, heads, layer.art(page, region, preview, lifted), layer.reach(page, region), outline) { id, r ->
             doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) }
@@ -176,9 +190,9 @@ class NotebookView(
         invalidate()
     }
     val tiles = TileCache(budget, source, meshes, standIns = standIns, extent = { if (paged) MmRect(0.0, 0.0, pageW, pageH) else null }) { postInvalidateOnAnimation() }
-    val painter = app.gumpaper.app.surface.TilePainter(tiles, budget)
-    val live = app.gumpaper.app.surface.LiveInk(this, meshes, painter)
-    private val frame = app.gumpaper.app.surface.TilePainter.Frame()
+    val painter = TilePainter(tiles, budget)
+    val live = LiveInk(this, meshes, painter)
+    private val frame = TilePainter.Frame()
     private val scroller = OverScroller(context)
     private var dirY = 0
     private var lastOy = 0.0
@@ -197,20 +211,20 @@ class NotebookView(
 
     // ---- What lies on the pages: clippings (WU-23), photos, stickers, notes and scraps (WU-26) ----
 
-    val layer = app.gumpaper.app.surface.LyingLayer(this, tiles, painter, live, doc, { style(it) }, { page, x, y -> indexOf(page).takeIf { it >= 0 }?.let { pageScreen(it, x, y) } }).apply {
+    val layer = LyingLayer(this, tiles, painter, live, doc, { style(it) }, { page, x, y -> indexOf(page).takeIf { it >= 0 }?.let { pageScreen(it, x, y) } }).apply {
         paperArgb = binding.paperArgb
     }
     /** Draws a held clipping; set by the notebook mode. */
-    var clipPainter: app.gumpaper.app.study.ClipPainter? by layer::clipPainter
+    var clipPainter: ClipPainter? by layer::clipPainter
     /** Draws placed objects; set by the notebook mode, with the bag their pictures are kept in. */
-    var objectArt: app.gumpaper.app.pictures.ObjectArt? by layer::objectArt
+    var objectArt: ObjectArt? by layer::objectArt
     var bag: Id? by layer::bag
 
     /** Everything lying on each page, lowest first (OBJECT-09). */
     val lying: Map<Id, List<Placed>> get() = layer.lying
     fun lyingOn(page: Id): List<Placed> = layer.on(page)
     fun lyingItem(id: Id): Placed? = layer.item(id)
-    val clips: Map<Id, List<app.gumpaper.core.model.ScriptureClip>> get() = layer.clips
+    val clips: Map<Id, List<ScriptureClip>> get() = layer.clips
     /** Sets what lies on the pages; redraws the tiles where something came, went or changed. */
     fun setLying(all: Map<Id, List<Placed>>) = layer.set(all)
     /** What a finger is holding, or null. */
@@ -247,7 +261,7 @@ class NotebookView(
     }
 
     /** What lies on the pages for the shared finger gestures (move, twist, resize, menu). */
-    val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
+    val clipHost = object : ClipGestures.Host {
         override val view get() = this@NotebookView
         override val pxPerMm get() = this@NotebookView.pxPerMm
         override fun clipAt(x: Float, y: Float) = lyingAt(x, y).firstOrNull()
@@ -269,7 +283,7 @@ class NotebookView(
         override val loose get() = layer.loose
     }
 
-    private val ripple = app.gumpaper.app.study.PressRipple(this)
+    private val ripple = PressRipple(this)
     fun startRipple(x: Float, y: Float, ms: Long) = ripple.start(x, y, ms)
     fun stopRipple() = ripple.stop()
 
@@ -342,10 +356,10 @@ class NotebookView(
         val dy = minOf(bottomMm + ROOM_MM - seen.maxY, topMm - GAP_MM - seen.minY)
         if (dy <= 0.0) return
         stopFling()
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { oy += dy; clamp(); invalidate(); onCameraChanged?.invoke(); return }
+        if (!ValueAnimator.areAnimatorsEnabled()) { oy += dy; clamp(); invalidate(); onCameraChanged?.invoke(); return }
         val from = oy
-        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 320; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 320; interpolator = DecelerateInterpolator(1.6f)
             addUpdateListener { oy = from + dy * (it.animatedValue as Float); clamp(); invalidate(); onCameraChanged?.invoke() }
             start()
         }
@@ -430,7 +444,7 @@ class NotebookView(
         val mx = ox + fx / pxPerMm; val my = oy + fy / pxPerMm
         pxPerMm = next
         ox = mx - fx / pxPerMm; oy = my - fy / pxPerMm
-        gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (kotlin.math.abs(t - g) > 1) gestureLevel = t }
+        gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (abs(t - g) > 1) gestureLevel = t }
         clamp(); invalidate(); onCameraChanged?.invoke()
     }
 
@@ -473,7 +487,7 @@ class NotebookView(
 
     fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
 
-    private var glide: android.animation.ValueAnimator? = null
+    private var glide: ValueAnimator? = null
 
     /** Glides (UX-05) so page [i]'s top sits just under the chrome; instant with reduced motion. */
     fun showPage(i: Int, animate: Boolean = true, atMm: Pair<Double, Double>? = null) {
@@ -486,10 +500,10 @@ class NotebookView(
         }
         val target = if (atMm != null) pageY(i) + atMm.second - (chromeTopPx + (height - chromeTopPx) / 3f) / pxPerMm
             else pageY(i) - chromeTopPx / pxPerMm - 4.0
-        if (!animate || !android.animation.ValueAnimator.areAnimatorsEnabled()) { oy = target; clamp(); invalidate(); onCameraChanged?.invoke(); return }
+        if (!animate || !ValueAnimator.areAnimatorsEnabled()) { oy = target; clamp(); invalidate(); onCameraChanged?.invoke(); return }
         val from = oy
-        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 320; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 320; interpolator = DecelerateInterpolator(1.6f)
             addUpdateListener { oy = from + (target - from) * (it.animatedValue as Float); clamp(); invalidate(); onCameraChanged?.invoke() }
             start()
         }
@@ -507,10 +521,10 @@ class NotebookView(
         val wantX = pageX + area.minX - 12.0
         val tx = if (wantX < ox || pageX + area.maxX > ox + viewW) wantX else ox
         val fx = ox; val fy = oy
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { ox = tx; oy = ty; clamp(); invalidate(); onCameraChanged?.invoke(); return }
+        if (!ValueAnimator.areAnimatorsEnabled()) { ox = tx; oy = ty; clamp(); invalidate(); onCameraChanged?.invoke(); return }
         glide?.cancel()
-        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 360; interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 360; interpolator = DecelerateInterpolator(1.6f)
             addUpdateListener { val t = it.animatedValue as Float; ox = fx + (tx - fx) * t; oy = fy + (ty - fy) * t; clamp(); invalidate(); onCameraChanged?.invoke() }
             start()
         }
@@ -632,10 +646,10 @@ class NotebookView(
         onFrame?.invoke()
     }
 
-    private val floatRenderer by lazy { app.gumpaper.ink.TileRenderer(meshes) }
+    private val floatRenderer by lazy { TileRenderer(meshes) }
     private val draftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; color = HeadingArt.frameColour(binding) or 0xFF000000.toInt()
-        pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 8f), 0f)
+        pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
     }
     private val liftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000 }
 
@@ -679,14 +693,14 @@ class NotebookView(
     }
 
     /** Draws nothing: a heading floating over the page shows the page's own paper. */
-    private object NoPaper : app.gumpaper.ink.SurfaceArt {
+    private object NoPaper : SurfaceArt {
         override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {}
     }
 
     companion object {
         /** Onto [h]'s page: the same stroke data, placed where the heading lies. */
         fun onPage(p: InkPortion, h: Heading) =
-            InkPortion(p.id, p.mark, h.page, app.gumpaper.core.MmPoint(p.origin.x + h.xMm, p.origin.y + h.yMm), p.bounds.offset(h.xMm, h.yMm), p.points)
+            InkPortion(p.id, p.mark, h.page, MmPoint(p.origin.x + h.xMm, p.origin.y + h.yMm), p.bounds.offset(h.xMm, h.yMm), p.points)
 
         /** Gap between paged sheets, and desk left either side of a page at the starting zoom. */
         const val GAP_MM = 8.0

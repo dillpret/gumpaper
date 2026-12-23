@@ -1,8 +1,8 @@
 package app.gumpaper.app.data
 
 import android.database.Cursor
-import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteCursor
+import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
 import app.gumpaper.store.Db
 import app.gumpaper.store.Row

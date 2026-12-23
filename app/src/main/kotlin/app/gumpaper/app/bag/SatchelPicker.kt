@@ -2,14 +2,19 @@ package app.gumpaper.app.bag
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.bag.SatchelLook
+import java.util.Random
 
 /**
  * Choosing the satchel's material and colour (BAG-17), with no words: three small satchel
@@ -23,7 +28,7 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
     init {
         orientation = VERTICAL
         val pad = Ui.dp(context, 14f).toInt(); setPadding(pad, pad, pad, pad)
-        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
+        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
         elevation = Ui.dp(context, 12f)
         val materials = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }
         for (m in SatchelLook.Material.entries) {
@@ -34,22 +39,22 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
             materials.addView(sw, LayoutParams(s, s).apply { setMargins(pad / 3, 0, pad / 3, 0) })
         }
         addView(materials)
-        val grid = android.widget.GridLayout(context).apply { columnCount = 6 }
+        val grid = GridLayout(context).apply { columnCount = 6 }
         for (c in SatchelLook.COLOURS) {
             val dot = View(context).apply {
-                background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
                 contentDescription = "Satchel colour"
                 setOnClickListener { set(look.copy(argb = c)) }
             }
             val s = Ui.dp(context, 48f).toInt()
-            grid.addView(dot, android.widget.GridLayout.LayoutParams().apply { width = s; height = s; setMargins(pad / 4, pad / 4, pad / 4, pad / 4) })
+            grid.addView(dot, GridLayout.LayoutParams().apply { width = s; height = s; setMargins(pad / 4, pad / 4, pad / 4, pad / 4) })
         }
         addView(grid, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         // BAG-17: write the bag's name on its flap by hand.
-        onWriteFlap?.let { write -> addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.LABEL, "Write a name on the flap") { write() },
+        onWriteFlap?.let { write -> addView(Ui.iconTextPill(context, IconDrawable.Icon.LABEL, "Write a name on the flap") { write() },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad; gravity = Gravity.CENTER_HORIZONTAL }) }
         // BAG-17, LETTER-01: or stickers, tape, photos and lettering.
-        onDecorateFlap?.let { decorate -> addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.STICKER, "Decorate the flap") { decorate() },
+        onDecorateFlap?.let { decorate -> addView(Ui.iconTextPill(context, IconDrawable.Icon.STICKER, "Decorate the flap") { decorate() },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad / 2; gravity = Gravity.CENTER_HORIZONTAL }) }
         refresh()
     }
@@ -74,9 +79,9 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
             p.strokeWidth = w * 0.012f
             when (material) {
                 SatchelLook.Material.CANVAS -> { p.color = 0x30000000; var x = w * 0.16f; while (x < w * 0.86f) { canvas.drawLine(x, h * 0.3f, x, h * 0.86f, p); x += w * 0.05f } }
-                SatchelLook.Material.FELT -> { p.color = 0x40FFFFFF; val rnd = java.util.Random(3); repeat(60) { val x = w * (0.16f + rnd.nextFloat() * 0.68f); val y = h * (0.32f + rnd.nextFloat() * 0.52f); canvas.drawLine(x, y, x + w * 0.03f, y + w * 0.02f, p) } }
+                SatchelLook.Material.FELT -> { p.color = 0x40FFFFFF; val rnd = Random(3); repeat(60) { val x = w * (0.16f + rnd.nextFloat() * 0.68f); val y = h * (0.32f + rnd.nextFloat() * 0.52f); canvas.drawLine(x, y, x + w * 0.03f, y + w * 0.02f, p) } }
                 SatchelLook.Material.LEATHER -> {
-                    p.color = 0x88F3E3C8.toInt(); p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(w * 0.04f, w * 0.03f), 0f)
+                    p.color = 0x88F3E3C8.toInt(); p.pathEffect = DashPathEffect(floatArrayOf(w * 0.04f, w * 0.03f), 0f)
                     r.set(w * 0.18f, h * 0.6f, w * 0.82f, h * 0.82f); canvas.drawRoundRect(r, w * 0.08f, w * 0.08f, p); p.pathEffect = null
                 }
             }
@@ -93,7 +98,7 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
             val picker = SatchelPicker(parent.context, initial, onChange, onDecorateFlap, onWriteFlap)
             return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(parent.context, 50f)
-                showAtLocation(parent, android.view.Gravity.TOP or android.view.Gravity.START, x, y)
+                showAtLocation(parent, Gravity.TOP or Gravity.START, x, y)
             }
         }
 

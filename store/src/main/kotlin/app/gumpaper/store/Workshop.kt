@@ -2,6 +2,7 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.bag.TabRow
@@ -13,10 +14,10 @@ import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.KEEPSAKE_TOOLS
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
-import app.gumpaper.core.bag.BagInk
 import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.decor.DecorBin
 
@@ -56,7 +57,7 @@ class Workshop(
      * Sticks a new sticker in at the end of a sticker book: [book] if it is one, otherwise the
      * bag's first; loose at [spot] when the bag has none.
      */
-    fun keepSticker(sheet: app.gumpaper.core.model.Sheet, spot: Place, book: Id? = null): Id {
+    fun keepSticker(sheet: Sheet, spot: Place, book: Id? = null): Id {
         val books = contents.liveDividers.flatMap { contents.containersOn(it.id) }.filter { it.container.kind == ContainerKind.STICKER_BOOK && hasRoom(it.container.id) }
         val into = books.firstOrNull { it.container.id == book } ?: books.firstOrNull() ?: return create(ToolType.STICKER, sheet, spot)
         return create(ToolType.STICKER, sheet, Place(into.place.divider, nextSlot(into.container.id), 0.0, 0f, into.container.id))

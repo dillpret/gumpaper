@@ -4,9 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -15,7 +17,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.SwatchGrid
 import app.gumpaper.core.MmRect
@@ -29,11 +30,11 @@ import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.Outline
 import app.gumpaper.ink.toPath
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /**
  * Shape, edge, frame and crop of a photo, paper scrap or clipping (OBJECT-17 to OBJECT-20): the
@@ -123,7 +124,7 @@ class LookCard(
         slider("Corners", 1.0, 20.0, 0.5, { it.shape == CutShape.ROUNDED && (it.frame == FrameStyle.NONE || it.frame == FrameStyle.PRINT) }, { it.cornerMm }) { l, v -> l.copy(cornerMm = v) }
         cells("Edge", CutEdge.entries.map { it to EDGE_NAMES.getValue(it) }, { it.edge }, { e -> ObjectLook(edge = e, seed = 3) }) { e ->
             // Each torn or deckled piece gets an edge of its own, the same every time it is drawn.
-            change { it.copy(edge = e, seed = if (it.seed == 0) 1 + kotlin.random.Random.nextInt(1_000_000) else it.seed) }
+            change { it.copy(edge = e, seed = if (it.seed == 0) 1 + Random.nextInt(1_000_000) else it.seed) }
         }
         cells("Frame", FrameStyle.entries.map { it to FRAME_NAMES.getValue(it) }, { it.frame }, { f -> framed(ObjectLook(), f, 0.36) }) { f -> change { framed(it, f, 1.0 / scale) } }
         slider("Frame width", 1.0, 25.0, 0.5, { it.frame != FrameStyle.NONE }, { it.frameMm }) { l, v -> l.copy(frameMm = v) }
@@ -218,7 +219,7 @@ class LookCard(
     /** One choice: a little sheet cut or framed that way over its name. */
     private class Cell(context: Context, private val name: String, sample: ObjectLook, private val traced: Boolean, act: () -> Unit) : View(context) {
         private val back = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f) }
-        private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f, resources.displayMetrics); textAlign = Paint.Align.CENTER }
+        private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.5f, resources.displayMetrics); textAlign = Paint.Align.CENTER }
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val outer: Path; private val window: Path?; private val box: MmRect; private val frame = sample.frameArgb
         init {
@@ -245,7 +246,7 @@ class LookCard(
             paint.color = if (window == null) SAMPLE else frame; canvas.drawPath(outer, paint)
             if (window != null) { paint.color = SAMPLE; canvas.drawPath(window, paint) }
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.5f; paint.color = (Ui.INK and 0xFFFFFF) or 0x66000000
-            if (traced) paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(2f, 1.6f), 0f)
+            if (traced) paint.pathEffect = DashPathEffect(floatArrayOf(2f, 1.6f), 0f)
             canvas.drawPath(outer, paint); paint.pathEffect = null
             canvas.restore()
             words.color = Ui.INK

@@ -3,10 +3,11 @@ package app.gumpaper.store
 // Spec: BIBLE-08, BIBLE-09, BIBLE-10, NAV-08, SAFE-09, SAFE-10, SAFE-12, MARGIN-14
 
 import app.gumpaper.core.Id
-import app.gumpaper.core.edit.Edit
-import app.gumpaper.core.edit.Op
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BrushStyle
@@ -17,6 +18,8 @@ import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.FontRef
+import app.gumpaper.text.layout.TextMeasurer
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -29,8 +32,8 @@ class BibleDeleteTest {
     private val manifest = """{"schema":"gumpaper-bible-manifest/1","id":"tst","name":"Test","abbrev":"T","edition":"x","books":[{"id":"GEN","name":"Genesis"}]}"""
     private val gen = """{"schema":"gumpaper-bible-text/1","id":"GEN","name":"Genesis","chapters":[{"n":1,"items":[{"k":"v","v":1,"plain":"a","runs":[{"t":"a"}]}]}]}"""
 
-    private object HalfEm : app.gumpaper.text.layout.TextMeasurer {
-        override fun advance(text: String, font: app.gumpaper.text.layout.FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
+    private object HalfEm : TextMeasurer {
+        override fun advance(text: String, font: FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
     }
 
     private fun store(): Store {
@@ -95,7 +98,7 @@ class BibleDeleteTest {
         annotate(s, keep, style); annotate(s, gone, style)
         // BAG-17: names written on the covers.
         s.setLabel(bag, keep.id, byteArrayOf(1)); s.setLabel(bag, gone.id, byteArrayOf(2))
-        app.gumpaper.core.bag.BagInk.ofBook(gone.id).drop(1).forEach { s.setLabel(bag, it, byteArrayOf(3)) }
+        BagInk.ofBook(gone.id).drop(1).forEach { s.setLabel(bag, it, byteArrayOf(3)) }
         assertEquals(2L, count(s, "SELECT COUNT(*) FROM annotation"))
         assertEquals(4L, count(s, "SELECT COUNT(*) FROM mark"))
 

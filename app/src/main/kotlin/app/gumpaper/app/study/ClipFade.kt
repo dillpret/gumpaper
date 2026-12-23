@@ -1,7 +1,7 @@
 package app.gumpaper.app.study
 
-import android.graphics.BitmapShader
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
@@ -9,13 +9,23 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
 import android.graphics.Shader
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.ink.SurfaceArt
+import app.gumpaper.ink.TileContent
+import app.gumpaper.ink.TileRenderer
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
+import java.util.Random
+import kotlin.math.ceil
+import kotlin.math.hypot
 
 /**
  * The margin clipping's look (MARGIN-06, MARGIN-07, GATE-09; owner 2026-12-19: "the faded print
@@ -44,7 +54,7 @@ object ClipFade {
      */
     private val noise: Bitmap by lazy {
         val n = 128
-        val rnd = java.util.Random(23)
+        val rnd = Random(23)
         fun lattice(cells: Int) = Array(cells) { FloatArray(cells) { rnd.nextFloat() } }
         val a = lattice(16); val b = lattice(32)
         fun sample(g: Array<FloatArray>, x: Int, y: Int): Float {
@@ -71,7 +81,7 @@ object ClipFade {
      * edge and never torn. Seeded by the fragment, so it is the same shape every time it is drawn.
      */
     fun outline(f: Clipping.Fragment): Path {
-        val rnd = java.util.Random((f.minX * 1000).toLong() * 31 + (f.top * 1000).toLong() * 17 + f.firstLine)
+        val rnd = Random((f.minX * 1000).toLong() * 31 + (f.top * 1000).toLong() * 17 + f.firstLine)
         val w = f.width.toFloat(); val h = f.height.toFloat()
         fun j(max: Float) = (rnd.nextFloat() * 2 - 1) * max
         val p = Path()
@@ -80,7 +90,7 @@ object ClipFade {
         p.moveTo(c[0][0], c[0][1])
         for (k in 0 until 4) {
             val s = c[k]; val e = c[(k + 1) % 4]
-            val len = kotlin.math.hypot(e[0] - s[0], e[1] - s[1])
+            val len = hypot(e[0] - s[0], e[1] - s[1])
             // One snip every 5 to 12 mm, each landing slightly off the straight line.
             var t = 0f
             while (true) {
@@ -104,7 +114,7 @@ object ClipFade {
      * straight onto a PDF or PNG page (EXPORT-01), so both look the same.
      */
     fun drawScrap(
-        c: Canvas, k: Float, f: Clipping.Fragment, renderer: app.gumpaper.ink.TileRenderer, art: app.gumpaper.ink.SurfaceArt,
+        c: Canvas, k: Float, f: Clipping.Fragment, renderer: TileRenderer, art: SurfaceArt,
         layout: FrozenLayout, ink: List<Pair<InkPortion, BrushStyle>>, marks: Set<Id>, marginPaper: Int, biblePaper: Int,
     ) {
         val pad = PAD_MM
@@ -114,22 +124,22 @@ object ClipFade {
         c.translate((pad * k).toFloat(), (pad * k).toFloat())
         c.scale(k, k)
         c.translate(-f.minX.toFloat(), -f.top.toFloat())
-        val region = app.gumpaper.core.MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
+        val region = MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
         val (tints, inks) = ink.partition { it.second.isTint }
-        renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(PaperOnly(art), tints))
+        renderer.draw(c, region, k.toDouble(), TileContent(PaperOnly(art), tints))
         if (renderer.vectorInk) {
             // PDF: each faded word is a DST_OUT draw, which a PDF can only express by wrapping
             // everything before it in another nested form; dozens of words nest so deep that
             // readers run out of memory. The faded print is drawn as one picture at the export's
             // density instead; paper, tints and ink around it stay vector.
-            val bw = kotlin.math.ceil(region.width * k).toInt().coerceIn(1, 8192); val bh = kotlin.math.ceil(region.height * k).toInt().coerceIn(1, 8192)
+            val bw = ceil(region.width * k).toInt().coerceIn(1, 8192); val bh = ceil(region.height * k).toInt().coerceIn(1, 8192)
             val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
             val bc = Canvas(bmp)
             bc.scale(bw / region.width.toFloat(), bh / region.height.toFloat())
             bc.translate(-region.minX.toFloat(), -region.minY.toFloat())
             art.drawPrinted(bc, region, k.toDouble())
             apply(bc, layout, f, ink, marks)
-            c.drawBitmap(bmp, null, android.graphics.RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawBitmap(bmp, null, RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
             // Not recycled: the PDF page may still read its pixels until the page is finished.
         } else {
             c.saveLayer(null, null)
@@ -137,7 +147,7 @@ object ClipFade {
             apply(c, layout, f, ink, marks)
             c.restore()
         }
-        if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), app.gumpaper.ink.TileContent(null, inks))
+        if (inks.isNotEmpty()) renderer.draw(c, region, k.toDouble(), TileContent(null, inks))
         c.restore()
         drawEdge(c, f, k, biblePaper)
     }
@@ -226,12 +236,12 @@ object ClipFade {
         }
     }
 
-    private val out = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+    private val out = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
 
     /** Draws only an art's paper, so the printed text can be drawn (and faded) in a layer of its own. */
-    class PaperOnly(private val art: app.gumpaper.ink.SurfaceArt) : app.gumpaper.ink.SurfaceArt {
+    class PaperOnly(private val art: SurfaceArt) : SurfaceArt {
         override val paperArgb get() = art.paperArgb
-        override fun drawPaper(canvas: Canvas, local: app.gumpaper.core.MmRect, pxPerMm: Double) = art.drawPaper(canvas, local, pxPerMm)
+        override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) = art.drawPaper(canvas, local, pxPerMm)
     }
 
     /**

@@ -2,16 +2,22 @@ package app.gumpaper.app
 
 // Spec: ACC-01, BAG-03, BAG-04, BAG-18, UX-10, UX-11, XREF-05
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.Id
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -19,8 +25,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * What a first-time user tripped over (the critique of 2026-12-22): books that seemed to vanish
@@ -84,7 +88,7 @@ class EverydaySlipsTest {
         on(s) { w.addDivider() }
         inst.waitForIdleSync()
         val x = on(s) { a -> a.study!!.workshopContents().divider(w.divider!!)!!.tabX }
-        assertTrue("the new tab at $x is on none of ${tabs.values}", tabs.values.all { kotlin.math.abs(it - x) > 0.12f } || tabs.size > 6)
+        assertTrue("the new tab at $x is on none of ${tabs.values}", tabs.values.all { abs(it - x) > 0.12f } || tabs.size > 6)
         shot("21-new-divider")
         on(s) { a -> AppGraph.get(a).workshop(a.study!!.bible.bag).undo() }
         inst.waitForIdleSync()
@@ -109,13 +113,13 @@ class EverydaySlipsTest {
 
     @Test fun everySettingShowsWithTheLargestText() = opened { s ->
         on(s) { a ->
-            val big = a.createConfigurationContext(android.content.res.Configuration(a.resources.configuration).apply { fontScale = 2f })
+            val big = a.createConfigurationContext(Configuration(a.resources.configuration).apply { fontScale = 2f })
             val card = SettingsCard(big, Ui.ThemeChoice.SYSTEM, false, {}, {}, {})
             val dp = big.resources.displayMetrics.density
             card.measure(View.MeasureSpec.makeMeasureSpec((440 * dp).toInt(), View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             card.layout(0, 0, card.measuredWidth, card.measuredHeight)
-            val pills = ArrayList<android.widget.TextView>()
-            fun walk(v: View) { if (v is android.widget.TextView && v.hasOnClickListeners()) pills += v; (v as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) walk(g.getChildAt(i)) } }
+            val pills = ArrayList<TextView>()
+            fun walk(v: View) { if (v is TextView && v.hasOnClickListeners()) pills += v; (v as? ViewGroup)?.let { g -> for (i in 0 until g.childCount) walk(g.getChildAt(i)) } }
             walk(card)
             assertTrue(pills.any { it.text == "Dark" })
             for (p in pills) {

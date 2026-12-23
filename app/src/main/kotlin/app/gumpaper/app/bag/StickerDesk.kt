@@ -10,11 +10,12 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
+import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
 
 /**
@@ -25,14 +26,14 @@ import app.gumpaper.ink.Strokes
 class StickerDesk(
     context: Context,
     tools: List<BagContents.Item>,
-    styleOf: (app.gumpaper.core.Id) -> BrushStyle?,
+    styleOf: (Id) -> BrushStyle?,
     meshes: Strokes.MeshCache,
     /** Given the drawing trimmed to its ink, and its size in millimetres. */
     onMade: (Bitmap, MmSize) -> Unit,
     onCancel: () -> Unit,
 ) : FrameLayout(context) {
     private val pens = tools.mapNotNull { t -> t.stationery.style?.let(styleOf)?.let { t to it } }
-    private var style: BrushStyle = pens.firstOrNull()?.second ?: BrushStyle(app.gumpaper.core.model.ToolType.PEN, 0xFF1F2A44.toInt(), 0.6f)
+    private var style: BrushStyle = pens.firstOrNull()?.second ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.6f)
     val scratch = ScratchSheet(context, meshes, MmSize(CARD_MM, CARD_MM)) { style }
 
     init {

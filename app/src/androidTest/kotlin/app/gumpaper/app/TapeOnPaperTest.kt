@@ -15,12 +15,14 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.ObjectLook
@@ -40,14 +42,14 @@ import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.StarterBag
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
-import kotlin.math.abs
 
 /**
  * Tape end to end (WU-27): strips pulled off a roll with the pen, what they join, hold down and
@@ -278,7 +280,7 @@ class TapeOnPaperTest {
             waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
             on(s) { a -> a.study!!.openWorkshop().let { w -> w.showDivider(w.workshop.contents.liveDividers.first { it.icon == "tape" }.id) } }
             shot("108-tape-ring")
-            on(s) { a -> a.study!!.workshop!!.let { w -> w.openContainer = w.workshop.contents.containers.first { it.container.kind == app.gumpaper.core.model.ContainerKind.TAPE_RING && it.container.trashedAt == null }.container.id; w.invalidateBooks() } }
+            on(s) { a -> a.study!!.workshop!!.let { w -> w.openContainer = w.workshop.contents.containers.first { it.container.kind == ContainerKind.TAPE_RING && it.container.trashedAt == null }.container.id; w.invalidateBooks() } }
             shot("109-tape-ring-open")
             made = on(s) { a -> a.study!!.workshop!!.makePad(ToolType.TAPE)!! }
             waitFor("tape bench") { on(s) { a -> a.study!!.workshop!!.padBench != null } }
@@ -321,7 +323,7 @@ class TapeOnPaperTest {
         val o = PlacedObject(f, look, 5.0, 5.0).looking(look)
         val lying = object : LyingArt {
             override val seeThrough = !look.opaque
-            override val area = o.area(app.gumpaper.app.pictures.ObjectArt.REACH_MM)
+            override val area = o.area(ObjectArt.REACH_MM)
             override fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: TileRenderer, beneath: Beneath?) {
                 canvas.save(); canvas.translate(5f, 5f)
                 graph.objectArt.draw(canvas, o, bag, pxPerMm, MmRect(-5.0, -5.0, 65.0, 15.0), emptyList(), renderer, false, beneath = beneath, pageArgb = pageArgb)

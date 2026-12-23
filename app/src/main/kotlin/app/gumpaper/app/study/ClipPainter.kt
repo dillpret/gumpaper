@@ -1,15 +1,21 @@
 package app.gumpaper.app.study
 
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.ink.Strokes
+import app.gumpaper.ink.TileRenderer
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -22,8 +28,8 @@ import java.util.concurrent.Executors
  * or a scroll never stalls a frame (as margin clippings do). A clipping is drawn turned and
  * scaled about its top-left (OBJECT-09), with tape across its top corners when taped (CLIP-05).
  */
-class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper.ink.Strokes.MeshCache) {
-    private class Cached(val bmp: Bitmap, val zoom: Float, val layout: FrozenLayout, val look: app.gumpaper.core.model.ObjectLook, val epoch: Long, var stale: Boolean = false)
+class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.MeshCache) {
+    private class Cached(val bmp: Bitmap, val zoom: Float, val layout: FrozenLayout, val look: ObjectLook, val epoch: Long, var stale: Boolean = false)
     private val bitmaps = HashMap<Id, Cached>()
     /** What a clipping says and how wide it is set. */
     private data class Setting(val clip: Id, val words: Any, val widthMm: Double)
@@ -36,7 +42,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
     private var renders = 0
-    private val renderer = app.gumpaper.ink.TileRenderer(meshes)
+    private val renderer = TileRenderer(meshes)
 
     /** The clipping's own ink in a region of it, or null where clippings take no ink. */
     var inkOf: ((Id, MmRect) -> List<Pair<InkPortion, BrushStyle>>)? = null
@@ -114,11 +120,11 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
     }
 
     /** The sharp part of a clipping too long for one bitmap: [top] to [bottom] mm from its padded top. */
-    private class Band(val bmp: Bitmap, val layout: FrozenLayout, val zoom: Float, val top: Double, val bottom: Double, val epoch: Long, val look: app.gumpaper.core.model.ObjectLook)
+    private class Band(val bmp: Bitmap, val layout: FrozenLayout, val zoom: Float, val top: Double, val bottom: Double, val epoch: Long, val look: ObjectLook)
     private val bands = HashMap<Id, Band>()
     /** The clippings whose band is being drawn on the worker. */
     private val banding = HashSet<Id>()
-    private val seen = android.graphics.Rect()
+    private val seen = Rect()
 
     /**
      * Draws the sharp band of [c] around what the canvas shows, over its softer whole bitmap. A
@@ -152,14 +158,14 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
             }
         }
     }
-    private val bandRenderer = app.gumpaper.ink.TileRenderer(meshes)
+    private val bandRenderer = TileRenderer(meshes)
     private var released = false
 
     private val liftShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
     private var blurFor = -1f
-    private var blur: android.graphics.BlurMaskFilter? = null
-    private fun liftBlur(k: Float): android.graphics.BlurMaskFilter {
-        if (k != blurFor || blur == null) { blurFor = k; blur = android.graphics.BlurMaskFilter((1.4f * k).coerceAtLeast(2f), android.graphics.BlurMaskFilter.Blur.NORMAL) }
+    private var blur: BlurMaskFilter? = null
+    private fun liftBlur(k: Float): BlurMaskFilter {
+        if (k != blurFor || blur == null) { blurFor = k; blur = BlurMaskFilter((1.4f * k).coerceAtLeast(2f), BlurMaskFilter.Blur.NORMAL) }
         return blur!!
     }
 
@@ -186,7 +192,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: app.gumpaper
         fun drawTape(canvas: Canvas, wPx: Float, k: Float) {
             val tape = Paint(Paint.ANTI_ALIAS_FLAG)
             val tapeEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-            val tapePath = android.graphics.Path()
+            val tapePath = Path()
             val len = TAPE_LEN_MM.toFloat() * k; val th = TAPE_W_MM.toFloat() * k
             tape.color = 0x66EFE6C8
             tapeEdge.color = 0x30A08A5A; tapeEdge.strokeWidth = (0.12f * k).coerceAtLeast(1f)

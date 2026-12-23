@@ -2,6 +2,7 @@ package app.gumpaper.app
 
 // Spec: TOOL-06, TOOL-07, TAG-01, TAG-03, TAG-04, TAG-05, TAG-06, TAG-07, TAG-08, TAG-11, TAG-12, TAG-13, TAG-14, SAFE-13, SAFE-14, NAV-08, NAV-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-20, AC-27, PERF-13
 
+import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.os.Debug
 import android.os.SystemClock
@@ -17,18 +18,18 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.nav.BackPriority
-import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.store.HeavyDataset
+import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * A Keepsake from the bench to its collection (WU-28): made for good, written with in a Bible, a
@@ -110,7 +111,7 @@ class KeepsakeCollectionTest {
                 val ask = on(s) { a -> a.study!!.workshop!!.confirmKeepsake(tool)!! }
                 shot("101-keepsake-confirm")
                 assertNull(on(s) { a -> a.study!!.workshopContents().item(tool)!!.stationery.keepsake })
-                on(s) { _ -> ask.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick() }
+                on(s) { _ -> ask.getButton(AlertDialog.BUTTON_POSITIVE).performClick() }
                 waitFor("the Keepsake") { on(s) { a -> a.study!!.workshopContents().item(tool)!!.stationery.keepsake != null } }
                 val keepsake = on(s) { a -> a.study!!.workshopContents().item(tool)!!.stationery.keepsake!! }
                 shot("102-keepsake-pocket", 1000)

@@ -1,5 +1,6 @@
 package app.gumpaper.app.letters
 
+import android.R
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Paint
@@ -9,11 +10,14 @@ import android.text.InputType
 import android.text.Layout
 import android.text.Spanned
 import android.text.TextPaint
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.style.AlignmentSpan
 import android.text.style.CharacterStyle
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import app.gumpaper.app.pictures.LetterArt
@@ -134,11 +138,11 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
         natural = -1f
         val s = setting.style
         typeface = face(false, false)
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s.sizeMm * k)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, s.sizeMm * k)
         letterSpacing = s.spacing
         setTextColor(LetterArt.typingArgb(s, null, behindArgb))
-        gravity = android.view.Gravity.TOP or when (if (setting.stacked) LetterAlign.CENTRE else s.align) {
-            LetterAlign.LEFT -> android.view.Gravity.START; LetterAlign.CENTRE -> android.view.Gravity.CENTER_HORIZONTAL; LetterAlign.RIGHT -> android.view.Gravity.END
+        gravity = Gravity.TOP or when (if (setting.stacked) LetterAlign.CENTRE else s.align) {
+            LetterAlign.LEFT -> Gravity.START; LetterAlign.CENTRE -> Gravity.CENTER_HORIZONTAL; LetterAlign.RIGHT -> Gravity.END
         }
     }
 
@@ -181,7 +185,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     private fun changed() { natural = -1f; requestLayout(); onChanged?.invoke() }
 
     /** Pasted words take the lettering's own look, not another app's. */
-    override fun onTextContextMenuItem(id: Int): Boolean = super.onTextContextMenuItem(if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id)
+    override fun onTextContextMenuItem(id: Int): Boolean = super.onTextContextMenuItem(if (id == R.id.paste) R.id.pasteAsPlainText else id)
 
     override fun onSelectionChanged(from: Int, to: Int) {
         super.onSelectionChanged(from, to)
@@ -200,7 +204,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
         var w = 0f; var at = 0; val t = text
         if (setting.stacked) { while (at < t.length) { var to = at; while (to < t.length && !t[to].isWhitespace()) to++; if (to > at) w = maxOf(w, Layout.getDesiredWidth(t, at, to, paint)); at = to + 1 }; return w }
         while (at <= t.length) {
-            val to = android.text.TextUtils.indexOf(t, '\n', at).let { if (it < 0) t.length else it }
+            val to = TextUtils.indexOf(t, '\n', at).let { if (it < 0) t.length else it }
             if (to > at) w = maxOf(w, Layout.getDesiredWidth(t, at, to, paint))
             at = to + 1
         }
@@ -288,7 +292,7 @@ class LetterBox(context: Context, private val art: LetterArt, start: TypedText, 
     fun typed(): TypedText {
         val out = ArrayList<TypedText.Paragraph>(); val e = text; var from = 0
         while (from <= e.length) {
-            val to = android.text.TextUtils.indexOf(e, '\n', from).let { if (it < 0) e.length else it }
+            val to = TextUtils.indexOf(e, '\n', from).let { if (it < 0) e.length else it }
             val runs = ArrayList<TypedText.Run>(); var at = from
             while (at < to) {
                 val end = e.nextSpanTransition(at, to, CharacterStyle::class.java)

@@ -1,16 +1,24 @@
 package app.gumpaper.app.study
 
 import android.content.Context
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.nav.BookGroups
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.min
 
 /**
  * The reference pill's grids (NAV-01): Bible books in canonical order under Old and New
@@ -40,7 +48,7 @@ class BookPicker(
     /** What the button that takes the range says. */
     private val takeText: String = "Place it",
     /** Shown above the grid (the clipping picker's Bible chooser), or null. */
-    header: android.view.View? = null,
+    header: View? = null,
     titleText: String = "Books",
     /** Shares chapters of the book on screen as PDF or PNG (EXPORT-04). */
     private val onShare: (() -> Unit)? = null,
@@ -128,7 +136,7 @@ class BookPicker(
                 MotionEvent.ACTION_MOVE -> if (from >= 0) {
                     val at = cellAt(e.x, e.y)
                     // A tap that slips a little over a cell's edge is still a tap.
-                    if (!sweeping && at != from && kotlin.math.hypot(e.x - downX, e.y - downY) > Ui.dp(context, 24f)) {
+                    if (!sweeping && at != from && hypot(e.x - downX, e.y - downY) > Ui.dp(context, 24f)) {
                         sweeping = true
                         before = Triple(rangeBook, start, end); beforeAwaiting = awaitingEnd
                         parent?.requestDisallowInterceptTouchEvent(true)
@@ -158,9 +166,9 @@ class BookPicker(
         head.addView(prevChapter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = arrow })
         head.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(nextChapter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = arrow })
-        val share = onShare?.let { go -> Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.SHARE, "Share") { go() } }
+        val share = onShare?.let { go -> Ui.iconTextPill(context, IconDrawable.Icon.SHARE, "Share") { go() } }
         if (share != null) head.addView(share, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        else head.addView(android.view.View(context), LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), 1))
+        else head.addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 48f).toInt(), 1))
         card.addView(head)
         header?.let { card.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Ui.dp(context, 6f).toInt() }) }
         card.addView(Scroll().apply { addView(grid) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -169,7 +177,7 @@ class BookPicker(
         card.addView(footer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 10f).toInt() })
         val m = Ui.dp(context, 32f).toInt()
         // Hangs from just under the reference pill, as wide as it needs, never a full-screen sheet.
-        addView(card, LayoutParams(kotlin.math.min(Ui.dp(context, 1040f).toInt(), resources.displayMetrics.widthPixels - 2 * m), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(context, TOP_DP).toInt() })
+        addView(card, LayoutParams(min(Ui.dp(context, 1040f).toInt(), resources.displayMetrics.widthPixels - 2 * m), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(context, TOP_DP).toInt() })
         prevChapter.visibility = GONE; nextChapter.visibility = GONE; footer.visibility = GONE
         if (initial != null && verses != null && initial.book in books.indices) {
             rangeBook = initial.book; start = initial.fc to initial.fv; end = initial.tc to initial.tv; awaitingEnd = false
@@ -260,7 +268,7 @@ class BookPicker(
         return ref + tail
     }
 
-    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = WholeWords(context).apply { typeface = app.gumpaper.app.Ui.font(context);
+    private fun cell(label: String, highlighted: Boolean, onTap: () -> Unit): TextView = WholeWords(context).apply { typeface = Ui.font(context);
         text = label
         textSize = 16f
         setTextColor(if (highlighted) Ui.ACCENT else Ui.INK)
@@ -286,7 +294,7 @@ class BookPicker(
         })
     }
 
-    private fun heading(text: String) = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
+    private fun heading(text: String) = TextView(context).apply { typeface = Ui.font(context);
         this.text = text; tag = HEADING; textSize = 14f; setTextColor(Ui.ACCENT)
         setPadding(Ui.dp(context, 4f).toInt(), Ui.dp(context, 4f).toInt(), 0, Ui.dp(context, 2f).toInt())
     }
@@ -311,7 +319,7 @@ class BookPicker(
                 BookGroups.genre(codes.getOrElse(i) { "" })?.let { g ->
                     if (i != current) (c.background as GradientDrawable).setColor(genreTint(g))
                     val spine = GradientDrawable().apply { cornerRadii = Ui.dp(context, 10f).let { r -> floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r) }; setColor(GENRE_COLOURS[g.ordinal % GENRE_COLOURS.size]) }
-                    c.background = android.graphics.drawable.LayerDrawable(arrayOf(c.background, spine)).apply {
+                    c.background = LayerDrawable(arrayOf(c.background, spine)).apply {
                         setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL); setLayerWidth(1, Ui.dp(context, 7f).toInt())
                     }
                 }
@@ -426,7 +434,7 @@ class BookPicker(
  * A name that never breaks inside a word (owner 2026-12-19: "Deuteronom / y"): the text shrinks
  * a little until its longest word fits the cell, and only spaces wrap ("Song of / Solomon").
  */
-private class WholeWords(context: android.content.Context) : TextView(context) {
+private class WholeWords(context: Context) : TextView(context) {
     private var baseSp = 0f
     private var fitted = 0; private var fittedText: CharSequence? = null
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -435,10 +443,10 @@ private class WholeWords(context: android.content.Context) : TextView(context) {
         if (w > 0 && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED && (w != fitted || text !== fittedText)) {
             // The grid measures each cell several times over as it settles its rows.
             fitted = w; fittedText = text
-            val probe = android.graphics.Paint(paint).apply { textSize = baseSp * resources.displayMetrics.scaledDensity }
+            val probe = Paint(paint).apply { textSize = baseSp * resources.displayMetrics.scaledDensity }
             val longest = text.split(' ').maxOfOrNull { probe.measureText(it) } ?: 0f
             val sp = if (longest > w) (baseSp * w / longest * 0.97f).coerceAtLeast(10f) else baseSp
-            if (kotlin.math.abs(textSize - sp * resources.displayMetrics.scaledDensity) > 0.5f) setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp)
+            if (abs(textSize - sp * resources.displayMetrics.scaledDensity) > 0.5f) setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }

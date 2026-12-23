@@ -3,12 +3,12 @@ package app.gumpaper.store
 // Spec: TOOL-05, BAG-02, BAG-17
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.Op
-import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Picture

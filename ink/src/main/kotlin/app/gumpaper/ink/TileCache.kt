@@ -16,6 +16,7 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
+import app.gumpaper.core.tiles.TileQueue
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -82,7 +83,7 @@ class TileCache(
     private val inFlight = HashSet<TileKey>()
     // What the views want rendered, most urgent first (TilePlan ranks); stale wants drop out, so
     // rapid zooming or a fling never queues behind tiles nobody looks at any more.
-    private val queue = app.gumpaper.core.tiles.TileQueue<TileKey>()
+    private val queue = TileQueue<TileKey>()
     private var frame = 0L
     private var epoch = 0L
 

@@ -10,7 +10,9 @@ import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.Op
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,7 +53,7 @@ class ObjectShapeTest {
     }
 
     @Test fun `a border round a freehand cut is even on all sides`() {
-        val cut = Outline(listOf(DoubleArray(80) { i -> val a = 2 * PI * (i / 2) / 40; if (i % 2 == 0) 30 + 20 * kotlin.math.cos(a) else 30 + 20 * kotlin.math.sin(a) }))
+        val cut = Outline(listOf(DoubleArray(80) { i -> val a = 2 * PI * (i / 2) / 40; if (i % 2 == 0) 30 + 20 * cos(a) else 30 + 20 * sin(a) }))
         val g = ObjectShape.outline(size, ObjectLook(shape = CutShape.FREE, cut = cut, borderMm = 3.0))!!
         assertEquals(1, g.rings.size)
         for (i in g.rings[0].indices step 2) assertEquals(23.0, hypot(g.rings[0][i] - 30, g.rings[0][i + 1] - 30), 0.25)

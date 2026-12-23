@@ -18,6 +18,12 @@ import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.BibleBindingJson
+import app.gumpaper.text.layout.ColorRole
+import app.gumpaper.text.layout.FontRef
+import app.gumpaper.text.layout.FrozenLayout
+import app.gumpaper.text.layout.TextStyle
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -105,25 +111,25 @@ class StoreTest {
     @Test fun bindingAndFrozenLayoutPersist() {
         val s = open()
         val (book, scroll) = bibleWithScroll(s)
-        val options = app.gumpaper.text.layout.BibleBinding(redLetters = true, bodyFamily = "literata")
-        s.putBinding(book.id, app.gumpaper.text.layout.BibleBindingJson.encode(options), t)
+        val options = BibleBinding(redLetters = true, bodyFamily = "literata")
+        s.putBinding(book.id, BibleBindingJson.encode(options), t)
         val (json, boundAt) = s.binding(book.id)!!
-        assertEquals(options, app.gumpaper.text.layout.BibleBindingJson.decode(json))
+        assertEquals(options, BibleBindingJson.decode(json))
         assertEquals(t, boundAt)
-        val layout = app.gumpaper.text.layout.FrozenLayout(
+        val layout = FrozenLayout(
             150.0, 300.0, mapOf("eb-garamond" to "x,y"),
-            listOf(app.gumpaper.text.layout.TextStyle(app.gumpaper.text.layout.FontRef("eb-garamond"), 3.5f, app.gumpaper.text.layout.ColorRole.BODY)),
-            listOf(app.gumpaper.text.layout.FrozenLayout.PlacedRun(22.0, 30.0, 10.0, 0, "Word", 1, 1, 0, 4)),
-            listOf(app.gumpaper.text.layout.FrozenLayout.PlacedLine(27.0, 30.0, 32.0, 0, 1)),
-            listOf(app.gumpaper.text.layout.FrozenLayout.VerseAnchor(1, 1, 0, 27.0)),
-            listOf(app.gumpaper.text.layout.FrozenLayout.ChapterAnchor(1, 18.0, 0)),
+            listOf(TextStyle(FontRef("eb-garamond"), 3.5f, ColorRole.BODY)),
+            listOf(FrozenLayout.PlacedRun(22.0, 30.0, 10.0, 0, "Word", 1, 1, 0, 4)),
+            listOf(FrozenLayout.PlacedLine(27.0, 30.0, 32.0, 0, 1)),
+            listOf(FrozenLayout.VerseAnchor(1, 1, 0, 27.0)),
+            listOf(FrozenLayout.ChapterAnchor(1, 18.0, 0)),
         )
         s.putLayout(scroll.id, layout)
         assertTrue(layout.encode().contentEquals(s.layout(scroll.id)!!.encode()))
         // A book bound before format 2 still opens, and one from a newer app is refused.
         s.db.exec("UPDATE layout SET format = 1 WHERE surface_id = ?", scroll.id.toBytes())
         assertTrue(layout.encode().contentEquals(s.layout(scroll.id)!!.encode()))
-        s.db.exec("UPDATE layout SET format = ? WHERE surface_id = ?", app.gumpaper.text.layout.FrozenLayout.FORMAT + 1L, scroll.id.toBytes())
+        s.db.exec("UPDATE layout SET format = ? WHERE surface_id = ?", FrozenLayout.FORMAT + 1L, scroll.id.toBytes())
         assertTrue(runCatching { s.layout(scroll.id) }.isFailure)
     }
 

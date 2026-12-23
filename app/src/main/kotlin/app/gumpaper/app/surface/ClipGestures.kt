@@ -1,9 +1,16 @@
 package app.gumpaper.app.surface
 
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
@@ -150,7 +157,7 @@ class ClipGestures(val host: Host) {
         val under = host.clipsAt(x, y)
         if (under.isEmpty()) return null
         // OBJECT-09: holding the same spot again soon after reaches the clipping beneath.
-        val t = android.os.SystemClock.uptimeMillis()
+        val t = SystemClock.uptimeMillis()
         val again = t - lastHoldAt < CYCLE_MS && hypot(x - lastHoldX, y - lastHoldY) < density * CYCLE_REACH_DP
         val prev = if (again) under.indexOfFirst { it.id == lastHoldId } else -1
         val c = if (prev >= 0) under[(prev + 1) % under.size] else under.first()
@@ -231,7 +238,7 @@ class ClipGestures(val host: Host) {
 
     /** Lets go of a held clipping without moving it: its menu opens (UX-15). */
     private fun letGo(c: Placed) {
-        lastHoldAt = android.os.SystemClock.uptimeMillis()
+        lastHoldAt = SystemClock.uptimeMillis()
         onHeld?.invoke(c, downX, downY)
     }
 
@@ -381,10 +388,10 @@ class ClipGestures(val host: Host) {
         }
 
         /** Where [p]'s grip sits on its parent: its right edge, half way down. */
-        fun gripOn(p: Placed): app.gumpaper.core.MmPoint = p.visible.let { p.placement.toView(it.maxX, (it.minY + it.maxY) / 2) }
+        fun gripOn(p: Placed): MmPoint = p.visible.let { p.placement.toView(it.maxX, (it.minY + it.maxY) / 2) }
 
         /** Every grip of [p]: lettering has one on each side, the right one first (LETTER-03). */
-        fun gripsOn(p: Placed): List<app.gumpaper.core.MmPoint> = if (p.surface.kind != SurfaceKind.LETTERING) listOf(gripOn(p))
+        fun gripsOn(p: Placed): List<MmPoint> = if (p.surface.kind != SurfaceKind.LETTERING) listOf(gripOn(p))
             else listOf(gripOn(p), p.visible.let { p.placement.toView(it.minX, (it.minY + it.maxY) / 2) })
 
         /**
@@ -403,7 +410,7 @@ class ClipGestures(val host: Host) {
         }
 
         /** Where the tweezers' handle sits: its bottom right corner, or past it on a thing so flat that it would lie on the grip. */
-        fun turnOn(p: Placed, dpPerMm: Float): app.gumpaper.core.MmPoint = p.visible.let {
+        fun turnOn(p: Placed, dpPerMm: Float): MmPoint = p.visible.let {
             val below = (APART_DP / dpPerMm / p.scale - it.height / 2).coerceAtLeast(0.0)
             p.placement.toView(it.maxX, it.maxY + below)
         }
@@ -411,18 +418,18 @@ class ClipGestures(val host: Host) {
         private const val APART_DP = 34.0
 
         /** The tweezers' corner handle: a round arrow, centred at view ([x], [y]). */
-        fun drawTurn(canvas: android.graphics.Canvas, x: Float, y: Float, context: android.content.Context, paint: android.graphics.Paint) {
-            val r = app.gumpaper.app.Ui.dp(context, 14f)
+        fun drawTurn(canvas: Canvas, x: Float, y: Float, context: Context, paint: Paint) {
+            val r = Ui.dp(context, 14f)
             paint.color = 0x33000000; canvas.drawCircle(x + 1f, y + 2f, r, paint)
-            paint.color = app.gumpaper.app.Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, paint)
-            paint.color = app.gumpaper.app.Ui.INK
+            paint.color = Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, paint)
+            paint.color = Ui.INK
             val a = r * 0.46f
-            paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 2.4f
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.4f
             canvas.drawArc(x - a, y - a, x + a, y + a, -60f, 285f, false, paint)
-            paint.style = android.graphics.Paint.Style.FILL
+            paint.style = Paint.Style.FILL
             // The arrowhead at the arc's open end.
             val hx = x + a * 0.5f; val hy = y - a * 0.87f; val h = r * 0.34f
-            canvas.drawPath(android.graphics.Path().apply { moveTo(hx - h, hy - h * 0.9f); lineTo(hx + h * 0.5f, hy); lineTo(hx - h * 0.5f, hy + h); close() }, paint)
+            canvas.drawPath(Path().apply { moveTo(hx - h, hy - h * 0.9f); lineTo(hx + h * 0.5f, hy); lineTo(hx - h * 0.5f, hy + h); close() }, paint)
         }
 
         /** How small and large [p] may be scaled: words stay readable, a picture stays findable and on the page. */
@@ -439,11 +446,11 @@ class ClipGestures(val host: Host) {
         fun contains(c: Placed, x: Double, y: Double, slopMm: Double = 0.0): Boolean = c.placement.toLocal(x, y).let { c.holds(it.x, it.y, slopMm) }
 
         /** The selected clipping's grip: a small folded tab at its right edge, centred at view ([x], [y]). */
-        fun drawGrip(canvas: android.graphics.Canvas, x: Float, y: Float, context: android.content.Context, paint: android.graphics.Paint) {
-            val r = app.gumpaper.app.Ui.dp(context, 14f)
+        fun drawGrip(canvas: Canvas, x: Float, y: Float, context: Context, paint: Paint) {
+            val r = Ui.dp(context, 14f)
             paint.color = 0x33000000; canvas.drawCircle(x + 1f, y + 2f, r, paint)
-            paint.color = app.gumpaper.app.Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, paint)
-            paint.color = app.gumpaper.app.Ui.INK
+            paint.color = Ui.palette.pill or 0xFF000000.toInt(); canvas.drawCircle(x, y, r, paint)
+            paint.color = Ui.INK
             val a = r * 0.45f
             canvas.drawRect(x - a, y - 1.2f, x + a, y + 1.2f, paint)
             canvas.drawRect(x - a, y - a * 0.6f, x - a + 2.4f, y + a * 0.6f, paint)

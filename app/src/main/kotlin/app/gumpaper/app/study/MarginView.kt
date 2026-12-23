@@ -4,20 +4,39 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import app.gumpaper.app.Ui
+import app.gumpaper.app.export.Sheet
+import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.LiveInk
+import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.surface.TilePainter
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.notes.MarginLayout
+import app.gumpaper.core.tiles.TileGrid
+import app.gumpaper.core.tiles.TileKey
+import app.gumpaper.ink.PageDrawing
+import app.gumpaper.ink.PerfFlags
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.store.Document
+import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.Clipping
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -31,13 +50,13 @@ import kotlin.math.max
  *
  * Coordinates: margin millimetres with x = 0 at the divider and y = 0 at the margin's top.
  */
-class MarginView(context: Context, private val page: StudyView, private val renderer: TileRenderer, private val doc: app.gumpaper.store.Document) : View(context) {
+class MarginView(context: Context, private val page: StudyView, private val renderer: TileRenderer, private val doc: Document) : View(context) {
     class Section(
         val note: Annotation,
         val placed: MarginLayout.Placed,
         val fragments: List<Clipping.Fragment>,
         /** Ink written in the section, in section-local mm (origin at the vertical rule and ruled line). */
-        val ink: List<Pair<app.gumpaper.core.model.InkPortion, app.gumpaper.core.model.BrushStyle>> = emptyList(),
+        val ink: List<Pair<InkPortion, BrushStyle>> = emptyList(),
         /**
          * MARGIN-06 (owner, 2026-12-19): true puts the clipping above the writing, which then runs
          * across the margin's full width; false puts the writing beside the clipping.
@@ -87,7 +106,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val y = scrollY + downY / pxPerMm
         val s = sections.firstOrNull { abs(y - it.placed.top) * pxPerMm < RULE_GRAB_PX }
         val done = if (s != null) { onRuledLineLongPress?.invoke(s, downX, downY); true } else holdAt(downX, downY)
-        if (done) { longPressed = true; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
+        if (done) { longPressed = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
 
     /**
@@ -133,7 +152,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     fun sectionOf(c: app.gumpaper.core.model.Placed): Section? = sections.firstOrNull { it.note.section == c.parent }
 
     /** Clippings laid in sections, for the shared finger gestures (move, twist, resize, menu). */
-    val clipHost = object : app.gumpaper.app.surface.ClipGestures.Host {
+    val clipHost = object : ClipGestures.Host {
         override val view get() = this@MarginView
         override val pxPerMm get() = this@MarginView.pxPerMm
         override fun clipAt(x: Float, y: Float) = clipsAt(x, y).firstOrNull()
@@ -158,7 +177,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         override val loose get() = layer.loose
     }
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and in notebooks. */
-    val clipGestures = app.gumpaper.app.surface.ClipGestures(clipHost)
+    val clipGestures = ClipGestures(clipHost)
     private val ripple = PressRipple(this)
     private val rippleStart = Runnable { if (!moved && !multi && canHold(downX, downY)) { ripple.start(downX, downY, HOLD_MS - 110L); clipGestures.resting(downX, downY) } }
     private var longPressed = false
@@ -194,7 +213,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
         private val tint = Paint()
         private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
-        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = app.gumpaper.app.Ui.font(context) }
+        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = Ui.font(context) }
         private val dst = RectF()
         private val into = RectF()
 
@@ -258,7 +277,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         }
     }
 
-    private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = app.gumpaper.app.Ui.font(context); textAlign = Paint.Align.CENTER }
+    private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textAlign = Paint.Align.CENTER }
 
     /**
      * An empty margin says what it is for (critique 2026-12-19: a blank panel with no clue): two
@@ -369,7 +388,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (!ready()) return
         val mx = ox + fx / pxPerMm; val my = scrollY + fy / pxPerMm
         pxPerMm = (pxPerMm * factor).coerceIn(MIN_ZOOM, MAX_ZOOM)
-        lastZoomAt = android.os.SystemClock.uptimeMillis()
+        lastZoomAt = SystemClock.uptimeMillis()
         ox = mx - fx / pxPerMm; scrollY = my - fy / pxPerMm
         clamp(); invalidate()
     }
@@ -416,7 +435,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val viewBottom = scrollY + height / pxPerMm
         val art = page.surface?.let { page.artFor(it) }
         painter.beginFrame()
-        val level = app.gumpaper.core.tiles.TileGrid.levelFor(pxPerMm.toDouble())
+        val level = TileGrid.levelFor(pxPerMm.toDouble())
         if (scrollY != lastScrollY) { dirY = if (scrollY > lastScrollY) 1 else -1; lastScrollY = scrollY }
         var waiting = false
         for (s in sections) {
@@ -458,26 +477,26 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         layer.drawHeld(canvas, pxPerMm)
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
         nextClip()
-        val growing = ripple.draw(canvas, app.gumpaper.text.layout.BibleBinding.dark(paper.color))
+        val growing = ripple.draw(canvas, BibleBinding.dark(paper.color))
         if (waiting || painter.animating || growing || clipPainter?.behind == true) postInvalidateOnAnimation()
     }
 
     // ---- Wet and fresh ink: the same LiveInk as the Bible page (owner 2026-12-20) ----
 
-    private val painter = app.gumpaper.app.surface.TilePainter(page.tiles, page.budget)
+    private val painter = TilePainter(page.tiles, page.budget)
     /** Wet and fresh ink in the sections: the same layer type as the Bible page's. */
-    val live = app.gumpaper.app.surface.LiveInk(this, page.meshes, painter)
+    val live = LiveInk(this, page.meshes, painter)
     /** What is laid in the sections (XREF-05, MARGIN-09): the same layer as on the Bible page and in notebooks. */
-    val layer = app.gumpaper.app.surface.LyingLayer(this, page.tiles, painter, live, doc, { page.style(it) }, { paper, x, y ->
+    val layer = LyingLayer(this, page.tiles, painter, live, doc, { page.style(it) }, { paper, x, y ->
         sections.firstOrNull { it.note.section == paper }?.let { s -> screenX(s.originX + x) to screenY(s.originY + y) }
     })
     /** Draws a held clipping; set by the study screen. */
     var clipPainter: ClipPainter? by layer::clipPainter
-    private val frame = app.gumpaper.app.surface.TilePainter.Frame()
+    private val frame = TilePainter.Frame()
     private var dirY = 0
     private var lastScrollY = 0.0
-    private val tilesReady: (app.gumpaper.core.tiles.TileKey) -> Unit = { key ->
-        if (!app.gumpaper.ink.PerfFlags.tuned || sections.any { it.note.section == key.surface }) postInvalidateOnAnimation()
+    private val tilesReady: (TileKey) -> Unit = { key ->
+        if (!PerfFlags.tuned || sections.any { it.note.section == key.surface }) postInvalidateOnAnimation()
     }
     init { page.tileListeners += tilesReady; page.otherLayers += layer }
 
@@ -527,7 +546,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     // Clippings are drawn again, and those just off screen drawn ahead, on a thread of their own:
     // each is a small page of print, ink and grain, too slow to draw inside a frame while writing.
-    private val clipWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread({ android.os.Process.setThreadPriority(5); r.run() }, "gumpaper-clippings") }
+    private val clipWorker = Executors.newSingleThreadExecutor { r -> Thread({ Process.setThreadPriority(5); r.run() }, "gumpaper-clippings") }
     private val workerRenderer by lazy { TileRenderer(page.meshes) }
     private var clipBusy = false
     private val askClips = Runnable { nextClip() }
@@ -538,7 +557,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (clipBusy || clipWorker.isShutdown || !ready()) return
         val art = page.surface?.let { page.artFor(it) } ?: return
         // While pinching or gliding, clippings only stretch: each would be out of date before it was done.
-        if (glide?.isRunning == true || android.os.SystemClock.uptimeMillis() - lastZoomAt < CLIP_REST_MS) { postDelayed(askClips, CLIP_REST_MS); return }
+        if (glide?.isRunning == true || SystemClock.uptimeMillis() - lastZoomAt < CLIP_REST_MS) { postDelayed(askClips, CLIP_REST_MS); return }
         val screen = height / pxPerMm.toDouble(); val middle = scrollY + screen / 2
         val near = sections.filter { it.placed.bottom > scrollY - screen && it.placed.top < scrollY + 2 * screen }
             .sortedBy { max(0.0, max(it.placed.top - middle, middle - it.placed.bottom)) }
@@ -551,7 +570,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val asked = clipChanges
             clipBusy = true
             clipWorker.execute {
-                val bmp = runCatching { job.draw(workerRenderer).let { b -> b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b } }.onFailure { android.util.Log.w("GumPaper", "margin clipping failed", it) }.getOrNull()
+                val bmp = runCatching { job.draw(workerRenderer).let { b -> b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b } }.onFailure { Log.w("GumPaper", "margin clipping failed", it) }.getOrNull()
                 post { clipBusy = false; if (bmp != null) clipDrawn(job, bmp, asked) }
             }
             return
@@ -582,8 +601,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
      * the writing reaches. Gathered on the UI thread; [Sheet.draw] runs on the export thread
      * with its own paints and the export's renderer.
      */
-    fun exportSheet(s: Section): app.gumpaper.app.export.Sheet? =
-        exportSection(s)?.let { e -> app.gumpaper.app.export.Sheet(e.widthMm, e.heightMm, "note") { c, r, k -> e.draw(c, r, k) } }
+    fun exportSheet(s: Section): Sheet? =
+        exportSection(s)?.let { e -> Sheet(e.widthMm, e.heightMm, "note") { c, r, k -> e.draw(c, r, k) } }
 
     /** A section ready to draw off the UI thread at its top-left: [widthMm] by [heightMm]. */
     class SectionExport(val widthMm: Double, val heightMm: Double, val draw: (Canvas, TileRenderer, Double) -> Unit)
@@ -627,8 +646,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val depth = s.placed.bottom - s.originY
             val wx = s.originX; val wy = s.originY - s.placed.top
             c.translate((wx * k).toFloat(), (wy * k).toFloat())
-            app.gumpaper.ink.PageDrawing.draw(c, renderer, MmRect(0.0, 0.0, widthMm - wx, depth), k,
-                app.gumpaper.ink.TileContent(null, writing, lying = layer.art(sid, everywhere, preview = false, lifted = emptySet()), paperArgb = paperArgb))
+            PageDrawing.draw(c, renderer, MmRect(0.0, 0.0, widthMm - wx, depth), k,
+                TileContent(null, writing, lying = layer.art(sid, everywhere, preview = false, lifted = emptySet()), paperArgb = paperArgb))
             c.restore()
         }
     }
@@ -650,7 +669,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     fun widthFrom(s: Section, x: Double): Double = ox + width / pxPerMm - s.originX - x
 
     /** View pixels to [s]'s section-local millimetres, as Ink's wet-stroke transform. */
-    fun viewToSection(s: Section, viewLeft: Float): android.graphics.Matrix = android.graphics.Matrix().apply {
+    fun viewToSection(s: Section, viewLeft: Float): Matrix = Matrix().apply {
         setTranslate(-viewLeft, 0f)
         postScale(1f / pxPerMm, 1f / pxPerMm)
         postTranslate((ox - s.originX).toFloat(), (scrollY - s.originY).toFloat())

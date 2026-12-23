@@ -2,25 +2,35 @@ package app.gumpaper.app.bag
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.GradientDrawable
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
-import app.gumpaper.app.Ui
+import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.IconDrawable.Icon as I
+import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
+import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.InkTexture
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.EdgeTexture
 import app.gumpaper.ink.Strokes
 import app.gumpaper.store.Workshop
+import kotlin.math.sin
 
 /**
  * The stationery bench (TOOL-02): opens over the bag workshop as a drill-down. The tool is shown
@@ -88,7 +98,7 @@ class BenchView(
 
     private fun buildControls() {
         // The swatch box is kept between rebuilds; free it from its old group card first.
-        (swatches.parent as? android.view.ViewGroup)?.removeView(swatches)
+        (swatches.parent as? ViewGroup)?.removeView(swatches)
         rows.clear()
         val s = draft
         rows.group("Colour")
@@ -137,7 +147,7 @@ class BenchView(
      * (Japanese and Korean study stationery), Academia and Pop.
      */
     private fun bodyChoice(s: BrushStyle) {
-        rows.heading(app.gumpaper.app.IconDrawable.Icon.BODY, "Look")
+        rows.heading(IconDrawable.Icon.BODY, "Look")
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val names = mapOf(Body.SOFT to "Soft pastel body", Body.ACADEMIA to "Dark academia body", Body.POP to "Bright pop body")
         val cells = ArrayList<View>()
@@ -151,7 +161,7 @@ class BenchView(
                 }
             }.apply {
                 contentDescription = names[b]; tooltipText = names[b]; isClickable = true
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
+                background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
                 setOnClickListener {
                     commit(draft.copy(body = b))
                     cells.forEachIndexed { j, c -> rows.mark(c, Body.entries[j] == b) }
@@ -161,7 +171,7 @@ class BenchView(
             rows.mark(cell, b == s.body); cells += cell
             row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 104f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
         }
-        target.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
+        target.addView(HorizontalScrollView(context).apply { addView(row) })
     }
 
     private fun update(style: BrushStyle, done: Boolean) {
@@ -171,16 +181,16 @@ class BenchView(
     /** Small drawn samples for choices, so a choice shows what it does instead of naming it. */
     enum class Sample { ROUND_NIB, CHISEL_NIB, FLAT_NIB, FIXED, PRESSURE, MATTE, GLOSSY, METALLIC, GLITTER, TOOTH, SPLOTCHY, DRY }
 
-    private val sampleEdges = app.gumpaper.ink.EdgeTexture()
-    private val sampleInk = androidx.ink.rendering.android.canvas.CanvasStrokeRenderer.create()
+    private val sampleEdges = EdgeTexture()
+    private val sampleInk = CanvasStrokeRenderer.create()
 
     /** A short real stroke in a texture, drawn by the same code as ink on paper (TOOL-09). */
     private fun textureSample(c: Canvas, w: Float, h: Float, t: InkTexture) {
         val k = h / 7f // the cell is 7 mm tall
         val n = 24; val wMm = w / k
-        val pts = app.gumpaper.core.StrokePoints(
+        val pts = StrokePoints(
             FloatArray(n) { 1.2f + (wMm - 2.4f) * it / (n - 1) },
-            FloatArray(n) { 3.5f + 1.2f * kotlin.math.sin(it / (n - 1f) * 6.28f).toFloat() },
+            FloatArray(n) { 3.5f + 1.2f * sin(it / (n - 1f) * 6.28f).toFloat() },
             FloatArray(n) { 0.7f }, IntArray(n) { it * 8 },
         )
         val st = BrushStyle(ToolType.PEN, Ui.INK or 0xFF000000.toInt(), 1.4f, grain = maxOf(0.6f, draft.grain), texture = t)
@@ -201,17 +211,17 @@ class BenchView(
             Sample.TOOTH -> textureSample(c, w, h, InkTexture.TOOTH)
             Sample.SPLOTCHY -> textureSample(c, w, h, InkTexture.SPLOTCHY)
             Sample.DRY -> textureSample(c, w, h, InkTexture.DRY)
-            Sample.PRESSURE -> c.drawPath(android.graphics.Path().apply {
+            Sample.PRESSURE -> c.drawPath(Path().apply {
                 moveTo(cx - 15 * u, cy); cubicTo(cx - 6 * u, cy - 1 * u, cx - 4 * u, cy - 5 * u, cx, cy - 5 * u); cubicTo(cx + 5 * u, cy - 5 * u, cx + 8 * u, cy - 1 * u, cx + 15 * u, cy)
                 cubicTo(cx + 8 * u, cy + 1 * u, cx + 5 * u, cy + 5 * u, cx, cy + 5 * u); cubicTo(cx - 4 * u, cy + 5 * u, cx - 6 * u, cy + 1 * u, cx - 15 * u, cy); close()
             }, p)
             else -> {
                 // A swatch of the pen's own colour in each finish.
-                val col = draft.argb or 0xFF000000.toInt(); val rr = android.graphics.RectF(cx - 12 * u, cy - 8 * u, cx + 12 * u, cy + 8 * u)
+                val col = draft.argb or 0xFF000000.toInt(); val rr = RectF(cx - 12 * u, cy - 8 * u, cx + 12 * u, cy + 8 * u)
                 p.color = col; c.drawRoundRect(rr, 3 * u, 3 * u, p)
                 when (sample) {
-                    Sample.GLOSSY -> { p.shader = android.graphics.LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0xB0FFFFFF.toInt(), 0x00FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
-                    Sample.METALLIC -> { p.shader = android.graphics.LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0x40000000, 0xC0FFFFFF.toInt(), 0x30000000, 0x90FFFFFF.toInt()), floatArrayOf(0f, 0.45f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
+                    Sample.GLOSSY -> { p.shader = LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0xB0FFFFFF.toInt(), 0x00FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
+                    Sample.METALLIC -> { p.shader = LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0x40000000, 0xC0FFFFFF.toInt(), 0x30000000, 0x90FFFFFF.toInt()), floatArrayOf(0f, 0.45f, 0.6f, 1f), Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
                     Sample.GLITTER -> { p.color = 0xEEFFFFFF.toInt(); for (i in 0 until 14) c.drawCircle(rr.left + 2 * u + (i * 7 % 20) * u, rr.top + 2 * u + (i * 5 % 12) * u, if (i % 3 == 0) 1.1f * u else 0.6f * u, p) }
                     else -> Unit
                 }
@@ -219,20 +229,20 @@ class BenchView(
         }
     }
 
-    private fun choice(icon: app.gumpaper.app.IconDrawable.Icon, name: String, options: List<Pair<String, Sample>>, chosen: Int, pick: (Int) -> Unit) {
+    private fun choice(icon: IconDrawable.Icon, name: String, options: List<Pair<String, Sample>>, chosen: Int, pick: (Int) -> Unit) {
         rows.heading(icon, name)
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val cells = ArrayList<View>()
         options.forEachIndexed { i, (label, sample) ->
             val cell = object : View(context) { override fun onDraw(canvas: Canvas) = drawSample(canvas, width.toFloat(), height.toFloat(), sample) }.apply {
                 contentDescription = label; tooltipText = label; isClickable = true
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
+                background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 14f); setColor(Ui.palette.cell) }
                 setOnClickListener { cells.forEachIndexed { j, c -> rows.mark(c, j == i) }; pick(i); cells.forEach { it.invalidate() } }
             }
             rows.mark(cell, i == chosen); cells += cell
             row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 64f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
         }
-        target.addView(android.widget.HorizontalScrollView(context).apply { addView(row) })
+        target.addView(HorizontalScrollView(context).apply { addView(row) })
     }
 
 }

@@ -13,11 +13,12 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.store.HeavyDataset
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.PageSize
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * PERF-06: long-canvas limits follow demonstrated problems only. This is the check that shows
@@ -55,7 +56,7 @@ class CanvasScrollTest {
         var strokes = 0
         val canvas: Book = graph.onSaveThread { store ->
             val now = System.currentTimeMillis()
-            val b = NotebookBinding(paged = false, widthMm = null, heightMm = null, ruling = "lines").withSize(app.gumpaper.text.layout.PageSize.A4).copy(widthMm = null, heightMm = null)
+            val b = NotebookBinding(paged = false, widthMm = null, heightMm = null, ruling = "lines").withSize(PageSize.A4).copy(widthMm = null, heightMm = null)
             val d = NotebookShelf.newDraft(store, bible.bag, b, now, Id::new)
             val surface = NotebookShelf.bind(store, d.id, now, Id::new)
             strokes = HeavyDataset.populateCanvas(store, surface, lengthMm = 3000.0)

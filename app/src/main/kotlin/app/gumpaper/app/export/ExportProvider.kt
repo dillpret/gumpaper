@@ -7,6 +7,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import app.gumpaper.core.export.ExportPlan
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -33,7 +34,7 @@ class ExportProvider : ContentProvider() {
     }
 
     override fun getType(uri: Uri): String? = uri.lastPathSegment?.substringAfterLast('.', "")?.let { ext ->
-        app.gumpaper.core.export.ExportPlan.Format.entries.firstOrNull { it.extension == ext }?.mime
+        ExportPlan.Format.entries.firstOrNull { it.extension == ext }?.mime
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {

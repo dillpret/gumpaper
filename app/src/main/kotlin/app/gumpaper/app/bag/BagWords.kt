@@ -1,5 +1,6 @@
 package app.gumpaper.app.bag
 
+import android.graphics.Matrix
 import android.graphics.RectF
 import app.gumpaper.app.SpokenParts
 import app.gumpaper.core.Id
@@ -11,7 +12,7 @@ import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolLook
-import app.gumpaper.core.model.ToolType
+import java.util.Locale
 
 /**
  * What screen readers say for the bag and everything in it. Nothing in the bag has a typed name
@@ -30,7 +31,7 @@ object BagWords {
     }
 
     private fun size(mm: Float): String {
-        val s = "%.2f".format(java.util.Locale.ROOT, mm).trimEnd('0').trimEnd('.')
+        val s = "%.2f".format(Locale.ROOT, mm).trimEnd('0').trimEnd('.')
         return "$s millimetres"
     }
 
@@ -69,7 +70,7 @@ object BagWords {
                 val s = ToolArt.size(item.stationery.tool)
                 val b = RectF(x - s.widthMm / 2, y, x + s.widthMm / 2, y + s.lengthMm)
                 val turned = item.place.container == null && item.place.rotDeg != 0f
-                if (turned) android.graphics.Matrix().apply { setRotate(item.place.rotDeg, x, y); mapRect(b) }
+                if (turned) Matrix().apply { setRotate(item.place.rotDeg, x, y); mapRect(b) }
                 val spot = listOf(0.5f, 0.1f, 0.9f).map { f -> if (turned) b.centerX() to b.top + b.height() * f else x to y + s.lengthMm * f }.firstOrNull { hit(it.first, it.second) == item.stationery.id } ?: continue
                 add(item.stationery.id, tool(item, item.stationery.style?.let(styleOf)), b, spot, selected = item.stationery.id == chosen)
             }

@@ -1,20 +1,34 @@
 package app.gumpaper.app.bag
 
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
+import android.util.LruCache
+import app.gumpaper.app.letters.StyleSample
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
+import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
+import java.util.Locale
+import java.util.Random
+import kotlin.math.cos
 
 /**
  * Artwork for bag tools, drawn at roughly life size in millimetres (BAG-03) with soft lighting
@@ -58,8 +72,8 @@ object ToolArt {
 
     /** Pixels per millimetre for cached tool pictures: a little sharper than a 320 dpi screen. */
     private const val PX_PER_MM = 14f
-    private val cache = object : android.util.LruCache<Key, android.graphics.Bitmap>(48 * 1024 * 1024) {
-        override fun sizeOf(key: Key, value: android.graphics.Bitmap) = value.allocationByteCount
+    private val cache = object : LruCache<Key, Bitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: Key, value: Bitmap) = value.allocationByteCount
     }
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
@@ -80,12 +94,12 @@ object ToolArt {
     private data class Key(val tool: ToolType, val look: ToolLook?, val roll: Boolean = false)
 
     /** The picture of a tool, drawn when first asked for. One at a time: the drawing shares its paints. */
-    private fun pictureOf(key: Key): android.graphics.Bitmap = cache.get(key) ?: synchronized(cache) {
+    private fun pictureOf(key: Key): Bitmap = cache.get(key) ?: synchronized(cache) {
         cache.get(key) ?: run {
             val s = size(key.tool)
             val pad = 1f // mm around the tool for clips and sparkles that stand proud
             val w = ((s.widthMm + 2 * pad + 4f) * PX_PER_MM).toInt(); val h = ((s.lengthMm + 2 * pad) * PX_PER_MM).toInt()
-            android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
                 val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(w / PX_PER_MM / 2f, pad)
                 drawVector(c, key.tool, key.look); cache.put(key, b)
             }
@@ -111,8 +125,8 @@ object ToolArt {
     /** Draws a sample of a lettering style in the box given, over the paper colour given: set by the app like [piece]. */
     var letters: ((Canvas, LetterStyle, RectF, Int) -> Unit)? = null
 
-    private val shadowCache = object : android.util.LruCache<Key, Pair<android.graphics.Bitmap, IntArray>>(12 * 1024 * 1024) {
-        override fun sizeOf(key: Key, value: Pair<android.graphics.Bitmap, IntArray>) = value.first.allocationByteCount
+    private val shadowCache = object : LruCache<Key, Pair<Bitmap, IntArray>>(12 * 1024 * 1024) {
+        override fun sizeOf(key: Key, value: Pair<Bitmap, IntArray>) = value.first.allocationByteCount
     }
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { color = 0x48000000 }
 
@@ -130,9 +144,9 @@ object ToolArt {
         canvas.drawBitmap(alpha, null, dst, shadowPaint)
     }
 
-    private fun shadowOf(key: Key): Pair<android.graphics.Bitmap, IntArray> = shadowCache.get(key) ?: run {
+    private fun shadowOf(key: Key): Pair<Bitmap, IntArray> = shadowCache.get(key) ?: run {
         val off = IntArray(2)
-        val blur = Paint().apply { maskFilter = android.graphics.BlurMaskFilter(0.9f * PX_PER_MM, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+        val blur = Paint().apply { maskFilter = BlurMaskFilter(0.9f * PX_PER_MM, BlurMaskFilter.Blur.NORMAL) }
         (pictureOf(key).extractAlpha(blur, off) to off).also { shadowCache.put(key, it) }
     }
 
@@ -163,7 +177,7 @@ object ToolArt {
      */
     private fun sheet(canvas: Canvas, tool: ToolType, sheet: Sheet) {
         val s = size(tool); val pad = tool != ToolType.STICKER
-        val seen = app.gumpaper.core.model.ObjectShape.outline(sheet.size, sheet.look)?.bounds ?: app.gumpaper.core.MmRect(0.0, 0.0, sheet.size.width, sheet.size.height)
+        val seen = ObjectShape.outline(sheet.size, sheet.look)?.bounds ?: MmRect(0.0, 0.0, sheet.size.width, sheet.size.height)
         val under = if (pad) 2.6f else 0f
         val k = minOf((s.widthMm - under) / seen.width.toFloat(), (s.lengthMm - under) / seen.height.toFloat())
         val w = seen.width.toFloat() * k; val h = seen.height.toFloat() * k
@@ -199,7 +213,7 @@ object ToolArt {
 
     /** A printer's proof of one lettering style: its letters on a small card, on leather for foil. */
     private fun proof(cv: Canvas, st: LetterStyle) {
-        val s = size(ToolType.LETTERING); val paper = app.gumpaper.app.letters.StyleSample.paperFor(st)
+        val s = size(ToolType.LETTERING); val paper = StyleSample.paperFor(st)
         paint.shader = null; paint.pathEffect = null; paint.color = mix(paper, BLACK, 0.18f)
         r.set(-s.widthMm / 2, 0.35f, s.widthMm / 2, s.lengthMm); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
         paint.color = paper; r.set(-s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm - 0.45f); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
@@ -224,7 +238,7 @@ object ToolArt {
         cv.save(); cv.translate(ROLL_X, top); cv.skew(0f, 0.12f)
         cv.translate(ROLL_RX - 13f + 5.4f, 0f); cv.scale(k, k)
         waiting(cv, tape, long, tape.size.height.toFloat())
-        piece?.invoke(cv, Sheet(tape.look, app.gumpaper.core.MmSize(long.toDouble().coerceAtLeast(Sheet.MIN_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
+        piece?.invoke(cv, Sheet(tape.look, MmSize(long.toDouble().coerceAtLeast(Sheet.MIN_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
         cv.restore()
         rollBody(cv, tape, top, h)
     }
@@ -240,7 +254,7 @@ object ToolArt {
         val key = Key(ToolType.TAPE, tape, roll = true); val h = rollHeight(tape)
         val bmp = cache.get(key) ?: synchronized(cache) {
             val w = ((2 * ROLL_RX + 2) * PX_PER_MM).toInt(); val tall = ((h + 2 * ROLL_RY + 2) * PX_PER_MM).toInt()
-            android.graphics.Bitmap.createBitmap(w, tall, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+            Bitmap.createBitmap(w, tall, Bitmap.Config.ARGB_8888).also { b ->
                 val c = Canvas(b); c.scale(PX_PER_MM, PX_PER_MM); c.translate(ROLL_RX + 1 - ROLL_X, 0f)
                 rollBody(c, tape, ROLL_RY + 1, h); cache.put(key, b)
             }
@@ -263,7 +277,7 @@ object ToolArt {
         for (dy in floatArrayOf(ROLL_RY / k, 0f)) {
             cv.save(); cv.translate(0f, dy)
             waiting(cv, tape, 2 * ROLL_RX / k, tape.size.height.toFloat())
-            piece?.invoke(cv, Sheet(tape.look.copy(tapeEnd = app.gumpaper.core.model.TapeEnd.SQUARE, finish = app.gumpaper.core.model.Finish.MATTE), app.gumpaper.core.MmSize((2.0 * ROLL_RX / k).coerceIn(Sheet.MIN_MM, Sheet.MAX_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
+            piece?.invoke(cv, Sheet(tape.look.copy(tapeEnd = TapeEnd.SQUARE, finish = Finish.MATTE), MmSize((2.0 * ROLL_RX / k).coerceIn(Sheet.MIN_MM, Sheet.MAX_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
             cv.restore()
         }
         cv.restore()
@@ -305,7 +319,7 @@ object ToolArt {
             st?.nib == Nib.CHISEL -> {
                 val w = (size * 1.1f).coerceIn(1.2f, 3.6f); val len = 5.2f
                 // The cut runs at the nib angle as seen side-on: one corner longer than the other.
-                val slant = (kotlin.math.cos(Math.toRadians(st.nibAngleDeg.toDouble())) * w * 0.6f).toFloat()
+                val slant = (cos(Math.toRadians(st.nibAngleDeg.toDouble())) * w * 0.6f).toFloat()
                 val yl = l - 0.2f - maxOf(0f, -slant); val yr = l - 0.2f - maxOf(0f, slant)
                 val p = Path().apply { moveTo(-w / 2, l - len); lineTo(w / 2, l - len); lineTo(w / 2, yr); lineTo(-w / 2, yl); close() }
                 paint.pathEffect = null; shaded(cv, p, w / 2, ink)
@@ -341,7 +355,7 @@ object ToolArt {
     /** A small printed mark (a size or a grade) running along a barrel, centred at ([x], [y]). */
     private fun barrelText(cv: Canvas, text: String, x: Float, y: Float, sizeMm: Float, c: Int) {
         fill(c); paint.textSize = sizeMm; paint.textAlign = Paint.Align.CENTER
-        paint.typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+        paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         cv.save(); cv.rotate(-90f, x, y); cv.drawText(text, x, y + sizeMm * 0.36f, paint); cv.restore()
         paint.typeface = null
     }
@@ -381,7 +395,7 @@ object ToolArt {
                 cv.restore(); outline(cv, prof, 0x22)
                 rrect(cv, hw - 1.4f, 6.5f, hw + 1.4f, 33f, 1.4f, mix(cl, WHITE, 0.4f), outline = true)
                 // The line width printed on the clip, as gel pens have.
-                barrelText(cv, String.format(java.util.Locale.ROOT, "%.1f", size), hw, 19f, 1.7f, withAlpha(mix(ink0, BLACK, 0.3f), 0.85f))
+                barrelText(cv, String.format(Locale.ROOT, "%.1f", size), hw, 19f, 1.7f, withAlpha(mix(ink0, BLACK, 0.3f), 0.85f))
                 fill(c); cv.drawCircle(hw, 31.6f, 1.6f, paint)
             }
             Body.ACADEMIA -> {
@@ -570,7 +584,7 @@ object ToolArt {
         fill(withAlpha(mix(ink, WHITE, 0.35f), 0.55f))
         cv.save(); cv.rotate(-28f, 0f, l - tipR * 2f); r.set(-tipR * 1.3f, l - tipR * 3.4f, tipR * 0.6f, l - tipR * 0.6f); cv.drawOval(r, paint); cv.restore()
         if (grain > 0.05f) {
-            val rnd = java.util.Random(31)
+            val rnd = Random(31)
             repeat((40 * grain).toInt() + 4) {
                 fill(if (it % 2 == 0) withAlpha(BLACK, 0.12f + grain * 0.1f) else withAlpha(WHITE, 0.25f))
                 cv.drawCircle((rnd.nextFloat() - 0.5f) * w, paperEnd + rnd.nextFloat() * (l - paperEnd), 0.15f + rnd.nextFloat() * 0.2f, paint)
@@ -638,7 +652,7 @@ object ToolArt {
         rrect(cv, -hw, 0f, hw, l, 3f, 0xB8A9C7DA.toInt())
         // A sheen down the left edge, like moulded plastic.
         fill(0x50FFFFFF); cv.drawRect(-hw + 1.2f, 2f, -hw + 3.2f, l - 2f, paint)
-        val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+        val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
         cv.drawCircle(0f, 5f, 2.2f, cut)
         val windows = listOf(Triple(15f, 9.5f, 1), Triple(33f, 7.5f, 2), Triple(48f, 5.5f, 3))
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC2E4A5E.toInt(); textSize = 3.2f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }

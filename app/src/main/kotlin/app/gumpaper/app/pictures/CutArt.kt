@@ -5,6 +5,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.ObjectLook
@@ -51,7 +52,7 @@ object CutArt {
         // Coloured here, because a PDF does not take a bare mask.
         val shade = Bitmap.createBitmap(soft.width, soft.height, Bitmap.Config.ARGB_8888)
         Canvas(shade).drawBitmap(soft, 0f, 0f, Paint().apply { color = argb })
-        c.drawBitmap(shade, null, android.graphics.RectF(at[0] / s, at[1] / s, (at[0] + shade.width) / s, (at[1] + shade.height) / s), Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawBitmap(shade, null, RectF(at[0] / s, at[1] / s, (at[0] + shade.width) / s, (at[1] + shade.height) / s), Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     /** The frame's inner edge: the board's own thickness catches a little shade round the opening. */

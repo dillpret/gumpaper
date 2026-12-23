@@ -1,8 +1,8 @@
 package app.gumpaper.core.model
 
-import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -80,7 +80,7 @@ object StickerCuts {
             }
             // Rounded points: a drawn star, not a geometric one.
             STAR -> Outline(listOf(ring(100) { t -> val r = w * (0.375 + 0.105 * cos(5 * t) + 0.02 * cos(10 * t)); w / 2 + r * sin(t) to h * 0.52 - r * cos(t) }))
-            FLOWER -> Outline(listOf(ring(108) { t -> val r = w * (0.36 + 0.125 * kotlin.math.abs(cos(3 * t)).pow(0.7)); w / 2 + r * sin(t) to h / 2 - r * cos(t) }))
+            FLOWER -> Outline(listOf(ring(108) { t -> val r = w * (0.36 + 0.125 * abs(cos(3 * t)).pow(0.7)); w / 2 + r * sin(t) to h / 2 - r * cos(t) }))
             LEAF -> Outline(listOf(ring(80) { t ->
                 val v = (1 - cos(t)) / 2 // 0 at the tip, 1 where the stalk starts
                 val wide = if (v < 0.86) w * 0.47 * sin(PI * (v / 0.86).pow(0.8)).coerceAtLeast(0.0).pow(0.8) else 0.0

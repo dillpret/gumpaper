@@ -1,17 +1,26 @@
 package app.gumpaper.app.surface
 
+import android.R
+import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -125,9 +134,9 @@ object HoldMenu {
         // The tab points at the target's middle (or near its top for a tall one), kept on the card.
         val aim = if (horizontal) (target.top + min(target.height(), dp(ctx, 120f)) / 2f - y) else (target.centerX() - x)
         val bg = TabCard(ctx, side, tab, inset.toFloat(), aim)
-        val frame = android.widget.FrameLayout(ctx).apply {
+        val frame = FrameLayout(ctx).apply {
             background = bg
-            addView(card, android.widget.FrameLayout.LayoutParams(cw, ch).apply {
+            addView(card, FrameLayout.LayoutParams(cw, ch).apply {
                 leftMargin = inset + if (side == Side.RIGHT) tab.toInt() else 0
                 topMargin = inset + if (side == Side.BELOW) tab.toInt() else 0
             })
@@ -137,8 +146,8 @@ object HoldMenu {
         popup = PopupWindow(frame, w, h, !passThrough).apply {
             isOutsideTouchable = true
             isTouchable = true
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-            if (android.animation.ValueAnimator.areAnimatorsEnabled()) animationStyle = android.R.style.Animation_Dialog else animationStyle = 0
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            if (ValueAnimator.areAnimatorsEnabled()) animationStyle = R.style.Animation_Dialog else animationStyle = 0
             setOnDismissListener { onDismiss?.invoke() }
             showAtLocation(parent, Gravity.TOP or Gravity.START, (loc[0] + x).toInt(), (loc[1] + y).toInt())
         }
@@ -189,8 +198,8 @@ object HoldMenu {
     }
 
     private fun pressable(ctx: Context): Drawable {
-        val shape = GradientDrawable().apply { cornerRadius = dp(ctx, 12f); setColor(android.graphics.Color.WHITE) }
-        return android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((Ui.ACCENT and 0x00FFFFFF) or 0x2E000000), null, shape)
+        val shape = GradientDrawable().apply { cornerRadius = dp(ctx, 12f); setColor(Color.WHITE) }
+        return RippleDrawable(ColorStateList.valueOf((Ui.ACCENT and 0x00FFFFFF) or 0x2E000000), null, shape)
     }
 
     private fun dp(ctx: Context, v: Float) = Ui.dp(ctx, v)
@@ -205,12 +214,12 @@ object HoldMenu {
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 1f); color = Ui.palette.line }
         private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (Ui.palette.dark) 0x88000000.toInt() else 0x40301E0C
-            maskFilter = android.graphics.BlurMaskFilter(Ui.dp(ctx, 6f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+            maskFilter = BlurMaskFilter(Ui.dp(ctx, 6f), BlurMaskFilter.Blur.NORMAL)
         }
         private val path = Path()
         private val d = Ui.dp(ctx, 1f)
 
-        override fun onBoundsChange(b: android.graphics.Rect) {
+        override fun onBoundsChange(b: Rect) {
             path.reset()
             val body = RectF(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset)
             when (side) {

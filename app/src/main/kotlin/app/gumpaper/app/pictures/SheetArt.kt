@@ -14,6 +14,7 @@ import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.SheetPattern
 import app.gumpaper.core.model.SheetRuling
+import java.util.Random
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -68,7 +69,7 @@ object SheetArt {
      * reads as square pixels when tape is seen up close.
      */
     private fun noise(seed: Int, nx: Int, ny: Int): (Int, Int) -> Float {
-        val rnd = java.util.Random(seed.toLong()); val g = FloatArray(nx * ny) { rnd.nextFloat() * 6.2832f }
+        val rnd = Random(seed.toLong()); val g = FloatArray(nx * ny) { rnd.nextFloat() * 6.2832f }
         fun soft(t: Float) = t * t * t * (t * (t * 6 - 15) + 10)
         fun at(ix: Int, iy: Int, dx: Float, dy: Float): Float { val a = g[iy % ny * nx + ix % nx]; return kotlin.math.cos(a) * dx + kotlin.math.sin(a) * dy }
         return { x, y ->
@@ -86,7 +87,7 @@ object SheetArt {
     private val CREPE = run { val a = noise(21, 52, 7); val b = noise(22, 90, 24); grainTile { x, y -> a(x, y) * 0.42f + b(x, y) * 0.26f } }
     /** Woven cloth: threads over and under, none quite like the next. */
     private val WEAVE = run {
-        val n = 32; val each = GRAIN_PX / n; val rnd = java.util.Random(31)
+        val n = 32; val each = GRAIN_PX / n; val rnd = Random(31)
         val warp = FloatArray(n) { rnd.nextFloat() - 0.5f }; val weft = FloatArray(n) { rnd.nextFloat() - 0.5f }
         grainTile { x, y ->
             val i = x / each; val j = y / each
@@ -171,7 +172,7 @@ object SheetArt {
         val n = if (k < 4) 10 else 26
         val path = Path()
         for (cy in floor((r.minY - 3) / 10).toInt()..floor((r.maxY + 3) / 10).toInt()) for (cx in floor((r.minX - 3) / 10).toInt()..floor((r.maxX + 3) / 10).toInt()) {
-            val rnd = java.util.Random(cx * 73_856_093L xor cy * 19_349_663L xor 0x5DEECE66DL); rnd.nextInt()
+            val rnd = Random(cx * 73_856_093L xor cy * 19_349_663L xor 0x5DEECE66DL); rnd.nextInt()
             for (i in 0 until n) {
                 val x = cx * 10 + rnd.nextFloat() * 10; val y = cy * 10 + rnd.nextFloat() * 10
                 val ang = rnd.nextFloat() * 6.283f; val len = 0.3f + rnd.nextFloat() * rnd.nextFloat() * 3.4f

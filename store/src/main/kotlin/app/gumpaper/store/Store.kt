@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Bag
@@ -13,30 +14,31 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.Heading
+import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LookCodec
+import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.PastedText
+import app.gumpaper.core.model.Picture
+import app.gumpaper.core.model.PictureUse
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
-import app.gumpaper.core.model.ToolLook
-import app.gumpaper.core.model.ToolType
-import app.gumpaper.core.model.Face
-import app.gumpaper.core.model.InkPortion
-import app.gumpaper.core.model.Mark
-import app.gumpaper.core.model.Outline
-import app.gumpaper.core.model.Picture
-import app.gumpaper.core.model.PictureUse
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolLook
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.codeOf
 import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.decor.DecorBin
 import app.gumpaper.text.layout.FrozenLayout
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Typed reads and writes over one GumPaper database. Not thread-safe: on the tablet only the
@@ -90,7 +92,7 @@ class Store(val db: Db) {
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
         // Its cover's and spine's ink and what is laid on them, and how it stood in the bag.
-        app.gumpaper.core.bag.BagInk.ofBook(book).forEach(::dropLabel)
+        BagInk.ofBook(book).forEach(::dropLabel)
         forgetHistory(book)
         db.exec("DELETE FROM book WHERE id = ?", b)
     }
@@ -703,7 +705,7 @@ class Store(val db: Db) {
 
     // A stored look never changes and is never deleted, and every tool, holder, strip and stroke
     // asks for its own each time it is drawn: kept once read, or the bag is a query a tool a frame.
-    private val looks = java.util.concurrent.ConcurrentHashMap<Id, ToolLook>()
+    private val looks = ConcurrentHashMap<Id, ToolLook>()
 
     /** What a stationery item with style [id] looks like: its ink, or its pieces. */
     fun look(id: Id): ToolLook? = looks[id] ?: db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: LetterStyle.decode(t) ?: BrushStyleCodec.decode(t) }

@@ -14,29 +14,40 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.export.Exporter
+import app.gumpaper.app.notebook.NotebookMode
+import app.gumpaper.app.notebook.NotebookSheets
+import app.gumpaper.app.surface.ClipGestures
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.export.ExportPlan
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.Material
+import app.gumpaper.core.model.PictureSizes
+import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.core.nav.BackPriority
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Photos in a notebook end to end (WU-26): brought in from a file, held over the page and moved,
@@ -121,7 +132,7 @@ class PhotoTest {
     }
 
     private fun clickDesc(s: ActivityScenario<MainActivity>, root: (MainActivity) -> View?, desc: String) = on(s) { a ->
-        val v = find(root(a)) { (it.contentDescription ?: (it as? android.widget.TextView)?.text)?.toString() == desc } ?: throw AssertionError("no '$desc'")
+        val v = find(root(a)) { (it.contentDescription ?: (it as? TextView)?.text)?.toString() == desc } ?: throw AssertionError("no '$desc'")
         v.performClick()
     }
 
@@ -136,10 +147,10 @@ class PhotoTest {
         p.color = 0xFFD8C49A.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.03f
         c.drawArc(w * 0.2f, h * 0.62f, w * 0.7f, h * 1.3f, 200f, 90f, false, p)
         // Grass and leaves: fine detail like a real photo's, so file sizes mean something.
-        val rnd = java.util.Random(4); p.strokeWidth = h * 0.0015f
+        val rnd = Random(4); p.strokeWidth = h * 0.0015f
         repeat(9000) {
             val x = rnd.nextFloat() * w; val y = h * (0.62f + rnd.nextFloat() * 0.38f)
-            p.color = android.graphics.Color.rgb(50 + rnd.nextInt(70), 90 + rnd.nextInt(80), 60 + rnd.nextInt(60)); c.drawLine(x, y, x + h * 0.006f * (rnd.nextFloat() - 0.5f), y - h * 0.018f, p)
+            p.color = Color.rgb(50 + rnd.nextInt(70), 90 + rnd.nextInt(80), 60 + rnd.nextInt(60)); c.drawLine(x, y, x + h * 0.006f * (rnd.nextFloat() - 0.5f), y - h * 0.018f, p)
         }
         return b
     }
@@ -211,7 +222,7 @@ class PhotoTest {
             // IMPORT-02, IMPORT-03: stored once, under the maximum, though it was brought in twice.
             waitFor("saved") { graph.reader.objectById(laid.id) != null }
             val pic = graph.reader.picture(bible.bag, laid.look.picture!!)!!
-            assertTrue("scaled down", pic.widthPx.toLong() * pic.heightPx <= app.gumpaper.core.model.PictureSizes.MAX_PIXELS)
+            assertTrue("scaled down", pic.widthPx.toLong() * pic.heightPx <= PictureSizes.MAX_PIXELS)
             assertEquals("stored once", 1, File(inst.targetContext.filesDir, "pictures/${bible.bag}").list()!!.count { !it.endsWith(".tmp") && it == laid.look.picture })
 
             // The page shows it: a pixel in the middle of the sky is sky, not paper.
@@ -243,12 +254,12 @@ class PhotoTest {
             assertTrue("with its ink", ink() > 0)
 
             // SAFE-08, SAFE-16: taken off, it also waits in the wastebasket as it looked, and goes back to its place with its ink.
-            fun putBack(where: String, name: String): android.view.View {
+            fun putBack(where: String, name: String): View {
                 val w = on(s) { a -> a.study!!.openWorkshop().openWastebasket() }
                 assertEquals(listOf("Photo $where"), on(s) { _ -> w.things.filter { it.id == laid.id }.map { "${it.title} ${it.where}" } })
                 waitFor("its picture") { on(s) { _ -> w.settled } }
                 shot(name)
-                return on(s) { _ -> find(find(w) { (it as? android.widget.TextView)?.text?.toString() == "Photo $where" }!!.parent as View) { (it as? android.widget.TextView)?.text?.toString() == "Put back" }!! }
+                return on(s) { _ -> find(find(w) { (it as? TextView)?.text?.toString() == "Photo $where" }!!.parent as View) { (it as? TextView)?.text?.toString() == "Put back" }!! }
             }
             val before = objects().single()
             fun takeOff() = on(s) { a -> a.study!!.notebook!!.doc.perform(Edit(Id.new(), book.id, listOf(Op.SetObject(before, before.copy(trashedAt = System.currentTimeMillis()))))) }
@@ -313,7 +324,7 @@ class PhotoTest {
                     Triple(CutShape.RECT, CutEdge.DECKLED, FrameStyle.PRINT), Triple(CutShape.RECT, CutEdge.PINKED, FrameStyle.NONE),
                 )
                 looks.forEachIndexed { i, (shape, edge, frame) ->
-                    val o = laid.withSurface(laid.surface.copy(id = Id.new(now + i), orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now + i))).placedAt(rotDeg = 0f, scale = 0.42f) as PlacedObject
+                    val o = laid.withSurface(laid.surface.copy(id = Id.new(now + i), orderKey = Placed.stackKeyOf(now + i))).placedAt(rotDeg = 0f, scale = 0.42f) as PlacedObject
                     val l = o.looking(o.look.copy(shape = shape, edge = edge, frame = frame, frameMm = if (frame == FrameStyle.NONE) 0.0 else 4.0))
                     ops += Op.AddObject(l.placedAt(xMm = 12.0 + (i % 2) * 58, yMm = 14.0 + (i / 2) * 42) as PlacedObject)
                 }
@@ -323,20 +334,20 @@ class PhotoTest {
             settled(); shot("66-photo-looks")
 
             // EXPORT-03, WU-26 6: the PDF shows them as the page does, and the small one is much smaller.
-            val quality = app.gumpaper.core.export.ExportPlan.Quality.entries
-            val pdfs = on(s) { a -> app.gumpaper.app.notebook.NotebookSheets.pages(a.study!!.notebook!!, 1..1) }.let { sheets ->
+            val quality = ExportPlan.Quality.entries
+            val pdfs = on(s) { a -> NotebookSheets.pages(a.study!!.notebook!!, 1..1) }.let { sheets ->
                 val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots")
                 quality.map { q ->
-                    val pdf = app.gumpaper.app.export.Exporter.write(inst.targetContext, graph.meshes, sheets, app.gumpaper.core.export.ExportPlan.Format.PDF, listOf("photos", q.name), "page 1", quality = q, photos = 7).single()
+                    val pdf = Exporter.write(inst.targetContext, graph.meshes, sheets, ExportPlan.Format.PDF, listOf("photos", q.name), "page 1", quality = q, photos = 7).single()
                     val r = ExportChecks.comparePdf(pdf, sheets, graph.meshes, dir, "67-photos-${q.name.lowercase()}")
                     assertTrue("the ${q.name} PDF looks like the page: ${r.meanDiff}", r.meanDiff.single() < 8.0)
                     pdf
                 }
             }
-            assertTrue("sharing is smaller: ${pdfs.map { it.length() }}", pdfs[quality.indexOf(app.gumpaper.core.export.ExportPlan.Quality.SHARE)].length() * 2 < pdfs[0].length())
+            assertTrue("sharing is smaller: ${pdfs.map { it.length() }}", pdfs[quality.indexOf(ExportPlan.Quality.SHARE)].length() * 2 < pdfs[0].length())
             on(s) { a -> a.study!!.openNotebookExport() }
             shot("68-share-card-photos")
-            on(s) { a -> assertNotNull(find(a.study!!) { (it as? android.widget.TextView)?.text?.toString() == "For sending" && it.isShown }); a.study!!.closeExport() }
+            on(s) { a -> assertNotNull(find(a.study!!) { (it as? TextView)?.text?.toString() == "For sending" && it.isShown }); a.study!!.closeExport() }
 
             waitFor("looks saved") { graph.reader.objectsInBook(book.id).count { it.trashedAt == null } == 7 }
         }
@@ -408,7 +419,7 @@ class PhotoTest {
             clickDesc(s, { it.study!!.workshop!!.padBench }, "Vellum")
             assertEquals(Material.VELLUM, on(s) { a -> a.study!!.workshop!!.padBench!!.made.look.material })
             shot("74-paper-bench")
-            on(s) { a -> a.study!!.workshop!!.padBench!!.let { b -> b.commit(b.made.copy(look = b.made.look.copy(edge = CutEdge.TORN, seeThrough = 0.85f), size = app.gumpaper.core.MmSize(80.0, 50.0))) } }
+            on(s) { a -> a.study!!.workshop!!.padBench!!.let { b -> b.commit(b.made.copy(look = b.made.look.copy(edge = CutEdge.TORN, seeThrough = 0.85f), size = MmSize(80.0, 50.0))) } }
             clickDesc(s, { it.study!!.workshop!!.padBench }, "Undo")
             assertEquals("one undo takes the last change back", CutEdge.STRAIGHT, on(s) { a -> a.study!!.workshop!!.padBench!!.made.look.edge })
             on(s) { a -> a.study!!.workshop!!.padBench!!.let { b -> b.scrollControls(0.7f) } }
@@ -521,14 +532,14 @@ class PhotoTest {
             stroke(s, (0..20).map { i -> floatArrayOf(q0[0], q0[1] - i * 6f) }); steps++
             waitFor("moved by the tweezers") { lying().single { it.id == photo.id }.yMm < a0.yMm - 3 }
             val a1 = lying().single { it.id == photo.id }
-            fun handle(): FloatArray = on(s) { _ -> val t = app.gumpaper.app.surface.ClipGestures.turnOn(page.layer.item(photo.id)!!, page.pxPerMm / page.resources.displayMetrics.density); floatArrayOf(page.left + ((t.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((t.y - page.oy) * page.pxPerMm).toFloat()) }
+            fun handle(): FloatArray = on(s) { _ -> val t = ClipGestures.turnOn(page.layer.item(photo.id)!!, page.pxPerMm / page.resources.displayMetrics.density); floatArrayOf(page.left + ((t.x - page.ox) * page.pxPerMm).toFloat(), page.top + ((t.y - page.oy) * page.pxPerMm).toFloat()) }
             shot("84a-tweezers")
             val t0 = handle()
             stroke(s, (0..20).map { i -> floatArrayOf(t0[0] - i * 2f, t0[1] + i * 5f) }); steps++
             waitFor("turned by its handle") { lying().single { it.id == photo.id }.rotDeg > a1.rotDeg + 5 }
             assertEquals("no ink", inkBefore, on(s) { _ -> study.doc.inkIn(photo.id, MmRect(-1e5, -1e5, 1e5, 1e5)).size })
             shot("84b-tweezers-turned")
-            assertEquals(app.gumpaper.core.nav.BackPriority.Action.RESTORE_DRAWING_TOOL, on(s) { _ -> study.back() })
+            assertEquals(BackPriority.Action.RESTORE_DRAWING_TOOL, on(s) { _ -> study.back() })
             on(s) { _ -> assertTrue(study.tweezers == null) }
 
             // A note for the margin, then a sticky note tapped over into it, still in the hand, and laid.
@@ -565,5 +576,5 @@ class PhotoTest {
         }
     }
 
-    private fun objects0(n: app.gumpaper.app.notebook.NotebookMode) = n.view.lying.values.flatten().filterIsInstance<PlacedObject>()
+    private fun objects0(n: NotebookMode) = n.view.lying.values.flatten().filterIsInstance<PlacedObject>()
 }

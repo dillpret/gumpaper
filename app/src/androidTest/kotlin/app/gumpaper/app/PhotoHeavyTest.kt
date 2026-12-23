@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Shader
 import android.os.Debug
 import android.os.SystemClock
@@ -29,13 +30,13 @@ import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * A scrapbook as full as WU-26 asks for: 1,000 photos laid down, from 400 pictures of 12
@@ -168,9 +169,9 @@ class PhotoHeavyTest {
             waitFor("study screen again") { on(s) { it.study != null && it.study!!.width > 0 } }
             on(s) { a -> a.study!!.openBag(); a.study!!.openBagSettings() }
             fun shows(start: String) = on(s) { a -> find(a.study!!.bagSettings!!.contentView, start) != null }
-            fun press(start: String) = on(s) { a -> find(a.study!!.bagSettings!!.contentView, start)!!.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height), true); it.performClick() } }
+            fun press(start: String) = on(s) { a -> find(a.study!!.bagSettings!!.contentView, start)!!.let { it.requestRectangleOnScreen(Rect(0, 0, it.width, it.height), true); it.performClick() } }
             waitFor("the storage it takes") { shows("Free up") }
-            on(s) { a -> find(a.study!!.bagSettings!!.contentView, "Free up")!!.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height), true) } }
+            on(s) { a -> find(a.study!!.bagSettings!!.contentView, "Free up")!!.let { it.requestRectangleOnScreen(Rect(0, 0, it.width, it.height), true) } }
             Thread.sleep(700); quickShot("93-storage")
             press("Free up"); Thread.sleep(400); quickShot("94-storage-confirm")
             assertEquals("nothing goes before the yes", before.unused + 400, storage.read().unused)

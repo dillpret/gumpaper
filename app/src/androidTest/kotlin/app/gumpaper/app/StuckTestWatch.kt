@@ -1,11 +1,14 @@
 package app.gumpaper.app
 
+import android.os.Looper
+import android.os.Process
 import android.util.Log
-import org.junit.runner.Description
-import org.junit.runner.notification.RunListener
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import org.junit.runner.Description
+import org.junit.runner.notification.RunListener
 
 /**
  * Ends a run whose test hangs, with what every thread was doing in the log. Without it a hang only
@@ -29,19 +32,19 @@ class StuckTestWatch : RunListener() {
             Log.e(TAG, "STUCK ${t.name} (${t.state})\n" + stack.take(40).joinToString("\n") { "  at $it" })
         // A few looks at the main thread and the drawing threads tell a loop, a block and a slow frame apart.
         repeat(6) {
-            Log.e(TAG, "SAMPLE " + android.os.Looper.getMainLooper().thread.stackTrace.take(14).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName })
+            Log.e(TAG, "SAMPLE " + Looper.getMainLooper().thread.stackTrace.take(14).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName })
             // user and system ticks, state and wait of the drawing threads: spinning, or blocked?
-            for (d in java.io.File("/proc/self/task").listFiles().orEmpty()) runCatching {
-                val name = java.io.File(d, "comm").readText().trim()
-                if (name.startsWith("RenderThread") || name.startsWith("hwui") || name.startsWith("mali") || d.name == android.os.Process.myPid().toString()) {
-                    val st = java.io.File(d, "stat").readText().substringAfterLast(") ").split(" ")
-                    Log.e(TAG, "SAMPLE $name ${d.name} state=${st[0]} user=${st[11]} sys=${st[12]} wait=${runCatching { java.io.File(d, "wchan").readText() }.getOrDefault("?")}")
+            for (d in File("/proc/self/task").listFiles().orEmpty()) runCatching {
+                val name = File(d, "comm").readText().trim()
+                if (name.startsWith("RenderThread") || name.startsWith("hwui") || name.startsWith("mali") || d.name == Process.myPid().toString()) {
+                    val st = File(d, "stat").readText().substringAfterLast(") ").split(" ")
+                    Log.e(TAG, "SAMPLE $name ${d.name} state=${st[0]} user=${st[11]} sys=${st[12]} wait=${runCatching { File(d, "wchan").readText() }.getOrDefault("?")}")
                 }
             }
             Thread.sleep(400)
         }
         Thread.sleep(2_000) // the log is streamed off the device
-        android.os.Process.killProcess(android.os.Process.myPid())
+        Process.killProcess(Process.myPid())
     }
 
     private companion object {

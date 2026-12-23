@@ -1,5 +1,6 @@
 package app.gumpaper.text
 
+import app.gumpaper.core.xref.Books
 import app.gumpaper.core.xref.Verse
 import app.gumpaper.core.xref.XrefIndex
 
@@ -61,7 +62,7 @@ class CrossReferences(
 
     /** "John 3:16", "Job 38:4-7", "Genesis 1:31–2:2": the full reference (XREF-03). */
     fun label(start: Verse, end: Verse = start): String {
-        val name = bookNames[start.bookId] ?: app.gumpaper.core.xref.Books.names[start.book - 1]
+        val name = bookNames[start.bookId] ?: Books.names[start.book - 1]
         return when {
             end == start -> "$name ${start.chapter}:${start.verse}"
             end.chapter == start.chapter -> "$name ${start.chapter}:${start.verse}-${end.verse}"

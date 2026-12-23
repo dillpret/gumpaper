@@ -2,14 +2,25 @@ package app.gumpaper.app
 
 // Spec: BIBLE-03, NAV-01, MARGIN-08, AC-39, AC-01, CTRL-03, MARGIN-01, MARGIN-02, MARGIN-05, MARGIN-12, MARGIN-13, ANNO-07, ANNO-14, ANNO-17, AC-03, LABEL-01, BIBLE-04, AC-31, AC-25, AC-17, AC-18, BAG-09, BAG-10, UX-09
 
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.bag.BagFace
+import app.gumpaper.app.study.MarginView
+import app.gumpaper.app.study.StudyScreen
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.ToolType
+import app.gumpaper.core.nav.BackPriority
+import app.gumpaper.core.notes.NoteFocus
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,14 +48,14 @@ class WalkthroughChecksTest {
         throw AssertionError("timed out waiting for $what")
     }
 
-    private fun smallTargets(root: android.view.View): List<String> {
+    private fun smallTargets(root: View): List<String> {
         val min = 48f * root.resources.displayMetrics.density - 1f
         val out = ArrayList<String>()
-        fun walk(v: android.view.View) {
-            if (v.visibility != android.view.View.VISIBLE) return
+        fun walk(v: View) {
+            if (v.visibility != View.VISIBLE) return
             if (v.hasOnClickListeners() && (v.width < min || v.height < min))
-                out += "${v.javaClass.simpleName}(${v.contentDescription ?: (v as? android.widget.TextView)?.text}) ${v.width}x${v.height}"
-            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                out += "${v.javaClass.simpleName}(${v.contentDescription ?: (v as? TextView)?.text}) ${v.width}x${v.height}"
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         walk(root)
         return out
@@ -90,7 +101,7 @@ class WalkthroughChecksTest {
             val psalms = on(s) { a -> a.study!!.bookIndex("PSA") }
             on(s) { a -> a.study!!.jumpTo(psalms, 1) }
             Thread.sleep(500)
-            fun names(pill: (app.gumpaper.app.study.StudyScreen) -> android.view.View) = (1..6).map {
+            fun names(pill: (StudyScreen) -> View) = (1..6).map {
                 on(s) { a -> pill(a.study!!).performClick(); a.study!!.referenceText }
             }
             val zoom = on(s) { a -> a.study!!.page.pxPerMm }
@@ -127,7 +138,7 @@ class WalkthroughChecksTest {
             val doc = study.doc
 
             // AC-01: GumPaper asks for no network at all, so everything works offline and without an account.
-            val perms = inst.targetContext.packageManager.getPackageInfo(inst.targetContext.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions ?: emptyArray()
+            val perms = inst.targetContext.packageManager.getPackageInfo(inst.targetContext.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions ?: emptyArray()
             assertTrue("no INTERNET permission: ${perms.toList()}", "android.permission.INTERNET" !in perms)
 
             // CTRL-03: the stylus writes at once; one finger pans; two fingers zoom; fingers never ink.
@@ -191,9 +202,9 @@ class WalkthroughChecksTest {
                 val sec = study.margin.sections.first { it.note.id == note }
                 assertTrue("the clipping never shrinks", sec.clipWidth >= narrowW - 1e-6)
                 // MARGIN-06: writing starts below the clipping (default) or right of it (settings).
-                if (sec.stacked) assertTrue("writing starts below the clipping", sec.originY >= sec.clipTop + app.gumpaper.app.study.MarginView.clipHeight(sec.fragments))
+                if (sec.stacked) assertTrue("writing starts below the clipping", sec.originY >= sec.clipTop + MarginView.clipHeight(sec.fragments))
                 else assertTrue("writing clears the clipping", sec.originX > sec.clipLeft + sec.clipWidth)
-                assertTrue("the section holds its clipping", sec.placed.height + 1e-6 >= app.gumpaper.app.study.MarginView.clipHeight(sec.fragments))
+                assertTrue("the section holds its clipping", sec.placed.height + 1e-6 >= MarginView.clipHeight(sec.fragments))
             }
             on(s) { _ -> page.jumpTo(page.oy - 90.0) }
             Thread.sleep(300)
@@ -208,7 +219,7 @@ class WalkthroughChecksTest {
 
             // ANNO-14 again: clearing focus keeps the note shown, only not raised.
             val shown = on(s) { _ -> page.labels.size to study.margin.sections.size }
-            on(s) { _ -> study.notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK) }
+            on(s) { _ -> study.notes.clear(NoteFocus.Reason.BACK) }
             assertTrue(on(s) { _ -> page.focusedNote == null })
             assertEquals(shown, on(s) { _ -> page.labels.size to study.margin.sections.size })
 
@@ -217,8 +228,8 @@ class WalkthroughChecksTest {
             val oyAway = on(s) { _ -> page.oy }
             on(s) { _ -> study.margin.onSectionTapped!!.invoke(study.margin.sections.first { it.note.id == note }, 0) }
             Thread.sleep(600)
-            assertTrue("the Bible moved to the passage", kotlin.math.abs(on(s) { _ -> page.oy } - oyAway) > 1.0)
-            on(s) { _ -> study.notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK) }
+            assertTrue("the Bible moved to the passage", abs(on(s) { _ -> page.oy } - oyAway) > 1.0)
+            on(s) { _ -> study.notes.clear(NoteFocus.Reason.BACK) }
 
             // BIBLE-04, MARGIN-13: changing book is instant and shows that book's sections; coming back shows ours.
             val genesis = on(s) { _ -> page.surface!! }
@@ -234,9 +245,9 @@ class WalkthroughChecksTest {
             gesture(s, on(s) { _ -> (0 until 20).map { listOf(screen(firstVerse.x + it * 1.5, firstVerse.baseline + 0.8)) } }, stylus = true)
             waitFor("note in the new book") { on(s) { _ -> study.notes.focused != null } }
             val other = on(s) { _ -> page.surface!! }
-            assertEquals(app.gumpaper.core.nav.BackPriority.Action.CLEAR_FOCUS, on(s) { _ -> study.back() })
+            assertEquals(BackPriority.Action.CLEAR_FOCUS, on(s) { _ -> study.back() })
             assertTrue(on(s) { _ -> study.notes.focused == null && page.surface == other })
-            assertEquals(app.gumpaper.core.nav.BackPriority.Action.GO_BACK, on(s) { _ -> study.back() })
+            assertEquals(BackPriority.Action.GO_BACK, on(s) { _ -> study.back() })
             waitFor("back in Genesis") { on(s) { _ -> page.surface == genesis } }
             waitFor("its sections again") { on(s) { _ -> study.margin.sections.any { it.note.id == note } } }
             // ANNO-17: the Back return shows the place without focusing any note.
@@ -284,16 +295,16 @@ class WalkthroughChecksTest {
             assertTrue("still in the workshop", on(s) { _ -> st2.workshop === w && w.isAttachedToWindow })
             assertEquals("UX-09: every workshop control is big enough", emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
             // BAG-03 (owner, 2026-12-18): a tab slides by holding and dragging it, in one undo step.
-            val tw = (app.gumpaper.app.bag.BagFace.FACE_W - app.gumpaper.app.bag.BagFace.TAB_W).toFloat()
-            val tabMid = floatArrayOf(tw * 0.3f + app.gumpaper.app.bag.BagFace.TAB_W.toFloat() / 2, -app.gumpaper.app.bag.BagFace.TAB_H.toFloat() / 2)
+            val tw = (BagFace.FACE_W - BagFace.TAB_W).toFloat()
+            val tabMid = floatArrayOf(tw * 0.3f + BagFace.TAB_W.toFloat() / 2, -BagFace.TAB_H.toFloat() / 2)
             on(s) { _ -> w.dragOnTable(tabMid, floatArrayOf(tabMid[0] + tw * 0.25f, tabMid[1])) }
             val slid = on(s) { _ -> bag.contents.divider(w.divider!!)!!.tabX }
             assertTrue("tab slid right by dragging (tabX=$slid)", slid > 0.45f)
             // BAG-03: dragging a tool up onto another divider's tab moves it to that divider.
-            val otherTab = on(s) { _ -> bag.contents.liveDividers.firstOrNull { it.id != w.divider && it.icon != "book" && kotlin.math.abs(it.tabX - slid) * tw > app.gumpaper.app.bag.BagFace.TAB_W } }
+            val otherTab = on(s) { _ -> bag.contents.liveDividers.firstOrNull { it.id != w.divider && it.icon != "book" && abs(it.tabX - slid) * tw > BagFace.TAB_W } }
             if (otherTab != null) {
-                val tool = on(s) { _ -> bag.contents.itemsOn(w.divider!!).first { it.stationery.tool != app.gumpaper.core.model.ToolType.ERASER } }
-                val otherMid = floatArrayOf(tw * otherTab.tabX + app.gumpaper.app.bag.BagFace.TAB_W.toFloat() / 2, -app.gumpaper.app.bag.BagFace.TAB_H.toFloat() / 2)
+                val tool = on(s) { _ -> bag.contents.itemsOn(w.divider!!).first { it.stationery.tool != ToolType.ERASER } }
+                val otherMid = floatArrayOf(tw * otherTab.tabX + BagFace.TAB_W.toFloat() / 2, -BagFace.TAB_H.toFloat() / 2)
                 on(s) { _ -> w.dragOnTable(floatArrayOf(tool.place.xMm.toFloat(), tool.place.yMm.toFloat() + 12f), otherMid) }
                 assertEquals("tool moved to the other divider", otherTab.id, on(s) { _ -> bag.contents.item(tool.stationery.id)!!.place.divider })
                 on(s) { _ -> bag.undo() }

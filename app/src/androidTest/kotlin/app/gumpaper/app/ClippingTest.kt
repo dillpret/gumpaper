@@ -14,15 +14,24 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.abs
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Scripture clippings in a notebook end to end (WU-23): the picker over the page, laying a
@@ -133,7 +142,7 @@ class ClippingTest {
             waitFor("picker") { on(s) { a -> a.study!!.pickerView != null } }
             shot("30-clip-picker-books")
             // CLIP-12: the second verse finishes it. The passage lies down by itself under the writing.
-            stroke(s, (0..30).map { i -> on(s) { a -> a.study!!.notebook!!.view.pageScreen(0, 20.0 + i * 2, 30.0) }.let { (x, y) -> floatArrayOf(x, y + 10f * kotlin.math.sin(i / 3f)) } })
+            stroke(s, (0..30).map { i -> on(s) { a -> a.study!!.notebook!!.view.pageScreen(0, 20.0 + i * 2, 30.0) }.let { (x, y) -> floatArrayOf(x, y + 10f * sin(i / 3f)) } })
             fun writing() = on(s) { a -> a.study!!.notebook!!.let { n -> n.doc.inkIn(n.view.pages[0].id, MmRect(-1e5, -1e5, 1e5, 1e5)).map { it.portion.bounds } } }
             waitFor("a line of notes") { writing().isNotEmpty() }
             clickText(s, "Psalms"); clickText(s, "2")
@@ -146,7 +155,7 @@ class ClippingTest {
             on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }.let { c ->
                 assertEquals(listOf(2, 1, 2, 2), listOf(c.fromChapter, c.fromVerse, c.toChapter, c.toVerse))
                 assertTrue("under the writing", c.yMm > writing().maxOf { it.maxY })
-                assertTrue("in line with it", kotlin.math.abs(c.xMm - writing().minOf { it.minX }) < 0.5)
+                assertTrue("in line with it", abs(c.xMm - writing().minOf { it.minX }) < 0.5)
             }
             on(s) { a -> a.study!!.undo() }
             waitFor("one undo takes it back") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().isEmpty() } }
@@ -220,7 +229,7 @@ class ClippingTest {
             // takes ink like any slip of paper, taped or not, and the ink is its own.
             val id = clip.id
             fun ink() = on(s) { a -> a.study!!.notebook!!.doc.inkIn(id, MmRect(-1e5, -1e5, 1e5, 1e5)).size }
-            fun writeOnIt() { val c = centre(); stroke(s, (0..30).map { i -> floatArrayOf(c[0] - 120f + i * 8f, c[1] + 10f * kotlin.math.sin(i / 3f)) }) }
+            fun writeOnIt() { val c = centre(); stroke(s, (0..30).map { i -> floatArrayOf(c[0] - 120f + i * 8f, c[1] + 10f * sin(i / 3f)) }) }
             on(s) { a -> a.study!!.clipMenuView?.let { a.study!!.back() } ?: Unit }
             writeOnIt(); Thread.sleep(400)
             assertEquals("no ink on an unfinished clipping", 0, ink())
@@ -278,23 +287,23 @@ class ClippingTest {
         // All of it happens in a Bible of its own, thrown away after, so the first one stays as the other tests expect.
         val other = BibleSetup.firstBible(graph)!!
         val bible = graph.onSaveThread { s -> BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> }.also { s.setMeta(BibleSetup.LAST_KEY, it.id.toString()) } }
-        val laid = ArrayList<app.gumpaper.core.model.ScriptureClip>()
+        val laid = ArrayList<ScriptureClip>()
         try {
             ActivityScenario.launch(MainActivity::class.java).use { s ->
                 waitFor("study screen") { on(s) { it.study != null && it.study!!.bible.id == bible.id && it.study!!.page.pxPerMm > 0f } }
                 on(s) { a -> a.study!!.jumpTo(0, 1) }
                 val home = on(s) { a -> a.study!!.page.surface!! }
                 val now = System.currentTimeMillis()
-                fun clip(source: Id, parent: Id, y: Double) = app.gumpaper.core.model.ScriptureClip(
-                    app.gumpaper.core.model.Surface(Id.new(), bible.id, app.gumpaper.core.model.SurfaceKind.SCRIPTURE_CLIPPING, parent = parent, orderKey = "",
-                        size = app.gumpaper.core.MmSize(50.0, 20.0), createdAt = now, modifiedAt = now, division = "bible:PSA"), source, "PSA", 2, 1, 2, 2, 5.0, y)
+                fun clip(source: Id, parent: Id, y: Double) = ScriptureClip(
+                    Surface(Id.new(), bible.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = parent, orderKey = "",
+                        size = MmSize(50.0, 20.0), createdAt = now, modifiedAt = now, division = "bible:PSA"), source, "PSA", 2, 1, 2, 2, 5.0, y)
                 on(s) { a -> a.study!!.selectPen(); a.study!!.pressNewNote() }
                 val (x, y) = on(s) { a -> a.study!!.page.let { it.left + it.width * 0.4f to it.height * 0.5f } }
                 stroke(s, (0..20).map { i -> floatArrayOf(x + i * 6f, y) })
                 waitFor("a note") { on(s) { a -> a.study!!.doc.annotations(home).isNotEmpty() } }
                 val note = on(s) { a -> a.study!!.doc.annotations(home).last() }
                 laid += clip(bible.id, home, 60.0); laid += clip(bible.id, note.section, 5.0); laid += clip(other.id, home, 90.0)
-                on(s) { a -> laid.forEach { a.study!!.doc.perform(app.gumpaper.core.edit.Edit(Id.new(), bible.id, listOf(app.gumpaper.core.edit.Op.AddClipping(it)))) } }
+                on(s) { a -> laid.forEach { a.study!!.doc.perform(Edit(Id.new(), bible.id, listOf(Op.AddClipping(it)))) } }
                 waitFor("saved") { laid.all { graph.reader.clipById(it.id) != null } && graph.reader.annotationOf(note.section) != null }
 
                 // From Psalms to a clipping on Genesis's page, then to one in a note there; Back returns each time.
@@ -311,7 +320,7 @@ class ClippingTest {
                 // A passage cut from another Bible opens in that Bible; Back returns to this one.
                 on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.showPassage(laid[2]) }
                 waitFor("the other Bible") { on(s) { a -> a.study!!.bible.id == other.id && a.study!!.page.surface != null } }
-                waitFor("at the passage") { on(s) { a -> a.study!!.let { it.page.surface == app.gumpaper.store.BibleShelf.scrolls(graph.reader, other)[it.bookIndex("PSA")].surface.id } } }
+                waitFor("at the passage") { on(s) { a -> a.study!!.let { it.page.surface == BibleShelf.scrolls(graph.reader, other)[it.bookIndex("PSA")].surface.id } } }
                 shot("39b-passage-in-other-bible")
                 on(s) { a -> a.study!!.back() }
                 waitFor("back in the first Bible") { on(s) { a -> a.study!!.bible.id == bible.id } }

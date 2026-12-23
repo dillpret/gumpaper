@@ -7,15 +7,21 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.SystemClock
 import android.util.Log
+import android.util.TypedValue
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LetterTreatment
@@ -28,6 +34,8 @@ import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.letter.LetterSetting
 import app.gumpaper.text.paste.TypedText
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -35,8 +43,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Lettering end to end (WU-33): typed, retyped and rewrapped on a notebook page with ink passing
@@ -201,22 +207,22 @@ class LetteringTest {
             // Android's own text box with the same words, typeface and width, on the same machine at the same time.
             val plain = on(s) { a ->
                 val e = a.study!!.letterEditor!!; val box = e.box
-                android.widget.EditText(a).apply {
-                    typeface = box.typeface; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, box.textSize); inputType = box.inputType
+                EditText(a).apply {
+                    typeface = box.typeface; setTextSize(TypedValue.COMPLEX_UNIT_PX, box.textSize); inputType = box.inputType
                     breakStrategy = box.breakStrategy; hyphenationFrequency = box.hyphenationFrequency; background = null
-                    setText(box.text.toString()); setSelection(text.length); e.addView(this, box.width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+                    setText(box.text.toString()); setSelection(text.length); e.addView(this, box.width, ViewGroup.LayoutParams.WRAP_CONTENT)
                 }
             }
-            fun letter(i: Int, of: (MainActivity) -> android.widget.EditText) = on(s) { a ->
-                val e = a.study!!.letterEditor!!; val v = of(a); val exactly = android.view.View.MeasureSpec.EXACTLY; val t = System.nanoTime()
+            fun letter(i: Int, of: (MainActivity) -> EditText) = on(s) { a ->
+                val e = a.study!!.letterEditor!!; val v = of(a); val exactly = View.MeasureSpec.EXACTLY; val t = System.nanoTime()
                 v.text.insert(v.selectionEnd, "abc defg "[i % 9].toString())
-                e.measure(android.view.View.MeasureSpec.makeMeasureSpec(e.width, exactly), android.view.View.MeasureSpec.makeMeasureSpec(e.height, exactly))
+                e.measure(View.MeasureSpec.makeMeasureSpec(e.width, exactly), View.MeasureSpec.makeMeasureSpec(e.height, exactly))
                 e.layout(e.left, e.top, e.right, e.bottom)
                 System.nanoTime() - t
             }.also { Thread.sleep(20) }
             val ours = LongArray(45); val theirs = LongArray(45)
             // Turn and turn about, fifteen letters at a time. Each has the cursor while it is typed in: Android does more for the box that has it.
-            for (from in ours.indices step 15) for ((times, of) in listOf<Pair<LongArray, (MainActivity) -> android.widget.EditText>>(ours to { it.study!!.letterEditor!!.box }, theirs to { plain })) {
+            for (from in ours.indices step 15) for ((times, of) in listOf<Pair<LongArray, (MainActivity) -> EditText>>(ours to { it.study!!.letterEditor!!.box }, theirs to { plain })) {
                 on(s) { assertTrue("cursor", of(it).requestFocus()) }; Thread.sleep(300)
                 for (i in from until from + 15) times[i] = letter(i, of)
             }
@@ -276,13 +282,13 @@ class LetteringTest {
             assertEquals(2, Decor.decode(cover().decor, bible.id).pieces.size)
             val on = Decor.decode(cover().spineDecor, bible.id).pieces.single().item; val spine = Decor.decode(cover().spineDecor, bible.id).pieces.single().lettering!!
             assertTrue(spine.setting.stacked); assertEquals("stands across the spine", 0f, on.rotDeg, 0.01f)
-            assertTrue("fits on it", spine.widthMm <= app.gumpaper.app.bag.BookArt.SPINE_W); assertEquals("in its middle", app.gumpaper.app.bag.BookArt.SPINE_W / 2.0, on.xMm + spine.widthMm / 2, 0.2)
+            assertTrue("fits on it", spine.widthMm <= BookArt.SPINE_W); assertEquals("in its middle", BookArt.SPINE_W / 2.0, on.xMm + spine.widthMm / 2, 0.2)
             shot("117-front-out"); w { workshop.standSpineOut(bible.id, true) }; shot("118-spine-out")
             assertTrue(cover().spineOut); w { workshop.undo() }; assertTrue(!cover().spineOut)
             w { workshop.undo() }; assertNull("one step for the spine's words", cover().spineDecor); w { workshop.redo(); workshop.redo() }
             val d = w { workshop.contents.liveDividers.first { it.icon != "book" } }
             w { showDivider(d.id); decorateDivider(d) }; letter(LetterTreatment.STITCHED, "Prayer"); w { closeDecorBoard() }; shot("119-divider")
-            graph.onSaveThread { }; assertNotEquals("saved", null, graph.onSaveThread { it.labels(bible.bag)[app.gumpaper.core.bag.BagInk.decorOf(app.gumpaper.core.bag.BagInk.faceOf(d.id))] })
+            graph.onSaveThread { }; assertNotEquals("saved", null, graph.onSaveThread { it.labels(bible.bag)[BagInk.decorOf(BagInk.faceOf(d.id))] })
         }
     }
 }

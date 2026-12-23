@@ -2,9 +2,11 @@ package app.gumpaper.app.letters
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import app.gumpaper.app.IconDrawable.Icon as I
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.BenchLayout
@@ -13,6 +15,7 @@ import app.gumpaper.app.bag.ScratchSheet
 import app.gumpaper.app.bag.SwatchGrid
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.LetterAlign
 import app.gumpaper.core.model.LetterStyle
@@ -74,11 +77,11 @@ class LetterBench(
     private fun changed() { samples.forEach { it.invalidate() }; scratch.invalidate() }
 
     /** On the plain strip, and over the inked line at the foot of the sheet when there is room for both. */
-    private fun onSheet(c: android.graphics.Canvas, k: Double, wMm: Double, stripMm: Double) {
+    private fun onSheet(c: Canvas, k: Double, wMm: Double, stripMm: Double) {
         val p = art.sample(draft, WORD); val l = p.lettering; val x = (wMm - l.widthMm) / 2
         for (mid in if (draft.sizeMm > stripMm) listOf(stripMm * 1.2) else listOf(stripMm * 0.5, stripMm * 4.5)) {
             c.save(); c.translate(x.toFloat().coerceAtLeast(3f), (mid - l.heightMm / 2).toFloat())
-            art.draw(c, p, k, app.gumpaper.core.MmRect(-1e3, -1e3, 1e3, 1e3), null, false)
+            art.draw(c, p, k, MmRect(-1e3, -1e3, 1e3, 1e3), null, false)
             c.restore()
         }
     }
@@ -120,7 +123,7 @@ class LetterBench(
         rows.group("Lines")
         rows.cells(listOf(LetterAlign.LEFT to I.ALIGN_LEFT, LetterAlign.CENTRE to I.ALIGN_CENTRE, LetterAlign.RIGHT to I.ALIGN_RIGHT).map { (a, i) ->
             a to Ui.iconTextPill(context, i, when (a) { LetterAlign.LEFT -> "Left"; LetterAlign.CENTRE -> "Centred"; LetterAlign.RIGHT -> "Right" }) { commit(draft.copy(align = a)); build() }.apply { elevation = 0f }
-        }, 3, { draft.align }) { v, on -> Ui.selected(v as android.widget.TextView, on) }
+        }, 3, { draft.align }) { v, on -> Ui.selected(v as TextView, on) }
         scroll.post { scroll.scrollTo(0, at) }
     }
 

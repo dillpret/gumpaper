@@ -3,14 +3,17 @@ package app.gumpaper.app.pictures
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.View
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.Sheet
@@ -32,7 +35,7 @@ class SheetCell(
     private val kind: SurfaceKind,
     private val sample: () -> Sheet,
     /** Drawn to the scale that fits a piece this size, so sizes can be compared; null fits each. */
-    private val fits: app.gumpaper.core.MmSize? = null,
+    private val fits: MmSize? = null,
     act: () -> Unit,
 ) : View(context) {
     private val back = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f) }
@@ -77,7 +80,7 @@ class SheetCell(
             val u = Canvas(under); u.drawColor(WRITTEN_ON)
             val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3A3630.toInt(); strokeWidth = Ui.dp(context, 1.8f); strokeCap = Paint.Cap.ROUND }
             for (i in 0..3) { val y = h * (0.26f + 0.17f * i); u.drawLine(pad * 1.2f, y, w - pad * (if (i == 3) 4f else 1.2f), y, line) }
-            val round = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.BitmapShader(under, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) }
+            val round = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(under, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
             c.drawRoundRect(pad * 0.6f, pad * 0.6f, w - pad * 0.6f, h.toFloat(), pad * 0.6f, pad * 0.6f, round)
             beneath = Beneath(under, MmRect(0.0, 0.0, w / k, h / k), k)
         }

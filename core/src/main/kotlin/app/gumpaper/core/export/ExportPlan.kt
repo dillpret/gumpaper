@@ -1,6 +1,7 @@
 package app.gumpaper.core.export
 
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.PictureSizes
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -30,7 +31,7 @@ object ExportPlan {
      * picture of a PDF in memory until the file is written, so a notebook with hundreds of photos
      * shares [PHOTO_PIXELS] between them, never less than sharing quality needs.
      */
-    fun photoPixels(photos: Int): Long = (PHOTO_PIXELS / photos.coerceAtLeast(1)).coerceIn(MIN_PHOTO_PIXELS, app.gumpaper.core.model.PictureSizes.MAX_PIXELS)
+    fun photoPixels(photos: Int): Long = (PHOTO_PIXELS / photos.coerceAtLeast(1)).coerceIn(MIN_PHOTO_PIXELS, PictureSizes.MAX_PIXELS)
     private const val PHOTO_PIXELS = 75_000_000L
     private const val MIN_PHOTO_PIXELS = 100_000L
 

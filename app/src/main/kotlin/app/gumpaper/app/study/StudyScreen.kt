@@ -1,35 +1,167 @@
 package app.gumpaper.app.study
 
-import app.gumpaper.core.model.Fastening
-import app.gumpaper.app.bag.KeepsakeArt
-import app.gumpaper.app.keepsake.CollectionView
-import app.gumpaper.app.keepsake.reference
-import app.gumpaper.core.nav.back
-import app.gumpaper.store.KeepsakeUses
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Looper
+import android.text.Html
+import android.text.Spanned
+import android.util.Log
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.Window
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.ink.authoring.InProgressStrokesView
 import app.gumpaper.app.AppGraph
+import app.gumpaper.app.CrashLogView
+import app.gumpaper.app.IconDrawable
+import app.gumpaper.app.SettingsCard
+import app.gumpaper.app.SharedText
+import app.gumpaper.app.StatusBarInk
 import app.gumpaper.app.Ui
+import app.gumpaper.app.bag.BagInkArt
+import app.gumpaper.app.bag.BibleDesk
+import app.gumpaper.app.bag.BookCover
+import app.gumpaper.app.bag.CoverFlap
+import app.gumpaper.app.bag.KeepsakeArt
+import app.gumpaper.app.bag.Kept
+import app.gumpaper.app.bag.NoteEntry
+import app.gumpaper.app.bag.OpenBagView
+import app.gumpaper.app.bag.PictureDesk
+import app.gumpaper.app.bag.SatchelView
+import app.gumpaper.app.bag.TakenOffArt
+import app.gumpaper.app.bag.TakenOffPage
+import app.gumpaper.app.bag.TakenOffThing
+import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.export.ExportCard
+import app.gumpaper.app.export.Exporter
+import app.gumpaper.app.keepsake.CollectionView
+import app.gumpaper.app.keepsake.reference
+import app.gumpaper.app.letters.LetterEditor
+import app.gumpaper.app.notebook.ContentsPage
+import app.gumpaper.app.notebook.NotebookMode
+import app.gumpaper.app.notebook.NotebookSheets
+import app.gumpaper.app.notebook.PageOverview
+import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.pictures.LookCard
+import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.pictures.PlaceBar
+import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.HoldMenu
+import app.gumpaper.app.surface.LetterPen
+import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.surface.Pen
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.bag.SatchelLook
+import app.gumpaper.core.clip.ClipLanding
+import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.export.ExportPlan
+import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.Fastening
+import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.LetterAlign
+import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.PastedText
+import app.gumpaper.core.model.Picture
+import app.gumpaper.core.model.PictureSizes
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.SHEET_TOOLS
+import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.SheetPattern
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.core.nav.BackPriority
+import app.gumpaper.core.nav.BackStep
+import app.gumpaper.core.nav.NavHistory
+import app.gumpaper.core.nav.NavLocation
+import app.gumpaper.core.nav.TopChrome
+import app.gumpaper.core.nav.back
+import app.gumpaper.core.notes.MarginLayout
+import app.gumpaper.core.notes.NoteFocus
+import app.gumpaper.core.tiles.TileGrid
+import app.gumpaper.core.xref.Verse
+import app.gumpaper.ink.Brushes
+import app.gumpaper.ink.Grain
+import app.gumpaper.ink.PerfFlags
+import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.text.BibleArt
+import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.ink.text.PrintedText
 import app.gumpaper.ink.text.TextColours
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
+import app.gumpaper.store.HeavyDataset
+import app.gumpaper.store.KeepsakeUses
+import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
+import app.gumpaper.store.TakenOffPaper
+import app.gumpaper.text.CrossReferences
+import app.gumpaper.text.ScriptureItem
+import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.Clipping
+import app.gumpaper.text.layout.FontRef
 import app.gumpaper.text.layout.FrozenLayout
+import app.gumpaper.text.layout.Markers
+import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.SpokenPage
+import app.gumpaper.text.layout.VerseHit
+import app.gumpaper.text.letter.LetterSetting
+import app.gumpaper.text.letter.LetterTypesetter
+import app.gumpaper.text.letter.Lettering
+import app.gumpaper.text.paste.PasteReader
+import app.gumpaper.text.paste.PasteStyle
+import app.gumpaper.text.paste.TypedText
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.math.max
+import kotlin.random.Random
 
 /**
  * The Bible study screen (WU-09, WU-10 first cut): one bound Bible, one book scroll at a time,
@@ -47,7 +179,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     var onNewNotebook: (() -> Unit)? = null
 
     /** The extra notebook open full screen over the Bible (NOTE-02), or null while reading the Bible. */
-    var notebook: app.gumpaper.app.notebook.NotebookMode? = null
+    var notebook: NotebookMode? = null
         private set
     private val scrolls = BibleShelf.scrolls(graph.reader, bible)
     private val history: History = Edits.loadHistory(graph.reader, bible.id, HISTORY_DEPTH)
@@ -56,20 +188,20 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     internal val ipv = InProgressStrokesView(context)
     private val input = StudyInput(page, ipv, doc, bible.id)
     /** The magic margin and the divider between it and the Bible (MARGIN-02). */
-    internal val margin = MarginView(context, page, app.gumpaper.ink.TileRenderer(graph.meshes), doc)
+    internal val margin = MarginView(context, page, TileRenderer(graph.meshes), doc)
     private val divider = Divider(context)
     /** The page, the margin and the notebook for screen readers. */
     internal val pageWords = PageWords(this)
     /** Android's clock and battery take their colour from the paper they sit on. */
-    internal val statusBar = app.gumpaper.app.StatusBarInk(this) { x, y -> paperBehind(x, y) }
+    internal val statusBar = StatusBarInk(this) { x, y -> paperBehind(x, y) }
     /** The margin divider and its handle, for tests. */
     internal val marginHandle: Divider get() = divider
     private var split = 1.0 / 3
     var marginCollapsed = true
         private set
     /** Which note new marks join (Section 6, WU-12). */
-    val notes = app.gumpaper.core.notes.NoteFocus()
-    private val look = BibleShelf.binding(graph.reader, bible.id) ?: app.gumpaper.text.layout.BibleBinding()
+    val notes = NoteFocus()
+    private val look = BibleShelf.binding(graph.reader, bible.id) ?: BibleBinding()
 
     /** CTRL-01, CTRL-02: handedness, read once (changing it recreates the screen). */
     internal val leftHanded = Ui.leftHanded(context)
@@ -106,33 +238,33 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
     // The bag's ink tools in bag order (WU-11); study only reads them (BAG-10).
     private val bagTools = graph.workshop(bible.bag)
-    private var tools = emptyList<app.gumpaper.app.surface.Pen>()
+    private var tools = emptyList<Pen>()
     private var current = 0
     /** The ink tool in hand, for tests. */
-    internal val held: app.gumpaper.app.surface.Pen? get() = input.pen
+    internal val held: Pen? get() = input.pen
     private var toolItems = emptyList<Id>()
-    internal val satchel = app.gumpaper.app.bag.SatchelView(context, { bagTools.contents }, { graph.reader.look(it) }, { pickFromBag(it) }, { openBag() }, { openCollection(it) }, { prints[it] ?: 0 })
+    internal val satchel = SatchelView(context, { bagTools.contents }, { graph.reader.look(it) }, { pickFromBag(it) }, { openBag() }, { openCollection(it) }, { prints[it] ?: 0 })
     val bibleBag: Id get() = bible.bag
-    var openBagView: app.gumpaper.app.bag.OpenBagView? = null
+    var openBagView: OpenBagView? = null
         private set
     private var bagDivider: Id? = null
     private val toolsChanged: () -> Unit = { post { loadTools(); forgetCollections(); countPrints() } }
     // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
-    private val newNoteButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.NOTE, "New note") { notes.newNotePressed() }
+    private val newNoteButton = Ui.iconPill(context, IconDrawable.Icon.NOTE, "New note") { notes.newNotePressed() }
     /** CLIP-02: choose a passage from a Bible to place on the page as a clipping. */
-    private val clipButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.CLIP, "Place a passage") { openClipPicker() }
+    private val clipButton = Ui.iconPill(context, IconDrawable.Icon.CLIP, "Place a passage") { openClipPicker() }
     /** IMPORT-01: add a picture from the tablet's files (Paste takes a copied one). Notebooks only so far. */
-    private val pictureButton: View = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.PICTURE, "Add a picture") { addPicture() }
+    private val pictureButton: View = Ui.iconPill(context, IconDrawable.Icon.PICTURE, "Add a picture") { addPicture() }
     /** PASTE-01: lay copied text, or a copied picture, on the page. Only in a notebook, where New note stands in the Bible. */
-    private val pasteButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.PASTE, "Paste") { pasteFromClipboard() }.apply { visibility = GONE }
+    private val pasteButton = Ui.iconPill(context, IconDrawable.Icon.PASTE, "Paste") { pasteFromClipboard() }.apply { visibility = GONE }
     /** ANNO-14: the focused note's colour, beside New note. */
     private val focusSwatch = View(context).apply { visibility = GONE; contentDescription = "Focused note" }
     /** The New note / Undo / Redo row along the top edge, set once in init. */
     private var clusterView: View? = null
-    private val undoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.UNDO, "Undo") { undo() }
-    private val redoButton = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.REDO, "Redo") { redo() }
-    private val debug = TextView(context).apply { typeface = app.gumpaper.app.Ui.font(context);
-        textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
+    private val undoButton = Ui.iconPill(context, IconDrawable.Icon.UNDO, "Undo") { undo() }
+    private val redoButton = Ui.iconPill(context, IconDrawable.Icon.REDO, "Redo") { redo() }
+    private val debug = TextView(context).apply { typeface = Ui.font(context);
+        textSize = 11f; typeface = Typeface.MONOSPACE; setTextColor(0xFFFFFFFF.toInt())
         setBackgroundColor(0xB0202020.toInt()); val p = Ui.dp(context, 6f).toInt(); setPadding(p, p, p, p); visibility = GONE
     }
     private var picker: View? = null
@@ -142,20 +274,20 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** What the placing card says, or null when it is away (test hook). */
     internal val placeBarText: String? get() = placeBar?.text
     internal val clipMenuView: View? get() = clipMenu?.takeIf { it.isShowing }?.contentView
-    var workshop: app.gumpaper.app.bag.WorkshopView? = null
+    var workshop: WorkshopView? = null
         private set
 
     /** Opens the bag workshop over study; study keeps its place, focus and tool. */
-    fun openWorkshop(): app.gumpaper.app.bag.WorkshopView = workshop ?: app.gumpaper.app.bag.WorkshopView(
+    fun openWorkshop(): WorkshopView = workshop ?: WorkshopView(
         context, bagTools, graph.meshes, { graph.reader.look(it) }, { backToBag() },
         onNewBible = { closeWorkshop(); onNewBible?.invoke() },
         onNewNotebook = { closeWorkshop(); onNewNotebook?.invoke() },
         desk = desk,
-        onThemeChoice = { c -> Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
+        onThemeChoice = { c -> Ui.setThemeChoice(context, c); (context as? Activity)?.recreate() },
         leftHanded = leftHanded,
-        onHandChoice = { left -> Ui.setLeftHanded(context, left); (context as? android.app.Activity)?.recreate() },
+        onHandChoice = { left -> Ui.setLeftHanded(context, left); (context as? Activity)?.recreate() },
         satchelLook = { satchel.look },
-        onSatchelLook = { l -> satchel.look = l; graph.saveMeta(app.gumpaper.core.bag.SatchelLook.key(bible.bag.toString()), l.encode()) },
+        onSatchelLook = { l -> satchel.look = l; graph.saveMeta(SatchelLook.key(bible.bag.toString()), l.encode()) },
         pictures = pictureDesk,
         onCollection = { openCollection(it) }, prints = { prints[it] ?: 0 },
     ).also { w ->
@@ -224,7 +356,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         satchel.elevation = Ui.dp(context, 3f)
         // CTRL-02: for left-handed use the satchel hangs at the top right, drawn mirrored.
         if (leftHanded) satchel.scaleX = -1f
-        satchel.look = app.gumpaper.core.bag.SatchelLook.decode(graph.reader.meta(app.gumpaper.core.bag.SatchelLook.key(bible.bag.toString())))
+        satchel.look = SatchelLook.decode(graph.reader.meta(SatchelLook.key(bible.bag.toString())))
         addView(satchel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or side).apply { leftMargin = gap; rightMargin = gap })
 
         // CTRL-01: New note, Undo and Redo in one row along the top, on the writing-hand side of
@@ -251,8 +383,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val baseMargins = intArrayOf(base.first.topMargin, base.second.topMargin)
         setOnApplyWindowInsetsListener { _, insets ->
             @Suppress("DEPRECATION")
-            val t = if (android.os.Build.VERSION.SDK_INT >= 30)
-                insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()).top
+            val t = if (Build.VERSION.SDK_INT >= 30)
+                insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).top
             else insets.systemWindowInsetTop
             statusBar.barPx = t
             base.first.topMargin = baseMargins[0] + t
@@ -263,28 +395,28 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         // Diagnostics for the Ink front-buffer crash: log every change of the ink view's size.
         ipv.addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
-            if (r - l != or - ol || b - t != ob - ot) android.util.Log.i("GumPaper", "ink view size ${or - ol}x${ob - ot} -> ${r - l}x${b - t}")
+            if (r - l != or - ol || b - t != ob - ot) Log.i("GumPaper", "ink view size ${or - ol}x${ob - ot} -> ${r - l}x${b - t}")
         }
         doc.onApplied = { e ->
-            val created = notes.state == app.gumpaper.core.notes.NoteFocus.State.Armed
+            val created = notes.state == NoteFocus.State.Armed
             notes.applied(e)
             // ANNO-11: the new note's section opens, glides into place and lines up with the passage.
-            e.ops.filterIsInstance<app.gumpaper.core.edit.Op.AddAnnotation>().firstOrNull()?.let { op ->
+            e.ops.filterIsInstance<Op.AddAnnotation>().firstOrNull()?.let { op ->
                 if (created) post { refreshMargin(); openMargin(); alignMarginTo(op.note.id) }
             }
-            if (e.ops.any { it is app.gumpaper.core.edit.Op.AddClipping || it is app.gumpaper.core.edit.Op.RemoveClipping || it is app.gumpaper.core.edit.Op.SetClipping ||
-                    it is app.gumpaper.core.edit.Op.AddObject || it is app.gumpaper.core.edit.Op.RemoveObject || it is app.gumpaper.core.edit.Op.SetObject }) {
+            if (e.ops.any { it is Op.AddClipping || it is Op.RemoveClipping || it is Op.SetClipping ||
+                    it is Op.AddObject || it is Op.RemoveObject || it is Op.SetObject }) {
                 // What lies on the page and in the margin at once (a moved one is let go in the same frame), the rest after.
                 refreshClips(); post { refreshMarginSoon(); refreshBacklinks() }
             }
             // More than strokes changed: notes, links or what lies on the paper.
-            if (!e.ops.all { it is app.gumpaper.core.edit.Op.AddMark || it is app.gumpaper.core.edit.Op.RemoveMark || it is app.gumpaper.core.edit.Op.ReplacePortions }) { arranged++; margin.dropClips() }
+            if (!e.ops.all { it is Op.AddMark || it is Op.RemoveMark || it is Op.ReplacePortions }) { arranged++; margin.dropClips() }
             edits++
             scheduleMarginRefresh()
         }
         doc.addListener { surface, region ->
             staleSections += surface
-            if (surface == page.surface) { if (android.os.Looper.getMainLooper().isCurrentThread) margin.bibleInkChanged(region) else post { margin.bibleInkChanged(region) } }
+            if (surface == page.surface) { if (Looper.getMainLooper().isCurrentThread) margin.bibleInkChanged(region) else post { margin.bibleInkChanged(region) } }
             scheduleMarginRefresh()
         }
         notes.onChanged = { refreshNotes(); margin.focused = notes.focused; page.focusedNote = notes.focused }
@@ -331,7 +463,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         @Suppress("ClickableViewAccessibility") // Only listens; the pill still takes the touch.
         reference.setOnTouchListener { v, e ->
             // After the pill has shown it is pressed.
-            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.post { if (v.isPressed) readyPicker() }
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) v.post { if (v.isPressed) readyPicker() }
             false
         }
         reference.setOnLongClickListener {
@@ -341,7 +473,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         page.onFrame = {
             if (debug.visibility == VISIBLE) debug.text = page.stats.summary(page.tiles.busy, graph.budget.usedBytes / 1048576.0,
-                page.gestureLevel ?: app.gumpaper.core.tiles.TileGrid.levelFor(page.pxPerMm.toDouble()), page.pxPerMm) +
+                page.gestureLevel ?: TileGrid.levelFor(page.pxPerMm.toDouble()), page.pxPerMm) +
                 "\n" + page.tiles.timing.summary() + "\n" + page.stats.windowSummary()
         }
 
@@ -357,7 +489,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         restore()
         // NAV-02: a notebook left open reopens where it was.
         graph.reader.meta(openNotebookKey)?.takeIf { it.isNotEmpty() }?.let { id ->
-            app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }?.let { post { if (notebook == null) openNotebook(it, record = false) } }
+            NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }?.let { post { if (notebook == null) openNotebook(it, record = false) } }
         }
         refreshUndo()
         post { countPrints() }
@@ -369,7 +501,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val keep = toolItems.getOrNull(current)
         val inks = bagTools.contents.inkTools().mapNotNull { item ->
             val id = item.stationery.style ?: return@mapNotNull null
-            graph.reader.style(id)?.let { item.stationery.id to app.gumpaper.app.surface.Pen(it, id, item.stationery.keepsake) }
+            graph.reader.style(id)?.let { item.stationery.id to Pen(it, id, item.stationery.keepsake) }
         }
         tools = inks.map { it.second }; toolItems = inks.map { it.first }
         // Their grain is made ready now, or the first pencil stroke would wait for it.
@@ -377,9 +509,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         // The bag's pictures too, or opening it for the first time would draw every tool there.
         val c = bagTools.contents
         val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
-        kotlin.concurrent.thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
-            looks.forEach(app.gumpaper.ink.Grain::warm)
-            for ((tool, style) in things) if (!runCatching { app.gumpaper.app.bag.ToolArt.warm(tool, style?.let { graph.reader.look(it) }) }.getOrDefault(true)) break
+        thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
+            looks.forEach(Grain::warm)
+            for ((tool, style) in things) if (!runCatching { ToolArt.warm(tool, style?.let { graph.reader.look(it) }) }.getOrDefault(true)) break
         }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
         // The pen in hand has just become a Keepsake: what it writes from now on is collected.
@@ -394,13 +526,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun hintStylus() { if (graph.stylusHint.fingerDragged()) say("Writing needs a stylus. A finger moves the page.") }
 
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
-    fun pickFromBag(item: app.gumpaper.core.bag.BagContents.Item) {
+    fun pickFromBag(item: BagContents.Item) {
         graph.stylusHint.picked(item.stationery.tool)
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); closeBag(); return }
         if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); closeBag(); return }
         if (item.stationery.tool == ToolType.TAPE) { pickTape(item.stationery.id); closeBag(); return }
         if (item.stationery.tool == ToolType.LETTERING) { pickLetters(item.stationery.id); closeBag(); return }
-        if (item.stationery.tool in app.gumpaper.core.model.SHEET_TOOLS) { pickSheet(item); closeBag(); return }
+        if (item.stationery.tool in SHEET_TOOLS) { pickSheet(item); closeBag(); return }
         // BAG-11: picking the eraser again while it is in hand offers its sizes.
         if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && openBagView == null) { offerEraserSizes(); return }
         if (item.stationery.tool == ToolType.ERASER) choose(StudyInput.Tool.ERASER)
@@ -412,17 +544,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * A sticky note, a piece of paper or a sticker off its pad or sheet: held over the page to be
      * placed (OBJECT-16), with the tool in hand unchanged, so it can be written on straight after.
      */
-    private fun pickSheet(item: app.gumpaper.core.bag.BagContents.Item) {
-        val sheet = item.stationery.style?.let { graph.reader.look(it) } as? app.gumpaper.core.model.Sheet ?: return
+    private fun pickSheet(item: BagContents.Item) {
+        val sheet = item.stationery.style?.let { graph.reader.look(it) } as? Sheet ?: return
         settleHeld()
         // Every torn or deckled piece tears its own way.
         // Over the Bible a big piece is a smaller one of its kind, not a shrunken one, so the pen writes on it at its own width.
-        val k = if (notebook != null) 1.0 else minOf(1.0, bibleRoom() / maxOf(sheet.size.width, sheet.size.height)).coerceAtLeast(app.gumpaper.core.model.Sheet.MIN_MM / minOf(sheet.size.width, sheet.size.height))
+        val k = if (notebook != null) 1.0 else minOf(1.0, bibleRoom() / maxOf(sheet.size.width, sheet.size.height)).coerceAtLeast(Sheet.MIN_MM / minOf(sheet.size.width, sheet.size.height))
         val piece = if (k == 1.0) sheet else sheet.times(k)
-        holdNew(app.gumpaper.app.pictures.ObjectArt.kindOf(item.stationery.tool), piece.look.copy(seed = 1 + kotlin.random.Random.nextInt(1_000_000)), piece.size, item.stationery.keepsake)
+        holdNew(ObjectArt.kindOf(item.stationery.tool), piece.look.copy(seed = 1 + Random.nextInt(1_000_000)), piece.size, item.stationery.keepsake)
     }
 
-    var eraserPopup: android.widget.PopupWindow? = null
+    var eraserPopup: PopupWindow? = null
         private set
 
     // ---- Heading stencil (NOTE-07) ----
@@ -438,10 +570,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * Picks the heading stencil: in a notebook the stylus then draws heading areas; picking it
      * again while in hand offers the level. On the Bible it says where headings go.
      */
-    fun pickStencil(item: app.gumpaper.core.bag.BagContents.Item) {
+    fun pickStencil(item: BagContents.Item) {
         val n = notebook
         if (n == null) {
-            android.widget.Toast.makeText(context, "Headings go in notebooks. Open a notebook from the bag, then draw a heading box on a page.", android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Headings go in notebooks. Open a notebook from the bag, then draw a heading box on a page.", Toast.LENGTH_LONG).show()
             return
         }
         if (stencil == item.stationery.id && openBagView == null) { offerHeadingLevels(); return }
@@ -488,7 +620,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         satchel.chosen = id
     }
 
-    private fun rollOf(id: Id) = bagTools.contents.item(id)?.stationery?.style?.let { graph.reader.look(it) } as? app.gumpaper.core.model.Sheet
+    private fun rollOf(id: Id) = bagTools.contents.item(id)?.stationery?.style?.let { graph.reader.look(it) } as? Sheet
 
     private fun useTape(id: Id?) {
         tapeRoll = id
@@ -513,7 +645,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         satchel.chosen = id
     }
 
-    private fun letterStyleOf(id: Id) = bagTools.contents.item(id)?.stationery?.style?.let { graph.reader.look(it) } as? app.gumpaper.core.model.LetterStyle
+    private fun letterStyleOf(id: Id) = bagTools.contents.item(id)?.stationery?.style?.let { graph.reader.look(it) } as? LetterStyle
 
     private fun useLetters(id: Id?) {
         letterStyle = id
@@ -538,12 +670,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             val p = Ui.dp(context, 10f).toInt(); setPadding(p, p / 2, p, p / 2)
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
+            background = GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         }
-        var popup: android.widget.PopupWindow? = null
+        var popup: PopupWindow? = null
         for (l in 1..3) row.addView(Ui.pill(context, "Heading $l") { setHeadingLevel(l); popup?.dismiss() }.also { Ui.selected(it, l == headingLevel) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = Ui.dp(context, 6f).toInt() })
-        popup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+        popup = PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
             val cx = stencil?.let { satchel.toolCentreX(it) } ?: 0f
             val x = if (leftHanded) satchel.right - cx else satchel.left + cx
@@ -563,34 +695,34 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             val p = Ui.dp(context, 12f).toInt(); setPadding(p, p / 2, p, p / 2)
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
+            background = GradientDrawable().apply { setColor(Ui.CARD); cornerRadius = Ui.dp(context, 28f); setStroke(Ui.dp(context, 1f).toInt(), Ui.palette.line) }
         }
         val dot = object : View(context) {
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; color = Ui.ACCENT }
-            override fun onDraw(c: android.graphics.Canvas) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ACCENT }
+            override fun onDraw(c: Canvas) {
                 paint.strokeWidth = Ui.dp(context, 2f)
                 c.drawCircle(width / 2f, height / 2f, input.eraserRadiusPx.coerceAtMost(width / 2f - 2f), paint)
             }
         }
         val side = (ERASER_MAX_PX * 2 + Ui.dp(context, 8f)).toInt()
-        row.addView(android.widget.TextView(context).apply { typeface = Ui.font(context); text = "Eraser size"; textSize = 15f; setTextColor(Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
+        row.addView(TextView(context).apply { typeface = Ui.font(context); text = "Eraser size"; textSize = 15f; setTextColor(Ui.INK); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6f).toInt(); marginEnd = Ui.dp(context, 8f).toInt() })
         row.addView(dot, LinearLayout.LayoutParams(side, side))
-        val slider = android.widget.SeekBar(context).apply {
+        val slider = SeekBar(context).apply {
             contentDescription = "Eraser size"
             // In the chrome's own colours: the system's track can't be seen on the dark card.
-            thumbTintList = android.content.res.ColorStateList.valueOf(Ui.ACCENT); progressTintList = thumbTintList
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf((Ui.INK and 0x00FFFFFF) or 0x88000000.toInt())
+            thumbTintList = ColorStateList.valueOf(Ui.ACCENT); progressTintList = thumbTintList
+            progressBackgroundTintList = ColorStateList.valueOf((Ui.INK and 0x00FFFFFF) or 0x88000000.toInt())
             max = (ERASER_MAX_PX - ERASER_MIN_PX).toInt()
             progress = (input.eraserRadiusPx - ERASER_MIN_PX).toInt().coerceIn(0, max)
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, fromUser: Boolean) { input.eraserRadiusPx = ERASER_MIN_PX + v; dot.invalidate() }
-                override fun onStartTrackingTouch(sb: android.widget.SeekBar) = Unit
-                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { input.eraserRadiusPx = ERASER_MIN_PX + v; dot.invalidate() }
+                override fun onStartTrackingTouch(sb: SeekBar) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar) { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
             })
         }
         row.addView(slider, LinearLayout.LayoutParams(Ui.dp(context, 220f).toInt(), Ui.dp(context, 48f).toInt()))
-        eraserPopup = android.widget.PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+        eraserPopup = PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
             setOnDismissListener { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
             // Just under the eraser on the satchel (critique 2026-12-19: a shadowed name sent it to
@@ -607,18 +739,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * opens out of the satchel at the top edge, the cover flap swinging up, unless [animate] is
      * off (coming back from the workshop, where the bag was already open).
      */
-    fun openBag(animate: Boolean = true): app.gumpaper.app.bag.OpenBagView = openBagView ?: run {
+    fun openBag(animate: Boolean = true): OpenBagView = openBagView ?: run {
         val c = bagTools.contents
         if (bagDivider == null) bagDivider = graph.reader.meta("bag.open.divider.${bible.bag}")?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
         if (c.liveDividers.none { it.id == bagDivider }) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
         val openKey = "bag.open.container.${bible.bag}"
         val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
-        app.gumpaper.app.bag.OpenBagView(context, { bagTools.contents }, { graph.reader.look(it) }, bagDivider, open,
+        OpenBagView(context, { bagTools.contents }, { graph.reader.look(it) }, bagDivider, open,
             bibles = { bookCovers() },
             onBible = { b ->
                 closeBag()
                 // Switching books through the bag is a history hop (NAV-04).
-                if (b.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) openNotebook(b)
+                if (b.kind == BookKind.NOTEBOOK) openNotebook(b)
                 else if (notebook != null && b.id == bible.id) { recordHop(); closeNotebook() }
                 else if (b.id != bible.id) { settleHeld(); recordHop(); onOpenBible?.invoke(b) }
             },
@@ -627,10 +759,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
-            inkArt = app.gumpaper.app.bag.BagInkArt(graph.meshes) { graph.reader.style(it) },
+            inkArt = BagInkArt(graph.meshes) { graph.reader.style(it) },
             // The bag opens out of the satchel: its flap is the same flap, quick slots and all.
-            from = if (!animate || satchel.width == 0) null else app.gumpaper.app.bag.OpenBagView.SatchelOrigin(
-                if (leftHanded) satchel.right - satchel.flapLeft - app.gumpaper.app.bag.CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,
+            from = if (!animate || satchel.width == 0) null else OpenBagView.SatchelOrigin(
+                if (leftHanded) satchel.right - satchel.flapLeft - CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,
                 satchel.top + satchel.flapBottom, satchel.k),
             look = satchel.look,
             chosen = satchel.chosen,
@@ -651,49 +783,49 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * (BAG-15; the stitched tag alone wasn't obvious) and the cog opens the settings card. Neither
      * creates anything, so the study bag stays safe to tap (BAG-13).
      */
-    private var bagChrome: android.widget.LinearLayout? = null
-    internal var bagSettings: android.widget.PopupWindow? = null
+    private var bagChrome: LinearLayout? = null
+    internal var bagSettings: PopupWindow? = null
         private set
 
     private fun addBagChrome() {
         val gap = Ui.dp(context, 10f).toInt()
-        val row = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.HORIZONTAL; elevation = Ui.dp(context, 32f) }
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; elevation = Ui.dp(context, 32f) }
         lateinit var cog: View
-        row.addView(Ui.iconTextPill(context, app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit bag") { closeBag(); openWorkshop() }.apply { contentDescription = "Edit bag" })
-        cog = Ui.iconPill(context, app.gumpaper.app.IconDrawable.Icon.SETTINGS, "Settings") { openBagSettings(cog) }
-        row.addView(cog, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+        row.addView(Ui.iconTextPill(context, IconDrawable.Icon.EDIT, "Edit bag") { closeBag(); openWorkshop() }.apply { contentDescription = "Edit bag" })
+        cog = Ui.iconPill(context, IconDrawable.Icon.SETTINGS, "Settings") { openBagSettings(cog) }
+        row.addView(cog, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         bagChrome = row
         // In the bottom corner: the top corner is where the tool in hand stands beside the bag.
         val bottom = rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetBottom } ?: 0
-        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM or android.view.Gravity.END).apply { bottomMargin = bottom + gap * 2; rightMargin = gap * 2; marginEnd = gap * 2 })
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { bottomMargin = bottom + gap * 2; rightMargin = gap * 2; marginEnd = gap * 2 })
     }
 
     fun openBagSettings(anchor: View = bagChrome ?: this) {
         bagSettings?.dismiss()
-        lateinit var card: app.gumpaper.app.SettingsCard
-        card = app.gumpaper.app.SettingsCard(context, Ui.themeChoice(context), leftHanded,
-            onTheme = { c -> bagSettings?.dismiss(); Ui.setThemeChoice(context, c); (context as? android.app.Activity)?.recreate() },
-            onHand = { left -> bagSettings?.dismiss(); Ui.setLeftHanded(context, left); (context as? android.app.Activity)?.recreate() },
-            onCrashLogs = { bagSettings?.dismiss(); app.gumpaper.app.CrashLogView.open(context) },
+        lateinit var card: SettingsCard
+        card = SettingsCard(context, Ui.themeChoice(context), leftHanded,
+            onTheme = { c -> bagSettings?.dismiss(); Ui.setThemeChoice(context, c); (context as? Activity)?.recreate() },
+            onHand = { left -> bagSettings?.dismiss(); Ui.setLeftHanded(context, left); (context as? Activity)?.recreate() },
+            onCrashLogs = { bagSettings?.dismiss(); CrashLogView.open(context) },
             onTestBible = { bagSettings?.dismiss(); closeBag(); openWorkshop().confirmTestBible(bible) }, storage = bagStorage)
-        bagSettings = app.gumpaper.app.SettingsCard.show(anchor, card)
+        bagSettings = SettingsCard.show(anchor, card)
         // Margin clippings above or beside: picked up when the card closes.
         bagSettings?.setOnDismissListener { if (Ui.clipBeside(context) == stacked) refreshMargin() }
     }
 
     /** The bag's bound Bibles with their cover looks, for the book divider (BAG-02). */
-    private fun cover(b: Book): app.gumpaper.app.bag.BookCover {
-        val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
-        return app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id, graph.workshop(b.bag).contents)
+    private fun cover(b: Book): BookCover {
+        val l = BibleShelf.binding(graph.reader, b.id) ?: BibleBinding()
+        return BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id, graph.workshop(b.bag).contents)
     }
 
-    private fun notebookCover(b: Book): app.gumpaper.app.bag.BookCover {
-        val l = app.gumpaper.store.NotebookShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.NotebookBinding()
-        return app.gumpaper.app.bag.BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents)
+    private fun notebookCover(b: Book): BookCover {
+        val l = NotebookShelf.binding(graph.reader, b.id) ?: NotebookBinding()
+        return BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents)
     }
 
     /** The bag's Bibles for the bag views (BIBLE-08 to BIBLE-10), saved on the save thread. */
-    val desk = object : app.gumpaper.app.bag.BibleDesk {
+    val desk = object : BibleDesk {
         override fun covers() = BibleShelf.bibles(graph.reader, bible.bag).map(::cover)
         override fun defaultId() = BibleShelf.defaultBible(graph.reader, bible.bag)?.id
         override fun setDefault(book: Id) { graph.onSaveThread { BibleShelf.setDefaultBible(it, bible.bag, book) } }
@@ -711,25 +843,25 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         // The wastebasket holds deleted notebooks beside deleted Bibles (SAFE-09).
         override fun trashed() = (BibleShelf.trashed(graph.reader, bible.bag).map(::cover) +
-            app.gumpaper.store.NotebookShelf.trashed(graph.reader, bible.bag).map(::notebookCover)).sortedByDescending { it.book.trashedAt }
+            NotebookShelf.trashed(graph.reader, bible.bag).map(::notebookCover)).sortedByDescending { it.book.trashedAt }
         override fun restore(book: Id) {
-            val nb = graph.reader.books(bible.bag).firstOrNull { it.id == book }?.kind == app.gumpaper.core.model.BookKind.NOTEBOOK
-            graph.onSaveThread { if (nb) app.gumpaper.store.NotebookShelf.restore(it, book) else BibleShelf.restore(it, book) }
+            val nb = graph.reader.books(bible.bag).firstOrNull { it.id == book }?.kind == BookKind.NOTEBOOK
+            graph.onSaveThread { if (nb) NotebookShelf.restore(it, book) else BibleShelf.restore(it, book) }
             workshop?.invalidateBooks(); refreshBacklinks(); page.invalidate()
         }
         override fun dispose(book: Book) {
-            graph.onSaveThread { graph.saves.flush(); if (book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) app.gumpaper.store.NotebookShelf.dispose(it, book) else BibleShelf.dispose(it, book) }
+            graph.onSaveThread { graph.saves.flush(); if (book.kind == BookKind.NOTEBOOK) NotebookShelf.dispose(it, book) else BibleShelf.dispose(it, book) }
             refreshBacklinks(); page.invalidate()
         }
 
-        override fun notebooks() = app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).map(::notebookCover)
+        override fun notebooks() = NotebookShelf.notebooks(graph.reader, bible.bag).map(::notebookCover)
         override fun trashNotebook(book: Book) {
             if (notebook?.book?.id == book.id) closeNotebook()
-            graph.onSaveThread { graph.saves.flush(); app.gumpaper.store.NotebookShelf.trash(it, book.id, System.currentTimeMillis()) }
+            graph.onSaveThread { graph.saves.flush(); NotebookShelf.trash(it, book.id, System.currentTimeMillis()) }
             forget(book.id) // NAV-08: restoring it does not bring these back
             workshop?.invalidateBooks(); refreshBacklinks(); page.invalidate()
         }
-        override fun restyleNotebookCover(book: Id, coverArgb: Int) { graph.onSaveThread { app.gumpaper.store.NotebookShelf.restyleCover(it, book, coverArgb = coverArgb) } }
+        override fun restyleNotebookCover(book: Id, coverArgb: Int) { graph.onSaveThread { NotebookShelf.restyleCover(it, book, coverArgb = coverArgb) } }
         override fun clippingsFrom(book: Id): Int { graph.onSaveThread { graph.saves.flush() }; return BibleShelf.clippingsElsewhere(graph.reader, book) }
 
         override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
@@ -740,12 +872,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                     graph.onSaveThread { store ->
                         graph.saves.flush()
                         val now = System.currentTimeMillis()
-                        val draft = BibleShelf.newDraft(store, like.bag, like.textSource!!, BibleShelf.binding(store, like.id) ?: app.gumpaper.text.layout.BibleBinding(), now, Id::new)
-                        val book = BibleShelf.bindDraft(store, draft.id, app.gumpaper.ink.text.PaintMeasurer(graph.fonts), now, Id::new)
-                        app.gumpaper.store.HeavyDataset.populate(store, book, now = now)
+                        val draft = BibleShelf.newDraft(store, like.bag, like.textSource!!, BibleShelf.binding(store, like.id) ?: BibleBinding(), now, Id::new)
+                        val book = BibleShelf.bindDraft(store, draft.id, PaintMeasurer(graph.fonts), now, Id::new)
+                        HeavyDataset.populate(store, book, now = now)
                         book
                     }
-                }.onFailure { android.util.Log.e("GumPaper", "test Bible failed", it) }.getOrNull()
+                }.onFailure { Log.e("GumPaper", "test Bible failed", it) }.getOrNull()
                 post { workshop?.invalidateBooks(); done(made) }
             }, "gumpaper-test-bible").start()
         }
@@ -754,58 +886,58 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             graph.onSaveThread { BibleShelf.restyleCover(it, book, coverArgb, coverMaterial) }
         }
 
-        override fun trashedNotes(): List<app.gumpaper.app.bag.NoteEntry> {
+        override fun trashedNotes(): List<NoteEntry> {
             graph.onSaveThread { graph.saves.flush() }
-            return BibleShelf.trashedNotes(graph.reader, bible.bag).map { app.gumpaper.app.bag.NoteEntry(it.id, it.book, it.bookName, it.argb, it.at) }
+            return BibleShelf.trashedNotes(graph.reader, bible.bag).map { NoteEntry(it.id, it.book, it.bookName, it.argb, it.at) }
         }
 
-        override fun restoreNote(note: app.gumpaper.app.bag.NoteEntry) {
+        override fun restoreNote(note: NoteEntry) {
             val links = BibleShelf.noteLinks(graph.reader, note.id)
-            val ops = listOf<app.gumpaper.core.edit.Op>(app.gumpaper.core.edit.Op.TrashAnnotation(note.id, note.at, null)) +
-                links.map { app.gumpaper.core.edit.Op.SetMarkAnnotation(it, null, note.id) }
-            val edit = app.gumpaper.core.edit.Edit(Id.new(), note.book, ops)
+            val ops = listOf<Op>(Op.TrashAnnotation(note.id, note.at, null)) +
+                links.map { Op.SetMarkAnnotation(it, null, note.id) }
+            val edit = Edit(Id.new(), note.book, ops)
             if (note.book == bible.id) { doc.perform(edit); refreshUndo(); scheduleMarginRefresh(); graph.onSaveThread { graph.saves.flush() } }
             // A note of another Bible comes back without an undo step there (its history isn't loaded).
-            else graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
+            else graph.onSaveThread { s -> s.db.transaction { Edits.apply(s, edit) } }
         }
 
-        override fun disposeNote(note: app.gumpaper.app.bag.NoteEntry) {
+        override fun disposeNote(note: NoteEntry) {
             graph.onSaveThread { graph.saves.flush(); it.disposeNote(note.id); it.setMeta(BibleShelf.noteLinksKey(note.id), "") }
             // SAFE-12: the Bible's undo history went with it.
             if (note.book == bible.id) { history.clear(); refreshUndo(); scheduleMarginRefresh() }
         }
 
-        private val art by lazy { app.gumpaper.app.bag.TakenOffArt(graph, bible.bag, clipArt) }
-        override fun drawTakenOff(t: app.gumpaper.app.bag.Kept, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
+        private val art by lazy { TakenOffArt(graph, bible.bag, clipArt) }
+        override fun drawTakenOff(t: Kept, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
 
-        override fun takenOff(): List<app.gumpaper.app.bag.Kept> {
+        override fun takenOff(): List<Kept> {
             graph.onSaveThread { graph.saves.flush() }
             return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
         }
 
-        override fun putBack(t: app.gumpaper.app.bag.Kept) {
+        override fun putBack(t: Kept) {
             if (t.stays != null) return
             val edit = when (t) {
-                is app.gumpaper.app.bag.TakenOffThing -> { t.onBag?.let { bagTools.putBack(it); return }; app.gumpaper.store.TakenOffPaper.putBack(t.thing) }
-                is app.gumpaper.app.bag.TakenOffPage -> {
+                is TakenOffThing -> { t.onBag?.let { bagTools.putBack(it); return }; TakenOffPaper.putBack(t.thing) }
+                is TakenOffPage -> {
                     val book = t.binned.book
                     if (book.trashedAt != null) restore(book.id)
-                    app.gumpaper.store.NotebookShelf.putBack(t.binned, graph.reader.surfaces(book.id).filter { it.kind == app.gumpaper.core.model.SurfaceKind.PAGE })
+                    NotebookShelf.putBack(t.binned, graph.reader.surfaces(book.id).filter { it.kind == SurfaceKind.PAGE })
                 }
             }
             when (edit.workspace) {
                 notebook?.book?.id -> notebook!!.doc.perform(edit)
                 bible.id -> { doc.perform(edit); scheduleMarginRefresh() }
                 // Like a note of another Bible: no undo step there, as its history isn't loaded.
-                else -> graph.onSaveThread { s -> s.db.transaction { app.gumpaper.store.Edits.apply(s, edit) } }
+                else -> graph.onSaveThread { s -> s.db.transaction { Edits.apply(s, edit) } }
             }
             graph.onSaveThread { graph.saves.flush() }
             refreshUndo(); refreshBacklinks(); page.invalidate()
         }
 
-        override fun throwAway(things: List<app.gumpaper.app.bag.Kept>) {
-            val (onBag, onPaper) = things.filterIsInstance<app.gumpaper.app.bag.TakenOffThing>().partition { it.onBag != null }
-            val pages = things.filterIsInstance<app.gumpaper.app.bag.TakenOffPage>().map { it.binned }
+        override fun throwAway(things: List<Kept>) {
+            val (onBag, onPaper) = things.filterIsInstance<TakenOffThing>().partition { it.onBag != null }
+            val pages = things.filterIsInstance<TakenOffPage>().map { it.binned }
             bagTools.disposeTakenOff(onBag.map { it.onBag!! })
             // SAFE-12: an undo history that knew one of them went with it.
             val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) + pages.filter { s.disposePage(it.page.id) }.map { it.book.id } }
@@ -815,19 +947,19 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
     }
 
-    fun bibleCovers(): List<app.gumpaper.app.bag.BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
-        val l = BibleShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.BibleBinding()
-        app.gumpaper.app.bag.BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id && notebook == null, graph.workshop(b.bag).contents)
+    fun bibleCovers(): List<BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { b ->
+        val l = BibleShelf.binding(graph.reader, b.id) ?: BibleBinding()
+        BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, b.id == bible.id && notebook == null, graph.workshop(b.bag).contents)
     }
 
     /** Every book in the bag: the Bibles, then the extra notebooks. */
-    fun bookCovers(): List<app.gumpaper.app.bag.BookCover> = bibleCovers() + app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).map { b ->
-        val l = app.gumpaper.store.NotebookShelf.binding(graph.reader, b.id) ?: app.gumpaper.text.layout.NotebookBinding()
-        app.gumpaper.app.bag.BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents)
+    fun bookCovers(): List<BookCover> = bibleCovers() + NotebookShelf.notebooks(graph.reader, bible.bag).map { b ->
+        val l = NotebookShelf.binding(graph.reader, b.id) ?: NotebookBinding()
+        BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents)
     }
 
     /** The Bible bag's contents as the study screen sees them. */
-    fun workshopContents(): app.gumpaper.core.bag.BagContents = bagTools.contents
+    fun workshopContents(): BagContents = bagTools.contents
 
     fun closeBag(): Boolean {
         val v = openBagView ?: return false
@@ -857,23 +989,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** New note: armed state, next-note swatch; the focused note's swatch (ANNO-14). */
     private fun refreshNotes() {
-        val armed = notes.state == app.gumpaper.core.notes.NoteFocus.State.Armed
+        val armed = notes.state == NoteFocus.State.Armed
         Ui.selected(newNoteButton, armed)
         // (Outside apply: inside it, `current` would be the drawable's own getCurrent().)
-        val nextColour = (tools.getOrNull(current)?.style?.let { app.gumpaper.ink.Brushes.argb(it) } ?: 0xFF1F2A44.toInt()) or 0xFF000000.toInt()
+        val nextColour = (tools.getOrNull(current)?.style?.let { Brushes.argb(it) } ?: 0xFF1F2A44.toInt()) or 0xFF000000.toInt()
         // The tab icon takes the colour the next note will have.
-        (newNoteButton.compoundDrawablesRelative[0] as? app.gumpaper.app.IconDrawable)?.let { it.fill = nextColour; it.ink = if (armed) Ui.ACCENT else Ui.INK; it.invalidateSelf() }
+        (newNoteButton.compoundDrawablesRelative[0] as? IconDrawable)?.let { it.fill = nextColour; it.ink = if (armed) Ui.ACCENT else Ui.INK; it.invalidateSelf() }
         val focused = notes.focused
         val colour = focused?.let { id -> page.surface?.let { s -> doc.annotations(s).firstOrNull { it.id == id }?.argb } }
         focusSwatch.visibility = if (colour != null) VISIBLE else GONE
-        if (colour != null) focusSwatch.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(colour); setStroke(Ui.dp(context, 2f).toInt(), Ui.CARD)
+        if (colour != null) focusSwatch.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL; setColor(colour); setStroke(Ui.dp(context, 2f).toInt(), Ui.CARD)
         }
     }
 
     // ---- Magic margin (WU-13) ----
 
-    private fun splitKey() = "study.split." + if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) "portrait" else "landscape"
+    private fun splitKey() = "study.split." + if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) "portrait" else "landscape"
 
     private fun loadSplit() {
         val saved = graph.reader.meta(splitKey())?.split(',')
@@ -888,7 +1020,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val wasCollapsed = marginCollapsed
         split = share.coerceIn(0.05, MAX_SPLIT)
         marginCollapsed = collapsed
-        if (collapsed && !wasCollapsed) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.MARGIN_COLLAPSED)
+        if (collapsed && !wasCollapsed) notes.clear(NoteFocus.Reason.MARGIN_COLLAPSED)
         if (!collapsed) margin.ensureZoom(page.pxPerMm)
         layoutPanels(sliding = drag)
         if (!drag) graph.saves.submit(PendingWrite("split") { it.setMeta(splitKey(), "$split,$marginCollapsed") })
@@ -930,7 +1062,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (leftHanded) {
             if (margin.left != 0 || margin.width != widest) margin.layout(0, 0, widest, h)
             margin.translationX = 0f
-            margin.clipBounds = android.graphics.Rect(0, 0, marginW, h)
+            margin.clipBounds = Rect(0, 0, marginW, h)
         } else {
             if (margin.right != w || margin.width != widest) margin.layout(w - widest, 0, w, h)
             margin.translationX = (marginLeft - (w - widest)).toFloat()
@@ -982,7 +1114,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * width: the satchel on the non-writing-hand side, New note, Undo and Redo at the panel's
      * writing-hand edge, and the reference pills between them. When the panel is too narrow for
      * one row, they drop to rows below the satchel, so nothing ever covers a button
-     * ([app.gumpaper.core.nav.TopChrome]). The book's first line rests clear of all of it.
+     * ([TopChrome]). The book's first line rests clear of all of it.
      * An open notebook covers the whole screen, so its controls spread over the whole width.
      */
     private fun placeTopChrome() {
@@ -999,7 +1131,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val swatch = focusSwatch.layoutParams as LinearLayout.LayoutParams
         val hidden = if (open == null && focusSwatch.visibility == GONE) swatch.width + swatch.leftMargin + swatch.rightMargin else 0
         val clusterW = (cl.width + hidden).toFloat()
-        val p = app.gumpaper.core.nav.TopChrome.place(
+        val p = TopChrome.place(
             screenWidth = w.toFloat(), panelLeft = panelStart.toFloat(), panelRight = panelEnd.toFloat(),
             satchelRight = if (satchel.width == 0) 0f else (if (leftHanded) w - satchel.left else satchel.right).toFloat(),
             satchelBottom = satchel.bottom.toFloat(),
@@ -1021,7 +1153,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun quietSoon() { post { quiet() } }
     private fun quiet() {
         val drawn = (0 until childCount).map(::getChildAt).sortedBy { it.elevation }
-        val top = drawn.indexOfLast { it.isShown && (it === workshop || it is app.gumpaper.app.StatusBarInk.Sheet || it.background is android.graphics.drawable.ColorDrawable && it.layoutParams.width == LayoutParams.MATCH_PARENT && it.layoutParams.height == LayoutParams.MATCH_PARENT) }
+        val top = drawn.indexOfLast { it.isShown && (it === workshop || it is StatusBarInk.Sheet || it.background is ColorDrawable && it.layoutParams.width == LayoutParams.MATCH_PARENT && it.layoutParams.height == LayoutParams.MATCH_PARENT) }
         drawn.forEachIndexed { i, v ->
             if (i < top) { if (v !in quieted) { quieted[v] = v.importantForAccessibility; v.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS } }
             else quieted.remove(v)?.let { v.importantForAccessibility = it }
@@ -1054,14 +1186,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     private var xrefSlip: XrefSlip? = null
     /** A picked reference waiting to be laid down (XREF-05). */
-    private class Pending(var book: Id, val code: String, var fc: Int, var fv: Int, var tc: Int, var tv: Int, val refs: app.gumpaper.text.CrossReferences?) {
+    private class Pending(var book: Id, val code: String, var fc: Int, var fv: Int, var tc: Int, var tv: Int, val refs: CrossReferences?) {
         val cut get() = passage(book, code, fc, fv, tc, tv)
     }
     private var pending: Pending? = null
     /** What a new clipping will be: its kind of paper, and itself once it has a place. */
-    private class Cut(val kind: app.gumpaper.core.model.SurfaceKind, val division: String?, val on: (app.gumpaper.core.model.Surface, Double, Double) -> app.gumpaper.core.model.ScriptureClip)
+    private class Cut(val kind: SurfaceKind, val division: String?, val on: (Surface, Double, Double) -> ScriptureClip)
     internal var pendingView: PendingClipView? = null
-    private var clipMenu: android.widget.PopupWindow? = null
+    private var clipMenu: PopupWindow? = null
 
     /** The open slip, for tests. */
     internal val slip: XrefSlip? get() = xrefSlip
@@ -1072,13 +1204,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     internal fun nameOf(code: String): String = scrolls.firstOrNull { it.bookId == code }?.name ?: code
     /** Something in the hand waits for a tap to be laid down. */
     internal val placing: Boolean get() = (notebook?.input?.placing ?: input.placing) != null
-    internal fun wordsOf(letters: Id): String? = graph.letters.of(letters)?.lettering?.layout?.let(app.gumpaper.text.layout.SpokenPage::all)
+    internal fun wordsOf(letters: Id): String? = graph.letters.of(letters)?.lettering?.layout?.let(SpokenPage::all)
 
     /** The verse (chapter, verse) under Bible panel point ([x], [y]), or null. */
     private fun verseAt(x: Float, y: Float): Pair<Int, Int>? {
         val l = page.layout ?: return null
         val (mx, my) = page.toSurface(x, y)
-        return app.gumpaper.text.layout.VerseHit.at(l, mx, my, reachMm = (10f / page.pxPerMm.coerceAtLeast(1f)).toDouble().coerceAtMost(2.5))
+        return VerseHit.at(l, mx, my, reachMm = (10f / page.pxPerMm.coerceAtLeast(1f)).toDouble().coerceAtMost(2.5))
     }
 
     private fun canHoldAt(x: Float, y: Float): Boolean = pending == null && (page.lyingAt(x, y).isNotEmpty() || verseAt(x, y) != null)
@@ -1090,7 +1222,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val (ch, v) = verseAt(x, y) ?: return false
         val l = page.layout ?: return false
         val code = scrolls.getOrNull(index)?.bookId ?: return false
-        page.lit = app.gumpaper.text.layout.VerseHit.boxes(l, ch, v)
+        page.lit = VerseHit.boxes(l, ch, v)
         val r = page.litBounds() ?: return false
         r.offset(page.left.toFloat(), page.top.toFloat())
         openXref(bible.id, code, ch, v, r, x + page.left, lightsPage = true)
@@ -1101,9 +1233,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * Opens the slip for [code] [ch]:[v] with text from Bible [book] (XREF-06), pointing at [anchor]
      * (screen-view pixels). Never changes note focus (XREF-01).
      */
-    private fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: android.graphics.RectF, x: Float, lightsPage: Boolean, notice: String? = null) {
+    private fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: RectF, x: Float, lightsPage: Boolean, notice: String? = null) {
         closeXref(animated = false)
-        val verse = app.gumpaper.core.xref.Verse.of(code, ch, v) ?: return
+        val verse = Verse.of(code, ch, v) ?: return
         val look = clipArt.look(book)
         val source = look.source
         val refs = source?.let { Xrefs.forSource(context, graph, it) }
@@ -1115,7 +1247,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         val lb = look.binding
         val slip = XrefSlip(context, lb.paperArgb, lb.bodyArgb, lb.chapterNumberArgb,
-            graph.fonts.typeface(app.gumpaper.text.layout.FontRef(lb.bodyFamily)), graph.fonts.typeface(app.gumpaper.text.layout.FontRef(lb.headingFamily, 600)))
+            graph.fonts.typeface(FontRef(lb.bodyFamily)), graph.fonts.typeface(FontRef(lb.headingFamily, 600)))
         slip.abbrev = BibleImport.abbrevOf(graph.reader, source) ?: "ESV"
         slip.elevation = Ui.dp(context, 30f)
         slip.topClear = page.top + page.chromeTopPx + Ui.dp(context, 6f)
@@ -1132,7 +1264,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * XREF-05: reads [row]'s passage in Bible [book], the one the references came from. Back returns
      * to where the verse was pressed, in one press, a notebook page included (NAV-11).
      */
-    private fun openReference(book: Id, row: app.gumpaper.text.CrossReferences.Row) {
+    private fun openReference(book: Id, row: CrossReferences.Row) {
         if (row.omitted) return
         val own = if (book == bible.id) bible else graph.reader.books(bible.bag).firstOrNull { it.id == book && it.trashedAt == null } ?: return
         // It leaves with the page it was on: there is no verse left to slide back into.
@@ -1143,21 +1275,21 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** Shows [first] near the top of the Bible panel, with [first] to [last] softly lit for a moment. */
-    private fun landOnVerses(first: app.gumpaper.core.xref.Verse, last: app.gumpaper.core.xref.Verse) {
+    private fun landOnVerses(first: Verse, last: Verse) {
         if (!landOnVerse(first.bookId, first.chapter, first.verse)) return
         val l = page.layout ?: return
         // A chapter bound as its own page shows only its part of a longer range.
         fun order(ch: Int, v: Int) = ch * 1000 + v
         val range = order(first.chapter, first.verse)..order(last.chapter, last.verse)
         glow(l.verses.filter { order(it.chapter, it.verse) in range }.distinctBy { order(it.chapter, it.verse) }.take(MAX_CLIP_VERSES)
-            .flatMap { app.gumpaper.text.layout.VerseHit.boxes(l, it.chapter, it.verse) })
+            .flatMap { VerseHit.boxes(l, it.chapter, it.verse) })
     }
 
-    private var litAnim: android.animation.ValueAnimator? = null
+    private var litAnim: ValueAnimator? = null
     private fun animateLit(to: Float) {
         litAnim?.cancel()
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { page.litLevel = to; return }
-        litAnim = android.animation.ValueAnimator.ofFloat(page.litLevel, to).apply { duration = 200; addUpdateListener { page.litLevel = it.animatedValue as Float }; start() }
+        if (!ValueAnimator.areAnimatorsEnabled()) { page.litLevel = to; return }
+        litAnim = ValueAnimator.ofFloat(page.litLevel, to).apply { duration = 200; addUpdateListener { page.litLevel = it.animatedValue as Float }; start() }
     }
 
     private fun closeXref(animated: Boolean): Boolean {
@@ -1168,13 +1300,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     // ---- The held clipping (XREF-05) ----
 
-    private fun startPending(book: Id, row: app.gumpaper.text.CrossReferences.Row, refs: app.gumpaper.text.CrossReferences?) {
+    private fun startPending(book: Id, row: CrossReferences.Row, refs: CrossReferences?) {
         if (row.omitted) return
         startPendingRange(book, row.first.bookId, row.first.chapter, row.first.verse, row.last.chapter, row.last.verse, refs)
     }
 
     /** Holds verses [fc]:[fv] to [tc]:[tv] of [code] from Bible [book], ready to lay down (XREF-05, CLIP-02). */
-    internal fun startPendingRange(book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int, refs: app.gumpaper.text.CrossReferences?) {
+    internal fun startPendingRange(book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int, refs: CrossReferences?) {
         cancelPending(); finishLoose()
         pending = Pending(book, code, fc, fv, tc, tv, refs)
         val v = PendingClipView(context)
@@ -1210,16 +1342,16 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val labels = bibleLabels(bibles)
         v.offerSource("From ${labels[p.book] ?: "another Bible"}") { pill ->
             val loc = IntArray(2); pill.getLocationInWindow(loc); val me = IntArray(2); getLocationInWindow(me)
-            val r = android.graphics.RectF((loc[0] - me[0]).toFloat(), (loc[1] - me[1]).toFloat(), (loc[0] - me[0] + pill.width).toFloat(), (loc[1] - me[1] + pill.height).toFloat())
-            pendingSourceMenu = app.gumpaper.app.surface.HoldMenu.show(this, r, "Take the words from", bibles.map { b ->
-                app.gumpaper.app.surface.HoldMenu.Item(if (b.id == p.book) app.gumpaper.app.IconDrawable.Icon.DONE else null, labels[b.id] ?: "Bible", enabled = b.id != p.book) {
+            val r = RectF((loc[0] - me[0]).toFloat(), (loc[1] - me[1]).toFloat(), (loc[0] - me[0] + pill.width).toFloat(), (loc[1] - me[1] + pill.height).toFloat())
+            pendingSourceMenu = HoldMenu.show(this, r, "Take the words from", bibles.map { b ->
+                HoldMenu.Item(if (b.id == p.book) IconDrawable.Icon.DONE else null, labels[b.id] ?: "Bible", enabled = b.id != p.book) {
                     choosePendingSource(b.id)
                 }
-            }, sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.RIGHT, app.gumpaper.app.surface.HoldMenu.Side.LEFT))
+            }, sides = listOf(HoldMenu.Side.BELOW, HoldMenu.Side.RIGHT, HoldMenu.Side.LEFT))
         }
     }
 
-    internal var pendingSourceMenu: android.widget.PopupWindow? = null
+    internal var pendingSourceMenu: PopupWindow? = null
     internal val pendingSource: Id? get() = pending?.book
     internal val pendingSourceLabel: String? get() = pendingView?.sourceLabel
 
@@ -1257,7 +1389,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun refreshPending() {
         val p = pending ?: return
         val v = pendingView ?: return
-        val label = p.refs?.label(app.gumpaper.core.xref.Verse.of(p.code, p.fc, p.fv)!!, app.gumpaper.core.xref.Verse.of(p.code, p.tc, p.tv)!!) ?: "${p.code} ${p.fc}:${p.fv}"
+        val label = p.refs?.label(Verse.of(p.code, p.fc, p.fv)!!, Verse.of(p.code, p.tc, p.tv)!!) ?: "${p.code} ${p.fc}:${p.fv}"
         val k = Ui.dp(context, 1f) * 3.2f // a little smaller than real size, held up off the page
         val l = clipArt.typeset(p.book, p.code, p.fc, p.fv, p.tc, p.tv, PENDING_WIDTH_MM)
         v.show(label, l?.let { clipArt.render(it, clipArt.look(p.book).binding, k, Ui.palette.card, reference = label) })
@@ -1340,19 +1472,19 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             px = mx.coerceIn(2.0, l.widthMm - w - 2.0); py = my
         }
         val layout = clipArt.typeset(p.book, p.code, p.fc, p.fv, p.tc, p.tv, w) ?: return false
-        val surface = app.gumpaper.core.model.Surface(Id.new(now), bible.id, app.gumpaper.core.model.SurfaceKind.SCRIPTURE_CLIPPING, parent = parent,
-            orderKey = "", size = app.gumpaper.core.MmSize(w, layout.heightMm), createdAt = now, modifiedAt = now, division = "bible:${p.code}")
-        val clip = app.gumpaper.core.model.ScriptureClip(surface, p.book, p.code, p.fc, p.fv, p.tc, p.tv, px, py, unfinished = true)
+        val surface = Surface(Id.new(now), bible.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = parent,
+            orderKey = "", size = MmSize(w, layout.heightMm), createdAt = now, modifiedAt = now, division = "bible:${p.code}")
+        val clip = ScriptureClip(surface, p.book, p.code, p.fc, p.fv, p.tc, p.tv, px, py, unfinished = true)
         page.clipPainter?.seed(clip, layout); margin.clipPainter?.seed(clip, layout)
         cancelPending()
-        doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), bible.id, listOf(app.gumpaper.core.edit.Op.AddClipping(clip))))
+        doc.perform(Edit(Id.new(now), bible.id, listOf(Op.AddClipping(clip))))
         refreshUndo()
         return true
     }
 
     /** What lies on scroll [s] and, by section, in its margin, lowest first. Any thread. */
-    private fun lyingOn(s: Id, notes: List<app.gumpaper.core.model.Annotation>): Pair<List<app.gumpaper.core.model.Placed>, Map<Id, List<app.gumpaper.core.model.Placed>>> {
-        val stack = app.gumpaper.core.model.Placed.STACK
+    private fun lyingOn(s: Id, notes: List<Annotation>): Pair<List<Placed>, Map<Id, List<Placed>>> {
+        val stack = Placed.STACK
         val sections = notes.mapTo(HashSet()) { it.section }
         val clips = doc.clipsInMargin(s, sections); val objects = doc.objectsInMargin(s, sections)
         return (doc.clipsOn(s) + doc.objectsOn(s)).sortedWith(stack) to
@@ -1373,18 +1505,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (pending != null) return false
         val l = page.layout ?: return false
         val code = scrolls.getOrNull(index)?.bookId ?: return false
-        val (ch, v) = app.gumpaper.text.layout.VerseHit.at(l, scrollX, scrollY, 2.0) ?: return false
+        val (ch, v) = VerseHit.at(l, scrollX, scrollY, 2.0) ?: return false
         val sx = vx + margin.left; val sy = vy + margin.top
         // The pressed line of the clipping, in screen terms.
         val line = l.lines.getOrNull(l.linesIn(scrollY, scrollY + 0.01).firstOrNull() ?: -1)
         val k = margin.pxPerMm
         val top = if (line != null) sy - ((scrollY - line.top) * k).toFloat() else sy - 10f
         val bottom = if (line != null) sy + ((line.bottom - scrollY) * k).toFloat() else sy + 10f
-        openXref(bible.id, code, ch, v, android.graphics.RectF(sx - 40f, top, sx + 40f, bottom), sx, lightsPage = false)
+        openXref(bible.id, code, ch, v, RectF(sx - 40f, top, sx + 40f, bottom), sx, lightsPage = false)
         return true
     }
 
-    private var markerSlip: android.widget.PopupWindow? = null
+    private var markerSlip: PopupWindow? = null
 
     internal fun dismissMarker() { markerSlip?.dismiss(); markerSlip = null }
 
@@ -1398,33 +1530,33 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val scroll = scrolls.getOrNull(index) ?: return false
         val source = bible.textSource ?: return false
         val (xMm, yMm) = page.toSurface(x, y)
-        val run = app.gumpaper.text.layout.Markers.at(layout, xMm, yMm, reachMm = 18.0 / page.pxPerMm.coerceAtLeast(1f) + 1.5) ?: return false
-        val json = app.gumpaper.store.BibleImport.chapterItems(graph.reader, source, scroll.bookId, run.chapter) ?: return false
-        val found = app.gumpaper.text.layout.Markers.find(run, app.gumpaper.text.ScriptureItem.parseChapter(json)) ?: return false
+        val run = Markers.at(layout, xMm, yMm, reachMm = 18.0 / page.pxPerMm.coerceAtLeast(1f) + 1.5) ?: return false
+        val json = BibleImport.chapterItems(graph.reader, source, scroll.bookId, run.chapter) ?: return false
+        val found = Markers.find(run, ScriptureItem.parseChapter(json)) ?: return false
         val where = "${scroll.name} ${found.chapter}:${found.verse}"
         val footnote = found.footnote
         val title = if (footnote != null) "Footnote ${found.letter}, $where" else "Related verses ${found.letter}, $where"
         val body = footnote ?: found.refs.joinToString("; ").ifEmpty { "None listed." }
         markerSlip?.dismiss()
         val pad = Ui.dp(context, 14f).toInt()
-        val card = android.widget.LinearLayout(context).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
             // A slip of paper, warm whatever the theme (UX-11).
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFBF6EA.toInt()); setStroke(Ui.dp(context, 1f).toInt(), 0x336B4A2A) }
+            background = GradientDrawable().apply { setColor(0xFFFBF6EA.toInt()); setStroke(Ui.dp(context, 1f).toInt(), 0x336B4A2A) }
             elevation = Ui.dp(context, 8f)
-            addView(android.widget.TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.PAPER_INK); alpha = 0.65f; text = title })
-            addView(android.widget.TextView(context).apply { typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.PAPER_INK); text = body; setPadding(0, pad / 2, 0, 0) })
+            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.PAPER_INK); alpha = 0.65f; text = title })
+            addView(TextView(context).apply { typeface = Ui.font(context); textSize = 16f; setTextColor(Ui.PAPER_INK); text = body; setPadding(0, pad / 2, 0, 0) })
         }
         val w = Ui.dp(context, 320f).toInt()
-        markerSlip = android.widget.PopupWindow(card, w, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+        markerSlip = PopupWindow(card, w, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
             isOutsideTouchable = true
             elevation = Ui.dp(context, 8f)
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             val loc = IntArray(2); page.getLocationInWindow(loc)
             val sx = (loc[0] + x - w / 2).toInt().coerceIn(pad, (this@StudyScreen.width - w - pad).coerceAtLeast(pad))
             val sy = (loc[1] + y + Ui.dp(context, 24f)).toInt()
-            showAtLocation(this@StudyScreen, android.view.Gravity.TOP or android.view.Gravity.START, sx, sy)
+            showAtLocation(this@StudyScreen, Gravity.TOP or Gravity.START, sx, sy)
         }
         return true
     }
@@ -1435,7 +1567,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     // Rebuilding the margin reads every note of the book and works out its clipping, on the tablet
     // well over a frame's time. After a stroke it is gathered on [marginWorker] and only laid out
     // here, and never while the pen is down, so the next letter is not held up.
-    private val marginWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-margin") }
+    private val marginWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-margin") }
     /** What [marginWorker] is gathering now. */
     private var gathering: MarginAsk? = null
     /** Edits shown so far, and those of them that changed more than strokes. */
@@ -1458,7 +1590,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                 // Another book, or notes and pictures that changed meanwhile: gathered again. Strokes
                 // written meanwhile only make it a moment old, and their own refresh is on its way.
                 if (got == null || from.scroll != page.surface || arranged != arrangedThen || notes.focused != from.focused || input.penBusy) {
-                    g.exceptionOrNull()?.let { android.util.Log.w("GumPaper", "margin refresh failed", it) }
+                    g.exceptionOrNull()?.let { Log.w("GumPaper", "margin refresh failed", it) }
                     staleSections += from.stale
                     if (g.isSuccess) scheduleMarginRefresh()
                 } else showMargin(from, got, settled = edits == editsThen)
@@ -1477,16 +1609,16 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** What [gatherMargin] starts from, taken on the UI thread. */
     private class MarginAsk(
         val scroll: Id, val layout: FrozenLayout, val stale: Set<Id>, val focused: Id?, val stacked: Boolean,
-        val fragments: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>, val keys: Map<Id, String>,
-        val ink: Map<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>,
+        val fragments: Map<Id, List<Clipping.Fragment>>, val keys: Map<Id, String>,
+        val ink: Map<Id, List<Pair<InkPortion, BrushStyle>>>,
     )
 
     /** Everything the margin shows, by note. */
     private class MarginGathered(
-        val notes: List<app.gumpaper.core.model.Annotation>, val inputs: List<app.gumpaper.core.notes.MarginLayout.Input>,
-        val fragments: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>, val keys: Map<Id, String>,
-        val ink: Map<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>,
-        val onPage: List<app.gumpaper.core.model.Placed>, val inMargin: Map<Id, List<app.gumpaper.core.model.Placed>>,
+        val notes: List<Annotation>, val inputs: List<MarginLayout.Input>,
+        val fragments: Map<Id, List<Clipping.Fragment>>, val keys: Map<Id, String>,
+        val ink: Map<Id, List<Pair<InkPortion, BrushStyle>>>,
+        val onPage: List<Placed>, val inMargin: Map<Id, List<Placed>>,
     )
 
     private fun marginAsk(): MarginAsk? {
@@ -1502,17 +1634,17 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val all = liveNotes(from.scroll)
         val bounds = doc.noteBounds(from.scroll)
         val (onPage, inMargin) = lyingOn(from.scroll, all)
-        val inputs = ArrayList<app.gumpaper.core.notes.MarginLayout.Input>()
-        val frags = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
+        val inputs = ArrayList<MarginLayout.Input>()
+        val frags = HashMap<Id, List<Clipping.Fragment>>()
         val keys = HashMap<Id, String>()
-        val ink = HashMap<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>>()
+        val ink = HashMap<Id, List<Pair<InkPortion, BrushStyle>>>()
         for (n in all) {
-            val boxes = bounds[n.id].orEmpty().map { app.gumpaper.text.layout.Clipping.Box(it.minX, it.minY, it.maxX, it.maxY) }
+            val boxes = bounds[n.id].orEmpty().map { Clipping.Box(it.minX, it.minY, it.maxX, it.maxY) }
             // ANNO-08: a note whose marks are all erased keeps its last clipping and label.
-            val f = if (boxes.isEmpty()) from.fragments[n.id].orEmpty() else app.gumpaper.text.layout.Clipping.plan(from.layout, boxes)
+            val f = if (boxes.isEmpty()) from.fragments[n.id].orEmpty() else Clipping.plan(from.layout, boxes)
             frags[n.id] = f
             // MARGIN-11: a focused note keeps its place; it re-sorts once it loses focus.
-            val key = if (n.id == from.focused) from.keys[n.id] else app.gumpaper.text.layout.Clipping.startKey(from.layout, f)
+            val key = if (n.id == from.focused) from.keys[n.id] else Clipping.startKey(from.layout, f)
             if (key != null) keys[n.id] = key
             // Only sections whose ink changed are read again (PERF-05: a margin refresh after a
             // stroke in a book with hundreds of notes read every section; HeavyBench measures it).
@@ -1522,7 +1654,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // XREF-05, MARGIN-09: what is laid in the section counts as its content too.
             val laid = inMargin[n.section].orEmpty()
             val bottom = max(written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0, laid.maxOfOrNull { c -> c.corners.maxOf { it.y } } ?: 0.0)
-            inputs += app.gumpaper.core.notes.MarginLayout.Input(n.id, key ?: n.start, n.createdAt, MarginView.clipHeight(f), bottom, from.stacked)
+            inputs += MarginLayout.Input(n.id, key ?: n.start, n.createdAt, MarginView.clipHeight(f), bottom, from.stacked)
         }
         return MarginGathered(all, inputs, frags, keys, ink, onPage, inMargin)
     }
@@ -1540,15 +1672,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         placeSections()
     }
 
-    private var lastNotes: List<app.gumpaper.core.model.Annotation> = emptyList()
-    private var lastInputs: List<app.gumpaper.core.notes.MarginLayout.Input> = emptyList()
+    private var lastNotes: List<Annotation> = emptyList()
+    private var lastInputs: List<MarginLayout.Input> = emptyList()
     /** MARGIN-06: clippings above each note's writing (default) or beside it (settings card). */
     private var stacked = true
-    private var lastFrags: Map<Id, List<app.gumpaper.text.layout.Clipping.Fragment>> = emptyMap()
+    private var lastFrags: Map<Id, List<Clipping.Fragment>> = emptyMap()
     /** Each note's writing in the margin, as last read. Never changed in place: [marginWorker] reads it. */
-    private var sectionInk: Map<Id, List<Pair<app.gumpaper.core.model.InkPortion, BrushStyle>>> = emptyMap()
+    private var sectionInk: Map<Id, List<Pair<InkPortion, BrushStyle>>> = emptyMap()
     /** Surfaces whose ink changed since the last margin refresh (document listeners may run on any thread). */
-    private val staleSections: MutableSet<Id> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val staleSections: MutableSet<Id> = ConcurrentHashMap.newKeySet()
     /** The scroll [sectionInk] belongs to. */
     private var inkScroll: Id? = null
     /** MARGIN-09: how deep the pen has gone in a section since the margin was last gathered. */
@@ -1557,9 +1689,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Stacks the sections from the last gathered content (cheap: no database reads). */
     private fun placeSections() {
         val layout = page.layout ?: return
-        val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) app.gumpaper.core.notes.MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d, i.stacked) else i } ?: i }
+        val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d, i.stacked) else i } ?: i }
         val frags = lastFrags
-        val placed = app.gumpaper.core.notes.MarginLayout.place(inputs)
+        val placed = MarginLayout.place(inputs)
         val byId = lastNotes.associateBy { it.id }
         margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty(), stacked) })
         page.labels = placed.mapNotNull { p ->
@@ -1568,21 +1700,21 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
     }
     private val marginPositions = HashMap<Id, Double>()
-    private val lastFragments = HashMap<Id, List<app.gumpaper.text.layout.Clipping.Fragment>>()
+    private val lastFragments = HashMap<Id, List<Clipping.Fragment>>()
     private val sortKeys = HashMap<Id, String>()
 
     // ---- Deleting a note (MARGIN-14) ----
 
-    private var deletePopup: android.widget.PopupWindow? = null
+    private var deletePopup: PopupWindow? = null
 
     /** A held note line's menu (MARGIN-14, EXPORT-01) on the shared hold menu: share, or delete. */
     private fun offerDelete(sec: MarginView.Section, x: Float, y: Float) {
         deletePopup?.dismiss()
         val d = Ui.dp(context, 22f)
-        val at = android.graphics.RectF(margin.left + x - d, y - d, margin.left + x + d, y + d)
-        deletePopup = app.gumpaper.app.surface.HoldMenu.show(this, at, "Note", listOf(
-            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.SHARE, "Share…") { openNoteExport(sec) },
-            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.DELETE_NOTE, "Delete note", danger = true) { deleteNote(sec.note.id) },
+        val at = RectF(margin.left + x - d, y - d, margin.left + x + d, y + d)
+        deletePopup = HoldMenu.show(this, at, "Note", listOf(
+            HoldMenu.Item(IconDrawable.Icon.SHARE, "Share…") { openNoteExport(sec) },
+            HoldMenu.Item(IconDrawable.Icon.DELETE_NOTE, "Delete note", danger = true) { deleteNote(sec.note.id) },
         ))
     }
 
@@ -1590,11 +1722,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun deleteNote(note: Id) {
         val now = System.currentTimeMillis()
         val marks = doc.marksOf(note)
-        val ops = listOf<app.gumpaper.core.edit.Op>(app.gumpaper.core.edit.Op.TrashAnnotation(note, null, now)) +
-            marks.map { app.gumpaper.core.edit.Op.SetMarkAnnotation(it, note, null) }
+        val ops = listOf<Op>(Op.TrashAnnotation(note, null, now)) +
+            marks.map { Op.SetMarkAnnotation(it, note, null) }
         // Remembered so a restore from the wastebasket links them again (MARGIN-14).
-        graph.saves.submit(app.gumpaper.store.PendingWrite("note links") { BibleShelf.saveNoteLinks(it, note, marks) })
-        doc.perform(app.gumpaper.core.edit.Edit(Id.new(), bible.id, ops))
+        graph.saves.submit(PendingWrite("note links") { BibleShelf.saveNoteLinks(it, note, marks) })
+        doc.perform(Edit(Id.new(), bible.id, ops))
         refreshUndo()
         scheduleMarginRefresh()
     }
@@ -1653,7 +1785,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val verseCache = HashMap<Pair<Int, Int>, List<Int>>()
         fun verses(b: Int, ch: Int): List<Int> = verseCache.getOrPut(b to ch) {
             val json = BibleImport.chapterItems(graph.reader, source, books[b].first, ch) ?: return@getOrPut emptyList()
-            app.gumpaper.text.ScriptureItem.parseChapter(json).mapNotNull { (it as? app.gumpaper.text.ScriptureItem.Verse)?.verse }.distinct().sorted()
+            ScriptureItem.parseChapter(json).mapNotNull { (it as? ScriptureItem.Verse)?.verse }.distinct().sorted()
         }
         // AC-22, AC-24: with several Bibles, a row of their names chooses the source copy.
         val header = if (bibles.size < 2 || fixedSource != null) null else LinearLayout(context).apply {
@@ -1692,18 +1824,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /**
      * Where clippings lie and how a change to one is kept: the Bible page, the margin, or a
-     * notebook. All three use the same gestures ([app.gumpaper.app.surface.ClipGestures]), the
+     * notebook. All three use the same gestures ([ClipGestures]), the
      * same menu and the same undoable moves (owner 2026-12-21: one clipping system).
      */
     private inner class ClipPlace(
-        val gestures: app.gumpaper.app.surface.ClipGestures,
-        val layer: app.gumpaper.app.surface.LyingLayer,
-        val doc: app.gumpaper.store.Document,
+        val gestures: ClipGestures,
+        val layer: LyingLayer,
+        val doc: Document,
         val workspace: Id,
         val painters: () -> List<ClipPainter?>,
         val chromeTop: () -> Float,
         /** Where a let-go clipping really lies (maybe another page) with ops to run first; null puts it back. */
-        val settle: (from: app.gumpaper.core.model.Placed, to: app.gumpaper.core.model.Placed) -> Pair<app.gumpaper.core.model.Placed, List<app.gumpaper.core.edit.Op>>?,
+        val settle: (from: Placed, to: Placed) -> Pair<Placed, List<Op>>?,
     ) {
         val host get() = gestures.host
         /** The host view's top-left in this screen's pixels. */
@@ -1726,7 +1858,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
 
     /** An open notebook: a clipping lies on the page under its centre (another page keeps its one backlink). */
-    private fun notebookPlace(n: app.gumpaper.app.notebook.NotebookMode) =
+    private fun notebookPlace(n: NotebookMode) =
         ClipPlace(n.input.clipGestures, n.view.layer, n.doc, n.book.id, { listOf(n.view.clipPainter) }, { n.view.chromeTopPx }) settle@{ _, to0 ->
             var to = to0
             val i0 = n.view.indexOf(to.parent)
@@ -1754,22 +1886,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun wireClips(place: ClipPlace) {
         val g = place.gestures
         // Something still being placed has no menu and nothing to undo yet: it only moves.
-        fun placing(c: app.gumpaper.core.model.Placed) = place.layer.pending?.id == c.id
+        fun placing(c: Placed) = place.layer.pending?.id == c.id
         g.onHeld = { c, vx, vy ->
             if (!placing(c)) {
                 if (!isLoose(c)) finishLoose()
-                if (c is app.gumpaper.core.model.ScriptureClip) showClipMenu(place, c, vx, vy) else showObjectMenu(place, c, vx, vy)
+                if (c is ScriptureClip) showClipMenu(place, c, vx, vy) else showObjectMenu(place, c, vx, vy)
             }
         }
         g.onDragStart = { clipMenu?.dismiss() }
-        g.onPenTap = { c -> (c as? app.gumpaper.core.model.PlacedObject)?.takeIf { it.letters != null && !placing(it) }?.let { typeIn(place, it) } == true }
+        g.onPenTap = { c -> (c as? PlacedObject)?.takeIf { it.letters != null && !placing(it) }?.let { typeIn(place, it) } == true }
         // Its words are set again as the handle moves; they are stored once it is let go.
         g.rewrap = { o, w -> o.letters?.let(graph.letters::of)?.lettering?.let { l -> lettered(o, graph.letters.set(l.text, l.setting.copy(wrapMm = w))) } ?: o }
         g.onDropped = { from, to -> if (placing(from)) place.host.held = to else { if (!isLoose(from)) finishLoose(); place.host.selected = null; dropClip(place, from, to) } }
     }
 
     /** Hooks a notebook's clipping gestures, taps and pen hints. */
-    private fun wireNotebookClips(n: app.gumpaper.app.notebook.NotebookMode) {
+    private fun wireNotebookClips(n: NotebookMode) {
         wireClips(notebookPlace(n))
         n.input.onTap = { _, _ -> clipMenu?.dismiss(); n.view.selected = null }
         n.input.onPenLands = ::penLands; n.input.onTapElsewhere = { finishLoose() }
@@ -1778,7 +1910,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     // ---- Unfinished clippings (CLIP-14, PASTE-03) ----
 
-    private fun isLoose(c: app.gumpaper.core.model.Placed) = c is app.gumpaper.core.model.ScriptureClip && c.unfinished
+    private fun isLoose(c: Placed) = c is ScriptureClip && c.unfinished
 
     /** Where the unfinished clipping on the paper in view lies, or null when there is none. */
     private fun loosePlace(): ClipPlace? {
@@ -1788,7 +1920,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** The unfinished clipping on the paper in view, or null. */
-    internal val looseClip: app.gumpaper.core.model.ScriptureClip? get() = loosePlace()?.layer?.loose?.firstOrNull()
+    internal val looseClip: ScriptureClip? get() = loosePlace()?.layer?.loose?.firstOrNull()
 
     /**
      * Finishes the unfinished clipping: from now on its words never change and it takes ink. One
@@ -1809,7 +1941,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         .also { it.elevation = Ui.dp(context, 10f); addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
     /** The unfinished clipping that has been on screen: once it is scrolled quite away, it is finished. */
     private var looseSeen: Id? = null
-    private val beforeDraw = android.view.ViewTreeObserver.OnPreDrawListener { placeLooseBar(); true }
+    private val beforeDraw = ViewTreeObserver.OnPreDrawListener { placeLooseBar(); true }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnPreDrawListener(beforeDraw) }
     override fun onDetachedFromWindow() { viewTreeObserver.removeOnPreDrawListener(beforeDraw); super.onDetachedFromWindow() }
@@ -1828,18 +1960,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         looseSeen = c.id
         looseBar.offer(if (c.pasted != null) "Edit words" else if (canChangeVerses(c)) "Change verses" else null)
         @Suppress("DEPRECATION") val foot = rootWindowInsets?.systemWindowInsetBottom ?: 0
-        looseBar.beside(onScreen(place, c), android.graphics.RectF(0f, place.chromeTop(), width.toFloat(), (height - foot).toFloat()))
+        looseBar.beside(onScreen(place, c), RectF(0f, place.chromeTop(), width.toFloat(), (height - foot).toFloat()))
         looseBar.visibility = VISIBLE
     }
 
-    private fun inSight(place: ClipPlace, c: app.gumpaper.core.model.Placed): Boolean {
+    private fun inSight(place: ClipPlace, c: Placed): Boolean {
         val v = place.host.view
-        return v.visibility == VISIBLE && android.graphics.RectF.intersects(onScreen(place, c), android.graphics.RectF(v.left.toFloat(), v.top + place.chromeTop(), v.right.toFloat(), v.bottom.toFloat()))
+        return v.visibility == VISIBLE && RectF.intersects(onScreen(place, c), RectF(v.left.toFloat(), v.top + place.chromeTop(), v.right.toFloat(), v.bottom.toFloat()))
     }
 
     /** SAFE-07: a clipping that Undo made loose again comes into view, so its Done button does too. */
-    private fun revealLoose(edit: app.gumpaper.core.edit.Edit?) {
-        val id = edit?.ops?.firstNotNullOfOrNull { (it as? app.gumpaper.core.edit.Op.SetClipping)?.to?.takeIf { c -> c.unfinished }?.id } ?: return
+    private fun revealLoose(edit: Edit?) {
+        val id = edit?.ops?.firstNotNullOfOrNull { (it as? Op.SetClipping)?.to?.takeIf { c -> c.unfinished }?.id } ?: return
         val n = notebook
         val c = (n?.doc ?: doc).clip(id)?.takeIf { it.unfinished && it.trashedAt == null } ?: return
         if (n != null) { if (!inSight(notebookPlace(n), c)) n.view.showArea(n.view.indexOf(c.parent), c.area()); return }
@@ -1851,36 +1983,36 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (note != null) { openMargin(); showInMargin(note.id, c.yMm) }
     }
 
-    private fun canChangeVerses(c: app.gumpaper.core.model.ScriptureClip) = c.pasted == null && clipBibles().any { it.id == c.sourceBook && it.trashedAt == null }
+    private fun canChangeVerses(c: ScriptureClip) = c.pasted == null && clipBibles().any { it.id == c.sourceBook && it.trashedAt == null }
 
     /** Changes what an unfinished clipping says: its words in the paste box, or its verses in the picker. */
-    private fun changeWords(place: ClipPlace, c: app.gumpaper.core.model.ScriptureClip) {
+    private fun changeWords(place: ClipPlace, c: ScriptureClip) {
         clipMenu?.dismiss()
         if (c.pasted == null) changeClipVerses(place, c)
-        else clipArt.words(c)?.let { (text, style) -> openPastePreview(text, style, c.look.takeIf { it != it.onPaper(app.gumpaper.core.model.ObjectLook()) }, c) }
+        else clipArt.words(c)?.let { (text, style) -> openPastePreview(text, style, c.look.takeIf { it != it.onPaper(ObjectLook()) }, c) }
     }
 
     /** Stores words for a pasted clipping, before the edit that shows them (PASTE-05, ENG-16). */
-    private fun storeWords(book: Id, text: app.gumpaper.text.paste.TypedText, layout: FrozenLayout, style: app.gumpaper.text.paste.PasteStyle): Id {
-        val row = app.gumpaper.core.model.PastedText(Id.new(), book, text.encode(), layout.encode(), style.encode())
+    private fun storeWords(book: Id, text: TypedText, layout: FrozenLayout, style: PasteStyle): Id {
+        val row = PastedText(Id.new(), book, text.encode(), layout.encode(), style.encode())
         clipArt.keep(row.id, text, layout, style)
-        graph.saves.submit(app.gumpaper.store.PendingWrite("pasted text") { it.insertPastedText(row) })
+        graph.saves.submit(PendingWrite("pasted text") { it.insertPastedText(row) })
         return row.id
     }
 
     /** The next paste starts from the same look and width, without this one's source. */
-    private fun rememberPaste(style: app.gumpaper.text.paste.PasteStyle) = graph.saveMeta(pasteStyleKey, style.copy(source = "").encode())
+    private fun rememberPaste(style: PasteStyle) = graph.saveMeta(pasteStyleKey, style.copy(source = "").encode())
 
     /** [c] rewrapped to its new width (CLIP-04, PASTE-02), its text typeset as [l]. */
-    private fun rewrapped(place: ClipPlace, c: app.gumpaper.core.model.ScriptureClip, l: FrozenLayout): app.gumpaper.core.model.ScriptureClip {
-        val (text, style) = clipArt.words(c) ?: return c.sized(app.gumpaper.core.MmSize(c.widthMm, l.heightMm))
+    private fun rewrapped(place: ClipPlace, c: ScriptureClip, l: FrozenLayout): ScriptureClip {
+        val (text, style) = clipArt.words(c) ?: return c.sized(MmSize(c.widthMm, l.heightMm))
         val now = style.copy(widthMm = c.widthMm)
         rememberPaste(now)
-        return c.copy(pasted = storeWords(place.workspace, text, l, now)).sized(app.gumpaper.core.MmSize(c.widthMm, l.heightMm))
+        return c.copy(pasted = storeWords(place.workspace, text, l, now)).sized(MmSize(c.widthMm, l.heightMm))
     }
 
     /** Lays the held passage on the notebook page under ([x], [y]) (CLIP-01): one undo step, loose until it is finished. */
-    private fun placeInNotebook(n: app.gumpaper.app.notebook.NotebookMode, x: Float, y: Float): Boolean {
+    private fun placeInNotebook(n: NotebookMode, x: Float, y: Float): Boolean {
         val p = pending ?: return false
         val (i, lx, ly) = n.view.pageAt(x, y) ?: return false
         val pageSurface = n.view.pages.getOrNull(i) ?: return false
@@ -1895,16 +2027,16 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         return true
     }
 
-    private fun words(id: Id, paper: app.gumpaper.core.model.ObjectLook?) = Cut(app.gumpaper.core.model.SurfaceKind.TEXT_CLIPPING, null) { s, x, y ->
-        app.gumpaper.core.model.ScriptureClip.ofPasted(s, id, x, y).let { c -> paper?.let(c::looking) ?: c }
+    private fun words(id: Id, paper: ObjectLook?) = Cut(SurfaceKind.TEXT_CLIPPING, null) { s, x, y ->
+        ScriptureClip.ofPasted(s, id, x, y).let { c -> paper?.let(c::looking) ?: c }
     }
 
     /** How wide a passage is laid in notebook [n]: the usual width, or what its page holds. */
-    private fun notebookClipWidth(n: app.gumpaper.app.notebook.NotebookMode): Double =
+    private fun notebookClipWidth(n: NotebookMode): Double =
         n.binding.widthMm?.let { minOf(NOTEBOOK_CLIP_WIDTH_MM, it - 8.0).coerceAtLeast(MIN_CLIP_WIDTH_MM) } ?: NOTEBOOK_CLIP_WIDTH_MM
 
     /** CLIP-12: a passage just picked lies down by itself ([land]). False when it must be laid by hand. */
-    private fun landPassage(n: app.gumpaper.app.notebook.NotebookMode, book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int): Boolean =
+    private fun landPassage(n: NotebookMode, book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int): Boolean =
         land(n, clipArt.typeset(book, code, fc, fv, tc, tv, notebookClipWidth(n)) ?: return false, passage(book, code, fc, fv, tc, tv))
 
     /**
@@ -1912,7 +2044,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * next page when this one is full, with no tap to say where (CLIP-12, PASTE-06). It is loose,
      * so a finger moves it, and one Undo takes it back.
      */
-    private fun land(n: app.gumpaper.app.notebook.NotebookMode, layout: FrozenLayout, cut: Cut): Boolean {
+    private fun land(n: NotebookMode, layout: FrozenLayout, cut: Cut): Boolean {
         val view = n.view
         val i = view.currentPage
         if (view.pages.getOrNull(i) == null || view.pxPerMm <= 0f) return false
@@ -1920,12 +2052,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val w = layout.widthMm; val h = layout.heightMm
         val seen = view.seenOf(i)
         var at = i
-        var spot = app.gumpaper.core.clip.ClipLanding.below(n.boxesOn(i, seen, h), seen, view.areaOf(i), w, h)
+        var spot = ClipLanding.below(n.boxesOn(i, seen, h), seen, view.areaOf(i), w, h)
         if (spot == null && i + 1 in view.pages.indices) {
             val next = view.areaOf(i + 1)
-            spot = app.gumpaper.core.clip.ClipLanding.below(n.boxesOn(i + 1, next, h), next, next, w, h)?.also { at = i + 1 }
+            spot = ClipLanding.below(n.boxesOn(i + 1, next, h), next, next, w, h)?.also { at = i + 1 }
         }
-        val p = spot ?: app.gumpaper.core.clip.ClipLanding.atFoot(seen, view.areaOf(i), w, h)
+        val p = spot ?: ClipLanding.atFoot(seen, view.areaOf(i), w, h)
         val id = layInNotebook(n, view.pages[at], layout, p.x, p.y, cut)
         view.glow(id)
         view.makeRoom(at, p.y, p.y + h)
@@ -1933,14 +2065,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** Lays [cut] on [pageSurface] with its corner at ([px], [py]): one undo step, loose until it is finished (CLIP-14, PASTE-02). */
-    private fun layInNotebook(n: app.gumpaper.app.notebook.NotebookMode, pageSurface: app.gumpaper.core.model.Surface, layout: FrozenLayout, px: Double, py: Double, cut: Cut): Id {
+    private fun layInNotebook(n: NotebookMode, pageSurface: Surface, layout: FrozenLayout, px: Double, py: Double, cut: Cut): Id {
         val now = System.currentTimeMillis()
-        val clip = cut.on(app.gumpaper.core.model.Surface(Id.new(now), n.book.id, cut.kind, parent = pageSurface.id,
-            orderKey = "", size = app.gumpaper.core.MmSize(layout.widthMm, layout.heightMm), createdAt = now, modifiedAt = now, division = cut.division), px, py).copy(unfinished = true)
+        val clip = cut.on(Surface(Id.new(now), n.book.id, cut.kind, parent = pageSurface.id,
+            orderKey = "", size = MmSize(layout.widthMm, layout.heightMm), createdAt = now, modifiedAt = now, division = cut.division), px, py).copy(unfinished = true)
         n.view.clipPainter?.seed(clip, layout)
         cancelPending()
         // Laid on the waiting blank page, the page is kept in the same step (NOTE-05).
-        n.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), n.book.id, n.input.materialize(pageSurface.id) + app.gumpaper.core.edit.Op.AddClipping(clip)))
+        n.doc.perform(Edit(Id.new(now), n.book.id, n.input.materialize(pageSurface.id) + Op.AddClipping(clip)))
         refreshUndo()
         return clip.id
     }
@@ -1951,15 +2083,15 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     internal var pastePreview: PastePreview? = null
         private set
     private val pasteStyleKey get() = "paste.style.${bible.bag}"
-    private fun say(message: String) = android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+    private fun say(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 
     /** Reads the clipboard, only ever when the Paste button is tapped, and opens the preview. */
     private fun pasteFromClipboard() {
         // IMPORT-01: a copied picture is held over the page to be placed; words open the preview.
         copiedPicture()?.let { takePicture(it); return }
-        val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+        val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
         val items = (0 until (clip?.itemCount ?: 0)).map { clip!!.getItemAt(it) }
-        val rich = items.firstNotNullOfOrNull { it.htmlText ?: (it.text as? android.text.Spanned)?.let { s -> android.text.Html.toHtml(s, android.text.Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE) } }
+        val rich = items.firstNotNullOfOrNull { it.htmlText ?: (it.text as? Spanned)?.let { s -> Html.toHtml(s, Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE) } }
         pasteText(rich, items.mapNotNull { it.text?.toString() }.joinToString("\n\n"))
     }
 
@@ -1969,18 +2101,18 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      */
     internal fun pasteText(html: String?, plain: String?, source: String = "") {
         PastePreview.worker.execute {
-            val t = app.gumpaper.text.paste.PasteReader.read(html, plain)
+            val t = PasteReader.read(html, plain)
             post {
                 if (notebook == null || !isAttachedToWindow) return@post
                 if (t.isEmpty) { say("There is no copied text to paste. Copy some words in another app first."); return@post }
-                val last = graph.reader.meta(pasteStyleKey)?.let { runCatching { app.gumpaper.text.paste.PasteStyle.decode(it) }.getOrNull() } ?: app.gumpaper.text.paste.PasteStyle()
+                val last = graph.reader.meta(pasteStyleKey)?.let { runCatching { PasteStyle.decode(it) }.getOrNull() } ?: PasteStyle()
                 openPastePreview(t, last.copy(source = source))
             }
         }
     }
 
     /** Opens the paste box on [text], or on the words of the unfinished clipping [editing]. */
-    private fun openPastePreview(text: app.gumpaper.text.paste.TypedText, style: app.gumpaper.text.paste.PasteStyle, paper: app.gumpaper.core.model.ObjectLook? = null, editing: app.gumpaper.core.model.ScriptureClip? = null) {
+    private fun openPastePreview(text: TypedText, style: PasteStyle, paper: ObjectLook? = null, editing: ScriptureClip? = null) {
         val n = notebook ?: return
         closePastePreview(); closePicker(); clipMenu?.dismiss(); closeBag()
         val v = PastePreview(context, graph.fonts, clipArt, text, style, n.binding, bagTools.contents.swatches, bagPapers(), paper, graph.objectArt, bible.bag, editing != null,
@@ -1996,23 +2128,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** Clipping [id] says [t] instead, on [paper]: one undo step, or none when nothing changed. Its shape and frame stay. */
-    private fun reword(place: ClipPlace, id: Id, t: app.gumpaper.text.paste.TypedText, s: app.gumpaper.text.paste.PasteStyle, l: FrozenLayout, paper: app.gumpaper.core.model.ObjectLook?) {
-        val cur = place.host.clipById(id) as? app.gumpaper.core.model.ScriptureClip ?: return
+    private fun reword(place: ClipPlace, id: Id, t: TypedText, s: PasteStyle, l: FrozenLayout, paper: ObjectLook?) {
+        val cur = place.host.clipById(id) as? ScriptureClip ?: return
         if (!cur.unfinished) return
-        val plain = app.gumpaper.core.model.ObjectLook()
+        val plain = ObjectLook()
         // Paper with an edge of its own brings that along, unless this piece was given a shape already.
         val look = if (paper != null && cur.look.copy(paperArgb = plain.paperArgb) == plain) paper else cur.look.onPaper(paper ?: plain)
         if (clipArt.words(cur) == t to s && look == cur.look) return
-        val next = cur.copy(pasted = storeWords(place.workspace, t, l, s)).looking(look).sized(app.gumpaper.core.MmSize(l.widthMm, l.heightMm))
+        val next = cur.copy(pasted = storeWords(place.workspace, t, l, s)).looking(look).sized(MmSize(l.widthMm, l.heightMm))
         place.painters().forEach { it?.seed(next, l) }
         commitClip(place, cur, next)
     }
 
     /** The papers in the bag that words can be printed on (PASTE-01): not the see-through ones, nor those patterned with a picture. */
-    private fun bagPapers(): List<app.gumpaper.core.model.Sheet> = bagTools.contents.items
+    private fun bagPapers(): List<Sheet> = bagTools.contents.items
         .filter { it.stationery.tool == ToolType.SCRAP && it.stationery.trashedAt == null }
-        .mapNotNull { it.stationery.style?.let { s -> graph.reader.look(s) } as? app.gumpaper.core.model.Sheet }
-        .filter { it.look.opaque && it.look.pattern != app.gumpaper.core.model.SheetPattern.PICTURE }
+        .mapNotNull { it.stationery.style?.let { s -> graph.reader.look(s) } as? Sheet }
+        .filter { it.look.opaque && it.look.pattern != SheetPattern.PICTURE }
 
     private fun closePastePreview(): Boolean {
         val v = pastePreview ?: return false
@@ -2026,11 +2158,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * beside this Bible. With no notebook yet it waits for one to be made.
      */
     internal fun takeShared() {
-        if (app.gumpaper.app.SharedText.waiting == null) return
+        if (SharedText.waiting == null) return
         post {
-            val t = app.gumpaper.app.SharedText.waiting ?: return@post
+            val t = SharedText.waiting ?: return@post
             if (notebook == null) {
-                val book = lastNotebook() ?: app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull()
+                val book = lastNotebook() ?: NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull()
                 if (book == null) {
                     if (!t.told) say("Pasted text goes in a notebook. Make one from your bag, and your shared text will be waiting there.")
                     t.told = true
@@ -2039,7 +2171,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                 openNotebook(book) // which asks again
                 return@post
             }
-            app.gumpaper.app.SharedText.waiting = null
+            SharedText.waiting = null
             pasteText(t.html, t.plain, t.source)
         }
     }
@@ -2049,10 +2181,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * says, rewrapped to a new width if its grip was pulled while unfinished, and the change is one undo step. A clipping
      * dropped where it cannot lie goes back where it was.
      */
-    private fun dropClip(place: ClipPlace, from: app.gumpaper.core.model.Placed, to0: app.gumpaper.core.model.Placed) {
+    private fun dropClip(place: ClipPlace, from: Placed, to0: Placed) {
         var to = to0
-        if (to is app.gumpaper.core.model.PlacedObject && to.letters != (from as? app.gumpaper.core.model.PlacedObject)?.letters) storeLetters(place, to)
-        val clip = to as? app.gumpaper.core.model.ScriptureClip
+        if (to is PlacedObject && to.letters != (from as? PlacedObject)?.letters) storeLetters(place, to)
+        val clip = to as? ScriptureClip
         if (clip != null && clip.widthMm != from.widthMm) {
             var l = place.painters().firstNotNullOfOrNull { it?.ready(clip) }
             if (l == null && (clipArt.words(clip)?.first?.plain?.length ?: 0) > LONG_PASTE) {
@@ -2078,34 +2210,34 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         place.layer.item(from.id)?.let { place.layer.tellHeld(it) }
     }
 
-    private fun commitClip(place: ClipPlace, from: app.gumpaper.core.model.Placed, to: app.gumpaper.core.model.Placed, before: List<app.gumpaper.core.edit.Op> = emptyList()) {
+    private fun commitClip(place: ClipPlace, from: Placed, to: Placed, before: List<Op> = emptyList()) {
         commitAll(place, listOf(from to to), before)
     }
 
     /** Several things on one paper changed at once: one undo step. */
-    private fun commitAll(place: ClipPlace, changes: List<Pair<app.gumpaper.core.model.Placed, app.gumpaper.core.model.Placed>>, before: List<app.gumpaper.core.edit.Op> = emptyList()) {
+    private fun commitAll(place: ClipPlace, changes: List<Pair<Placed, Placed>>, before: List<Op> = emptyList()) {
         val now = System.currentTimeMillis()
         val ops = changes.filter { (from, to) -> from != to }.mapNotNull { (from, to) ->
             val next = to.withSurface(to.surface.copy(modifiedAt = now))
             when {
-                from is app.gumpaper.core.model.ScriptureClip && next is app.gumpaper.core.model.ScriptureClip -> app.gumpaper.core.edit.Op.SetClipping(from, next)
-                from is app.gumpaper.core.model.PlacedObject && next is app.gumpaper.core.model.PlacedObject -> app.gumpaper.core.edit.Op.SetObject(from, next)
+                from is ScriptureClip && next is ScriptureClip -> Op.SetClipping(from, next)
+                from is PlacedObject && next is PlacedObject -> Op.SetObject(from, next)
                 else -> null
             }
         }
         if (ops.isEmpty()) return
-        place.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), place.workspace, before + ops))
+        place.doc.perform(Edit(Id.new(now), place.workspace, before + ops))
         refreshUndo()
     }
 
-    private fun gone(p: app.gumpaper.core.model.Placed, at: Long): app.gumpaper.core.model.Placed = when (p) {
-        is app.gumpaper.core.model.ScriptureClip -> p.copy(trashedAt = at)
-        is app.gumpaper.core.model.PlacedObject -> p.copy(trashedAt = at)
+    private fun gone(p: Placed, at: Long): Placed = when (p) {
+        is ScriptureClip -> p.copy(trashedAt = at)
+        is PlacedObject -> p.copy(trashedAt = at)
         else -> p
     }
 
     /** Takes [p] off with everything that lies on it alone; tape that also holds something else stays. */
-    private fun takeOff(place: ClipPlace, p: app.gumpaper.core.model.Placed) {
+    private fun takeOff(place: ClipPlace, p: Placed) {
         val now = System.currentTimeMillis()
         commitAll(place, place.layer.fastening(p.parent).withRiders(p.id).ifEmpty { listOf(p) }.map { it to gone(it, now) })
     }
@@ -2114,16 +2246,16 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * OBJECT-14: what frees [p] from the paper, or null when it is loose: the strips and stickers
      * lying across it and something else come off, and what it was pinned with by its own menu.
      */
-    private fun peelOff(place: ClipPlace, p: app.gumpaper.core.model.Placed): app.gumpaper.app.surface.HoldMenu.Item? {
+    private fun peelOff(place: ClipPlace, p: Placed): HoldMenu.Item? {
         val f = place.layer.fastening(p.parent)
         if (!f.grip(p.id).fixed || Fastening.peels(p) && f.holding(p.id).isEmpty() && !p.taped) return null
         val off = f.holding(p.id).filter { f.stuckTo(it.id).size > 1 }
         // Something further along may be what is fastened: then nothing on this one frees it.
-        val label = if (off.any { it.surface.kind != app.gumpaper.core.model.SurfaceKind.TAPE }) "Peel it free" else "Peel the tape off"
+        val label = if (off.any { it.surface.kind != SurfaceKind.TAPE }) "Peel it free" else "Peel the tape off"
         if (off.isEmpty() && !p.taped) return null
-        return app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.UNTAPE, label) {
+        return HoldMenu.Item(IconDrawable.Icon.UNTAPE, label) {
             val now = System.currentTimeMillis()
-            val loose = when (p) { is app.gumpaper.core.model.ScriptureClip -> p.copy(taped = false); is app.gumpaper.core.model.PlacedObject -> p.copy(taped = false); else -> p }
+            val loose = when (p) { is ScriptureClip -> p.copy(taped = false); is PlacedObject -> p.copy(taped = false); else -> p }
             commitAll(place, off.map { it to gone(it, now) } + (p to loose))
         }
     }
@@ -2137,55 +2269,55 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * resize grip (CLIP-04), and the menu lets touches through so it can still be dragged.
      * ([vx], [vy]) is the finger in the place's view.
      */
-    private fun showClipMenu(place: ClipPlace, c: app.gumpaper.core.model.ScriptureClip, vx: Float, vy: Float) {
+    private fun showClipMenu(place: ClipPlace, c: ScriptureClip, vx: Float, vy: Float) {
         clipMenu?.dismiss()
         val (ox, oy) = place.origin()
         val sx = vx + ox; val sy = vy + oy
-        val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
-        fun add(icon: app.gumpaper.app.IconDrawable.Icon, label: String, danger: Boolean = false, act: () -> Unit) { items += app.gumpaper.app.surface.HoldMenu.Item(icon, label, danger, act = act) }
+        val items = ArrayList<HoldMenu.Item>()
+        fun add(icon: IconDrawable.Icon, label: String, danger: Boolean = false, act: () -> Unit) { items += HoldMenu.Item(icon, label, danger, act = act) }
         // Tape pins it in place, once it is finished (CLIP-05, CLIP-14).
         val fixed = place.layer.fixed(c)
         val peel = peelOff(place, c)
         if (peel != null) items += peel
-        else if (!fixed && !c.unfinished) add(app.gumpaper.app.IconDrawable.Icon.TAPE, "Tape it down") { commitClip(place, c, c.copy(taped = true)) }
-        if (c.unfinished && c.pasted != null) add(app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit words") { changeWords(place, c) }
-        else if (c.unfinished && canChangeVerses(c)) add(app.gumpaper.app.IconDrawable.Icon.CLIP, "Change verses") { changeWords(place, c) }
+        else if (!fixed && !c.unfinished) add(IconDrawable.Icon.TAPE, "Tape it down") { commitClip(place, c, c.copy(taped = true)) }
+        if (c.unfinished && c.pasted != null) add(IconDrawable.Icon.EDIT, "Edit words") { changeWords(place, c) }
+        else if (c.unfinished && canChangeVerses(c)) add(IconDrawable.Icon.CLIP, "Change verses") { changeWords(place, c) }
         // The verse under the finger, in the clipping's own millimetres (pasted text is not scripture, PASTE-05).
         val (px, py) = place.host.toParent(c, vx, vy)
         val local = c.placement.toLocal(px, py)
-        val verse = clipArt.layout(c)?.takeIf { c.pasted == null }?.let { l -> app.gumpaper.text.layout.VerseHit.at(l, local.x, local.y, 2.5) }
-        if (verse != null) add(app.gumpaper.app.IconDrawable.Icon.XREF, "Cross references") {
+        val verse = clipArt.layout(c)?.takeIf { c.pasted == null }?.let { l -> VerseHit.at(l, local.x, local.y, 2.5) }
+        if (verse != null) add(IconDrawable.Icon.XREF, "Cross references") {
             val d = Ui.dp(context, 14f)
             val (from, notice) = xrefBible(c)
-            openXref(from, c.bookCode, verse.first, verse.second, android.graphics.RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false, notice = notice)
+            openXref(from, c.bookCode, verse.first, verse.second, RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false, notice = notice)
         }
-        if (c.pasted == null) add(app.gumpaper.app.IconDrawable.Icon.SOURCE, "Read it in its Bible") { showPassage(c) }
+        if (c.pasted == null) add(IconDrawable.Icon.SOURCE, "Read it in its Bible") { showPassage(c) }
         items += shapeAndFrame(place, c)
         sendToBack(place, c)?.let { items += it }
-        add(app.gumpaper.app.IconDrawable.Icon.REMOVE, "Take it off", danger = true) { takeOff(place, c) }
+        add(IconDrawable.Icon.REMOVE, "Take it off", danger = true) { takeOff(place, c) }
         if (!fixed) place.host.selected = c.id
         val at = onScreen(place, c)
         val name = scrolls.firstOrNull { it.bookId == c.bookCode }?.name ?: c.bookCode
         val ref = if (c.pasted != null) clipArt.sourceLine(c).let { if (it.isEmpty()) "Pasted text" else if (it.length > 40) it.take(39).trimEnd() + "\u2026" else it }
             else c.reference(name)
         // The selection (and its width grip) stays when the menu goes: a tap on the page clears it.
-        clipMenu = app.gumpaper.app.surface.HoldMenu.show(this, at, ref, items, passThrough = true, top = place.chromeTop(),
-            sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.LEFT, app.gumpaper.app.surface.HoldMenu.Side.ABOVE, app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.RIGHT))
+        clipMenu = HoldMenu.show(this, at, ref, items, passThrough = true, top = place.chromeTop(),
+            sides = listOf(HoldMenu.Side.LEFT, HoldMenu.Side.ABOVE, HoldMenu.Side.BELOW, HoldMenu.Side.RIGHT))
     }
 
     /** [p] as it lies, in this screen's pixels: a menu sits beside it, never over it. */
-    private fun onScreen(place: ClipPlace, p: app.gumpaper.core.model.Placed): android.graphics.RectF {
+    private fun onScreen(place: ClipPlace, p: Placed): RectF {
         val (ox, oy) = place.origin()
         val corners = p.corners.map { c -> place.host.toView(p, c.x, c.y).let { (a, b) -> a + ox to b + oy } }
-        return android.graphics.RectF(corners.minOf { it.first }, corners.minOf { it.second }, corners.maxOf { it.first }, corners.maxOf { it.second })
+        return RectF(corners.minOf { it.first }, corners.minOf { it.second }, corners.maxOf { it.first }, corners.maxOf { it.second })
     }
 
     /** OBJECT-09: puts [p] beneath everything else on its paper; null when it already lies there or alone. */
-    private fun sendToBack(place: ClipPlace, p: app.gumpaper.core.model.Placed): app.gumpaper.app.surface.HoldMenu.Item? {
+    private fun sendToBack(place: ClipPlace, p: Placed): HoldMenu.Item? {
         val others = (place.doc.clipsOn(p.parent) + place.doc.objectsOn(p.parent)).filter { it.id != p.id }
         if (others.none { it.stackKey < p.stackKey }) return null
-        return app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.TO_BACK, "Send to back") {
-            val low = others.minOf { app.gumpaper.core.model.Placed.stackValue(it.stackKey) }
+        return HoldMenu.Item(IconDrawable.Icon.TO_BACK, "Send to back") {
+            val low = others.minOf { Placed.stackValue(it.stackKey) }
             // What lies on it stays on it.
             val all = place.layer.fastening(p.parent).withRiders(p.id).ifEmpty { listOf(p) }; val was = all.associateBy { it.id }
             commitAll(place, Fastening.restacked(all, low - all.size).map { was.getValue(it.id) to it })
@@ -2198,102 +2330,102 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * is an ordinary edit that Undo brings back, with no question asked, and so does the wastebasket
      * when it means something or has writing on it (SAFE-08).
      */
-    private fun showObjectMenu(place: ClipPlace, p: app.gumpaper.core.model.Placed, vx: Float, vy: Float) {
+    private fun showObjectMenu(place: ClipPlace, p: Placed, vx: Float, vy: Float) {
         clipMenu?.dismiss()
-        val o = p as? app.gumpaper.core.model.PlacedObject ?: return
-        val items = ArrayList<app.gumpaper.app.surface.HoldMenu.Item>()
-        if (o.letters != null) items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.EDIT, "Edit the words") { typeIn(place, o) }
-        if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO || o.surface.kind == app.gumpaper.core.model.SurfaceKind.SCRAP) items += shapeAndFrame(place, o)
-        if (o.surface.kind == app.gumpaper.core.model.SurfaceKind.PHOTO) items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.STICKER, "Make a sticker of it") { stickerOf(o) }
+        val o = p as? PlacedObject ?: return
+        val items = ArrayList<HoldMenu.Item>()
+        if (o.letters != null) items += HoldMenu.Item(IconDrawable.Icon.EDIT, "Edit the words") { typeIn(place, o) }
+        if (o.surface.kind == SurfaceKind.PHOTO || o.surface.kind == SurfaceKind.SCRAP) items += shapeAndFrame(place, o)
+        if (o.surface.kind == SurfaceKind.PHOTO) items += HoldMenu.Item(IconDrawable.Icon.STICKER, "Make a sticker of it") { stickerOf(o) }
         peelOff(place, o)?.let { items.add(if (o.letters != null) 1 else 0, it) }
         sendToBack(place, o)?.let { items += it }
-        val tape = o.surface.kind == app.gumpaper.core.model.SurfaceKind.TAPE
-        items += app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.REMOVE, if (tape) "Peel it off" else "Take it off", danger = true) { takeOff(place, o) }
+        val tape = o.surface.kind == SurfaceKind.TAPE
+        items += HoldMenu.Item(IconDrawable.Icon.REMOVE, if (tape) "Peel it off" else "Take it off", danger = true) { takeOff(place, o) }
         val fixed = place.layer.fixed(o)
         if (!fixed) place.host.selected = o.id
         val name = when (o.surface.kind) {
-            app.gumpaper.core.model.SurfaceKind.PHOTO -> "Photo"
-            app.gumpaper.core.model.SurfaceKind.STICKER -> "Sticker"
-            app.gumpaper.core.model.SurfaceKind.STICKY_NOTE -> "Sticky note"
-            app.gumpaper.core.model.SurfaceKind.TAPE -> "Tape"
-            app.gumpaper.core.model.SurfaceKind.LETTERING -> "Lettering"
+            SurfaceKind.PHOTO -> "Photo"
+            SurfaceKind.STICKER -> "Sticker"
+            SurfaceKind.STICKY_NOTE -> "Sticky note"
+            SurfaceKind.TAPE -> "Tape"
+            SurfaceKind.LETTERING -> "Lettering"
             else -> "Paper scrap"
         } + if (fixed) ", held down" else ""
-        clipMenu = app.gumpaper.app.surface.HoldMenu.show(this, onScreen(place, o), name, items, passThrough = true, top = place.chromeTop(),
-            sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.LEFT, app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.ABOVE, app.gumpaper.app.surface.HoldMenu.Side.RIGHT))
+        clipMenu = HoldMenu.show(this, onScreen(place, o), name, items, passThrough = true, top = place.chromeTop(),
+            sides = listOf(HoldMenu.Side.LEFT, HoldMenu.Side.BELOW, HoldMenu.Side.ABOVE, HoldMenu.Side.RIGHT))
     }
 
     // ---- Lettering (Section 9.4) ----
 
     /** The lettering being typed, or null. */
-    internal var letterEditor: app.gumpaper.app.letters.LetterEditor? = null
+    internal var letterEditor: LetterEditor? = null
         private set
 
     /** A finger tapped the paper with a lettering style in hand. False when it only lets go of what was selected. */
     private fun fingerLetters(x: Float, y: Float, inMargin: Boolean): Boolean {
         val st = letterStyle?.let(::letterStyleOf) ?: return false
         if (clipMenu?.isShowing == true || listOfNotNull(notebook?.view?.layer, page.layer, margin.layer).any { it.selected != null }) return false
-        fun begin(layer: app.gumpaper.app.surface.LyingLayer, paper: Id, area: app.gumpaper.core.MmRect, px: Double, py: Double, before: List<app.gumpaper.core.edit.Op>): Boolean {
+        fun begin(layer: LyingLayer, paper: Id, area: MmRect, px: Double, py: Double, before: List<Op>): Boolean {
             if (px < area.minX || px > area.maxX || py < area.minY || py > area.maxY) return false
-            beginLetters(app.gumpaper.app.surface.LetterPen.Begin(layer, paper, area, px, py, null, before, app.gumpaper.app.surface.LetterPen.lettering(layer, paper, px, py)), st)
+            beginLetters(LetterPen.Begin(layer, paper, area, px, py, null, before, LetterPen.lettering(layer, paper, px, py)), st)
             return true
         }
         val n = notebook
         if (n != null) {
             val (i, px, py) = n.view.pageAt(x, y) ?: return false
             val id = n.view.pages.getOrNull(i)?.id ?: return false
-            return begin(n.view.layer, id, app.gumpaper.core.MmRect(if (n.binding.widthMm == null) -1e9 else 0.0, if (n.binding.heightMm == null) -1e9 else 0.0, n.binding.widthMm ?: 1e9, n.binding.heightMm ?: 1e9), px, py, n.input.materialize(id))
+            return begin(n.view.layer, id, MmRect(if (n.binding.widthMm == null) -1e9 else 0.0, if (n.binding.heightMm == null) -1e9 else 0.0, n.binding.widthMm ?: 1e9, n.binding.heightMm ?: 1e9), px, py, n.input.materialize(id))
         }
         if (inMargin) {
             val s = margin.writableAt(x, y) ?: return false; val (px, py) = margin.toSection(s, x, y)
-            return begin(margin.layer, s.note.section, app.gumpaper.core.MmRect(0.0, 0.0, margin.widthFrom(s, 0.0), 1e9), px, py, emptyList())
+            return begin(margin.layer, s.note.section, MmRect(0.0, 0.0, margin.widthFrom(s, 0.0), 1e9), px, py, emptyList())
         }
         val l = page.layout ?: return false; val (px, py) = page.toSurface(x, y)
-        return begin(page.layer, page.surface ?: return false, app.gumpaper.core.MmRect(0.0, 0.0, l.widthMm, l.heightMm), px, py, emptyList())
+        return begin(page.layer, page.surface ?: return false, MmRect(0.0, 0.0, l.widthMm, l.heightMm), px, py, emptyList())
     }
 
-    private fun placeOf(layer: app.gumpaper.app.surface.LyingLayer): ClipPlace = when {
+    private fun placeOf(layer: LyingLayer): ClipPlace = when {
         layer === page.layer -> pagePlace(); layer === margin.layer -> marginPlace(); else -> notebookPlace(notebook!!)
     }
 
-    private fun beginLetters(b: app.gumpaper.app.surface.LetterPen.Begin) { letterStyle?.let(::letterStyleOf)?.let { beginLetters(b, it) } }
+    private fun beginLetters(b: LetterPen.Begin) { letterStyle?.let(::letterStyleOf)?.let { beginLetters(b, it) } }
 
     /** Opens the typing box where the pen or finger began (LETTER-01), or in the lettering it tapped. */
-    private fun beginLetters(b: app.gumpaper.app.surface.LetterPen.Begin, style: app.gumpaper.core.model.LetterStyle) {
+    private fun beginLetters(b: LetterPen.Begin, style: LetterStyle) {
         val place = placeOf(b.layer)
         if (b.on != null) { typeIn(place, b.on); return }
         // The words run to the edge of their paper before they wrap; on endless paper, to the edge of the screen.
         val seen = place.host.view.width / place.host.pxPerMm.toDouble()
         val left = b.xMm - b.area.minX - EDGE_MM; val right = b.area.maxX - b.xMm - EDGE_MM
         val room = when (style.align) {
-            app.gumpaper.core.model.LetterAlign.LEFT -> right; app.gumpaper.core.model.LetterAlign.CENTRE -> 2 * minOf(left, right); app.gumpaper.core.model.LetterAlign.RIGHT -> left
-        }.coerceIn(MIN_LETTER_ROOM_MM, maxOf(MIN_LETTER_ROOM_MM, minOf(seen * 0.8, app.gumpaper.text.letter.LetterSetting.MAX_WRAP_MM)))
+            LetterAlign.LEFT -> right; LetterAlign.CENTRE -> 2 * minOf(left, right); LetterAlign.RIGHT -> left
+        }.coerceIn(MIN_LETTER_ROOM_MM, maxOf(MIN_LETTER_ROOM_MM, minOf(seen * 0.8, LetterSetting.MAX_WRAP_MM)))
         // The line stands with the pen's point half way up its letters.
-        val y = maxOf(b.yMm - app.gumpaper.text.letter.LetterTypesetter.baselineOf(style.sizeMm) + style.sizeMm * 0.33, b.area.minY)
-        val setting = app.gumpaper.text.letter.LetterSetting(style, b.wrapMm)
+        val y = maxOf(b.yMm - LetterTypesetter.baselineOf(style.sizeMm) + style.sizeMm * 0.33, b.area.minY)
+        val setting = LetterSetting(style, b.wrapMm)
         // A box pulled out keeps its place; words begun with a tap grow from where they line up.
-        val spot = app.gumpaper.app.letters.LetterEditor.Spot(b.xMm, y, roomMm = room, fresh = b.wrapMm == null)
-        openLetters(place, b.paper, app.gumpaper.text.paste.TypedText.EMPTY, setting, spot) { typed ->
+        val spot = LetterEditor.Spot(b.xMm, y, roomMm = room, fresh = b.wrapMm == null)
+        openLetters(place, b.paper, TypedText.EMPTY, setting, spot) { typed ->
             if (typed == null) return@openLetters
             val now = System.currentTimeMillis()
-            val surface = app.gumpaper.core.model.Surface(Id.new(now), place.workspace, app.gumpaper.core.model.SurfaceKind.LETTERING, parent = b.paper,
-                orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now), size = app.gumpaper.core.MmSize(typed.lettering.widthMm, typed.lettering.heightMm), createdAt = now, modifiedAt = now)
-            val o = lettered(app.gumpaper.core.model.PlacedObject(surface, app.gumpaper.core.model.ObjectLook(), typed.xMm, typed.yMm), typed.lettering)
+            val surface = Surface(Id.new(now), place.workspace, SurfaceKind.LETTERING, parent = b.paper,
+                orderKey = Placed.stackKeyOf(now), size = MmSize(typed.lettering.widthMm, typed.lettering.heightMm), createdAt = now, modifiedAt = now)
+            val o = lettered(PlacedObject(surface, ObjectLook(), typed.xMm, typed.yMm), typed.lettering)
             storeLetters(place, o)
-            place.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), place.workspace, b.before + app.gumpaper.core.edit.Op.AddObject(o)))
+            place.doc.perform(Edit(Id.new(now), place.workspace, b.before + Op.AddObject(o)))
             b.layer.land(o)
             refreshUndo()
         }
     }
 
     /** Types in lettering that already lies there (LETTER-03): one undo step, or none when nothing changed. */
-    private fun typeIn(place: ClipPlace, o: app.gumpaper.core.model.PlacedObject): Boolean {
+    private fun typeIn(place: ClipPlace, o: PlacedObject): Boolean {
         val was = o.letters?.let(graph.letters::of)?.lettering ?: return false
         clipMenu?.dismiss(); place.host.selected = null
         val seen = place.host.view.width / place.host.pxPerMm.toDouble()
-        val spot = app.gumpaper.app.letters.LetterEditor.Spot(o.xMm, o.yMm, o.rotDeg, o.scale, roomMm = maxOf(seen * 0.8 / o.scale, was.widthMm))
+        val spot = LetterEditor.Spot(o.xMm, o.yMm, o.rotDeg, o.scale, roomMm = maxOf(seen * 0.8 / o.scale, was.widthMm))
         openLetters(place, o.parent, was.text, was.setting, spot) { typed ->
-            val cur = place.host.clipById(o.id) as? app.gumpaper.core.model.PlacedObject ?: return@openLetters
+            val cur = place.host.clipById(o.id) as? PlacedObject ?: return@openLetters
             if (typed == null) takeOff(place, cur)
             else if (typed.lettering.text != was.text || typed.lettering.setting != was.setting) {
                 val next = lettered(cur, typed.lettering).placedAt(xMm = typed.xMm, yMm = typed.yMm)
@@ -2307,23 +2439,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** [o] showing [l] instead: its words under a new id, since what is stored never changes (ENG-16). */
-    private fun lettered(o: app.gumpaper.core.model.PlacedObject, l: app.gumpaper.text.letter.Lettering): app.gumpaper.core.model.PlacedObject {
+    private fun lettered(o: PlacedObject, l: Lettering): PlacedObject {
         val id = Id.new(); graph.letters.keep(id, l)
-        return o.copy(surface = o.surface.copy(size = app.gumpaper.core.MmSize(l.widthMm, l.heightMm), outline = null), look = o.look.copy(letters = id))
+        return o.copy(surface = o.surface.copy(size = MmSize(l.widthMm, l.heightMm), outline = null), look = o.look.copy(letters = id))
     }
 
     /** Saves the words of [o], before the edit that shows them (ENG-16, LETTER-07). */
-    private fun storeLetters(place: ClipPlace, o: app.gumpaper.core.model.PlacedObject) {
+    private fun storeLetters(place: ClipPlace, o: PlacedObject) {
         val id = o.letters ?: return; val l = graph.letters.of(id)?.lettering ?: return
-        val row = app.gumpaper.core.model.PastedText(id, place.workspace, l.text.encode(), l.layout.encode(), l.setting.encode())
-        graph.saves.submit(app.gumpaper.store.PendingWrite("lettering") { it.insertPastedText(row) })
+        val row = PastedText(id, place.workspace, l.text.encode(), l.layout.encode(), l.setting.encode())
+        graph.saves.submit(PendingWrite("lettering") { it.insertPastedText(row) })
     }
 
     /** The typing box over [paper]; [done] gets what was typed, or null when no words are left. */
-    private fun openLetters(place: ClipPlace, paper: Id, text: app.gumpaper.text.paste.TypedText, setting: app.gumpaper.text.letter.LetterSetting, spot: app.gumpaper.app.letters.LetterEditor.Spot, done: (app.gumpaper.app.letters.LetterEditor.Typed?) -> Unit) {
+    private fun openLetters(place: ClipPlace, paper: Id, text: TypedText, setting: LetterSetting, spot: LetterEditor.Spot, done: (LetterEditor.Typed?) -> Unit) {
         finishLetters(); clipMenu?.dismiss(); eraserPopup?.dismiss()
         val view = place.host.view; val layer = place.layer
-        val lies = object : app.gumpaper.app.letters.LetterEditor.Paper {
+        val lies = object : LetterEditor.Paper {
             private var last = 0f to 0f
             override fun at(xMm: Double, yMm: Double): Pair<Float, Float> { layer.toView(paper, xMm, yMm)?.let { (x, y) -> last = x + view.left to y + view.top }; return last }
             override val pxPerMm get() = place.host.pxPerMm
@@ -2332,8 +2464,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }
         val insets = rootWindowInsets
         @Suppress("DEPRECATION") val top = insets?.systemWindowInsetTop ?: 0
-        val styles = bagTools.contents.lettering().mapNotNull { it.stationery.style?.let(graph.reader::look) as? app.gumpaper.core.model.LetterStyle }
-        val v = app.gumpaper.app.letters.LetterEditor(context, graph.letters, lies, text, setting, spot, styles, bagTools.contents.swatches, top) { typed ->
+        val styles = bagTools.contents.lettering().mapNotNull { it.stationery.style?.let(graph.reader::look) as? LetterStyle }
+        val v = LetterEditor(context, graph.letters, lies, text, setting, spot, styles, bagTools.contents.swatches, top) { typed ->
             letterEditor?.let(::removeView); letterEditor = null
             done(typed)
             layer.typing = null
@@ -2346,35 +2478,35 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** Keeps what is being typed and closes the typing box (Back, or going elsewhere). */
     internal fun finishLetters(): Boolean { (letterEditor ?: return false).finish(); return true }
 
-    private fun shapeAndFrame(place: ClipPlace, p: app.gumpaper.core.model.Placed) =
-        app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.FRAME, "Shape and frame") { openLookCard(place, p) }
+    private fun shapeAndFrame(place: ClipPlace, p: Placed) =
+        HoldMenu.Item(IconDrawable.Icon.FRAME, "Shape and frame") { openLookCard(place, p) }
 
     /** A sticker cut and framed like photo [o], kept in the bag's sticker book (Section 9.2). */
-    private fun stickerOf(o: app.gumpaper.core.model.PlacedObject) {
+    private fun stickerOf(o: PlacedObject) {
         val size = o.surface.size!!
-        val k = (o.scale.toDouble()).coerceIn(app.gumpaper.core.model.Sheet.MIN_MM / minOf(size.width, size.height), app.gumpaper.core.model.Sheet.MAX_MM / maxOf(size.width, size.height))
+        val k = (o.scale.toDouble()).coerceIn(Sheet.MIN_MM / minOf(size.width, size.height), Sheet.MAX_MM / maxOf(size.width, size.height))
         val d = bagTools.contents.liveDividers.firstOrNull() ?: return
-        bagTools.keepSticker(app.gumpaper.core.model.Sheet(o.look.copy(cornerMm = o.look.cornerMm * k, frameMm = o.look.frameMm * k, borderMm = o.look.borderMm * k), size).times(k), app.gumpaper.core.model.Place(d.id, 40.0, 40.0))
-        android.widget.Toast.makeText(context, "The sticker is in your sticker book, in the bag.", android.widget.Toast.LENGTH_SHORT).show()
+        bagTools.keepSticker(Sheet(o.look.copy(cornerMm = o.look.cornerMm * k, frameMm = o.look.frameMm * k, borderMm = o.look.borderMm * k), size).times(k), Place(d.id, 40.0, 40.0))
+        Toast.makeText(context, "The sticker is in your sticker book, in the bag.", Toast.LENGTH_SHORT).show()
     }
 
     /** The open shape and frame card (test hook), or null. */
-    internal var lookCard: app.gumpaper.app.pictures.LookCard? = null
+    internal var lookCard: LookCard? = null
         private set
 
     /** OBJECT-17 to OBJECT-20: changes [p]'s shape, edge, frame or crop with a live preview, as one undo step. */
-    private fun openLookCard(place: ClipPlace, p: app.gumpaper.core.model.Placed) {
+    private fun openLookCard(place: ClipPlace, p: Placed) {
         closeLookCard(); clipMenu?.dismiss(); place.host.selected = null
-        val everywhere = app.gumpaper.core.MmRect(-1e6, -1e6, 1e6, 1e6)
+        val everywhere = MmRect(-1e6, -1e6, 1e6, 1e6)
         val ink = place.doc.inkIn(p.id, everywhere).mapNotNull { i -> graph.reader.style(i.style)?.let { i.portion to it } }
-        val renderer = app.gumpaper.ink.TileRenderer(graph.meshes)
+        val renderer = TileRenderer(graph.meshes)
         val swatches = bagTools.contents.swatches
-        val shapes = app.gumpaper.core.model.CutShape.entries
+        val shapes = CutShape.entries
         val v = when (p) {
-            is app.gumpaper.core.model.ScriptureClip -> {
+            is ScriptureClip -> {
                 val l = clipArt.layout(p) ?: return
-                val size = app.gumpaper.core.MmSize(l.widthMm, l.heightMm)
-                app.gumpaper.app.pictures.LookCard(context, "Shape and frame", size, p.look, p.scale, shapes.take(2), canCrop = false, swatches, draw = { c, look, k, _ ->
+                val size = MmSize(l.widthMm, l.heightMm)
+                LookCard(context, "Shape and frame", size, p.look, p.scale, shapes.take(2), canCrop = false, swatches, draw = { c, look, k, _ ->
                     // Clippings draw in pixels from their padded corner.
                     val pad = clipArt.padOf(look).toFloat()
                     c.save(); c.translate(-pad, -pad); c.scale((1 / k).toFloat(), (1 / k).toFloat())
@@ -2382,9 +2514,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                     c.restore()
                 }, onDone = { look -> commitLook(place, p, look) }, onClose = { closeLookCard() })
             }
-            is app.gumpaper.core.model.PlacedObject -> {
+            is PlacedObject -> {
                 val bag = notebook?.book?.bag ?: bible.bag
-                app.gumpaper.app.pictures.LookCard(context, "Shape and frame", p.surface.size!!, p.look, p.scale, shapes, canCrop = true, swatches, draw = { c, look, k, region ->
+                LookCard(context, "Shape and frame", p.surface.size!!, p.look, p.scale, shapes, canCrop = true, swatches, draw = { c, look, k, region ->
                     graph.objectArt.draw(c, p.looking(look).copy(rotDeg = 0f), bag, k, region, ink, renderer, Ui.palette.dark)
                 }, onDone = { look -> commitLook(place, p, look) }, onClose = { closeLookCard() })
             }
@@ -2395,12 +2527,12 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    private fun commitLook(place: ClipPlace, p: app.gumpaper.core.model.Placed, look: app.gumpaper.core.model.ObjectLook) {
+    private fun commitLook(place: ClipPlace, p: Placed, look: ObjectLook) {
         closeLookCard()
         // As it lies now: it may have been undone or moved meanwhile.
         when (val cur = place.host.clipById(p.id)) {
-            is app.gumpaper.core.model.ScriptureClip -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
-            is app.gumpaper.core.model.PlacedObject -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
+            is ScriptureClip -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
+            is PlacedObject -> if (cur.look != look) commitClip(place, cur, cur.looking(look))
             else -> Unit
         }
     }
@@ -2413,8 +2545,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     var onPickPicture: (() -> Unit)? = null
 
     /** The picture on the clipboard, or null when what was copied is not one. */
-    private fun copiedPicture(): android.net.Uri? {
-        val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip ?: return null
+    private fun copiedPicture(): Uri? {
+        val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
         if (clip.itemCount == 0) return null
         val uri = clip.getItemAt(0).uri ?: return null
         val types = (0 until clip.description.mimeTypeCount).map { clip.description.getMimeType(it) } + listOfNotNull(runCatching { context.contentResolver.getType(uri) }.getOrNull())
@@ -2429,57 +2561,57 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (copied == null) { pick(); return }
         val bar = clusterView ?: return pick()
         val x = bar.left + bar.translationX; val y = bar.top + bar.translationY
-        val r = android.graphics.RectF(x + pictureButton.left, y + pictureButton.top, x + pictureButton.right, y + pictureButton.bottom)
-        app.gumpaper.app.surface.HoldMenu.show(this, r, "Add a picture", listOf(
-            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.PASTE, "Paste the copied one") { takePicture(copied) },
-            app.gumpaper.app.surface.HoldMenu.Item(app.gumpaper.app.IconDrawable.Icon.PICTURE, "Choose from the tablet") { pick() },
-        ), sides = listOf(app.gumpaper.app.surface.HoldMenu.Side.BELOW, app.gumpaper.app.surface.HoldMenu.Side.LEFT))
+        val r = RectF(x + pictureButton.left, y + pictureButton.top, x + pictureButton.right, y + pictureButton.bottom)
+        HoldMenu.show(this, r, "Add a picture", listOf(
+            HoldMenu.Item(IconDrawable.Icon.PASTE, "Paste the copied one") { takePicture(copied) },
+            HoldMenu.Item(IconDrawable.Icon.PICTURE, "Choose from the tablet") { pick() },
+        ), sides = listOf(HoldMenu.Side.BELOW, HoldMenu.Side.LEFT))
     }
 
     /** Who asked for the picture being picked; null means it goes on the page. */
-    private var pictureWanted: ((app.gumpaper.core.model.Picture) -> Unit)? = null
+    private var pictureWanted: ((Picture) -> Unit)? = null
 
     /** Makes a stored picture off the UI thread and lists it in the bag. */
-    private fun bringPicture(make: () -> app.gumpaper.core.model.Picture, got: (app.gumpaper.core.model.Picture) -> Unit) {
-        fun say(text: String) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+    private fun bringPicture(make: () -> Picture, got: (Picture) -> Unit) {
+        fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         if (graph.saves.refuseImports) { say("Storage is full, so no pictures can be added until space is freed."); return }
         importer.execute {
             val made = runCatching(make)
             post {
-                made.onSuccess { p -> graph.saves.submit(app.gumpaper.store.PendingWrite("picture") { it.insertPicture(p) }); got(p) }
-                    .onFailure { e -> android.util.Log.w("GumPaper", "picture not imported", e); say("That file could not be read as a picture.") }
+                made.onSuccess { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }); got(p) }
+                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); say("That file could not be read as a picture.") }
             }
         }
     }
 
     /** What this bag takes on the tablet, and freeing pictures nothing uses (IMPORT-04, IMPORT-05). */
     private val bagStorage by lazy {
-        app.gumpaper.app.pictures.BagStorage(graph, bible.bag) {
+        BagStorage(graph, bible.bag) {
             // Still in the hand: not on a page yet, so nothing in the store says it is used.
             listOfNotNull(page.layer, margin.layer, notebook?.view?.layer).mapNotNullTo(HashSet()) { it.pending?.look?.picture }
         }
     }
 
     /** Pictures for the workshop: patterns and stickers made from them (Section 9.2). */
-    internal val pictureDesk = object : app.gumpaper.app.bag.PictureDesk {
+    internal val pictureDesk = object : PictureDesk {
         override val bag: Id get() = bible.bag
         override val art get() = graph.objectArt
-        override fun pick(got: (app.gumpaper.core.model.Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
-        override fun copied(): (((app.gumpaper.core.model.Picture) -> Unit) -> Unit)? = copiedPicture()?.let { uri -> { got -> bringPicture({ graph.pictures.import(bag, uri, System.currentTimeMillis()) }, got) } }
-        override fun keep(drawn: android.graphics.Bitmap, got: (app.gumpaper.core.model.Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
+        override fun pick(got: (Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
+        override fun copied(): (((Picture) -> Unit) -> Unit)? = copiedPicture()?.let { uri -> { got -> bringPicture({ graph.pictures.import(bag, uri, System.currentTimeMillis()) }, got) } }
+        override fun keep(drawn: Bitmap, got: (Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
         override val storage get() = bagStorage
-        override fun outline(picture: app.gumpaper.core.model.Picture, got: (List<DoubleArray>) -> Unit) {
+        override fun outline(picture: Picture, got: (List<DoubleArray>) -> Unit) {
             importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.getOrDefault(emptyList()); post { got(rings) } }
         }
     }
 
-    private val importer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-import").apply { isDaemon = true } }
+    private val importer = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-import").apply { isDaemon = true } }
     /** The import running now; a newer one, or cancelling, makes it lay nothing down. */
     private var importing = 0
-    private var placeBar: app.gumpaper.app.pictures.PlaceBar? = null
+    private var placeBar: PlaceBar? = null
 
     /** Reads the picture at [uri] into the bag off the UI thread, then holds it over the page to be placed. */
-    fun takePicture(uri: android.net.Uri) {
+    fun takePicture(uri: Uri) {
         pictureWanted?.let { got -> pictureWanted = null; bringPicture({ graph.pictures.import(bible.bag, uri, System.currentTimeMillis()) }, got); return }
         val n = notebook
         settleHeld()
@@ -2491,22 +2623,22 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         importer.execute {
             val got = runCatching { graph.pictures.import(bag, uri, System.currentTimeMillis()) }
             // Read its display copy now, so it shows the moment it is held.
-            got.getOrNull()?.let { p -> graph.pictures.copy(bag, p.hash, app.gumpaper.core.model.PictureSizes.halving(p.widthPx, 900.0)) }
+            got.getOrNull()?.let { p -> graph.pictures.copy(bag, p.hash, PictureSizes.halving(p.widthPx, 900.0)) }
             post {
-                got.getOrNull()?.let { p -> graph.saves.submit(app.gumpaper.store.PendingWrite("picture") { it.insertPicture(p) }) }
+                got.getOrNull()?.let { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }) }
                 if (job != importing || notebook !== n) return@post
-                got.onSuccess { p -> holdNew(app.gumpaper.core.model.SurfaceKind.PHOTO, app.gumpaper.core.model.ObjectLook(picture = p.hash), photoSize(p.widthPx, p.heightPx)) }
-                    .onFailure { e -> android.util.Log.w("GumPaper", "picture not imported", e); showBar().fail("That file could not be read as a picture.") }
+                got.onSuccess { p -> holdNew(SurfaceKind.PHOTO, ObjectLook(picture = p.hash), photoSize(p.widthPx, p.heightPx)) }
+                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); showBar().fail("That file could not be read as a picture.") }
             }
         }
     }
 
     /** A photo starts a comfortable size for its page: up to about a postcard, never wider than most of the page. */
-    private fun photoSize(w: Int, h: Int): app.gumpaper.core.MmSize {
+    private fun photoSize(w: Int, h: Int): MmSize {
         val n = notebook
         val room = if (n == null) bibleRoom() else minOf(n.binding.widthMm?.let { it * 0.62 } ?: 110.0, 110.0)
         val k = room / maxOf(w, h)
-        return app.gumpaper.core.MmSize(w * k, h * k)
+        return MmSize(w * k, h * k)
     }
 
     /** The longest side of something new held over the Bible: small enough to leave its text in sight while it finds its place. */
@@ -2517,10 +2649,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * (OBJECT-09). It is laid down by "Place it", a tap beside it, or the pen landing; Back or the
      * cross puts it away with nothing created (NAV-11).
      */
-    internal fun holdNew(kind: app.gumpaper.core.model.SurfaceKind, look: app.gumpaper.core.model.ObjectLook, size: app.gumpaper.core.MmSize, keepsake: Id? = null) {
+    internal fun holdNew(kind: SurfaceKind, look: ObjectLook, size: MmSize, keepsake: Id? = null) {
         val n = notebook
         val now = System.currentTimeMillis()
-        val layer: app.gumpaper.app.surface.LyingLayer; val parent: Id; val x: Double; val y: Double
+        val layer: LyingLayer; val parent: Id; val x: Double; val y: Double
         if (n != null) {
             val v = n.view; val i = v.currentPage
             parent = v.pages.getOrNull(i)?.id ?: return
@@ -2531,8 +2663,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             layer = page.layer
             val (cx, cy) = page.toSurface(page.width / 2f, page.chromeTopPx + (page.height - page.chromeTopPx) / 2f); x = cx; y = cy
         }
-        val surface = app.gumpaper.core.model.Surface(Id.new(now), n?.book?.id ?: bible.id, kind, parent = parent, orderKey = "", size = size, createdAt = now, modifiedAt = now)
-        layer.pending = app.gumpaper.core.model.PlacedObject(surface, look, x - size.width / 2, y - size.height / 2, keepsake = keepsake).looking(look)
+        val surface = Surface(Id.new(now), n?.book?.id ?: bible.id, kind, parent = parent, orderKey = "", size = size, createdAt = now, modifiedAt = now)
+        layer.pending = PlacedObject(surface, look, x - size.width / 2, y - size.height / 2, keepsake = keepsake).looking(look)
         if (n != null) n.input.onPlace = { placeNew() }
         else {
             input.onPlace = { placeNew() }
@@ -2543,7 +2675,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** The paper something new is still being placed on, or null. */
-    private fun placingLayer(): app.gumpaper.app.surface.LyingLayer? =
+    private fun placingLayer(): LyingLayer? =
         listOfNotNull(notebook?.view?.layer, page.layer, margin.layer).firstOrNull { it.pending != null }
 
     /**
@@ -2573,8 +2705,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val moved = o.withSurface(o.surface.copy(parent = parent)).placedAt(scale = scale)
         val c = moved.centre
         from.pending = null
-        to.pending = moved.placedAt(xMm = moved.xMm + cx - c.x, yMm = moved.yMm + cy - c.y) as app.gumpaper.core.model.PlacedObject
-        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        to.pending = moved.placedAt(xMm = moved.xMm + cx - c.x, yMm = moved.yMm + cy - c.y) as PlacedObject
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         return true
     }
 
@@ -2600,11 +2732,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             else { x = c.x.coerceAtLeast(0.0); y = c.y.coerceAtLeast(0.0) }
         }
         val now = System.currentTimeMillis()
-        val laid = o.withSurface(o.surface.copy(parent = parent, orderKey = app.gumpaper.core.model.Placed.stackKeyOf(now), createdAt = now, modifiedAt = now))
-            .placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y).let { app.gumpaper.app.surface.ClipGestures.gentleSnap(it) } as app.gumpaper.core.model.PlacedObject
-        val add = app.gumpaper.core.edit.Op.AddObject(laid)
-        if (n != null) n.doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), n.book.id, n.input.materialize(parent) + add))
-        else doc.perform(app.gumpaper.core.edit.Edit(Id.new(now), bible.id, listOf(add)))
+        val laid = o.withSurface(o.surface.copy(parent = parent, orderKey = Placed.stackKeyOf(now), createdAt = now, modifiedAt = now))
+            .placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y).let { ClipGestures.gentleSnap(it) } as PlacedObject
+        val add = Op.AddObject(laid)
+        if (n != null) n.doc.perform(Edit(Id.new(now), n.book.id, n.input.materialize(parent) + add))
+        else doc.perform(Edit(Id.new(now), bible.id, listOf(add)))
         layer.land(laid); layer.tellHeld(laid)
         layer.pending = null
         input.placing = null
@@ -2620,11 +2752,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val o = l.pending!!
         val (x, y) = page.toSurface(page.width / 2f, page.height / 2f); val c = o.centre
         l.pending = null
-        page.layer.pending = o.withSurface(o.surface.copy(parent = s)).placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y) as app.gumpaper.core.model.PlacedObject
+        page.layer.pending = o.withSurface(o.surface.copy(parent = s)).placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y) as PlacedObject
     }
 
-    private fun showBar(): app.gumpaper.app.pictures.PlaceBar {
-        val b = placeBar ?: app.gumpaper.app.pictures.PlaceBar(context, onPlace = { placeNew() }, onCancel = { cancelPending() }).also {
+    private fun showBar(): PlaceBar {
+        val b = placeBar ?: PlaceBar(context, onPlace = { placeNew() }, onCancel = { cancelPending() }).also {
             placeBar = it; it.elevation = Ui.dp(context, 30f)
             addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 // Clear of Android's own bar, which draws over the app.
@@ -2637,13 +2769,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun hideBar() { placeBar?.let { removeView(it) }; placeBar = null }
 
     /** Changes an unfinished clipping's verses in the range picker: one undo step, rewrapped at its width. */
-    private fun changeClipVerses(place: ClipPlace, c: app.gumpaper.core.model.ScriptureClip) {
+    private fun changeClipVerses(place: ClipPlace, c: ScriptureClip) {
         place.host.selected = null
         openClipPicker(initial = ClipRange(c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse), fixedSource = c.sourceBook) { _, code, fc, fv, tc, tv ->
-            val cur = (place.host.clipById(c.id) as? app.gumpaper.core.model.ScriptureClip)?.takeIf { it.unfinished } ?: return@openClipPicker
+            val cur = (place.host.clipById(c.id) as? ScriptureClip)?.takeIf { it.unfinished } ?: return@openClipPicker
             val l = clipArt.typeset(cur.sourceBook, code, fc, fv, tc, tv, cur.widthMm) ?: return@openClipPicker
             val next = cur.copy(surface = cur.surface.copy(division = "bible:$code"),
-                bookCode = code, fromChapter = fc, fromVerse = fv, toChapter = tc, toVerse = tv).sized(app.gumpaper.core.MmSize(cur.widthMm, l.heightMm))
+                bookCode = code, fromChapter = fc, fromVerse = fv, toChapter = tc, toVerse = tv).sized(MmSize(cur.widthMm, l.heightMm))
             place.painters().forEach { it?.seed(next, l) }
             commitClip(place, cur, next)
         }
@@ -2653,7 +2785,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * XREF-07: where a clipping's cross references come from: its own Bible, or the default one
      * (named in the slip) while its own is in the wastebasket or thrown away.
      */
-    private fun xrefBible(c: app.gumpaper.core.model.ScriptureClip): Pair<Id, String?> {
+    private fun xrefBible(c: ScriptureClip): Pair<Id, String?> {
         val own = graph.reader.books(bible.bag).firstOrNull { it.id == c.sourceBook }
         if (own != null && own.trashedAt == null) return c.sourceBook to null
         val d = BibleShelf.defaultBible(graph.reader, bible.bag) ?: return c.sourceBook to null
@@ -2662,13 +2794,13 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** Opens a clipping's passage in its Bible (from the notebook: Back returns to the notebook's Bible view). */
-    internal fun showPassage(c: app.gumpaper.core.model.ScriptureClip) {
+    internal fun showPassage(c: ScriptureClip) {
         // CLIP-11: the link pauses while its Bible is in the wastebasket and ends when it is thrown away.
         val own = graph.reader.books(bible.bag).firstOrNull { it.id == c.sourceBook }
         if (own == null || own.trashedAt != null) {
             val why = if (own == null) "The Bible this clipping was cut from was thrown away. The clipping keeps its words and reference."
                 else "The Bible this clipping was cut from is in the wastebasket. Put it back to follow the link again."
-            android.widget.Toast.makeText(context, why, android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(context, why, Toast.LENGTH_LONG).show()
             return
         }
         if (c.sourceBook != bible.id) {
@@ -2684,7 +2816,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun scrollOf(code: String, ch: Int) = scrolls.indexOfFirst { it.bookId == code && (it.chapter == null || it.chapter == ch) }
 
     /** Shows the passage [c] was cut from in this Bible. Where it was left from is already in the history. */
-    internal fun landOnPassage(c: app.gumpaper.core.model.ScriptureClip) {
+    internal fun landOnPassage(c: ScriptureClip) {
         landOnVerse(c.bookCode, c.fromChapter, c.fromVerse)
     }
 
@@ -2697,7 +2829,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val k = page.pxPerMm
         val above = if (k > 0f) maxOf(8.0, page.chromeTopPx / k + 3.0) else 8.0
         val y = (l.verses.firstOrNull { it.chapter == ch && it.verse == v }?.top ?: l.chapterTop(ch) ?: 0.0) - above
-        if (i != index) { notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED); openBook(i, y) } else page.jumpTo(y)
+        if (i != index) { notes.clear(NoteFocus.Reason.BOOK_CHANGED); openBook(i, y) } else page.jumpTo(y)
         return true
     }
 
@@ -2719,8 +2851,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val home = books[c.book] ?: return@mapNotNull null
             if (home.trashedAt != null) return@mapNotNull null
             val y = l.verses.firstOrNull { it.chapter == c.fromChapter && it.verse == c.fromVerse }?.top ?: return@mapNotNull null
-            val argb = if (home.kind == app.gumpaper.core.model.BookKind.NOTEBOOK)
-                covers.getOrPut(home.id) { app.gumpaper.store.NotebookShelf.binding(graph.reader, home.id)?.coverArgb ?: Ui.ACCENT }
+            val argb = if (home.kind == BookKind.NOTEBOOK)
+                covers.getOrPut(home.id) { NotebookShelf.binding(graph.reader, home.id)?.coverArgb ?: Ui.ACCENT }
             else Ui.ACCENT
             StudyView.Backlink(c.id, y, argb)
         }.sortedBy { it.yMm }
@@ -2739,7 +2871,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                 val at = scrolls.indexOfFirst { it.surface.id == (note?.scroll ?: c.parent) }
                 if (at < 0) return
                 recordHop(link = true)
-                notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+                notes.clear(NoteFocus.Reason.BOOK_CHANGED)
                 val top = note?.let { graph.reader.noteTop(it.id, it.scroll) } ?: c.yMm
                 openBook(at, top - page.height / 3.0 / page.pxPerMm)
             } else recordHop(link = true)
@@ -2747,7 +2879,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             if (note != null) { openMargin(); showInMargin(note.id, c.yMm) }
             return
         }
-        val book = app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id == c.book } ?: return
+        val book = NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id == c.book } ?: return
         recordHop(link = true); openNotebook(book, record = false)
         val n = notebook ?: return
         n.view.post {
@@ -2795,10 +2927,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val v = collection ?: return
         if (!collectionReturned) recordHop()
         val at = v.place
-        nav.push(app.gumpaper.core.nav.NavLocation("${v.keepsake}$COLLECTION${at.book ?: ""}/${at.scroll ?: ""}", at.rows, 0f, 0.0, link = true)); saveNav()
+        nav.push(NavLocation("${v.keepsake}$COLLECTION${at.book ?: ""}/${at.scroll ?: ""}", at.rows, 0f, 0.0, link = true)); saveNav()
         closeCollection(); closeBag(); closeWorkshop(); contentsReturn = false
         // TAG-14: a cover opens its book where it was left.
-        if (r.book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) { openNotebook(r.book, record = false); if (r.paper != null) showUseOnPage(r) }
+        if (r.book.kind == BookKind.NOTEBOOK) { openNotebook(r.book, record = false); if (r.paper != null) showUseOnPage(r) }
         else if (r.book.id != bible.id) { settleHeld(); if (r.paper == null) onOpenBible?.invoke(r.book) else onOpenBibleThen?.invoke(r.book) { it.showUseOnScroll(r) } }
         else if (r.paper == null) closeNotebook()
         else showUseOnScroll(r)
@@ -2818,7 +2950,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val i = scrolls.indexOfFirst { it.key == r.scroll?.key }
         if (i < 0) return
         closeNotebook()
-        if (i != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+        if (i != index) notes.clear(NoteFocus.Reason.BOOK_CHANGED)
         val note = r.note
         val top = if (note == null) r.box.minY else r.noteY
         // A third of the way down, with what comes before it still in view.
@@ -2840,21 +2972,21 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
 
     /** Lamplight falls on the uses for a moment, so the eye finds them. */
     private fun lightUses(r: KeepsakeUses.Result) =
-        glow(r.uses.map { app.gumpaper.text.layout.VerseHit.Box(it.box.minX, it.box.minY - 0.6, it.box.maxX, it.box.maxY + 0.6) })
+        glow(r.uses.map { VerseHit.Box(it.box.minX, it.box.minY - 0.6, it.box.maxX, it.box.maxY + 0.6) })
 
     /** Lights [mine] on the Bible page, fading after a moment. */
-    private fun glow(mine: List<app.gumpaper.text.layout.VerseHit.Box>) {
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+    private fun glow(mine: List<VerseHit.Box>) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
         litAnim?.cancel(); page.lit = mine
-        litAnim = android.animation.ValueAnimator.ofFloat(1f, 1f, 0f).apply {
+        litAnim = ValueAnimator.ofFloat(1f, 1f, 0f).apply {
             duration = LIGHT_MS; addUpdateListener { if (page.lit === mine) page.litLevel = it.animatedValue as Float }
-            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { if (page.lit === mine) { page.lit = emptyList(); page.litLevel = 0f } } })
+            addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(a: Animator) { if (page.lit === mine) { page.lit = emptyList(); page.litLevel = 0f } } })
             start()
         }
     }
 
     /** Back to a collection it left by one of its clippings: the same part of it, as far down. */
-    private fun returnToCollection(to: app.gumpaper.core.nav.NavLocation) {
+    private fun returnToCollection(to: NavLocation) {
         val k = keepsake(to.book.substringBefore(':'))?.stationery?.keepsake ?: error("the Keepsake is gone")
         val (book, scroll) = to.book.substringAfter(COLLECTION).split('/').let { it[0] to it.getOrElse(1) { "" } }
         openCollection(k, CollectionView.Place(book.takeIf { it.isNotEmpty() }?.let(Id::parse), scroll.ifEmpty { null }, to.yMm))
@@ -2891,7 +3023,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     /** The notebook last open beside this Bible: a passage held while reading can be laid in it. */
     private val lastNotebookKey get() = "study.notebook.last.${bible.id}"
     private fun lastNotebook(): Book? = graph.reader.meta(lastNotebookKey)?.let { id ->
-        app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }
+        NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }
     }
 
     /**
@@ -2904,8 +3036,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         if (record) recordHop() // NAV-04: opening a notebook is a book switch
         finishLetters(); settleHeld()
         notebook?.let { it.release(); removeView(it.view) }
-        notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
-        val n = app.gumpaper.app.notebook.NotebookMode(context, graph, book, ipv, clipArt)
+        notes.clear(NoteFocus.Reason.BOOK_CHANGED)
+        val n = NotebookMode(context, graph, book, ipv, clipArt)
         notebook = n; pageWords.open(n)
         addView(n.view, indexOfChild(ipv), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         listOf(page, margin, divider).forEach { it.visibility = INVISIBLE }
@@ -2956,14 +3088,14 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** The page overview card (NOTE-05), when open. */
-    internal var pageOverview: app.gumpaper.app.notebook.PageOverview? = null
+    internal var pageOverview: PageOverview? = null
         private set
 
     internal fun openPageOverview() {
         val n = notebook ?: return
         if (!n.binding.paged) return
         closePageOverview(); finishLoose()
-        val o = app.gumpaper.app.notebook.PageOverview(context, n, onPick = { i -> closePageOverview(); n.view.showPage(i, animate = false) }, onClose = { closePageOverview() },
+        val o = PageOverview(context, n, onPick = { i -> closePageOverview(); n.view.showPage(i, animate = false) }, onClose = { closePageOverview() },
             onShare = { i -> openNotebookExport(i) })
         o.elevation = Ui.dp(context, 36f)
         pageOverview = o
@@ -2971,7 +3103,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** The notebook's contents page (NOTE-08), when open. */
-    internal var contents: app.gumpaper.app.notebook.ContentsPage? = null
+    internal var contents: ContentsPage? = null
         private set
     /** Set after a jump from the contents: Back returns there in one press (WU-22). */
     private var contentsReturn = false
@@ -2980,7 +3112,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val n = notebook ?: return
         closeContents(); closePageOverview()
         contentsReturn = false
-        val c = app.gumpaper.app.notebook.ContentsPage(context, n,
+        val c = ContentsPage(context, n,
             onPick = { h -> closeContents(); n.showHeading(h); contentsReturn = true },
             onPages = if (n.binding.paged) ({ closeContents(); openPageOverview() }) else null,
             onClose = { closeContents() },
@@ -3006,10 +3138,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     // ---- Sharing as PDF or PNG (WU-30, EXPORT-01) ----
 
     /** The share card, when open. */
-    internal var exportCard: app.gumpaper.app.export.ExportCard? = null
+    internal var exportCard: ExportCard? = null
         private set
 
-    private fun showExport(card: app.gumpaper.app.export.ExportCard) {
+    private fun showExport(card: ExportCard) {
         closeExport()
         card.elevation = Ui.dp(context, 44f)
         exportCard = card
@@ -3023,7 +3155,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     }
 
     /** How many things on [paper] show a picture. */
-    private fun photosOn(layer: app.gumpaper.app.surface.LyingLayer, paper: Id) = layer.on(paper).count { (it as? app.gumpaper.core.model.PlacedObject)?.look?.picture != null }
+    private fun photosOn(layer: LyingLayer, paper: Id) = layer.on(paper).count { (it as? PlacedObject)?.look?.picture != null }
 
     /**
      * The share card for the open notebook: pages of a paged notebook, starting from [pageIndex]
@@ -3036,11 +3168,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val current = ((pageIndex ?: n.view.currentPage) + 1).coerceIn(1, stored.coerceAtLeast(1))
         val paged = n.binding.paged
         fun photosIn(range: IntRange) = n.stored.filterIndexed { i, _ -> !paged || i + 1 in range }.sumOf { s -> photosOn(n.view.layer, s.id) }
-        showExport(app.gumpaper.app.export.ExportCard(context, if (paged) "Share pages" else "Share this notebook", if (paged) stored else 0, current,
+        showExport(ExportCard(context, if (paged) "Share pages" else "Share this notebook", if (paged) stored else 0, current,
             export = { range, format, _, quality ->
-                val sheets = if (paged) app.gumpaper.app.notebook.NotebookSheets.pages(n, range) else app.gumpaper.app.notebook.NotebookSheets.canvas(n)
-                val words = if (paged) app.gumpaper.core.export.ExportPlan.rangeWords(range, stored) else "canvas"
-                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf("notebook"), words, quality = quality, photos = photosIn(range))
+                val sheets = if (paged) NotebookSheets.pages(n, range) else NotebookSheets.canvas(n)
+                val words = if (paged) ExportPlan.rangeWords(range, stored) else "canvas"
+                Exporter.write(context, graph.meshes, sheets, format, listOf("notebook"), words, quality = quality, photos = photosIn(range))
             },
             onClose = { closeExport() }, hasPhotos = { r, _ -> photosIn(r) > 0 }))
     }
@@ -3060,9 +3192,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val current = (anchors.indexOfFirst { it.chapter == currentChapter } + 1).coerceIn(1, count)
         // Counted for the whole book on screen: near enough to share out the memory photos take.
         fun photosIn(notes: Boolean) = photosOn(page.layer, s.surface.id) + if (notes) margin.sections.sumOf { photosOn(margin.layer, it.note.section) } else 0
-        showExport(app.gumpaper.app.export.ExportCard(context, "Share ${s.name}", if (count > 1) count else 0, current,
+        showExport(ExportCard(context, "Share ${s.name}", if (count > 1) count else 0, current,
             export = { range, format, notes, quality ->
-                val sheets = java.util.concurrent.FutureTask { BibleSheets.chapters(page, margin, range, notes) }.also { post(it) }.get()
+                val sheets = FutureTask { BibleSheets.chapters(page, margin, range, notes) }.also { post(it) }.get()
                 val first = anchors.getOrNull(range.first - 1)?.chapter ?: s.chapter
                 val last = anchors.getOrNull(range.last - 1)?.chapter ?: s.chapter
                 val words = when {
@@ -3070,7 +3202,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
                     first == last -> "${s.name} $first"
                     else -> "${s.name} $first-$last"
                 }
-                app.gumpaper.app.export.Exporter.write(context, graph.meshes, sheets, format, listOf(words), if (notes) "with notes" else "", quality = quality, photos = photosIn(notes))
+                Exporter.write(context, graph.meshes, sheets, format, listOf(words), if (notes) "with notes" else "", quality = quality, photos = photosIn(notes))
             },
             onClose = { closeExport() }, unit = "chapter", option = "With margin notes", hasPhotos = { _, notes -> photosIn(notes) > 0 }))
     }
@@ -3079,9 +3211,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     internal fun openNoteExport(sec: MarginView.Section) {
         val sheet = margin.exportSheet(sec) ?: return
         val photos = photosOn(margin.layer, sec.note.section)
-        val where = sec.fragments.firstOrNull()?.let { f -> page.layout?.let { l -> app.gumpaper.text.layout.Clipping.reference(l, f, margin.bookName) } } ?: margin.bookName
-        showExport(app.gumpaper.app.export.ExportCard(context, "Share note", 0, 1,
-            export = { _, format, _, quality -> app.gumpaper.app.export.Exporter.write(context, graph.meshes, listOf(sheet), format, listOf("note"), where, quality = quality, photos = photos) },
+        val where = sec.fragments.firstOrNull()?.let { f -> page.layout?.let { l -> Clipping.reference(l, f, margin.bookName) } } ?: margin.bookName
+        showExport(ExportCard(context, "Share note", 0, 1,
+            export = { _, format, _, quality -> Exporter.write(context, graph.meshes, listOf(sheet), format, listOf("note"), where, quality = quality, photos = photos) },
             onClose = { closeExport() }, hasPhotos = { _, _ -> photos > 0 }))
     }
 
@@ -3096,21 +3228,21 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * SAFE-07: if a step changed something off screen, in another book or in a collapsed margin,
      * the view pans (and opens the margin) to show it: read-first, no focus, no history entry.
      */
-    private fun reveal(edit: app.gumpaper.core.edit.Edit?) {
+    private fun reveal(edit: Edit?) {
         edit ?: return
         val portions = edit.ops.flatMap { op ->
             when (op) {
-                is app.gumpaper.core.edit.Op.AddMark -> op.portions
-                is app.gumpaper.core.edit.Op.RemoveMark -> op.portions
-                is app.gumpaper.core.edit.Op.ReplacePortions -> op.removed + op.added
+                is Op.AddMark -> op.portions
+                is Op.RemoveMark -> op.portions
+                is Op.ReplacePortions -> op.removed + op.added
                 else -> emptyList()
             }
         }
         val noteIds = edit.ops.mapNotNull { op ->
             when (op) {
-                is app.gumpaper.core.edit.Op.AddAnnotation -> op.note.id
-                is app.gumpaper.core.edit.Op.RemoveAnnotation -> op.note.id
-                is app.gumpaper.core.edit.Op.TrashAnnotation -> op.note
+                is Op.AddAnnotation -> op.note.id
+                is Op.RemoveAnnotation -> op.note.id
+                is Op.TrashAnnotation -> op.note
                 else -> null
             }
         }.toMutableSet()
@@ -3121,7 +3253,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             val (i, ps) = target
             val top = ps.minOf { it.bounds.minY }; val bottom = ps.maxOf { it.bounds.maxY }
             val viewH = page.height / page.pxPerMm
-            if (i != index) { notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED); openBook(i, top - viewH * 0.3) }
+            if (i != index) { notes.clear(NoteFocus.Reason.BOOK_CHANGED); openBook(i, top - viewH * 0.3) }
             else if (bottom < page.oy || top > page.oy + viewH) page.jumpTo(top - viewH * 0.3)
         }
         // Ink in a margin section: open the margin and line the section up.
@@ -3150,7 +3282,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * where). A Bible's history from before notebooks joined is read in once.
      */
     private val navKey get() = "study.nav.bag.${bible.bag}"
-    val nav: app.gumpaper.core.nav.NavHistory by lazy {
+    val nav: NavHistory by lazy {
         graph.nav(bible.bag, navKey) {
             graph.reader.meta("study.nav.${bible.id}")?.split(';')?.filter { it.isNotEmpty() }?.joinToString(";") { "${bible.id}:$it" }
         }
@@ -3162,9 +3294,9 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         return scrolls.indexOfFirst { it.key == k }.takeIf { it >= 0 } ?: scrolls.indexOfFirst { it.bookId == k }
     }
 
-    private fun here(): app.gumpaper.core.nav.NavLocation? {
-        notebook?.let { n -> return app.gumpaper.core.nav.NavLocation("${n.book.id}:", n.view.oy, n.view.pxPerMm, n.view.ox) }
-        return scrolls.getOrNull(index)?.let { app.gumpaper.core.nav.NavLocation("${bible.id}:${it.key}", page.oy, page.pxPerMm, page.ox) }
+    private fun here(): NavLocation? {
+        notebook?.let { n -> return NavLocation("${n.book.id}:", n.view.oy, n.view.pxPerMm, n.view.ox) }
+        return scrolls.getOrNull(index)?.let { NavLocation("${bible.id}:${it.key}", page.oy, page.pxPerMm, page.ox) }
     }
 
     /** NAV-08: a deleted book's places leave the history for good. */
@@ -3174,7 +3306,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun recordHop(link: Boolean = false) {
         val h = here()?.copy(link = link) ?: return
         val last = nav.peek()
-        if (last != null && last.book == h.book && kotlin.math.abs(last.yMm - h.yMm) < 1.0) { if (last.link == link) return; nav.pop() }
+        if (last != null && last.book == h.book && abs(last.yMm - h.yMm) < 1.0) { if (last.link == link) return; nav.pop() }
         nav.push(h); saveNav()
     }
 
@@ -3187,11 +3319,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      */
     fun goBack(biblesOnly: Boolean = false): Boolean {
         // Only bound, live books: drafts and the wastebasket are never history places (NAV-08).
-        val books = (BibleShelf.bibles(graph.reader, bible.bag) + app.gumpaper.store.NotebookShelf.notebooks(graph.reader, bible.bag)).associateBy { it.id.toString() }
+        val books = (BibleShelf.bibles(graph.reader, bible.bag) + NotebookShelf.notebooks(graph.reader, bible.bag)).associateBy { it.id.toString() }
         val step = nav.back({ to ->
             val id = to.book.substringBefore(':')
             when {
-                biblesOnly && books[id]?.kind != app.gumpaper.core.model.BookKind.BIBLE -> false
+                biblesOnly && books[id]?.kind != BookKind.BIBLE -> false
                 to.book.contains(COLLECTION) -> keepsake(id) != null
                 id == bible.id.toString() -> !biblesOnly && scrollIndex(to.book) >= 0
                 else -> id in books
@@ -3199,11 +3331,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         }) { to -> arrive(to, books[to.book.substringBefore(':')]) }
         saveNav()
         return when (step) {
-            is app.gumpaper.core.nav.BackStep.Went -> { scheduleRemember(); true }
-            app.gumpaper.core.nav.BackStep.Empty -> false
-            is app.gumpaper.core.nav.BackStep.Failed -> {
+            is BackStep.Went -> { scheduleRemember(); true }
+            BackStep.Empty -> false
+            is BackStep.Failed -> {
                 val book = books[step.to.book.substringBefore(':')]
-                val name = if (book?.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) "The notebook"
+                val name = if (book?.kind == BookKind.NOTEBOOK) "The notebook"
                     else scrolls.getOrNull(scrollIndex(step.to.book))?.let { s -> s.name + (s.chapter?.let { " $it" } ?: "") } ?: step.to.book
                 showLoadFailure(name, step.error)
                 false
@@ -3215,10 +3347,10 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
      * Goes to a history place: in this Bible, in one of the bag's notebooks (opened over this
      * Bible), or in another Bible, whose own study screen then opens there.
      */
-    internal fun arrive(to: app.gumpaper.core.nav.NavLocation, book: Book? = null) {
+    internal fun arrive(to: NavLocation, book: Book? = null) {
         if (to.book.contains(COLLECTION)) { returnToCollection(to); return }
         if (book != null && book.id != bible.id) {
-            if (book.kind == app.gumpaper.core.model.BookKind.NOTEBOOK) {
+            if (book.kind == BookKind.NOTEBOOK) {
                 openNotebook(book, record = false)
                 notebook?.view?.restore(Triple(to.xMm, to.yMm, to.zoom))
             } else {
@@ -3230,7 +3362,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val i = scrollIndex(to.book)
         layoutOf(i) // loads (and checks) the frozen layout before anything moves
         if (notebook != null) closeNotebook()
-        if (i != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+        if (i != index) notes.clear(NoteFocus.Reason.BOOK_CHANGED)
         openBook(i, to.yMm, to.zoom)
         page.panBy(((page.ox - to.xMm) * page.pxPerMm).toFloat(), 0f)
     }
@@ -3242,43 +3374,43 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun showLoadFailure(what: String, error: Throwable) {
         val message = "$what could not be opened (${error.message ?: error.javaClass.simpleName}). It stays in your history: press Back to try again."
         lastLoadFailure = message
-        android.util.Log.w("GumPaper", message, error)
-        android.app.AlertDialog.Builder(context).setMessage(message).setPositiveButton("OK", null).show()
+        Log.w("GumPaper", message, error)
+        AlertDialog.Builder(context).setMessage(message).setPositiveButton("OK", null).show()
     }
 
     /** The state the Back priority list decides on. */
-    fun backState() = app.gumpaper.core.nav.BackPriority.State(
+    fun backState() = BackPriority.State(
         overlay = collection != null || letterEditor != null || picker != null || lookCard != null || pastePreview != null || pageOverview != null || exportCard != null || openBagView != null || workshop?.overlayOpen == true || eraserPopup?.isShowing == true || deletePopup?.isShowing == true || contents != null ||
             xrefSlip != null || clipMenu?.isShowing == true,
         placement = pending != null || placeBar != null,
         arrangeTool = tweezers != null,
         workshop = workshop != null,
         linkHop = nav.peek()?.link == true,
-        focused = notes.state != app.gumpaper.core.notes.NoteFocus.State.Idle,
+        focused = notes.state != NoteFocus.State.Idle,
         history = !nav.isEmpty,
     )
 
     /** Android Back (NAV-11). Always consumed: GumPaper never exits on Back (NAV-03). */
-    fun back(): app.gumpaper.core.nav.BackPriority.Action {
+    fun back(): BackPriority.Action {
         val state = backState()
-        if (state.arrangeTool && !state.overlay && !state.placement && !state.workshop) { choose(input.tool); return app.gumpaper.core.nav.BackPriority.Action.RESTORE_DRAWING_TOOL }
+        if (state.arrangeTool && !state.overlay && !state.placement && !state.workshop) { choose(input.tool); return BackPriority.Action.RESTORE_DRAWING_TOOL }
         // From a notebook, Back returns to the Bible it was opened over (NAV-04: one hop).
         if (notebook != null && !state.overlay && !state.workshop && !state.placement) {
             // A contents jump returns to the contents first (AC-28), then the shared history.
             if (contentsReturn) openContents() else if (!goBack()) closeNotebook()
-            return app.gumpaper.core.nav.BackPriority.Action.GO_BACK
+            return BackPriority.Action.GO_BACK
         }
-        val a = app.gumpaper.core.nav.BackPriority.decide(state)
+        val a = BackPriority.decide(state)
         when (a) {
-            app.gumpaper.core.nav.BackPriority.Action.DISMISS_OVERLAY -> {
+            BackPriority.Action.DISMISS_OVERLAY -> {
                 eraserPopup?.dismiss(); deletePopup?.dismiss(); clipMenu?.dismiss()
                 closeCollection() || finishLetters() || closeExport() || lookCard?.back() == true || closeLookCard() || closePastePreview() || closeXref(animated = true) || closePicker() || closeContents() || closePageOverview() || closeBag() || workshop?.back() == true
             }
             // Out of the workshop, Back lands on the open bag, like Done (owner, 2026-12-20).
-            app.gumpaper.core.nav.BackPriority.Action.CANCEL_PLACEMENT -> cancelPending()
-            app.gumpaper.core.nav.BackPriority.Action.EXIT_WORKSHOP -> backToBag()
-            app.gumpaper.core.nav.BackPriority.Action.CLEAR_FOCUS -> notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BACK)
-            app.gumpaper.core.nav.BackPriority.Action.GO_BACK, app.gumpaper.core.nav.BackPriority.Action.RETURN_FROM_LINK -> goBack()
+            BackPriority.Action.CANCEL_PLACEMENT -> cancelPending()
+            BackPriority.Action.EXIT_WORKSHOP -> backToBag()
+            BackPriority.Action.CLEAR_FOCUS -> notes.clear(NoteFocus.Reason.BACK)
+            BackPriority.Action.GO_BACK, BackPriority.Action.RETURN_FROM_LINK -> goBack()
             else -> Unit
         }
         return a
@@ -3310,7 +3442,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
             // MARGIN-13: the margin returns to where it was for this book, or to the note nearest the landing point.
             val remembered = marginPositions[scrolls[i].surface.id]
             if (remembered != null) margin.scrollToY(remembered)
-            else page.labels.minByOrNull { kotlin.math.abs(it.yMm - (yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
+            else page.labels.minByOrNull { abs(it.yMm - (yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
         }
         refreshReference()
         layNeighbours(i)
@@ -3320,23 +3452,23 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     private fun layNeighbours(i: Int) {
         val next = listOf(i + 1, i - 1).filter { it in scrolls.indices && scrolls[it].surface.id !in layouts }.map { scrolls[it].surface }
         if (next.isEmpty()) return
-        kotlin.concurrent.thread(name = "gumpaper-neighbours", priority = Thread.MIN_PRIORITY) {
+        thread(name = "gumpaper-neighbours", priority = Thread.MIN_PRIORITY) {
             for (s in next) runCatching { BibleShelf.layout(graph.reader, s) }.getOrNull()?.let { l -> post { layouts.getOrPut(s.id) { l } } }
         }
     }
 
     /** ANNO-15: deliberately changing book clears focus; moving within a book never does. */
     private fun changeBook(target: Int, go: () -> Unit) {
-        if (target in scrolls.indices && target != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+        if (target in scrolls.indices && target != index) notes.clear(NoteFocus.Reason.BOOK_CHANGED)
         go()
     }
 
-    private val frameWatcher = android.view.Window.OnFrameMetricsAvailableListener { _, m, _ -> page.stats.window(m) }
+    private val frameWatcher = Window.OnFrameMetricsAvailableListener { _, m, _ -> page.stats.window(m) }
     private var watching = false
 
     /** Whole-frame timings for the debug overlay, only while it shows. */
     private fun watchFrames(on: Boolean) {
-        val w = (context as? android.app.Activity)?.window ?: return
+        val w = (context as? Activity)?.window ?: return
         if (on && !watching) w.addOnFrameMetricsAvailableListener(frameWatcher, handler)
         else if (!on && watching) w.removeOnFrameMetricsAvailableListener(frameWatcher)
         watching = on
@@ -3348,7 +3480,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
     fun jumpTo(book: Int, chapter: Int) {
         if (book !in scrolls.indices) return
         recordHop()
-        if (book != index) notes.clear(app.gumpaper.core.notes.NoteFocus.Reason.BOOK_CHANGED)
+        if (book != index) notes.clear(NoteFocus.Reason.BOOK_CHANGED)
         val l = layoutOf(book)
         // The chapter's first line lands just below the controls along the top, never under them.
         val controls = if (page.pxPerMm > 0f) page.chromeTopPx / page.pxPerMm else 0f
@@ -3402,7 +3534,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         nextPill.alpha = if (canStep(1)) 1f else 0.3f
         // Setting a TextView's text, even the same text, lays out the whole screen again: on every
         // scroll frame that was a full measure and layout of the study screen.
-        if (!app.gumpaper.ink.PerfFlags.tuned || reference.text.toString() != text) reference.text = text
+        if (!PerfFlags.tuned || reference.text.toString() != text) reference.text = text
     }
 
     // ---- Remembering the place (WU-09 acceptance 3) ----
@@ -3479,11 +3611,11 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         val l = page.layout ?: return emptyList()
         val k = page.pxPerMm
         if (k <= 0f || page.width == 0) return emptyList()
-        fun rectOf(v: View): android.graphics.RectF? {
+        fun rectOf(v: View): RectF? {
             if (!v.isShown || v.width == 0 || v.alpha < 0.05f) return null
             val at = IntArray(2).also(v::getLocationInWindow)
             val me = IntArray(2).also(this::getLocationInWindow)
-            return android.graphics.RectF((at[0] - me[0]).toFloat(), (at[1] - me[1]).toFloat(), (at[0] - me[0] + v.width).toFloat(), (at[1] - me[1] + v.height).toFloat())
+            return RectF((at[0] - me[0]).toFloat(), (at[1] - me[1]).toFloat(), (at[0] - me[0] + v.width).toFloat(), (at[1] - me[1] + v.height).toFloat())
         }
         val chrome = buildList<Pair<String, View>> {
             // Everything is along the top edge, which text passes under while scrolling (owner,
@@ -3556,7 +3688,7 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         const val ERASER_MIN_PX = 6f
         const val ERASER_MAX_PX = 60f
         const val HISTORY_DEPTH = 500
-        val EVERYWHERE = app.gumpaper.core.MmRect(-100_000.0, -100_000.0, 100_000.0, 100_000.0)
+        val EVERYWHERE = MmRect(-100_000.0, -100_000.0, 100_000.0, 100_000.0)
         const val DIVIDER_DP = 18f
         /** Dragging the margin narrower than this share of the screen collapses it. */
         const val COLLAPSE_SHARE = 0.12
@@ -3570,8 +3702,8 @@ class StudyScreen(context: Context, private val graph: AppGraph, val bible: Book
         /** Characters beyond which pasted text is set off the UI thread. */
         const val LONG_PASTE = 12_000
         /** A passage of a Bible as a clipping. */
-        fun passage(book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int) = Cut(app.gumpaper.core.model.SurfaceKind.SCRIPTURE_CLIPPING, "bible:$code") { s, x, y ->
-            app.gumpaper.core.model.ScriptureClip(s, book, code, fc, fv, tc, tv, x, y)
+        fun passage(book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int) = Cut(SurfaceKind.SCRIPTURE_CLIPPING, "bible:$code") { s, x, y ->
+            ScriptureClip(s, book, code, fc, fv, tc, tv, x, y)
         }
         /** CLIP-06: the practical maximum range of a clipping (layout stays well under a frame's budget). */
         const val MAX_CLIP_VERSES = 60

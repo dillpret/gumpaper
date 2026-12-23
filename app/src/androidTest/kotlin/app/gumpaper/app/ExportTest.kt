@@ -2,7 +2,11 @@ package app.gumpaper.app
 
 // Spec: EXPORT-01, EXPORT-02, ENG-15
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -14,14 +18,16 @@ import app.gumpaper.app.notebook.NotebookSheets
 import app.gumpaper.core.Id
 import app.gumpaper.core.export.ExportPlan
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Sharing notebook pages as PDF and PNG (WU-30): the share card, the files it writes and their
@@ -68,7 +74,7 @@ class ExportTest {
 
     private fun wave(s: ActivityScenario<MainActivity>, fy: Float, fx: Float = 0.35f): List<FloatArray> = on(s) { a ->
         val w = a.window.decorView.width.toFloat(); val h = a.window.decorView.height.toFloat()
-        (0..40).map { i -> floatArrayOf(w * (fx + i * 0.0075f), h * fy + 18f * kotlin.math.sin(i / 3f)) }
+        (0..40).map { i -> floatArrayOf(w * (fx + i * 0.0075f), h * fy + 18f * sin(i / 3f)) }
     }
 
     private fun notebook(graph: AppGraph, bag: Id, b: NotebookBinding): Book = graph.onSaveThread { store ->
@@ -122,7 +128,7 @@ class ExportTest {
                 assertTrue("page ${i + 1} differs by ${r.meanDiff[i]}", r.meanDiff[i] < 8.0)
             }
             // The PDF page is the page's size in points.
-            android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(pdf, android.os.ParcelFileDescriptor.MODE_READ_ONLY)).use { pr ->
+            PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { pr ->
                 pr.openPage(0).use { p -> assertEquals(Math.ceil(148.0 * ExportPlan.PT_PER_MM).toInt(), p.width) }
             }
 
@@ -130,14 +136,14 @@ class ExportTest {
             val pngs = Exporter.write(inst.targetContext, graph.meshes, sheets, ExportPlan.Format.PNG, listOf("notebook"), "all pages")
             assertEquals(2, pngs.size)
             assertTrue(pngs[1].name, pngs[1].name.startsWith("gumpaper-notebook-page-2-") && pngs[1].name.endsWith(".png"))
-            val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            android.graphics.BitmapFactory.decodeFile(pngs[0].path, opts)
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(pngs[0].path, opts)
             assertEquals(Math.ceil(148.0 * ExportPlan.PX_PER_MM).toInt(), opts.outWidth)
 
             // The share sheet gets readable content addresses.
             val intent = Exporter.shareIntent(inst.targetContext, pngs, ExportPlan.Format.PNG)
-            @Suppress("DEPRECATION") val send = intent.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
-            assertEquals(android.content.Intent.ACTION_SEND_MULTIPLE, send.action)
+            @Suppress("DEPRECATION") val send = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+            assertEquals(Intent.ACTION_SEND_MULTIPLE, send.action)
             val uri = Exporter.uri(inst.targetContext, pngs[0])
             inst.targetContext.contentResolver.openInputStream(uri)!!.use { assertTrue(it.readBytes().size.toLong() == pngs[0].length()) }
 
@@ -158,7 +164,7 @@ class ExportTest {
         }
         graph.onSaveThread { s ->
             s.setMeta("study.notebook.${BibleSetup.firstBible(graph)!!.id}", "")
-            s.books(BibleSetup.firstBible(graph)!!.bag).filter { it.kind == app.gumpaper.core.model.BookKind.NOTEBOOK }.forEach { s.disposeBook(it.id) }
+            s.books(BibleSetup.firstBible(graph)!!.bag).filter { it.kind == BookKind.NOTEBOOK }.forEach { s.disposeBook(it.id) }
         }
     }
 }

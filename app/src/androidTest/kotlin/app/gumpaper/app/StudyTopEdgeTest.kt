@@ -8,16 +8,17 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * The study screen's edges: the controls along the top never cover each other however wide the
@@ -53,7 +54,7 @@ class StudyTopEdgeTest {
 
     private fun find(root: View, description: String): View? {
         if (root.contentDescription == description && root.isShown) return root
-        return (root as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it), description) } }
+        return (root as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it), description) } }
     }
 
     private fun rect(v: View): Rect { val at = IntArray(2).also(v::getLocationOnScreen); return Rect(at[0], at[1], at[0] + v.width, at[1] + v.height) }

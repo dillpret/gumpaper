@@ -1,12 +1,14 @@
 package app.gumpaper.core.model
 
+import kotlin.math.abs
+
 /** A plain word for a colour, for screen readers: a pen has no typed name (UX-06), only how it looks. */
 object ColourName {
     fun of(argb: Int): String {
         val r = (argb shr 16) and 255; val g = (argb shr 8) and 255; val b = argb and 255
         val max = maxOf(r, g, b); val min = minOf(r, g, b); val d = max - min
         val light = (max + min) / 510.0
-        val sat = if (d == 0) 0.0 else d / (255.0 * (1 - kotlin.math.abs(2 * light - 1)))
+        val sat = if (d == 0) 0.0 else d / (255.0 * (1 - abs(2 * light - 1)))
         if (light < 0.09) return "black"
         if (light > 0.96) return "white"
         if (d < 14 || sat < 0.1) return when { light > 0.88 -> "white"; light > 0.62 -> "light grey"; light > 0.32 -> "grey"; light > 0.15 -> "dark grey"; else -> "black" }

@@ -7,21 +7,26 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
 import app.gumpaper.app.notebook.NotebookArt
+import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
+import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.PageSize
@@ -119,7 +124,7 @@ class NotebookWorkshop(
 
         group("Paper")
         swatches("Paper colour", "The colour of every page.", PAPERS, { it.paperArgb }) { b, c -> b.copy(paperArgb = c) }
-        choice("Paper texture", "A faint grain fixed to the paper.", app.gumpaper.ink.text.PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
+        choice("Paper texture", "A faint grain fixed to the paper.", PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
         choice("Ruling", "Blank, lined, squared or dotted paper. No other templates.",
             listOf("blank" to "Blank", "lines" to "Lines", "grid" to "Grid", "dots" to "Dots"), { it.ruling }) { b, v -> b.copy(ruling = v) }
         slider("Ruling spacing", "Distance between lines, squares or dots.", 4.0, 12.0, 0.5, { it.rulingSpacingMm }, { "%.1f mm".format(it) },
@@ -177,7 +182,7 @@ class NotebookWorkshop(
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val pills = values.map { (v, caption) -> v to Ui.pill(context, caption) { if (enabled(binding)) change { b -> set(b, v) } } }
         pills.forEach { (_, p) -> row.addView(p, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap / 2 }) }
-        val scroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         options.addView(scroll)
         val refresh = {
             pills.forEach { (v, p) -> Ui.selected(p, get(binding) == v) }
@@ -188,7 +193,7 @@ class NotebookWorkshop(
 
     private fun toggle(name: String, help: String, get: (NotebookBinding) -> Boolean, enabled: (NotebookBinding) -> Boolean = { true }, set: (NotebookBinding, Boolean) -> NotebookBinding) {
         @Suppress("UseSwitchCompatOrMaterialCode")
-        val sw = android.widget.Switch(context).apply { contentDescription = name }
+        val sw = Switch(context).apply { contentDescription = name }
         sw.setOnCheckedChangeListener { _, on -> change { b -> set(b, on) } }
         val head = heading(name, help, end = sw)
         val refresh = { if (sw.isChecked != get(binding)) sw.isChecked = get(binding); val on = enabled(binding); sw.isEnabled = on; head.alpha = if (on) 1f else 0.5f }
@@ -225,15 +230,15 @@ class NotebookWorkshop(
         val chips = colours.map { c ->
             c to View(context).apply {
                 contentDescription = "$name ${Integer.toHexString(c)}"
-                background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c or 0xFF000000.toInt()) }, Ui.dp(context, 4f).toInt())
+                background = InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c or 0xFF000000.toInt()) }, Ui.dp(context, 4f).toInt())
                 setOnClickListener { if (enabled(binding)) change { b -> set(b, c) } }
             }
         }
         chips.forEach { (_, v) -> row.addView(v, LinearLayout.LayoutParams(size, size)) }
-        val scroll = android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         options.addView(scroll)
         val refresh = {
-            chips.forEach { (c, v) -> (((v.background as android.graphics.drawable.InsetDrawable).drawable) as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else Ui.palette.line) }
+            chips.forEach { (c, v) -> (((v.background as InsetDrawable).drawable) as GradientDrawable).setStroke(Ui.dp(context, if (get(binding) == c) 3f else 1f).toInt(), if (get(binding) == c) Ui.ACCENT else Ui.palette.line) }
             val on = enabled(binding); scroll.alpha = if (on) 1f else 0.35f; head.alpha = if (on) 1f else 0.5f
         }
         refreshers += refresh; refresh()
@@ -278,7 +283,7 @@ class NotebookWorkshop(
         private val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textAlign = Paint.Align.CENTER }
         private var scale = 1f; private var left = 0f; private var top = 0f
         private val live = TestLine(this)
-        private val paper = app.gumpaper.app.surface.StillScene("sample paper", picture = false)
+        private val paper = StillScene("sample paper", picture = false)
 
         /** The sample sheet: the page size, or a window of an endless canvas. */
         private fun sheet(b: NotebookBinding) = MmSize(b.widthMm ?: 180.0, b.heightMm ?: 240.0)
