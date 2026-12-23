@@ -61,10 +61,6 @@ class StickerDesk(
             if (made == null) blank.text = "Draw something first." else onMade(made, MmSize(made.width / PX_PER_MM, made.height / PX_PER_MM))
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         scratch.onInk = { blank.text = "" }
-        setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
     }
 
     private fun mark(v: View, on: Boolean) {

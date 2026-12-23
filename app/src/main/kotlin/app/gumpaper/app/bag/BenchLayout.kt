@@ -12,6 +12,7 @@ import app.gumpaper.app.Ui
 /**
  * How every bench over the workshop is laid out (TOOL-02): what is being made and its controls on
  * about 40% of the screen, the sheet to try it on in the rest; in portrait the sheet is on top.
+ * The workshop around it already keeps clear of the system bars, so a bench adds no room for them.
  */
 object BenchLayout {
     /** "Make it a Keepsake" beside Done, in words because it is for good (UX-13), or null without [onKeepsake]. */

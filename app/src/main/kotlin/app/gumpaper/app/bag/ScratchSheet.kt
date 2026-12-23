@@ -61,9 +61,10 @@ class ScratchSheet(
     private var ox = 0f; private var oy = 0f
 
     private val strips = listOf("Plain", "Ruled", "Scripture", "Photo edge", "Over ink")
-    private val stripH = 20.0
+    /** Lower on a short screen, so that every strip shows. */
+    private var stripH = STRIP_MM
     private val widthMm get() = card?.width ?: (width / actual).toDouble().coerceAtLeast(60.0)
-    private val sheetH get() = card?.height ?: (stripH * strips.size)
+    internal val sheetH get() = card?.height ?: (stripH * strips.size)
 
     /** A piece off a pad, or a sticker, lying on the strips: fingers drag it, the pen writes on it. */
     class Piece(val art: ObjectArt, val bag: Id, val kind: SurfaceKind, val sheet: () -> Sheet)
@@ -98,6 +99,8 @@ class ScratchSheet(
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        stripH = (h / actual / strips.size.toDouble()).coerceIn(STRIP_MM * 0.6, STRIP_MM)
+        version++
         // A card fills the space it has, in the middle.
         card?.let { zoom = 1f; fit = minOf(w * 0.9f / (it.width * actual), h * 0.9f / (it.height * actual)).toFloat(); ox = ((w - widthMm * k) / 2).toFloat(); oy = ((h - sheetH * k) / 2).toFloat() }
     }
@@ -108,9 +111,9 @@ class ScratchSheet(
         set(v) { if (field == v) return; field = v; tint.paperArgb = v.paperArgb; version++; invalidate() }
 
     private val preLine =
-        portion(StrokePoints(FloatArray(40) { it * 4f }, FloatArray(40) { (Math.sin(it / 4.0) * 1.5).toFloat() }, null, null), 12.0, stripH * 4 + stripH / 2)
+        portion(StrokePoints(FloatArray(40) { it * 4f }, FloatArray(40) { (Math.sin(it / 4.0) * 1.5).toFloat() }, null, null), 12.0, 0.0)
     /** The line already on the last strip, in ink that shows on the paper. */
-    private val preInk get() = preLine to BrushStyle(ToolType.PEN, (if (paper.dark) 0xFFE8E2D6 else 0xFF1F2A44).toInt(), 0.6f)
+    private val preInk get() = preLine.at(stripH * 4.5) to BrushStyle(ToolType.PEN, (if (paper.dark) 0xFFE8E2D6 else 0xFF1F2A44).toInt(), 0.6f)
 
     private val art = object : SurfaceArt {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -134,8 +137,8 @@ class ScratchSheet(
             // Public-domain wording (KJV), never ESV text (TEXT-04).
             text.color = paper.printArgb
             canvas.save(); canvas.scale(0.1f, 0.1f)
-            canvas.drawText("In the beginning God created the heaven and the earth.", 60f, (stripH.toFloat() * 2 + 9f) * 10, text)
-            canvas.drawText("And the earth was without form, and void.", 60f, (stripH.toFloat() * 2 + 16f) * 10, text)
+            canvas.drawText("In the beginning God created the heaven and the earth.", 60f, stripH.toFloat() * 2.45f * 10, text)
+            canvas.drawText("And the earth was without form, and void.", 60f, stripH.toFloat() * 2.8f * 10, text)
             canvas.restore()
         }
     }
@@ -299,4 +302,8 @@ class ScratchSheet(
 
     private fun portion(pts: StrokePoints, x: Double, y: Double): InkPortion =
         InkPortion(Id.new(), mark, surface, MmPoint(x, y), pts.bounds().offset(x, y).outset(6.0), StrokeCodec.encode(pts))
+
+    private fun InkPortion.at(y: Double) = InkPortion(id, mark, surface, MmPoint(origin.x, y), bounds.offset(0.0, y - origin.y), points)
+
+    private companion object { const val STRIP_MM = 20.0 }
 }

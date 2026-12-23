@@ -80,10 +80,6 @@ class BenchView(
         controlsScroll.addView(controls)
         addView(BenchLayout.lay(context, draft.tool.title(), "Changes apply at once. Ink already on your pages keeps its old look.", preview, controlsScroll, scratch,
             onUndo = { if (workshop.undo()) reload() }, doneLabel = "Done", extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
         buildControls()
     }
 

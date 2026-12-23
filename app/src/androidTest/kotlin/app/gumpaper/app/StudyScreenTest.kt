@@ -423,13 +423,14 @@ class StudyScreenTest {
             assertEquals(pensBefore + 1, penCount())
             val k = inst.targetContext.resources.displayMetrics.xdpi / 25.4f
             for (row in listOf(2.5f, 4.5f)) {
-                val sheetPts = on(s) { _ -> val sh = w.bench!!.scratch; (0 until 30).map { i -> floatArrayOf(sh.width * (0.12f + i * 0.025f), row * 20f * k + (Math.sin(i / 3.0) * 6).toFloat()) } }
+                val sheetPts = on(s) { _ -> val sh = w.bench!!.scratch; (0 until 30).map { i -> floatArrayOf(sh.width * (0.12f + i * 0.025f), row * sh.sheetH.toFloat() / 5 * k + (Math.sin(i / 3.0) * 6).toFloat()) } }
                 touch(s, { w.bench!!.scratch }, sheetPts)
             }
             assertEquals(2, on(s) { _ -> w.bench!!.scratch.strokes })
             shot("03j-bench")
             // TOOL-02: the papers above the sheet change what it is drawn on and keep what was drawn, on the next bench too.
             val sheetAt = { on(s) { _ -> val sh = w.bench!!.scratch; val b = Bitmap.createBitmap(sh.width, sh.height, Bitmap.Config.ARGB_8888); sh.draw(Canvas(b)); b.getPixel(sh.width / 2, 8) } }
+            assertTrue("every strip of the sheet shows", on(s) { _ -> w.bench!!.scratch.let { it.sheetH * k <= it.height + 1 } })
             for (p in TestPaper.PRESETS.reversed()) {
                 on(s) { _ -> tapWith(w.bench!!, p.name) }
                 assertEquals(p.name, p.paperArgb, sheetAt())
