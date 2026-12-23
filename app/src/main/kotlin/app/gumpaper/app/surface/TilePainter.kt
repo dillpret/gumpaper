@@ -12,7 +12,6 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
-import app.gumpaper.ink.PerfFlags
 import app.gumpaper.ink.TileCache
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -86,17 +85,15 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         request(surface, visible, bounds, level, dirY, path, complete)
         if (!complete) snaps[surface]?.let { sn ->
             sn.usedAt = frameNo
-            if (PerfFlags.tuned) {
-                // Only under the missing tiles: drawing the whole last frame under a screen of
-                // present tiles was a full screen of extra texture reads on every blurry frame.
-                for (key in keys) if (tiles.get(key) == null) {
-                    val r = key.rect
-                    canvas.save()
-                    canvas.clipRect(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
-                    for ((sk, t) in sn.tiles) if (t.bitmap.width > 1 && sk.rect.intersects(r)) draw(canvas, t, sk, null, paint)
-                    canvas.restore()
-                }
-            } else for ((key, t) in sn.tiles) draw(canvas, t, key, null, paint)
+            // Only under the missing tiles: drawing the whole last frame under a screen of
+            // present tiles was a full screen of extra texture reads on every blurry frame.
+            for (key in keys) if (tiles.get(key) == null) {
+                val r = key.rect
+                canvas.save()
+                canvas.clipRect(((r.minX - ox) * k).toFloat(), ((r.minY - oy) * k).toFloat(), ((r.maxX - ox) * k).toFloat(), ((r.maxY - oy) * k).toFloat())
+                for ((sk, t) in sn.tiles) if (t.bitmap.width > 1 && sk.rect.intersects(r)) draw(canvas, t, sk, null, paint)
+                canvas.restore()
+            }
         }
         val now = SystemClock.uptimeMillis()
         val fading = ValueAnimator.areAnimatorsEnabled()
@@ -150,10 +147,6 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             // Flinging: the path shrinks every frame, so plan afresh (only for the fling's length).
             asked.remove(surface)
             for (w in TilePlan.plan(surface, visible, bounds, level, dirY, prefetch, path)) tiles.request(w.key, w.rank)
-            return
-        }
-        if (!PerfFlags.tuned) {
-            for (w in TilePlan.plan(surface, visible, bounds, level, dirY, prefetch)) tiles.request(w.key, w.rank)
             return
         }
         val s = TileGrid.mmSize(level)

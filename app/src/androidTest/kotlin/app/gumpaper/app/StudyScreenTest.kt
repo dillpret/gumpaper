@@ -94,7 +94,7 @@ class StudyScreenTest {
      */
     private fun restingShot(s: ActivityScenario<MainActivity>, name: String, withTop: Boolean = false) {
         shot(name)
-        val words = on(s) { a -> a.study?.takeIf { it.workshop == null && it.openBagView == null }?.textUnderChrome(withTop).orEmpty() }
+        val words = on(s) { a -> a.study?.takeIf { it.bag.workshop == null && it.bag.openBagView == null }?.textUnderChrome(withTop).orEmpty() }
         if (words.isNotEmpty()) {
             Log.i("GumPaperTest", "text under chrome in $name: ${words.size} words, e.g. ${words.take(5)}")
             covered += "$name: ${words.size} words (${words.take(3).joinToString()})"
@@ -180,7 +180,7 @@ class StudyScreenTest {
             tilesSettled(s)
 
             // Live erasing: the stroke is cut while the eraser is still down.
-            on(s) { a -> a.study!!.selectEraser() }
+            on(s) { a -> a.study!!.hand.selectEraser() }
             val cut = on(s) { _ -> (0 until 12).map { i -> floatArrayOf(((50.0 - page.ox) * page.pxPerMm).toFloat(), ((64.0 + i - page.oy) * page.pxPerMm).toFloat()) } }
             val up = stylus(s, cut, lift = false)
             val during = on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size }
@@ -188,19 +188,19 @@ class StudyScreenTest {
             on(s) { _ -> up() }
             Log.i("GumPaperTest", "pieces while erasing=$during after=${on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size }}")
             assertEquals("cut in two during the stroke", 2, during)
-            on(s) { a -> a.study!!.selectPen() }
+            on(s) { a -> a.study!!.hand.selectPen() }
             tilesSettled(s)
             shot("03c-erased")
 
             // Pencil, highlighter and wax across the next lines: tints must sit beneath the text.
             for ((tool, frac) in listOf(1 to 0.31, 2 to 0.385, 3 to 0.46)) {
-                on(s) { a -> a.study!!.selectInk(tool) }
+                on(s) { a -> a.study!!.hand.selectInk(tool) }
                 val y = on(s) { _ -> page.oy + page.height / page.pxPerMm * frac }
                 val line = on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((y + Math.sin(i / 5.0) * 0.6 - page.oy) * page.pxPerMm).toFloat()) } }
                 stylus(s, line)
             }
             // W1: wax over the text is under the text while still wet, not only once dry.
-            on(s) { a -> a.study!!.selectInk(3) }
+            on(s) { a -> a.study!!.hand.selectInk(3) }
             val wetY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.53 }
             val wetUp = stylus(s, on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - page.ox) * page.pxPerMm).toFloat(), ((wetY - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
             assertTrue("the page draws the wet tint", on(s) { _ -> page.wet != null })
@@ -208,13 +208,13 @@ class StudyScreenTest {
             on(s) { _ -> wetUp() }
             // Owner 2026-12-19: a rectangular highlighter nib stays upright on the paper while wet,
             // even on a diagonal stroke, and wet pencil shows its grain.
-            on(s) { a -> a.study!!.selectInk(2) }
+            on(s) { a -> a.study!!.hand.selectInk(2) }
             val diagY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.6 }
             val diagUp = stylus(s, on(s) { _ -> (0 until 40).map { i -> floatArrayOf(((40.0 + i * 1.5 - page.ox) * page.pxPerMm).toFloat(), ((diagY + i * 0.9 - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
             assertTrue("the page draws the wet highlighter", on(s) { _ -> page.wet != null })
             shot("03d3-highlighter-wet-diagonal")
             on(s) { _ -> diagUp() }
-            on(s) { a -> a.study!!.selectInk(1) }
+            on(s) { a -> a.study!!.hand.selectInk(1) }
             val pencilY = on(s) { _ -> page.oy + page.height / page.pxPerMm * 0.7 }
             val pencilUp = stylus(s, on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 1.6 - page.ox) * page.pxPerMm).toFloat(), ((pencilY + Math.sin(i / 3.0) * 2.0 - page.oy) * page.pxPerMm).toFloat()) } }, lift = false)
             assertTrue("the page draws the wet pencil with its grain", on(s) { _ -> page.wet != null })
@@ -224,14 +224,14 @@ class StudyScreenTest {
             on(s) { _ -> page.zoomBy(2.1f, page.width / 2f, page.height / 2f) }
             shot("03d5-zoomed-after-writing")
             on(s) { _ -> page.zoomBy(1 / 2.1f, page.width / 2f, page.height / 2f) }
-            on(s) { a -> a.study!!.selectPen() }
+            on(s) { a -> a.study!!.hand.selectPen() }
             waitFor("tool strokes saved") { on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 6 } }
             tilesSettled(s)
             shot("03d-pencil-highlighter-wax")
 
             // WU-12: New note arms; the next mark creates the note and focuses it; later marks join.
             val study = on(s) { a -> a.study!! }
-            on(s) { _ -> study.selectInk(2); study.pressNewNote() }
+            on(s) { _ -> study.hand.selectInk(2); study.pressNewNote() }
             shot("03e-new-note-armed")
             // Page millimetres, fixed before the margin opens (the Bible panel refits when it does).
             val (y54, y60) = on(s) { _ -> (page.oy + page.height / page.pxPerMm * 0.54) to (page.oy + page.height / page.pxPerMm * 0.6) }
@@ -278,21 +278,21 @@ class StudyScreenTest {
             waitFor("section grew") { on(s) { _ -> m.sections.firstOrNull()?.placed?.height ?: 0.0 } > before + 1.0 }
             // Owner 2026-12-19: a highlighter in the margin is drawn by the margin, inside the
             // section and under its writing, while wet.
-            on(s) { a -> a.study!!.selectInk(2) }
+            on(s) { a -> a.study!!.hand.selectInk(2) }
             val hlUp = stylus(s, inSection(4.0, 8.5, 20), lift = false)
             assertTrue("the margin draws the wet highlighter", on(s) { _ -> m.wet != null })
             shot("03h2-margin-highlighter-wet")
             on(s) { _ -> hlUp() }
-            on(s) { a -> a.study!!.selectPen() }
+            on(s) { a -> a.study!!.hand.selectPen() }
             tilesSettled(s); Thread.sleep(600)
             shot("03h-margin-writing")
 
             // EXPORT-01: a note shares as it looks in the margin, clipping and writing included.
-            on(s) { _ -> study.openNoteExport(m.sections[0]) }
+            on(s) { _ -> study.sharing.openNoteExport(m.sections[0]) }
             shot("03h3-share-note-card")
             val noteSheet = on(s) { _ -> m.exportSheet(m.sections[0])!! }
             var noteFiles: List<File>? = null
-            on(s) { _ -> study.exportCard!!.onWritten = { noteFiles = it }; study.exportCard!!.go() }
+            on(s) { _ -> study.sharing.exportCard!!.onWritten = { noteFiles = it }; study.sharing.exportCard!!.go() }
             waitFor("note pdf", 60_000) { noteFiles != null }
             assertTrue(noteFiles!!.single().name, noteFiles!!.single().name.startsWith("gumpaper-note-genesis-1-"))
             val nr = ExportChecks.comparePdf(noteFiles!!.single(), listOf(noteSheet), graph.meshes, File(inst.targetContext.getExternalFilesDir(null), "screenshots/export"), "note")
@@ -301,14 +301,14 @@ class StudyScreenTest {
             // EXPORT-04: the chapter as bound with its marks, and its margin notes beside it.
             on(s) { _ -> study.openPicker() }
             shot("03h4-book-picker-share")
-            on(s) { _ -> study.openBibleExport() }
+            on(s) { _ -> study.sharing.openBibleExport() }
             shot("03h5-share-chapters-card")
             val chapter = on(s) { _ -> page.layout!!.chapters.indexOfFirst { it.chapter == study.currentChapter() } + 1 }
-            on(s) { _ -> study.exportCard!!.choose(chapter, chapter, ExportPlan.Format.PDF, withOption = true) }
+            on(s) { _ -> study.sharing.exportCard!!.choose(chapter, chapter, ExportPlan.Format.PDF, withOption = true) }
             shot("03h6-share-chapters-with-notes")
             val bibleSheets = on(s) { _ -> BibleSheets.chapters(page, m, chapter..chapter, true) }
             var bibleFiles: List<File>? = null
-            on(s) { _ -> study.exportCard!!.onWritten = { bibleFiles = it }; study.exportCard!!.go() }
+            on(s) { _ -> study.sharing.exportCard!!.onWritten = { bibleFiles = it }; study.sharing.exportCard!!.go() }
             waitFor("bible pdf", 60_000) { bibleFiles != null }
             assertTrue(bibleFiles!!.single().name, Regex("gumpaper-genesis-1-with-notes-.*\\.pdf").matches(bibleFiles!!.single().name))
             val br = ExportChecks.comparePdf(bibleFiles!!.single(), bibleSheets, graph.meshes, File(inst.targetContext.getExternalFilesDir(null), "screenshots/export"), "bible")
@@ -373,19 +373,19 @@ class StudyScreenTest {
             assertTrue(on(s) { _ -> study.redo() })
 
             // Erasing in a section cuts only the section's ink.
-            on(s) { _ -> study.selectEraser() }
+            on(s) { _ -> study.hand.selectEraser() }
             val cutPts = on(s) { _ -> val sec = m.sections[0]; (0 until 12).map { i -> floatArrayOf(m.left + ((sec.originX + 4.0 + 18.0 - m.ox) * m.pxPerMm).toFloat(), ((sec.originY + 4.0 + i - m.scrollY) * m.pxPerMm).toFloat()) } }
             stylus(s, cutPts)
             waitFor("section ink cut") { on(s) { _ -> doc.inkIn(sectionId, MmRect(-1e4, -1e4, 1e4, 1e4)).size >= 3 } }
-            on(s) { _ -> study.selectInk(2) }
+            on(s) { _ -> study.hand.selectInk(2) }
 
             // MARGIN-14: deleting a note is one undoable step; its marks stay as plain marks.
-            on(s) { _ -> study.deleteNote(note) }
+            on(s) { _ -> study.marginNotes.deleteNote(note) }
             waitFor("note deleted") { on(s) { _ -> m.sections.isEmpty() && page.labels.isEmpty() } }
             on(s) { _ -> doc.undo() }
             waitFor("note restored") { on(s) { _ -> m.sections.size == 1 } }
             // SAFE-09: a deleted note waits in the wastebasket and comes back with its links.
-            on(s) { _ -> study.deleteNote(note) }
+            on(s) { _ -> study.marginNotes.deleteNote(note) }
             waitFor("note deleted again") { on(s) { _ -> m.sections.isEmpty() } }
             val binned = on(s) { _ -> study.desk.trashedNotes() }
             assertEquals(listOf(note), binned.map { it.id })
@@ -400,11 +400,11 @@ class StudyScreenTest {
             assertTrue(on(s) { _ -> doc.annotations(page.surface!!).isEmpty() })
 
             // WU-11: the bag workshop. Make a pen, restyle it on the bench, try it on the sheet.
-            val penCount = { on(s) { a -> a.study!!.openWorkshop().workshop.contents.items.count { it.stationery.tool == ToolType.PEN } } }
+            val penCount = { on(s) { a -> a.study!!.bag.openWorkshop().workshop.contents.items.count { it.stationery.tool == ToolType.PEN } } }
             val pensBefore = penCount()
             Thread.sleep(600) // the workshop slides in; the shot used to catch the study screen
             shot("03i-workshop")
-            val w = on(s) { a -> a.study!!.workshop!! }
+            val w = on(s) { a -> a.study!!.bag.workshop!! }
             on(s) { _ -> w.openDividerStyle() }
             Thread.sleep(500)
             shot("03i2-divider-style-card")
@@ -597,14 +597,14 @@ class StudyScreenTest {
             on(s) { _ -> w.satchelPicker!!.dismiss() }
             on(s) { a -> a.study!!.satchel.look = SatchelLook(SatchelLook.Material.FELT, SatchelLook.COLOURS[4]) }
             // Done goes back to the open bag, not the page (owner, 2026-12-20).
-            on(s) { a -> a.study!!.backToBag() }
-            assertTrue("Done returns to the bag", on(s) { a -> a.study!!.workshop == null && a.study!!.openBagView != null })
-            on(s) { a -> a.study!!.closeBag() }
+            on(s) { a -> a.study!!.bag.backToBag() }
+            assertTrue("Done returns to the bag", on(s) { a -> a.study!!.bag.workshop == null && a.study!!.bag.openBagView != null })
+            on(s) { a -> a.study!!.bag.closeBag() }
             Thread.sleep(400)
             shot("03l00-satchel-at-top")
 
             // WU-15: the satchel's quick slots and the open bag (picking only).
-            on(s) { a -> a.study!!.openBag() }
+            on(s) { a -> a.study!!.bag.openBag() }
             // The cover flap swings up as the bag drops out of the satchel; caught part way.
             Thread.sleep(110)
             quickShot("03l0-bag-flap-opening")
@@ -612,49 +612,49 @@ class StudyScreenTest {
             shot("03l-bag-open")
             // Settings and "Edit bag" are on the open bag itself (owner, 2026-12-19).
             assertTrue(on(s) { a -> visibleWith(a.window.decorView, "Edit bag") && visibleWith(a.window.decorView, "Settings") })
-            on(s) { a -> a.study!!.openBagSettings() }
+            on(s) { a -> a.study!!.bag.openBagSettings() }
             Thread.sleep(400)
             shot("03l2-bag-settings")
             // Owner, 2026-12-21: the cog sits in the bottom corner and its card opened off the page.
-            assertTrue("settings card stays on screen", on(s) { a -> val v = a.study!!.bagSettings!!.contentView; val at = IntArray(2).also { v.getLocationOnScreen(it) }
+            assertTrue("settings card stays on screen", on(s) { a -> val v = a.study!!.bag.bagSettings!!.contentView; val at = IntArray(2).also { v.getLocationOnScreen(it) }
                 at[1] >= 0 && at[1] + v.height <= a.window.decorView.height && at[0] >= 0 && at[0] + v.width <= a.window.decorView.width })
-            on(s) { a -> a.study!!.bagSettings!!.dismiss() }
+            on(s) { a -> a.study!!.bag.bagSettings!!.dismiss() }
             // BAG-13: the study bag is for picking only; nothing in it makes Bibles or stationery.
             assertTrue(on(s) { a -> listOf("New Bible", "New pen", "New pouch").none { d -> visibleWith(a.window.decorView, d) } })
             // BAG-08: tapping outside the bag closes it and changes nothing else.
             val inkBefore = on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 2000.0)).size }
             val focusBefore = on(s) { a -> a.study!!.notes.state }
-            on(s) { a -> val v = a.study!!.openBagView!!; val t = SystemClock.uptimeMillis()
+            on(s) { a -> val v = a.study!!.bag.openBagView!!; val t = SystemClock.uptimeMillis()
                 for (act in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) MotionEvent.obtain(t, t, act, v.width - 4f, 4f, 0).also { v.dispatchTouchEvent(it); it.recycle() } }
-            assertTrue("tapping outside closes the bag", on(s) { a -> a.study!!.openBagView == null })
+            assertTrue("tapping outside closes the bag", on(s) { a -> a.study!!.bag.openBagView == null })
             assertEquals(inkBefore, on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 2000.0)).size })
             assertEquals(focusBefore, on(s) { a -> a.study!!.notes.state })
-            on(s) { a -> a.study!!.openBag() }
-            on(s) { a -> val st = a.study!!; val hl = st.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == ToolType.HIGHLIGHTER } }; st.pickFromBag(hl) }
-            assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.openBagView == null })
+            on(s) { a -> a.study!!.bag.openBag() }
+            on(s) { a -> val st = a.study!!; val hl = st.bag.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == ToolType.HIGHLIGHTER } }; st.hand.pickFromBag(hl) }
+            assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.bag.openBagView == null })
             // A tool in hand that is not in a quick slot hangs beside them, raised (owner, 2026-12-20),
             // and stands beside the open bag with its home spot faded.
-            on(s) { a -> val st = a.study!!; st.pickFromBag(st.workshopContents().inkTools().first { !st.workshopContents().inQuickSlot(it.stationery.id) && it.place.container == null }) }
+            on(s) { a -> val st = a.study!!; st.hand.pickFromBag(st.bag.workshopContents().inkTools().first { !st.bag.workshopContents().inQuickSlot(it.stationery.id) && it.place.container == null }) }
             assertTrue("the satchel shows the tool in hand", on(s) { a -> a.study!!.satchel.active() != null })
             Thread.sleep(400)
             shot("03l3-active-beside-satchel")
-            on(s) { a -> a.study!!.openBag(animate = false) }
+            on(s) { a -> a.study!!.bag.openBag(animate = false) }
             Thread.sleep(300)
             shot("03l4-active-beside-bag")
-            on(s) { a -> a.study!!.closeBag() }
+            on(s) { a -> a.study!!.bag.closeBag() }
             Thread.sleep(400)
             // BAG-05: a pen roll left open in the study bag stays open; its pens can be picked.
-            on(s) { a -> a.study!!.openBag().let { v -> v.openContainer = roll; v.invalidate() } }
+            on(s) { a -> a.study!!.bag.openBag().let { v -> v.openContainer = roll; v.invalidate() } }
             shot("03o-bag-pen-roll-open")
-            on(s) { a -> val st = a.study!!; st.pickFromBag(st.workshopContents().itemsIn(roll).last()) }
-            assertTrue(on(s) { a -> a.study!!.openBagView == null })
+            on(s) { a -> val st = a.study!!; st.hand.pickFromBag(st.bag.workshopContents().itemsIn(roll).last()) }
+            assertTrue(on(s) { a -> a.study!!.bag.openBagView == null })
             // BAG-11: picking the eraser while it is in hand offers its sizes.
-            on(s) { a -> a.study!!.selectEraser() }
-            on(s) { a -> val st = a.study!!; st.pickFromBag(st.workshopContents().eraser!!) }
-            waitFor("eraser sizes") { on(s) { a -> a.study!!.eraserPopup?.isShowing == true } }
+            on(s) { a -> a.study!!.hand.selectEraser() }
+            on(s) { a -> val st = a.study!!; st.hand.pickFromBag(st.bag.workshopContents().eraser!!) }
+            waitFor("eraser sizes") { on(s) { a -> a.study!!.hand.eraserPopup?.isShowing == true } }
             shot("03p-eraser-sizes")
-            on(s) { a -> a.study!!.eraserPopup?.dismiss() }
-            on(s) { a -> a.study!!.selectPen() }
+            on(s) { a -> a.study!!.hand.eraserPopup?.dismiss() }
+            on(s) { a -> a.study!!.hand.selectPen() }
 
             // The bag's one history (NAV-04) may hold places from other tests' books: start clean.
             on(s) { a -> a.study!!.nav.removeIf { true } }
@@ -682,16 +682,16 @@ class StudyScreenTest {
             // AC-32: the navigation history survives relaunch (Genesis, then Psalms).
             assertEquals(listOf(0, 1), on(s) { a -> a.study!!.nav.all().map { l -> a.study!!.scrollIndex(l.book) } })
             // AC-26 / NAV-11 step 1: Back closes an overlay first and nothing else.
-            on(s) { a -> a.study!!.openBag() }
+            on(s) { a -> a.study!!.bag.openBag() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.openBagView == null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.bag.openBagView == null && a.study!!.bookIndex == 2 })
             // NAV-11 step 4: Back leaves the bag workshop (the bench first), landing on the open bag
             // like Done (owner, 2026-12-20); Back again closes the bag.
-            on(s) { a -> a.study!!.openWorkshop() }
+            on(s) { a -> a.study!!.bag.openWorkshop() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.workshop == null && a.study!!.openBagView != null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.bag.workshop == null && a.study!!.bag.openBagView != null && a.study!!.bookIndex == 2 })
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.openBagView == null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.bag.openBagView == null && a.study!!.bookIndex == 2 })
             // AC-30: Back retraces the history, then does nothing and never exits (NAV-03).
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
             assertEquals(1, on(s) { a -> a.study!!.bookIndex })
@@ -705,7 +705,7 @@ class StudyScreenTest {
 
             // WU-17: a new Bible from the bag workshop starts as a draft like this one (CREATE-06);
             // its live preview follows each option (CREATE-04); Bind freezes it (CREATE-05).
-            on(s) { a -> a.study!!.openWorkshop() }
+            on(s) { a -> a.study!!.bag.openWorkshop() }
             on(s) { a -> a.study!!.onNewBible!!.invoke() }
             waitFor("binding workshop") { on(s) { a -> a.binding?.preview?.pages?.isNotEmpty() == true } }
             shot("09-binding-workshop")
@@ -742,22 +742,22 @@ class StudyScreenTest {
             on(s) { a -> a.binding!!.bind() }
             waitFor("second Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == newBible } }
             // CREATE-11: it ends closed, with a pen in hand that shows up on its cover; one tap leaves it as it is.
-            waitFor("its cover") { on(s) { a -> a.study!!.workshop?.decorBoard?.let { it.width > 0 } == true } }
-            assertTrue("a pen that can be read there", on(s) { a -> CoverPen.shows(graph.reader.style(a.study!!.workshop!!.decorBoard!!.writing!!.stationery.style!!)!!, 0xFF2D4A3E.toInt()) })
+            waitFor("its cover") { on(s) { a -> a.study!!.bag.workshop?.decorBoard?.let { it.width > 0 } == true } }
+            assertTrue("a pen that can be read there", on(s) { a -> CoverPen.shows(graph.reader.style(a.study!!.bag.workshop!!.decorBoard!!.writing!!.stationery.style!!)!!, 0xFF2D4A3E.toInt()) })
             shot("09j-bound-cover")
-            on(s) { a -> val v = ArrayList<View>(); a.study!!.workshop!!.findViewsWithText(v, "Not now", View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
-            assertTrue("open to read", on(s) { a -> a.study!!.workshop == null && a.study!!.bible.id == newBible })
+            on(s) { a -> val v = ArrayList<View>(); a.study!!.bag.workshop!!.findViewsWithText(v, "Not now", View.FIND_VIEWS_WITH_TEXT); v.single().performClick() }
+            assertTrue("open to read", on(s) { a -> a.study!!.bag.workshop == null && a.study!!.bible.id == newBible })
             tilesSettled(s)
             // Owner (2026-12-19): holding a finger on a marker in the Bible shows what it stands for.
             assertTrue("a held marker opens its slip", on(s) { a ->
                 val p = a.study!!.page; val l = p.layout!!
                 val m = l.runs.first { Markers.isMarker(l, it) }
                 val li = l.lines.first { l.runs.indexOf(m) in it.firstRun until it.firstRun + it.runCount }
-                a.study!!.showMarker(((m.x + m.width / 2 - p.ox) * p.pxPerMm).toFloat(), ((li.top + 0.5 - p.oy) * p.pxPerMm).toFloat())
+                a.study!!.xrefs.showMarker(((m.x + m.width / 2 - p.ox) * p.pxPerMm).toFloat(), ((li.top + 0.5 - p.oy) * p.pxPerMm).toFloat())
             })
             Thread.sleep(500)
             shot("10-bible-marker-slip")
-            on(s) { a -> a.study!!.dismissMarker() }
+            on(s) { a -> a.study!!.xrefs.dismissMarker() }
             shot("10-second-bible")
             // BIBLE-03: bound by chapter, the reference names the chapter page.
             assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })
@@ -771,74 +771,74 @@ class StudyScreenTest {
                 while (st.nav.size > hops) st.nav.pop()
             }
             // BAG-02: both Bibles stand on the bag's book divider; picking the first goes back to it.
-            assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
-            on(s) { a -> val st = a.study!!; st.openBag(); val v = st.openBagView!!; v.divider = st.workshopContents().liveDividers.first().id; v.invalidate() }
+            assertEquals(2, on(s) { a -> a.study!!.bag.bibleCovers().size })
+            on(s) { a -> val st = a.study!!; st.bag.openBag(); val v = st.bag.openBagView!!; v.divider = st.bag.workshopContents().liveDividers.first().id; v.invalidate() }
             shot("10b-bag-books")
-            on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bibleCovers().first { !it.open }.book) }
+            on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bag.bibleCovers().first { !it.open }.book) }
             assertTrue(on(s) { a -> a.study!!.bible.id != newBible })
             // XREF-06: with two Bibles a held passage names its source, and another can be chosen.
-            on(s) { a -> a.study!!.holdPassage("GEN", 1, 1, 1, 3) }
-            waitFor("held passage") { on(s) { a -> a.study!!.pendingReference != null } }
-            assertTrue(on(s) { a -> a.study!!.pendingSourceLabel }!!.startsWith("From "))
-            assertTrue(on(s) { a -> a.study!!.pendingSource != newBible })
-            on(s) { a -> a.study!!.pendingView!!.pressSource() }
-            waitFor("source menu") { on(s) { a -> a.study!!.pendingSourceMenu?.isShowing == true } }
+            on(s) { a -> a.study!!.inHand.holdPassage("GEN", 1, 1, 1, 3) }
+            waitFor("held passage") { on(s) { a -> a.study!!.inHand.pendingReference != null } }
+            assertTrue(on(s) { a -> a.study!!.inHand.pendingSourceLabel }!!.startsWith("From "))
+            assertTrue(on(s) { a -> a.study!!.inHand.pendingSource != newBible })
+            on(s) { a -> a.study!!.inHand.pendingView!!.pressSource() }
+            waitFor("source menu") { on(s) { a -> a.study!!.inHand.pendingSourceMenu?.isShowing == true } }
             Thread.sleep(400)
             shot("10c-clip-source-menu")
-            on(s) { a -> a.study!!.pendingSourceMenu!!.dismiss(); a.study!!.choosePendingSource(newBible) }
-            assertEquals(newBible, on(s) { a -> a.study!!.pendingSource })
+            on(s) { a -> a.study!!.inHand.pendingSourceMenu!!.dismiss(); a.study!!.inHand.choosePendingSource(newBible) }
+            assertEquals(newBible, on(s) { a -> a.study!!.inHand.pendingSource })
             Thread.sleep(400)
             shot("10d-clip-from-second-bible")
             on(s) { a -> a.study!!.back() }
-            assertTrue("Back lets go of the held passage", on(s) { a -> a.study!!.pendingReference == null })
+            assertTrue("Back lets go of the held passage", on(s) { a -> a.study!!.inHand.pendingReference == null })
 
             // WU-18: Bibles on the workshop's book divider. Deleting the default asks for the next
             // default and warns about disposal (BIBLE-09, BIBLE-10); the open Bible moves on (NAV-10).
-            on(s) { a -> val st = a.study!!; st.closeBag(); val w = st.openWorkshop(); w.showDivider(st.workshopContents().liveDividers.first().id) }
+            on(s) { a -> val st = a.study!!; st.bag.closeBag(); val w = st.bag.openWorkshop(); w.showDivider(st.bag.workshopContents().liveDividers.first().id) }
             // BAG-17: a name written on one cover tells the two Bibles apart on the shelf.
             val esv = listOf(floatArrayOf(6f, 5f, 6f, 15f), floatArrayOf(6f, 5f, 12f, 5f), floatArrayOf(6f, 10f, 11f, 10f), floatArrayOf(6f, 15f, 12f, 15f),
                 floatArrayOf(22f, 6f, 18f, 5f, 16f, 7f, 18f, 9.5f, 22f, 11f, 23f, 13.5f, 20f, 15.5f, 16f, 14.5f), floatArrayOf(26f, 5f, 30f, 15f, 34f, 5f))
-            on(s) { a -> val st = a.study!!; val w = st.workshop!!; val book = st.bibleCovers().first().book.id
+            on(s) { a -> val st = a.study!!; val w = st.bag.workshop!!; val book = st.bag.bibleCovers().first().book.id
                 val pad = w.openLabelPad(book, BookArt.PLATE); esv.forEach { pad.write(*it) } }
             Thread.sleep(400)
             shot("11a-cover-name-pad")
-            on(s) { a -> a.study!!.workshop!!.labelPad!!.done() }
-            assertTrue(on(s) { a -> !a.study!!.bibleCovers().first().label.isEmpty })
-            assertTrue(on(s) { a -> a.study!!.bibleCovers().last().label.isEmpty })
+            on(s) { a -> a.study!!.bag.workshop!!.labelPad!!.done() }
+            assertTrue(on(s) { a -> !a.study!!.bag.bibleCovers().first().label.isEmpty })
+            assertTrue(on(s) { a -> a.study!!.bag.bibleCovers().last().label.isEmpty })
             Thread.sleep(300)
             shot("11-workshop-bibles")
             // CREATE-07: a bound Bible's cover can still change.
-            val coverBefore = on(s) { a -> a.study!!.bibleCovers().first().coverArgb }
-            on(s) { a -> a.study!!.workshop!!.nextCover(a.study!!.bibleCovers().first()) }
-            assertTrue(on(s) { a -> a.study!!.bibleCovers().first().coverArgb } != coverBefore)
+            val coverBefore = on(s) { a -> a.study!!.bag.bibleCovers().first().coverArgb }
+            on(s) { a -> a.study!!.bag.workshop!!.nextCover(a.study!!.bag.bibleCovers().first()) }
+            assertTrue(on(s) { a -> a.study!!.bag.bibleCovers().first().coverArgb } != coverBefore)
             val first = on(s) { a -> a.study!!.bible }
             assertEquals(first.id, on(s) { a -> a.study!!.desk.defaultId() })
-            val ask = on(s) { a -> a.study!!.workshop!!.confirmTrashBible(first)!! }
+            val ask = on(s) { a -> a.study!!.bag.workshop!!.confirmTrashBible(first)!! }
             Thread.sleep(600)
             shot("11b-delete-default")
             on(s) { _ -> ask.dismiss() }
             on(s) { a -> a.study!!.desk.trash(first, newBible) }
             waitFor("lands on the remaining Bible") { on(s) { a -> a.study?.bible?.id == newBible } }
             assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
-            assertEquals(1, on(s) { a -> a.study!!.bibleCovers().size })
+            assertEquals(1, on(s) { a -> a.study!!.bag.bibleCovers().size })
             // BIBLE-08: the last Bible can't be deleted, and says why.
             val last = on(s) { a -> a.study!!.bible }
             assertTrue(on(s) { a -> !a.study!!.desk.canTrash(last) })
-            on(s) { a -> a.study!!.openWorkshop().openWastebasket() }
-            assertEquals(1, on(s) { a -> a.study!!.workshop!!.wastebasket!!.bibles.size })
+            on(s) { a -> a.study!!.bag.openWorkshop().openWastebasket() }
+            assertEquals(1, on(s) { a -> a.study!!.bag.workshop!!.wastebasket!!.bibles.size })
             shot("11c-wastebasket-bible")
-            on(s) { a -> a.study!!.workshop!!.closeWastebasket() }
-            val only = on(s) { a -> a.study!!.workshop!!.confirmTrashBible(last)!! }
+            on(s) { a -> a.study!!.bag.workshop!!.closeWastebasket() }
+            val only = on(s) { a -> a.study!!.bag.workshop!!.confirmTrashBible(last)!! }
             Thread.sleep(600)
             shot("11d-only-bible")
             on(s) { _ -> only.dismiss() }
             // Restoring brings it back as a Bible, but not as the default (BIBLE-10).
             on(s) { a -> a.study!!.desk.restore(first.id) }
-            assertEquals(2, on(s) { a -> a.study!!.bibleCovers().size })
+            assertEquals(2, on(s) { a -> a.study!!.bag.bibleCovers().size })
             assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
 
             // UX-10, UX-11: the chrome follows the system's dark setting; the paper never changes.
-            on(s) { a -> a.study!!.closeWorkshop() }
+            on(s) { a -> a.study!!.bag.closeWorkshop() }
             tilesSettled(s)
             val before = paperPatch(s)
             shell("cmd uimode night yes")
@@ -851,7 +851,7 @@ class StudyScreenTest {
 
                 // Owner (2026-12-18): dark-mode people bind night paper (dark blue) and write in
                 // light inks. Choosing dark paper swaps the print to light colours.
-                on(s) { a -> a.study!!.openWorkshop() }
+                on(s) { a -> a.study!!.bag.openWorkshop() }
                 on(s) { a -> a.study!!.onNewBible!!.invoke() }
                 waitFor("night binding") { on(s) { a -> a.binding?.preview?.pages?.isNotEmpty() == true } }
                 on(s) { a -> a.binding!!.change { b -> a.binding!!.nightOrDay(b.copy(paperArgb = 0xFF232838.toInt(), coverArgb = 0xFF2D3E5A.toInt(), marginRuling = "dots")) } }
@@ -862,44 +862,44 @@ class StudyScreenTest {
                 on(s) { a -> a.binding!!.bind() }
                 waitFor("night Bible bound", 120_000) { on(s) { a -> a.study != null && a.study!!.bible.id == night } }
                 // Back leaves the cover too, straight to the open Bible (CREATE-11).
-                waitFor("its cover") { on(s) { a -> a.study!!.workshop?.decorBoard != null } }
+                waitFor("its cover") { on(s) { a -> a.study!!.bag.workshop?.decorBoard != null } }
                 shot("12b2-dark-bound-cover")
                 on(s) { a -> a.study!!.back() }
-                assertTrue("Back leaves the cover", on(s) { a -> a.study!!.workshop == null })
+                assertTrue("Back leaves the cover", on(s) { a -> a.study!!.bag.workshop == null })
                 // Light inks: a white gel pen and an ice-blue pencil, in the Soft and Academia bodies.
                 on(s) { a ->
-                    val w = a.study!!.openWorkshop().workshop
+                    val w = a.study!!.bag.openWorkshop().workshop
                     val pen = w.contents.inkTools().first { it.stationery.tool == ToolType.PEN }
                     val pencil = w.contents.inkTools().first { it.stationery.tool == ToolType.PENCIL }
                     w.setStyle(pen.stationery.id, graph.reader.style(pen.stationery.style!!)!!.copy(argb = 0xFFF7F4EC.toInt(), sizeMm = 0.6f))
                     w.setStyle(pencil.stationery.id, graph.reader.style(pencil.stationery.style!!)!!.copy(argb = 0xFFCFE3F5.toInt()))
-                    a.study!!.closeWorkshop()
+                    a.study!!.bag.closeWorkshop()
                 }
                 tilesSettled(s)
                 val np = on(s) { a -> a.study!!.page }
                 for ((tool, frac) in listOf(0 to 0.2, 1 to 0.27, 2 to 0.34, 3 to 0.41)) {
-                    on(s) { a -> a.study!!.selectInk(tool) }
+                    on(s) { a -> a.study!!.hand.selectInk(tool) }
                     val y = on(s) { _ -> np.oy + np.height / np.pxPerMm * frac }
                     val line = on(s) { _ -> (0 until 50).map { i -> floatArrayOf(((30.0 + i * 2.4 - np.ox) * np.pxPerMm).toFloat(), ((y + Math.sin(i / 5.0) * 0.8 - np.oy) * np.pxPerMm).toFloat()) } }
                     stylus(s, line)
                 }
-                on(s) { a -> a.study!!.selectPen() }
+                on(s) { a -> a.study!!.hand.selectPen() }
                 waitFor("night strokes saved") { on(s) { _ -> graph.reader.inkIn(np.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).size >= 4 } }
                 tilesSettled(s)
                 restingShot(s, "12c-dark-paper-light-ink", withTop = true)
-                on(s) { a -> a.study!!.openBag() }
+                on(s) { a -> a.study!!.bag.openBag() }
                 Thread.sleep(600)
                 shot("12d-dark-bag")
-                on(s) { a -> a.study!!.closeBag(); val w = a.study!!.openWorkshop(); w.openBench(w.workshop.contents.inkTools().first { it.stationery.tool == ToolType.PEN }.stationery.id) }
+                on(s) { a -> a.study!!.bag.closeBag(); val w = a.study!!.bag.openWorkshop(); w.openBench(w.workshop.contents.inkTools().first { it.stationery.tool == ToolType.PEN }.stationery.id) }
                 Thread.sleep(600)
                 shot("12e-dark-bench-bodies")
-                on(s) { a -> a.study!!.workshop!!.closeBench() }
+                on(s) { a -> a.study!!.bag.workshop!!.closeBench() }
                 Thread.sleep(300)
                 shot("12f-dark-workshop")
-                on(s) { a -> a.study!!.workshop!!.openMakeCard() }
+                on(s) { a -> a.study!!.bag.workshop!!.openMakeCard() }
                 Thread.sleep(400)
                 shot("12g-dark-make-card")
-                on(s) { a -> a.study!!.workshop!!.makeCard!!.dismiss(); a.study!!.closeWorkshop() }
+                on(s) { a -> a.study!!.bag.workshop!!.makeCard!!.dismiss(); a.study!!.bag.closeWorkshop() }
             } finally { shell("cmd uimode night no") }
 
             // ACC-01: chrome text follows the system font size; the page's scale does not.

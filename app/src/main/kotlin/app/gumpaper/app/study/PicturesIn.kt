@@ -1,0 +1,273 @@
+package app.gumpaper.app.study
+
+import android.content.ClipboardManager
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.net.Uri
+import android.util.Log
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.widget.FrameLayout.LayoutParams
+import android.widget.Toast
+import app.gumpaper.app.IconDrawable
+import app.gumpaper.app.Ui
+import app.gumpaper.app.bag.PictureDesk
+import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.pictures.PlaceBar
+import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.HoldMenu
+import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Picture
+import app.gumpaper.core.model.PictureSizes
+import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.nav.back
+import app.gumpaper.store.PendingWrite
+import java.util.concurrent.Executors
+import kotlin.concurrent.thread
+
+/**
+ * Bringing in pictures (IMPORT-01, WU-26), and anything new held over the page until it is placed
+ * (OBJECT-16).
+ */
+internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
+    /** The open clipping menu's buttons, for tests. */
+    /** What the placing card says, or null when it is away (test hook). */
+    val placeBarText: String? get() = placeBar?.text
+
+    /** Asks Android's file picker for a picture; it comes back through [takePicture]. Set by the activity. */
+    var onPickPicture: (() -> Unit)? = null
+
+    /** The picture on the clipboard, or null when what was copied is not one. */
+    fun copiedPicture(): Uri? {
+        val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        val uri = clip.getItemAt(0).uri ?: return null
+        val types = (0 until clip.description.mimeTypeCount).map { clip.description.getMimeType(it) } + listOfNotNull(runCatching { context.contentResolver.getType(uri) }.getOrNull())
+        return uri.takeIf { types.any { it.startsWith("image/") } }
+    }
+
+    /** The picture button: straight to the tablet's files. A copied picture comes in with Paste. */
+    fun addPicture() {
+        fun pick() { pictureWanted = null; onPickPicture?.invoke() }
+        // The Bible has no Paste button (words go in notebooks), so a copied picture is offered here.
+        val copied = if (notebook == null) copiedPicture() else null
+        if (copied == null) { pick(); return }
+        val bar = study.clusterView ?: return pick()
+        val x = bar.left + bar.translationX; val y = bar.top + bar.translationY
+        val r = RectF(x + study.pictureButton.left, y + study.pictureButton.top, x + study.pictureButton.right, y + study.pictureButton.bottom)
+        HoldMenu.show(study, r, "Add a picture", listOf(
+            HoldMenu.Item(IconDrawable.Icon.PASTE, "Paste the copied one") { takePicture(copied) },
+            HoldMenu.Item(IconDrawable.Icon.PICTURE, "Choose from the tablet") { pick() },
+        ), sides = listOf(HoldMenu.Side.BELOW, HoldMenu.Side.LEFT))
+    }
+
+    /** Who asked for the picture being picked; null means it goes on the page. */
+    private var pictureWanted: ((Picture) -> Unit)? = null
+
+    /** Makes a stored picture off the UI thread and lists it in the bag. */
+    private fun bringPicture(make: () -> Picture, got: (Picture) -> Unit) {
+        fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        if (graph.saves.refuseImports) { say("Storage is full, so no pictures can be added until space is freed."); return }
+        importer.execute {
+            val made = runCatching(make)
+            study.post {
+                made.onSuccess { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }); got(p) }
+                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); say("That file could not be read as a picture.") }
+            }
+        }
+    }
+
+    /** What this bag takes on the tablet, and freeing pictures nothing uses (IMPORT-04, IMPORT-05). */
+    val bagStorage by lazy {
+        BagStorage(graph, bible.bag) {
+            // Still in the hand: not on a page yet, so nothing in the store says it is used.
+            listOfNotNull(page.layer, margin.layer, notebook?.view?.layer).mapNotNullTo(HashSet()) { it.pending?.look?.picture }
+        }
+    }
+
+    /** Pictures for the workshop: patterns and stickers made from them (Section 9.2). */
+    val pictureDesk = object : PictureDesk {
+        override val bag: Id get() = bible.bag
+        override val art get() = graph.objectArt
+        override fun pick(got: (Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
+        override fun copied(): (((Picture) -> Unit) -> Unit)? = copiedPicture()?.let { uri -> { got -> bringPicture({ graph.pictures.import(bag, uri, System.currentTimeMillis()) }, got) } }
+        override fun keep(drawn: Bitmap, got: (Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
+        override val storage get() = bagStorage
+        override fun outline(picture: Picture, got: (List<DoubleArray>) -> Unit) {
+            importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.getOrDefault(emptyList()); study.post { got(rings) } }
+        }
+    }
+
+    val importer = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-import").apply { isDaemon = true } }
+    /** The import running now; a newer one, or cancelling, makes it lay nothing down. */
+    var importing = 0
+    var placeBar: PlaceBar? = null
+
+    /** Reads the picture at [uri] into the bag off the UI thread, then holds it over the page to be placed. */
+    fun takePicture(uri: Uri) {
+        pictureWanted?.let { got -> pictureWanted = null; bringPicture({ graph.pictures.import(bible.bag, uri, System.currentTimeMillis()) }, got); return }
+        val n = notebook
+        study.inHand.settleHeld()
+        // SAVE-06: while storage is full, new imports are refused first.
+        if (graph.saves.refuseImports) { showBar().fail("Storage is full, so no pictures can be added until space is freed."); return }
+        val job = ++importing
+        showBar().wait("Getting the picture ready…")
+        val bag = n?.book?.bag ?: bible.bag
+        importer.execute {
+            val got = runCatching { graph.pictures.import(bag, uri, System.currentTimeMillis()) }
+            // Read its display copy now, so it shows the moment it is held.
+            got.getOrNull()?.let { p -> graph.pictures.copy(bag, p.hash, PictureSizes.halving(p.widthPx, 900.0)) }
+            study.post {
+                got.getOrNull()?.let { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }) }
+                if (job != importing || notebook !== n) return@post
+                got.onSuccess { p -> holdNew(SurfaceKind.PHOTO, ObjectLook(picture = p.hash), photoSize(p.widthPx, p.heightPx)) }
+                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); showBar().fail("That file could not be read as a picture.") }
+            }
+        }
+    }
+
+    /** A photo starts a comfortable size for its page: up to about a postcard, never wider than most of the page. */
+    private fun photoSize(w: Int, h: Int): MmSize {
+        val n = notebook
+        val room = if (n == null) bibleRoom() else minOf(n.binding.widthMm?.let { it * 0.62 } ?: 110.0, 110.0)
+        val k = room / maxOf(w, h)
+        return MmSize(w * k, h * k)
+    }
+
+    /** The longest side of something new held over the Bible: small enough to leave its text in sight while it finds its place. */
+    fun bibleRoom(): Double = minOf((page.layout?.widthMm ?: 110.0) * 0.4, page.width / page.pxPerMm.toDouble() * 0.6, 60.0).coerceAtLeast(20.0)
+
+    /**
+     * Holds something new over the middle of the screen, ready to be dragged, pinched and twisted
+     * (OBJECT-09). It is laid down by "Place it", a tap beside it, or the pen landing; Back or the
+     * cross puts it away with nothing created (NAV-11).
+     */
+    fun holdNew(kind: SurfaceKind, look: ObjectLook, size: MmSize, keepsake: Id? = null) {
+        val n = notebook
+        val now = System.currentTimeMillis()
+        val layer: LyingLayer; val parent: Id; val x: Double; val y: Double
+        if (n != null) {
+            val v = n.view; val i = v.currentPage
+            parent = v.pages.getOrNull(i)?.id ?: return
+            val m = v.screenToPage(i); val at = floatArrayOf(v.width / 2f, v.chromeTopPx + (v.height - v.chromeTopPx) / 2f); m.mapPoints(at)
+            layer = v.layer; x = at[0].toDouble(); y = at[1].toDouble()
+        } else {
+            parent = page.surface ?: return
+            layer = page.layer
+            val (cx, cy) = page.toSurface(page.width / 2f, page.chromeTopPx + (page.height - page.chromeTopPx) / 2f); x = cx; y = cy
+        }
+        val surface = Surface(Id.new(now), n?.book?.id ?: bible.id, kind, parent = parent, orderKey = "", size = size, createdAt = now, modifiedAt = now)
+        layer.pending = PlacedObject(surface, look, x - size.width / 2, y - size.height / 2, keepsake = keepsake).looking(look)
+        if (n != null) n.input.onPlace = { placeNew() }
+        else {
+            input.onPlace = { placeNew() }
+            input.placing = { tx, ty, inMargin -> tapWhilePlacing(tx, ty, inMargin) }
+        }
+        val beside = n == null && margin.visibility == View.VISIBLE && margin.width > 0 && margin.sections.isNotEmpty()
+        showBar().ready(if (beside) "Drag it, pinch and twist it, or tap a note to put it there" else "Drag it, pinch and twist it")
+    }
+
+    /** The paper something new is still being placed on, or null. */
+    fun placingLayer(): LyingLayer? =
+        listOfNotNull(notebook?.view?.layer, page.layer, margin.layer).firstOrNull { it.pending != null }
+
+    /**
+     * A tap beside something still being placed over the Bible or its margin: on the other side of
+     * the divider it comes over to the finger, still in the hand; on its own side it is laid down
+     * where it is, as in a notebook.
+     */
+    private fun tapWhilePlacing(x: Float, y: Float, inMargin: Boolean): Boolean {
+        val from = placingLayer() ?: return false
+        val to = if (inMargin) margin.layer else page.layer
+        if (from === to) return placeNew()
+        val o = from.pending!!
+        val parent: Id; val px: Double; val py: Double; val room: Double
+        if (inMargin) {
+            val sec = margin.writableAt(x, y) ?: return false
+            val (lx, ly) = margin.toSection(sec, x, y)
+            parent = sec.note.section; px = lx; py = ly; room = margin.widthFrom(sec, 0.0) - 4.0
+        } else {
+            parent = page.surface ?: return false
+            val (lx, ly) = page.toSurface(x, y); px = lx; py = ly; room = page.layout?.widthMm ?: return false
+        }
+        // It keeps its size unless the margin is narrower than it.
+        val v = o.visible
+        val scale = minOf(o.scale.toDouble(), room / v.width).toFloat().coerceAtLeast(0.1f)
+        val w = v.width * scale / 2; val h = v.height * scale / 2
+        val cx = if (px < w + 1) w + 1 else px; val cy = if (py < h + 1) h + 1 else py
+        val moved = o.withSurface(o.surface.copy(parent = parent)).placedAt(scale = scale)
+        val c = moved.centre
+        from.pending = null
+        to.pending = moved.placedAt(xMm = moved.xMm + cx - c.x, yMm = moved.yMm + cy - c.y) as PlacedObject
+        study.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        return true
+    }
+
+    /** Lays down what is being placed, on the paper under its middle: one undo step. */
+    fun placeNew(): Boolean {
+        val layer = placingLayer() ?: return false
+        val o = layer.pending ?: return false
+        val n = notebook
+        val c = o.centre
+        // Its middle stays on paper, however far it was dragged.
+        val parent: Id; val x: Double; val y: Double
+        if (n != null) {
+            val v = n.view
+            val i0 = v.indexOf(o.parent).coerceAtLeast(0)
+            val i = v.pageIndexAt(v.pageY(i0) + c.y)
+            parent = v.pages.getOrNull(i)?.id ?: return false
+            val cy = c.y + v.pageY(i0) - v.pageY(i)
+            x = n.binding.widthMm?.let { c.x.coerceIn(0.0, it) } ?: c.x; y = n.binding.heightMm?.let { cy.coerceIn(0.0, it) } ?: cy
+        } else {
+            parent = o.parent
+            val l = page.layout ?: return false
+            if (layer === page.layer) { x = c.x.coerceIn(0.0, l.widthMm); y = c.y.coerceIn(0.0, l.heightMm) }
+            else { x = c.x.coerceAtLeast(0.0); y = c.y.coerceAtLeast(0.0) }
+        }
+        val now = System.currentTimeMillis()
+        val laid = o.withSurface(o.surface.copy(parent = parent, orderKey = Placed.stackKeyOf(now), createdAt = now, modifiedAt = now))
+            .placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y).let { ClipGestures.gentleSnap(it) } as PlacedObject
+        val add = Op.AddObject(laid)
+        if (n != null) n.doc.perform(Edit(Id.new(now), n.book.id, n.input.materialize(parent) + add))
+        else doc.perform(Edit(Id.new(now), bible.id, listOf(add)))
+        layer.land(laid); layer.tellHeld(laid)
+        layer.pending = null
+        input.placing = null
+        hideBar(); study.refreshUndo()
+        return true
+    }
+
+    /** Another scroll came on screen: what is still being placed comes along, to the middle of it. */
+    fun carryPlacing() {
+        if (notebook != null) return
+        val l = placingLayer() ?: return
+        val s = page.surface ?: return
+        val o = l.pending!!
+        val (x, y) = page.toSurface(page.width / 2f, page.height / 2f); val c = o.centre
+        l.pending = null
+        page.layer.pending = o.withSurface(o.surface.copy(parent = s)).placedAt(xMm = o.xMm + x - c.x, yMm = o.yMm + y - c.y) as PlacedObject
+    }
+
+    private fun showBar(): PlaceBar {
+        val b = placeBar ?: PlaceBar(context, onPlace = { placeNew() }, onCancel = { study.inHand.cancelPending() }).also {
+            placeBar = it; it.elevation = Ui.dp(context, 30f)
+            study.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                // Clear of Android's own bar, which draws over the app.
+                bottomMargin = (study.rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetBottom } ?: 0) + Ui.dp(context, 28f).toInt()
+            })
+        }
+        return b
+    }
+
+    fun hideBar() { placeBar?.let { study.removeView(it) }; placeBar = null }
+}

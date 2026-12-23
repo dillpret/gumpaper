@@ -29,7 +29,6 @@ import app.gumpaper.core.notes.MarginLayout
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.ink.PageDrawing
-import app.gumpaper.ink.PerfFlags
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
@@ -496,7 +495,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     private var dirY = 0
     private var lastScrollY = 0.0
     private val tilesReady: (TileKey) -> Unit = { key ->
-        if (!PerfFlags.tuned || sections.any { it.note.section == key.surface }) postInvalidateOnAnimation()
+        if (sections.any { it.note.section == key.surface }) postInvalidateOnAnimation()
     }
     init { page.tileListeners += tilesReady; page.otherLayers += layer }
 

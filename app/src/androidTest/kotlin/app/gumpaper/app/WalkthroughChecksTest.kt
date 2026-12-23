@@ -94,7 +94,7 @@ class WalkthroughChecksTest {
             fun byChapter() = on(s) { a -> a.study!!.scrollIndex("${a.study!!.bible.id}:PSA/1") >= 0 }
             val opened = on(s) { a -> a.study!!.bible.id }
             if (byChapter()) {
-                on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bibleCovers().first { !it.open }.book) }
+                on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bag.bibleCovers().first { !it.open }.book) }
                 waitFor("the other Bible") { on(s) { a -> a.study != null && a.study!!.bible.id != opened && a.study!!.page.width > 0 } }
             }
             assertTrue("a whole-book binding", !byChapter())
@@ -119,7 +119,7 @@ class WalkthroughChecksTest {
             on(s) { a -> val p = a.study!!.page; assertTrue((p.layout!!.chapterTop(2)!! - p.oy) * p.pxPerMm >= p.chromeTopPx) }
             // One step is one place in the history: Back returns to the chapter left.
             on(s) { a -> a.study!!.nextPill.performClick(); assertTrue(a.study!!.goBack()); assertEquals("Psalms 2", a.study!!.referenceText) }
-            on(s) { a -> val st = a.study!!; if (st.bible.id != opened) st.onOpenBible!!.invoke(st.bibleCovers().first { it.book.id == opened }.book) }
+            on(s) { a -> val st = a.study!!; if (st.bible.id != opened) st.onOpenBible!!.invoke(st.bag.bibleCovers().first { it.book.id == opened }.book) }
         }
     }
 
@@ -162,7 +162,7 @@ class WalkthroughChecksTest {
 
             // A note to work with.
             val notesBefore = on(s) { _ -> doc.annotations(page.surface!!).count { it.trashedAt == null } }
-            on(s) { _ -> study.selectInk(2); study.pressNewNote() }
+            on(s) { _ -> study.hand.selectInk(2); study.pressNewNote() }
             fun underline(frac: Double, x0: Double = 40.0) = on(s) { _ -> val y = page.oy + page.height / page.pxPerMm * frac; (0 until 20).map { listOf(screen(x0 + it * 2.0, y)) } }
             gesture(s, underline(0.5), stylus = true)
             waitFor("note created") { on(s) { _ -> study.notes.focused != null } }
@@ -238,7 +238,7 @@ class WalkthroughChecksTest {
             assertTrue(on(s) { _ -> study.margin.sections.none { it.note.id == note } })
             // AC-31: focus and write in the new book; Back clears focus first, then follows history.
             Thread.sleep(400)
-            on(s) { _ -> study.selectInk(2); study.pressNewNote() }
+            on(s) { _ -> study.hand.selectInk(2); study.pressNewNote() }
             // Under the first verse's first words, wherever the camera landed.
             val firstVerse = on(s) { _ -> val r = page.layout!!.runs.first { it.verse >= 1 }; page.jumpTo(r.baseline - 30.0); r }
             Thread.sleep(300)
@@ -270,29 +270,29 @@ class WalkthroughChecksTest {
             val before = snapshot()
             val depth = on(s) { _ -> bag.history.depth }
             repeat(4) { round ->
-                on(s) { _ -> st2.openBag() }
+                on(s) { _ -> st2.bag.openBag() }
                 assertEquals("UX-09: every control in the open bag is big enough", emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
                 on(s) { _ ->
-                    val v = st2.openBagView!!; val t = SystemClock.uptimeMillis()
+                    val v = st2.bag.openBagView!!; val t = SystemClock.uptimeMillis()
                     // A finger drag across the face, as if trying to move something.
                     val path = (0 until 10).map { floatArrayOf(v.width * 0.35f + it * 20f, v.height * 0.5f + it * 8f) }
                     MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, path[0][0], path[0][1], 0).also { v.dispatchTouchEvent(it); it.recycle() }
                     for (p in path.drop(1)) MotionEvent.obtain(t, t + 16, MotionEvent.ACTION_MOVE, p[0], p[1], 0).also { v.dispatchTouchEvent(it); it.recycle() }
                     MotionEvent.obtain(t, t + 200, MotionEvent.ACTION_UP, path.last()[0], path.last()[1], 0).also { v.dispatchTouchEvent(it); it.recycle() }
                 }
-                on(s) { _ -> st2.openBagView?.let { _ -> st2.pickFromBag(bag.contents.quickSlots[round % bag.contents.quickSlots.size]) } ?: Unit }
-                on(s) { _ -> st2.closeBag() }
+                on(s) { _ -> st2.bag.openBagView?.let { _ -> st2.hand.pickFromBag(bag.contents.quickSlots[round % bag.contents.quickSlots.size]) } ?: Unit }
+                on(s) { _ -> st2.bag.closeBag() }
                 gesture(s, on(s) { _ -> (0 until 15).map { listOf(floatArrayOf(((60.0 + it * 2.0 - st2.page.ox) * st2.page.pxPerMm).toFloat(), st2.page.height * (0.3f + round * 0.05f))) } }, stylus = true)
             }
             assertEquals("the bag is exactly as it was", before, snapshot())
             assertEquals("no workshop history from study", depth, on(s) { _ -> bag.history.depth })
 
             // BAG-09: editing and arranging in the workshop keeps the bag open.
-            val w = on(s) { _ -> st2.openWorkshop() }
+            val w = on(s) { _ -> st2.bag.openWorkshop() }
             val item = on(s) { _ -> bag.contents.itemsOn(w.divider!!).first() }
             on(s) { _ -> bag.move(item.stationery.id, item.place.copy(xMm = item.place.xMm + 6.0)) }
             on(s) { _ -> bag.restyleDivider(w.divider!!, tabX = 0.3f) }
-            assertTrue("still in the workshop", on(s) { _ -> st2.workshop === w && w.isAttachedToWindow })
+            assertTrue("still in the workshop", on(s) { _ -> st2.bag.workshop === w && w.isAttachedToWindow })
             assertEquals("UX-09: every workshop control is big enough", emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
             // BAG-03 (owner, 2026-12-18): a tab slides by holding and dragging it, in one undo step.
             val tw = (BagFace.FACE_W - BagFace.TAB_W).toFloat()
@@ -309,7 +309,7 @@ class WalkthroughChecksTest {
                 assertEquals("tool moved to the other divider", otherTab.id, on(s) { _ -> bag.contents.item(tool.stationery.id)!!.place.divider })
                 on(s) { _ -> bag.undo() }
             }
-            on(s) { _ -> bag.undo(); bag.undo(); bag.undo(); st2.closeWorkshop() }
+            on(s) { _ -> bag.undo(); bag.undo(); bag.undo(); st2.bag.closeWorkshop() }
         }
     }
 }

@@ -95,9 +95,9 @@ class ExportTest {
             waitFor("tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             // Pen, then a highlighter over it (tints go under, ADR 0017), on two pages.
             stylus(s, wave(s, 0.4f))
-            on(s) { a -> a.study!!.selectInk(2) }
+            on(s) { a -> a.study!!.hand.selectInk(2) }
             stylus(s, wave(s, 0.42f, 0.3f))
-            on(s) { a -> a.study!!.selectPen() }
+            on(s) { a -> a.study!!.hand.selectPen() }
             on(s) { a -> a.study!!.notebook!!.view.showPage(1, animate = false) }
             Thread.sleep(300)
             stylus(s, wave(s, 0.5f))
@@ -107,17 +107,17 @@ class ExportTest {
             // The share card from the page overview.
             on(s) { a -> a.study!!.openPageOverview() }
             Thread.sleep(500)
-            on(s) { a -> a.study!!.openNotebookExport(0) }
-            assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.exportCard != null })
+            on(s) { a -> a.study!!.sharing.openNotebookExport(0) }
+            assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.sharing.exportCard != null })
             shot("40-share-card")
-            on(s) { a -> a.study!!.exportCard!!.choose(1, 2, ExportPlan.Format.PDF) }
+            on(s) { a -> a.study!!.sharing.exportCard!!.choose(1, 2, ExportPlan.Format.PDF) }
             shot("40b-share-card-all-pages")
             var written: List<File>? = null
-            on(s) { a -> a.study!!.exportCard!!.onWritten = { written = it }; a.study!!.exportCard!!.go() }
+            on(s) { a -> a.study!!.sharing.exportCard!!.onWritten = { written = it }; a.study!!.sharing.exportCard!!.go() }
             waitFor("pdf written", 60_000) { written != null }
             val pdf = written!!.single()
             assertTrue(pdf.name, Regex("gumpaper-notebook-all-pages-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.pdf").matches(pdf.name))
-            assertTrue(on(s) { a -> a.study!!.exportCard == null })
+            assertTrue(on(s) { a -> a.study!!.sharing.exportCard == null })
             // Each page matches the page as drawn for the screen (acceptance 2).
             val sheets = NotebookSheets.pages(mode, 1..2)
             val r = ExportChecks.comparePdf(pdf, sheets, graph.meshes, File(shots, "export"), "notebook")

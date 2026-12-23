@@ -69,7 +69,7 @@ class PageWords(private val screen: StudyScreen) {
             val x = on.centerX().coerceIn(1f, page.width - 1f); val y = on.centerY()
             out += SpokenParts.Part(Triple(page.surface, p.chapter, p.verse), "$name ${p.chapter}:${p.verse}. ${p.text}", all, x to y,
                 // A plain tap on scripture does nothing (XREF-01), unless something is being laid down.
-                tappable = screen.placing, pressLabel = "Lay it here", holdLabel = "Cross references", hold = { screen.holdAt(x, y) }, shape = lines)
+                tappable = screen.placing, pressLabel = "Lay it here", holdLabel = "Cross references", hold = { screen.xrefs.holdAt(x, y) }, shape = lines)
         }
         page.labelBoxes().forEach { (note, r) -> out += SpokenParts.Part("label" to note, "Label of a note", r, pressLabel = "Show the note") }
         page.surface?.let { s -> out += lying(page.layer.on(s)) { x, y -> ((x - page.ox) * k).toFloat() to ((y - page.oy) * k).toFloat() } }

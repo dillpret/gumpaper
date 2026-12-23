@@ -75,8 +75,8 @@ class EverydaySlipsTest {
 
     @Test fun booksStayInSightAndEachOnItsOwnDivider() = opened { s ->
         val nb = notebook(s)
-        val w = on(s) { a -> a.study!!.openWorkshop() }
-        val c = on(s) { a -> a.study!!.workshopContents() }
+        val w = on(s) { a -> a.study!!.bag.openWorkshop() }
+        val c = on(s) { a -> a.study!!.bag.workshopContents() }
         on(s) { w.showDivider(c.bibleDivider!!) }
         val bibles = on(s) { w.booksOn(w.divider).map { it.first.book.id } }
         assertTrue(bibles.isNotEmpty())
@@ -84,31 +84,31 @@ class EverydaySlipsTest {
         assertTrue("BAG-18: it stands on the notebook divider", on(s) { w.booksOn(c.notebookDivider).any { it.first.book.id == nb.id } })
 
         // "+" and Undo come back to the Bibles, still standing there.
-        val tabs = on(s) { a -> a.study!!.workshopContents().liveDividers.associate { it.id to it.tabX } }
+        val tabs = on(s) { a -> a.study!!.bag.workshopContents().liveDividers.associate { it.id to it.tabX } }
         on(s) { w.addDivider() }
         inst.waitForIdleSync()
-        val x = on(s) { a -> a.study!!.workshopContents().divider(w.divider!!)!!.tabX }
+        val x = on(s) { a -> a.study!!.bag.workshopContents().divider(w.divider!!)!!.tabX }
         assertTrue("the new tab at $x is on none of ${tabs.values}", tabs.values.all { abs(it - x) > 0.12f } || tabs.size > 6)
         shot("21-new-divider")
         on(s) { a -> AppGraph.get(a).workshop(a.study!!.bible.bag).undo() }
         inst.waitForIdleSync()
         assertEquals("back on the divider it was added from", c.bibleDivider, on(s) { w.divider })
         assertEquals(bibles, on(s) { w.booksOn(w.divider).map { it.first.book.id } })
-        on(s) { a -> a.study!!.closeWorkshop() }
+        on(s) { a -> a.study!!.bag.closeWorkshop() }
     }
 
     @Test fun aHeldPassageNeverGoesUnsaid() = opened { s ->
         val nb = notebook(s)
-        fun hold() = on(s) { a -> val st = a.study!!; st.startPendingRange(st.bible.id, "GEN", 1, 1, 1, 2, null) }
+        fun hold() = on(s) { a -> val st = a.study!!; st.inHand.startPendingRange(st.bible.id, "GEN", 1, 1, 1, 2, null) }
         hold()
         on(s) { a -> a.study!!.openBook(1, 0.0) }
-        assertNotNull("it stays in the hand in another book of the same Bible", on(s) { a -> a.study!!.pendingView })
-        val said = on(s) { a -> a.study!!.putAwayCount }
+        assertNotNull("it stays in the hand in another book of the same Bible", on(s) { a -> a.study!!.inHand.pendingView })
+        val said = on(s) { a -> a.study!!.inHand.putAwayCount }
         on(s) { a -> a.study!!.openNotebook(nb) }
-        assertNull(on(s) { a -> a.study!!.pendingView })
-        assertEquals("putting it away is said", said + 1, on(s) { a -> a.study!!.putAwayCount })
+        assertNull(on(s) { a -> a.study!!.inHand.pendingView })
+        assertEquals("putting it away is said", said + 1, on(s) { a -> a.study!!.inHand.putAwayCount })
         on(s) { a -> a.study!!.closeNotebook() }
-        assertEquals("nothing in the hand, nothing to say", said + 1, on(s) { a -> a.study!!.putAwayCount })
+        assertEquals("nothing in the hand, nothing to say", said + 1, on(s) { a -> a.study!!.inHand.putAwayCount })
     }
 
     @Test fun everySettingShowsWithTheLargestText() = opened { s ->
@@ -147,8 +147,8 @@ class EverydaySlipsTest {
             icons("cream page, dark margin", true) { it.study!!.page.paperArgb = cream; it.study!!.margin.paperArgb = night; it.study!!.setSplit(0.35, collapsed = false) }
             waitFor("the wash") { on(s) { a -> a.study!!.statusBar.wash } != null }
             shot("22-status-bar-two-papers")
-            icons("the workshop", !Ui.palette.dark) { it.study!!.openWorkshop() }
-            on(s) { it.study!!.closeWorkshop() }
+            icons("the workshop", !Ui.palette.dark) { it.study!!.bag.openWorkshop() }
+            on(s) { it.study!!.bag.closeWorkshop() }
         } finally { on(s) { it.study!!.page.paperArgb = cream; it.study!!.margin.paperArgb = cream; it.study!!.collapseMargin() } }
     }
 
@@ -167,7 +167,7 @@ class EverydaySlipsTest {
         val verse = on(s) { a -> a.study!!.pageWords.bible.list().first { it.label.startsWith("Genesis 1:2. ") } }
         assertTrue(verse.label.length > "Genesis 1:2. ".length + 10)
         on(s) { verse.hold!!() }
-        waitFor("the cross references") { on(s) { a -> a.study!!.slip != null } }
+        waitFor("the cross references") { on(s) { a -> a.study!!.xrefs.slip != null } }
         on(s) { a -> a.study!!.back() }
 
         // The same through Android's own calls, as a screen reader makes them.
@@ -181,14 +181,14 @@ class EverydaySlipsTest {
         }
 
         // The open bag: its dividers by name, and what lies on each.
-        val bag = on(s) { a -> a.study!!.openBag(animate = false) }
+        val bag = on(s) { a -> a.study!!.bag.openBag(animate = false) }
         waitFor("the bag drawn") { on(s) { bag.spoken.list().any { it.label == "Bibles divider" } } }
         assertEquals("behind the bag, nothing is offered", View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, on(s) { a -> a.study!!.page.importantForAccessibility })
         on(s) { bag.spoken.run { press(list().first { it.label == "Bibles divider" }) } }
         waitFor("the Bible on it") { on(s) { bag.spoken.list().any { "Bible, open now" in it.label } } }
         val unnamed = on(s) { bag.spoken.list().filter { it.label.isBlank() || it.bounds.width() < 1f } }
         assertTrue(unnamed.isEmpty())
-        on(s) { a -> a.study!!.closeBag() }
+        on(s) { a -> a.study!!.bag.closeBag() }
         waitFor("the page to be offered again") { on(s) { a -> a.study!!.page.importantForAccessibility } == View.IMPORTANT_FOR_ACCESSIBILITY_YES }
     }
 }

@@ -102,13 +102,13 @@ class LetteringTest {
         return BibleSetup.firstBible(graph)!!
     }
 
-    private fun tool(s: ActivityScenario<MainActivity>, t: ToolType, k: Int = 0) { on(s) { a -> a.study!!.let { st -> st.pickFromBag(st.workshopContents().items.filter { it.stationery.tool == t && it.stationery.trashedAt == null }[k]) } }; Thread.sleep(150) }
+    private fun tool(s: ActivityScenario<MainActivity>, t: ToolType, k: Int = 0) { on(s) { a -> a.study!!.let { st -> st.hand.pickFromBag(st.bag.workshopContents().items.filter { it.stationery.tool == t && it.stationery.trashedAt == null }[k]) } }; Thread.sleep(150) }
     /** Takes the first lettering style that [fits] in hand. */
     private fun style(s: ActivityScenario<MainActivity>, fits: (LetterStyle) -> Boolean) {
-        on(s) { a -> a.study!!.let { st -> st.pickFromBag(st.workshopContents().lettering().first { i -> fits(AppGraph.get(a).reader.look(i.stationery.style!!) as LetterStyle) }) } }; Thread.sleep(150)
+        on(s) { a -> a.study!!.let { st -> st.hand.pickFromBag(st.bag.workshopContents().lettering().first { i -> fits(AppGraph.get(a).reader.look(i.stationery.style!!) as LetterStyle) }) } }; Thread.sleep(150)
     }
-    private fun type(s: ActivityScenario<MainActivity>, words: String) = on(s) { a -> a.study!!.letterEditor!!.box.let { it.text.insert(it.selectionEnd, words) }; Unit }
-    private fun done(s: ActivityScenario<MainActivity>) { on(s) { a -> a.study!!.finishLetters() }; Thread.sleep(250) }
+    private fun type(s: ActivityScenario<MainActivity>, words: String) = on(s) { a -> a.study!!.lettering.letterEditor!!.box.let { it.text.insert(it.selectionEnd, words) }; Unit }
+    private fun done(s: ActivityScenario<MainActivity>) { on(s) { a -> a.study!!.lettering.finishLetters() }; Thread.sleep(250) }
 
     private fun inNotebook(graph: AppGraph, act: (ActivityScenario<MainActivity>) -> Unit) {
         val bible = setUp(graph)
@@ -139,7 +139,7 @@ class LetteringTest {
             // Tapped down, typed, and there.
             style(s) { it.treatment == LetterTreatment.FOIL }
             pen(s, at.first, at.second, at.first + 1, at.second, 2)
-            waitFor("typing box") { on(s) { it.study!!.letterEditor != null } }
+            waitFor("typing box") { on(s) { it.study!!.lettering.letterEditor != null } }
             type(s, "In the beginning"); shot("110-typing"); done(s)
             waitFor("lettering") { lying().size == 1 }
             val first = now(); assertEquals("In the beginning", set().text.plain)
@@ -169,8 +169,8 @@ class LetteringTest {
             tool(s, ToolType.TWEEZERS)
             val letter = screen(first, on[on.size / 2], mid)
             pen(s, letter.first, letter.second, letter.first, letter.second, 2)
-            waitFor("typing box again") { on(s) { it.study!!.letterEditor != null } }
-            type(s, " God"); type(s, " created"); on(s) { it.study!!.letterEditor!!.box.toggleBold() }; type(s, " the heavens and the earth"); done(s)
+            waitFor("typing box again") { on(s) { it.study!!.lettering.letterEditor != null } }
+            type(s, " God"); type(s, " created"); on(s) { it.study!!.lettering.letterEditor!!.box.toggleBold() }; type(s, " the heavens and the earth"); done(s)
             assertEquals("In the beginning God created the heavens and the earth", set().text.plain); assertTrue("bold by the run", set().text.paragraphs[0].runs.last().bold)
             undo(); assertEquals("one undo", "In the beginning", set().text.plain); on(s) { it.study!!.redo() }; Thread.sleep(150)
 
@@ -201,12 +201,12 @@ class LetteringTest {
             style(s) { it.treatment == LetterTreatment.PRINTED && it.sizeMm < 4f }
             val at = on(s) { a -> a.study!!.notebook!!.view.let { it.width * 0.12f to it.height * 0.2f } }
             pen(s, at.first, at.second, at.first + on(s) { it.study!!.notebook!!.view.width } * 0.7f, at.second + 2)
-            waitFor("typing box") { on(s) { it.study!!.letterEditor != null } }
+            waitFor("typing box") { on(s) { it.study!!.lettering.letterEditor != null } }
             type(s, List(1000) { listOf("morning", "the", "keeper", "walked", "along", "a", "river", "and")[it % 8] }.joinToString(" "))
             Thread.sleep(500)
             // Android's own text box with the same words, typeface and width, on the same machine at the same time.
             val plain = on(s) { a ->
-                val e = a.study!!.letterEditor!!; val box = e.box
+                val e = a.study!!.lettering.letterEditor!!; val box = e.box
                 EditText(a).apply {
                     typeface = box.typeface; setTextSize(TypedValue.COMPLEX_UNIT_PX, box.textSize); inputType = box.inputType
                     breakStrategy = box.breakStrategy; hyphenationFrequency = box.hyphenationFrequency; background = null
@@ -214,7 +214,7 @@ class LetteringTest {
                 }
             }
             fun letter(i: Int, of: (MainActivity) -> EditText) = on(s) { a ->
-                val e = a.study!!.letterEditor!!; val v = of(a); val exactly = View.MeasureSpec.EXACTLY; val t = System.nanoTime()
+                val e = a.study!!.lettering.letterEditor!!; val v = of(a); val exactly = View.MeasureSpec.EXACTLY; val t = System.nanoTime()
                 v.text.insert(v.selectionEnd, "abc defg "[i % 9].toString())
                 e.measure(View.MeasureSpec.makeMeasureSpec(e.width, exactly), View.MeasureSpec.makeMeasureSpec(e.height, exactly))
                 e.layout(e.left, e.top, e.right, e.bottom)
@@ -222,11 +222,11 @@ class LetteringTest {
             }.also { Thread.sleep(20) }
             val ours = LongArray(45); val theirs = LongArray(45)
             // Turn and turn about, fifteen letters at a time. Each has the cursor while it is typed in: Android does more for the box that has it.
-            for (from in ours.indices step 15) for ((times, of) in listOf<Pair<LongArray, (MainActivity) -> EditText>>(ours to { it.study!!.letterEditor!!.box }, theirs to { plain })) {
+            for (from in ours.indices step 15) for ((times, of) in listOf<Pair<LongArray, (MainActivity) -> EditText>>(ours to { it.study!!.lettering.letterEditor!!.box }, theirs to { plain })) {
                 on(s) { assertTrue("cursor", of(it).requestFocus()) }; Thread.sleep(300)
                 for (i in from until from + 15) times[i] = letter(i, of)
             }
-            on(s) { val e = it.study!!.letterEditor!!; e.box.requestFocus(); e.removeView(plain) }
+            on(s) { val e = it.study!!.lettering.letterEditor!!; e.box.requestFocus(); e.removeView(plain) }
             val mine = ours.sorted()[22] / 1e6; val android = theirs.sorted()[22] / 1e6
             Log.i("GumPaperTest", "LETTER-05 typing at the end of 1000 words: median $mine ms, a plain text box $android ms, slowest ${ours.max() / 1e6} ms")
             assertTrue("median $mine ms, a plain text box $android ms", mine < android * 1.5)
@@ -261,7 +261,7 @@ class LetteringTest {
         val graph = AppGraph.get(inst.targetContext); setUp(graph)
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
-            fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.openWorkshop().f() }
+            fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.bag.openWorkshop().f() }
             w { showDivider(workshop.contents.liveDividers.first { it.icon == "book" }.id) }; Thread.sleep(400)
             fun letter(t: LetterTreatment, words: String, stack: Boolean = false) {
                 w { decorBoard!!.let { if (it.editor == null) it.begin() } }

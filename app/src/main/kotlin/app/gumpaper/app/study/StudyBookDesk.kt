@@ -1,0 +1,150 @@
+package app.gumpaper.app.study
+
+import android.util.Log
+import app.gumpaper.app.bag.BibleDesk
+import app.gumpaper.app.bag.Kept
+import app.gumpaper.app.bag.NoteEntry
+import app.gumpaper.app.bag.TakenOffArt
+import app.gumpaper.app.bag.TakenOffPage
+import app.gumpaper.app.bag.TakenOffThing
+import app.gumpaper.core.Id
+import app.gumpaper.core.edit.Edit
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
+import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.nav.back
+import app.gumpaper.ink.text.PaintMeasurer
+import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.Edits
+import app.gumpaper.store.HeavyDataset
+import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.TakenOffPaper
+import app.gumpaper.text.layout.BibleBinding
+import kotlin.concurrent.thread
+
+/**
+ * The bag's Bibles and notebooks for the bag views (BIBLE-08 to BIBLE-10), and what its wastebasket
+ * holds (SAFE-08 to SAFE-12): every change is saved on the save thread before the screen shows it.
+ */
+internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
+    override fun covers() = BibleShelf.bibles(graph.reader, bible.bag).map(study.bag::cover)
+    override fun defaultId() = BibleShelf.defaultBible(graph.reader, bible.bag)?.id
+    override fun setDefault(book: Id) { graph.onSaveThread { BibleShelf.setDefaultBible(it, bible.bag, book) } }
+    override fun canTrash(book: Book) = BibleShelf.canTrash(graph.reader, book)
+    override fun trash(book: Book, newDefault: Id?) {
+        if (!graph.onSaveThread { BibleShelf.trash(it, book, newDefault, System.currentTimeMillis()) }) return
+        study.bag.workshop?.invalidateBooks()
+        study.forget(book.id) // NAV-08
+        // NAV-10: deleting the open Bible lands on the most recent remaining history place in
+        // another Bible, else on the default one, read-first, never on nothing.
+        if (book.id == bible.id) study.post {
+            study.bag.closeWorkshop()
+            if (!study.goBack(biblesOnly = true)) BibleShelf.defaultBible(graph.reader, bible.bag)?.let { next -> study.onOpenBible?.invoke(next) }
+        }
+    }
+    // The wastebasket holds deleted notebooks beside deleted Bibles (SAFE-09).
+    override fun trashed() = (BibleShelf.trashed(graph.reader, bible.bag).map(study.bag::cover) +
+        NotebookShelf.trashed(graph.reader, bible.bag).map(study.bag::notebookCover)).sortedByDescending { it.book.trashedAt }
+    override fun restore(book: Id) {
+        val nb = graph.reader.books(bible.bag).firstOrNull { it.id == book }?.kind == BookKind.NOTEBOOK
+        graph.onSaveThread { if (nb) NotebookShelf.restore(it, book) else BibleShelf.restore(it, book) }
+        study.bag.workshop?.invalidateBooks(); study.links.refreshBacklinks(); page.invalidate()
+    }
+    override fun dispose(book: Book) {
+        graph.onSaveThread { graph.saves.flush(); if (book.kind == BookKind.NOTEBOOK) NotebookShelf.dispose(it, book) else BibleShelf.dispose(it, book) }
+        study.links.refreshBacklinks(); page.invalidate()
+    }
+
+    override fun notebooks() = NotebookShelf.notebooks(graph.reader, bible.bag).map(study.bag::notebookCover)
+    override fun trashNotebook(book: Book) {
+        if (notebook?.book?.id == book.id) study.closeNotebook()
+        graph.onSaveThread { graph.saves.flush(); NotebookShelf.trash(it, book.id, System.currentTimeMillis()) }
+        study.forget(book.id) // NAV-08: restoring it does not bring these back
+        study.bag.workshop?.invalidateBooks(); study.links.refreshBacklinks(); page.invalidate()
+    }
+    override fun restyleNotebookCover(book: Id, coverArgb: Int) { graph.onSaveThread { NotebookShelf.restyleCover(it, book, coverArgb = coverArgb) } }
+    override fun clippingsFrom(book: Id): Int { graph.onSaveThread { graph.saves.flush() }; return BibleShelf.clippingsElsewhere(graph.reader, book) }
+
+    override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
+
+    override fun makeTestBible(like: Book, done: (Book?) -> Unit) {
+        Thread({
+            val made = runCatching {
+                graph.onSaveThread { store ->
+                    graph.saves.flush()
+                    val now = System.currentTimeMillis()
+                    val draft = BibleShelf.newDraft(store, like.bag, like.textSource!!, BibleShelf.binding(store, like.id) ?: BibleBinding(), now, Id::new)
+                    val book = BibleShelf.bindDraft(store, draft.id, PaintMeasurer(graph.fonts), now, Id::new)
+                    HeavyDataset.populate(store, book, now = now)
+                    book
+                }
+            }.onFailure { Log.e("GumPaper", "test Bible failed", it) }.getOrNull()
+            study.post { study.bag.workshop?.invalidateBooks(); done(made) }
+        }, "gumpaper-test-bible").start()
+    }
+
+    override fun restyleCover(book: Id, coverArgb: Int?, coverMaterial: String?) {
+        graph.onSaveThread { BibleShelf.restyleCover(it, book, coverArgb, coverMaterial) }
+    }
+
+    override fun trashedNotes(): List<NoteEntry> {
+        graph.onSaveThread { graph.saves.flush() }
+        return BibleShelf.trashedNotes(graph.reader, bible.bag).map { NoteEntry(it.id, it.book, it.bookName, it.argb, it.at) }
+    }
+
+    override fun restoreNote(note: NoteEntry) {
+        val links = BibleShelf.noteLinks(graph.reader, note.id)
+        val ops = listOf<Op>(Op.TrashAnnotation(note.id, note.at, null)) +
+            links.map { Op.SetMarkAnnotation(it, null, note.id) }
+        val edit = Edit(Id.new(), note.book, ops)
+        if (note.book == bible.id) { doc.perform(edit); study.refreshUndo(); study.marginNotes.scheduleMarginRefresh(); graph.onSaveThread { graph.saves.flush() } }
+        // A note of another Bible comes back without an undo step there (its history isn't loaded).
+        else graph.onSaveThread { s -> s.db.transaction { Edits.apply(s, edit) } }
+    }
+
+    override fun disposeNote(note: NoteEntry) {
+        graph.onSaveThread { graph.saves.flush(); it.disposeNote(note.id); it.setMeta(BibleShelf.noteLinksKey(note.id), "") }
+        // SAFE-12: the Bible's undo history went with it.
+        if (note.book == bible.id) { study.history.clear(); study.refreshUndo(); study.marginNotes.scheduleMarginRefresh() }
+    }
+
+    private val art by lazy { TakenOffArt(graph, bible.bag, clipArt) }
+    override fun drawTakenOff(t: Kept, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
+
+    override fun takenOff(): List<Kept> {
+        graph.onSaveThread { graph.saves.flush() }
+        return TakenOffList(graph, bible.bag, bagTools, satchel.look.argb).all()
+    }
+
+    override fun putBack(t: Kept) {
+        if (t.stays != null) return
+        val edit = when (t) {
+            is TakenOffThing -> { t.onBag?.let { bagTools.putBack(it); return }; TakenOffPaper.putBack(t.thing) }
+            is TakenOffPage -> {
+                val book = t.binned.book
+                if (book.trashedAt != null) restore(book.id)
+                NotebookShelf.putBack(t.binned, graph.reader.surfaces(book.id).filter { it.kind == SurfaceKind.PAGE })
+            }
+        }
+        when (edit.workspace) {
+            notebook?.book?.id -> notebook!!.doc.perform(edit)
+            bible.id -> { doc.perform(edit); study.marginNotes.scheduleMarginRefresh() }
+            // Like a note of another Bible: no undo step there, as its history isn't loaded.
+            else -> graph.onSaveThread { s -> s.db.transaction { Edits.apply(s, edit) } }
+        }
+        graph.onSaveThread { graph.saves.flush() }
+        study.refreshUndo(); study.links.refreshBacklinks(); page.invalidate()
+    }
+
+    override fun throwAway(things: List<Kept>) {
+        val (onBag, onPaper) = things.filterIsInstance<TakenOffThing>().partition { it.onBag != null }
+        val pages = things.filterIsInstance<TakenOffPage>().map { it.binned }
+        bagTools.disposeTakenOff(onBag.map { it.onBag!! })
+        // SAFE-12: an undo history that knew one of them went with it.
+        val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) + pages.filter { s.disposePage(it.page.id) }.map { it.book.id } }
+        if (bible.id in cleared) study.history.clear()
+        notebook?.let { if (it.book.id in cleared) it.history.clear() }
+        study.refreshUndo()
+    }
+}

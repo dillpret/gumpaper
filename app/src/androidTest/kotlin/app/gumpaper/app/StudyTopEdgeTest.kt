@@ -125,9 +125,9 @@ class StudyTopEdgeTest {
                     assertEquals(0.5, on(s) { a -> a.study!!.margin.width / a.study!!.width.toDouble() }, 0.05)
                     assertTrue("the Back swipe takes an unclaimed edge drag, $hand-handed", !unguarded)
                     // Covered by the workshop, the edge belongs to Back again.
-                    on(s) { a -> a.study!!.collapseMargin(); a.study!!.openWorkshop() }
+                    on(s) { a -> a.study!!.collapseMargin(); a.study!!.bag.openWorkshop() }
                     assertTrue(on(s) { a -> a.study!!.marginHandle.systemGestureExclusionRects.isEmpty() })
-                    on(s) { a -> a.study!!.closeWorkshop() }
+                    on(s) { a -> a.study!!.bag.closeWorkshop() }
                     assertEquals(1, on(s) { a -> a.study!!.marginHandle.systemGestureExclusionRects.size })
                 }
                 on(s) { a -> a.study!!.setSplit(0.5, collapsed = true) }

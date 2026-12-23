@@ -252,7 +252,7 @@ class TileCache(
         val bmp = if (area != null) Bitmap.createBitmap(Math.round(r.width * key.pxPerMm).toInt(), Math.round(r.height * key.pxPerMm).toInt(), Bitmap.Config.ARGB_8888)
             else scratch.poll() ?: Bitmap.createBitmap(TileGrid.PX, TileGrid.PX, Bitmap.Config.ARGB_8888)
         // Opaque paper: the tile is drawn without blending (scratch bitmaps are reused, so set both ways).
-        bmp.setHasAlpha(!(PerfFlags.tuned && content.art?.opaque == true && (content.outline == null || content.outline.isRectangle)))
+        bmp.setHasAlpha(!(content.art?.opaque == true && (content.outline == null || content.outline.isRectangle)))
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         val scale = key.pxPerMm.toFloat()

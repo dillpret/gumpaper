@@ -79,12 +79,12 @@ class MainActivity : Activity() {
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
             s.onNewNotebook = { showNotebookBinding(s.bible) }
-            s.onPickPicture = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE) }
+            s.pictures.onPickPicture = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
             // A place in another Bible (a history place, a clipping of a Keepsake) is gone to after any notebook it reopens.
             s.onOpenBibleThen = { b, go -> openStudy(b); study?.let { n -> n.post { go(n) } } }
             show(s)
-            s.takeShared()
+            s.pasting.takeShared()
         }
     }
 
@@ -99,7 +99,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        study?.takeShared()
+        study?.pasting?.takeShared()
     }
 
     /** The book-creation workshop for a Bible draft (WU-17). */
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         study?.remember(); study?.release(); study = null
         binding?.release()
         binding = BindingWorkshop(this, graph, draft, firstLaunch,
-            onBound = { openStudy(it); study?.finishCover(it) },
+            onBound = { openStudy(it); study?.bag?.finishCover(it) },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
         ).also { show(it); it.requestApplyInsets() }
     }
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
         }
         study?.remember(); study?.release(); study = null
         notebookBinding = NotebookWorkshop(this, graph, draft,
-            onBound = { nb -> notebookBinding = null; openStudy(over); study?.run { openNotebook(nb); finishCover(nb) } },
+            onBound = { nb -> notebookBinding = null; openStudy(over); study?.run { openNotebook(nb); bag.finishCover(nb) } },
             onLater = { notebookBinding = null; openStudy(over) },
         ).also { show(it); it.requestApplyInsets() }
     }
@@ -166,7 +166,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
-        if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) study?.takePicture(uri); return }
+        if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) study?.pictures?.takePicture(uri); return }
         if (requestCode != REQUEST_PACKAGE || resultCode != RESULT_OK || uri == null) return
         importBible(uri)
     }
@@ -198,8 +198,8 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         // Words still being typed are laid down, in case Android ends the app in the background.
-        study?.finishLetters()
-        study?.workshop?.decorBoard?.finishTyping()
+        study?.lettering?.finishLetters()
+        study?.bag?.workshop?.decorBoard?.finishTyping()
         // ANNO-16: backgrounding or locking, even briefly, ends the annotation.
         study?.notes?.clear(NoteFocus.Reason.BACKGROUND)
     }

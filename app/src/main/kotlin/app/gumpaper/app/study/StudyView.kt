@@ -33,7 +33,6 @@ import app.gumpaper.core.notes.LabelFan
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
-import app.gumpaper.ink.PerfFlags
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileCache
@@ -111,7 +110,7 @@ class StudyView(
     val tiles: TileCache = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> layout?.takeIf { id == surface }?.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) } }) { key ->
         // Only the view showing the tile's surface redraws: a margin tile arriving must not redraw
         // the page mid-scroll, nor a page tile the margin.
-        if (!PerfFlags.tuned || key.surface == surface) postInvalidateOnAnimation()
+        if (key.surface == surface) postInvalidateOnAnimation()
         onTilesReady?.invoke(); tileListeners.forEach { it(key) }
     }
     var onTilesReady: (() -> Unit)? = null

@@ -47,16 +47,16 @@ class ScreenWordsTest {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             inst.waitForIdleSync(); Thread.sleep(1500)
             // BAG-11: the slider has its name in words.
-            on(s) { a -> a.study!!.offerEraserSizes(); assertTrue(words(a.study!!.eraserPopup!!.contentView).contains("Eraser size")); a.study!!.eraserPopup!!.dismiss() }
+            on(s) { a -> a.study!!.hand.offerEraserSizes(); assertTrue(words(a.study!!.hand.eraserPopup!!.contentView).contains("Eraser size")); a.study!!.hand.eraserPopup!!.dismiss() }
             // EXPORT-04: margin notes come along unless turned off; UX-16: Close leaves.
             on(s) { a ->
-                val st = a.study!!; st.openBibleExport(); val card = st.exportCard!!
+                val st = a.study!!; st.sharing.openBibleExport(); val card = st.sharing.exportCard!!
                 button(card, "✓ With margin notes")!!.performClick()
                 assertNotNull("one tap turns them off", button(card, "With margin notes"))
-                button(card, "Close")!!.performClick(); assertNull(st.exportCard)
+                button(card, "Close")!!.performClick(); assertNull(st.sharing.exportCard)
             }
             val made = on(s) { a ->
-                val w = a.study!!.openWorkshop()
+                val w = a.study!!.bag.openWorkshop()
                 // UX-17: crash logs and testing are the last thing on the card, under one heading.
                 w.openSettings()
                 val said = words(w.settings!!.contentView); w.settings!!.dismiss()
@@ -75,13 +75,13 @@ class ScreenWordsTest {
             inst.waitForIdleSync()
             // SAFE-17, UX-16: every choice in the wastebasket is a word.
             on(s) { a ->
-                val basket = a.study!!.workshop!!.openWastebasket()
+                val basket = a.study!!.bag.workshop!!.openWastebasket()
                 val said = words(basket)
                 for (word in listOf("Empty wastebasket", "Close", "Put back", "Throw away")) assertTrue(word, said.contains(word))
                 button(basket, "Close")!!.performClick()
-                a.study!!.workshop!!.workshop.restore(made)
-                button(a.study!!.workshop!!, "Done")!!.performClick()
-                assertNull(a.study!!.workshop)
+                a.study!!.bag.workshop!!.workshop.restore(made)
+                button(a.study!!.bag.workshop!!, "Done")!!.performClick()
+                assertNull(a.study!!.bag.workshop)
             }
         }
     }

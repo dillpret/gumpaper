@@ -80,9 +80,9 @@ class OlderDataStartTest {
     private fun opens(name: String) = startedOn(name) { s, graph ->
         assertEquals(Schema.migrator.latest, graph.reader.db.userVersion)
         waitFor("the Bible drawn") { on(s) { a -> a.study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 && it.isFresh(it.visibleMm()) } == true } }
-        on(s) { a -> a.study!!.openWorkshop() }
+        on(s) { a -> a.study!!.bag.openWorkshop() }
         inst.waitForIdleSync()
-        on(s) { a -> a.study!!.closeWorkshop() }
+        on(s) { a -> a.study!!.bag.closeWorkshop() }
         val bag = graph.reader.bags().single().id
         for (book in NotebookShelf.notebooks(graph.reader, bag)) {
             on(s) { a -> a.study!!.openNotebook(book) }
