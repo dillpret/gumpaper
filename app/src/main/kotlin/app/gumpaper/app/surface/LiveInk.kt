@@ -58,7 +58,10 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
 
     private fun drawWet(canvas: Canvas, w: WetInk) {
         if (w.isEmpty) return
+        val clip = w.clip
+        if (clip != null) { canvas.save(); canvas.clipPath(clip) }
         if (w.under) { w.boundsTo(area); tint.draw(canvas, area) { w.draw(canvas, paperArgb) } } else w.draw(canvas)
+        if (clip != null) canvas.restore()
     }
 
     // ---- Wet ink ----
@@ -86,6 +89,9 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     /** The pen lifted: the wet stroke keeps drawing until [dropWet], while a new one may start. */
     fun releaseWet(): WetInk? { val w = wet ?: return null; w.finish(); wet = null; handing += w; return w }
 
+    /** Draws [w], just finished in Ink's wet layer, from this frame on until [dropWet]. */
+    fun holdWet(w: WetInk) { handing += w; host.invalidate() }
+
     fun dropWet(w: WetInk?) { if (w != null && handing.remove(w)) host.invalidate() }
 
     // ---- Fresh ink ----
@@ -102,7 +108,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
      */
     fun addFresh(ink: List<Pair<InkPortion, BrushStyle>>, ready: () -> Unit) {
         val painter = painter
-        if (ink.isEmpty() || painter == null) { ready(); return }
+        if (ink.isEmpty() || painter == null || meshWorker.isShutdown) { ready(); return }
         val paper = paperArgb
         meshWorker.execute {
             for ((p, st) in ink) if (st.tool != ToolType.PENCIL && st.tool != ToolType.WAX) {

@@ -243,7 +243,7 @@ class PenWriter(
             else {
                 wetTo(o.target, e)
                 val w = o.target.live.releaseWet()
-                if (w != null && !w.isEmpty) commit(o, w.input(), w, null)
+                if (w != null && !w.isEmpty) commit(o, w.input(), w)
                 else o.target.live.dropWet(w)
             }
         }
@@ -307,24 +307,48 @@ class PenWriter(
         pointer = -1; target = null
     }
 
+    /**
+     * Ink's wet layer is done with [strokes]. The surface draws them itself from this same frame on,
+     * inside the area that takes ink: Ink's own finished strokes are not masked, so ink drawn into the
+     * dead space beside a clipping flashed there as it dried (owner 2026-12-23).
+     *
+     * The Bible's writer and an open notebook's both listen to the one ink view. A stroke begun by
+     * the other is left alone: taking it away blanked it until its dry ink was ready, so writing
+     * flashed, most of all when quick strokes were handed over together (owner 2026-12-23).
+     */
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
-        for ((id, s) in strokes) {
-            val live = this.strokes.remove(id)
-            if (live == null) { ipv?.removeFinishedStrokes(setOf(id)); continue }
-            commit(live, Strokes.committedInput(s.inputs) { x, y -> x.toDouble() to y.toDouble() }, live.wet, id)
+        val mine = strokes.mapNotNull { (id, s) -> this.strokes.remove(id)?.let { Triple(id, s, it) } }
+        if (mine.isNotEmpty()) ipv?.removeFinishedStrokes(mine.mapTo(HashSet()) { it.first })
+        for ((_, s, live) in mine) {
+            val t = live.target
+            val input = Strokes.committedInput(s.inputs) { x, y -> x.toDouble() to y.toDouble() }
+            val wet = live.wet ?: WetInk.finished(t.surface, live.pen.style, input, s).also { w ->
+                w.clip = t.wetArea()?.let { a -> Path().apply { addRect(a, Path.Direction.CW); transform(t.viewToSurface()) } }
+                t.live.holdWet(w)
+            }
+            commit(live, input, wet)
         }
+        if (released) stopListening()
     }
+
+    private var released = false
+
+    /** Its surfaces have closed: it lets go of the ink view once strokes still on their way are kept. */
+    fun release() { released = true; stopListening() }
+
+    // Posted: the ink view may be going through its listeners right now.
+    private fun stopListening() { if (strokes.isEmpty()) ipv?.post { ipv.removeFinishedStrokesListener(this) } }
 
     /**
      * Keeps a finished stroke: split at the target's edges and stored as one undoable step, or
-     * handed to the target's own store. The wet stroke (and Ink's, [inkId]) stays until the dry
-     * ink is ready to draw in its place, in the same frame (a gap of even one frame made
-     * highlighters and wax blink as they dried).
+     * handed to the target's own store. The [wet] stroke stays until the dry ink is ready to draw
+     * in its place, in the same frame (a gap of even one frame made highlighters and wax blink as
+     * they dried).
      */
-    private fun commit(live: Live, input: StrokeInput, wet: WetInk?, inkId: InProgressStrokeId?) {
+    private fun commit(live: Live, input: StrokeInput, wet: WetInk?) {
         val t = live.target
         val t0 = System.nanoTime()
-        fun done() { inkId?.let { ipv?.removeFinishedStrokes(setOf(it)) }; t.live.dropWet(wet) }
+        fun done() = t.live.dropWet(wet)
         val keeper = t.own
         if (keeper != null) {
             keeper.commitStroke(input, live.pen)
