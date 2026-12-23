@@ -18,23 +18,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * What one restore point holds (BACKUP-02): the archive with the database and settings, and every
- * picture that goes with it by content hash. It is uploaded last, so a restore point whose list
- * is on Drive is complete, and one without it does not exist (ADR 0033).
+ * What one backup file holds (BACKUP-02): the database, the settings and every picture by content
+ * hash. It is the last entry of the file, so a file that was cut short has none (ADR 0033).
  */
 data class Manifest(
-    /** Joins this list to its archive. */
-    val point: String,
-    /** The installation that made it: only that one tidies it away (BACKUP-06, BACKUP-07). */
-    val set: String,
-    val name: String,
     val createdAt: Long,
     val app: String,
     val appVersion: String,
+    /** What the owner calls the tablet it was made on. */
     val device: String,
     val schema: Int,
-    val archiveSha: String,
-    val archiveBytes: Long,
     val dbSha: String,
     val dbBytes: Long,
     val settingsSha: String,
@@ -49,9 +42,7 @@ data class Manifest(
 
     fun encode(): String = buildJsonObject {
         put("format", FORMAT)
-        put("point", point); put("set", set); put("name", name); put("createdAt", createdAt)
-        put("app", app); put("appVersion", appVersion); put("device", device); put("schema", schema)
-        put("archiveSha256", archiveSha); put("archiveBytes", archiveBytes)
+        put("createdAt", createdAt); put("app", app); put("appVersion", appVersion); put("device", device); put("schema", schema)
         put("databaseSha256", dbSha); put("databaseBytes", dbBytes); put("settingsSha256", settingsSha)
         putJsonArray("pictures") { pictures.forEach { p -> addJsonObject { put("sha256", p.hash); put("bytes", p.bytes); put("name", p.name) } } }
         putJsonArray("missingPictures") { missing.forEach { add(it) } }
@@ -61,18 +52,18 @@ data class Manifest(
         const val FORMAT = 1
 
         fun decode(text: String): Manifest {
-            val o = try { Json.parseToJsonElement(text).jsonObject } catch (e: Exception) { throw BackupException(Problem.DAMAGED, "the list of a restore point cannot be read", e) }
+            val o = try { Json.parseToJsonElement(text).jsonObject } catch (e: Exception) { throw BackupException(Problem.DAMAGED, "the list of a backup cannot be read", e) }
             try {
                 fun s(k: String) = o.getValue(k).jsonPrimitive.content
                 fun n(k: String) = o.getValue(k).jsonPrimitive.long
-                if (n("format") > FORMAT) throw BackupException(Problem.NEWER, "restore point format ${n("format")}")
+                if (n("format") > FORMAT) throw BackupException(Problem.NEWER, "backup format ${n("format")}")
                 return Manifest(
-                    s("point"), s("set"), s("name"), n("createdAt"), s("app"), s("appVersion"), s("device"), n("schema").toInt(),
-                    hash(s("archiveSha256")), n("archiveBytes"), hash(s("databaseSha256")), n("databaseBytes"), hash(s("settingsSha256")),
+                    n("createdAt"), s("app"), s("appVersion"), s("device"), n("schema").toInt(),
+                    hash(s("databaseSha256")), n("databaseBytes"), hash(s("settingsSha256")),
                     (o.getValue("pictures") as JsonArray).map { val p = it as JsonObject; Pic(hash(p.getValue("sha256").jsonPrimitive.content), p.getValue("bytes").jsonPrimitive.long, p.getValue("name").jsonPrimitive.content) },
                     o["missingPictures"]?.jsonArray?.map { hash((it as JsonPrimitive).content) } ?: emptyList(),
                 )
-            } catch (e: BackupException) { throw e } catch (e: Exception) { throw BackupException(Problem.DAMAGED, "the list of a restore point is incomplete", e) }
+            } catch (e: BackupException) { throw e } catch (e: Exception) { throw BackupException(Problem.DAMAGED, "the list of a backup is incomplete", e) }
         }
 
         /** Hashes become file names on the tablet, so nothing else is ever let through. */

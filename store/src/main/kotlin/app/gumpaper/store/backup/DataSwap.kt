@@ -4,6 +4,8 @@ import app.gumpaper.core.Id
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Trades the data in use for a checked copy waiting beside it (BACKUP-07), when the app starts and
@@ -17,7 +19,7 @@ import java.io.RandomAccessFile
  */
 class DataSwap(private val live: File, private val picture: (Id, String) -> File) {
     private val home = File(live, "restore")
-    /** Where a restore point is put together. */
+    /** Where a backup is unpacked and checked. */
     val waiting = File(home, "waiting")
     private val safety = File(home, "safety")
     private val note = File(home, "step.txt")
@@ -70,7 +72,8 @@ class DataSwap(private val live: File, private val picture: (Id, String) -> File
      * it again, or throws; [settings] applies a set of app-wide choices, and may be called twice.
      */
     fun finish(tryOut: (File) -> Unit, settings: (String) -> Unit): Outcome {
-        if (!note.exists()) return Outcome.None
+        // A backup that was read but never agreed to is not kept.
+        if (!note.exists()) { waiting.deleteRecursively(); return Outcome.None }
         var why = "GumPaper was closed while it was opening the restored bag"
         while (true) when (val at = note.readText()) {
             READY -> {
@@ -130,7 +133,8 @@ class DataSwap(private val live: File, private val picture: (Id, String) -> File
     private fun step(s: String) {
         val part = File(home, "step.part")
         FileOutputStream(part).use { it.write(s.encodeToByteArray()); it.fd.sync() }
-        check(part.renameTo(note)) { "cannot note the step" }
+        // File.renameTo does not replace a file everywhere: not on Windows, where the tests run too.
+        Files.move(part.toPath(), note.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
     private fun done() { note.delete() }

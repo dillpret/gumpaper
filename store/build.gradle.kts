@@ -15,9 +15,6 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-// The pretend Google Drive, which the app's emulator tests use as well.
-sourceSets.test { kotlin.srcDir("src/fakeDrive/kotlin") }
-
 tasks.test {
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

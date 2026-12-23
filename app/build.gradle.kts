@@ -81,8 +81,6 @@ android {
 
     // Data saved by earlier builds (OlderDataTest), for starting the app on it.
     sourceSets.getByName("androidTest").assets.srcDir("../store/src/test/resources")
-    // The pretend Google Drive the store's tests use.
-    sourceSets.getByName("androidTest").kotlin.srcDir("../store/src/fakeDrive/kotlin")
 }
 
 dependencies {
@@ -93,7 +91,6 @@ dependencies {
     // Hands Android the list in src/main/baseline-prof.txt, so the app is compiled ahead of time
     // once the tablet rests after an update, instead of warming up as each part is used.
     implementation(libs.profileinstaller)
-    implementation(libs.play.services.auth)
     implementation(libs.serialization.json)
 
     testImplementation(libs.junit)

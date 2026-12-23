@@ -12,6 +12,9 @@ import app.gumpaper.store.Store
 import java.io.File
 import java.nio.file.Files
 import java.time.ZoneId
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -23,20 +26,18 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Whole backups and restores of a bag with something of everything in it, against a pretend Drive with faults. */
+/** Whole backups and restores of a bag with something of everything in it, through an ordinary file. */
 class BackupTest {
     private val root = Files.createTempDirectory("gp-backup").toFile()
     private var now = 1_766_500_000_000L
-    private val drive = FakeDrive { now }
-    private val client = Drive(drive, drive.url, sleep = {})
-    @AfterTest fun end() { drive.close(); root.deleteRecursively() }
+    @AfterTest fun end() { root.deleteRecursively() }
 
     /** One installation of the app: its files, and the parts of it that backup and restore use. */
     private inner class Tablet(val name: String, sample: Boolean) : BackupHost, RestoreHost {
         val dir = File(root, name).apply { mkdirs() }
         val dbFile = File(dir, "gumpaper.db")
         var store = Store(JdbcDb(dbFile.path)).also { if (sample) SampleData.fill(it.db) else Schema.migrator.migrate(it.db) { error("new") } }
-        override val app = "app.gumpaper.preview"; override val appVersion = "0.1.7-preview"; override val device = name; override val set = "set-$name"
+        override val app = "app.gumpaper.preview"; override val appVersion = "0.1.7-preview"; override val device = name
         override val zone: ZoneId = ZoneId.of("Africa/Johannesburg")
         var choices = """{"hand.left":true}"""
         var room = Long.MAX_VALUE
@@ -58,11 +59,13 @@ class BackupTest {
         /** The sample's own picture has no file until one is made up for it. */
         fun withoutLostPictures() = apply { store.db.exec("DELETE FROM picture_use"); store.db.exec("DELETE FROM picture") }
 
-        fun run() = BackupRun(client, this, File(dir, "backup")) { now }
-        fun backUp(carryOn: Long = 0) = run().run(carryOn)
+        private val maker = BackupFile(this, File(dir, "backup")) { now }
+        fun make(last: String? = null) = maker.make(last)
+        /** Makes a backup and keeps it as a file somewhere else, as the app does. */
+        fun backUp(to: String = "$name.zip"): File = make()!!.let { m -> File(root, to).also { m.file.copyTo(it, overwrite = true); maker.clear() } }
         val swap = DataSwap(dir, ::picture)
-        fun restore(p: RestorePoint) { RestoreRun(client, this, swap).fetch(p); swap.ready(choices, listed(), now) }
-        fun points() = RestoreRun(client, this, swap).points()
+        fun read(f: File) = RestoreFile(this, swap).read(f::inputStream, f.length())
+        fun restore(f: File) = read(f).also { swap.ready(choices, listed(), now) }
         fun listed() = store.bags().flatMap { store.pictures(it.id) }.map { it.hash }
         /** Closes the app and starts it again, which carries out a waiting trade. */
         fun restart(tryOut: (File) -> Unit = {}): DataSwap.Outcome {
@@ -78,22 +81,28 @@ class BackupTest {
 
     private fun problem(p: Problem, block: () -> Unit) = assertEquals(p, assertFailsWith<BackupException> { block() }.problem)
 
-    @Test fun aRestorePointOnAnotherTabletIsTheSameToTheLastByte() {
+    private fun names(f: File) = ZipFile(f).use { z -> z.entries().asSequence().map { it.name }.toList() }
+
+    /** A copy of [f] with its entries changed by [change]; null leaves one out. */
+    private fun changed(f: File, change: (String, ByteArray) -> ByteArray?): File = File(root, "changed.zip").also { to ->
+        ZipFile(f).use { z -> ZipOutputStream(to.outputStream()).use { o ->
+            for (e in z.entries()) change(e.name, z.getInputStream(e).readBytes())?.let { o.putNextEntry(ZipEntry(e.name)); o.write(it); o.closeEntry() }
+        } }
+    }
+
+    @Test fun aBackupOnAnotherTabletIsTheSameToTheLastByte() {
         val a = Tablet("desk", sample = true).withoutLostPictures()
         val pictures = listOf(a.addPicture(3_000_000, 1), a.addPicture(700, 2))
-        val done = assertIs<BackupResult.Done>(a.backUp())
-        assertEquals(2, done.uploadedPictures); assertEquals(0, done.missing)
-
-        // BACKUP-07, EXPORT-02: one visible folder; names with a time and no spaces.
-        val home = drive.kinds("folder").single(); assertEquals("GumPaper-Preview", home.name)
-        assertEquals(1, drive.named(".zip").size); assertEquals(home.id, drive.named(".zip").single().parent)
-        assertTrue(drive.files.values.none { ' ' in it.name })
-        assertTrue(Regex("gumpaper-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.zip").matches(drive.named(".zip").single().name))
+        val f = a.backUp()
+        // One ordinary file that any zip program opens, with the photos as photos; the list is last.
+        val names = names(f)
+        assertEquals(listOf("gumpaper.db", "settings.json"), names.take(2)); assertEquals("gumpaper-backup.json", names.last()); assertEquals(5, names.size)
+        assertTrue(names.drop(2).dropLast(1).all { Regex("pictures/gumpaper-picture-\\d{4}-\\d\\d-\\d\\d-\\d{4}-[0-9a-f]{12}\\.jpg").matches(it) }, "$names")
+        assertTrue(Regex("gumpaper-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}").matches(Manifest.nameAt(now, a.zone)))
 
         val b = Tablet("sofa", sample = false)
-        val p = b.points().single()
-        assertEquals("desk", p.device); assertEquals(2, p.pictures); assertEquals(now, p.createdAt)
-        b.restore(p)
+        val m = b.restore(f)
+        assertEquals("desk", m.device); assertEquals(2, m.pictures.size); assertEquals(now, m.createdAt)
         assertTrue(b.store.bags().isEmpty(), "nothing changes before the restart")
         assertEquals(DataSwap.Outcome.Restored, b.restart())
         assertEquals(a.everything(), b.everything())
@@ -102,161 +111,82 @@ class BackupTest {
         assertFalse(b.swap.waiting.exists())
     }
 
-    @Test fun onlyNewPicturesAreSent() {
-        val a = Tablet("desk", sample = true).withoutLostPictures()
-        repeat(5) { a.addPicture(900_000, it) }
-        a.backUp()
-        now += 86_400_000L
-        a.addPicture(50_000, 9)
-        val before = drive.received; drive.started.clear()
-        val done = assertIs<BackupResult.Done>(a.backUp())
-        assertEquals(1, done.uploadedPictures)
-        assertEquals(1, drive.started.count { it.startsWith("gumpaper-picture-") })
-        assertTrue(drive.received - before < 50_000 + drive.named(".zip").last().data.size + 5_000)
-    }
-
-    @Test fun nothingIsSentWhenNothingChanged() {
+    @Test fun anUnchangedBagMakesNoNewBackup() {
         val a = Tablet("desk", sample = true).withoutLostPictures().apply { addPicture(500, 1) }
-        a.backUp(); val at = now
-        now += 86_400_000L; drive.started.clear()
-        assertEquals(at, assertIs<BackupResult.NothingNew>(a.backUp()).since)
-        assertTrue(drive.started.isEmpty())
-        a.choices = "{}"
-        assertIs<BackupResult.Done>(a.backUp())
-        // Deleted from Drive by hand: the next one is whole again.
+        val made = a.make()!!; assertEquals(made.sha, Hashes.of(made.file))
+        val last = made.manifest.content
         now += 86_400_000L
-        drive.kinds("folder").single().trashed = true
-        assertEquals(1, assertIs<BackupResult.Done>(a.backUp()).uploadedPictures)
-        assertEquals(1, a.points().size)
+        assertNull(a.make(last)); assertFalse(File(a.dir, "backup/backup.zip").exists())
+        a.choices = "{}"; val other = a.make(last)!!.manifest.content
+        a.store.setMeta("later", "work"); assertTrue(a.make(other) != null)
     }
 
-    @Test fun everyFaultAtEveryCallEndsInAWholeBackupOrNone() {
-        val calls = ArrayList<String>()
-        val a = Tablet("desk", sample = true).withoutLostPictures().apply { addPicture(2_500_000, 1) }
-        drive.fault = { calls += it; null }
-        a.backUp()
-        val content = a.everything()
-        for (fault in listOf(FakeDrive.Fault.Drop, FakeDrive.Fault.HalfThenDrop, FakeDrive.Fault.Says(503, "backendError"), FakeDrive.Fault.Says(403, "userRateLimitExceeded"), FakeDrive.Fault.ForgetUpload)) for (n in calls.indices) {
-            now += 86_400_000L
-            drive.kinds("folder").forEach { it.trashed = true }
-            var i = 0; drive.fault = { if (i++ == n) fault else null }
-            assertIs<BackupResult.Done>(a.backUp(), "$fault at ${calls[n]}")
-            drive.fault = { null }
-            val b = Tablet("b", sample = false)
-            b.restore(b.points().single()); b.restart()
-            assertEquals(content, b.everything(), "$fault at ${calls[n]}")
-            b.store.db.close(); b.dir.deleteRecursively()
-        }
-    }
-
-    @Test fun anInterruptedUploadCarriesOn() {
-        val a = Tablet("desk", sample = true).withoutLostPictures().apply { addPicture(5_000_000, 1) }
-        // The Wi-Fi goes in the middle of the photo and stays away.
-        var pieces = 0; drive.fault = { if (it == "PUT upload" && ++pieces > 3) FakeDrive.Fault.Drop else null }
-        problem(Problem.OFFLINE) { a.backUp() }
-        assertEquals(3L shl 20, drive.received); assertTrue(a.run().unfinished); assertTrue(a.points().isEmpty(), "half a backup is never listed")
-        val name = Manifest.nameAt(now, a.zone)
-        drive.fault = { null }; now += 3_600_000L
-        a.store.setMeta("later", "work")
-        assertIs<BackupResult.Done>(a.backUp(carryOn = 86_400_000L))
-        assertEquals(1, drive.started.count { it.startsWith("gumpaper-picture-") }, "the same upload went on")
-        assertEquals("$name.zip", drive.named(".zip").single().name, "its time is when the copy was made")
-        assertTrue(drive.received < 5_000_000 + drive.named(".zip").single().data.size + 5_000)
-        assertFalse(a.run().unfinished)
-    }
-
-    @Test fun stoppingAnywhereLosesNothing() {
+    @Test fun stoppingAnywhereLeavesNoHalfBackup() {
         val a = Tablet("desk", sample = true).withoutLostPictures().apply { addPicture(2_100_000, 1) }
         var stops = 0
         while (true) {
             a.pauses = 0; a.stopAt = 1 + stops
-            try { a.backUp(carryOn = 86_400_000L); break } catch (e: BackupStopped) { stops++ }
+            try { a.make(); break } catch (e: BackupStopped) { stops++; assertTrue(File(a.dir, "backup").listFiles().isNullOrEmpty()) }
         }
         assertTrue(stops > 5, "$stops")
-        assertEquals(1, a.points().size)
-        a.stopAt = -1
-        val b = Tablet("sofa", sample = false); b.restore(b.points().single()); b.restart()
-        assertEquals(a.everything(), b.everything())
-    }
-
-    @Test fun refusalsAreToldApartAndNeverLookLikeSuccess() {
-        val a = Tablet("desk", sample = true).withoutLostPictures()
-        drive.fault = { if (it == "POST start") FakeDrive.Fault.Says(403, "storageQuotaExceeded") else null }
-        problem(Problem.DRIVE_FULL) { a.backUp() }
-        drive.fault = { FakeDrive.Fault.Says(403, "accessNotConfigured") }; problem(Problem.SETUP) { a.backUp() }
-        drive.fault = { FakeDrive.Fault.Says(500, "backendError") }; problem(Problem.BUSY) { a.backUp() }
-        drive.fault = { FakeDrive.Fault.Drop }; problem(Problem.OFFLINE) { a.backUp() }
-        drive.fault = { null }; drive.signedOut = true; problem(Problem.SIGN_IN) { a.backUp() }
-        drive.signedOut = false; assertTrue(a.points().isEmpty())
-        // A token that ran out is renewed without anyone noticing.
-        drive.goodToken = "token-2"
-        assertIs<BackupResult.Done>(a.backUp())
-        assertEquals("someone@example.com", client.about().email); assertEquals(600L, client.about().freeBytes)
-    }
-
-    @Test fun oldRestorePointsAndTheirPicturesAreTidiedAway() {
-        val a = Tablet("desk", sample = true).withoutLostPictures()
-        val old = a.addPicture(1_000, 1)
-        // Another tablet's restore point is never touched.
-        val other = Tablet("other", sample = true).withoutLostPictures(); val theirs = other.addPicture(1_000, 77); other.backUp()
-        for (day in 0 until 60) {
-            if (day == 10) { a.store.deletePicture(a.bag, old); a.addPicture(1_000, 2) }
-            a.store.setMeta("day", "$day"); a.backUp(); now += 86_400_000L
+        // The same for reading one: nothing is left behind and nothing has changed.
+        a.stopAt = -1; val f = a.backUp()
+        val b = Tablet("sofa", sample = true); val before = b.everything(); stops = 0
+        while (true) {
+            b.pauses = 0; b.stopAt = 1 + stops
+            try { b.read(f); break } catch (e: BackupStopped) { stops++; assertFalse(b.swap.waiting.exists()) }
         }
-        val mine = a.points().filter { it.set == a.set }
-        assertEquals(Retention.DAYS + Retention.WEEKS, mine.size)
-        assertEquals(1, a.points().count { it.set == other.set })
-        assertEquals(12, drive.named(".zip").size); assertEquals(12, drive.named(".json").size)
-        val left = drive.kinds("picture").map { it.props["sha256"] }.toSet()
-        assertFalse(old in left); assertTrue(theirs in left); assertEquals(2, left.size)
-        // What is left still restores.
-        val b = Tablet("sofa", sample = false); b.restore(mine.last()); b.restart()
-        assertEquals(1, b.listed().size)
+        assertTrue(stops > 3, "$stops"); b.stopAt = -1
+        assertEquals(DataSwap.Outcome.None, b.restart(), "read but never agreed to"); assertFalse(b.swap.waiting.exists()); assertEquals(before, b.everything())
     }
 
     @Test fun aPictureThatWasAlreadyLostDoesNotStopTheRest() {
         val a = Tablet("desk", sample = true).withoutLostPictures()
         val lost = a.addPicture(1_000, 1); val kept = a.addPicture(1_000, 2); val hurt = a.addPicture(1_000, 3)
         a.picture(a.bag, lost).delete(); a.picture(a.bag, hurt).writeBytes(ByteArray(1_000))
-        assertEquals(2, assertIs<BackupResult.Done>(a.backUp()).missing)
-        val b = Tablet("sofa", sample = false); b.restore(b.points().single()); b.restart()
+        val b = Tablet("sofa", sample = false)
+        assertEquals(setOf(lost, hurt), b.restore(a.backUp()).missing.toSet()); b.restart()
         assertTrue(b.picture(b.bag, kept).isFile); assertFalse(b.picture(b.bag, lost).exists())
         assertEquals(3, b.listed().size)
     }
 
-    @Test fun aDamagedOrNewerRestorePointIsRefusedWithNothingChanged() {
-        val a = Tablet("desk", sample = true).withoutLostPictures().apply { addPicture(2_000, 1) }; a.backUp()
+    @Test fun aDamagedForeignOrNewerFileIsRefusedWithNothingChanged() {
+        val a = Tablet("desk", sample = true).withoutLostPictures().apply { addPicture(200_000, 1) }; val good = a.backUp()
         val b = Tablet("sofa", sample = true); val before = b.everything()
-        for (kind in listOf("archive", "picture", "list")) {
-            val f = drive.kinds(kind).single(); val good = f.data
-            f.data = good.copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
-            // A changed byte in the list may still read as a list: then something else does not match.
-            assertFailsWith<BackupException>(kind) { b.restore(b.points().single()) }
-            assertFalse(b.swap.pending)
-            f.data = good.copyOf(good.size / 2); assertFailsWith<BackupException>(kind) { b.restore(b.points().single()) }
-            f.data = good
+        fun refused(p: Problem, f: File, what: String) { assertEquals(p, assertFailsWith<BackupException>(what) { b.restore(f) }.problem, what); assertFalse(b.swap.pending); assertFalse(b.swap.waiting.exists(), what) }
+        // Cut short anywhere, as by a place that ran full.
+        val bytes = good.readBytes(); val f = File(root, "bad.zip")
+        for (part in listOf(0, 1, 10, 50, 90, 99)) refused(Problem.DAMAGED, f.apply { writeBytes(bytes.copyOf(bytes.size * part / 100)) }, "$part percent of it")
+        refused(Problem.DAMAGED, f.apply { writeText("a shopping list") }, "another file")
+        for (name in names(good)) {
+            refused(Problem.DAMAGED, changed(good) { n, d -> d.takeIf { n != name } }, "without $name")
+            refused(Problem.DAMAGED, changed(good) { n, d -> if (n == name) d.copyOf(d.size / 2) else d }, "half of $name")
+            if (name != BackupFile.LIST) refused(Problem.DAMAGED, changed(good) { n, d -> if (n == name) d.also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() } else d }, "one byte of $name")
         }
-        drive.kinds("picture").single().let { drive.files.remove(it.id); problem(Problem.DAMAGED) { b.restore(b.points().single()) }; drive.files[it.id] = it }
-        b.room = 1_000; problem(Problem.TABLET_FULL) { b.restore(b.points().single()) }; b.room = Long.MAX_VALUE
+        refused(Problem.NEWER, changed(good) { n, d -> if (n == BackupFile.LIST) d.decodeToString().replace("\"format\":1", "\"format\":2").encodeToByteArray() else d }, "a newer kind of file")
+        b.room = 1_000; refused(Problem.TABLET_FULL, good, "no room"); b.room = Long.MAX_VALUE
+        a.store.db.userVersion = Schema.migrator.latest + 1; refused(Problem.NEWER, a.backUp(), "newer data")
         assertEquals(DataSwap.Outcome.None, b.restart()); assertEquals(before, b.everything())
-        b.restore(b.points().single())
-
-        a.store.db.userVersion = Schema.migrator.latest + 1; now += 1000; a.backUp()
-        problem(Problem.NEWER) { b.restore(b.points().first()) }
     }
 
-    @Test fun aDownloadCarriesOnWhereItStopped() {
-        val a = Tablet("desk", sample = true).withoutLostPictures().apply { addPicture(2_000_000, 1) }; a.backUp()
-        val b = Tablet("sofa", sample = false); val p = b.points().single()
-        var n = 0; drive.fault = { if (it == "GET content") when (n++) { 1, 3 -> FakeDrive.Fault.HalfThenDrop; else -> null } else null }
-        b.restore(p); assertEquals(5, n, "the list, two parts of the archive, two of the photo")
-        assertEquals(DataSwap.Outcome.Restored, b.restart()); assertEquals(a.everything(), b.everything())
+    @Test fun aFileThatStopsArrivingIsSaidToBeUnreadable() {
+        val a = Tablet("desk", sample = true).withoutLostPictures(); val f = a.backUp()
+        val b = Tablet("sofa", sample = false)
+        val drops = { object : java.io.FilterInputStream(f.inputStream()) { var n = 0; override fun read(b: ByteArray, off: Int, len: Int) = if (n++ > 0) throw java.io.IOException("gone") else super.read(b, off, 100) } }
+        problem(Problem.PLACE) { RestoreFile(b, b.swap).read(drops, null) }
+        problem(Problem.PLACE) { RestoreFile(b, b.swap).read({ throw java.io.FileNotFoundException() }, null) }
+        assertFalse(b.swap.waiting.exists())
+    }
+
+    @Test fun noRoomForTheCopyIsSaid() {
+        val a = Tablet("desk", sample = true).withoutLostPictures(); a.room = 1_000
+        problem(Problem.TABLET_FULL) { a.make() }; assertTrue(File(a.dir, "backup").listFiles().isNullOrEmpty())
     }
 
     @Test fun aRestoreCanBeTakenBack() {
-        val a = Tablet("desk", sample = true).withoutLostPictures(); a.addPicture(1_000, 1); a.backUp()
+        val a = Tablet("desk", sample = true).withoutLostPictures(); a.addPicture(1_000, 1); val f = a.backUp()
         val b = Tablet("sofa", sample = true).withoutLostPictures(); val own = b.addPicture(1_000, 5); b.choices = "{}"; val before = b.everything(); val bag = b.bag
-        b.restore(b.points().single()); b.restart()
+        b.restore(f); b.restart()
         assertEquals(now, b.swap.safetyMadeAt); assertEquals(setOf(own), b.swap.safetyPictures)
         assertEquals(0, b.swap.sweep(File(b.dir, "pictures"), emptySet(), Long.MAX_VALUE), "the safety copy's pictures stay")
         b.swap.readyToGoBack(b.choices, b.listed(), now + 1); assertEquals(DataSwap.Outcome.Restored, b.restart())
@@ -267,9 +197,9 @@ class BackupTest {
     }
 
     @Test fun aRestoredBagThatDoesNotOpenIsPutBack() {
-        val a = Tablet("desk", sample = true).withoutLostPictures(); a.backUp()
+        val a = Tablet("desk", sample = true).withoutLostPictures(); val f = a.backUp()
         val b = Tablet("sofa", sample = true); val before = b.everything(); b.choices = "{}"
-        b.restore(b.points().single())
+        b.restore(f)
         val out = b.restart { error("no good") }
         assertEquals("no good", assertIs<DataSwap.Outcome.PutBack>(out).why)
         assertEquals(before, b.everything()); assertEquals("{}", b.choices); assertFalse(b.swap.pending)
@@ -278,9 +208,9 @@ class BackupTest {
     /** Being killed at any moment of the trade leaves one bag or the other, never a mix. */
     @Test fun beingKilledDuringTheTradeIsPutRightAtTheNextStart() {
         class Killed : Error()
-        val a = Tablet("desk", sample = true).withoutLostPictures(); a.addPicture(1_000, 1); a.backUp()
+        val a = Tablet("desk", sample = true).withoutLostPictures(); a.addPicture(1_000, 1); val f = a.backUp()
         val b = Tablet("sofa", sample = true); val before = b.everything(); val after = a.everything()
-        b.restore(b.points().single()); b.store.db.close()
+        b.restore(f); b.store.db.close()
         val start = File(root, "start"); b.dir.copyRecursively(start)
         val steps = listOf("ready", "out", "in", "trying", "clear", "back")
         val seen = HashSet<Boolean>()

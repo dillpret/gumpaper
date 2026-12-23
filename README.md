@@ -22,14 +22,12 @@ ESV text is never committed to this repository (TEXT-04).
   (`app.gumpaper.preview`) with their own data. The everyday app (`app.gumpaper`) is built and
   published only from `main`, signed with the release key (see `signing/README.md`).
 
-## Google Drive backup
+## Backup
 
-`store/backup` holds the rules (what a restore point is, uploads that carry on, tidying, checking and
-trading the bag), tested on any JVM against `FakeDrive`; `app/backup` holds sign-in, the daily job and
-the card. Google only lets an app in when its package name and signing key are listed as an Android
-client in the GumPaper project in Google's console: `app.gumpaper.preview` with the SHA-1 of
-`signing/preview.keystore`. The everyday app needs a client of its own, with the release key's SHA-1,
-before 1.0. No key or secret is built into the app.
+A backup is one ordinary zip file with the whole bag in it, saved and opened through Android's own
+file screens, so it can live in Google Drive or anywhere else. GumPaper has no internet access and no
+Google sign-in. `store/backup` holds the rules (what is in the file, checking it, trading the bag),
+tested on any JVM; `app/backup` holds writing to the chosen place, the daily job and the card.
 
 ## Data saved by earlier builds
 

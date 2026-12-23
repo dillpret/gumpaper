@@ -86,7 +86,7 @@ object GuidePages {
                 Point("roll", "A pen roll", "Tap it to open it. Pouches, tape rings and sticker books open the same way."),
                 Point("loops", "Quick slots", "The tools held in these loops stay in reach while you read."),
                 Point("edit", "Edit bag", "Opens the bag workshop, where you make, change and move things."),
-                Point("settings", "Settings", "Light or dark buttons, your writing hand, where clippings sit in the margin, and backups to your Google Drive."),
+                Point("settings", "Settings", "Light or dark buttons, your writing hand, where clippings sit in the margin, and backups."),
             )))),
         Page("workshop", "Bag workshop", "Change what is in your bag",
             "Tap Edit bag to get here. Drag things where you want them, or tap one to see what you can do with it: change its colour and size, copy it, put it in a quick slot or name it.",

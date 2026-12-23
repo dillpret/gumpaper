@@ -90,7 +90,7 @@ class AppGraph(context: Context) {
     val letters = LetterArt(fonts) { reader.pastedText(it) }
     val objectArt = ObjectArt(pictures, letters)
 
-    /** Google Drive backups and restores (Section 15). */
+    /** Backup files and restores (Section 15). */
     val backups: Backups = Backups(app, this)
 
     init {

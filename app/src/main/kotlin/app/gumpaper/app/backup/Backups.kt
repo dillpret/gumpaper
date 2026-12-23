@@ -12,6 +12,7 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,24 +31,23 @@ import app.gumpaper.core.Id
 import app.gumpaper.store.Db
 import app.gumpaper.store.SaveStatus
 import app.gumpaper.store.backup.BackupException
+import app.gumpaper.store.backup.BackupFile
 import app.gumpaper.store.backup.BackupHost
-import app.gumpaper.store.backup.BackupResult
-import app.gumpaper.store.backup.BackupRun
 import app.gumpaper.store.backup.BackupStopped
 import app.gumpaper.store.backup.DataSwap
-import app.gumpaper.store.backup.Drive
+import app.gumpaper.store.backup.Manifest
 import app.gumpaper.store.backup.Problem
+import app.gumpaper.store.backup.RestoreFile
 import app.gumpaper.store.backup.RestoreHost
-import app.gumpaper.store.backup.RestorePoint
-import app.gumpaper.store.backup.RestoreRun
 import java.io.File
-import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 /**
- * Google Drive backup in the running app (Section 15): when it runs, what it is doing, and how the
- * last one went. All work is on one low-priority thread that waits whenever the screen is being
+ * Backup files in the running app (Section 15): when one is made, where it goes, and how the last
+ * one went. GumPaper only writes and reads ordinary files in the places the owner picks on
+ * Android's own screens; Google Drive is one of those places, and sending the file on is Drive's
+ * job (ADR 0033). All work is on one low-priority thread that waits whenever the screen is being
  * touched or written on (BACKUP-04). Everything here is about this installation only, so none of
  * it is part of a backup.
  */
@@ -55,25 +55,27 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     private val prefs = app.getSharedPreferences("backup", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r -> Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "gumpaper-backup") }
-    /** How Drive is reached; tests put a pretend one here. */
-    internal var drive: () -> Drive = { Drive(GoogleTokens(app) { email }) }
+    private val place = BackupPlace(app)
 
     // What is remembered
 
-    /** The connected Google account, or null when Drive is not connected. */
-    val email: String? get() = prefs.getString("email", null)
-    val connected get() = email != null
-    var daily: Boolean
-        get() = prefs.getBoolean("daily", true)
-        set(v) { prefs.edit().putBoolean("daily", v).apply(); plan(); tell() }
-    /** When the bag was last known to be wholly in Drive: a backup finished, or found nothing new. */
+    /** The file that is written afresh every day (BACKUP-03), or null when there is none. */
+    val daily: Uri? get() = prefs.getString("file", null)?.let(Uri::parse)
+    /** That file in the owner's words: its name, and Google Drive when it is there. */
+    val dailyName: String get() = prefs.getString("name", null) ?: "a file"
+    val inDrive: Boolean get() = daily?.let(place::inDrive) == true
+    /** When the last whole backup was made, by hand or by itself. */
     val lastGood: Long? get() = prefs.getLong("good", 0).takeIf { it > 0 }
+    /** When the daily file was last known to hold everything. */
+    private val dailyGood: Long? get() = prefs.getLong("dailyGood", 0).takeIf { it > 0 }
     /** What stopped the last try, or null when it went well. */
     val problem: Problem? get() = prefs.getString("problem", null)?.let { p -> Problem.entries.firstOrNull { it.name == p } }
+    /** True from the moment the daily file is opened for writing until all of it is there. */
+    private val halfWritten get() = prefs.getBoolean("writing", false)
 
     // What is going on
 
-    enum class Doing { NOTHING, BACKUP, LISTING, RESTORE }
+    enum class Doing { NOTHING, BACKUP, READING, RESTORE }
     @Volatile var doing = Doing.NOTHING; private set
     @Volatile var sent = 0L; private set
     @Volatile var toSend = 0L; private set
@@ -106,23 +108,28 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     }
 
     /**
-     * Stops what is running at its next small step. What is sent already is kept for the next time,
-     * which comes by itself soon, unless the owner did the stopping: [carryOn] is false then.
+     * Stops what is running at its next small step. The daily backup comes back by itself soon,
+     * unless the owner did the stopping: [carryOn] is false then.
      */
     fun stop(carryOn: Boolean = true) { later = carryOn; stop = true }
 
-    // Connecting
+    // The daily file
 
-    fun connect(who: String) {
-        if (who != email) prefs.edit().putString("email", who).remove("good").apply()
-        prefs.edit().remove("problem").apply()
+    /** From now on [file], just picked by the owner, is written afresh every day; the first time at once. */
+    fun keepDaily(file: Uri): Boolean {
+        if (!place.keep(file)) { prefs.edit().putString("problem", Problem.GONE.name).apply(); tell(); return false }
+        val old = daily
+        prefs.edit().putString("file", file.toString()).putString("name", place.name(file)).remove("content").remove("dailyGood").remove("writing").remove("problem").commit()
+        if (old != null && old != file) place.letGo(old)
         plan(); tell()
+        return backUpDaily(byHand = true)
     }
 
-    /** Forgets the account. What is in Drive stays there, and so does Google's own record of the permission. */
-    fun disconnect() {
+    /** Leaves the file where it is and writes to it no more. */
+    fun endDaily() {
         stop(carryOn = false)
-        prefs.edit().remove("email").remove("good").remove("problem").apply()
+        daily?.let(place::letGo)
+        for (k in listOf("file", "name", "content", "dailyGood", "writing", "problem")) prefs.edit().remove(k).apply()
         plan(); tell()
     }
 
@@ -132,7 +139,6 @@ class Backups(private val app: Context, private val graph: AppGraph) {
         override val app = BuildConfig.APPLICATION_ID
         override val appVersion = BuildConfig.VERSION_NAME
         override val device get() = Settings.Global.getString(this@Backups.app.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}"
-        override val set get() = prefs.getString("set", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("set", it).commit() }
 
         override fun copyDatabase(to: File) {
             graph.onSaveThread { graph.saves.flush() }
@@ -151,30 +157,56 @@ class Backups(private val app: Context, private val graph: AppGraph) {
             while (true) {
                 if (stop) throw BackupStopped()
                 val rest = touchedAt + QUIET_MS - SystemClock.uptimeMillis()
-                if (doing == Doing.RESTORE || touchedAt == 0L || rest <= 0) return
+                if (doing != Doing.BACKUP || touchedAt == 0L || rest <= 0) return
                 Thread.sleep(minOf(rest, 250))
             }
         }
     }
 
     /** Whether there is anything worth keeping: a book that is bound. */
-    private fun worthKeeping() = graph.reader.bags().any { b -> graph.reader.books(b.id).isNotEmpty() }
+    val worthKeeping: Boolean get() = graph.reader.bags().any { b -> graph.reader.books(b.id).isNotEmpty() }
+
+    private val maker get() = BackupFile(host, File(app.filesDir, "backup"))
+
+    /** Saves a backup once in [file], a new file the owner just made; what does not arrive whole is deleted again. */
+    fun save(file: Uri): Boolean = begin(Doing.BACKUP) {
+        val maker = maker
+        try {
+            val made = maker.make(progress = ::progress)!!
+            place.write(made, file, host::pause, ::progress)
+            prefs.edit().putLong("good", made.manifest.createdAt).apply()
+            // The daily file's own trouble is not put right by this.
+            if (daily == null) prefs.edit().remove("problem").apply()
+        } catch (e: Exception) {
+            place.delete(file)
+            if (e !is BackupStopped) failed(e)
+        } finally { maker.clear() }
+    }
 
     /**
-     * Starts a backup unless one is running. [byHand] makes a new copy of the bag as it is now;
-     * a daily one first finishes a copy that was only partly sent. [told] hears on the backup
-     * thread whether trying again soon by itself makes sense.
+     * Writes the daily file afresh, unless a backup is running or it already holds everything as it
+     * is now. [told] hears on the backup thread whether trying again soon by itself makes sense.
      */
-    fun backUp(byHand: Boolean, told: (again: Boolean) -> Unit = {}): Boolean = begin(Doing.BACKUP) {
+    fun backUpDaily(byHand: Boolean, told: (again: Boolean) -> Unit = {}): Boolean = begin(Doing.BACKUP) {
         var again = false
+        val file = daily
+        val maker = maker
         try {
-            if (worthKeeping()) {
-                val r = BackupRun(drive(), host, File(app.filesDir, "backup")).run(if (byHand) MINUTES_15 else DAY, ::progress)
-                val missing = (r as? BackupResult.Done)?.missing ?: 0
-                if (missing > 0) Log.w("GumPaper", "$missing pictures were not on the tablet any more")
-                prefs.edit().putLong("good", (r as? BackupResult.Done)?.manifest?.createdAt ?: System.currentTimeMillis()).remove("problem").apply()
+            if (file != null && worthKeeping) {
+                if (!place.reaches(file)) throw BackupException(Problem.GONE, "the daily file can't be reached")
+                val now = System.currentTimeMillis()
+                val made = maker.make(prefs.getString("content", null).takeIf { !byHand && !halfWritten }, ::progress)
+                if (made != null) {
+                    // From here to the end the file holds neither backup, so nothing but the end of the app stops it.
+                    prefs.edit().putBoolean("writing", true).commit()
+                    place.write(made, file, {}, ::progress)
+                }
+                prefs.edit().putLong("good", now).putLong("dailyGood", now).remove("writing").remove("problem").apply {
+                    if (made != null) putString("content", made.manifest.content)
+                }.commit()
             }
-        } catch (e: BackupStopped) { again = later } catch (e: Exception) { again = failed(e) in SELF_CURING }
+        } catch (e: BackupStopped) { again = later } catch (e: Exception) { again = failed(e) in SELF_CURING } finally { maker.clear() }
+        again = again && daily != null
         if (again) carryOnLater()
         told(again)
     }
@@ -182,26 +214,26 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     private fun failed(e: Exception): Problem {
         Log.w("GumPaper", "the backup did not finish", e)
         val p = (e as? BackupException)?.problem ?: Problem.OTHER
-        // Disconnected meanwhile: then there is nothing to put right.
-        if (connected) prefs.edit().putString("problem", p.name).apply()
+        prefs.edit().putString("problem", p.name).apply()
         return p
     }
 
     // Restoring
 
-    /** Every restore point in Drive, newest first, or what went wrong; answered on the UI thread. */
-    fun list(answer: (List<RestorePoint>?, Problem?) -> Unit): Boolean = begin(Doing.LISTING) {
-        val r = runCatching { RestoreRun(drive(), host, graph.swap).points() }
-        main.post { answer(r.getOrNull(), r.exceptionOrNull()?.let { Log.w("GumPaper", "backups not listed", it); (it as? BackupException)?.problem ?: Problem.OTHER }) }
+    /** Reads and checks the backup in [file]. What is in it, or what is wrong with it, is answered on the UI thread; nothing has changed yet. */
+    fun read(file: Uri, answer: (Manifest?, Problem?) -> Unit): Boolean = begin(Doing.READING) {
+        val r = runCatching { RestoreFile(host, graph.swap).read({ place.open(file) }, place.size(file), ::progress) }
+        main.post { answer(r.getOrNull(), r.exceptionOrNull()?.takeIf { it !is BackupStopped }?.let { Log.w("GumPaper", "the backup was not read", it); (it as? BackupException)?.problem ?: Problem.OTHER }) }
     }
 
-    /** Fetches and checks [p]; [ready] on the UI thread means only the restart is left. Nothing has changed until then. */
-    fun restore(p: RestorePoint, failed: (Problem?) -> Unit, ready: () -> Unit): Boolean = begin(Doing.RESTORE) {
-        try {
-            RestoreRun(drive(), host, graph.swap).fetch(p, ::progress)
-            trade { settings, pictures, now -> graph.swap.ready(settings, pictures, now, offer = worthKeeping()) }
-            main.post(ready)
-        } catch (e: BackupStopped) { main.post { failed(null) } } catch (e: Exception) {
+    /** Puts what [read] found in place at the next start; [ready] on the UI thread means only that start is left. */
+    fun restore(failed: (Problem) -> Unit, ready: () -> Unit): Boolean = trading(failed, ready) { settings, pictures, now -> graph.swap.ready(settings, pictures, now, offer = worthKeeping) }
+
+    /** The owner looked at the backup and kept what is here. */
+    fun forgetRead() { begin(Doing.READING) { if (!graph.swap.pending) graph.swap.waiting.deleteRecursively() } }
+
+    private fun trading(failed: (Problem) -> Unit, ready: () -> Unit, ask: (String, List<String>, Long) -> Unit) = begin(Doing.RESTORE) {
+        try { trade(ask); main.post(ready) } catch (e: Exception) {
             Log.w("GumPaper", "the backup was not restored", e)
             main.post { failed((e as? BackupException)?.problem ?: Problem.OTHER) }
         }
@@ -210,10 +242,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     /** When what was here before the last restore was set aside, while it can still be brought back. */
     val safetyMadeAt: Long? get() = graph.swap.safetyMadeAt
 
-    fun goBack(ready: () -> Unit): Boolean = begin(Doing.RESTORE) {
-        trade { settings, pictures, now -> graph.swap.readyToGoBack(settings, pictures, now) }
-        main.post(ready)
-    }
+    fun goBack(failed: (Problem) -> Unit, ready: () -> Unit): Boolean = trading(failed, ready, graph.swap::readyToGoBack)
 
     /** Saves everything first, so the safety copy is the bag as it is now. */
     private fun trade(ask: (String, List<String>, Long) -> Unit) = graph.onSaveThread { s ->
@@ -245,31 +274,31 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     /** Plans the daily backup, or takes it off the plan. Android picks the moment, on Wi-Fi and with some battery left. */
     fun plan() {
         val jobs = app.getSystemService(JobScheduler::class.java) ?: return
-        if (!connected || !daily) { jobs.cancel(DAILY); jobs.cancel(CARRY_ON); return }
+        if (daily == null) { jobs.cancel(DAILY); jobs.cancel(CARRY_ON); return }
         if (jobs.getPendingJob(DAILY) == null) jobs.schedule(job(DAILY).setPeriodic(DAY).setPersisted(true).build())
     }
 
     /** What was cut short goes on when there is Wi-Fi again, even if GumPaper is closed by then. */
     private fun carryOnLater() {
-        if (!connected) return
         app.getSystemService(JobScheduler::class.java)?.let { if (it.getPendingJob(CARRY_ON) == null) it.schedule(job(CARRY_ON).setMinimumLatency(MINUTES_15).setPersisted(true).build()) }
     }
 
     private fun job(id: Int) = JobInfo.Builder(id, ComponentName(app, BackupJob::class.java))
         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED).setRequiresBatteryNotLow(true)
 
-    /** Whether the daily job has something to do: not when a backup was made by hand a few hours ago. */
-    internal fun due(id: Int) = connected && (id == CARRY_ON || daily && (problem != null || lastGood.let { it == null || System.currentTimeMillis() - it > DAY / 2 }))
+    /** Whether the daily job has something to do: not when the file was written a few hours ago. */
+    internal fun due(id: Int) = daily != null && (id == CARRY_ON || halfWritten || problem != null || dailyGood.let { it == null || System.currentTimeMillis() - it > DAY / 2 })
 
     // In words (BACKUP-05)
 
-    /** Only what the owner can put right, or days without a backup; a dropped connection is not worth a word. */
-    val needsOwner: Boolean get() = connected && (problem.let { it != null && it !in SELF_CURING } || daily && lastGood.let { it != null && System.currentTimeMillis() - it > 4 * DAY })
+    /** Only what the owner can put right, or days without a backup; what cures itself is not worth a word. */
+    val needsOwner: Boolean get() = daily != null && (problem.let { it != null && it !in SELF_CURING } || late)
+    private val late get() = daily != null && dailyGood.let { it != null && System.currentTimeMillis() - it > 4 * DAY }
 
     fun sentence(): String = when {
-        !connected -> "Your bag is only on this tablet. GumPaper can keep a copy of it in your own Google Drive."
         needsOwner && problem != null -> words(problem!!)
-        else -> last() + if (!daily) " Daily backup is off." else if (needsOwner) " GumPaper needs Wi-Fi now and then to make a new one." else ""
+        lastGood == null -> "Your bag is only on this tablet. A backup is a file with all of it, which you can keep in Google Drive."
+        else -> last() + if (late) " GumPaper needs Wi-Fi now and then to make a new one." else ""
     }
 
     fun last(): String = lastGood?.let { "Last backup: ${time(it)}." } ?: "There is no backup yet."
@@ -300,6 +329,8 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     }
 
     companion object {
+        /** What the daily file is called: always the same file, so no time in its name. */
+        const val DAILY_NAME = "gumpaper-backup.zip"
         const val DAILY = 1
         const val CARRY_ON = 2
         private const val MINUTES_15 = 15 * 60_000L
@@ -309,20 +340,24 @@ class Backups(private val app: Context, private val graph: AppGraph) {
         private const val SPARE = 50L shl 20
         /** How long what a restore replaced can be brought back. */
         const val SAFETY_MS = 14 * DAY
-        private val SELF_CURING = setOf(Problem.OFFLINE, Problem.BUSY)
+        private val SELF_CURING = setOf(Problem.PLACE)
 
-        /** What went wrong and what to do about it, in plain words. */
+        /** What went wrong with a backup and what to do about it, in plain words. */
         fun words(p: Problem): String = when (p) {
-            Problem.OFFLINE -> "There is no connection to Google Drive. GumPaper tries again by itself."
-            Problem.BUSY -> "Google Drive did not answer properly. GumPaper tries again by itself."
-            Problem.SIGN_IN -> "Google wants you to sign in again before GumPaper can use your Drive."
-            Problem.DRIVE_FULL -> "Your Google Drive is full. Free some space in it, then back up again."
-            Problem.SETUP -> "Google does not know this copy of GumPaper yet, so it can't use Drive. Its setup in Google's console needs a look."
-            Problem.TABLET_FULL -> "This tablet is too full for the working copy. Free some space on it, then try again."
-            Problem.UNSAVED -> "Your latest work could not be saved on the tablet, so no backup was made of it. The older backups are safe."
-            Problem.DAMAGED -> "That backup is incomplete or damaged, so it was not used. Nothing here has changed. Try another one."
-            Problem.NEWER -> "That backup was made by a newer GumPaper. Install the newer one first. Nothing here has changed."
-            Problem.OTHER -> "Something went wrong with the backup. Try again; if it keeps happening, tell whoever looks after GumPaper."
+            Problem.GONE -> "GumPaper can't reach its backup file any more. It may have been moved or deleted. Choose a place for it again."
+            Problem.PLACE -> "The backup file could not be written in full. Check that there is room where you keep it, then try again."
+            Problem.TABLET_FULL -> "This tablet is too full to put a backup together. Free some space on it, then try again."
+            Problem.UNSAVED -> "Your latest work could not be saved on the tablet, so no backup was made of it. Your older backup is safe."
+            Problem.DAMAGED, Problem.NEWER, Problem.OTHER -> "Something went wrong with the backup. Try again; if it keeps happening, look at the crash logs in the settings."
         }
+
+        /** The same for a backup that was to be restored. */
+        fun restoreWords(p: Problem): String = when (p) {
+            Problem.DAMAGED -> "That file is not a whole GumPaper backup, so it was not used. Try another one."
+            Problem.NEWER -> "That backup was made by a newer GumPaper. Install the newer one first."
+            Problem.TABLET_FULL -> "This tablet is too full to restore that backup. Free some space on it, then try again."
+            Problem.UNSAVED -> "Your latest work could not be saved on the tablet, so nothing was restored over it."
+            else -> "That file could not be read. If it is in Google Drive, check your connection and try again."
+        } + " Nothing here has changed."
     }
 }

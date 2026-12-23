@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -14,18 +15,15 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.backup.AppChoices
+import app.gumpaper.app.backup.BackupView
 import app.gumpaper.app.backup.Backups
 import app.gumpaper.core.Id
 import app.gumpaper.store.Store
 import app.gumpaper.store.backup.DataSwap
-import app.gumpaper.store.backup.Drive
-import app.gumpaper.store.backup.FakeDrive
+import app.gumpaper.store.backup.Manifest
 import app.gumpaper.store.backup.Problem
-import app.gumpaper.store.backup.RestorePoint
 import java.io.File
 import java.io.FileOutputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -36,12 +34,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Backup and restore in the app itself, with Android's own SQLite and HTTP, against a pretend Google Drive on the tablet. */
+/** Backup and restore in the app itself, with Android's own SQLite, through files on the tablet. Picking a place on Android's own screens is stood in for. */
 @RunWith(AndroidJUnit4::class)
 class BackupScreenTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val tablet = inst.targetContext.applicationContext
-    private val fake = FakeDrive(System::currentTimeMillis)
+    private val shelf = File(tablet.cacheDir, "backup-shelf").apply { deleteRecursively(); mkdirs() }
+    private val file = File(shelf, "gumpaper-backup.zip")
 
     /** The app's files and choices in a place of their own: another tablet, as far as the app can tell. */
     private class Elsewhere(base: Context, private val dir: File) : ContextWrapper(base) {
@@ -52,9 +51,9 @@ class BackupScreenTest {
     }
 
     @After fun end() {
-        AppGraph.get(tablet).backups.disconnect()
+        AppGraph.get(tablet).backups.endDaily()
         for (n in listOf("backup", "elsewhere-backup", "elsewhere-chrome", "elsewhere-hints")) tablet.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
-        fake.close()
+        shelf.deleteRecursively()
     }
 
     private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T {
@@ -91,14 +90,9 @@ class BackupScreenTest {
 
     private fun graphWithBible() = AppGraph.get(tablet).also { g ->
         if (BibleSetup.firstBible(g) == null) g.onSaveThread { BibleSetup.importAndBind(g, SamplePackage.files) { _, _ -> } }
-        g.backups.drive = { Drive(fake, fake.url, sleep = {}) }
     }
 
-    private fun Backups.backUpAndWait() {
-        val done = CountDownLatch(1)
-        waitFor("the backup to start") { backUp(byHand = true) { done.countDown() } }
-        assertTrue(done.await(60, TimeUnit.SECONDS)); waitFor("the backup thread to rest") { doing == Backups.Doing.NOTHING }
-    }
+    private fun Backups.rest() = waitFor("the backup thread to rest") { doing == Backups.Doing.NOTHING }
 
     private fun rows(s: Store): Map<String, Int> = s.db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'android%' ORDER BY name") { it.string(0) }
         .associateWith { t ->
@@ -113,22 +107,22 @@ class BackupScreenTest {
         val bag = here.reader.bags().first().id
         val photo = here.pictures.keepBitmap(bag, Bitmap.createBitmap(900, 700, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF336699.toInt()) }, 5)
         here.onSaveThread { it.insertPicture(photo) }
-        here.backups.connect("someone@example.com")
-        here.backups.backUpAndWait()
-        assertNull(here.backups.problem); assertNotNull(here.backups.lastGood)
+        assertTrue(here.backups.save(Uri.fromFile(file))); here.backups.rest()
+        assertNull(here.backups.problem); assertNotNull(here.backups.lastGood); assertTrue(file.length() > 0)
         val before = here.onSaveThread(::rows)
 
         val dir = File(tablet.cacheDir, "other-tablet").apply { deleteRecursively(); mkdirs() }
         val there = Elsewhere(tablet, dir)
         try {
             val first = AppGraph(there)
-            first.backups.drive = { Drive(fake, fake.url, sleep = {}) }; first.backups.connect("someone@example.com")
             assertTrue(first.reader.bags().isEmpty())
-            var points: List<RestorePoint>? = null
-            first.backups.list { p, _ -> points = p }
-            waitFor("the backups") { points != null && first.backups.doing == Backups.Doing.NOTHING }
-            var ready = false; var failed: Problem? = null
-            assertTrue(first.backups.restore(points!!.single(), { failed = it ?: Problem.OTHER }) { ready = true })
+            var found: Manifest? = null; var failed: Problem? = null
+            assertTrue(first.backups.read(Uri.fromFile(file)) { m, p -> found = m; failed = p })
+            waitFor("the backup to be read") { found != null || failed != null }
+            assertNull(failed); assertEquals(1, found!!.pictures.count { it.hash == photo.hash }); assertFalse(first.swap.pending)
+            first.backups.rest()
+            var ready = false
+            assertTrue(first.backups.restore({ failed = it }) { ready = true })
             waitFor("the restore") { ready || failed != null }
             assertNull(failed)
             closed(first)
@@ -140,7 +134,6 @@ class BackupScreenTest {
             assertEquals(AppChoices.read(tablet), AppChoices.read(there))
             assertNull("an empty bag is not offered back", second.backups.safetyMadeAt)
             assertEquals(BibleSetup.firstBible(here)!!.id, BibleSetup.firstBible(second)!!.id)
-            second.backups.disconnect()
             closed(second)
         } finally {
             dir.deleteRecursively()
@@ -151,39 +144,47 @@ class BackupScreenTest {
     // The first screen of a fresh install leads here too (BACKUP-06): SetupScreenTest.
     @Test fun theCardSaysHowThingsStand() {
         val graph = graphWithBible(); val backups = graph.backups
-        backups.disconnect()
+        backups.endDaily(); tablet.getSharedPreferences("backup", Context.MODE_PRIVATE).edit().clear().commit()
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("the study screen") { on(s) { it.study != null } }
             fun card() = on(s) { words(it.backupView) }
+            fun pick(request: Int, f: File) = on(s) { it.showBackups(); it.backupView!!.picked(request, Uri.fromFile(f)) }
             on(s) { it.showBackups() }
-            assertTrue("${card()}", "Connect Google Drive" in card())
-            shot("backup-unconnected")
+            assertTrue("${card()}", "Save a backup" in card() && "Choose a backup file" in card())
+            shot("backup-none")
             on(s) { it.onBackPressed() }; assertNull(on(s) { it.backupView })
 
-            backups.connect("someone@example.com")
-            on(s) { it.showBackups() }
-            waitFor("an empty list") { "There are none in your Drive yet." in card() }
+            // BACKUP-03: one file, written again and again.
+            pick(BackupView.REQUEST_DAILY, file)
+            waitFor("one backup") { "Back up now" in card() && backups.lastGood != null }
+            assertTrue("${card()}", card().any { it.startsWith("Last backup: ") }); shot("backup-made")
+            val first = file.readBytes(); val good = backups.lastGood!!
+            // Something longer that was there before leaves no tail.
+            file.writeBytes(ByteArray(first.size * 2))
             on(s) { button(it.backupView, "Back up now")!!.performClick() }
-            waitFor("one backup") { "Restore" in card() && backups.doing == Backups.Doing.NOTHING }
-            assertTrue("${card()}", card().any { it.startsWith("Last backup: ") })
-            shot("backup-made")
+            waitFor("the second backup") { backups.lastGood!! > good && "Back up now" in card() }
+            assertTrue(file.length() < first.size * 2)
 
-            // Restoring asks first, and says what happens to what is here.
-            on(s) { button(it.backupView, "Restore")!!.performClick() }
-            assertTrue("${card()}", card().any { "takes the place of everything" in it }); shot("backup-restore-asks")
+            // Restoring reads and checks the file, then asks, and says what happens to what is here.
+            pick(BackupView.REQUEST_RESTORE, file)
+            waitFor("the question") { card().any { "takes the place of everything" in it } }; shot("backup-restore-asks")
+            assertFalse(graph.swap.pending)
             on(s) { button(it.backupView, "Keep what I have")!!.performClick() }
-            assertTrue("Back up now" in card()); assertFalse(graph.swap.pending)
+            waitFor("nothing kept of it") { "Back up now" in card() && !graph.swap.waiting.exists() }
+            pick(BackupView.REQUEST_RESTORE, File(shelf, "list.txt").apply { writeText("a shopping list") })
+            waitFor("the refusal of another file") { Backups.restoreWords(Problem.DAMAGED) in card() }; shot("backup-refused")
+            on(s) { it.onBackPressed() }
 
-            // BACKUP-05: a refusal is said here and marked on the settings cog, and nothing pops up.
-            fake.signedOut = true
-            val good = backups.lastGood
-            on(s) { button(it.backupView, "Back up now")!!.performClick() }
-            waitFor("the refusal") { "Sign in to Google" in card() }
-            assertEquals("a failed backup never counts", good, backups.lastGood)
-            assertTrue(backups.needsOwner); shot("backup-sign-in-again")
+            // BACKUP-05: a daily file that is gone is said here and marked on the settings cog, and nothing pops up.
+            val before = backups.lastGood
+            shelf.deleteRecursively()
+            waitFor("a try") { backups.backUpDaily(byHand = false) }; backups.rest()
+            assertEquals("a failed backup never counts", before, backups.lastGood); assertTrue(backups.needsOwner)
+            on(s) { it.showBackups() }
+            assertTrue("${card()}", Backups.words(Problem.GONE) in card() && "Choose a place" in card()); shot("backup-gone")
             on(s) { it.onBackPressed() }
             val said = on(s) { a -> val w = a.study!!.bag.openWorkshop(); w.openSettings(); words(w.settings!!.contentView) }
-            assertTrue("$said", Backups.words(Problem.SIGN_IN) in said && "Open backups" in said); shot("backup-in-settings")
+            assertTrue("$said", Backups.words(Problem.GONE) in said && "Open backups" in said); shot("backup-in-settings")
             on(s) { a -> a.study!!.bag.workshop!!.settings!!.dismiss(); a.study!!.bag.closeWorkshop() }
         }
     }

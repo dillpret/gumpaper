@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only for Google Drive backup (BACKUP-01 to BACKUP-07); everything else works offline (PROD-04). -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- So the daily backup can wait for Wi-Fi (BACKUP-03). GumPaper itself never uses the network:
+         whatever keeps the backup file, such as the Google Drive app, sends it. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- So the daily backup is still planned after the tablet restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

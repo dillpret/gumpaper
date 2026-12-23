@@ -17,7 +17,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.BuildConfig
 import app.gumpaper.app.backup.BackupView
-import app.gumpaper.app.backup.DriveSignIn
 import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.study.StudyScreen
@@ -158,7 +157,7 @@ class MainActivity : Activity() {
             addView(notice, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
             addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 })
             // BACKUP-06: a new tablet, or a fresh install, starts from a backup instead.
-            addView(Ui.pill(context, "Restore a backup") { showBackups() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+            addView(Ui.pill(context, "Restore a backup") { showBackups(); backupView?.pickRestore() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
             addView(version, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 3 })
         })
         setupSays(refusal)
@@ -171,8 +170,8 @@ class MainActivity : Activity() {
     @Deprecated("Activity result API without AndroidX")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_ACCOUNT || requestCode == REQUEST_CONSENT) { backupView?.signIn?.answered(requestCode == REQUEST_ACCOUNT, resultCode == RESULT_OK, data); return }
         val uri = data?.data
+        if (requestCode in BackupView.REQUESTS) { if (resultCode == RESULT_OK && uri != null) { showBackups(); backupView?.picked(requestCode, uri) }; return }
         if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) study?.pictures?.takePicture(uri); return }
         if (requestCode != REQUEST_PACKAGE || resultCode != RESULT_OK || uri == null) return
         importBible(uri)
@@ -227,8 +226,7 @@ class MainActivity : Activity() {
     internal fun showBackups() {
         if (backupView != null) return
         study?.remember()
-        val signIn = DriveSignIn(this, REQUEST_ACCOUNT, REQUEST_CONSENT, graph.backups)
-        backupView = BackupView(this, graph.backups, signIn, onClose = { closeBackups() }).also {
+        backupView = BackupView(this, graph.backups, onClose = { closeBackups() }).also {
             addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             it.requestApplyInsets()
         }
@@ -274,5 +272,5 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private companion object { const val REQUEST_PACKAGE = 1; const val REQUEST_PICTURE = 2; const val REQUEST_ACCOUNT = 3; const val REQUEST_CONSENT = 4 }
+    private companion object { const val REQUEST_PACKAGE = 1; const val REQUEST_PICTURE = 2 }
 }
