@@ -11,9 +11,10 @@ import app.gumpaper.core.model.ToolType
 
 /**
  * The picture on a "make a new ..." control in the workshop (UX-13): the thing itself, lying
- * down, with a small plus badge, instead of a word.
+ * down, with a small plus badge, instead of a word. Without the [badge] it is just the thing, as
+ * the help guide shows it.
  */
-class MakeIcon(private val what: What, private val widthPx: Int, private val heightPx: Int) : Drawable() {
+class MakeIcon(private val what: What, private val widthPx: Int, private val heightPx: Int, private val badge: Boolean = true) : Drawable() {
     sealed interface What
     class Tool(val tool: ToolType) : What
     object StickerBook : What
@@ -133,6 +134,7 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 p.color = 0xFFF6EEDA.toInt(); r.set(w * 0.26f, h * 0.3f, w * 0.54f, h * 0.44f); canvas.drawRoundRect(r, 2f, 2f, p)
             }
         }
+        if (!badge) { canvas.restore(); return }
         // The plus badge in the corner: "a new one".
         val cr = minOf(w, h) * 0.2f; val cx = w - cr; val cy = h - cr
         p.color = 0xFF7A3B2E.toInt(); canvas.drawCircle(cx, cy, cr, p)

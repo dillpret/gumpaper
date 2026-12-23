@@ -12,7 +12,7 @@ class TopChromeTest {
 
     // Sizes in dp, as on the tablet.
     private val satchel = Box(8f, 24f, 340f, 90f)
-    private val clusterW = 258f; private val navW = 215f; private val h = 48f
+    private val clusterW = 314f; private val navW = 215f; private val h = 48f
 
     private fun place(screen: Float, panelRight: Float) = TopChrome.place(
         screen, 0f, panelRight, satchel.r, satchel.b, clusterW, h, navW, h, restTop = 40f, edge = 16f, gap = 12f, rowGap = 4f)
