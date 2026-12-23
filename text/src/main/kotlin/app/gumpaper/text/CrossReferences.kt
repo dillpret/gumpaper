@@ -45,7 +45,20 @@ class CrossReferences(
     fun rows(verse: Verse, from: Int = 0, limit: Int = Int.MAX_VALUE): List<Row> =
         index.from(verse).drop(from).take(limit).map(::row)
 
-    fun row(t: XrefIndex.Target): Row {
+    /**
+     * The row for a reference the Bible itself prints (CREATE-10), named just as it is printed, or
+     * null when [text] can't be read as a reference.
+     */
+    fun printed(text: String): Row? {
+        val p = PrintedReference.parse(text, bookNames) ?: return null
+        val start = Verse.of(p.bookId, p.chapter, p.verse) ?: return null
+        val toVerse = p.toVerse ?: chapter(p.bookId, p.toChapter)?.keys?.maxOrNull() ?: p.verse
+        val end = Verse.of(p.bookId, p.toChapter, toVerse) ?: return null
+        return row(XrefIndex.Target(start, end.takeIf { it > start }), text)
+    }
+
+    /** [t] as a row, under [label] or else its full reference. */
+    fun row(t: XrefIndex.Target, label: String? = null): Row {
         val start = t.start
         // CLIP-06: a clipping stays within one book.
         val end = t.end?.let { e -> if (e.book != start.book) lastVerseOf(start) ?: start else e } ?: start
@@ -53,7 +66,7 @@ class CrossReferences(
         val shown = verses.take(PREVIEW_VERSES)
         val preview = shown.joinToString(" ") { (v, text) -> if (verses.size > 1) "${v.verse} $text" else text }
         return Row(
-            t, label(start, end),
+            t, label ?: label(start, end),
             verses.firstOrNull()?.first ?: start, verses.lastOrNull()?.first ?: end,
             preview, (verses.size - shown.size).coerceAtLeast(0), omitted = verses.isEmpty(),
             missing = verses.isEmpty() && chapter(start.bookId, start.chapter) == null,
