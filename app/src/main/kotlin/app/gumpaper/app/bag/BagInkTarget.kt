@@ -59,8 +59,9 @@ abstract class BagInkTarget(
         ended()
     }
 
+    /** Ink that went only on things leaves what is written on the wearer as it is stored. */
     private fun save(to: DecorInk.Written) {
-        if (on.decor.pieces.isEmpty()) workshop.setLabel(surface, to.base) else workshop.setDecor(surface, to.decor, to.base)
+        if (on.decor.pieces.isEmpty()) workshop.setLabel(surface, to.base) else workshop.setDecor(surface, to.decor, to.base.takeIf { it !== base })
     }
 
     private fun strokeOf(input: StrokeInput, pen: Pen, keepsake: Id? = null) = LabelInk.Stroke(pen.style.argb, pen.style.sizeMm,

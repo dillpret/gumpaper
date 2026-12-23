@@ -82,18 +82,24 @@ object CoverFlap {
         showEmpty: Boolean = true, label: LabelInk? = null,
         /** The bag whose flap this is and what is laid on it (BAG-17), at so many pixels a millimetre. */
         things: Triple<Id, Decor, Float>? = null,
+        /** Draws what is written on it, also while the pen is down (BAG-17); null draws only what is stored. */
+        face: BagFace? = null,
     ): List<Pair<RectF, BagContents.Item>> {
         darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
         val top = maxOf(-H, visibleTop)
         val right = if (showEmpty) W else (slotX(slots.size - 1) + PITCH / 2 + 3f).coerceAtLeast(STAR_W + 8f)
         // The flap itself, its lower corners rounded; it continues up past [visibleTop].
         r.set(0.6f, top - 6f, right + 0.6f, 1.4f); canvas.drawRoundRect(r, 6f, 6f, shadow)
-        bare(canvas, look, top, right, label)
+        val shown = if (label != null && things != null && face != null) face.shown(things.first, label) else label
+        bare(canvas, look, top, right, shown)
         // What is laid on it lies on the leather: the tools in their loops hang over it.
         if (things != null) {
             val (bag, decor, k) = things
             canvas.save(); canvas.clipRect(0f, top, right, 0f); canvas.translate(0f, -H)
-            DecorArt.draw(canvas, DecorArt.Worn(bag, W, H, 6f, look.argb, look.hashCode() * 31 + (label?.let(DecorArt::stampOf) ?: 0)) { c -> c.save(); c.translate(0f, H); bare(c, look, -H, W, label); c.restore() }, decor, k)
+            val ink = shown?.takeIf { it.space == LabelInk.Space.OBJECT } ?: LabelInk.BLANK
+            fun written(c: Canvas) = face?.drawBase(c, ink) ?: DecorArt.kit?.ink?.draw(c, ink, k)
+            val on = DecorArt.Worn(bag, W, H, 6f, look.argb, look.hashCode() * 31 + (shown?.let(DecorArt::stampOf) ?: 0)) { c -> c.save(); c.translate(0f, H); bare(c, look, -H, W, shown); c.restore(); written(c) }
+            if (face != null) face.drawWorn(canvas, on, ink, decor) else { if (ink.hasInk) written(canvas); DecorArt.draw(canvas, on, decor, k) }
             canvas.restore()
         }
         val out = ArrayList<Pair<RectF, BagContents.Item>>()
@@ -148,8 +154,21 @@ object CoverFlap {
         // the satchel's real fastening (owner, 2026-12-20: a stitched star didn't look right).
         buckle(canvas)
         // The bag's handwritten name sits on the flap above the star, where there is room.
-        if (label != null && !label.isEmpty && top < -26f) LabelArt.draw(canvas, label, RectF(3f, -H + 2f, STAR_W - 2f, -16f))
+        if (label != null && label.space == LabelInk.Space.STRIP && !label.isEmpty && top < -26f) LabelArt.draw(canvas, label, RectF(NAME).apply { offset(0f, -H) })
     }
+
+    /** Where the bag's name from the label strip stands, in millimetres from the flap's top left corner. */
+    private val NAME = RectF(3f, 2f, STAR_W - 2f, H - 16f)
+
+    /** What is written on the flap of [contents]: read once and kept until it changes, so its lines keep their shapes. */
+    fun label(contents: BagContents): LabelInk {
+        val bytes = contents.labelBytes(contents.bag)
+        return read?.takeIf { it.first === bytes }?.second ?: LabelInk.decode(bytes).also { read = bytes to it }
+    }
+    private var read: Pair<ByteArray?, LabelInk>? = null
+
+    /** [label] as ink on the flap itself, from its top left corner, a name from the strip where it stands. */
+    fun inkOn(label: LabelInk): LabelInk = label.toObject(NAME.left, NAME.top, NAME.right, NAME.bottom)
 
     private val weave = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 0.3f }
 

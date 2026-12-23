@@ -70,7 +70,8 @@ import kotlin.math.sin
  * A cover, a spine, the flap or a divider's face brought up close to decorate it (BAG-14, BAG-17,
  * LETTER-01): stickers, tape and photos are laid on it and moved, turned and sized with the same
  * hands as on a page, and hold each other the same way (OBJECT-10). Tap where words go and type
- * them there. A book's cover can also be written on, once a pen is picked. Each change is saved at once, as one undo step of the workshop.
+ * them there. A book's cover and the flap can also be written on, with what lies there, once a pen is
+ * picked. Each change is saved at once, as one undo step of the workshop.
  */
 @SuppressLint("ViewConstructor")
 class DecorBoard(
@@ -384,7 +385,7 @@ class DecorBoard(
 
     // ---- Writing ----
 
-    /** The tool in hand to write or rub out with on the cover itself, until it is put away. */
+    /** The tool in hand to write or rub out with on the cover or flap itself, until it is put away. */
     internal var writing: BagContents.Item? = null
         private set
     private val liveInk by lazy { LiveInk(face, on.ink!!.meshes, null) }
@@ -393,18 +394,21 @@ class DecorBoard(
     /** Once a stylus has written here, a finger or the palm no longer does. */
     private var stylus = false
 
-    /** A pen that shows up on this cover when none in the bag does; it stays out of the bag (CREATE-11). */
+    /** A pen that shows up on this colour when none in the bag does; it stays out of the bag (CREATE-11). */
     private val spare: BagContents.Item by lazy {
         BagContents.Item(Stationery(Id.new(), workshop.bag, ToolType.PEN, workshop.keepStyle(CoverPen.spare(on.argb)), createdAt = 0), Place(on.id, 0.0, 0.0))
     }
     private fun shows(i: BagContents.Item) = (i.stationery.style?.let(styleOf) as? BrushStyle)?.let { CoverPen.shows(it, on.argb) } ?: false
-    /** The pen to start with: the first at hand that can be read on this cover. */
+    /** The pen to start with: the first at hand that can be read on this colour. */
     private fun firstPen(): BagContents.Item = (workshop.contents.quickSlots + workshop.contents.inkTools()).firstOrNull(::shows) ?: spare
 
     internal fun openPens() {
         val c = workshop.contents; val own = c.inkTools()
-        choose("Write or draw on the cover", listOf(null to (if (own.any(::shows)) own else listOf(spare) + own) + listOfNotNull(c.eraser)), "", ::write)
+        choose("Write or draw on the ${if (on.kind == Kind.FLAP) "flap" else "cover"}", listOf(null to (if (own.any(::shows)) own else listOf(spare) + own) + listOfNotNull(c.eraser)), "", ::write)
     }
+
+    /** Takes a pen in hand at once. */
+    internal fun startWriting() = write(firstPen())
 
     /** Takes [item] in hand to write with. */
     internal fun write(item: BagContents.Item) {
@@ -421,7 +425,7 @@ class DecorBoard(
     private fun dropPen() { if (penDown) { writer.cancel(); penUp() } }
     private fun penUp() { penDown = false; on.ink?.show?.invoke(null, null, null); face.invalidate() }
 
-    private inner class CoverInk(pen: Pen?) : BagInkTarget(workshop, on.id, on.ink!!.base(), liveInk, pen, cover = true) {
+    private inner class CoverInk(pen: Pen?) : BagInkTarget(workshop, on.id, on.ink!!.base(), liveInk, pen, cover = on.kind == Kind.COVER) {
         private val m = Matrix().also { m -> toView().invert(m) }
         private val labelled = workshop.contents.labelBytes(on.id); private val laid = workshop.contents.decorOn(on.id)
         override val pxPerMm = seen.k
@@ -463,14 +467,14 @@ class DecorBoard(
         return true
     }
 
-    /** Two fingers on the cover: how far apart they began, how close it was then, and what lay between them. */
+    /** Two fingers on it: how far apart they began, how close it was then, and what lay between them. */
     private class Spread(val span: Float, val k: Float, val xMm: Float, val yMm: Float)
     private var spread: Spread? = null
     private fun span(e: MotionEvent) = hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
     private fun midX(e: MotionEvent) = (e.getX(0) + e.getX(1)) / 2
     private fun midY(e: MotionEvent) = (e.getY(0) + e.getY(1)) / 2
     private fun closest() = maxOf(Ui.dp(context, 15f), whole().k)
-    /** [s] slid so that the middle of the screen stays on the cover. */
+    /** [s] slid so that the middle of the screen stays on it. */
     private fun held(s: Seen): Seen {
         val (x, y) = s.toMm(width / 2f, height / 2f)
         return Seen(x.toFloat().coerceIn(0f, on.widthMm), y.toFloat().coerceIn(0f, on.heightMm), width / 2f, height / 2f, s.k, s.turn)
@@ -745,7 +749,7 @@ class DecorBoard(
             menu = HoldMenu.show(this, onScreen(o), name(o), choices(o), passThrough = true, top = inTop.toFloat(), sides = listOf(HoldMenu.Side.LEFT, HoldMenu.Side.RIGHT, HoldMenu.Side.BELOW, HoldMenu.Side.ABOVE))
         }
         load(); refresh()
-        if (finishing != null) { write(firstPen()); hint.text = "Your $finishing is bound. Write its name on the cover, so you can tell it apart in your bag." }
+        if (finishing != null) { startWriting(); hint.text = "Your $finishing is bound. Write its name on the cover, so you can tell it apart in your bag." }
     }
 
     /** Words over the board never reach the button beside them. */
