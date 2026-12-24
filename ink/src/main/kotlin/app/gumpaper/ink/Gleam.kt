@@ -130,7 +130,7 @@ half4 main(float2 p) {
         float u = (mm.x * 0.8 + mm.y * 0.45) / 95.0 + n * 0.35 - light / 6.28318;
         float s = pow(max(cos(fract(u) * 6.28318), 0.0), 10.0) * min(shines * 1.4, 1.0);
         float l = dot(float3(picture.eval(p * toPicture.x + toPicture.yz).rgb), float3(0.299, 0.587, 0.114));
-        a = s * mix($DARK_CAP, $PALE_CAP, l);
+        a = s * mix($DARK_CAP, $PALE_CAP, smoothstep(0.2, 0.95, l));
     }
     float3 c = float3(a);
     float b = float(m.b) * 255.0;

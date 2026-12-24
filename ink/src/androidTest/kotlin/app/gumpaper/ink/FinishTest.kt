@@ -203,7 +203,7 @@ class FinishTest {
             val was = contrast(mean(still, print), mean(still, beside))
             for (a in angles) lit(c, a).let { now ->
                 val r = contrast(mean(now, print), mean(now, beside))
-                assertTrue("print under $f tape at $a: contrast $r, unlit $was", r >= was * 0.8)
+                assertTrue("print under $f tape at $a: contrast $r, unlit $was", r >= was * 0.9)
                 for (y in 0 until h step 7) for (x in 0 until w step 7) if (y >= 101 || x >= 481) assertEquals("beside the tape", still[y * w + x], now[y * w + x])
             }
         }
@@ -240,7 +240,7 @@ class FinishTest {
         const val GOLD = 0xFFB8862B.toInt()
         const val PALE = 0xFFE6E1D6.toInt()
         const val PINK = 0xFFF08BB0.toInt()
-        /** What is left of the contrast matte ink has, at the least (FINISH-04). */
-        const val LEAST_SHARE = 0.6
+        /** What flecks and light together leave of the contrast matte ink has, at the least (FINISH-04). */
+        const val LEAST_SHARE = 0.55
     }
 }
