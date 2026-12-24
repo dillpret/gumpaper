@@ -114,6 +114,8 @@ class RulerTest {
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
         BibleSetup.firstBible(graph)!!
     }
+    /** The Bible opens at its beginning again, for the tests that come after. */
+    private fun tidy(graph: AppGraph) = graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.notebook.%'") }
     private fun StudyScreen.item(t: ToolType): BagContents.Item = bagTools.contents.let { c -> (c.quickSlots + c.items).first { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
     private fun StudyScreen.ruler(m: RulerMaterial): BagContents.Item = bagTools.contents.items.first { i -> i.stationery.trashedAt == null && i.stationery.style?.let { graph.reader.look(it) as? RulerStyle }?.material == m }
 
@@ -208,6 +210,7 @@ class RulerTest {
                 repeat(made) { st { undo() }; Thread.sleep(80) }
             }
         }
+        tidy(graph)
     }
 
     /** Tape and the eraser along it in a notebook, and a strip that meets the page's edge. */
@@ -256,7 +259,7 @@ class RulerTest {
             } finally { st { hand.ruler.putAway(); closeNotebook() } }
         }
         // Gone for good, not into the wastebasket: other tests count the books in there.
-        graph.onSaveThread { st -> graph.saves.flush(); st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'"); st.disposeBook(book.id) }
+        tidy(graph); graph.onSaveThread { it.disposeBook(book.id) }
     }
 
     /** Rulers in the bag: made on their bench, hung in the satchel, and used on the bag itself. */
@@ -318,5 +321,6 @@ class RulerTest {
             for (a in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) st { MotionEvent.obtain(t0, t0 + 20, a, x, y, 0).let { satchel.dispatchTouchEvent(it); it.recycle() } }
             assertNull(st { satchel.out })
         }
+        tidy(graph)
     }
 }
