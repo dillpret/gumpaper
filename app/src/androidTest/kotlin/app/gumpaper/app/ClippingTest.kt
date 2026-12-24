@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, CLIP-14, OBJECT-09, XREF-03, AC-08, AC-09
+// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, CLIP-14, LABEL-04, OBJECT-09, XREF-03, AC-08, AC-09
 
 import android.graphics.Bitmap
 import android.os.SystemClock
@@ -259,6 +259,7 @@ class ClippingTest {
             on(s) { a -> a.study!!.links.refreshBacklinks() }
             waitFor("backlink") { on(s) { a -> a.study!!.page.backlinks.any { it.clip == id } } }
             shot("38-backlink-in-bible")
+            assertTrue("a backlink is no note", on(s) { a -> a.study!!.doc.annotations(a.study!!.page.surface!!).none { it.id == id } })
             on(s) { a -> a.study!!.links.goToClip(id) }
             waitFor("notebook from backlink") { on(s) { a -> a.study!!.notebook?.book?.id == book.id } }
             shot("39-backlink-followed")

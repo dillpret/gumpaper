@@ -81,6 +81,8 @@ android {
 
     // Data saved by earlier builds (OlderDataTest), for starting the app on it.
     sourceSets.getByName("androidTest").assets.srcDir("../store/src/test/resources")
+    // The full bag of made-up data and the reading of everything in it (WholeBagTest).
+    sourceSets.getByName("androidTest").kotlin.srcDir("../store/src/sample/kotlin")
 }
 
 dependencies {

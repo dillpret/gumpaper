@@ -6,6 +6,9 @@ plugins {
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
+// The full bag of made-up data (SampleData) and the reading of everything in it (WholeBag), also used by the app's emulator tests.
+kotlin.sourceSets["test"].kotlin.srcDir("src/sample/kotlin")
+
 dependencies {
     api(project(":core"))
     api(project(":text"))

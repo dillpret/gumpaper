@@ -29,6 +29,13 @@ file screens, so it can live in Google Drive or anywhere else. GumPaper has no i
 Google sign-in. `store/backup` holds the rules (what is in the file, checking it, trading the bag),
 tested on any JVM; `app/backup` holds writing to the chosen place, the daily job and the card.
 
+## A full bag
+
+`store/src/sample` makes one made-up bag with every kind of book, object, tool, ink and decoration
+in it. `WholeBagTest` backs it up, restores it as on a clean install and compares every row, file
+and drawn page. `tools/install-over.sh` does the same across an update, on an emulator: it fills an
+older build with the bag, installs a newer one over it and compares.
+
 ## Data saved by earlier builds
 
 **These checks are off until 1.0.** Nothing saved before then has to be kept, so a change to the
