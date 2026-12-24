@@ -15,7 +15,6 @@ import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.InkPortion
-import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -45,7 +44,6 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
     private val fill = Paint().apply { isAntiAlias = false }
     /** Adds which way flecks face to the strength and direction already there. */
     private val add = Paint().apply { isAntiAlias = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
-    private val trim = Paint().apply { isAntiAlias = false; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val rub = Paint().apply { isAntiAlias = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val shapes = FinishInk()
     private val path = Path()
@@ -102,18 +100,18 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
             val ox = p.origin.x.toFloat(); val oy = p.origin.y.toFloat()
             if (!shines(s)) { along(c, pts, ox, oy, s, s.sizeMm, 0); continue }
             val strength = (strength(s.finish) * s.opacity).toInt()
-            // Never wider than the ink: beyond it the paper would light up.
-            val round = s.nib == Nib.ROUND && !s.pressureWidth
-            val shape = if (!round || s.finish.flecked) shapes.outline(meshes.get(p.id, Brushes.argb(s)) { Strokes.build(s, pts) }, ox, oy) else null
-            // Cut to its true shape by rubbing out what is past it: a clip's soft edge would mix up the directions.
-            if (round) c.save() else p.bounds.let { b -> c.saveLayer(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat(), null) }
-            along(c, pts, ox, oy, s, if (round) max(s.sizeMm - (1 / m).toFloat(), 0f) else s.sizeMm * 1.6f, strength)
-            if (!round) {
-                shape!!.toggleInverseFillType(); c.drawPath(shape, rub); shape.toggleInverseFillType()
-                // And half a map pixel within it, as a round line is drawn narrower above.
-                trim.strokeWidth = (1 / m).toFloat(); c.drawPath(shape, trim)
-            }
-            FinishInk.fieldOf(s.finish)?.let { add.shader = Flecks.facing(it); c.drawPath(shape!!, add) }
+            val shape = shapes.outline(meshes.get(p.id, Brushes.argb(s)) { Strokes.build(s, pts) }, ox, oy)
+            // Drawn wide, then cut to the ink's true shape, which runs a little smoother than its points: past it
+            // the paper would light up. Rubbed out rather than clipped: a clip's soft edge would mix up the directions.
+            p.bounds.let { b -> c.saveLayer(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat(), null) }
+            along(c, pts, ox, oy, s, s.sizeMm * 1.6f, strength)
+            // From half a map pixel each way, so the light has faded out before the paper begins. Not by a line along the
+            // outline: where the stroke crosses itself, that runs through its middle.
+            val by = (0.5 / m).toFloat()
+            shape.toggleInverseFillType()
+            for (dx in SIDES) for (dy in SIDES) { c.save(); c.translate(dx * by, dy * by); c.drawPath(shape, rub); c.restore() }
+            shape.toggleInverseFillType()
+            FinishInk.fieldOf(s.finish)?.let { add.shader = Flecks.facing(it); c.drawPath(shape, add) }
             c.restore()
         }
     }
@@ -188,6 +186,7 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
     companion object {
         /** Map pixels are this many tile pixels wide. */
         const val DETAIL = 2.0
+        private val SIDES = floatArrayOf(-1f, 1f)
         /** With less detail than this nothing is lit, and with less than the second no ink is: it is too small to see. */
         const val LEAST_PX_PER_MM = 4.0
         const val INK_PX_PER_MM = 6.0
