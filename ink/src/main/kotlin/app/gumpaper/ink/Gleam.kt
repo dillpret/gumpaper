@@ -121,22 +121,28 @@ float sheen(half4 m, float towards) {
 
 half4 main(float2 p) {
     half4 m = shine.eval(p);
-    // Flecks too: those on the very edge would light the paper beside it.
     if (m.r <= 0.0) { return half4(0.0); }
+    // The four nearest spots of the map.
+    float2 q = p - 0.5;
+    float2 f = fract(q);
+    float2 at = floor(q) + 0.5;
+    half4 m00 = shine.eval(at);
+    half4 m10 = shine.eval(at + float2(1.0, 0.0));
+    half4 m01 = shine.eval(at + float2(0.0, 1.0));
+    half4 m11 = shine.eval(at + float2(1.0, 1.0));
+    // The light, flecks too, fades out before the edge: a single spot is square, and its corners
+    // would reach past the ink onto the paper beside it.
+    float inside = mix(mix(step(0.001, float(m00.r)), step(0.001, float(m10.r)), f.x), mix(step(0.001, float(m01.r)), step(0.001, float(m11.r)), f.x), f.y);
+    float fade = clamp((inside - 0.6) / 0.4, 0.0, 1.0);
     float2 mm = place.xy + p * place.z;
     // Slow unevenness, so places light up at different times and never as one shape.
     float n = 0.6 * noise(mm / 21.6) + 0.4 * noise(mm / 8.1);
     float a;
     if (m.g > 0.0) {
-        // Each of the four nearest spots of the map lit by its own direction, then blended, so
-        // the highlight ends softly: directions themselves would blend into wrong ones.
+        // Each of the four lit by its own direction, then blended, so the highlight ends softly:
+        // directions themselves would blend into wrong ones.
         float towards = light + n * 0.8;
-        float2 q = p - 0.5;
-        float2 f = fract(q);
-        float2 c0 = floor(q) + 0.5;
-        float2 c1 = c0 + 1.0;
-        a = mix(mix(sheen(shine.eval(c0), towards), sheen(shine.eval(float2(c1.x, c0.y)), towards), f.x),
-                mix(sheen(shine.eval(float2(c0.x, c1.y)), towards), sheen(shine.eval(c1), towards), f.x), f.y);
+        a = mix(mix(sheen(m00, towards), sheen(m10, towards), f.x), mix(sheen(m01, towards), sheen(m11, towards), f.x), f.y);
         a = min(a * 0.78, $INK_CAP);
     } else {
         // Its strength is smoothed, for soft edges.
@@ -165,7 +171,7 @@ half4 main(float2 p) {
         c = c * (1.0 - g) + t * g;
         a = a * (1.0 - g) + g;
     }
-    return half4(half3(c), half(a));
+    return half4(half3(c * fade), half(a * fade));
 }
 """
     }

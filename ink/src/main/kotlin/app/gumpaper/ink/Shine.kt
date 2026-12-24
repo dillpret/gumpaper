@@ -45,6 +45,7 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
     private val fill = Paint().apply { isAntiAlias = false }
     /** Adds which way flecks face to the strength and direction already there. */
     private val add = Paint().apply { isAntiAlias = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val trim = Paint().apply { isAntiAlias = false; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val rub = Paint().apply { isAntiAlias = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val shapes = FinishInk()
     private val path = Path()
@@ -107,7 +108,11 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
             // Cut to its true shape by rubbing out what is past it: a clip's soft edge would mix up the directions.
             if (round) c.save() else p.bounds.let { b -> c.saveLayer(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat(), null) }
             along(c, pts, ox, oy, s, if (round) max(s.sizeMm - (1 / m).toFloat(), 0f) else s.sizeMm * 1.6f, strength)
-            if (!round) { shape!!.toggleInverseFillType(); c.drawPath(shape, rub); shape.toggleInverseFillType() }
+            if (!round) {
+                shape!!.toggleInverseFillType(); c.drawPath(shape, rub); shape.toggleInverseFillType()
+                // And half a map pixel within it, as a round line is drawn narrower above.
+                trim.strokeWidth = (1 / m).toFloat(); c.drawPath(shape, trim)
+            }
             FinishInk.fieldOf(s.finish)?.let { add.shader = Flecks.facing(it); c.drawPath(shape!!, add) }
             c.restore()
         }

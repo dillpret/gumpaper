@@ -114,18 +114,21 @@ class FinishTest {
     }
 
     @Test fun onlyTheInkCatchesTheLight() {
-        for (f in shiny) for (swells in listOf(false, true)) {
-            val c = ink(wave(22f) to pen(f).copy(pressureWidth = swells)); val b = tile(c); val s = shine(c)!!; val m = s.pixels()
+        for (f in shiny) for (swells in listOf(false, true)) for (y0mm in listOf(22f, 22.03f, 22.07f)) for (size in listOf(0.8f, 1.6f)) {
+            val c = ink(wave(y0mm) to pen(f, sizeMm = size).copy(pressureWidth = swells)); val b = tile(c); val s = shine(c)!!; val m = s.pixels()
             val x0 = Math.round(s.area.minX * k).toInt(); val y0 = Math.round(s.area.minY * k).toInt()
             var lit = 0; var paper = 0
-            for (y in 0 until m.height) for (x in 0 until m.width) {
-                val p = m.getPixel(x, y); if (Color.red(p) == 0 && Color.blue(p) == 0) continue
+            // How much of the four spots of the map nearest to a pixel shine, weighed as in Gleam, which lights nothing up to 0.6.
+            fun shines(x: Int, y: Int) = if (Color.red(m.getPixel(x.coerceIn(0, m.width - 1), y.coerceIn(0, m.height - 1))) > 0) 1 else 0
+            for (y in 0 until m.height * 2) for (x in 0 until m.width * 2) {
+                if (x0 + x >= w || y0 + y >= h) continue
+                val nx = x / 2; val ny = y / 2; val sx = if (x % 2 == 0) -1 else 1; val sy = if (y % 2 == 0) -1 else 1
+                if (shines(nx, ny) * 9 + shines(nx + sx, ny) * 3 + shines(nx, ny + sy) * 3 + shines(nx + sx, ny + sy) <= 9.6) continue
                 lit++
-                val bx = x0 + x * 2; val by = y0 + y * 2
-                if ((0..1).all { i -> (0..1).all { j -> b.getPixel(min(bx + i, w - 1), min(by + j, h - 1)) == light.paper } }) paper++
+                if (b.getPixel(x0 + x, y0 + y) == light.paper) paper++
             }
             assertTrue("$f: it shines ($lit)", lit > 500)
-            assertEquals("$f: bare paper that would light up", 0, paper)
+            assertEquals("$f, $size mm, swells $swells: bare paper that would light up", 0, paper)
         }
     }
 
