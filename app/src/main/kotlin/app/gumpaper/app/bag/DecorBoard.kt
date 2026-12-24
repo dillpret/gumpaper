@@ -517,7 +517,7 @@ internal class DecorBoard(
 
     // ---- Tape ----
 
-    private val strip by lazy { BagTape(face) }
+    private val strip by lazy { BagTape(face).also { it.ruled = { atHand.ruler.overlay.line != null } } }
     /** The strip [o] just pulled, on top of what lies there. */
     private fun laid(o: PlacedObject) {
         add(Decor.Piece(o.copy(surface = o.surface.copy(orderKey = topKey()), keepsake = keepsakeOf(inHand)))); tellHeld(o.id)
@@ -785,6 +785,7 @@ internal class DecorBoard(
         addView(hint, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         addView(done, LayoutParams(wrap, wrap, Gravity.TOP or BagAtHand.side(!bag.leftHanded)))
         atHand = BagAtHand(this, bag, ::pick)
+        atHand.rule(face, { inHand.stationery.style?.let(styleOf) }, { writing != null || rolling != null }) { seen.k }
         addView(tools, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setOnApplyWindowInsetsListener { _, i ->
             @Suppress("DEPRECATION") run { inTop = i.systemWindowInsetTop; if (editor == null) inBottom = i.systemWindowInsetBottom }

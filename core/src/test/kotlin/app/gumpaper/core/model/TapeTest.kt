@@ -3,6 +3,7 @@ package app.gumpaper.core.model
 // Spec: OBJECT-10, OBJECT-11, OBJECT-12, OBJECT-13, OBJECT-14, OBJECT-15, OBJECT-22, OBJECT-23, OBJECT-24, AC-10, AC-11
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.ink.Placement2D
 import app.gumpaper.core.ink.Region
@@ -34,6 +35,14 @@ class TapeTest {
     private fun List<Placed>.ids() = map { it.id }.toSet()
 
     // ---- Pulling a strip ----
+
+    /** RULER-03: tape along a ruler ends where its line leaves the paper, so it never bends off the line. */
+    @Test fun aRuledPullStopsWhereItsLineLeavesThePaper() {
+        val paper = MmRect(0.0, 0.0, 100.0, 200.0)
+        assertEquals(1.0, TapeShape.reach(10.0, 10.0, 90.0, 190.0, paper), 1e-9)
+        assertEquals(0.5, TapeShape.reach(50.0, 50.0, 150.0, 60.0, paper), 1e-9)
+        assertEquals(0.25, TapeShape.reach(50.0, 50.0, -10.0, -150.0, paper), 1e-9)
+    }
 
     @Test fun aStripRunsAlongThePullWithThePenInItsMiddle() {
         val p = TapeShape.pull(10.0, 20.0, 40.0, 60.0, 12.0)

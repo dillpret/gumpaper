@@ -27,6 +27,9 @@ class TapePull(private val doc: Document, private val workspace: Id) {
     /** The pen only touched the paper, so nothing was pulled. */
     var onTooShort: (() -> Unit)? = null
 
+    /** The pen is held to a ruler: at the paper's edge the strip ends along its line, and never bends off it (RULER-03). */
+    var ruled: () -> Boolean = { false }
+
     private var target: WriteTarget? = null
     private var layer: LyingLayer? = null
     private var id = Id.new()
@@ -72,6 +75,7 @@ class TapePull(private val doc: Document, private val workspace: Id) {
         val (x, y) = t.toSurface(vx, vy)
         // A strip ends at its paper's edge.
         val p = t.paper
+        if (ruled()) { val s = TapeShape.reach(x0, y0, x, y, p); return TapeShape.pull(x0, y0, x0 + (x - x0) * s, y0 + (y - y0) * s, r.size.height) }
         return TapeShape.pull(x0, y0, x.coerceIn(p.minX, p.maxX), y.coerceIn(p.minY, p.maxY), r.size.height)
     }
 

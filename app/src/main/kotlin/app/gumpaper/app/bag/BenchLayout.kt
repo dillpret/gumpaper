@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.app.IconDrawable.Icon
@@ -21,7 +22,9 @@ object BenchLayout {
     fun lay(
         context: Context, title: String, note: String, preview: View?, controls: View, sheet: ScratchSheet,
         /** Undoes the last change made with the controls; null when there is nothing to undo there. */
-        onUndo: (() -> Unit)?, doneLabel: String, extra: List<View> = emptyList(), onDone: () -> Unit,
+        onUndo: (() -> Unit)?, doneLabel: String, extra: List<View> = emptyList(),
+        /** What lies over the whole sheet, exactly as large as it is. */
+        over: View? = null, onDone: () -> Unit,
     ): View {
         val gap = Ui.dp(context, 12f).toInt()
         val fill = LinearLayout.LayoutParams.MATCH_PARENT; val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
@@ -46,7 +49,7 @@ object BenchLayout {
             orientation = LinearLayout.VERTICAL
             // The papers to try it on, at the top (owner, 2026-12-23).
             sheet.papers?.let { p -> addView(TestPaperRow(context, p) { sheet.paper = it }, LinearLayout.LayoutParams(fill, wrap)) }
-            addView(sheet, LinearLayout.LayoutParams(fill, 0, 1f))
+            addView(if (over == null) sheet else FrameLayout(context).apply { addView(sheet, FrameLayout.LayoutParams(fill, fill)); addView(over, FrameLayout.LayoutParams(fill, fill)) }, LinearLayout.LayoutParams(fill, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)
                 addView(Ui.iconPill(context, Icon.UNDO, "Undo on sheet") { sheet.undo() })

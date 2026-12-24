@@ -3,6 +3,7 @@ package app.gumpaper.app.bag
 import android.view.HapticFeedbackConstants
 import android.view.View
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.TapeShape
@@ -13,6 +14,8 @@ import app.gumpaper.core.model.TapeShape
  * page ([app.gumpaper.app.surface.TapePull]). The open bag and a part of it up close both use it.
  */
 class BagTape(private val view: View) {
+    /** The pen is held to a ruler: at the edge the strip ends along its line, and never bends off it (RULER-03). */
+    var ruled: () -> Boolean = { false }
     /** The strip as it is now, in the millimetres of what it is pulled across, or null. */
     var strip: PlacedObject? = null
         private set
@@ -35,7 +38,8 @@ class BagTape(private val view: View) {
     fun move(x: Double, y: Double) {
         val r = roll ?: return; val o = on ?: return
         // A strip ends at the edge of what it is laid on.
-        val p = TapeShape.pull(x0, y0, x.coerceIn(0.0, wide), y.coerceIn(0.0, high), r.size.height)
+        val s = if (ruled()) TapeShape.reach(x0, y0, x, y, MmRect(0.0, 0.0, wide, high)) else 1.0
+        val p = TapeShape.pull(x0, y0, (x0 + (x - x0) * s).coerceIn(0.0, wide), (y0 + (y - y0) * s).coerceIn(0.0, high), r.size.height)
         // A tick under the hand as it falls level, like tape along a ruler.
         if (p.square != square && p.lengthMm > TICK_FROM_MM) { square = p.square; if (square) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
         strip = TapeShape.strip(p, r, id, o, o, 0L)

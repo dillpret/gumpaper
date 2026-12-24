@@ -14,6 +14,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.LruCache
 import app.gumpaper.app.letters.StyleSample
+import app.gumpaper.app.surface.RulerArt
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Body
@@ -22,6 +23,7 @@ import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectShape
+import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolLook
@@ -56,6 +58,7 @@ object ToolArt {
         ToolType.STICKER -> Size(20f, 24f)
         ToolType.TAPE -> Size(30f, 26f)
         ToolType.LETTERING -> Size(22f, 25f)
+        ToolType.RULER -> Size(15f, 96f)
         else -> Size(12f, 60f)
     }
 
@@ -154,6 +157,7 @@ object ToolArt {
     private fun drawVector(canvas: Canvas, tool: ToolType, look: ToolLook?) {
         if (look is Sheet) { if (tool == ToolType.TAPE) roll(canvas, look) else sheet(canvas, tool, look); return }
         if (look is LetterStyle) { proof(canvas, look); return }
+        if (look is RulerStyle) { ruler(canvas, look); return }
         val style = look as? BrushStyle
         val ink = (style?.argb ?: 0xFF888888.toInt()) or BLACK
         val body = style?.body ?: Body.SOFT
@@ -220,6 +224,18 @@ object ToolArt {
         edgePaint.strokeWidth = 0.25f; edgePaint.color = 0x40FFFFFF; cv.drawLine(-s.widthMm / 2 + 1.2f, 0.25f, s.widthMm / 2 - 1.2f, 0.25f, edgePaint); edgePaint.strokeWidth = 0.3f
         r.set(-s.widthMm / 2 + 2.6f, 3f, s.widthMm / 2 - 2.6f, s.lengthMm - 3.4f)
         letters?.invoke(cv, st, RectF(r), paper)
+    }
+
+    // ---- rulers ----
+
+    /** A ruler stood on end, smaller than life: a long one is slimmer, as it would look from further off. */
+    private fun ruler(cv: Canvas, st: RulerStyle) {
+        val s = size(ToolType.RULER)
+        val w = if (st.lengthMm == RulerStyle.LONG_MM) s.widthMm * 0.68f else s.widthMm
+        val k = w / RulerArt.W
+        cv.save(); cv.translate(-w / 2, s.lengthMm); cv.rotate(-90f); cv.scale(k, k)
+        RulerArt.draw(cv, st, s.lengthMm / k, k * PX_PER_MM)
+        cv.restore()
     }
 
     // ---- tape ----

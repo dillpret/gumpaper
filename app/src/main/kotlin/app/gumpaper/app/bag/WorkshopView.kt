@@ -67,6 +67,7 @@ import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SHEET_TOOLS
+import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolLook
@@ -133,6 +134,8 @@ class WorkshopView(
         private set
     internal var letterBench: LetterBench? = null
         private set
+    internal var rulerBench: RulerBench? = null
+        private set
     internal var stickerDesk: StickerDesk? = null
         private set
     /** Cutting a sticker out of a picture (test hook). */
@@ -141,7 +144,7 @@ class WorkshopView(
     /** A cover, spine, flap or divider being decorated up close (BAG-17, LETTER-01), if any. */
     internal var decorBoard: DecorBoard? = null
         private set
-    private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: letterBench ?: bench
+    private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: letterBench ?: rulerBench ?: bench
 
     /** The pouch or pen roll lying open in place on this divider (BAG-16), if any. */
     var openContainer: Id? = null
@@ -169,6 +172,7 @@ class WorkshopView(
         Ui.selected(decoratePill, on)
         decorateHint.visibility = if (on) VISIBLE else GONE
         makePill.isEnabled = !on; makePill.alpha = if (on) 0.5f else 1f
+        if (!on) ruler.putAway()
         // The holder's edit pill opens a menu that Decorate can't use, so it goes (owner, 2026-12-21).
         table.face.editPills = !on
         table.invalidate()
@@ -185,6 +189,17 @@ class WorkshopView(
         ?: contents.quickSlots.firstOrNull { it.stationery.tool == ToolType.PEN } ?: contents.quickSlots.firstOrNull()
 
     fun hold(id: Id) { held = id; table.invalidate() }
+
+    /** Tapped while decorating: a ruler comes out over the bag or goes back, anything else is taken in hand. */
+    private fun takeUp(item: BagContents.Item) = if (item.stationery.tool == ToolType.RULER) ruler.pick(item) else hold(item.stationery.id)
+
+    /** A ruler out over the bag while decorating (RULER-03): writing and tape run along it there too. */
+    internal val ruler = RulerOut(context, { contents }, styleOf) { table.invalidate() }.apply {
+        fun look() = heldTool()?.stationery?.let { s -> s.style?.let(styleOf) }
+        overlay.rules = { decorating && heldTool()?.stationery?.tool.let { it == ToolType.ERASER || it == ToolType.TAPE || it in BrushStyle.INK_TOOLS } }
+        overlay.clearance = { _, _ -> RulerOut.halfWidth(look(), table.scale, eraser.px()) }
+        overlay.fingersDraw = fingersWrite
+    }
 
     private fun boardFor(b: BookCover, spine: Boolean): DecorBoard.Wearer {
         val h = BookArt.H; val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle })
@@ -308,13 +323,15 @@ class WorkshopView(
         fun live(id: Id?) = id?.takeIf { contents.divider(it)?.trashedAt == null && contents.divider(it) != null }
         divider = live(divider) ?: live(before) ?: contents.liveDividers.firstOrNull()?.id
         if (openContainer?.let { c -> contents.containersOn(divider ?: return@let null).none { it.container.id == c } } != false) openContainer = null
-        table.refresh() } }
+        ruler.refresh(); table.refresh() } }
 
     init {
         isClickable = true
         // The table runs on under Android's bars; without this the page showed there.
         setBackgroundColor(Ui.palette.table)
         addView(table, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(ruler.overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        ruler.over(table, hovers = false)
         val gap = Ui.dp(context, 10f).toInt()
         val make = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -532,6 +549,11 @@ class WorkshopView(
             letterBench = show(LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen(), testPapers) { closeBench() })
             return
         }
+        if (it.stationery.tool == ToolType.RULER) {
+            closeBench()
+            rulerBench = show(RulerBench(context, workshop, item, meshes, { styleOf(it) as? RulerStyle }, firstPen(), testPapers) { closeBench() })
+            return
+        }
         if (it.stationery.tool in SHEET_TOOLS) {
             if (desk == null || styleOf(style) !is Sheet) return
             closeBench()
@@ -606,8 +628,8 @@ class WorkshopView(
     private fun firstPen(): BrushStyle = contents.inkTools().firstOrNull { it.stationery.tool == ToolType.PEN }?.stationery?.style?.let(styleOf) as? BrushStyle ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
 
     fun closeBench() {
-        listOfNotNull(bench, padBench, letterBench, stickerDesk, cutting).forEach { removeView(it) }
-        bench = null; padBench = null; letterBench = null; stickerDesk = null; cutting = null
+        listOfNotNull(bench, padBench, letterBench, rulerBench, stickerDesk, cutting).forEach { removeView(it) }
+        bench = null; padBench = null; letterBench = null; rulerBench = null; stickerDesk = null; cutting = null
         table.invalidate()
     }
 
@@ -631,6 +653,12 @@ class WorkshopView(
         val id = workshop.create(ToolType.LETTERING, base, freeSpot(d, ToolType.LETTERING))
         openContainer?.let { workshop.putIn(id, it) }
         return id.also { openBench(it) }
+    }
+
+    /** A new ruler, wooden to begin with, on the bench ready to change. */
+    internal fun makeRuler(): Id? {
+        val d = divider ?: return null
+        return workshop.create(ToolType.RULER, RulerStyle(), freeSpot(d, ToolType.RULER)).also { openBench(it) }
     }
 
     /** Puts a new sticker in the open sticker book, or the bag's first, shows it there, and opens its bench. */
@@ -693,6 +721,7 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Tool(ToolType.WAX), "Wax pencil") { makeTool(ToolType.WAX) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.HEADING), "Heading stencil") { makeStencil() },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.TWEEZERS), "Tweezers") { makeTweezers() },
+                MakeCard.Entry(MakeIcon.Tool(ToolType.RULER), "Ruler") { makeRuler() },
             )),
             MakeCard.Group("Paper, stickers and tape", listOf(
                 MakeCard.Entry(MakeIcon.Piece(ToolType.STICKY_NOTE, StarterBag.STICKY), "Sticky notes") { makePad(ToolType.STICKY_NOTE) },
@@ -818,6 +847,8 @@ class WorkshopView(
         private val wood = Paint().apply { color = Ui.palette.table }
         private val bagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }).apply { editPills = true; prints = this@WorkshopView.prints }
+        /** Screen pixels per face millimetre. */
+        val scale get() = k
         private var k = 1f; private var fx = 0f; private var fy = 0f
         private var bin = RectF()
         private var dragging: Id? = null
@@ -938,7 +969,7 @@ class WorkshopView(
             canvas.save(); canvas.translate(fx, fy); canvas.scale(k, k)
             // While decorating, the tool in hand is out beside the bag and faded in its home spot.
             val inHand = if (decorating) heldTool() else null
-            face.ghost = inHand?.stationery?.id
+            face.ghosts = setOfNotNull(inHand?.stationery?.id, ruler.id)
             books = booksOn(divider)
             face.draw(canvas, contents, divider, skip = skip, addTab = true, open = openContainer, books = books)
             drawStrip(canvas, skip)
@@ -957,7 +988,7 @@ class WorkshopView(
         private fun drawStrip(canvas: Canvas, skip: Id?) {
             canvas.save(); canvas.translate(0f, HINGE)
             slotRects.clear()
-            slotRects += CoverFlap.draw(canvas, contents.quickSlots, satchelLook(), styleOf, ghost = if (decorating) heldTool()?.stationery?.id else null,
+            slotRects += CoverFlap.draw(canvas, contents.quickSlots, satchelLook(), styleOf, ghost = if (decorating) heldTool()?.stationery?.id else null, out = ruler.id,
                 skip = skip, dropAt = -1)
             canvas.restore()
         }
@@ -1007,6 +1038,8 @@ class WorkshopView(
         private fun myOf(y: Float) = (y - fy) / k
         private fun tabAt(x: Float, y: Float): Any? = face.tabAt(contents, mxOf(x), myOf(y), addTab = true)
 
+        override fun dispatchHoverEvent(e: MotionEvent): Boolean { if (decorating) ruler.overlay.hover(e); return super.dispatchHoverEvent(e) }
+
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (!replaying && twoFingers(e)) return true
             val mx = mxOf(e.x); val my = myOf(e.y)
@@ -1019,7 +1052,7 @@ class WorkshopView(
                 return true
             }
             if (decorating && !replaying) {
-                if (e.actionMasked == MotionEvent.ACTION_UP) toolUnder(mx, my)?.let { hold(it.stationery.id) }
+                if (e.actionMasked == MotionEvent.ACTION_UP) toolUnder(mx, my)?.let(::takeUp)
                 return true
             }
             when (e.actionMasked) {
@@ -1337,7 +1370,7 @@ class WorkshopView(
             return Across(BagInk.faceOf(d.id), FACE_W.toFloat(), FACE_H.toFloat(), d.argb)
         }
 
-        private val tape = BagTape(this)
+        private val tape = BagTape(this).also { it.ruled = { ruler.overlay.line != null } }
         private var across: Across? = null
         /** A pull that began on a holder, which takes no tape. */
         private var overHolder = false
@@ -1436,7 +1469,7 @@ class WorkshopView(
                     is Divider -> { if (t.id != divider) { divider = t.id; openContainer = null }; invalidate(); return }
                 }
                 // A tap on any tool takes it in hand (owner, 2026-12-20).
-                toolUnder(mx, my)?.let { hold(it.stationery.id); return }
+                toolUnder(mx, my)?.let { takeUp(it); return }
                 if (finger && reach(mx, my)) return
                 if (layAt(mx, my)) return
                 face.containerAt(contents, divider, openContainer, mx, my)?.takeIf { !it.container.kind.alwaysOpen }?.let { h -> openContainer = if (h.container.id == openContainer) null else h.container.id }
@@ -1623,7 +1656,7 @@ class WorkshopView(
                 enabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS) { workshop.toggleQuickSlot(id) }
             // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
             val taped = !contents.label(id).isEmpty
-            val flat = item.stationery.tool in SHEET_TOOLS || item.stationery.tool == ToolType.LETTERING
+            val flat = item.stationery.tool in SHEET_TOOLS || item.stationery.tool == ToolType.LETTERING || item.stationery.tool == ToolType.RULER
             if (!eraser && !flat) items += item(IconDrawable.Icon.LABEL, if (taped) "Peel off the name tape" else "Wrap a name tape") { workshop.setLabel(id, if (taped) LabelInk.EMPTY else LabelInk.BLANK) }
             // Turning: two fingers while dragging, or a quarter turn at a time from here.
             val loose = !eraser && !inSlots && item.place.container == null

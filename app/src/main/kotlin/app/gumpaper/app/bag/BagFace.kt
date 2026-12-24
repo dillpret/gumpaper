@@ -130,13 +130,13 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     private val r = RectF()
 
     /**
-     * The tool in hand, drawn faded in its home spot (owner, 2026-12-20): the spot is still its
-     * place in the bag, but the tool itself is out beside the bag being used.
+     * The tool in hand, and a ruler lying out, drawn faded in their home spots (owner, 2026-12-20):
+     * the spot is still their place in the bag, but the tool itself is out being used.
      */
-    var ghost: Id? = null
+    var ghosts: Set<Id> = emptySet()
 
     private inline fun faded(canvas: Canvas, id: Id?, draw: () -> Unit) {
-        if (id != null && id == ghost) { canvas.saveLayerAlpha(null, GHOST_ALPHA); draw(); canvas.restore() } else draw()
+        if (id != null && id in ghosts) { canvas.saveLayerAlpha(null, GHOST_ALPHA); draw(); canvas.restore() } else draw()
     }
 
     /** How many places a Keepsake was used, up to [KeepsakeArt.PEEKING]: its pocket's prints peek out (TAG-05). */
@@ -540,7 +540,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 val it = contents.keepsake(c.id)
                 KeepsakeArt.draw(canvas, b, c.argb, keepsakeTool(contents, c.id), prints(c.id), write = { p -> written(p, contents, c.id) }, drawTool = it?.let { { ->
                     // Out in a quick slot, it leaves a faint picture of itself behind.
-                    val out = inside.isEmpty() || it.stationery.id == skip || it.stationery.id == ghost
+                    val out = inside.isEmpty() || it.stationery.id == skip || it.stationery.id in ghosts
                     if (out) canvas.saveLayerAlpha(null, GHOST_ALPHA)
                     val st = it.stationery.style?.let(styleOf)
                     if (!out) ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.6f, 0.9f)

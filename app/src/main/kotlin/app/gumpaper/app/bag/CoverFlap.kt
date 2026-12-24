@@ -70,13 +70,13 @@ object CoverFlap {
 
     /**
      * Draws the flap. [visibleTop] clips it from above (the satchel shows only its lower part at
-     * the screen edge). [chosen] is drawn raised; [ghost] (dragged out, or in hand elsewhere) is
+     * the screen edge). [chosen] is drawn raised, and so is [out], a ruler lying over the paper; [ghost] (dragged out, or in hand elsewhere) is
      * drawn faded in its loop; [skip] is left out (lifted under a finger). [dropAt] lights a slot
      * a tool is being dragged over. Returns each filled slot's cell with its item.
      */
     fun draw(
         canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> ToolLook?,
-        visibleTop: Float = -H, chosen: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
+        visibleTop: Float = -H, chosen: Id? = null, out: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true,
     ): List<Pair<RectF, BagContents.Item>> {
         darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
@@ -85,7 +85,7 @@ object CoverFlap {
         // The flap itself, its lower corners rounded; it continues up past [visibleTop].
         r.set(0.6f, top - 6f, right + 0.6f, 1.4f); canvas.drawRoundRect(r, 6f, 6f, shadow)
         bare(canvas, look, top, right)
-        val out = ArrayList<Pair<RectF, BagContents.Item>>()
+        val places = ArrayList<Pair<RectF, BagContents.Item>>()
         canvas.save(); canvas.clipRect(0f, top, W + 40f, 40f)
         for (i in 0 until SLOTS) {
             val x = slotX(i)
@@ -97,7 +97,7 @@ object CoverFlap {
             }
             val id = it.stationery.id
             if (id != skip) {
-                val raise = if (id == chosen) RAISE else 0f
+                val raise = if (id == chosen || id == out) RAISE else 0f
                 val faded = id == ghost
                 if (faded) canvas.saveLayerAlpha(null, 80)
                 canvas.save(); canvas.translate(x, toolTop(it, raise))
@@ -120,10 +120,10 @@ object CoverFlap {
             r.set(x + half - 1.6f, LOOP_TOP, x + half, LOOP_BOTTOM); canvas.drawRoundRect(r, 1f, 1f, shadow)
             r.set(x - half + 1f, LOOP_TOP + 1f, x + half - 1f, LOOP_BOTTOM - 1f); canvas.drawRoundRect(r, 1.5f, 1.5f, stitch)
             if (i == dropAt) highlight(canvas, i)
-            out += slotRect(i) to it
+            places += slotRect(i) to it
         }
         canvas.restore()
-        return out
+        return places
     }
 
     /** The flap's leather with its stitching and its buckle. */

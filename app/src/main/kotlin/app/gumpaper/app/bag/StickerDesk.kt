@@ -64,13 +64,14 @@ internal class StickerDesk(
         }
         val under = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            addView(scratch, LinearLayout.LayoutParams(fill, 0, 1f))
+            addView(FrameLayout(context).apply { addView(scratch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }, LinearLayout.LayoutParams(fill, 0, 1f))
             addView(hint, LinearLayout.LayoutParams(wrap, wrap).apply { setMargins(gap * 2, gap, gap * 2, 0) })
             addView(row, LinearLayout.LayoutParams(wrap, wrap).apply { setMargins(gap, gap, gap, gap * 2) })
         }
         addView(under, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         atHand = BagAtHand(this, bag, ::pick)
         firstPen?.let(atHand::holding)
+        atHand.rule(scratch, { if (scratch.erasing) null else pen }, { true }) { scratch.pxPerMm }
         scratch.eraserPx = bag.eraser.px
         scratch.onInk = { if (hint.text != HOW && scratch.strokes > 0) hint.text = HOW }
         setOnApplyWindowInsetsListener { _, insets ->

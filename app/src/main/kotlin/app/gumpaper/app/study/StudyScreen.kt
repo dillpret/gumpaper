@@ -209,11 +209,11 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         // The ink view covers both panels and never changes size (an Ink resize mid-stroke crashes).
         addView(ipv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         ipv.eagerInit()
-        ipv.setOnTouchListener(input)
+        ipv.setOnTouchListener(hand.byRuler(input))
         // The ink view lies over the papers and has nothing to say itself: a finger exploring with
         // a screen reader is passed on to the paper beneath it.
         ipv.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        ipv.setOnHoverListener { _, e -> pageWords.hover(e) || (notebook?.input?.onHover(e) ?: input.onHover(e)) }
+        ipv.setOnHoverListener { _, e -> hand.ruler.overlay.hover(e); pageWords.hover(e) || (notebook?.input?.onHover(e) ?: input.onHover(e)) }
 
         val gap = Ui.dp(context, 8f).toInt()
         val top = navPills.apply {
@@ -247,7 +247,9 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         input.notes = notes
         page.leftHanded = leftHanded
 
-        addView(statusBar, indexOfChild(ipv) + 1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // The ruler lies on the paper and its ink, under everything that hangs or opens over them.
+        addView(hand.ruler.overlay, indexOfChild(ipv) + 1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(statusBar, indexOfChild(ipv) + 2, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         // The page runs under the system bars; the chrome keeps clear of them. The satchel hangs
         // from just under the status bar (run up under it, the clock sat on the leather).
         val base = Pair(top.layoutParams as LayoutParams, cluster.layoutParams as LayoutParams)
@@ -588,7 +590,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
      */
     private fun refreshHandleGuard() {
         divider.reachable = (0 until childCount).map(::getChildAt).none { v ->
-            v !== page && v !== margin && v !== divider && v !== ipv && v !== statusBar &&
+            v !== page && v !== margin && v !== divider && v !== ipv && v !== statusBar && v !== hand.ruler.overlay &&
                 v.layoutParams.width == LayoutParams.MATCH_PARENT && v.layoutParams.height == LayoutParams.MATCH_PARENT
         }
     }
@@ -660,7 +662,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         n.view.onDrawn = { pageWords.drawn(n.view) }
         n.view.onCameraChanged = { refreshReference(); refreshPagePills(); scheduleRemember() }
         n.onPagesChanged = { refreshReference(); refreshPagePills() }
-        ipv.setOnTouchListener(n.input)
+        ipv.setOnTouchListener(hand.byRuler(n.input))
         graph.saveMeta(openNotebookKey, book.id.toString())
         graph.saveMeta(lastNotebookKey, book.id.toString())
         refreshUndo(); refreshReference(); refreshPagePills()
@@ -680,7 +682,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         newNoteButton.visibility = VISIBLE; pasteButton.visibility = GONE
         links.refreshBacklinks()
         prevPill.visibility = VISIBLE; nextPill.visibility = VISIBLE
-        ipv.setOnTouchListener(input)
+        ipv.setOnTouchListener(hand.byRuler(input))
         graph.saveMeta(openNotebookKey, "")
         refreshUndo(); refreshNotes(); refreshReference(); page.invalidate()
     }

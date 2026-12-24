@@ -10,6 +10,7 @@ import android.widget.Toast
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.EraserSize
 import app.gumpaper.app.bag.Kept
+import app.gumpaper.app.bag.RulerOut
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.Pen
@@ -61,14 +62,29 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         // The roll in hand follows its workbench, or is put down when it left the bag.
         tapeRoll?.let { if (rollOf(it) != null) useTape(it) else choose(input.tool) }
         letterStyle?.let { if (letterStyleOf(it) != null) useLetters(it) else choose(input.tool) }
+        ruler.refresh()
         satchel.requestLayout(); satchel.invalidate()
     }
+
+    /** The ruler, out over the page or in the bag (RULER-01). The tool in hand stays in hand and is held to it. */
+    val ruler = RulerOut(context, { bagTools.contents }, { graph.reader.look(it) }) { satchel.out = it }.apply {
+        overlay.rules = { tweezers == null && letterStyle == null && (stencil == null || notebook == null) }
+        overlay.clearance = { x, _ ->
+            val look = tapeRoll?.let(::rollOf) ?: if (input.tool == StudyInput.Tool.ERASER) null else ink?.style
+            val scale = notebook?.view?.pxPerMm ?: if (!study.marginCollapsed && x >= margin.left && x < margin.right) margin.pxPerMm else page.pxPerMm
+            RulerOut.halfWidth(look, scale, input.eraserRadiusPx)
+        }
+    }
+
+    /** Takes the ink view's touches to [paper] by way of the ruler, which holds the pen straight and is held by fingers. */
+    fun byRuler(paper: View.OnTouchListener) = View.OnTouchListener { v, e -> ruler.overlay.touch(v, e, paper) }
 
     /** CTRL-05: says once that writing needs a stylus; the drag itself still pans. */
     fun hintStylus() { if (graph.stylusHint.fingerDragged()) study.say("Writing needs a stylus. A finger moves the page.") }
 
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: BagContents.Item) {
+        if (item.stationery.tool == ToolType.RULER) { ruler.pick(item); study.bag.closeBag(); return }
         graph.stylusHint.picked(item.stationery.tool)
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); study.bag.closeBag(); return }
         if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); study.bag.closeBag(); return }
@@ -168,6 +184,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         val roll = id?.let(::rollOf)
         for (t in listOfNotNull(input.tape, notebook?.input?.tape)) {
             t.roll = roll; t.keepsake = id?.let { bagTools.contents.item(it)?.stationery?.keepsake }
+            t.ruled = { ruler.overlay.line != null }
             t.onLaid = { study.refreshUndo() }
             t.onTooShort = { study.say("Pull the pen across the paper to lay tape.") }
         }

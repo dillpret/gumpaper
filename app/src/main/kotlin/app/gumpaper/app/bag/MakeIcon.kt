@@ -9,7 +9,9 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.Sheet
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.StarterBag
 
@@ -162,11 +164,12 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     private companion object {
-        val SAMPLE = mapOf(
+        val SAMPLE = mapOf<ToolType, ToolLook>(
             ToolType.PEN to BrushStyle(ToolType.PEN, 0xFF2B3A67.toInt(), 0.5f),
             ToolType.PENCIL to BrushStyle(ToolType.PENCIL, 0xFF4A4A4A.toInt(), 0.5f),
             ToolType.HIGHLIGHTER to BrushStyle(ToolType.HIGHLIGHTER, 0xFFFFD54A.toInt(), 5f),
             ToolType.WAX to BrushStyle(ToolType.WAX, 0xFFE58FA8.toInt(), 3f),
+            ToolType.RULER to RulerStyle(),
         )
     }
 }

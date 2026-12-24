@@ -123,7 +123,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
                 if (study.leftHanded) satchel.right - satchel.flapLeft - CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,
                 satchel.top + satchel.flapBottom, satchel.k),
             look = satchel.look,
-            chosen = satchel.chosen,
+            chosen = satchel.chosen, out = satchel.out,
             activeLeft = study.leftHanded,
             onCollection = { study.collections.openCollection(it) }, prints = { study.collections.prints[it] ?: 0 },
         ).also { v ->

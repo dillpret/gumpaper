@@ -1,6 +1,7 @@
 package app.gumpaper.core.model
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import kotlin.math.PI
 import kotlin.math.abs
@@ -73,6 +74,12 @@ object TapeShape {
         if (deg <= -180.0) deg += 360.0
         val r = Math.toRadians(deg)
         return Pull(min(len, MAX_LENGTH_MM), deg.toFloat(), x0 + sin(r) * widthMm / 2, y0 - cos(r) * widthMm / 2)
+    }
+
+    /** How much of the way from ([x0], [y0]) on [paper] to ([x1], [y1]) stays on it, from 0 to 1. */
+    fun reach(x0: Double, y0: Double, x1: Double, y1: Double, paper: MmRect): Double {
+        fun until(from: Double, to: Double, lo: Double, hi: Double) = if (to > hi) (hi - from) / (to - from) else if (to < lo) (lo - from) / (to - from) else 1.0
+        return min(until(x0, x1, paper.minX, paper.maxX), until(y0, y1, paper.minY, paper.maxY)).coerceIn(0.0, 1.0)
     }
 
     /** The strip [p] of [roll] on [paper] of [book], or null when it was pulled too short. */
