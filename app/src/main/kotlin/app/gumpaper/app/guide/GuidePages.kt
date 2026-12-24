@@ -89,7 +89,7 @@ object GuidePages {
                 Point("settings", "Settings", "Light or dark buttons, your writing hand, where clippings sit in the margin, and backups."),
             )))),
         Page("workshop", "Bag workshop", "Change what is in your bag",
-            "Tap Edit bag to get here. Drag things where you want them, or tap one to see what you can do with it: change its colour and size, copy it, put it in a quick slot or name it.",
+            "Tap Edit bag to get here. Drag things where you want them, or tap one to see what you can do with it: change its colour, size and shine, copy it, put it in a quick slot or name it.",
             listOf(Panel("workshop", points = listOf(
                 Point("make", "Make new", "Makes a pen, a roll of tape, a pouch, a notebook, another Bible and much more."),
                 Point("decorate", "Decorate", "Write, tape and stick on the bag itself, its pockets and your book covers. Tap it again to stop."),

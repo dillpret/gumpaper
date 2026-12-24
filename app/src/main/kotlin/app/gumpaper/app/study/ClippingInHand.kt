@@ -222,7 +222,7 @@ internal class ClippingInHand(study: StudyScreen) : StudyPart(study) {
     }
 
 
-    /** The Bible clippings are cut from (CLIP-01): the one open, unless another was chosen. */
+    /** The Bible clippings are cut from, when another than the default one was chosen (CLIP-01). */
     private var clipSource: Id? = null
 
     /** The Bibles that can be cut from, in shelf order. */
@@ -247,7 +247,8 @@ internal class ClippingInHand(study: StudyScreen) : StudyPart(study) {
     ) {
         study.closePicker()
         val bibles = clipBibles()
-        val src = (fixedSource?.let { f -> bibles.firstOrNull { it.id == f } }) ?: bibles.firstOrNull { it.id == clipSource } ?: bibles.firstOrNull { it.id == bible.id } ?: bibles.firstOrNull() ?: return
+        val src = (fixedSource?.let { f -> bibles.firstOrNull { it.id == f } }) ?: bibles.firstOrNull { it.id == clipSource }
+            ?: BibleShelf.defaultBible(graph.reader, bible.bag)?.let { d -> bibles.firstOrNull { it.id == d.id } } ?: bibles.firstOrNull() ?: return
         val source = src.textSource ?: return
         val books = BibleImport.books(graph.reader, source)
         val chapterCache = HashMap<Int, List<Int>>()
