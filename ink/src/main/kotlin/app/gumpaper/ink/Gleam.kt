@@ -112,21 +112,35 @@ float noise(float2 p) {
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x), mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x), f.y);
 }
+// How brightly a spot of ink with the map's values [m] catches light from one way.
+float sheen(half4 m, float towards) {
+    if (m.g <= 0.0) { return 0.0; }
+    float way = (float(m.g) * 255.0 - 1.0) / 254.0 * 3.14159;
+    return pow(max(cos(2.0 * (way - towards)), 0.0), 24.0) * float(m.r);
+}
 
 half4 main(float2 p) {
     half4 m = shine.eval(p);
     // Flecks too: those on the very edge would light the paper beside it.
     if (m.r <= 0.0) { return half4(0.0); }
-    // The strength alone is smoothed, for soft edges: directions would blend into wrong ones.
-    float shines = float(soft.eval(p).r);
     float2 mm = place.xy + p * place.z;
     // Slow unevenness, so places light up at different times and never as one shape.
     float n = 0.6 * noise(mm / 21.6) + 0.4 * noise(mm / 8.1);
     float a;
     if (m.g > 0.0) {
-        float way = (float(m.g) * 255.0 - 1.0) / 254.0 * 3.14159;
-        a = min(pow(max(cos(2.0 * (way - (light + n * 0.8))), 0.0), 24.0) * shines * 0.78, $INK_CAP);
+        // Each of the four nearest spots of the map lit by its own direction, then blended, so
+        // the highlight ends softly: directions themselves would blend into wrong ones.
+        float towards = light + n * 0.8;
+        float2 q = p - 0.5;
+        float2 f = fract(q);
+        float2 c0 = floor(q) + 0.5;
+        float2 c1 = c0 + 1.0;
+        a = mix(mix(sheen(shine.eval(c0), towards), sheen(shine.eval(float2(c1.x, c0.y)), towards), f.x),
+                mix(sheen(shine.eval(float2(c0.x, c1.y)), towards), sheen(shine.eval(c1), towards), f.x), f.y);
+        a = min(a * 0.78, $INK_CAP);
     } else {
+        // Its strength is smoothed, for soft edges.
+        float shines = float(soft.eval(p).r);
         float u = (mm.x * 0.8 + mm.y * 0.45) / 95.0 + n * 0.35 - light / 6.28318;
         float s = pow(max(cos(fract(u) * 6.28318), 0.0), 10.0) * min(shines * 1.4, 1.0);
         float l = dot(float3(picture.eval(p * toPicture.x + toPicture.yz).rgb), float3(0.299, 0.587, 0.114));

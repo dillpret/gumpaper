@@ -202,7 +202,7 @@ class FinishesTest {
                 shell("dumpsys gfxinfo ${inst.targetContext.packageName} reset")
                 val (f0, u0, b0) = counts()
                 for (d in listOf(-step, step)) for (i in 0 until 120) { st { notebook!!.view.panBy(0f, d) }; Thread.sleep(16) }
-home(); st { notebook!!.view.fling(0f, -6_000f) }; Thread.sleep(1500)
+                home(); st { notebook!!.view.fling(0f, -6_000f) }; Thread.sleep(1500)
                 val (f1, u1, b1) = counts()
                 val gfx = shell("dumpsys gfxinfo ${inst.targetContext.packageName}").lines().map { it.trim() }
                     .filter { l -> listOf("Total frames", "Janky frames:", "50th", "90th", "95th", "99th", "50th gpu").any { l.startsWith(it) } }.take(10).joinToString("; ")
@@ -213,8 +213,10 @@ home(); st { notebook!!.view.fling(0f, -6_000f) }; Thread.sleep(1500)
             // Once over it first, so both runs find the same tiles ready.
             scroll("warming up")
             st { notebook!!.view.painter.gleams = false }; val without = scroll("without the light")
-            st { notebook!!.view.painter.gleams = true }; val before = angle(); val with = scroll("with the light")
+            st { notebook!!.view.painter.gleams = true }; val with = scroll("with the light")
+            Thread.sleep(300); val before = angle(); st { notebook!!.view.panBy(0f, -step * 5) }; Thread.sleep(300)
             if (ValueAnimator.areAnimatorsEnabled()) assertNotEquals("scrolling moves the light", before, angle(), 0f) else assertEquals("reduced motion holds it still", before, angle(), 0f)
+            home()
             assertTrue("bare paper in $with% of frames, $without% without the light", with <= without + 5)
             waitFor("at rest") { st { notebook!!.view.tiles.busy == 0 } }
             val (all, shine) = st { notebook!!.view.tiles.bytes() }
