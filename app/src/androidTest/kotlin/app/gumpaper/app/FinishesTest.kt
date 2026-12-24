@@ -175,7 +175,7 @@ class FinishesTest {
         val book = graph.onSaveThread { store ->
             val now = System.currentTimeMillis()
             val b = NotebookBinding(paged = false, ruling = "lines").withSize(PageSize.A4).copy(widthMm = null, heightMm = null)
-            NotebookShelf.newDraft(store, bible.bag, b, now, Id::new).also { strokes = HeavyDataset.populateCanvas(store, NotebookShelf.bind(store, it.id, now, Id::new), lengthMm = 1100.0, finishes = Finish.entries) }
+            NotebookShelf.newDraft(store, bible.bag, b, now, Id::new).also { strokes = HeavyDataset.populateCanvas(store, NotebookShelf.bind(store, it.id, now, Id::new), lengthMm = 1570.0, finishes = Finish.entries) }
         }
         val photo = graph.pictures.keepBitmap(bible.bag, Bitmap.createBitmap(900, 600, Bitmap.Config.ARGB_8888).also { b ->
             Canvas(b).drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 900f, 600f, 0xFF6FA8D8.toInt(), 0xFF2F4A2C.toInt(), Shader.TileMode.CLAMP) })

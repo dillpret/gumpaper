@@ -115,7 +115,8 @@ float noise(float2 p) {
 
 half4 main(float2 p) {
     half4 m = shine.eval(p);
-    if (m.r <= 0.0 && m.b <= 0.0) { return half4(0.0); }
+    // Flecks too: those on the very edge would light the paper beside it.
+    if (m.r <= 0.0) { return half4(0.0); }
     // The strength alone is smoothed, for soft edges: directions would blend into wrong ones.
     float shines = float(soft.eval(p).r);
     float2 mm = place.xy + p * place.z;
