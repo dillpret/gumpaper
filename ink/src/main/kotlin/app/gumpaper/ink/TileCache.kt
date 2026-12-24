@@ -30,15 +30,6 @@ fun interface TileSource {
 }
 
 /**
- * An optional extra layer attached to a tile and composited at draw time without re-rendering
- * the tile (ENG-12): the hook for finish shine maps in Phase 5. [build] runs on the tile thread.
- */
-interface TileOverlay {
-    fun build(key: TileKey, content: TileContent): Any?
-    fun draw(canvas: Canvas, key: TileKey, data: Any, tile: Bitmap)
-}
-
-/**
  * CPU raster tiles of committed content (ADR 0005, ADR 0013: CPU tiles measured best on the
  * SM-P613). Tiles render on background threads into software bitmaps, are copied to hardware
  * bitmaps on the worker so texture upload never lands on the render thread, and count against
@@ -54,7 +45,6 @@ class TileCache(
     budget: CacheBudget,
     private val source: TileSource,
     val meshes: Strokes.MeshCache,
-    private val overlay: TileOverlay? = null,
     /** Where the coarsest stand-ins are kept (PERF-13: bounded by bytes too). */
     private val standIns: CacheBudget = budget,
     /** How far a surface's paper reaches, when known: its stand-ins are drawn no larger than that. */
@@ -62,8 +52,13 @@ class TileCache(
     /** A tile of [TileKey]'s surface is ready (or failed): only views showing that surface redraw. */
     private val onReady: (TileKey) -> Unit,
 ) {
-    /** [area] is the part of the surface the bitmap covers, or null for the tile's whole square. */
-    class Tile(val bitmap: Bitmap, val overlayData: Any?, val epoch: Long, val area: MmRect? = null)
+    /**
+     * [area] is the part of the surface the bitmap covers, or null for the tile's whole square.
+     * [shine] says where it catches the light, when anything on it does (ENG-12).
+     */
+    class Tile(val bitmap: Bitmap, val shine: Shine?, val epoch: Long, val area: MmRect? = null) {
+        val bytes get() = bitmap.allocationByteCount.toLong() + (shine?.bytes ?: 0L)
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private val threads = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 4)
@@ -74,10 +69,11 @@ class TileCache(
         Thread({ Process.setThreadPriority(TILE_NICE); r.run() }, "gumpaper-tile")
     }
     private val renderers = ThreadLocal.withInitial { TileRenderer(meshes) }
+    private val shines = ThreadLocal.withInitial { ShineArt(meshes) }
     private val scratch = ConcurrentLinkedQueue<Bitmap>()
 
-    private val sharp = ByteCache<TileKey, Tile>(budget, { it.bitmap.allocationByteCount.toLong() })
-    private val floor = ByteCache<TileKey, Tile>(standIns, { it.bitmap.allocationByteCount.toLong() })
+    private val sharp = ByteCache<TileKey, Tile>(budget, { it.bytes })
+    private val floor = ByteCache<TileKey, Tile>(standIns, { it.bytes })
     private fun tilesOf(key: TileKey) = if (key.level == TilePlan.FLOOR_LEVEL) floor else sharp
     private val wanted = HashMap<TileKey, Long>() // epoch each key must reach to be fresh
     private val inFlight = HashSet<TileKey>()
@@ -269,23 +265,20 @@ class TileCache(
         c.translate(-r.minX.toFloat(), -r.minY.toFloat())
         c.clipRect(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat())
         renderers.get()!!.draw(c, r, key.pxPerMm, content)
-        val extra = overlay?.build(key, content)
+        val shine = if (Gleam.supported) shines.get()!!.of(content, r, key.pxPerMm) else null
         val t2 = System.nanoTime()
         val hw = bmp.copy(Bitmap.Config.HARDWARE, false)
         timing.add(key.level, content.ink.size, t1 - t0, t2 - t1, System.nanoTime() - t2)
         return if (hw != null) {
             if (area == null && scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
-            Tile(hw, extra, jobEpoch, area)
+            Tile(hw, shine, jobEpoch, area)
         } else {
-            Tile(bmp, extra, jobEpoch, area)
+            Tile(bmp, shine, jobEpoch, area)
         }
     }
 
-    fun drawOverlay(canvas: Canvas, key: TileKey, tile: Tile) {
-        val o = overlay ?: return
-        val d = tile.overlayData ?: return
-        o.draw(canvas, key, d, tile.bitmap)
-    }
+    /** The memory all sharp tiles take, and how much of it is their shine maps. */
+    fun bytes(): Pair<Long, Long> = wanted.keys.mapNotNull { sharp.peek(it) }.let { t -> t.sumOf { it.bytes } to t.sumOf { it.shine?.bytes ?: 0L } }
 
     fun shutdown() { main.removeCallbacks(later); aheadKeys = emptyList(); floor.removeIf { true }; workers.shutdownNow() }
 

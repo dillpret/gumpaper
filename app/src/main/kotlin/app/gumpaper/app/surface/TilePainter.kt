@@ -12,6 +12,8 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
+import app.gumpaper.ink.Gleam
+import app.gumpaper.ink.Light
 import app.gumpaper.ink.TileCache
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -30,6 +32,8 @@ import kotlin.math.min
  *   top; while any is missing, the last whole frame of the surface is laid under them.
  * - A tile that arrives where a stand-in was showing fades in over [FADE_MS] instead of popping
  *   (instant with reduced motion).
+ * - What shines on a tile is lit as it moves on the screen (FINISH-03). Stand-ins are not: they
+ *   are only there while the page flies past.
  *
  * The caller sets the transform: screen = (surface mm - [ox], [oy]) * [k], and clips the canvas
  * to the surface. Main thread only.
@@ -44,6 +48,16 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         var settled = false
         fun reset() { missing = 0; blank = 0; covered.clear(); settled = false }
     }
+
+    /** Where the light stands over this view. */
+    val light = Light()
+    private val gleam = Gleam.orNull()
+    /** Off only to measure what the light costs (GATE-08). */
+    internal var gleams = true
+    private class Seen(val k: Float, val ox: Double, val oy: Double)
+    private var seenBefore = HashMap<Id, Seen>()
+    private var seenNow = HashMap<Id, Seen>()
+    private var lit = false
 
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val fade = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -65,6 +79,8 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         frameNo++
         val t = missingBefore; missingBefore = missingNow; missingNow = t; missingNow.clear()
         animating = false
+        val s = seenBefore; seenBefore = seenNow; seenNow = s; seenNow.clear()
+        lit = false
         val now = SystemClock.uptimeMillis()
         appeared.values.removeAll { now - it > FADE_MS }
         snaps.values.removeAll { it.usedAt < frameNo - 2 }
@@ -79,6 +95,9 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         out.reset()
         if (visible.isEmpty || k <= 0f) { out.settled = true; return }
         this.k = k; this.ox = ox; this.oy = oy
+        // The first surface that was here a frame ago tells how far the paper has moved.
+        if (!lit) seenBefore[surface]?.let { was -> light.moved((ox - was.ox) * k, (oy - was.oy) * k, (k / was.k).toDouble()); lit = true }
+        seenNow[surface] = Seen(k, ox, oy)
         tiles.shownLevel = level
         val keys = TileGrid.covering(surface, visible, level)
         val complete = keys.all { tiles.get(it) != null }
@@ -106,11 +125,11 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
                 // Fade in over the stand-in that was showing, so the page sharpens instead of popping.
                 val e = drawFallback(canvas, key)
                 fade.alpha = (255 * a).toInt()
-                draw(canvas, tile, key, null, fade)
+                draw(canvas, tile, key, null, fade); gleam(canvas, tile, key, fade.alpha)
                 out.covered += key.rect to (if (e == NOTHING) tile.epoch else min(e, tile.epoch))
                 animating = true
             } else {
-                draw(canvas, tile, key, null, paint)
+                draw(canvas, tile, key, null, paint); gleam(canvas, tile, key)
                 out.covered += key.rect to tile.epoch
             }
         }
@@ -148,7 +167,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             val tile = tiles.get(key)
             val a = appeared[key]?.let { ((now - it).toFloat() / FADE_MS).coerceIn(0f, 1f) } ?: 1f
             if (tile == null || a < 1f) drawFallback(canvas, key)
-            if (tile != null) draw(canvas, tile, key, null, if (a < 1f) fade.apply { alpha = (255 * a).toInt() } else paint)
+            if (tile != null) { draw(canvas, tile, key, null, if (a < 1f) fade.apply { alpha = (255 * a).toInt() } else paint); gleam(canvas, tile, key, (255 * a).toInt()) }
         }
     }
 
@@ -183,6 +202,11 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
     }
 
     // ---- Drawing tiles ----
+
+    private fun gleam(canvas: Canvas, tile: TileCache.Tile, key: TileKey, alpha: Int = 255) {
+        val shine = tile.shine?.takeIf { gleams } ?: return
+        gleam?.draw(canvas, shine, tile.bitmap, tile.area ?: key.rect, k, ox, oy, light, alpha)
+    }
 
     /** Draws [tile] of [key], or only what lies in [part] (surface mm). */
     private fun draw(canvas: Canvas, tile: TileCache.Tile, key: TileKey, part: MmRect?, p: Paint) {

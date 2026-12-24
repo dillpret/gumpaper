@@ -127,8 +127,12 @@ val KEEPSAKE_TOOLS = setOf(ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, 
  */
 sealed interface ToolLook
 
+/** What a pen's ink or a thing's surface is like in the light (FINISH-01). */
 enum class Finish(override val code: String) : Coded {
-    MATTE("matte"), GLOSSY("glossy"), METALLIC("metallic"), GLITTER("glitter"),
+    MATTE("matte"), GLOSSY("glossy"), METALLIC("metallic"), GLITTER("glitter");
+
+    /** Has flecks in it that show on a still page too (FINISH-02); gloss is only seen in the light. */
+    val flecked get() = this == METALLIC || this == GLITTER
 }
 
 /**
@@ -166,7 +170,6 @@ enum class InkTexture(override val code: String) : Coded {
 /**
  * An immutable snapshot of how ink looks (ENG-04, TOOL-03). Strokes reference a snapshot, so
  * editing a tool makes a new snapshot and old ink never changes. Equal snapshots are stored once.
- * Phase 1 uses MATTE only (ENG-12).
  */
 data class BrushStyle(
     val tool: ToolType,

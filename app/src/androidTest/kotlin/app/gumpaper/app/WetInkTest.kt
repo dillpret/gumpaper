@@ -7,11 +7,20 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.gumpaper.app.surface.WetInk
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
+import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Finish
+import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
+import app.gumpaper.ink.TileContent
+import app.gumpaper.ink.TileRenderer
+import kotlin.math.abs
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -62,6 +71,24 @@ class WetInkTest {
             val b = picture { renderer.draw(it, Strokes.build(style, pts), it.matrix) }
             assertTrue("$nib: something was drawn", b.count { it != Color.WHITE } > 5_000)
             assertEquals("$nib: pixels that change as it dries", 0, a.indices.count { a[it] != b[it] })
+        }
+    }
+
+    /** FINISH-02: the flecks in wet ink are the ones it dries with, in the same places. */
+    @Test fun wetFlecksAreTheOnesItDriesWith() {
+        val n = 110
+        for (finish in listOf(Finish.METALLIC, Finish.GLITTER)) for (edge in listOf(0f, 0.6f)) {
+            val style = BrushStyle(ToolType.PEN, 0xFF1F5FA8.toInt(), 1.2f, grain = edge, finish = finish)
+            assertTrue(WetInk.drawnByPage(style))
+            val wet = written(style, n, drawEach = true).also { it.finish() }
+            val pts = StrokePoints(FloatArray(n, ::x), FloatArray(n, ::y), FloatArray(n) { 0.5f }, IntArray(n) { it * 4 })
+            val ink = InkPortion(Id.new(), Id.new(), Id.new(), MmPoint.ZERO, MmRect(0.0, 0.0, 60.0, 30.0), StrokeCodec.encode(pts))
+            val a = picture { wet.draw(it, pxPerMm = k.toDouble()) }
+            val b = picture { TileRenderer(Strokes.MeshCache(CacheBudget(1L shl 20))).draw(it, MmRect(0.0, 0.0, 60.0, 30.0), k.toDouble(), TileContent(null, listOf(ink to style))) }
+            assertTrue("$finish: flecks show", b.toSet().size > 20)
+            // Stored points are rounded, so a pixel on the edge may differ a little.
+            val far = a.indices.count { i -> listOf(16, 8, 0).any { sh -> abs((a[i] shr sh and 255) - (b[i] shr sh and 255)) > 40 } }
+            assertTrue("$finish, edge $edge: $far pixels change as it dries", far <= b.count { it != Color.WHITE } / 200)
         }
     }
 

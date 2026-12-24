@@ -12,11 +12,19 @@ import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
 import android.view.View
 import app.gumpaper.app.Ui
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.input.PalmRule
 import app.gumpaper.core.input.RuledLine
 import app.gumpaper.core.input.Straightedge
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.RulerMaterial
 import app.gumpaper.core.model.RulerStyle
+import app.gumpaper.ink.Gleam
+import app.gumpaper.ink.Light
+import app.gumpaper.ink.Shine
+import app.gumpaper.ink.ShineArt
+import app.gumpaper.ink.Strokes
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.min
@@ -60,7 +68,7 @@ class RulerOverlay(context: Context) : View(context) {
     fun bringOut(s: RulerStyle) {
         if (s == style) return
         val was = edge.takeIf { style != null }
-        style = s; picture = null; shade = null
+        style = s; picture = null; shade = null; shine = null
         val l = RulerArt.lengthMm(s) * k; val w = RulerArt.W * k
         if (was != null) edge = was.copy(length = l)
         else {
@@ -74,7 +82,7 @@ class RulerOverlay(context: Context) : View(context) {
     private fun middle(l: Float, w: Float) = Straightedge(width / 2f, height * 0.45f, 0f, l, w)
 
     /** Back in the bag: strokes begun from now on are free (RULER-04). */
-    fun putAway() { style = null; edge = null; grip = null; picture = null; shade = null; visibility = INVISIBLE }
+    fun putAway() { style = null; edge = null; grip = null; picture = null; shade = null; shine = null; litAt = null; visibility = INVISIBLE }
 
     // ---- The pen ----
 
@@ -208,6 +216,13 @@ class RulerOverlay(context: Context) : View(context) {
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = Ui.dp(context, 15f); typeface = Ui.font(context) }
 
     // Away, it is only invisible: it must know how large the screen is when it comes out.
+    /** A finished ruler's light (FINISH-03), and where it lay when last lit. */
+    private val light = Light()
+    private val gleam = Gleam.orNull()
+    private val shines by lazy { ShineArt(Strokes.MeshCache(CacheBudget(1))) }
+    private var shine: Shine? = null
+    private var litAt: Straightedge? = null
+
     init { visibility = INVISIBLE; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
@@ -229,6 +244,13 @@ class RulerOverlay(context: Context) : View(context) {
         canvas.restore()
         canvas.save(); canvas.translate(at.x, at.y); canvas.rotate(at.deg); canvas.scale(k / pk, k / pk)
         canvas.drawBitmap(b, -l / 2 * pk, 0f, blit)
+        if (gleam != null && s.finish != Finish.MATTE) {
+            // Its light turns as it is slid and turned itself: it lies on the screen, not on the page.
+            litAt?.let { was -> light.moved((at.x - was.x).toDouble() + Straightedge.norm(at.deg - was.deg) * k * 0.6, (at.y - was.y).toDouble()) }
+            litAt = at
+            val sh = shine ?: RulerArt.shine(s, pk, shines)!!.also { shine = it }
+            gleam.draw(canvas, sh, b, MmRect(0.0, 0.0, l.toDouble(), RulerArt.W.toDouble()), pk, l / 2.0, 0.0, light)
+        }
         canvas.restore()
         if (angleSeen) drawAngle(canvas, at)
     }

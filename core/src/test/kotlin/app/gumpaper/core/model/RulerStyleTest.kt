@@ -8,8 +8,8 @@ import kotlin.test.assertNull
 
 class RulerStyleTest {
     @Test fun comesBackAsItWasSaved() {
-        for (m in RulerMaterial.entries) for (p in RulerStyle.PATTERNS) {
-            val s = RulerStyle(m, 0xFF102030.toInt(), p, 0xFFABCDEF.toInt(), ticks = m == RulerMaterial.BRASS, lengthMm = 300)
+        for (m in RulerMaterial.entries) for (p in RulerStyle.PATTERNS) for (f in Finish.entries) {
+            val s = RulerStyle(m, 0xFF102030.toInt(), p, 0xFFABCDEF.toInt(), ticks = m == RulerMaterial.BRASS, lengthMm = 300, finish = f)
             assertEquals(s, RulerStyle.decode(s.encode()))
         }
     }

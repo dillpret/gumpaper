@@ -106,6 +106,9 @@ class RulerBench(
         rows.group("Millimetre marks") {
             choices(listOf(true to "Marked", false to "Plain"), 2, { it.ticks }) { r, t -> r.copy(ticks = t) }
         }
+        rows.group("Finish") {
+            choices(PadBench.FINISHES, 2, { it.finish }) { r, f -> r.copy(finish = f) }
+        }
         scroll.post { scroll.scrollTo(0, at) }
     }
 

@@ -7,14 +7,18 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.SeeThrough
 import app.gumpaper.ink.Beneath
 import app.gumpaper.ink.LyingArt
+import app.gumpaper.ink.ShineArt
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.toPath
 import app.gumpaper.text.layout.BibleBinding
 
 /**
@@ -36,6 +40,16 @@ class LyingArtist(
                 override val area = p.area(ObjectArt.REACH_MM)
                 override fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: TileRenderer, beneath: Beneath?) =
                     drawOne(canvas, p, local, pxPerMm, written, renderer, beneath, held = p.id in flat)
+                override val shines = written.any { ShineArt.shines(it.second) } || p is PlacedObject && objectArt?.shines(p) == true
+                override fun drawShine(canvas: Canvas, mapPxPerMm: Double, art: ShineArt) {
+                    canvas.save()
+                    canvas.translate(p.xMm.toFloat(), p.yMm.toFloat()); canvas.rotate(p.rotDeg); canvas.scale(p.scale, p.scale)
+                    val shape = (p.surface.outline ?: Outline.rect(p.widthMm, p.heightMm)).toPath()
+                    if (p is PlacedObject && objectArt != null && bag != null) objectArt.drawShine(canvas, p, bag, shape, art) else art.surface(canvas, shape, Finish.MATTE)
+                    canvas.clipPath(shape)
+                    art.ink(canvas, written, mapPxPerMm * p.scale)
+                    canvas.restore()
+                }
             }
         }
     }
