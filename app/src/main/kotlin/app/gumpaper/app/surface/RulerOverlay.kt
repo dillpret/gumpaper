@@ -215,7 +215,6 @@ class RulerOverlay(context: Context) : View(context) {
     private val pill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = Ui.dp(context, 15f); typeface = Ui.font(context) }
 
-    // Away, it is only invisible: it must know how large the screen is when it comes out.
     /** A finished ruler's light (FINISH-03), and where it lay when last lit. */
     private val light = Light()
     private val gleam = Gleam.orNull()
@@ -223,6 +222,7 @@ class RulerOverlay(context: Context) : View(context) {
     private var shine: Shine? = null
     private var litAt: Straightedge? = null
 
+    // Away, it is only invisible: it must know how large the screen is when it comes out.
     init { visibility = INVISIBLE; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {

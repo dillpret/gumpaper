@@ -103,8 +103,8 @@ class FinishTest {
     }
 
     @Test fun onlyTheInkCatchesTheLight() {
-        for (f in shiny) {
-            val c = ink(wave(22f) to pen(f)); val b = tile(c); val s = shine(c)!!; val m = s.pixels()
+        for (f in shiny) for (swells in listOf(false, true)) {
+            val c = ink(wave(22f) to pen(f).copy(pressureWidth = swells)); val b = tile(c); val s = shine(c)!!; val m = s.pixels()
             val x0 = Math.round(s.area.minX * k).toInt(); val y0 = Math.round(s.area.minY * k).toInt()
             var lit = 0; var paper = 0
             for (y in 0 until m.height) for (x in 0 until m.width) {
@@ -118,9 +118,15 @@ class FinishTest {
         }
     }
 
-    @Test fun whatIsWrittenOverShinyInkHidesItsShine() {
+    @Test fun onlyWhatIsOnTopShines() {
         val both = shine(ink(wave(22f) to pen(Finish.GLOSSY), wave(22f) to pen(Finish.MATTE, sizeMm = 2.6f)))!!.pixels()
         for (y in 0 until both.height step 3) for (x in 0 until both.width step 3) assertEquals(0, Color.red(both.getPixel(x, y)))
+        // A line across the page has one direction from side to side, right up to its edges.
+        val n = 100; val pts = StrokePoints(FloatArray(n) { 5f + it * 0.4f }, FloatArray(n) { 22f }, FloatArray(n) { 0.6f }, null)
+        val level = InkPortion(Id.new(), Id.new(), Id.new(), MmPoint.ZERO, MmRect(3.0, 20.0, 47.0, 24.0), StrokeCodec.encode(pts))
+        for (swells in listOf(false, true)) shine(ink(level to pen(Finish.GLOSSY).copy(pressureWidth = swells)))!!.pixels().let { b ->
+            assertEquals(setOf(0, 1), (0 until b.height).flatMap { y -> (0 until b.width).map { x -> Color.green(b.getPixel(x, y)) } }.toSet())
+        }
         // The same for something matte lying on it.
         val note = object : LyingArt {
             override val area = MmRect(0.0, 14.0, 50.0, 30.0)

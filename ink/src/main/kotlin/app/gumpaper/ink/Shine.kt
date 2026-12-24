@@ -45,6 +45,7 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
     private val fill = Paint().apply { isAntiAlias = false }
     /** Adds which way flecks face to the strength and direction already there. */
     private val add = Paint().apply { isAntiAlias = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val rub = Paint().apply { isAntiAlias = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val shapes = FinishInk()
     private val path = Path()
 
@@ -103,9 +104,10 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
             // Never wider than the ink: beyond it the paper would light up.
             val round = s.nib == Nib.ROUND && !s.pressureWidth
             val shape = if (!round || s.finish.flecked) shapes.outline(meshes.get(p.id, Brushes.argb(s)) { Strokes.build(s, pts) }, ox, oy) else null
-            c.save()
-            if (!round) c.clipPath(shape!!)
+            // Cut to its true shape by rubbing out what is past it: a clip's soft edge would mix up the directions.
+            if (round) c.save() else p.bounds.let { b -> c.saveLayer(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat(), null) }
             along(c, pts, ox, oy, s, if (round) max(s.sizeMm - (1 / m).toFloat(), 0f) else s.sizeMm * 1.6f, strength)
+            if (!round) { shape!!.toggleInverseFillType(); c.drawPath(shape, rub); shape.toggleInverseFillType() }
             FinishInk.fieldOf(s.finish)?.let { add.shader = Flecks.facing(it); c.drawPath(shape!!, add) }
             c.restore()
         }
