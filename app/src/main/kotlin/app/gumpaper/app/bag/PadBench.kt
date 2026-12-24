@@ -179,7 +179,7 @@ class PadBench(
 
     private fun finish() {
         rows.group("Finish") {
-            choices(listOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy"), 4, { draft.look.finish }, { l, f -> l.copy(finish = f) }) { f -> look { it.copy(finish = f) } }
+            choices(if (tool == ToolType.STICKY_NOTE) FINISHES.take(2) else FINISHES, 4, { draft.look.finish }, { l, f -> l.copy(finish = f) }) { f -> look { it.copy(finish = f) } }
         }
     }
 
@@ -236,21 +236,23 @@ class PadBench(
         }
     }
 
-    private companion object {
-        const val OPAQUE = 0xFF000000.toInt()
-        val SAMPLE = MmSize(26.0, 18.0)
-        val TAPE_SAMPLE = MmSize(34.0, 15.0)
-        val TAPES = listOf(Material.WASHI to "Washi", Material.MASKING to "Masking", Material.CLEAR to "Clear", Material.FROSTED to "Frosted", Material.FABRIC to "Cloth", Material.VINYL to "Vinyl")
-        val ENDS = listOf(TapeEnd.JAGGED to "Jagged", TapeEnd.SQUARE to "Straight", TapeEnd.SKEW to "Slanted", TapeEnd.ROUND to "Round")
-        fun near(a: MmSize, b: MmSize) = abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
-        val NOTES = listOf(MmSize(76.0, 76.0) to "76 \u00D7 76", MmSize(76.0, 127.0) to "76 \u00D7 127", MmSize(38.0, 51.0) to "38 \u00D7 51")
-        val PAPERS = listOf(MmSize(50.0, 50.0) to "Small", MmSize(70.0, 95.0) to "Card", MmSize(105.0, 148.0) to "Postcard", MmSize(148.0, 210.0) to "Half page")
-        val RULINGS = listOf(SheetRuling.BLANK to "Blank", SheetRuling.LINES to "Lines", SheetRuling.GRID to "Grid", SheetRuling.DOTS to "Dots")
-        val PATTERNS = listOf(SheetPattern.PLAIN to "Plain", SheetPattern.STRIPES to "Stripes", SheetPattern.DOTS to "Dots", SheetPattern.GINGHAM to "Gingham",
+    companion object {
+        /** What a surface can be like in the light (FINISH-01); paper notes stop at glossy. */
+        internal val FINISHES = listOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy", Finish.METALLIC to "Metallic", Finish.GLITTER to "Glitter")
+        private const val OPAQUE = 0xFF000000.toInt()
+        private val SAMPLE = MmSize(26.0, 18.0)
+        private val TAPE_SAMPLE = MmSize(34.0, 15.0)
+        private val TAPES = listOf(Material.WASHI to "Washi", Material.MASKING to "Masking", Material.CLEAR to "Clear", Material.FROSTED to "Frosted", Material.FABRIC to "Cloth", Material.VINYL to "Vinyl")
+        private val ENDS = listOf(TapeEnd.JAGGED to "Jagged", TapeEnd.SQUARE to "Straight", TapeEnd.SKEW to "Slanted", TapeEnd.ROUND to "Round")
+        private fun near(a: MmSize, b: MmSize) = abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
+        private val NOTES = listOf(MmSize(76.0, 76.0) to "76 \u00D7 76", MmSize(76.0, 127.0) to "76 \u00D7 127", MmSize(38.0, 51.0) to "38 \u00D7 51")
+        private val PAPERS = listOf(MmSize(50.0, 50.0) to "Small", MmSize(70.0, 95.0) to "Card", MmSize(105.0, 148.0) to "Postcard", MmSize(148.0, 210.0) to "Half page")
+        private val RULINGS = listOf(SheetRuling.BLANK to "Blank", SheetRuling.LINES to "Lines", SheetRuling.GRID to "Grid", SheetRuling.DOTS to "Dots")
+        private val PATTERNS = listOf(SheetPattern.PLAIN to "Plain", SheetPattern.STRIPES to "Stripes", SheetPattern.DOTS to "Dots", SheetPattern.GINGHAM to "Gingham",
             SheetPattern.GRID to "Grid", SheetPattern.FLORAL to "Floral", SheetPattern.PICTURE to "Picture\u2026")
         // The same words as the card that changes one piece (LookCard).
-        val SHAPES = listOf(CutShape.RECT, CutShape.ROUNDED, CutShape.OVAL).map { it to LookCard.SHAPE_NAMES.getValue(it) }
-        val EDGES = CutEdge.entries.map { it to LookCard.EDGE_NAMES.getValue(it) }
-        val FRAMES = FrameStyle.entries.map { it to LookCard.FRAME_NAMES.getValue(it) }
+        private val SHAPES = listOf(CutShape.RECT, CutShape.ROUNDED, CutShape.OVAL).map { it to LookCard.SHAPE_NAMES.getValue(it) }
+        private val EDGES = CutEdge.entries.map { it to LookCard.EDGE_NAMES.getValue(it) }
+        private val FRAMES = FrameStyle.entries.map { it to LookCard.FRAME_NAMES.getValue(it) }
     }
 }

@@ -12,9 +12,13 @@ import android.graphics.Typeface
 import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.pictures.SheetArt
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.RulerMaterial
 import app.gumpaper.core.model.RulerStyle
+import app.gumpaper.ink.Flecks
+import app.gumpaper.ink.Shine
+import app.gumpaper.ink.ShineArt
 import java.util.Random
 import kotlin.math.sin
 
@@ -70,6 +74,11 @@ object RulerArt {
             RulerMaterial.BRASS -> brass(c, shape, l, base, p)
             RulerMaterial.PATTERN -> printed(c, shape, l, base, style, p, k)
         }
+        if (style.finish != Finish.MATTE) {
+            c.save(); c.clipPath(shape)
+            if (style.finish == Finish.GLOSSY) SheetArt.gloss(c, MmRect(0.0, 0.0, l.toDouble(), W.toDouble())) else Flecks.surface(c, finished(style, l), style.finish, k.toDouble())
+            c.restore()
+        }
         if (style.ticks) ticks(c, style, l, base)
         // Where it turns down at its sides: light along the drawing edge, shade along the far one.
         p.shader = null; p.style = Paint.Style.STROKE
@@ -80,6 +89,20 @@ object RulerArt {
         p.strokeWidth = 0.22f; p.color = 0x55000000; c.drawPath(shape, p)
         // The hole's far wall catches the light.
         hole?.let { p.strokeWidth = 0.35f; p.color = 0x66000000; c.drawCircle(l - 5.2f, W - 6.2f, HOLE_MM, p); p.color = 0x66FFFFFF; c.drawArc(l - 5.2f - HOLE_MM, W - 6.2f - HOLE_MM, l - 5.2f + HOLE_MM, W - 6.2f + HOLE_MM, 20f, 120f, false, p) }
+    }
+
+    /** Where its finish lies: glitter keeps off the marks, so they stay easy to read. */
+    private fun finished(style: RulerStyle, l: Float) = RectF(0f, if (style.finish == Finish.GLITTER && style.ticks) BAND_MM else 0f, l, W)
+
+    /** How the ruler catches the light, for its [picture] at [k] pixels a millimetre; null when it is matte. */
+    fun shine(style: RulerStyle, k: Float, art: ShineArt): Shine? {
+        if (style.finish == Finish.MATTE) return null
+        val l = lengthMm(style); val all = MmRect(0.0, 0.0, l.toDouble(), W.toDouble())
+        return art.within(all, all, k.toDouble()) { c, _, _ ->
+            val shape = Path().apply { addRect(finished(style, l), Path.Direction.CW) }
+            hole(style, l)?.let { shape.op(it, Path.Op.DIFFERENCE) }
+            art.surface(c, shape, style.finish)
+        }
     }
 
     private fun wood(c: Canvas, shape: Path, l: Float, base: Int, p: Paint) {

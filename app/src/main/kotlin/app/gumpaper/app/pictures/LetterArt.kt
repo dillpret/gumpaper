@@ -9,9 +9,11 @@ import android.graphics.Path
 import android.graphics.Shader
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LetterTreatment
 import app.gumpaper.core.model.PastedText
+import app.gumpaper.ink.ShineArt
 import app.gumpaper.ink.text.AndroidFonts
 import app.gumpaper.ink.text.LetterShapes
 import app.gumpaper.ink.text.PaintMeasurer
@@ -28,8 +30,8 @@ import kotlin.math.max
 /**
  * Lettering as it is seen (LETTER-02, LETTER-04): printed, in foil, pressed or stitched, from its
  * stored layout alone (LETTER-07). Page tiles, the bag, a piece in the hand and export all draw it
- * here, on any thread. Nothing moves, so it costs a scroll nothing; the gleam of foil under a
- * moving light comes with the material finishes (WU-32).
+ * here, on any thread. Nothing moves, so it costs a scroll nothing; how foil catches a moving
+ * light is marked apart ([drawShine]).
  */
 class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?) {
     /** One piece of lettering ready to draw. */
@@ -37,6 +39,7 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
         val shapes = LetterShapes(lettering.layout, fonts)
         internal val printed by lazy { PrintedText(lettering.layout, fonts, TextColours()) }
         val style: LetterStyle get() = lettering.setting.style
+        val foil get() = style.treatment == LetterTreatment.FOIL
     }
 
     private val pieces = object : LinkedHashMap<Id, Piece>(64, 0.75f, true) {
@@ -83,6 +86,11 @@ class LetterArt(val fonts: AndroidFonts, private val stored: (Id) -> PastedText?
                 LetterTreatment.STITCHED -> stitch(c, path, st.argb ?: p.style.argb, st.sizeMm, k, fine)
             }
         }
+    }
+
+    /** Marks how the letters of [p] catch the light: leaf as metal does, any others hide what shines beneath them. */
+    fun drawShine(c: Canvas, p: Piece, art: ShineArt) {
+        for (i in p.shapes.layout.runs.indices) art.surface(c, p.shapes.path(i), if (p.foil) Finish.METALLIC else Finish.MATTE)
     }
 
     /** Metal leaf: bands of light and shade across the slant of the letters, set just into what it lies on. */

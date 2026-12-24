@@ -20,6 +20,7 @@ data class RulerStyle(
     /** Whether millimetres are marked along its edge. */
     val ticks: Boolean = true,
     val lengthMm: Int = SHORT_MM,
+    val finish: Finish = Finish.MATTE,
 ) : ToolLook {
     init {
         require(lengthMm == SHORT_MM || lengthMm == LONG_MM) { "a ruler is 15 or 30 cm" }
@@ -30,7 +31,7 @@ data class RulerStyle(
     fun madeOf(m: RulerMaterial) = if (m == material) this else copy(material = m, argb = m.argb)
 
     fun encode(): String = START + listOf(
-        "material" to material.code, "argb" to hex(argb), "pattern" to pattern.code, "patternArgb" to hex(patternArgb), "ticks" to ticks, "length" to lengthMm,
+        "material" to material.code, "argb" to hex(argb), "pattern" to pattern.code, "patternArgb" to hex(patternArgb), "ticks" to ticks, "length" to lengthMm, "finish" to finish.code,
     ).joinToString(";") { (k, v) -> "$k=$v" }
 
     companion object {
@@ -53,7 +54,7 @@ data class RulerStyle(
             return d.copy(
                 argb = m["argb"]?.toUInt(16)?.toInt() ?: d.argb, pattern = m["pattern"]?.let { codeOf<SheetPattern>(it) } ?: d.pattern,
                 patternArgb = m["patternArgb"]?.toUInt(16)?.toInt() ?: d.patternArgb, ticks = m["ticks"]?.toBooleanStrict() ?: d.ticks,
-                lengthMm = m["length"]?.toInt() ?: d.lengthMm,
+                lengthMm = m["length"]?.toInt() ?: d.lengthMm, finish = m["finish"]?.let { codeOf<Finish>(it) } ?: d.finish,
             )
         }
     }

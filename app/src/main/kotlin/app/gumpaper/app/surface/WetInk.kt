@@ -13,6 +13,7 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.EdgeTexture
+import app.gumpaper.ink.FinishInk
 import app.gumpaper.ink.GrainRenderer
 import app.gumpaper.ink.Strokes
 
@@ -25,6 +26,7 @@ import app.gumpaper.ink.Strokes
  * - Pencil and wax show their paper grain while wet, drawn by the same [GrainRenderer] as dry ink.
  * - Pens and highlighters with textured edges (TOOL-09) show them while wet, drawn by the same
  *   [EdgeTexture] as dry ink.
+ * - Metallic and glitter pens show their flecks while wet, where they will lie when dry (FINISH-02).
  * - A rectangular highlighter nib keeps its fixed angle to the paper while wet (Section 9.2): it
  *   is drawn with the very Ink brush its dry stroke uses, never as a path with square caps that
  *   turns with the pen.
@@ -102,7 +104,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     }
 
     /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer, on [paperArgb]. */
-    fun draw(canvas: Canvas, paperArgb: Int? = null) {
+    fun draw(canvas: Canvas, paperArgb: Int? = null, pxPerMm: Double = 10.0) {
         if (n == 0) return
         val style = DarkPaper.on(paperArgb, this.style)
         when (style.tool) {
@@ -120,15 +122,18 @@ class WetInk(val surface: Id, val style: BrushStyle) {
                 // Built whole, as the dry stroke is: Ink's own growing stroke (InProgressStroke) came out
                 // a different shape. Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
                 val stroke = built?.takeIf { builtVersion == version && builtArgb == style.argb } ?: Strokes.build(style, pts).also { built = it; builtVersion = version; builtArgb = style.argb }
-                if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { st -> strokes.draw(canvas, st, canvas.matrix) }
-                else strokes.draw(canvas, stroke, canvas.matrix)
+                val ink = {
+                    if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { st -> strokes.draw(canvas, st, canvas.matrix) }
+                    else strokes.draw(canvas, stroke, canvas.matrix)
+                }
+                if (style.finish.flecked) finishes.draw(canvas, stroke, style, 0f, 0f, pxPerMm, ink) else ink()
             }
         }
     }
 
     companion object {
         /** Tools whose wet ink the page draws itself instead of Ink's wet layer. */
-        fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL || s.texturedEdges
+        fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL || s.texturedEdges || s.finish.flecked
 
         /** The finished [stroke] of Ink's wet layer, whose points are [input], for the surface to go on drawing. */
         fun finished(surface: Id, style: BrushStyle, input: StrokeInput, stroke: Stroke) = WetInk(surface, style).apply {
@@ -138,6 +143,7 @@ class WetInk(val surface: Id, val style: BrushStyle) {
 
         private val grain = GrainRenderer()
         private val edges = EdgeTexture()
+        private val finishes = FinishInk()
         private val strokes = CanvasStrokeRenderer.create()
         private val cap = Paint()
         private val area = RectF()

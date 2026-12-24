@@ -21,6 +21,7 @@ import app.gumpaper.core.model.SHEET_TOOLS
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.nav.back
+import app.gumpaper.ink.Flecks
 import app.gumpaper.ink.Grain
 import kotlin.concurrent.thread
 import kotlin.math.max
@@ -53,7 +54,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         val c = bagTools.contents
         val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
         thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
-            looks.forEach(Grain::warm)
+            looks.forEach { Grain.warm(it); Flecks.warm(it) }
             for ((tool, style) in things) if (!runCatching { ToolArt.warm(tool, style?.let { graph.reader.look(it) }) }.getOrDefault(true)) break
         }
         current = toolItems.indexOf(keep).coerceAtLeast(0)

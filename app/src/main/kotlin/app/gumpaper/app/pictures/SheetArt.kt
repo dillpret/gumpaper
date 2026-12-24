@@ -196,7 +196,7 @@ object SheetArt {
         } else if (look.material == Material.VELLUM) { p.strokeWidth = max(0.5f, (1.5 / k).toFloat()); p.color = 0x40FFFFFF; c.drawPath(path, p) }
     }
 
-    /** Coated paper's still sheen; the moving gleam comes with the finishes (WU-32). */
+    /** Coated paper's still sheen; its moving light is drawn over it (Gleam). */
     fun gloss(c: Canvas, b: MmRect) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat(),

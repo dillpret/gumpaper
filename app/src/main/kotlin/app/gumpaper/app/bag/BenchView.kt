@@ -28,8 +28,12 @@ import app.gumpaper.core.model.InkTexture
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.EdgeTexture
+import app.gumpaper.ink.FinishInk
 import app.gumpaper.ink.Strokes
 import app.gumpaper.store.Workshop
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -138,7 +142,7 @@ class BenchView(
         if (s.tool in BrushStyle.INK_TOOLS) {
             rows.group(if (s.tool == ToolType.PEN) "Body and finish" else "Body") {
                 bodyChoice(s)
-                if (s.tool == ToolType.PEN) choice(I.FINISH, "Finish", Finish.entries.map { f -> f.code to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
+                if (s.tool == ToolType.PEN) choice(I.FINISH, "Finish", PadBench.FINISHES.map { (f, name) -> name to Sample.entries.first { it.name == f.name } }, s.finish.ordinal) { i -> commit(draft.copy(finish = Finish.entries[i])) }
             }
         }
     }
@@ -201,6 +205,28 @@ class BenchView(
         c.restore()
     }
 
+    private val sampleFinish = FinishInk()
+
+    /** A stroke of the pen's own ink in finish [f], drawn as on paper, with light caught on it as it would be there. */
+    private fun finishSample(c: Canvas, w: Float, h: Float, f: Finish) {
+        val k = h / 7f; val wMm = w / k; val n = 40
+        val pts = StrokePoints(FloatArray(n) { 1.6f + (wMm - 3.2f) * it / (n - 1) }, FloatArray(n) { 3.5f + 1.3f * sin(it / (n - 1f) * 9.42f) }, FloatArray(n) { 0.7f }, IntArray(n) { it * 8 })
+        val st = BrushStyle(ToolType.PEN, draft.argb or 0xFF000000.toInt(), 1.8f, finish = f)
+        val stroke = Strokes.build(st, pts)
+        c.save(); c.scale(k, k)
+        sampleFinish.draw(c, stroke, st, 0f, 0f, k.toDouble()) { sampleInk.draw(c, stroke, c.matrix) }
+        if (f == Finish.GLOSSY || f == Finish.METALLIC) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.7f; strokeCap = Paint.Cap.BUTT }
+            for (i in 1 until n) {
+                // Brightest where the line runs down to the right.
+                val way = atan2(pts.ys[i] - pts.ys[i - 1], pts.xs[i] - pts.xs[i - 1]) - 0.75f
+                p.color = ((130 * cos(2 * way).coerceAtLeast(0f).pow(5)).toInt() shl 24) or 0xFFFFFF
+                c.drawLine(pts.xs[i - 1], pts.ys[i - 1], pts.xs[i], pts.ys[i], p)
+            }
+        }
+        c.restore()
+    }
+
     private fun drawSample(c: Canvas, w: Float, h: Float, sample: Sample) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.INK }
         val cx = w / 2; val cy = h / 2; val u = h / 24f
@@ -216,17 +242,7 @@ class BenchView(
                 moveTo(cx - 15 * u, cy); cubicTo(cx - 6 * u, cy - 1 * u, cx - 4 * u, cy - 5 * u, cx, cy - 5 * u); cubicTo(cx + 5 * u, cy - 5 * u, cx + 8 * u, cy - 1 * u, cx + 15 * u, cy)
                 cubicTo(cx + 8 * u, cy + 1 * u, cx + 5 * u, cy + 5 * u, cx, cy + 5 * u); cubicTo(cx - 4 * u, cy + 5 * u, cx - 6 * u, cy + 1 * u, cx - 15 * u, cy); close()
             }, p)
-            else -> {
-                // A swatch of the pen's own colour in each finish.
-                val col = draft.argb or 0xFF000000.toInt(); val rr = RectF(cx - 12 * u, cy - 8 * u, cx + 12 * u, cy + 8 * u)
-                p.color = col; c.drawRoundRect(rr, 3 * u, 3 * u, p)
-                when (sample) {
-                    Sample.GLOSSY -> { p.shader = LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0xB0FFFFFF.toInt(), 0x00FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
-                    Sample.METALLIC -> { p.shader = LinearGradient(rr.left, rr.top, rr.right, rr.bottom, intArrayOf(0x40000000, 0xC0FFFFFF.toInt(), 0x30000000, 0x90FFFFFF.toInt()), floatArrayOf(0f, 0.45f, 0.6f, 1f), Shader.TileMode.CLAMP); c.drawRoundRect(rr, 3 * u, 3 * u, p) }
-                    Sample.GLITTER -> { p.color = 0xEEFFFFFF.toInt(); for (i in 0 until 14) c.drawCircle(rr.left + 2 * u + (i * 7 % 20) * u, rr.top + 2 * u + (i * 5 % 12) * u, if (i % 3 == 0) 1.1f * u else 0.6f * u, p) }
-                    else -> Unit
-                }
-            }
+            Sample.MATTE, Sample.GLOSSY, Sample.METALLIC, Sample.GLITTER -> finishSample(c, w, h, Finish.valueOf(sample.name))
         }
     }
 

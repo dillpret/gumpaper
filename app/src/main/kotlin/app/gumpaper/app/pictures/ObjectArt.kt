@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import app.gumpaper.core.Id
@@ -25,7 +28,9 @@ import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Beneath
+import app.gumpaper.ink.Flecks
 import app.gumpaper.ink.PhotoDetail
+import app.gumpaper.ink.ShineArt
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
@@ -39,7 +44,7 @@ import kotlin.math.min
  * How a photo, sticker, sticky note or paper scrap looks (Section 9.2, OBJECT-17 to OBJECT-20):
  * its shadow, its paper or frame, the picture in its opening, and its own ink on top. The page
  * tiles, a held object, thumbnails and export all draw it here, on any thread; nothing is
- * animated, so it costs a scroll nothing (FINISH-02).
+ * animated, so it costs a scroll nothing (FINISH-02). How it catches the light is marked apart ([drawShine]).
  */
 class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
     /**
@@ -72,6 +77,9 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         }
         c.save()
         c.clipPath(path)
+        // A picture that is clear in places is finished only where there is something of it.
+        val apart = cutOut != null && look.finish != Finish.MATTE
+        if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), null)
         val framed = look.frame != FrameStyle.NONE && look.frameMm > 0
         val sheet = MmRect(0.0, 0.0, size.width, size.height)
         if (framed) c.drawColor(look.frameArgb or OPAQUE) else if (look.borderMm > 0) c.drawColor(ObjectLook.WHITE)
@@ -85,7 +93,10 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) }) }
         look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
         if (!look.opaque || look.material.plastic) SheetArt.film(c, look, path, k)
+        if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), ATOP)
         if (look.finish == Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, outline.bounds, region) else SheetArt.gloss(c, outline.bounds) }
+        else if (look.finish != Finish.MATTE) outline.bounds.let { b -> Flecks.surface(c, RectF(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat()), look.finish, k) }
+        if (apart) { c.restore(); c.restore() }
         if (framed || look.borderMm > 0) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
         if (look.edge == CutEdge.TORN && look.opaque && !tornPaper) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
@@ -100,6 +111,26 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         if (!look.opaque || look.borderMm > 0 || (look.frame != FrameStyle.NONE && look.frameMm > 0)) return null
         val (w, _) = pictures.size(bag, hash) ?: return null
         return pictures.copy(bag, hash, PictureSizes.halving(w, SHADOW_PX))?.takeIf { it.hasAlpha() }
+    }
+
+    /** Whether the surface of [o] itself catches the light (FINISH-01, LETTER-02). */
+    fun shines(o: PlacedObject) = o.look.finish != Finish.MATTE || o.look.letters?.let { letters.of(it)?.foil } == true
+
+    /** Marks on [c], in the millimetres of [o] with its outline [shape], how it catches the light and hides what is beneath it. */
+    fun drawShine(c: Canvas, o: PlacedObject, bag: Id, shape: Path, art: ShineArt) {
+        val look = o.look
+        look.letters?.let { id -> letters.of(id)?.let { letters.drawShine(c, it, art) }; return }
+        val b = cutOut(o, bag)
+        if (b != null) art.surface(c, b, o.surface.size!!.width.toFloat(), o.surface.size!!.height.toFloat(), look.finish)
+        else {
+            // On a photo it is kept faint (FINISH-04).
+            val share = if (o.surface.kind == SurfaceKind.PHOTO) 0.7f else 1f
+            val edged = look.borderMm > 0 || (look.frame != FrameStyle.NONE && look.frameMm > 0)
+            if (!edged || look.finish == Finish.MATTE) { art.surface(c, shape, look.finish, share); return }
+            // Its border or frame is plain paper.
+            art.surface(c, shape, Finish.MATTE)
+            c.save(); c.clipPath(shape); art.surface(c, ObjectShape.window(o.surface.size!!, look).toPath(), look.finish, share); c.restore()
+        }
     }
 
     /** The deeper shadow of [o] held in the hand, in its own millimetres. */
@@ -213,6 +244,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
             ToolType.TAPE -> SurfaceKind.TAPE
             else -> SurfaceKind.SCRAP
         }
+        private val ATOP = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) }
         private const val OPAQUE = 0xFF000000.toInt()
         /** Up to this many pixels a picture is decoded whole even at full detail. */
         const val WHOLE_PIXELS = 3_200_000L

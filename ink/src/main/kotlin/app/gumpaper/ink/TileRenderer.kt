@@ -53,6 +53,13 @@ interface LyingArt {
      * meets [local], at [pxPerMm] device pixels per millimetre.
      */
     fun draw(canvas: Canvas, local: MmRect, pxPerMm: Double, renderer: TileRenderer, beneath: Beneath? = null)
+    /** Whether any of it catches the light: its own surface, or ink on it (FINISH-03). */
+    val shines: Boolean get() = false
+    /**
+     * Marks on the shine map [canvas] (the surface's millimetres, [mapPxPerMm] map pixels each) how
+     * it catches the light. Asked of everything that lies over something shiny too, as it hides that.
+     */
+    fun drawShine(canvas: Canvas, mapPxPerMm: Double, art: ShineArt) {}
 }
 
 /** Everything under a see-through piece, already drawn: [picture] shows [area] of the surface. */
@@ -104,6 +111,7 @@ class TileRenderer(
     private val strokes = CanvasStrokeRenderer.create()
     private val grain = GrainRenderer()
     private val edges = EdgeTexture()
+    private val finishes = FinishInk()
     private val layer = Paint()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val matrix = Matrix()
@@ -219,9 +227,9 @@ class TileRenderer(
 
         val inks = content.ink.filter { !it.second.isTint }
         if (inks.isEmpty()) return
-        // In a PDF, plain pens stay vector outlines; pencil grain and textured edges need layers
-        // and masks, so that ink is drawn into a 300 dpi picture instead.
-        if (vectorInk && inks.any { (_, s) -> s.tool == ToolType.PENCIL || s.texturedEdges })
+        // In a PDF, plain pens stay vector outlines; pencil grain, textured edges and flecks need
+        // layers and masks, so that ink is drawn into a 300 dpi picture instead.
+        if (vectorInk && inks.any { (_, s) -> s.tool == ToolType.PENCIL || s.texturedEdges || s.finish.flecked })
             rasterized(canvas, local, pxPerMm, inks) { c -> for ((p, s) in inks) drawInk(c, p, s, pxPerMm, vector = false) }
         else for ((p, s) in inks) drawInk(canvas, p, s, pxPerMm, vector = vectorInk)
     }
@@ -302,7 +310,8 @@ class TileRenderer(
                     }
                 }
                 // Pens and highlighters with grain break up at their sides and ends (TOOL-09).
-                if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy, mesh) else mesh(stroke)
+                val ink = { if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy, mesh) else mesh(stroke) }
+                if (s.finish.flecked) finishes.draw(canvas, stroke, s, ox, oy, pxPerMm, ink) else ink()
             }
         }
     }

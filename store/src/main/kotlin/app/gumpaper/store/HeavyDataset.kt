@@ -9,6 +9,7 @@ import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
@@ -126,12 +127,15 @@ object HeavyDataset {
      * surface) [lengthMm] down and [widthMm] across, in rows like a long sermon or study entry,
      * with an underline and a highlight now and then. Returns the number of strokes written.
      */
-    fun populateCanvas(store: Store, canvas: Surface, lengthMm: Double = 3000.0, widthMm: Double = 190.0, seed: Long = 23, newId: () -> Id = Id::new): Int {
+    fun populateCanvas(store: Store, canvas: Surface, lengthMm: Double = 3000.0, widthMm: Double = 190.0, seed: Long = 23,
+        /** What the pens write with, in turn (GATE-08). */
+        finishes: List<Finish> = listOf(Finish.MATTE), newId: () -> Id = Id::new): Int {
         val rnd = Random(seed)
         val pen = BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, pressureWidth = true)
         val red = BrushStyle(ToolType.PEN, 0xFFC0392B.toInt(), 0.5f)
         val hi = BrushStyle(ToolType.HIGHLIGHTER, 0xFFF9E27A.toInt(), 3.6f)
-        val ids = listOf(pen, red, hi).associateWith { store.internStyle(it, newId()) }
+        val pens = finishes.map { pen.copy(finish = it) }
+        val ids = (pens + red + hi).associateWith { store.internStyle(it, newId()) }
         var strokes = 0
         store.db.transaction {
             var y = 12.0
@@ -140,9 +144,10 @@ object HeavyDataset {
                 val action = newId()
                 while (x < widthMm - 10.0) {
                     val w = 4.0 + rnd.nextDouble() * 10.0
-                    val m = Mark(newId(), action, ids.getValue(pen))
+                    val by = pens[strokes % pens.size]
+                    val m = Mark(newId(), action, ids.getValue(by))
                     store.insertMark(m)
-                    store.insertPortion(portion(newId(), m.id, canvas.id, word(rnd, x, y, w), pen))
+                    store.insertPortion(portion(newId(), m.id, canvas.id, word(rnd, x, y, w), by))
                     strokes++
                     x += w + 2.5
                 }

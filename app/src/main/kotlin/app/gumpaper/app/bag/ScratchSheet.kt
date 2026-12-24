@@ -35,6 +35,11 @@ import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Beneath
 import app.gumpaper.ink.Brushes
+import app.gumpaper.ink.Gleam
+import app.gumpaper.ink.Light
+import app.gumpaper.ink.PaperEdge
+import app.gumpaper.ink.Shine
+import app.gumpaper.ink.ShineArt
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
@@ -223,6 +228,14 @@ class ScratchSheet(
     private var version = 0
     private val tint = TintBlend(paper.paperArgb)
 
+    // How the ink on the sheet and the piece on it catch the light (FINISH-03).
+    private val light = Light()
+    private val gleam = Gleam.orNull()
+    private val shines = ShineArt(meshes)
+    private var baseShine: Shine? = null
+    private var pieceShine: Shine? = null
+    private var litAt: DoubleArray? = null
+
     override fun onDraw(canvas: Canvas) {
         drawSheet(canvas)
         val l = letters ?: return
@@ -247,9 +260,16 @@ class ScratchSheet(
             renderer.draw(c, MmRect(0.0, 0.0, widthMm, sheetH), k.toDouble(), TileContent(art, all))
             c.restore()
             baseKey = key
+            val seen = MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (width - ox) / k.toDouble(), (height - oy) / k.toDouble())
+            baseShine = if (gleam == null) null else shines.of(TileContent(art, all, edge = PaperEdge(MmRect(0.0, 0.0, widthMm, sheetH), 0)), seen, k.toDouble())
         }
         canvas.drawBitmap(b, 0f, 0f, null)
         val o = placed()
+        // Pinching the sheet and dragging the piece about move the light, as scrolling a page does.
+        val now = doubleArrayOf(ox.toDouble(), oy.toDouble(), k.toDouble(), (o?.xMm ?: 0.0) * k, (o?.yMm ?: 0.0) * k)
+        litAt?.let { was -> light.moved(now[0] + now[3] - was[0] - was[3], now[1] + now[4] - was[1] - was[4], now[2] / was[2]) }
+        litAt = now
+        baseShine?.let { gleam?.draw(canvas, it, b, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (width - ox) / k.toDouble(), (height - oy) / k.toDouble()), k, -ox / k.toDouble(), -oy / k.toDouble(), light) }
         if (o != null) drawPiece(canvas, o, b)
         val lp = livePortion ?: return
         val st = styleNow()
@@ -279,6 +299,8 @@ class ScratchSheet(
     private fun drawPiece(canvas: Canvas, o: PlacedObject, base: Bitmap) {
         val p = piece!!; val r = o.area(3.0)
         val key = listOf(o.look, o.surface.size!!, k, version, if (o.look.opaque) 0 else baseKey!!, if (o.look.opaque) 0 else o.xMm, if (o.look.opaque) 0 else o.yMm)
+        // The part of the sheet its picture covers, in the piece's own millimetres.
+        val own = MmRect(r.minX - o.xMm, r.minY - o.yMm, r.maxX - o.xMm, r.maxY - o.yMm)
         var b = pieceBmp
         if (b == null || key != pieceKey) {
             b = Bitmap.createBitmap((r.width * k).toInt().coerceIn(1, 4096), (r.height * k).toInt().coerceIn(1, 4096), Bitmap.Config.ARGB_8888)
@@ -286,8 +308,16 @@ class ScratchSheet(
             val beneath = Beneath(base, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (base.width - ox) / k.toDouble(), (base.height - oy) / k.toDouble()), k.toDouble())
             p.art.draw(c, o, p.bag, k.toDouble(), o.visible, pieceInk, renderer, darkBehind = paper.dark, beneath = if (o.look.opaque) null else beneath, pageArgb = paper.paperArgb)
             pieceBmp = b; pieceKey = key
+            pieceShine = if (gleam == null || !p.art.shines(o) && pieceInk.none { ShineArt.shines(it.second) }) null else own.let { a ->
+                shines.within(a, a, k.toDouble()) { cv, m, _ ->
+                    val shape = (o.surface.outline ?: Outline.rect(o.surface.size!!.width, o.surface.size!!.height)).toPath()
+                    p.art.drawShine(cv, o, p.bag, shape, shines)
+                    cv.clipPath(shape); shines.ink(cv, pieceInk, m)
+                }
+            }
         }
         canvas.drawBitmap(b, ((r.minX * k) + ox).toFloat(), ((r.minY * k) + oy).toFloat(), null)
+        pieceShine?.let { gleam?.draw(canvas, it, b, own, k, -ox / k - o.xMm, -oy / k - o.yMm, light) }
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

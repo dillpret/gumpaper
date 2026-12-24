@@ -19,6 +19,7 @@ import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.Fastening
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Place
@@ -415,7 +416,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
             }
             is PlacedObject -> {
                 val bag = notebook?.book?.bag ?: bible.bag
-                LookCard(context, "Shape and frame", p.surface.size!!, p.look, p.scale, shapes, canCrop = true, swatches, draw = { c, look, k, region ->
+                LookCard(context, "Shape and frame", p.surface.size!!, p.look, p.scale, shapes, canCrop = true, swatches, finishes = if (p.surface.kind == SurfaceKind.PHOTO) listOf(Finish.MATTE, Finish.GLOSSY) else emptyList(), draw = { c, look, k, region ->
                     graph.objectArt.draw(c, p.looking(look).copy(rotDeg = 0f), bag, k, region, ink, renderer, Ui.palette.dark)
                 }, onDone = { look -> commitLook(place, p, look) }, onClose = { closeLookCard() })
             }

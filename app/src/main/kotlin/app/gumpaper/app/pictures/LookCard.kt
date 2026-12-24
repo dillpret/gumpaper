@@ -24,6 +24,7 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Contour
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
@@ -54,6 +55,8 @@ class LookCard(
     shapes: List<CutShape>,
     private val canCrop: Boolean,
     swatches: List<Int>,
+    /** The finishes it can be printed with (FINISH-01); none: it has no choice of one. */
+    finishes: List<Finish> = emptyList(),
     /** Draws it with a look, in its own millimetres at the given pixels each, over the given part. */
     private val draw: (Canvas, ObjectLook, Double, MmRect) -> Unit,
     private val onDone: (ObjectLook) -> Unit,
@@ -129,6 +132,7 @@ class LookCard(
         cells("Frame", FrameStyle.entries.map { it to FRAME_NAMES.getValue(it) }, { it.frame }, { f -> framed(ObjectLook(), f, 0.36) }) { f -> change { framed(it, f, 1.0 / scale) } }
         slider("Frame width", 1.0, 25.0, 0.5, { it.frame != FrameStyle.NONE }, { it.frameMm }) { l, v -> l.copy(frameMm = v) }
         colours("Mat colour", (MATS + swatches.map { it or OPAQUE }).distinct()) { it.frame == FrameStyle.MAT }
+        if (finishes.isNotEmpty()) cells("Print", finishes.map { it to FINISH_NAMES.getValue(it) }, { it.finish }, { f -> ObjectLook(finish = f) }) { f -> change { it.copy(finish = f) } }
         refresh()
     }
 
@@ -222,6 +226,7 @@ class LookCard(
         private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.5f, resources.displayMetrics); textAlign = Paint.Align.CENTER }
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val outer: Path; private val window: Path?; private val box: MmRect; private val frame = sample.frameArgb
+        private val glossy = sample.finish == Finish.GLOSSY
         init {
             val sheet = MmSize(26.0, 19.0)
             val o = if (traced) Outline(listOf(DoubleArray(80) { i -> val t = i / 2 * Math.PI * 2 / 40; val r = 1 + 0.09 * Math.sin(3 * t + 0.6) + 0.05 * Math.cos(2 * t); if (i % 2 == 0) 13 + 11.0 * r * Math.cos(t) else 9.5 + 8.2 * r * Math.sin(t) }))
@@ -245,6 +250,7 @@ class LookCard(
             paint.style = Paint.Style.FILL
             paint.color = if (window == null) SAMPLE else frame; canvas.drawPath(outer, paint)
             if (window != null) { paint.color = SAMPLE; canvas.drawPath(window, paint) }
+            if (glossy) SheetArt.gloss(canvas, box)
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.5f; paint.color = (Ui.INK and 0xFFFFFF) or 0x66000000
             if (traced) paint.pathEffect = DashPathEffect(floatArrayOf(2f, 1.6f), 0f)
             canvas.drawPath(outer, paint); paint.pathEffect = null
@@ -399,6 +405,7 @@ class LookCard(
         internal val SHAPE_NAMES = mapOf(CutShape.RECT to "Rectangle", CutShape.ROUNDED to "Rounded", CutShape.OVAL to "Oval", CutShape.FREE to "Traced")
         internal val EDGE_NAMES = mapOf(CutEdge.STRAIGHT to "Straight", CutEdge.TORN to "Torn", CutEdge.DECKLED to "Deckled", CutEdge.SCALLOPED to "Scalloped", CutEdge.PINKED to "Pinked")
         internal val FRAME_NAMES = mapOf(FrameStyle.NONE to "None", FrameStyle.PRINT to "White border", FrameStyle.POLAROID to "Polaroid", FrameStyle.MAT to "Mat")
+        private val FINISH_NAMES = mapOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy", Finish.METALLIC to "Metallic", Finish.GLITTER to "Glitter")
         /** Mat board colours: cream, black, and muted card colours. */
         private val MATS = listOf(0xFFF1EADB, 0xFF2B2A28, 0xFF8A9A7B, 0xFF7D8FA3, 0xFFB98B73, 0xFF7A4B50, 0xFFC9A95B, 0xFFD8B9B5).map { it.toInt() }
     }

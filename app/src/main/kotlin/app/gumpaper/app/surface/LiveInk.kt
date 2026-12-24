@@ -1,8 +1,10 @@
 package app.gumpaper.app.surface
 
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.SystemClock
 import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -13,6 +15,8 @@ import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Brushes
+import app.gumpaper.ink.Gleam
+import app.gumpaper.ink.ShineArt
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
@@ -56,11 +60,11 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         tint.draw(canvas, area, draw)
     }
 
-    private fun drawWet(canvas: Canvas, w: WetInk) {
+    private fun drawWet(canvas: Canvas, w: WetInk, k: Float) {
         if (w.isEmpty) return
         val clip = w.clip
         if (clip != null) { canvas.save(); canvas.clipPath(clip) }
-        if (w.under) { w.boundsTo(area); tint.draw(canvas, area) { w.draw(canvas, paperArgb) } } else w.draw(canvas)
+        if (w.under) { w.boundsTo(area); tint.draw(canvas, area) { w.draw(canvas, paperArgb, k.toDouble()) } } else w.draw(canvas, pxPerMm = k.toDouble())
         if (clip != null) canvas.restore()
     }
 
@@ -97,7 +101,10 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     // ---- Fresh ink ----
 
     /** Ink committed at tile epoch [epoch]: tiles rendered at that epoch or later already show it. */
-    private class Fresh(val surface: Id, val ink: List<Pair<InkPortion, BrushStyle>>, val region: MmRect, val epoch: Long)
+    private class Fresh(val surface: Id, val ink: List<Pair<InkPortion, BrushStyle>>, val region: MmRect, val epoch: Long) {
+        /** When every tile on screen first showed it. */
+        var shownAt = 0L
+    }
     private val fresh = ArrayList<Fresh>()
     private val clip = Path()
 
@@ -149,8 +156,8 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         drawFresh(canvas, surface, k, covered)
         // Wet tints under the print and ink (W1), then wet pencil on top with its grain.
         val list = wets(surface)
-        for (w in list) if (w.under) drawWet(canvas, w)
-        for (w in list) if (!w.under) drawWet(canvas, w)
+        for (w in list) if (w.under) drawWet(canvas, w, k)
+        for (w in list) if (!w.under) drawWet(canvas, w, k)
         canvas.restore()
     }
 
@@ -214,8 +221,8 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.save()
         canvas.scale(k, k)
         canvas.translate(-ox.toFloat(), -oy.toFloat())
-        for (w in list) if (w.under) drawWet(canvas, w)
-        for (w in list) if (!w.under) drawWet(canvas, w)
+        for (w in list) if (w.under) drawWet(canvas, w, k)
+        for (w in list) if (!w.under) drawWet(canvas, w, k)
         canvas.restore()
     }
 
@@ -236,6 +243,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
             for ((r, e) in covered) if (e < f.epoch && r.intersects(f.region)) {
                 clip.addRect(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat(), Path.Direction.CW); any = true
             }
+            if (!any && settling(canvas, f, k)) continue
             if (!any) {
                 // Retired once no tile of the surface, at any level, is older than it.
                 val painter = painter ?: run { it.remove(); continue }
@@ -252,11 +260,30 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         }
     }
 
+    /**
+     * Shiny ink is in the light as soon as its tiles show it. It is drawn over them a moment longer,
+     * fading, so the light comes up on it instead of flicking on as it dries (owner, 2026-12-11).
+     */
+    private fun settling(canvas: Canvas, f: Fresh, k: Float): Boolean {
+        if (!Gleam.supported || !ValueAnimator.areAnimatorsEnabled() || f.ink.none { ShineArt.shines(it.second) }) return false
+        val now = SystemClock.uptimeMillis()
+        if (f.shownAt == 0L) f.shownAt = now
+        val left = 1f - (now - f.shownAt) / SETTLE_MS
+        if (left <= 0f) return false
+        val r = f.region
+        canvas.saveLayerAlpha(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat(), (255 * left).toInt())
+        renderer.draw(canvas, r, k.toDouble(), TileContent(null, f.ink.filter { !it.second.isTint }))
+        canvas.restore()
+        host.postInvalidateOnAnimation()
+        return true
+    }
+
     fun release() { meshWorker.shutdownNow() }
 
     private companion object {
         const val TINT_ROOM_MM = 1.5
         /** Fresh ink entries kept at most (each is retired once every tile has caught up). */
         const val MAX_FRESH = 64
+        const val SETTLE_MS = 200f
     }
 }
