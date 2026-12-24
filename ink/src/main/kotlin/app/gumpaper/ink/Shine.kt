@@ -129,7 +129,7 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
         // Points evenly far apart.
         val n = pts.size; var total = 0f
         for (i in 1 until n) total += hypot(pts.xs[i] - pts.xs[i - 1], pts.ys[i] - pts.ys[i - 1])
-        val m = max((total / (s.sizeMm * 0.3f).coerceIn(0.15f, 0.5f)).toInt(), 1); val step = total / m
+        val m = max((total / (s.sizeMm * 0.15f).coerceIn(0.12f, 0.25f)).toInt(), 1); val step = total / m
         val x = FloatArray(m + 1); val y = FloatArray(m + 1)
         var j = 1; var at = 0f
         x[0] = pts.xs[0]; y[0] = pts.ys[0]; x[m] = pts.xs[n - 1]; y[m] = pts.ys[n - 1]
@@ -140,11 +140,11 @@ class ShineArt(private val meshes: Strokes.MeshCache) {
             x[i] = pts.xs[j - 1] + (pts.xs[j] - pts.xs[j - 1]) * t; y[i] = pts.ys[j - 1] + (pts.ys[j] - pts.ys[j - 1]) * t
         }
         for (i in 0 until m) {
-            val from = max(i - 1, 0); val to = min(i + 2, m)
+            val from = max(i - 2, 0); val to = min(i + 3, m); val end = min(i + 2, m)
             line.color = Color.rgb(strength, way(x[to] - x[from], y[to] - y[from]), 0)
             // Square across, or each piece would lie in the one before as a round blob; a little past its end, so a curve has no gaps.
             line.strokeCap = if (i == 0) Paint.Cap.ROUND else Paint.Cap.BUTT
-            c.drawLine(ox + x[i], oy + y[i], ox + x[to], oy + y[to], line)
+            c.drawLine(ox + x[i], oy + y[i], ox + x[end], oy + y[end], line)
         }
         line.strokeCap = Paint.Cap.ROUND
         c.drawPoint(ox + x[m], oy + y[m], line)

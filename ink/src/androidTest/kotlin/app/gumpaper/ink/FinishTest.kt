@@ -91,14 +91,18 @@ class FinishTest {
         for (f in listOf(Finish.METALLIC, Finish.GLITTER)) {
             val whole = tile(ink(wave(22f) to pen(f)))
             val cut = tile(ink(wave(22f, to = 20f) to pen(f), wave(22f, from = 30f) to pen(f)))
-            val far = ArrayList<Int>(); var ink = 0
+            fun inside(x: Int, y: Int) = (-2..2).all { dx -> (-2..2).all { dy -> whole.getPixel(x + dx, y + dy) != light.paper && cut.getPixel(x + dx, y + dy) != light.paper } }
+            var within = 0; var worstWithin = 0; var worst = 0
             for (x in (5 * k).toInt() until (18 * k).toInt()) for (y in (16 * k).toInt() until (28 * k).toInt()) {
-                val p = whole.getPixel(x, y); val q = cut.getPixel(x, y); if (p != light.paper) ink++
-                far += listOf(16, 8, 0).maxOf { sh -> abs((p shr sh and 255) - (q shr sh and 255)) }
+                val p = whole.getPixel(x, y); val q = cut.getPixel(x, y)
+                val off = listOf(16, 8, 0).maxOf { sh -> abs((p shr sh and 255) - (q shr sh and 255)) }
+                worst = max(worst, off)
+                if (inside(x, y)) { within++; worstWithin = max(worstWithin, off) }
             }
-            // The soft edge of a longer outline can come out a shade different; a fleck that moved would be far off.
-            assertTrue("$f: ${far.max()}", far.max() <= 60)
-            assertTrue("$f: ${far.count { it > 12 }} of $ink", far.count { it > 12 } * 100 <= ink)
+            // Inside the ink every fleck is where it was; only its soft edge may come out a shade different.
+            assertTrue("$f: only $within pixels inside", within > 500)
+            assertTrue("$f: $worstWithin off inside the ink", worstWithin <= 12)
+            assertTrue("$f: $worst off at the edge", worst <= 60)
         }
     }
 
