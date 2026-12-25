@@ -103,4 +103,46 @@ class InkRulesTest {
         session.sweep(10.0, 250.0, 190.0, 250.0)
         assertNull(session.finish())
     }
+
+    @Test fun changesTellOnlyWhatIsNewAndWhere() {
+        val p = StrokeSplitter.split(stack(), line(10.0, 200.0, 190.0, 200.0, 300), Id.new(), 0.5, Id::new).single()
+        var reads = 0
+        val ink = Memory(mutableListOf(p))
+        val session = EraseSession(stack(), 1.5, { s, r -> reads++; ink.near(s, r) }, { 0.5 }, Id::new)
+        assertNull(session.changes())
+        session.sweep(40.0, 190.0, 40.0, 210.0)
+        val first = session.changes()!!
+        assertEquals(listOf(p.id), first.removed.map { it.id }); assertEquals(2, first.added.size); assertTrue(first.dropped.isEmpty())
+        first.areas.getValue(paper).let { assertTrue(it.minX > 35 && it.maxX < 45, "only round the cut: $it") }
+        assertNull(session.changes(), "told once")
+        val left = first.added.minBy { it.origin.x }; val right = first.added.maxBy { it.origin.x }
+        session.sweep(120.0, 190.0, 120.0, 210.0)
+        val second = session.changes()!!
+        assertTrue(second.removed.isEmpty())
+        assertEquals(listOf(right.id), second.dropped.map { it.id }, "the piece not touched again stays the same")
+        assertEquals(2, second.added.size)
+        val op = session.finish()!!
+        assertEquals((second.added + left).map { it.id }.toSet(), op.added.map { it.id }.toSet())
+        val soFar = reads
+        repeat(50) { session.sweep(120.0 + it * 0.1, 200.0, 120.1 + it * 0.1, 200.0) }
+        assertEquals(soFar, reads, "short movements need no read")
+    }
+
+    @Test fun cuttingAStrokeAddsPointsOnlyAtTheCuts() {
+        val p = StrokeSplitter.split(stack(), line(10.0, 200.0, 190.0, 200.0, 19), Id.new(), 0.5, Id::new).single()
+        val session = EraseSession(stack(), 1.0, Memory(mutableListOf(p)), { 0.5 }, Id::new)
+        session.sweep(95.0, 190.0, 95.0, 210.0)
+        val pieces = session.finish()!!.added.sortedBy { it.origin.x }
+        assertEquals(listOf(9 + 1, 10 + 1), pieces.map { StrokeCodec.decode(it.points).size }, "its own points and the cut end")
+        assertTrue(abs(localXs(pieces[0]).last() - 93.5) < 0.4 && abs(localXs(pieces[1]).first() - 96.5) < 0.4)
+    }
+
+    @Test fun crumbsTooShortToSeeGoToo() {
+        val p = StrokeSplitter.split(stack(), line(10.0, 200.0, 50.0, 200.0, 100), Id.new(), 0.5, Id::new).single()
+        val session = EraseSession(stack(), 1.0, Memory(mutableListOf(p)), { 0.5 }, Id::new)
+        session.sweep(11.6, 190.0, 11.6, 210.0)
+        val change = session.changes()!!
+        assertEquals(1, change.added.size)
+        assertTrue(change.areas.getValue(paper).minX <= 9.5, "and are drawn over")
+    }
 }

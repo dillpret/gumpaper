@@ -5,6 +5,7 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.ink.EraseSession
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
@@ -34,7 +35,13 @@ class Document(
     class Ink(val portion: InkPortion, val style: Id)
 
     /** Called with each changed surface region, so tiles there can be redrawn. */
-    fun interface Listener { fun changed(surface: Id, region: MmRect) }
+    fun interface Listener {
+        fun changed(surface: Id, region: MmRect)
+        /** The eraser, still down, rubbed out [region]. Only what shows the ink itself needs to follow; [rubbedOut] comes when it lifts. */
+        fun rubbed(surface: Id, region: MmRect) {}
+        /** The eraser lifted, and what it did is kept: [region] holds every stroke it cut. All of it was told of by [rubbed]. */
+        fun rubbedOut(surface: Id, region: MmRect) = changed(surface, region)
+    }
 
     private class Entry(val ink: Ink?, val version: Long)
 
@@ -230,9 +237,14 @@ class Document(
     fun removeListener(l: Listener) { listeners -= l }
 
     /** Records and shows a new action. */
-    fun perform(edit: Edit) {
+    fun perform(edit: Edit) = perform(edit, rubbed = false)
+
+    /** Keeps what the eraser did ([rub]) as [edit]: it shows already, so nothing is drawn again for it. */
+    fun keepRubbed(edit: Edit) { perform(edit, rubbed = true); synchronized(lock) { preview.clear(); previewRemoved.clear() } }
+
+    private fun perform(edit: Edit, rubbed: Boolean) {
         val change = history.record(edit)
-        val stamp = show(edit)
+        val stamp = show(edit, rubbed)
         queue.submit(Edits.recordWrite(edit, change, clock()) { settle(stamp) })
     }
 
@@ -254,28 +266,26 @@ class Document(
     }
 
     /**
-     * A gesture in progress that is not an edit yet (a live eraser drag): shown by [inkIn] on top
-     * of everything else, never saved. [showPreview] replaces it; [perform] the finished edit and
-     * then [clearPreview], so nothing flickers in between.
+     * What the eraser has done while it is still down: not an edit yet, shown by [inkIn] on top of
+     * everything else, never saved. [rub] adds to it; [keepRubbed] or [dropRubbed] ends it.
      */
-    private var preview: Map<Id, Entry> = emptyMap()
-    /** Every portion the preview touches (removed and added), for redrawing. */
-    private var previewTouched: List<InkPortion> = emptyList()
+    private val preview = LinkedHashMap<Id, Entry>()
+    private val previewRemoved = ArrayList<InkPortion>()
 
-    fun showPreview(removed: Collection<InkPortion>, added: Collection<InkPortion>, styleOf: (InkPortion) -> Id) {
-        val next = LinkedHashMap<Id, Entry>()
-        removed.forEach { next[it.id] = Entry(null, Long.MAX_VALUE) }
-        added.forEach { next[it.id] = Entry(Ink(it, styleOf(it)), Long.MAX_VALUE) }
-        val touched = removed + added
-        val old = synchronized(lock) { previewTouched.also { preview = next; previewTouched = touched } }
-        val oldIds = old.mapTo(HashSet()) { it.id }
-        // Redraw only what changed since the last preview.
-        for (p in touched.filter { it.id !in oldIds } + old.filter { it.id !in next }) listeners.forEach { it.changed(p.surface, p.bounds) }
+    /** The eraser moved: shows [change] on top of what it did before. Only the areas it touched are drawn again. */
+    fun rub(change: EraseSession.Change, styleOf: (InkPortion) -> Id) {
+        synchronized(lock) {
+            change.dropped.forEach { preview.remove(it.id) }
+            change.removed.forEach { preview[it.id] = Entry(null, Long.MAX_VALUE); previewRemoved += it }
+            change.added.forEach { preview[it.id] = Entry(Ink(it, styleOf(it)), Long.MAX_VALUE) }
+        }
+        for ((surface, area) in change.areas) listeners.forEach { it.rubbed(surface, area) }
     }
 
-    fun clearPreview(redraw: Boolean) {
-        val old = synchronized(lock) { previewTouched.also { preview = emptyMap(); previewTouched = emptyList() } }
-        if (redraw) for (p in old) listeners.forEach { it.changed(p.surface, p.bounds) }
+    /** The eraser was cancelled: everything it rubbed out shows again. */
+    fun dropRubbed() {
+        val back = synchronized(lock) { previewRemoved.toList().also { preview.clear(); previewRemoved.clear() } }
+        for (p in back) listeners.forEach { it.changed(p.surface, p.bounds) }
     }
 
     /** Ink of [surface] meeting [region]: saved portions with unsaved changes applied, oldest first. */
@@ -285,7 +295,7 @@ class Document(
         val before = snapshot(surface, region)
         val saved = reader.inkIn(surface, region)
         val after = snapshot(surface, region)
-        val live = if (withPreview) synchronized(lock) { preview } else emptyMap()
+        val live = if (withPreview) synchronized(lock) { if (preview.isEmpty()) emptyMap() else LinkedHashMap(preview) } else emptyMap()
         val changes = LinkedHashMap(before + after.filterKeys { it !in before })
         for ((id, e) in live) if (e.ink == null || (e.ink.portion.surface == surface && e.ink.portion.bounds.intersects(region))) changes[id] = e
         val out = ArrayList<Ink>(saved.size + changes.size)
@@ -305,7 +315,7 @@ class Document(
     }
 
     /** Applies [edit] to the overlay; returns the version stamped on what it touched. */
-    private fun show(edit: Edit): Long {
+    private fun show(edit: Edit, rubbed: Boolean = false): Long {
         val touched = ArrayList<InkPortion>()
         // Areas of pages a heading left or now covers: its frame and title redraw there.
         val areas = ArrayList<Pair<Id, MmRect>>()
@@ -348,7 +358,7 @@ class Document(
             }
             v
         }
-        for (p in touched) listeners.forEach { it.changed(p.surface, p.bounds) }
+        for (p in touched) listeners.forEach { if (rubbed) it.rubbedOut(p.surface, p.bounds) else it.changed(p.surface, p.bounds) }
         for ((page, r) in areas) listeners.forEach { it.changed(page, r) }
         for (op in edit.ops) when (op) {
             is Op.AddSurface, is Op.RemoveSurface, is Op.SetSurfaceOrder -> surfaceListeners.forEach { it() }

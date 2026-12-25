@@ -101,7 +101,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
     // ---- Fresh ink ----
 
     /** Ink committed at tile epoch [epoch]: tiles rendered at that epoch or later already show it. */
-    private class Fresh(val surface: Id, val ink: List<Pair<InkPortion, BrushStyle>>, val region: MmRect, val epoch: Long) {
+    private class Fresh(val surface: Id, var ink: List<Pair<InkPortion, BrushStyle>>, val region: MmRect, val epoch: Long) {
         /** When every tile on screen first showed it. */
         var shownAt = 0L
     }
@@ -133,8 +133,17 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         }
     }
 
-    /** Drops fresh ink (after undo, redo or erasing, the tiles are the truth again). */
+    /** Drops fresh ink (after undo or redo, the tiles are the truth again). */
     fun clearFresh() { if (fresh.isNotEmpty()) { fresh.clear(); host.invalidate() } }
+
+    /** The eraser took [gone] and left [pieces]: fresh ink is cut the same way, so what is left of it never blinks. */
+    fun rub(gone: Set<Id>, pieces: List<Pair<InkPortion, BrushStyle>>) {
+        for (f in fresh) if (f.ink.any { it.first.id in gone }) {
+            val marks = f.ink.mapTo(HashSet()) { it.first.mark }
+            f.ink = f.ink.filter { it.first.id !in gone } + pieces.filter { it.first.surface == f.surface && it.first.mark in marks }
+        }
+        if (fresh.removeAll { it.ink.isEmpty() }) host.invalidate()
+    }
 
     /** Any wet ink still shows, on whatever surface. */
     val wetAnywhere: Boolean get() = wet != null || handing.isNotEmpty()

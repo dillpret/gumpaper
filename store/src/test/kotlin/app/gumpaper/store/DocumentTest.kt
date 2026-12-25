@@ -12,6 +12,7 @@ import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.ink.EraseSession
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.Book
@@ -124,19 +125,35 @@ class DocumentTest {
         assertEquals(0, s.doc.inkIn(Id.new(), all).size)
     }
 
-    @Test fun previewShowsALiveGestureUntilItIsPerformed() {
+    @Test fun rubbingOutShowsAtOnceAndIsKeptOrDropped() {
         val s = setup()
         val (e, p) = stroke(s, 10.0, 10.0)
         s.doc.perform(e); s.sched.runAll()
+        val told = ArrayList<String>()
+        s.doc.addListener(object : Document.Listener {
+            override fun changed(surface: Id, region: MmRect) { told += "changed" }
+            override fun rubbed(surface: Id, region: MmRect) { told += "rubbed ${region.minX}" }
+            override fun rubbedOut(surface: Id, region: MmRect) { told += "kept" }
+        })
+        fun now() = s.doc.inkIn(s.surface, all).map { it.portion.id }
+        fun change(removed: List<InkPortion>, dropped: List<InkPortion>, added: List<InkPortion>, x: Double) =
+            s.doc.rub(EraseSession.Change(removed, dropped, added, mapOf(s.surface to MmRect(x, 0.0, x + 1, 1.0)))) { s.style }
         val piece = portion(p.mark, s.surface, 12.0, 10.0)
-        s.doc.showPreview(listOf(p), listOf(piece)) { s.style }
-        assertEquals(listOf(piece.id), s.doc.inkIn(s.surface, all).map { it.portion.id })
-        s.doc.clearPreview(redraw = true)
-        assertEquals(listOf(p.id), s.doc.inkIn(s.surface, all).map { it.portion.id }, "cancelled")
-        s.doc.showPreview(listOf(p), listOf(piece)) { s.style }
-        s.doc.perform(Edit(Id.new(), s.doc.history.workspace, listOf(Op.ReplacePortions(listOf(p), listOf(piece)))))
-        s.doc.clearPreview(redraw = false)
-        assertEquals(listOf(piece.id), s.doc.inkIn(s.surface, all).map { it.portion.id })
+        change(listOf(p), emptyList(), listOf(piece), 1.0)
+        assertEquals(listOf(piece.id), now())
+        s.doc.dropRubbed()
+        assertEquals(listOf(p.id), now(), "cancelled")
+        val smaller = portion(p.mark, s.surface, 14.0, 10.0)
+        change(listOf(p), emptyList(), listOf(piece), 2.0)
+        change(emptyList(), listOf(piece), listOf(smaller), 3.0)
+        assertEquals(listOf(smaller.id), now(), "a piece cut again")
+        s.doc.keepRubbed(Edit(Id.new(), s.doc.history.workspace, listOf(Op.ReplacePortions(listOf(p), listOf(smaller)))))
+        assertEquals(listOf(smaller.id), now())
+        s.sched.runAll()
+        assertEquals(listOf(smaller.id), now())
+        assertEquals(listOf("rubbed 1.0", "changed", "rubbed 2.0", "rubbed 3.0", "kept", "kept"), told, "only what was touched is drawn again")
+        s.doc.undo()
+        assertEquals(listOf(p.id), now())
     }
 
     @Test fun creatingANoteWithItsFirstMarkIsOneUndoStep() {

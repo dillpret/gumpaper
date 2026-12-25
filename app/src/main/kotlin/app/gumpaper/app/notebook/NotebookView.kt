@@ -94,9 +94,9 @@ class NotebookView(
     private val art = NotebookArt(binding)
     private val styles = ConcurrentHashMap<Id, BrushStyle>()
     @Volatile private var known: Set<Id> = emptySet()
-    private val source = TileSource { key ->
+    private val source = TileSource { key, region ->
         if (key.surface !in known) return@TileSource null
-        pageContent(key.surface, key.rect)
+        pageContent(key.surface, region)
     }
 
     // ---- Headings (NOTE-06, NOTE-07) ----
@@ -200,15 +200,20 @@ class NotebookView(
     private var lastOy = 0.0
     val stats = FrameStats()
 
-    private val docListener = Document.Listener { s, r ->
-        post {
-            // A heading's title is drawn by its page's tiles.
-            val h = headingById[s]
-            if (h != null) { tiles.invalidate(h.page, r.offset(h.xMm, h.yMm)); painter.dropSnap(h.page) }
-            else if (layer.inkChanged(s, r)) Unit
-            else { tiles.invalidate(s, r); painter.dropSnap(s) }
-            invalidate()
-        }
+    private val docListener = object : Document.Listener {
+        override fun changed(surface: Id, region: MmRect) { post { inkChanged(surface, region, rubbed = false) } }
+        override fun rubbed(surface: Id, region: MmRect) = inkChanged(surface, region, rubbed = true)
+        // The tiles followed the eraser.
+        override fun rubbedOut(surface: Id, region: MmRect) = Unit
+    }
+
+    /** Ink of [s] changed in [r]; [rubbed]: the eraser is taking it off, and the tiles follow closely. */
+    private fun inkChanged(s: Id, r: MmRect, rubbed: Boolean) {
+        // A heading's title is drawn by its page's tiles.
+        val h = headingById[s]
+        val page = h?.page ?: s; val at = if (h != null) r.offset(h.xMm, h.yMm) else r
+        if (h != null || !layer.inkChanged(s, r, rubbed)) { if (rubbed) tiles.rubbed(page, at) else tiles.invalidate(page, at); painter.dropSnap(page) }
+        invalidate()
     }
 
     // ---- What lies on the pages: clippings (WU-23), photos, stickers, notes and scraps (WU-26) ----

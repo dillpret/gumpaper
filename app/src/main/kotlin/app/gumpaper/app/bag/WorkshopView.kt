@@ -116,7 +116,7 @@ class WorkshopView(
     /** Opens the help guide over the workshop (SCOPE-12); null leaves its button out. */
     private val onHelp: (() -> Unit)? = null,
     /** The eraser's size, the same here as on pages (BAG-11). */
-    private val eraser: EraserSize = EraserSize({ 9f }, {}, {}),
+    private val eraser: EraserSize,
     /** Whether a finger draws like the pen up close: only until a stylus has been used. */
     private val fingersWrite: () -> Boolean = { true },
 ) : FrameLayout(context) {
