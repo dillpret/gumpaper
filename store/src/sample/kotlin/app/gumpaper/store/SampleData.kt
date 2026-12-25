@@ -19,6 +19,8 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.EraserKind
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.InkPortion
@@ -363,7 +365,9 @@ object SampleData {
                     if (k.first == ContainerKind.POCKET) setLabel(c, LabelInk.BLANK.plus(LabelInk.Stroke(0xFF102030.toInt(), 0.5f, floatArrayOf(5f, 25f, 25f, 28f))))
                     putIn(create(ToolType.PEN, INKS[i], Place(pens, 20.0, 60.0)), c)
                 }
-                RulerMaterial.entries.forEachIndexed { i, m -> create(ToolType.RULER, RulerStyle(m, finish = Finish.entries[i % 4], ticks = i != 1, lengthMm = if (i == 2) RulerStyle.LONG_MM else RulerStyle.SHORT_MM), Place(pens, 200.0 + i * 5, 30.0)) }
+                // The one ruler and the one eraser in every look they come in; each look stays in the style table.
+                RulerMaterial.entries.forEachIndexed { i, m -> setStyle(contents.ruler!!.stationery.id, RulerStyle(m, finish = Finish.entries[i % 4], ticks = i != 1, lengthMm = if (i == 2) RulerStyle.LONG_MM else RulerStyle.SHORT_MM)) }
+                EraserStyle.PATTERNS.forEachIndexed { i, p -> setStyle(contents.eraser!!.stationery.id, EraserStyle(EraserKind.entries[i % 3], pattern = p)) }
                 keepSticker(Sheet(ObjectLook(picture = hash, borderMm = 1.5, finish = Finish.GLITTER), MmSize(22.0, 22.0)), Place(pens, 50.0, 50.0))
                 create(ToolType.TAPE, Sheet(ObjectLook(picture = hash, pattern = SheetPattern.PICTURE, tapeEnd = TapeEnd.ROUND).madeOf(Material.WASHI), MmSize(60.0, 15.0)), Place(pens, 60.0, 60.0))
                 // A Keepsake in the wastebasket with its pocket.

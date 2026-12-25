@@ -20,6 +20,7 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectShape
@@ -166,7 +167,7 @@ object ToolArt {
             ToolType.PENCIL -> pencil(canvas, ink, body, style)
             ToolType.HIGHLIGHTER -> highlighter(canvas, ink, body, style)
             ToolType.WAX -> wax(canvas, ink, body, style)
-            ToolType.ERASER -> eraser(canvas)
+            ToolType.ERASER -> EraserArt.draw(canvas, look as? EraserStyle ?: EraserStyle(), PX_PER_MM)
             ToolType.HEADING -> stencil(canvas)
             ToolType.TWEEZERS -> tweezers(canvas)
             else -> { val s = size(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
@@ -647,15 +648,6 @@ object ToolArt {
                 fill(0xDDFBF5E6.toInt()); r.set(hw * 0.55f - 1.1f, 1.6f, hw * 0.55f + 1.1f, 4.4f); cv.drawRoundRect(r, 0.5f, 0.5f, paint)
             }
         }
-    }
-
-    private fun eraser(cv: Canvas) {
-        val s = size(ToolType.ERASER); val hw = s.widthMm / 2; val l = s.lengthMm
-        rrect(cv, -hw, 0f, hw, l, 4.5f, 0xFFFBF8F2.toInt(), outline = true)
-        rrect(cv, hw - 3f, 2f, hw, l - 2f, 2f, 0x12000000)
-        rrect(cv, -hw - 0.3f, l * 0.3f, hw + 0.3f, l * 0.78f, 1.2f, 0xFFB9D3EA.toInt())
-        fill(0x40FFFFFF); cv.drawRect(-hw - 0.3f, l * 0.3f, -hw + 3f, l * 0.78f, paint)
-        rrect(cv, -hw * 0.6f, l * 0.44f, hw * 0.6f, l * 0.64f, 2f, 0xCCFFFFFF.toInt())
     }
 
     /**

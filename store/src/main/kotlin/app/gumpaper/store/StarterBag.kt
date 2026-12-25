@@ -17,7 +17,6 @@ import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Place
-import app.gumpaper.core.model.RulerMaterial
 import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SheetPattern
@@ -107,7 +106,7 @@ object StarterBag {
         }
         SWATCHES.forEachIndexed { i, c -> store.insertSwatch(bag, i, c) }
         true
-    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); makeRoomForNotebooksOnce(store, bag); seedPaperOnce(store, bag, newId, now); seedTapeOnce(store, bag, newId, now); seedLettersOnce(store, bag, newId, now); seedRulersOnce(store, bag, newId, now) }
+    }.also { seedQuickSlotsOnce(store, bag); seedPenRollOnce(store, bag, newId, now, night); seedTabInkOnce(store, bag); seedHeadingStencilOnce(store, bag, newId, now); makeRoomForNotebooksOnce(store, bag); seedPaperOnce(store, bag, newId, now); seedTapeOnce(store, bag, newId, now); seedLettersOnce(store, bag, newId, now); seedRulerOnce(store, bag, newId, now) }
 
     /**
      * A leather pen roll on the pen divider holding three more pens, one of them rose-gold
@@ -215,21 +214,28 @@ object StarterBag {
         LETTERS.forEachIndexed { i, s -> store.insertStationery(Stationery(newId(), bag, ToolType.LETTERING, store.internStyle(s, newId()), createdAt = now + i), Place(d.id, i.toDouble(), 0.0, 0f, case.id)) }
     }
 
-    /** Three rulers beside the highlighters (RULER-05, BAG-18). Once per bag, so bags made before rulers get them too. */
-    fun seedRulersOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
-        val key = "bag.rulers.seeded.$bag"
+    /**
+     * The one ruler, a plain wooden one beside the highlighters (TOOL-01, BAG-18). Once per bag, so
+     * bags made before it get it too, and one that had several keeps the first.
+     */
+    fun seedRulerOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
+        val key = "bag.ruler.seeded.$bag"
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
-        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        val old = store.stationery(bag).filter { it.tool == ToolType.RULER }
+        val kept = old.firstOrNull { it.trashedAt == null }
         val d = store.dividers(bag).firstOrNull { it.icon == "highlighter" && it.trashedAt == null } ?: store.dividers(bag).lastOrNull { it.trashedAt == null } ?: return@transaction
-        RULERS.forEachIndexed { i, s -> store.insertStationery(Stationery(newId(), bag, ToolType.RULER, store.internStyle(s, newId()), createdAt = now + i), Place(d.id, 172.0 + i * 24.0, 28.0)) }
+        store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
+        if (old.isNotEmpty()) {
+            // The bag's undo steps may speak of the others, so they go too.
+            val gone = (old - listOfNotNull(kept).toSet()).mapTo(HashSet()) { it.id }
+            store.setQuickSlots(bag, store.quickSlots(bag).filter { it !in gone })
+            gone.forEach(store::deleteStationery)
+            store.forgetHistory(bag)
+        }
+        val on = Place(d.id, 172.0, 28.0)
+        if (kept == null) store.insertStationery(Stationery(newId(), bag, ToolType.RULER, store.internStyle(RulerStyle(), newId()), createdAt = now), on)
+        else if (store.dividers(bag).none { it.trashedAt == null && it.id == store.place(kept.id)?.divider }) store.setPlace(kept.id, on)
     }
-
-    /** The first rulers: the plain wooden one for everyday, a long clear one to see the words through, and a pretty one. */
-    val RULERS: List<RulerStyle> = listOf(
-        RulerStyle(RulerMaterial.WOOD),
-        RulerStyle(RulerMaterial.ACRYLIC, lengthMm = RulerStyle.LONG_MM),
-        RulerStyle(RulerMaterial.PATTERN, pattern = SheetPattern.FLORAL),
-    )
 
     /** The first lettering styles: titles for covers and labels, then ones for pages, then a plain body for longer text (LETTER-05). */
     val LETTERS: List<LetterStyle> = listOf(

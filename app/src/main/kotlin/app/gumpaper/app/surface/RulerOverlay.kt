@@ -47,8 +47,6 @@ class RulerOverlay(context: Context) : View(context) {
     var clearance: (Float, Float) -> Float = { _, _ -> 0f }
     /** Whether a finger draws too, as it does on the bag until a stylus has been used. */
     var fingersDraw: () -> Boolean = { false }
-    /** Whether a pen that lands on the ruler itself draws along its nearer edge. RULER-03 says it draws where it landed. */
-    var fromEdge = false
 
     /** The ruler that is out, or null when it is put away. */
     var style: RulerStyle? = null
@@ -116,7 +114,7 @@ class RulerOverlay(context: Context) : View(context) {
             if (style != null && visibility == VISIBLE) {
                 val grabbed = !isStylus(e, 0) && takes(e)
                 if (grabbed) hold(e, -1)
-                else if (isStylus(e, 0) || fingersDraw()) { if (rules()) { follow(e.x, e.y); line = edge?.line(e.x, e.y, clearance(e.x, e.y), fromEdge) } }
+                else if (isStylus(e, 0) || fingersDraw()) { if (rules()) { follow(e.x, e.y); line = edge?.line(e.x, e.y, clearance(e.x, e.y)) } }
             }
         }
         if (isStylus(e, 0)) lastPenAt = SystemClock.uptimeMillis()

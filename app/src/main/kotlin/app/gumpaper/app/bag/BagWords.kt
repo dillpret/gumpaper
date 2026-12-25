@@ -9,6 +9,7 @@ import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ColourName
 import app.gumpaper.core.model.ContainerKind
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.RulerMaterial
 import app.gumpaper.core.model.RulerStyle
@@ -29,6 +30,7 @@ object BagWords {
             is LetterStyle -> "$name, ${ColourName.of(look.argb)}, ${size(look.sizeMm)}"
             is Sheet -> look.look.let { l -> if (l.picture != null) "$name with a picture" else l.art?.let { "$name, ${it.replace('-', ' ')}" } ?: "$name, ${ColourName.of(l.paperArgb)}" }
             is RulerStyle -> "${of(look.material)} $name, ${look.lengthMm / 10} centimetres"
+            is EraserStyle -> "${ColourName.of(look.argb)} $name"
             null -> name
         }.replaceFirstChar { it.uppercase() }
     }

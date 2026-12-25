@@ -56,12 +56,12 @@ data class Straightedge(val x: Float, val y: Float, val deg: Float, val length: 
 
     /**
      * The line a pen landing at ([px], [py]) is held to: through that very point, parallel to the
-     * ruler (RULER-03). With [fromEdge], a pen that lands on the ruler itself draws along the
-     * nearer of its long edges instead, [clearance] away from it.
+     * ruler (RULER-03). A pen that lands on the ruler itself draws along the nearer of its long
+     * edges instead, [clearance] away from it, so no line is hidden underneath.
      */
-    fun line(px: Float, py: Float, clearance: Float, fromEdge: Boolean): RuledLine {
+    fun line(px: Float, py: Float, clearance: Float): RuledLine {
         val d = across(px, py)
-        if (!fromEdge || !contains(px, py)) return RuledLine(px, py, ux, uy)
+        if (!contains(px, py)) return RuledLine(px, py, ux, uy)
         val off = (if (d <= width / 2) -clearance else width + clearance) - d
         return RuledLine(px - uy * off, py + ux * off, ux, uy)
     }
