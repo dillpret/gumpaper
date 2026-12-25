@@ -46,7 +46,8 @@ class NotebookInput(
 ) : View.OnTouchListener {
     var erasing = false
     var pen: Pen? = null
-    var eraserRadiusPx = 9f
+    /** The eraser's radius on screen, asked each time: it has one size everywhere, and it can change while a notebook is open (BAG-11). */
+    var eraserRadiusPx: () -> Float = { 9f }
     var onEdited: (() -> Unit)? = null
     /** One finger has begun to pan the paper (CTRL-05). */
     var onFingerDrag: (() -> Unit)? = null
@@ -162,7 +163,7 @@ class NotebookInput(
                 val t = (if (laying) view.pageAt(e.x, e.y)?.first else view.writableAt(e.x, e.y))?.let { PageTarget(it) }
                 if (t != null && !rubbing && tape.roll != null) { onTap?.invoke(e.x, e.y); tape.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
                 if (t != null && !rubbing && letters.style != null) { onTap?.invoke(e.x, e.y); letters.down(t, view.layer, e.x, e.y); mode = Mode.PEN; return true }
-                if (t == null || !writer.down(v, e, t, pen, rubbing, eraserRadiusPx)) { mode = Mode.IGNORE; return true }
+                if (t == null || !writer.down(v, e, t, pen, rubbing, eraserRadiusPx())) { mode = Mode.IGNORE; return true }
                 mode = Mode.PEN
             }
             MotionEvent.ACTION_MOVE -> if (mode == Mode.PEN) { if (tape.pulling) tape.move(view, e.x, e.y) else if (letters.busy) letters.move(e.x, e.y, slop) else writer.move(e) }

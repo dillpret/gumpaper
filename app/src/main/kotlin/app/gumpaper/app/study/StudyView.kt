@@ -101,13 +101,13 @@ class StudyView(
 
     private val arts = ConcurrentHashMap<Id, SurfaceArt>()
     private val styles = ConcurrentHashMap<Id, BrushStyle>()
-    private val source = TileSource { key ->
+    private val source = TileSource { key, region ->
         // Bible pages carry their printed art; margin sections are ink on the margin's own paper.
         val art = arts[key.surface]
         if (art == null && key.surface !in inkOnly) return@TileSource null
-        val seen = otherLayers.fold(layer.reach(key.surface, key.rect)) { r, l -> if (r === key.rect) l.reach(key.surface, key.rect) else r }
+        val seen = otherLayers.fold(layer.reach(key.surface, region)) { r, l -> if (r === region) l.reach(key.surface, region) else r }
         val ink = doc.inkIn(key.surface, seen).map { it.portion to style(it.style) }
-        TileContent(art, ink, lying = layer.art(key.surface, key.rect) + otherLayers.flatMap { it.art(key.surface, key.rect) }, paperArgb = if (art == null) marginPaperArgb else art.paperArgb, edge = paperOn(key.surface)?.let { PaperEdge(it, Ui.DESK) })
+        TileContent(art, ink, lying = layer.art(key.surface, region) + otherLayers.flatMap { it.art(key.surface, region) }, paperArgb = if (art == null) marginPaperArgb else art.paperArgb, edge = paperOn(key.surface)?.let { PaperEdge(it, Ui.DESK) })
     }
     /** The page itself, whose edge things may hang off (OBJECT-27); a margin section has none. */
     private fun paperOn(id: Id): MmRect? = papers[id]
@@ -149,7 +149,19 @@ class StudyView(
     private val shadowPaint = Paint().apply { color = 0x22000000 }
 
     init {
-        doc.addListener { s, r -> post { tiles.invalidate(s, r); painter.dropSnap(s); layer.inkChanged(s, r); otherLayers.forEach { it.inkChanged(s, r) }; invalidate() } }
+        doc.addListener(object : Document.Listener {
+            override fun changed(surface: Id, region: MmRect) { post { inkChanged(surface, region, rubbed = false) } }
+            override fun rubbed(surface: Id, region: MmRect) = inkChanged(surface, region, rubbed = true)
+            // The tiles followed the eraser.
+            override fun rubbedOut(surface: Id, region: MmRect) = Unit
+        })
+    }
+
+    /** Ink of [s] changed in [r]; [rubbed]: the eraser is taking it off, and the tiles follow closely. */
+    private fun inkChanged(s: Id, r: MmRect, rubbed: Boolean) {
+        if (rubbed) tiles.rubbed(s, r) else tiles.invalidate(s, r)
+        painter.dropSnap(s); layer.inkChanged(s, r, rubbed); otherLayers.forEach { it.inkChanged(s, r, rubbed) }
+        invalidate()
     }
 
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
