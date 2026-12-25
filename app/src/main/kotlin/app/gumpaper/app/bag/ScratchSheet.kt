@@ -66,7 +66,7 @@ class ScratchSheet(
     private val surface = Id.new()
 
     /** Physical pixels per millimetre at actual size. */
-    private val actual = context.resources.displayMetrics.xdpi / 25.4f
+    internal val actual = context.resources.displayMetrics.xdpi / 25.4f
     private var zoom = 1f
     private val k get() = actual * zoom * fit
     /** Screen pixels per millimetre of the sheet, as it is zoomed now. */
@@ -92,10 +92,18 @@ class ScratchSheet(
     private class Step(val onPiece: Boolean, val before: List<Pair<InkPortion, BrushStyle>>? = null)
     private val order = ArrayList<Step>()
 
-    /** The eraser is in hand: it cuts what is drawn on the card, as on a page (OBJECT-08). */
+    /** The eraser is in hand: it cuts what is drawn, as on a page (OBJECT-08). */
     var erasing = false
     /** The eraser's radius on screen. */
     var eraserPx: () -> Float = { 9f }
+    /** Loops as of joined writing lie on the first strips, and again once the sheet is wiped: something to rub out. */
+    var scribbled = false
+        set(v) { field = v; scribble() }
+    private fun scribble() {
+        if (!scribbled) return
+        for (row in 0..3) StrokePoints(FloatArray(480) { it * 0.14f + 2.4f * Math.cos(it * 0.14).toFloat() }, FloatArray(480) { (-2.6f - 0.7f * Math.sin(it * 0.021 + row).toFloat()) * Math.sin(it * 0.14).toFloat() }, null, null)
+            .let { ink += portion(it, 14.0, stripH * (row + 0.5)) to preInk.second }
+    }
     private var rub: EraseSession? = null
     private var rubFrom: List<Pair<InkPortion, BrushStyle>> = emptyList()
     private var rubX = 0.0; private var rubY = 0.0
@@ -146,6 +154,7 @@ class ScratchSheet(
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         stripH = (h / actual / strips.size.toDouble()).coerceIn(STRIP_MM * 0.6, STRIP_MM)
+        if (scribbled && order.isEmpty()) { ink.clear(); scribble() }
         version++
         // A card fills the space it has, in the middle.
         card?.let { zoom = 1f; fit = minOf(w * 0.9f / (it.width * actual), h * 0.9f / (it.height * actual)).toFloat(); ox = ((w - widthMm * k) / 2).toFloat(); oy = ((h - sheetH * k) / 2).toFloat() }
@@ -154,7 +163,13 @@ class ScratchSheet(
 
     /** The paper the strips are on. */
     var paper: TestPaper = papers?.now ?: TestPaper.PRESETS.first()
-        set(v) { if (field == v) return; field = v; tint.paperArgb = v.paperArgb; version++; invalidate() }
+        set(v) {
+            if (field == v) return
+            field = v; tint.paperArgb = v.paperArgb
+            // The loops are in ink that shows on the paper.
+            if (scribbled) ink.replaceAll { it.first to preInk.second }
+            version++; invalidate()
+        }
 
     private val preLine =
         portion(StrokePoints(FloatArray(40) { it * 4f }, FloatArray(40) { (Math.sin(it / 4.0) * 1.5).toFloat() }, null, null), 12.0, 0.0)
@@ -216,7 +231,7 @@ class ScratchSheet(
         else (if (step.onPiece) pieceInk else ink).removeLastOrNull()?.let { meshes.drop(it.first.id) }
         changed()
     }
-    fun sponge() { (ink + pieceInk).forEach { meshes.drop(it.first.id) }; ink.clear(); pieceInk.clear(); order.clear(); changed() }
+    fun sponge() { (ink + pieceInk).forEach { meshes.drop(it.first.id) }; ink.clear(); pieceInk.clear(); order.clear(); scribble(); changed() }
     private fun changed() { version++; invalidate(); onInk() }
 
     // The sheet with its finished ink, rendered once into a bitmap and only again when the ink,
@@ -345,7 +360,7 @@ class ScratchSheet(
         fun mmX(v: Float) = (v - ox) / k - px
         fun mmY(v: Float) = (v - oy) / k - py
         val x = mmX(e.x); val y = mmY(e.y)
-        if (card != null && (rub != null || e.actionMasked == MotionEvent.ACTION_DOWN && (erasing || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER))) {
+        if (rub != null || e.actionMasked == MotionEvent.ACTION_DOWN && (erasing || card != null && e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER)) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { requestUnbufferedDispatch(e); rubDown(x.toDouble(), y.toDouble()) }
                 MotionEvent.ACTION_MOVE -> { for (h in 0 until e.historySize) rubTo(mmX(e.getHistoricalX(h)).toDouble(), mmY(e.getHistoricalY(h)).toDouble()); rubTo(x.toDouble(), y.toDouble()) }

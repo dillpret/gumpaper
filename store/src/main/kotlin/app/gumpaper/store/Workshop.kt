@@ -14,6 +14,7 @@ import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.KEEPSAKE_TOOLS
+import app.gumpaper.core.model.ONE_OF_EACH
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
@@ -45,7 +46,7 @@ class Workshop(
     val bag get() = contents.bag
 
     fun create(tool: ToolType, style: ToolLook?, place: Place): Id {
-        require(tool != ToolType.ERASER) { "there is exactly one eraser (TOOL-01)" }
+        require(tool !in ONE_OF_EACH) { "a bag has exactly one ${tool.code} (TOOL-01)" }
         val item = Stationery(newId(), bag, tool, style?.let(intern), createdAt = clock())
         perform(Op.AddStationery(item, place))
         return item.id
@@ -67,7 +68,7 @@ class Workshop(
     /** A copy beside the original (TOOL-01); the copy shares the style snapshot. */
     fun duplicate(id: Id): Id? {
         val src = contents.item(id) ?: return null
-        if (src.stationery.tool == ToolType.ERASER) return null
+        if (src.stationery.tool in ONE_OF_EACH) return null
         val item = src.stationery.copy(id = newId(), keepsake = null, createdAt = clock(), trashedAt = null)
         // TOOL-07: a Keepsake's copy is ordinary, so it lies beside the pocket, not in it.
         val place = pocketOf(src)?.let { besidePocket(it) } ?: src.place.copy(xMm = src.place.xMm + DUPLICATE_STEP_MM, yMm = src.place.yMm + DUPLICATE_STEP_MM)
@@ -197,16 +198,22 @@ class Workshop(
         if (to != h.container) perform(Op.SetContainer(h.container, to))
     }
 
-    /** A container and its contents go to the wastebasket as one undoable item; never with the eraser inside. */
+    /** A container and its contents go to the wastebasket as one undoable item. The ruler is laid beside it first (TOOL-01). */
     fun trashContainer(id: Id) {
         val h = contents.container(id) ?: return
         if (h.container.trashedAt != null) return
-        perform(Op.SetContainer(h.container, h.container.copy(trashedAt = clock())))
+        perform(*rulerOut({ it.container == id }) { Place(h.place.divider, h.place.xMm + DUPLICATE_STEP_MM, h.place.yMm + DUPLICATE_STEP_MM) }, Op.SetContainer(h.container, h.container.copy(trashedAt = clock())))
+    }
+
+    /** Moves the ruler to where [to] says when it lies [where] something is about to go: it never leaves the bag (TOOL-01). */
+    private fun rulerOut(where: (Place) -> Boolean, to: (Place) -> Place?): Array<Op> {
+        val r = contents.ruler?.takeIf { where(it.place) } ?: return emptyArray()
+        return to(r.place)?.let { arrayOf(Op.MoveItem(r.stationery.id, r.place, it)) } ?: emptyArray()
     }
 
     fun trash(id: Id) {
         val it = contents.item(id) ?: return
-        if (it.stationery.tool == ToolType.ERASER || it.stationery.trashedAt != null) return
+        if (it.stationery.tool in ONE_OF_EACH || it.stationery.trashedAt != null) return
         // SAFE-14: a Keepsake and its pocket go, and come back, together.
         pocketOf(it)?.let { p -> trashContainer(p.container.id); return }
         perform(Op.TrashStationery(id, null, clock()))
@@ -216,7 +223,9 @@ class Workshop(
         val last = contents.liveDividers.lastOrNull()?.orderKey ?: ""
         val d = Divider(newId(), bag, OrderKeys.after(last), argb, icon, TabRow.freeSpot(contents.liveDividers.map { it.tabX }), clock())
         // Its tab picture is starter ink, erasable like anything written on the bag (owner, 2026-12-19).
-        perform(Op.AddDivider(d), Op.SetLabel(bag, d.id, null, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
+        // A ruler left without a divider, when the last one was deleted, is on the new one.
+        val live = contents.liveDividers.mapTo(HashSet()) { it.id }
+        perform(Op.AddDivider(d), *rulerOut({ it.divider !in live }) { it.copy(divider = d.id, container = null) }, Op.SetLabel(bag, d.id, null, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
         return d.id
     }
 
@@ -229,11 +238,12 @@ class Workshop(
         else perform(Op.SetDivider(d, to))
     }
 
-    /** A divider and everything on it go to the wastebasket as one undoable item (BAG-03). */
+    /** A divider and everything on it go to the wastebasket as one undoable item (BAG-03), but the ruler moves to another (TOOL-01). */
     fun trashDivider(id: Id) {
         val d = contents.divider(id) ?: return
         if (d.trashedAt != null) return
-        perform(Op.SetDivider(d, d.copy(trashedAt = clock())))
+        val next = contents.liveDividers.firstOrNull { it.id != id }
+        perform(*rulerOut({ it.divider == id }) { p -> next?.let { p.copy(divider = it.id, container = null, xMm = if (p.container == null) p.xMm else 24.0, yMm = if (p.container == null) p.yMm else 30.0) } }, Op.SetDivider(d, d.copy(trashedAt = clock())))
     }
 
     /** A mixed colour joins the swatch box (UX-14); a colour already there is not added twice. */
@@ -353,7 +363,7 @@ class Workshop(
         val gone = HashSet<Id>()
         fun dropItem(i: BagContents.Item) { ops += Op.RemoveStationery(i.stationery, i.place); gone += i.stationery.id }
         fun dropBox(h: BagContents.Holder) {
-            contents.trashedOrLiveIn(h.container.id).forEach(::dropItem)
+            contents.trashedOrLiveIn(h.container.id).filter { it.stationery.tool !in ONE_OF_EACH }.forEach(::dropItem)
             ops += Op.RemoveContainer(h.container, h.place)
             gone += h.container.id
         }
@@ -363,10 +373,9 @@ class Workshop(
             is BagContents.Trashed.Panel -> {
                 t.boxes.forEach(::dropBox)
                 t.items.filter { it.stationery.id !in gone }.forEach(::dropItem)
-                // The eraser is never thrown away; its stored place moves off the divider.
-                contents.eraser?.takeIf { it.place.divider == t.divider.id }?.let { e ->
+                // The eraser and the ruler are never thrown away; their stored places move off the divider.
+                for (e in listOfNotNull(contents.eraser, contents.ruler)) if (e.place.divider == t.divider.id)
                     contents.liveDividers.firstOrNull { it.id != t.divider.id }?.let { d -> ops += Op.MoveItem(e.stationery.id, e.place, e.place.copy(divider = d.id, container = null)) }
-                }
                 ops += Op.RemoveDivider(t.divider)
             }
         }

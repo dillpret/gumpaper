@@ -155,10 +155,11 @@ class RulerBench(
             RulerMaterial.BRASS to listOf(RulerMaterial.BRASS.argb, 0xFFB8734A.toInt(), 0xFFB9BDC4.toInt(), 0xFFD9A58F.toInt()),
             RulerMaterial.PATTERN to listOf(RulerMaterial.PATTERN.argb, 0xFFFDFCF8.toInt(), 0xFFE3EDF2.toInt(), 0xFF2F3B52.toInt()),
         )
-
-        private fun SheetPattern.title() = when (this) {
-            SheetPattern.STRIPES -> "Stripes"; SheetPattern.DOTS -> "Dots"; SheetPattern.GINGHAM -> "Gingham"; SheetPattern.GRID -> "Grid"
-            SheetPattern.FLORAL -> "Flowers"; SheetPattern.PLAIN, SheetPattern.PICTURE -> ""
-        }
     }
+}
+
+/** What a printed pattern is called on a bench. */
+internal fun SheetPattern.title() = when (this) {
+    SheetPattern.STRIPES -> "Stripes"; SheetPattern.DOTS -> "Dots"; SheetPattern.GINGHAM -> "Gingham"; SheetPattern.GRID -> "Grid"
+    SheetPattern.FLORAL -> "Flowers"; SheetPattern.PLAIN -> "Plain"; SheetPattern.PICTURE -> ""
 }

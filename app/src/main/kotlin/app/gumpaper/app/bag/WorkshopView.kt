@@ -58,6 +58,7 @@ import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Fastening
 import app.gumpaper.core.model.KEEPSAKE_TOOLS
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectLook
@@ -67,6 +68,7 @@ import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SHEET_TOOLS
+import app.gumpaper.core.model.ONE_OF_EACH
 import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
@@ -135,6 +137,7 @@ class WorkshopView(
     internal var letterBench: LetterBench? = null
         private set
     internal var rulerBench: RulerBench? = null
+    internal var eraserBench: EraserBench? = null
         private set
     internal var stickerDesk: StickerDesk? = null
         private set
@@ -144,7 +147,7 @@ class WorkshopView(
     /** A cover, spine, flap or divider being decorated up close (BAG-17, LETTER-01), if any. */
     internal var decorBoard: DecorBoard? = null
         private set
-    private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: letterBench ?: rulerBench ?: bench
+    private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: letterBench ?: rulerBench ?: eraserBench ?: bench
 
     /** The pouch or pen roll lying open in place on this divider (BAG-16), if any. */
     var openContainer: Id? = null
@@ -540,6 +543,11 @@ class WorkshopView(
 
     fun openBench(item: Id) {
         val it = contents.item(item) ?: return
+        if (it.stationery.tool == ToolType.ERASER) {
+            closeBench()
+            eraserBench = show(EraserBench(context, workshop, item, meshes, { styleOf(it) as? EraserStyle }, firstPen(), testPapers, eraser.px) { closeBench() })
+            return
+        }
         val style = it.stationery.style ?: return
         if (it.stationery.keepsake != null) return // locked for good (TOOL-06)
         val desk = pictures
@@ -628,8 +636,8 @@ class WorkshopView(
     private fun firstPen(): BrushStyle = contents.inkTools().firstOrNull { it.stationery.tool == ToolType.PEN }?.stationery?.style?.let(styleOf) as? BrushStyle ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
 
     fun closeBench() {
-        listOfNotNull(bench, padBench, letterBench, rulerBench, stickerDesk, cutting).forEach { removeView(it) }
-        bench = null; padBench = null; letterBench = null; rulerBench = null; stickerDesk = null; cutting = null
+        listOfNotNull(bench, padBench, letterBench, rulerBench, eraserBench, stickerDesk, cutting).forEach { removeView(it) }
+        bench = null; padBench = null; letterBench = null; rulerBench = null; eraserBench = null; stickerDesk = null; cutting = null
         table.invalidate()
     }
 
@@ -653,12 +661,6 @@ class WorkshopView(
         val id = workshop.create(ToolType.LETTERING, base, freeSpot(d, ToolType.LETTERING))
         openContainer?.let { workshop.putIn(id, it) }
         return id.also { openBench(it) }
-    }
-
-    /** A new ruler, wooden to begin with, on the bench ready to change. */
-    internal fun makeRuler(): Id? {
-        val d = divider ?: return null
-        return workshop.create(ToolType.RULER, RulerStyle(), freeSpot(d, ToolType.RULER)).also { openBench(it) }
     }
 
     /** Puts a new sticker in the open sticker book, or the bag's first, shows it there, and opens its bench. */
@@ -721,7 +723,6 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Tool(ToolType.WAX), "Wax pencil") { makeTool(ToolType.WAX) },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.HEADING), "Heading stencil") { makeStencil() },
                 MakeCard.Entry(MakeIcon.Tool(ToolType.TWEEZERS), "Tweezers") { makeTweezers() },
-                MakeCard.Entry(MakeIcon.Tool(ToolType.RULER), "Ruler") { makeRuler() },
             )),
             MakeCard.Group("Paper, stickers and tape", listOf(
                 MakeCard.Entry(MakeIcon.Piece(ToolType.STICKY_NOTE, StarterBag.STICKY), "Sticky notes") { makePad(ToolType.STICKY_NOTE) },
@@ -1539,9 +1540,10 @@ class WorkshopView(
             // The eraser always keeps a quick slot (owner, 2026-12-20): anywhere else, it springs back.
             if (dragged?.stationery?.tool == ToolType.ERASER) { note("The eraser always stays in a quick slot."); return }
             if (bin.contains(x, y)) {
+                if (dragged?.stationery?.tool == ToolType.RULER) { note("There is one ruler, and it always stays in your bag."); return }
                 if (holder == null || kept != null) workshop.trash(kept?.stationery?.id ?: id)
                 else {
-                    val n = contents.itemsIn(id).size
+                    val n = contents.itemsIn(id).count { it.stationery.tool != ToolType.RULER } // the ruler stays
                     if (n == 0) workshop.trashContainer(id)
                     else AlertDialog.Builder(context).setMessage("Move this ${holder.container.kind.label()} and the $n things in it to the wastebasket?")
                         .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
@@ -1635,7 +1637,7 @@ class WorkshopView(
                 workshop.restyleContainer(id, if (h.container.material == "mesh") "canvas" else "mesh", h.container.argb)
             }
             items += item(IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) {
-                val n = contents.itemsIn(id).size
+                val n = contents.itemsIn(id).count { it.stationery.tool != ToolType.RULER } // the ruler stays
                 if (n == 0 || kept) workshop.trashContainer(id)
                 else AlertDialog.Builder(context).setMessage("Move this ${h.container.kind.label()} and the $n things in it to the wastebasket?")
                     .setPositiveButton("Move to wastebasket") { _, _ -> workshop.trashContainer(id) }.setNegativeButton("Keep", null).show()
@@ -1646,13 +1648,14 @@ class WorkshopView(
         internal fun itemMenu(id: Id, x: Float, y: Float) {
             val item = contents.item(id) ?: return
             val eraser = item.stationery.tool == ToolType.ERASER
+            val only = item.stationery.tool in ONE_OF_EACH
             val inSlots = id in contents.quickSlotIds
             val items = ArrayList<HoldMenu.Item>()
             val keepsake = item.stationery.keepsake
             if (keepsake != null) items += item(IconDrawable.Icon.KEEPSAKE, "See its clippings") { onCollection(keepsake) }
-            if (!eraser && item.stationery.style != null && keepsake == null) items += item(IconDrawable.Icon.EDIT, "Edit") { openBench(id) }
-            if (!eraser) items += item(IconDrawable.Icon.COPY, "Duplicate") { workshop.duplicate(id) }
-            items += item(IconDrawable.Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots",
+            if ((eraser || item.stationery.style != null) && keepsake == null) items += item(IconDrawable.Icon.EDIT, "Edit") { openBench(id) }
+            if (!only) items += item(IconDrawable.Icon.COPY, "Duplicate") { workshop.duplicate(id) }
+            if (!eraser) items += item(IconDrawable.Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots",
                 enabled = inSlots || contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS) { workshop.toggleQuickSlot(id) }
             // A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too.
             val taped = !contents.label(id).isEmpty
@@ -1662,7 +1665,7 @@ class WorkshopView(
             val loose = !eraser && !inSlots && item.place.container == null
             if (loose) items += item(IconDrawable.Icon.REDO, "Turn a quarter") { turn(id, Arrange.snapAngle(item.place.rotDeg + 90f)) }
             if (loose && item.place.rotDeg != 0f) items += item(IconDrawable.Icon.UNDO, "Stand upright") { turn(id, 0f) }
-            if (!eraser) items += item(IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) { workshop.trash(id) }
+            if (!only) items += item(IconDrawable.Icon.THROW_AWAY, "Delete", danger = true) { workshop.trash(id) }
             menu(x, y, if (keepsake != null) item.stationery.tool.keepsakeTitle() else item.stationery.tool.title(), items)
         }
 
@@ -1723,7 +1726,7 @@ class WorkshopView(
                 },
                 item(IconDrawable.Icon.STICKER, "Decorate it") { decorateDivider(d) },
                 item(IconDrawable.Icon.THROW_AWAY, "Delete divider", danger = true) {
-                    val n = contents.items.count { it.place.divider == d.id } + contents.containersOn(d.id).size
+                    val n = contents.items.count { it.place.divider == d.id && it.stationery.tool !in ONE_OF_EACH } + contents.containersOn(d.id).size
                     val books = booksOn(d.id).size
                     // BAG-03: deleting a divider with contents asks first.
                     if (n == 0 && books == 0) workshop.trashDivider(d.id)

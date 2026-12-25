@@ -12,10 +12,14 @@ import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.EraserKind
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.Place
+import app.gumpaper.core.model.RulerMaterial
+import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.SHEET_TOOLS
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
@@ -26,6 +30,7 @@ import java.nio.file.Files
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -73,15 +78,54 @@ class WorkshopTest {
         assertEquals(listOf(ToolType.PEN, ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.ERASER), slots)
     }
 
-    /** RULER-05, BAG-18: three rulers beside the highlighters, once per bag, and their looks survive a reload. */
-    @Test fun starterBagHasThreeRulers() {
+    private fun BagContents.rulers() = (trashed().filterIsInstance<BagContents.Trashed.Tool>().map { it.item } + items).filter { it.stationery.tool == ToolType.RULER }
+
+    /** TOOL-01, BAG-18: one plain wooden ruler beside the highlighters; a bag that had several keeps the first. */
+    @Test fun starterBagHasOneWoodenRuler() {
         val s = setup()
-        StarterBag.seedRulersOnce(s.writer, s.bag, Id::new, t)
-        val c = s.reload().contents
-        val rulers = c.items.filter { it.stationery.tool == ToolType.RULER }.sortedBy { it.place.xMm }
-        val read = Store(JdbcDb(s.path))
-        assertEquals(StarterBag.RULERS, rulers.map { read.look(it.stationery.style!!) })
-        assertEquals(setOf("highlighter"), rulers.map { r -> c.liveDividers.first { it.id == r.place.divider }.icon }.toSet())
+        StarterBag.seedRulerOnce(s.writer, s.bag, Id::new, t)
+        val c = s.reload().contents; val one = c.rulers().single()
+        assertEquals(RulerStyle(), s.writer.look(one.stationery.style!!))
+        assertEquals("highlighter", c.divider(one.place.divider)!!.icon)
+
+        // As a preview build left it: three, the first in the wastebasket, the last in a quick slot.
+        val more = List(2) { i -> Stationery(Id.new(), s.bag, ToolType.RULER, s.writer.internStyle(RulerStyle(RulerMaterial.BRASS), Id.new()), createdAt = t + 5 + i) }
+        more.forEach { s.writer.insertStationery(it, one.place) }
+        s.writer.db.exec("UPDATE stationery SET trashed_at = 5 WHERE id = ?", one.stationery.id.toBytes())
+        s.writer.setQuickSlots(s.bag, s.writer.quickSlots(s.bag) + more[1].id)
+        s.writer.db.exec("DELETE FROM meta WHERE key LIKE 'bag.ruler.%'")
+        StarterBag.seedRulerOnce(s.writer, s.bag, Id::new, t)
+        val after = s.reload().contents
+        assertEquals(listOf(more[0].id), after.rulers().map { it.stationery.id })
+        assertTrue(more[1].id !in after.quickSlotIds)
+    }
+
+    /** TOOL-01: the ruler and the eraser are never made, copied or thrown away; only their looks change. */
+    @Test fun thereIsAlwaysOneRulerAndOneEraser() {
+        val s = setup(); val w = s.workshop()
+        val ruler = w.contents.ruler!!; val eraser = w.contents.eraser!!; val at = ruler.place
+        for (i in listOf(ruler, eraser)) {
+            assertFailsWith<IllegalArgumentException> { w.create(i.stationery.tool, null, at) }
+            assertNull(w.duplicate(i.stationery.id)); w.trash(i.stationery.id)
+        }
+        assertTrue(w.contents.trashed().isEmpty())
+        val looks = listOf(ruler to RulerStyle(RulerMaterial.BRASS), eraser to EraserStyle(EraserKind.BLOCK))
+        for ((i, look) in looks) w.setStyle(i.stationery.id, look)
+        s.reload().contents.let { c -> assertEquals(looks.map { it.second }, listOf(c.ruler, c.eraser).map { s.writer.look(it!!.stationery.style!!) }) }
+        w.undo(); assertNull(w.contents.eraser!!.stationery.style, "a look is undoable")
+
+        // What it lies in goes to the wastebasket without it, and an undo puts it back in.
+        val pouch = w.addContainer(ContainerKind.POUCH, "canvas", 0xFF35524A.toInt(), Place(at.divider, 40.0, 60.0))
+        assertTrue(w.putIn(ruler.stationery.id, pouch)); w.trashContainer(pouch)
+        assertEquals(at.divider to null, w.contents.ruler!!.place.let { it.divider to it.container }); assertTrue(w.contents.ruler in w.contents.items)
+        w.undo(); assertEquals(pouch, w.contents.ruler!!.place.container)
+        w.trashDivider(at.divider); assertTrue(w.contents.ruler in w.contents.items)
+        w.dispose(at.divider); assertTrue(s.reload().contents.let { it.ruler in it.items })
+
+        // Even with every divider gone, the next one has it.
+        w.contents.liveDividers.map { it.id }.forEach(w::trashDivider); w.emptyWastebasket()
+        val d = w.addDivider(0xFF35524A.toInt(), "pen")
+        assertEquals(d, s.reload().contents.let { c -> c.items.single { it.stationery.tool == ToolType.RULER }.place.divider })
     }
 
     @Test fun everyStarterBagHasTheSamePensInItsLoops() {
@@ -243,7 +287,7 @@ class WorkshopTest {
         val roll = w.contents.containers.single { it.container.kind == ContainerKind.PEN_ROLL }.container.id
         w.trashContainer(roll)
         assertEquals(listOf(roll, tints.id, pen), w.contents.trashed().map { it.id }, "newest first, contents go with their divider or container")
-        assertEquals(9, (w.contents.trashed()[1] as BagContents.Trashed.Panel).items.size)
+        assertEquals(6, (w.contents.trashed()[1] as BagContents.Trashed.Panel).items.size)
         // Restoring a tool goes back where it was.
         w.restore(pen)
         assertEquals(pens.id, w.contents.item(pen)!!.place.divider)
@@ -423,8 +467,8 @@ class WorkshopTest {
         val s = setup()
         val w = s.workshop()
         val tints = w.contents.liveDividers[3]
-        // Six tints and three rulers live there; the starter highlighter and wax in quick slots are on the flap instead.
-        assertEquals(7, w.contents.itemsOn(tints.id).size)
+        // Six tints and the ruler live there; the starter highlighter and wax in quick slots are on the flap instead.
+        assertEquals(5, w.contents.itemsOn(tints.id).size)
         w.trashDivider(tints.id)
         assertEquals(4, w.contents.liveDividers.size)
         assertEquals(9, w.contents.inkTools().size)

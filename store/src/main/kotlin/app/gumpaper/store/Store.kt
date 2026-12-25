@@ -17,6 +17,7 @@ import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.Face
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.Mark
@@ -694,7 +695,7 @@ class Store(val db: Db) {
 
     /** Returns the id of the stored snapshot equal to [style], storing it with [newId] if new. */
     fun internStyle(style: ToolLook, newId: Id): Id {
-        val text = when (style) { is BrushStyle -> BrushStyleCodec.encode(style); is Sheet -> LookCodec.encode(style); is LetterStyle -> style.encode(); is RulerStyle -> style.encode() }
+        val text = when (style) { is BrushStyle -> BrushStyleCodec.encode(style); is Sheet -> LookCodec.encode(style); is LetterStyle -> style.encode(); is RulerStyle -> style.encode(); is EraserStyle -> style.encode() }
         val hash = BrushStyleCodec.hash(text)
         db.queryOne("SELECT id FROM brush_style WHERE hash = ?", hash) { Id.fromBytes(it.bytes(0)) }?.let { return it }
         db.exec("INSERT INTO brush_style(id, hash, data) VALUES (?, ?, ?)", newId.toBytes(), hash, text)
@@ -709,7 +710,7 @@ class Store(val db: Db) {
     private val looks = ConcurrentHashMap<Id, ToolLook>()
 
     /** What a stationery item with style [id] looks like: its ink, or its pieces. */
-    fun look(id: Id): ToolLook? = looks[id] ?: db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: LetterStyle.decode(t) ?: RulerStyle.decode(t) ?: BrushStyleCodec.decode(t) }
+    fun look(id: Id): ToolLook? = looks[id] ?: db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: LetterStyle.decode(t) ?: RulerStyle.decode(t) ?: EraserStyle.decode(t) ?: BrushStyleCodec.decode(t) }
         ?.also { looks[id] = it }
 
     // Notes (Section 6): each with exactly one margin section surface.
