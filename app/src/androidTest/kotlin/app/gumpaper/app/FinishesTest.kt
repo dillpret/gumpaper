@@ -150,14 +150,14 @@ class FinishesTest {
                 val tape = w { makePad(ToolType.TAPE)!! }.also { made += it }
                 choose("Metallic"); assertEquals(Finish.METALLIC, (look(tape) as Sheet).look.finish); shot("172-tape-bench-metallic")
                 w { closeBench() }
-                val ruler = w { makeRuler()!! }.also { made += it }
+                val ruler = w { workshop.contents.ruler!!.stationery.id.also { openBench(it) } }
                 w { rulerBench!!.commit(rulerBench!!.made.copy(finish = Finish.GLITTER)) }; assertEquals(Finish.GLITTER, (look(ruler) as RulerStyle).finish); shot("173-ruler-bench-glitter")
                 // Paper notes come in matte and glossy only.
                 w { closeBench() }
                 made += w { makePad(ToolType.STICKY_NOTE)!! }
                 assertEquals(listOf(true, true, false, false), listOf("Matte", "Glossy", "Metallic", "Glitter").map { n -> w { find(this) { it.contentDescription?.toString() == n } != null } })
             } finally {
-                w { closeBench(); made.forEach { workshop.trash(it) } }
+                w { closeBench(); workshop.setStyle(workshop.contents.ruler!!.stationery.id, RulerStyle()); made.forEach { workshop.trash(it) } }
                 st { bag.closeWorkshop(); closeNotebook() }
             }
         }

@@ -9,6 +9,8 @@ import app.gumpaper.core.model.Coded
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.EraserKind
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.InkTexture
@@ -71,7 +73,10 @@ class SampleDataTest {
         has(ToolType.entries, tools.map { it.tool }); has(ContainerKind.entries, store.containers(bag).map { it.kind })
         has(Nib.entries, inks.map { it.nib }); has(InkTexture.entries, inks.map { it.texture }); has(Finish.entries, inks.map { it.finish })
         assertEquals(BrushStyle.INK_TOOLS, inks.map { it.tool }.toSet())
-        has(RulerMaterial.entries, looks.filterIsInstance<RulerStyle>().map { it.material }); has(Finish.entries, looks.filterIsInstance<RulerStyle>().map { it.finish })
+        val kept = store.db.query("SELECT id FROM brush_style") { app.gumpaper.core.Id.fromBytes(it.bytes(0)) }.map { store.look(it) }
+        has(RulerMaterial.entries, kept.filterIsInstance<RulerStyle>().map { it.material }); has(Finish.entries, kept.filterIsInstance<RulerStyle>().map { it.finish })
+        has(EraserKind.entries, kept.filterIsInstance<EraserStyle>().map { it.kind }); assertEquals(EraserStyle.PATTERNS.toSet(), kept.filterIsInstance<EraserStyle>().map { it.pattern }.toSet())
+        assertEquals(listOf(1, 1), listOf(ToolType.RULER, ToolType.ERASER).map { t -> tools.count { it.tool == t } }, "one of each")
         assertTrue(looks.any { it is LetterStyle } && looks.any { it is Sheet && it.look.picture != null })
         assertEquals(listOf(false, true), tools.filter { it.keepsake != null }.map { k -> store.containers(bag).any { it.id == k.keepsake && it.trashedAt != null } }.sorted(), "one Keepsake in use and one thrown away")
     }

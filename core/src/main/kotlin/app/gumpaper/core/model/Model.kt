@@ -118,6 +118,9 @@ enum class ToolType(override val code: String) : Coded {
 /** The tools that lay a piece of paper, a sticker or a strip of tape down instead of leaving ink (WU-26, WU-27). */
 val SHEET_TOOLS = setOf(ToolType.STICKY_NOTE, ToolType.SCRAP, ToolType.STICKER, ToolType.TAPE)
 
+/** The tools a bag has exactly one of (TOOL-01): their looks change, but they are never made, copied or thrown away. */
+val ONE_OF_EACH = setOf(ToolType.ERASER, ToolType.RULER)
+
 /** The tools that can be made a Keepsake (TOOL-06). */
 val KEEPSAKE_TOOLS = setOf(ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX, ToolType.STICKER, ToolType.TAPE, ToolType.STICKY_NOTE)
 

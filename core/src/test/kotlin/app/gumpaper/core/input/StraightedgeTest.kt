@@ -37,7 +37,7 @@ class StraightedgeTest {
 
     @Test fun linesRunThroughWhereThePenLanded() {
         val r = level.copy(deg = 30f)
-        val l = r.line(100f, 50f, 5f, fromEdge = true)
+        val l = r.line(100f, 50f, 5f)
         near(l.xAt(0f), 100f); near(l.yAt(0f), 50f)
         val s = l.along(400f, 60f)
         // The nearest point on the line: the way back to the pen is square to the ruler.
@@ -47,16 +47,15 @@ class StraightedgeTest {
     }
 
     @Test fun levelAndUprightLinesAreExact() {
-        for (d in listOf(0f, 180f, -180f)) { val l = level.copy(deg = d).line(13f, 17f, 0f, false); assertEquals(17f, l.yAt(l.along(900f, 300f))); near(l.xAt(l.along(900f, 300f)), 900f) }
-        for (d in listOf(90f, -90f)) { val l = level.copy(deg = d).line(13f, 17f, 0f, false); assertEquals(13f, l.xAt(l.along(900f, 300f))); near(l.yAt(l.along(900f, 300f)), 300f) }
+        for (d in listOf(0f, 180f, -180f)) { val l = level.copy(deg = d).line(13f, 17f, 0f); assertEquals(17f, l.yAt(l.along(900f, 300f))); near(l.xAt(l.along(900f, 300f)), 900f) }
+        for (d in listOf(90f, -90f)) { val l = level.copy(deg = d).line(13f, 17f, 0f); assertEquals(13f, l.xAt(l.along(900f, 300f))); near(l.yAt(l.along(900f, 300f)), 300f) }
     }
 
     @Test fun aPenOnTheRulerDrawsAlongItsNearerEdge() {
-        assertEquals(395f, level.line(300f, 450f, 5f, fromEdge = true).y)
-        assertEquals(605f, level.line(300f, 580f, 5f, fromEdge = true).y)
-        assertEquals(450f, level.line(300f, 450f, 5f, fromEdge = false).y)
+        assertEquals(395f, level.line(300f, 450f, 5f).y)
+        assertEquals(605f, level.line(300f, 580f, 5f).y)
         // Past its end is not on it.
-        assertEquals(450f, level.line(1100f, 450f, 5f, fromEdge = true).y)
+        assertEquals(450f, level.line(1100f, 450f, 5f).y)
     }
 
     @Test fun turnsAboutTheFingers() {

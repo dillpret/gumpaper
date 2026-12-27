@@ -6,6 +6,7 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
+import app.gumpaper.core.model.ONE_OF_EACH
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.ToolType
@@ -107,6 +108,9 @@ class BagContents(
     /** The one eraser (TOOL-01). It lives in its own quick slot, never on a divider or in a container. */
     val eraser: Item? get() = itemMap.values.firstOrNull { it.stationery.tool == ToolType.ERASER && it.stationery.trashedAt == null }
 
+    /** The one ruler (TOOL-01), wherever it lies, even on a divider that is in the wastebasket. */
+    val ruler: Item? get() = itemMap.values.firstOrNull { it.stationery.tool == ToolType.RULER && it.stationery.trashedAt == null }
+
     /** Ink tools in bag order: divider by divider, then top to bottom, left to right. */
     fun inkTools(): List<Item> {
         val order = liveDividers.withIndex().associate { (i, d) -> d.id to i }
@@ -136,7 +140,7 @@ class BagContents(
         val out = ArrayList<Trashed>()
         val deadDividers = dividerMap.values.filter { it.trashedAt != null }.map { it.id }.toSet()
         for (d in dividerMap.values) if (d.trashedAt != null)
-            out += Trashed.Panel(d, itemMap.values.filter { it.place.divider == d.id && it.stationery.tool != ToolType.ERASER }, containerMap.values.filter { it.place.divider == d.id })
+            out += Trashed.Panel(d, itemMap.values.filter { it.place.divider == d.id && it.stationery.tool !in ONE_OF_EACH }, containerMap.values.filter { it.place.divider == d.id })
         for (h in containerMap.values) if (h.container.trashedAt != null && h.place.divider !in deadDividers)
             out += Trashed.Box(h, itemMap.values.filter { it.place.container == h.container.id })
         for (i in itemMap.values) if (i.stationery.trashedAt != null && i.place.divider !in deadDividers &&
