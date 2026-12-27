@@ -18,6 +18,8 @@ import app.gumpaper.core.model.InkPortion
  */
 class BagInkPortions(val owner: Id, val ink: LabelInk) {
     private val byMark = HashMap<Id, LabelInk.Stroke>()
+    /** Pieces as strokes: one the eraser leaves alone stays the same stroke, so it isn't shaped again for every frame. */
+    private val cut = HashMap<Id, LabelInk.Stroke?>()
     val portions: List<InkPortion> = ink.strokes.mapIndexed { i, s ->
         val id = Id.of(owner.hi xor SALT, owner.lo + i + 1)
         byMark[id] = s
@@ -39,7 +41,7 @@ class BagInkPortions(val owner: Id, val ink: LabelInk) {
     fun replaced(removed: Collection<InkPortion>, added: Collection<InkPortion>): LabelInk {
         val gone = removed.mapTo(HashSet()) { it.id }
         val kept = portions.zip(ink.strokes).filter { it.first.id !in gone }.map { it.second }
-        val pieces = added.mapNotNull { p -> strokeOf(p)?.let { toStroke(p, it) } }
+        val pieces = added.mapNotNull { p -> cut.getOrPut(p.id) { strokeOf(p)?.let { toStroke(p, it) } } }
         return LabelInk(kept + pieces, LabelInk.Space.OBJECT)
     }
 

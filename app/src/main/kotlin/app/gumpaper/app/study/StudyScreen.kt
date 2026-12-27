@@ -651,7 +651,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         newNoteButton.visibility = GONE; focusSwatch.visibility = GONE; pasteButton.visibility = VISIBLE; pictureButton.visibility = VISIBLE
         pasting.closePastePreview(); inHand.cancelPending()
         things.wireNotebookClips(n)
-        n.input.pen = hand.ink; n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = input.eraserRadiusPx
+        n.input.pen = hand.ink; n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = { input.eraserRadiusPx }
         n.input.onEdited = { refreshUndo(); collections.peekPrints() }
         n.input.onFingerDrag = hand::hintStylus
         n.onEdited = { refreshUndo(); collections.peekPrints() }

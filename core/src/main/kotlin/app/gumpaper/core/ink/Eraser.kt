@@ -25,22 +25,35 @@ fun interface PortionSource {
  * is exposed, so it never erases through a covering object and clips exactly at surface edges.
  * Surviving pieces keep their mark, so note links and Keepsake categories survive. A whole drag
  * is one undo step (SAFE-03): [finish] returns it as one [Op.ReplacePortions].
+ *
+ * A pen reports several hundred positions a second, so [sweep] only marks what it touched. The
+ * pieces left are worked out when somebody asks, which is about once a frame ([changes]).
  */
 class EraseSession(
     private val stack: SurfaceStack,
     val radiusMm: Double,
+    /** Ink as it was when the eraser came down; it does not change under the session. */
     private val source: PortionSource,
     /** Half the widest width the portion's brush can draw, in surface millimetres. */
     private val halfWidth: (InkPortion) -> Double,
     private val newId: () -> Id,
 ) {
-    private val removedOriginals = LinkedHashMap<Id, InkPortion>()
-    private val liveFragments = LinkedHashMap<Id, InkPortion>()
-    private val decoded = HashMap<Id, StrokePoints>()
+    /**
+     * What the eraser did since it was last asked: stored portions now gone, pieces of this
+     * session gone again, new pieces, and the area of each surface that looks different.
+     */
+    class Change(val removed: List<InkPortion>, val dropped: List<InkPortion>, val added: List<InkPortion>, val areas: Map<Id, MmRect>)
 
-    /** Portions the session has changed so far, for live redraw: removed and added. */
-    val removedSoFar: Collection<InkPortion> get() = removedOriginals.values
-    val addedSoFar: Collection<InkPortion> get() = liveFragments.values
+    /** Every portion looked at closely so far, by id, and those the eraser has touched, in order. */
+    private val looked = HashMap<Id, Worn>()
+    private val touched = LinkedHashSet<Worn>()
+    /** Those touched since [changes] was last asked. */
+    private val dirty = LinkedHashSet<Worn>()
+    private val near = HashMap<Id, Pair<MmRect, List<InkPortion>>>()
+
+    /** Portions the session has changed so far: removed and added. */
+    val removedSoFar: Collection<InkPortion> get() = touched.map { it.ink }
+    val addedSoFar: Collection<InkPortion> get() { touched.forEach(Worn::cut); return touched.flatMap { it.pieces.values } }
 
     /** Erases along view segment a to b. Returns true if any ink changed. */
     fun sweep(ax: Double, ay: Double, bx: Double, by: Double): Boolean {
@@ -48,103 +61,150 @@ class EraseSession(
         var changed = false
         for (layer in stack.layers) {
             val placed = layer.placed
-            val s = placed.placement.scale
             val local = placed.placement.viewRectToLocal(sweep)
-            val la = placed.placement.toLocal(ax, ay); val lb = placed.placement.toLocal(bx, by)
-            for (p in current(placed.surface, local.outset(MAX_HALF_WIDTH_MM))) {
-                if (!p.bounds.intersects(local)) continue
-                val pieces = cut(placed, p, la, lb, radiusMm / s) ?: continue
-                changed = true
-                if (liveFragments.remove(p.id) == null) removedOriginals[p.id] = p
-                decoded.remove(p.id)
-                pieces.forEach { liveFragments[it.id] = it }
+            val radius = radiusMm / placed.placement.scale
+            val a = placed.placement.toLocal(ax, ay); val b = placed.placement.toLocal(bx, by)
+            for (p in inkNear(placed.surface, local)) {
+                val worn = looked.getOrPut(p.id) { Worn(p, halfWidth(p), (radius / 3.0).coerceIn(MIN_STEP_MM, MAX_STEP_MM)) }
+                if (rub(worn, placed, a, b, radius)) { touched += worn; dirty += worn; changed = true }
             }
         }
         return changed
     }
 
-    /** The whole gesture as one edit op, or null if nothing was erased. */
-    fun finish(): Op.ReplacePortions? =
-        if (removedOriginals.isEmpty()) null else Op.ReplacePortions(removedOriginals.values.toList(), liveFragments.values.toList())
-
-    private fun current(surface: Id, local: MmRect): List<InkPortion> =
-        source.near(surface, local).filter { it.id !in removedOriginals } +
-            liveFragments.values.filter { it.surface == surface && it.bounds.intersects(local) }
-
-    private fun cut(placed: SurfacePlacement, p: InkPortion, a: MmPoint, b: MmPoint, radius: Double): List<InkPortion>? {
-        val pts = decoded.getOrPut(p.id) { StrokeCodec.decode(p.points) }
-        val ox = p.origin.x; val oy = p.origin.y
-        val reach = radius + halfWidth(p)
-        val step = max(0.1, min(radius / 3.0, 1.0))
-
-        fun erased(x: Double, y: Double): Boolean {
-            if (distToSegment(x, y, a.x, a.y, b.x, b.y) > reach) return false
-            val v = placed.placement.toView(x, y)
-            return stack.ownerAt(v.x, v.y)?.surface == placed.surface
+    /** What changed since the last call, or null when nothing did. */
+    fun changes(): Change? {
+        if (dirty.isEmpty()) return null
+        val removed = ArrayList<InkPortion>(); val dropped = ArrayList<InkPortion>(); val added = ArrayList<InkPortion>()
+        val areas = HashMap<Id, MmRect>()
+        for (w in dirty) {
+            w.cut()
+            if (!w.told) { w.told = true; removed += w.ink }
+            val now = w.pieces.values.mapTo(HashSet()) { it.id }; val before = w.shown.mapTo(HashSet()) { it.id }
+            dropped += w.shown.filter { it.id !in now }; added += w.pieces.values.filter { it.id !in before }
+            w.shown = w.pieces.values.toList()
+            areas.merge(w.ink.surface, w.area, MmRect::union); w.area = MmRect.EMPTY
         }
-
-        val xs = ArrayList<Double>(); val ys = ArrayList<Double>(); val ps = ArrayList<Float>(); val ts = ArrayList<Int>()
-        val gone = ArrayList<Boolean>()
-        var any = false
-        fun emit(x: Double, y: Double, pr: Float, t: Int, e: Boolean) { xs += x; ys += y; ps += pr; ts += t; gone += e; any = any || e }
-        fun pr(i: Int) = pts.pressure?.get(i) ?: 1f
-        fun tm(i: Int) = pts.timeMs?.get(i) ?: 0
-
-        emit(ox + pts.xs[0], oy + pts.ys[0], pr(0), tm(0), erased(ox + pts.xs[0], oy + pts.ys[0]))
-        for (i in 1 until pts.size) {
-            val x0 = ox + pts.xs[i - 1]; val y0 = oy + pts.ys[i - 1]
-            val x1 = ox + pts.xs[i]; val y1 = oy + pts.ys[i]
-            val len = hypot(x1 - x0, y1 - y0)
-            if (distToSegment((x0 + x1) / 2, (y0 + y1) / 2, a.x, a.y, b.x, b.y) - len / 2 <= reach) {
-                val n = max(1, ceil(len / step).toInt())
-                for (k in 1 until n) {
-                    val u = k.toDouble() / n
-                    val x = x0 + (x1 - x0) * u; val y = y0 + (y1 - y0) * u
-                    emit(x, y, (pr(i - 1) + (pr(i) - pr(i - 1)) * u).toFloat(), (tm(i - 1) + (tm(i) - tm(i - 1)) * u).toInt(), erased(x, y))
-                }
-                emit(x1, y1, pr(i), tm(i), erased(x1, y1))
-            } else {
-                emit(x1, y1, pr(i), tm(i), false)
-            }
-        }
-        if (!any) return null
-
-        val pieces = ArrayList<InkPortion>()
-        val pad = halfWidth(p)
-        var start = -1
-        for (i in 0..gone.size) {
-            val keep = i < gone.size && !gone[i]
-            if (keep && start < 0) start = i
-            if (!keep && start >= 0) {
-                val n = i - start
-                var length = 0.0
-                for (j in start + 1 until i) length += hypot(xs[j] - xs[j - 1], ys[j] - ys[j - 1])
-                if (n >= 2 && length >= halfWidth(p) * 0.5) pieces += piece(p, xs, ys, ps, ts, start, i, pad)
-                start = -1
-            }
-        }
-        return pieces
+        dirty.clear()
+        return Change(removed, dropped, added, areas)
     }
 
-    private fun piece(p: InkPortion, xs: List<Double>, ys: List<Double>, ps: List<Float>, ts: List<Int>, from: Int, to: Int, pad: Double): InkPortion {
-        val src = decoded[p.id]
-        val n = to - from
-        val origin = MmPoint(floor(xs[from]), floor(ys[from]))
-        val t0 = ts[from]
-        val pts = StrokePoints(
-            FloatArray(n) { (xs[from + it] - origin.x).toFloat() },
-            FloatArray(n) { (ys[from + it] - origin.y).toFloat() },
-            if (src?.pressure != null) FloatArray(n) { ps[from + it] } else null,
-            if (src?.timeMs != null) IntArray(n) { ts[from + it] - t0 } else null,
-        )
-        val bytes = StrokeCodec.encode(pts)
-        val bounds = StrokeCodec.decode(bytes).bounds().offset(origin.x, origin.y).outset(pad)
-        return InkPortion(newId(), p.mark, p.surface, origin, bounds, bytes)
+    /** The whole gesture as one edit op, or null if nothing was erased. */
+    fun finish(): Op.ReplacePortions? = if (touched.isEmpty()) null else Op.ReplacePortions(removedSoFar.toList(), addedSoFar.toList())
+
+    /** Ink that meets [local]. It is read a little wider than asked, so most movements need no read at all. */
+    private fun inkNear(surface: Id, local: MmRect): List<InkPortion> {
+        val had = near[surface]?.takeIf { (area, _) -> local.minX >= area.minX && local.minY >= area.minY && local.maxX <= area.maxX && local.maxY <= area.maxY }
+        val (_, ink) = had ?: local.outset(READ_AROUND_MM).let { it to source.near(surface, it) }.also { near[surface] = it }
+        return ink.filter { it.bounds.intersects(local) }
+    }
+
+    /** Marks the points of [w] under the capsule a to b (local millimetres) as gone; true if any were left there. */
+    private fun rub(w: Worn, placed: SurfacePlacement, a: MmPoint, b: MmPoint, radius: Double): Boolean {
+        val reach = radius + w.half
+        val minX = min(a.x, b.x) - reach; val maxX = max(a.x, b.x) + reach; val minY = min(a.y, b.y) - reach; val maxY = max(a.y, b.y) + reach
+        var any = false
+        for (i in w.gone.indices) {
+            if (w.gone[i]) continue
+            val x = w.xs[i]; val y = w.ys[i]
+            if (x < minX || x > maxX || y < minY || y > maxY || distToSegment(x, y, a.x, a.y, b.x, b.y) > reach) continue
+            val v = placed.placement.toView(x, y)
+            if (stack.ownerAt(v.x, v.y)?.surface != placed.surface) continue
+            w.take(i); any = true
+        }
+        return any
+    }
+
+    /**
+     * A portion the eraser is working on: its points, with more put in between so that a cut falls
+     * close to the eraser's edge ([step] apart at most), and which of them are gone.
+     */
+    private inner class Worn(val ink: InkPortion, val half: Double, step: Double) {
+        val xs: DoubleArray; val ys: DoubleArray
+        private val ps: FloatArray?; private val ts: IntArray?
+        /** The stroke's own points, as opposed to those put in between. */
+        private val own: BooleanArray
+        val gone: BooleanArray
+
+        /** The pieces left, by the first and last point of each. One the eraser didn't touch again stays the very same. */
+        var pieces: Map<Pair<Int, Int>, InkPortion> = emptyMap()
+            private set
+        private var stale = false
+        /** What looks different since [changes] was asked, and the pieces it told of then. */
+        var area = MmRect.EMPTY
+        var shown: List<InkPortion> = emptyList()
+        var told = false
+
+        init {
+            val pts = StrokeCodec.decode(ink.points); val n = pts.size
+            fun between(i: Int) = max(1, ceil(hypot((pts.xs[i] - pts.xs[i - 1]).toDouble(), (pts.ys[i] - pts.ys[i - 1]).toDouble()) / step).toInt())
+            var size = min(n, 1); for (i in 1 until n) size += between(i)
+            xs = DoubleArray(size); ys = DoubleArray(size); own = BooleanArray(size); gone = BooleanArray(size)
+            val pressure = pts.pressure; val time = pts.timeMs
+            ps = pressure?.let { FloatArray(size) }; ts = time?.let { IntArray(size) }
+            var at = 0
+            for (i in 0 until n) {
+                val parts = if (i == 0) 1 else between(i); val from = max(0, i - 1)
+                for (k in 1..parts) {
+                    val u = k.toDouble() / parts
+                    xs[at] = ink.origin.x + pts.xs[from] + (pts.xs[i] - pts.xs[from]) * u
+                    ys[at] = ink.origin.y + pts.ys[from] + (pts.ys[i] - pts.ys[from]) * u
+                    if (pressure != null) ps!![at] = (pressure[from] + (pressure[i] - pressure[from]) * u).toFloat()
+                    if (time != null) ts!![at] = (time[from] + (time[i] - time[from]) * u).toInt()
+                    own[at] = k == parts; at++
+                }
+            }
+        }
+
+        fun take(i: Int) {
+            gone[i] = true; stale = true
+            // As far as its line reached on either side.
+            for (j in max(0, i - 1)..min(xs.size - 1, i + 1)) area = area.union(MmRect(xs[j], ys[j], xs[j], ys[j]).outset(half + EDGE_MM))
+        }
+
+        /** Works out [pieces]. A crumb too short to see goes too. */
+        fun cut() {
+            if (!stale) return
+            stale = false
+            val left = LinkedHashMap<Pair<Int, Int>, InkPortion>()
+            var start = -1
+            for (i in 0..gone.size) {
+                val keep = i < gone.size && !gone[i]
+                if (keep && start < 0) start = i
+                if (keep || start < 0) continue
+                var length = 0.0
+                for (j in start + 1 until i) length += hypot(xs[j] - xs[j - 1], ys[j] - ys[j - 1])
+                if (i - start >= 2 && length >= half * 0.5) (start to i).let { run -> left[run] = pieces[run] ?: piece(start, i) }
+                else for (j in start until i) take(j)
+                start = -1
+            }
+            stale = false
+            pieces = left
+        }
+
+        /** Points [from] until [to]: the stroke's own ones and the two ends, so cutting adds nothing in between. */
+        private fun piece(from: Int, to: Int): InkPortion {
+            val at = (from until to).filter { own[it] || it == from || it == to - 1 }
+            val origin = MmPoint(floor(xs[from]), floor(ys[from]))
+            val bytes = StrokeCodec.encode(StrokePoints(
+                FloatArray(at.size) { (xs[at[it]] - origin.x).toFloat() },
+                FloatArray(at.size) { (ys[at[it]] - origin.y).toFloat() },
+                ps?.let { p -> FloatArray(at.size) { p[at[it]] } },
+                ts?.let { t -> IntArray(at.size) { t[at[it]] - t[from] } },
+            ))
+            val bounds = StrokeCodec.decode(bytes).bounds().offset(origin.x, origin.y).outset(half)
+            return InkPortion(newId(), ink.mark, ink.surface, origin, bounds, bytes)
+        }
     }
 
     companion object {
-        /** Broad-phase allowance for the widest brush (a wide highlighter), in millimetres. */
-        const val MAX_HALF_WIDTH_MM = 15.0
+        /** How far round the eraser ink is read at once, in millimetres. */
+        const val READ_AROUND_MM = 15.0
+        /** How far apart points on a stroke may be: a cut falls within this of the eraser's edge, whatever its size. */
+        const val MIN_STEP_MM = 0.1
+        const val MAX_STEP_MM = 0.25
+        /** Room round what is rubbed out for a line's rough edge and the new end it leaves. */
+        const val EDGE_MM = 1.0
 
         fun distToSegment(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
             val dx = bx - ax; val dy = by - ay

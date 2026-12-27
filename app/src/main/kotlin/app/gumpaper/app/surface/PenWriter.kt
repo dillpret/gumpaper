@@ -2,6 +2,7 @@ package app.gumpaper.app.surface
 
 import android.graphics.Matrix
 import android.graphics.Path
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.ink.authoring.InProgressStrokeId
@@ -135,6 +136,11 @@ class PenWriter(
     private var erase: EraseSession? = null
     private var lastEx = 0.0; private var lastEy = 0.0
     private var eraserPx = 9f
+    /** Rubbing out shows about once a frame, however often the pen reports. */
+    private var rubbedAt = 0L
+    private var rubView: View? = null
+    private val showRubbed = Runnable { rubWaiting = false; showErase() }
+    private var rubWaiting = false
 
     /** Erase sweep cost, for the debug overlay. */
     var lastSweepMs = 0.0; private set
@@ -157,14 +163,14 @@ class PenWriter(
         target = t
         if (eraser) {
             eraserPx = eraserRadiusPx
-            t.live.clearFresh()
+            rubView = v; rubbedAt = 0L
             // The eraser is a fixed size on screen, like a real one held over the page.
             val radiusMm = (eraserRadiusPx / t.pxPerMm).toDouble()
             erase = t.own?.eraser(radiusMm) ?: EraseSession(t.stack(erasing = true), radiusMm,
                 { s, r -> doc!!.inkIn(s, r, withPreview = false).map { markStyles[it.portion.mark] = it.style; it.portion } },
                 { Brushes.reachMm(styleOf(markStyles.getValue(it.mark))) }, Id::new)
             val (x, y) = t.toSurface(e.x, e.y); lastEx = x; lastEy = y
-            sweep(e.x, e.y)
+            sweep(e.x, e.y); showErase()
             return true
         }
         val p = pen ?: return false
@@ -200,6 +206,8 @@ class PenWriter(
         if (erase != null) {
             for (h in 0 until e.historySize) sweep(e.getHistoricalX(idx, h), e.getHistoricalY(idx, h))
             sweep(e.getX(idx), e.getY(idx))
+            if (SystemClock.uptimeMillis() - rubbedAt >= RUB_MS) showErase()
+            else if (!rubWaiting) { rubWaiting = true; rubView?.postOnAnimation(showRubbed) }
             return
         }
         if (selfDrawn != null) {
@@ -226,16 +234,16 @@ class PenWriter(
         if (session != null && t != null) {
             // The lift's own position is the end of the sweep (the last stretch was left unerased).
             if (!canceled) e.findPointerIndex(pointer).coerceAtLeast(0).let { sweep(e.getX(it), e.getY(it)) }
+            showErase()
             val op = session.finish()
-            erase = null
+            endErase()
             t.eraserCursor(null)
             val keeper = t.own
             if (keeper != null) { keeper.commitErase(op?.takeIf { !canceled }); if (op != null && !canceled) t.edited() }
             else if (op != null && !canceled) {
-                doc!!.perform(Edit(Id.new(), workspace!!, listOf(op)))
-                doc!!.clearPreview(redraw = false)
+                doc!!.keepRubbed(Edit(Id.new(), workspace!!, listOf(op)))
                 t.edited()
-            } else doc!!.clearPreview(redraw = true)
+            } else doc!!.dropRubbed()
         }
         selfDrawn?.let { o ->
             selfDrawn = null
@@ -258,22 +266,31 @@ class PenWriter(
         pointer = -1; stroke = null; target = null
     }
 
-    /** Erases as the pen moves: the surface shows the result during the stroke, not after it. */
+    /** Erases as the pen moves: the surface shows the result during the stroke, not after it ([showErase]). */
     private fun sweep(vx: Float, vy: Float) {
         val t = target ?: return
         val session = erase ?: return
         val (x, y) = t.toSurface(vx, vy)
         val t0 = System.nanoTime()
-        val changed = session.sweep(lastEx, lastEy, x, y)
+        session.sweep(lastEx, lastEy, x, y)
         lastEx = x; lastEy = y
-        if (changed) {
-            val keeper = t.own
-            if (keeper != null) keeper.previewErase(session.removedSoFar, session.addedSoFar)
-            else doc!!.showPreview(session.removedSoFar, session.addedSoFar) { markStyles.getValue(it.mark) }
-        }
         lastSweepMs = (System.nanoTime() - t0) / 1e6; maxSweepMs = maxOf(maxSweepMs, lastSweepMs)
         t.eraserCursor(Triple(vx, vy, eraserPx))
     }
+
+    /** Shows what the eraser has done since the last time. */
+    private fun showErase() {
+        val t = target ?: return
+        val session = erase ?: return
+        rubbedAt = SystemClock.uptimeMillis()
+        val change = session.changes() ?: return
+        val keeper = t.own
+        if (keeper != null) { keeper.previewErase(session.removedSoFar, session.addedSoFar); return }
+        t.live.rub((change.removed + change.dropped).mapTo(HashSet()) { it.id }, t.freshOn(change.added).map { it to styleOf(markStyles.getValue(it.mark)) })
+        doc!!.rub(change) { markStyles.getValue(it.mark) }
+    }
+
+    private fun endErase() { erase = null; rubView?.removeCallbacks(showRubbed); rubWaiting = false; rubView = null }
 
     /** Adds the pen's positions (with the batched history) to the surface's wet stroke. */
     private fun wetTo(t: WriteTarget, e: MotionEvent) {
@@ -302,7 +319,7 @@ class PenWriter(
     /** Drops the stroke or erase under the pen without keeping it (a pen tap meant as a tap). */
     fun cancel() {
         val t = target
-        erase?.let { erase = null; t?.eraserCursor(null); val k = t?.own; if (k != null) k.commitErase(null) else doc!!.clearPreview(redraw = true) }
+        erase?.let { endErase(); t?.eraserCursor(null); val k = t?.own; if (k != null) k.commitErase(null) else doc!!.dropRubbed() }
         selfDrawn?.let { selfDrawn = null; it.target.live.endWet() }
         pointer = -1; target = null
     }
@@ -366,5 +383,10 @@ class PenWriter(
             done()
             lastHandOffMs = (System.nanoTime() - t0) / 1e6
         }
+    }
+
+    private companion object {
+        /** The least time between showing two bits of rubbing out, in milliseconds. */
+        const val RUB_MS = 8L
     }
 }

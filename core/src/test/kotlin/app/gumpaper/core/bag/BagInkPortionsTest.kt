@@ -9,6 +9,7 @@ import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 // Spec: BAG-19, TOOL-05
@@ -31,6 +32,18 @@ class BagInkPortionsTest {
         assertTrue(after.strokes.all { it.style == style && it.argb == 0xFF223344.toInt() && it.widthMm == 0.6f })
         assertTrue(after.strokes.all { s -> (0 until s.points).none { s.xy[it * 2] in 34.5f..35.5f } })
         assertEquals(LabelInk.Space.OBJECT, after.space)
+    }
+
+    @Test fun aPieceLeftAloneStaysTheSameStroke() {
+        val bag = BagInkPortions(owner, LabelInk(listOf(line()), LabelInk.Space.OBJECT))
+        val stack = SurfaceStack(listOf(SurfaceStack.Layer(SurfacePlacement(owner, Placement2D.at(0.0, 0.0), Region.EVERYWHERE))))
+        val session = EraseSession(stack, 1.0, bag.source, bag::halfWidth, Id::new)
+        session.sweep(25.0, 0.0, 25.0, 10.0)
+        val first = bag.replaced(session.removedSoFar, session.addedSoFar).strokes
+        session.sweep(45.0, 0.0, 45.0, 10.0)
+        val then = bag.replaced(session.removedSoFar, session.addedSoFar).strokes
+        assertEquals(3, then.size)
+        assertSame(first[0], then[0], "drawn from what was made for it before")
     }
 
     @Test fun untouchedStrokesStayAsTheyWere() {
