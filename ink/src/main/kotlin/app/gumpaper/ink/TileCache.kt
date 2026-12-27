@@ -133,6 +133,8 @@ class TileCache(
     private val worn = HashMap<TileKey, Wear>()
     /** Tiles drawn again in part since they were last drawn whole. */
     private val mended = HashSet<TileKey>()
+    /** True while some tile was drawn again only in part, and is still to be drawn whole. */
+    val mending: Boolean get() = mended.isNotEmpty()
     /** The drawable copies of tiles being mended, so the next bit of the same tile needn't read it back. Used by tile threads. */
     private class Base(val bitmap: Bitmap, val epoch: Long)
     private val bases = object : LinkedHashMap<TileKey, Base>() {

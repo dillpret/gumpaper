@@ -138,8 +138,7 @@ class EraserTest {
             val c = MotionEvent.PointerCoords().apply { x = bit; y = h * 0.58f; pressure = 0.6f; size = 0.01f }
             val e = MotionEvent.obtain(t, t, MotionEvent.ACTION_UP, 1, arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
             v.dispatchTouchEvent(e); e.recycle(); true }
-        val epoch = on(s) { view().tiles.get(key)!!.epoch }
-        waitFor("the whole tile drawn again once the eraser rests") { fresh() && on(s) { view().tiles.get(key)!!.epoch } > epoch }
+        waitFor("the whole tile drawn again once the eraser rests") { on(s) { !view().tiles.mending } && fresh() }
         val off = differ(during, tile())
         assertTrue("$off pixels changed when the whole tile was drawn", off <= 40)
         on(s) { a -> a.study!!.undo(); true }
