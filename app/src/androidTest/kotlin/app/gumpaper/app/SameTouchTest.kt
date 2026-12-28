@@ -17,7 +17,6 @@ import app.gumpaper.text.layout.NotebookBinding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -42,13 +41,17 @@ class SameTouchTest {
         val x = paper.left + paper.width * 0.45f
         val y = paper.height * 0.55f
         private var downAt = 0L
+        private var lastAt = 0L
 
         fun send(action: Int, vararg at: Pair<Float, Float>, pen: Boolean = false) = on(s) { a ->
-            val now = SystemClock.uptimeMillis(); if (action == MotionEvent.ACTION_DOWN) downAt = now
+            val now = maxOf(SystemClock.uptimeMillis(), lastAt + 10); lastAt = now; if (action == MotionEvent.ACTION_DOWN) downAt = now
             val e = event(action, now, at.toList(), pen)
             if (action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_EXIT) touch.onHover(e) else a.study!!.ipv.dispatchTouchEvent(e)
             true
         }
+
+        /** Sends what [act] sends in one turn of the main thread, so on a slow machine no hold can come in between. */
+        fun atOnce(act: () -> Unit) { on(s) { act(); true } }
 
         private fun event(action: Int, now: Long, at: List<Pair<Float, Float>>, pen: Boolean): MotionEvent {
             val props = Array(at.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = if (pen) MotionEvent.TOOL_TYPE_STYLUS else MotionEvent.TOOL_TYPE_FINGER } }
@@ -65,19 +68,25 @@ class SameTouchTest {
         }
 
         fun wobble(byDp: Float) {
-            send(MotionEvent.ACTION_DOWN, x to y); Thread.sleep(30)
-            send(MotionEvent.ACTION_MOVE, x + byDp * dp to y); Thread.sleep(30)
-            send(MotionEvent.ACTION_UP, x + byDp * dp to y); Thread.sleep(200)
+            atOnce {
+                send(MotionEvent.ACTION_DOWN, x to y)
+                send(MotionEvent.ACTION_MOVE, x + byDp * dp to y)
+                send(MotionEvent.ACTION_UP, x + byDp * dp to y)
+            }
+            Thread.sleep(200)
         }
 
         /** Two fingers land, spread to [by] times as far apart, and lift. */
         fun pinch(by: Float) {
             val r = 60 * dp
-            send(MotionEvent.ACTION_DOWN, x - r to y)
-            send(SECOND_DOWN, x - r to y, x + r to y); Thread.sleep(30)
-            for (i in 1..6) { val d = r * (1 + (by - 1) * i / 6); send(MotionEvent.ACTION_MOVE, x - d to y, x + d to y); Thread.sleep(16) }
-            send(SECOND_UP, x - r * by to y, x + r * by to y)
-            send(MotionEvent.ACTION_UP, x - r * by to y); Thread.sleep(400)
+            atOnce {
+                send(MotionEvent.ACTION_DOWN, x - r to y)
+                send(SECOND_DOWN, x - r to y, x + r to y)
+                for (i in 1..6) { val d = r * (1 + (by - 1) * i / 6); send(MotionEvent.ACTION_MOVE, x - d to y, x + d to y) }
+                send(SECOND_UP, x - r * by to y, x + r * by to y)
+                send(MotionEvent.ACTION_UP, x - r * by to y)
+            }
+            waitFor("$name: the pinch to be over") { on(s) { paper.gestureLevel == null } }
         }
     }
 
@@ -89,24 +98,26 @@ class SameTouchTest {
         // Two fingers never tap, even when they don't move.
         assertEquals("${h.name}: two fingers don't tap", 0, h.taps { h.pinch(1f) })
 
-        // A pinch zooms by as much as the fingers spread, and lets go of its tile level afterwards.
+        // A pinch zooms by as much as the fingers spread, and lets go of its tile level afterwards (which [Hands.pinch] waits for).
         val was = on(h.s) { h.paper.pxPerMm }
         h.pinch(1.3f)
         assertEquals("${h.name}: a pinch", 1.3f, on(h.s) { h.paper.pxPerMm } / was, 0.02f)
-        assertNull("${h.name}: the pinch is over", h.paper.gestureLevel)
         h.pinch(1 / 1.3f)
 
         // CTRL-04: the pen coming near turns a resting finger into a palm, so nothing is held.
-        h.send(MotionEvent.ACTION_DOWN, h.x to h.y); Thread.sleep(150)
-        h.send(MotionEvent.ACTION_HOVER_ENTER, h.x to h.y, pen = true); Thread.sleep(700)
+        h.atOnce {
+            h.send(MotionEvent.ACTION_DOWN, h.x to h.y)
+            h.send(MotionEvent.ACTION_HOVER_ENTER, h.x to h.y, pen = true)
+        }
+        Thread.sleep(700)
         assertFalse("${h.name}: a palm holds nothing", on(h.s) { held() })
         h.send(MotionEvent.ACTION_HOVER_EXIT, h.x to h.y, pen = true)
         h.send(MotionEvent.ACTION_CANCEL, h.x to h.y); Thread.sleep(500)
 
         // A finger alone does hold, and a second one landing meanwhile leaves no pinch behind.
         val oy = on(h.s) { h.paper.oy }
-        h.send(MotionEvent.ACTION_DOWN, h.x to h.y); Thread.sleep(700)
-        assertTrue("${h.name}: a finger holds", on(h.s) { held() })
+        h.send(MotionEvent.ACTION_DOWN, h.x to h.y)
+        waitFor("${h.name}: a finger to hold") { on(h.s) { held() } }
         h.send(SECOND_DOWN, h.x to h.y, h.x + 90 * h.dp to h.y)
         h.send(SECOND_UP, h.x to h.y, h.x + 90 * h.dp to h.y)
         h.send(MotionEvent.ACTION_UP, h.x to h.y); Thread.sleep(400)
