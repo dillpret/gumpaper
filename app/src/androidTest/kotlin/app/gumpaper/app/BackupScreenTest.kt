@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: BACKUP-01, BACKUP-02, BACKUP-05, BACKUP-06, BACKUP-07, AC-21, PRIV-01
+// Spec: SAVE-08, SAFE-05, AC-46, BACKUP-01, BACKUP-02, BACKUP-03, BACKUP-05, BACKUP-06, BACKUP-07, AC-21, PRIV-01
 
 import android.content.Context
 import android.content.ContextWrapper
