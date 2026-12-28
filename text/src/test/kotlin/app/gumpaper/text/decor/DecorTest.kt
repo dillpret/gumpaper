@@ -6,6 +6,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.Laid
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.ObjectLook
@@ -39,11 +40,11 @@ class DecorTest {
         val tape = Decor.Piece(Decor.item(Id.new(), wearer, SurfaceKind.TAPE, ObjectLook(tapeEnd = TapeEnd.JAGGED, seed = 7).madeOf(Material.WASHI), MmSize(40.0, 12.0), 1.0, 2.0))
         val words = Decor.lettering(Id.new(), wearer, set("Holy Bible", LetterSetting(LetterStyle(sizeMm = 8f), stacked = true)), 4.0, 5.0, 0f, 1f)
         val bytes = Decor.NONE.plus(sticker).plus(tape).plus(words).encode()
-        val back = Decor.decode(bytes, wearer)
+        val back = Decor.decode(Laid(bytes!!, mapOf(sticker.id to sticker.ink)), wearer)
         assertEquals(listOf(sticker.id, tape.id, words.id), back.pieces.map { it.id })
         for ((was, now) in listOf(sticker, tape, words).zip(back.pieces)) {
             assertEquals(was.item.copy(surface = was.item.surface.copy(orderKey = now.item.surface.orderKey)), now.item)
-            assertContentEquals(was.ink.encode(), now.ink.encode())
+            assertEquals(was.ink.strokes, now.ink.strokes, "the ink beside it"); assertEquals(LabelInk.Space.OBJECT, now.ink.space)
         }
         assertEquals(words.lettering!!.text, back.pieces[2].lettering!!.text); assertContentEquals(words.lettering!!.layout.encode(), back.pieces[2].lettering!!.layout.encode())
         assertContentEquals(bytes, back.encode())
@@ -59,7 +60,7 @@ class DecorTest {
                 for (b in listOf(l.text.encode(), l.setting.encode().toByteArray(), l.layout.encode())) { writeInt(b.size); write(b) }
             }
         }.toByteArray()
-        val p = Decor.decode(old, wearer).pieces.single()
+        val p = Decor.decode(Laid(old), wearer).pieces.single()
         assertEquals(id, p.id); assertEquals(l.text, p.lettering!!.text); assertEquals(l.setting, p.lettering!!.setting)
         assertEquals(listOf(3.5, 20.25, l.widthMm, l.heightMm), listOf(p.item.xMm, p.item.yMm, p.item.widthMm, p.item.heightMm))
         assertEquals(emptySet(), Decor.picturesIn(Kept.LAID, old))
@@ -67,15 +68,15 @@ class DecorTest {
 
     @Test fun nothingIsKeptOfNothing() {
         assertNull(Decor.NONE.encode()); assertEquals(emptyList(), Decor.decode(null, wearer).pieces)
-        assertFails("a later format is not guessed at") { Decor.decode(byteArrayOf(9, 0, 0, 0, 0), wearer) }
+        assertFails("a later format is not guessed at") { Decor.decode(Laid(byteArrayOf(9, 0, 0, 0, 0)), wearer) }
         for (what in Kept.entries) assertEquals(emptySet(), Decor.picturesIn(what, null))
-        for (what in listOf(Kept.INK, Kept.SPINE_OUT, Kept.PLACE)) assertEquals(emptySet(), Decor.picturesIn(what, byteArrayOf(1)), "ink and marks have no pictures")
+        for (what in listOf(Kept.LABEL, Kept.SPINE_OUT, Kept.PLACE)) assertEquals(emptySet(), Decor.picturesIn(what, byteArrayOf(1)), "ink and marks have no pictures")
     }
 
     @Test fun theStackFollowsItsKeys() {
         fun at(v: Long) = Decor.Piece(Decor.item(Id.new(), wearer, SurfaceKind.SCRAP, ObjectLook(), MmSize(10.0, 10.0), 0.0, 0.0, stackKey = Placed.stackKeyOf(v)))
         val top = at(9); val low = at(-3); val mid = at(1)
-        val back = Decor.decode(Decor.of(listOf(top, low, mid)).encode(), wearer).pieces
+        val back = Decor.decode(Laid(Decor.of(listOf(top, low, mid)).encode()!!), wearer).pieces
         assertEquals(listOf(low.id, mid.id, top.id), back.map { it.id })
         assertEquals(back.map { it.id }, back.shuffled().sortedWith { a, b -> Placed.STACK.compare(a.item, b.item) }.map { it.id }, "a read stack has keys of its own")
     }

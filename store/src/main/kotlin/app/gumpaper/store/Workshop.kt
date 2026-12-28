@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.BookPlace
+import app.gumpaper.core.bag.InkOn
 import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.LabelInk
@@ -227,16 +228,18 @@ class Workshop(
         // Its tab picture is starter ink, erasable like anything written on the bag (owner, 2026-12-19).
         // A ruler left without a divider, when the last one was deleted, is on the new one.
         val live = contents.liveDividers.mapTo(HashSet()) { it.id }
-        perform(Op.AddDivider(d), *rulerOut({ it.divider !in live }) { it.copy(divider = d.id, container = null) }, Op.SetKept(bag, KeptOn(d.id, Kept.INK), null, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
+        perform(Op.AddDivider(d), *rulerOut({ it.divider !in live }) { it.copy(divider = d.id, container = null) }, *starter(d.id, icon))
         return d.id
     }
+
+    private fun starter(divider: Id, icon: String) = contents.wear.relabelled(bag, divider, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H)).toTypedArray()
 
     fun restyleDivider(id: Id, argb: Int = contents.divider(id)!!.argb, icon: String = contents.divider(id)!!.icon, tabX: Float = contents.divider(id)!!.tabX) {
         val d = contents.divider(id) ?: return
         val to = d.copy(argb = argb, icon = icon, tabX = tabX.coerceIn(0f, 1f))
         if (to == d) return
         // Choosing a picture redraws the tab's ink as that picture, in the same undo step.
-        if (icon != d.icon) perform(Op.SetDivider(d, to), Op.SetKept(bag, KeptOn(id, Kept.INK), contents.labelBytes(id), TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
+        if (icon != d.icon) perform(Op.SetDivider(d, to), *starter(id, icon))
         else perform(Op.SetDivider(d, to))
     }
 
@@ -382,7 +385,10 @@ class Workshop(
             }
         }
         if (t is BagContents.Trashed.Panel) { gone += BagInk.ofDivider(t.divider.id) }
-        for (g in gone) for (what in Kept.entries) contents.kept(g, what)?.let { ops += Op.SetKept(bag, KeptOn(g, what), it, null) }
+        for (g in gone) {
+            for (what in Kept.entries) contents.wear.kept(g, what)?.let { ops += Op.SetKept(bag, KeptOn(g, what), it, null) }
+            for ((on, strokes) in contents.wear.allInk(g)) ops += Op.SetInk(bag, on, strokes, emptyList())
+        }
         val slots = contents.quickSlotIds
         if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))
         permanently(ops)
@@ -395,7 +401,7 @@ class Workshop(
      * Writes or wipes the drawn label on [owner] (TOOL-05, BAG-02, BAG-17) as one undo step.
      * An empty label is no label.
      */
-    fun setLabel(owner: Id, ink: LabelInk) { change(owner, Kept.INK, if (ink.isEmpty) null else ink.encode())?.let { perform(it) } }
+    fun setLabel(owner: Id, ink: LabelInk) { contents.wear.relabelled(bag, owner, ink).let { if (it.isNotEmpty()) perform(*it.toTypedArray()) } }
 
     /**
      * Lays [decor] on [wearer] as one undo step (BAG-14, BAG-17, LETTER-01), together with the ink
@@ -404,15 +410,17 @@ class Workshop(
      * was put back leaves it.
      */
     fun setDecor(wearer: Id, decor: Decor, ink: LabelInk? = null) {
-        val ops = listOfNotNull(
-            ink?.let { change(wearer, Kept.INK, if (it.isEmpty) null else it.encode()) },
-            change(wearer, Kept.LAID, decor.encode()),
-            change(wearer, Kept.TAKEN_OFF, binAfter(wearer, decor).encode()),
-        )
+        val bin = binAfter(wearer, decor)
+        // Ink stays with what it is on, so taking a thing off or putting it back moves none. Only a thing gone for good takes its ink.
+        val written = (bin.things.map { it.piece } + decor.pieces).associateBy { it.id }
+        val inked = contents.wear.allInk(wearer).keys.mapNotNull { it.thing } + written.filterValues { it.ink.hasInk }.keys
+        val ops = ink?.let { contents.wear.relabelled(bag, wearer, it) }.orEmpty() +
+            inked.distinct().mapNotNull { contents.wear.rewritten(bag, InkOn(wearer, it), written[it]?.ink?.strokes.orEmpty()) } +
+            listOfNotNull(change(wearer, Kept.LAID, decor.encode()), change(wearer, Kept.TAKEN_OFF, bin.encode()))
         if (ops.isNotEmpty()) perform(*ops.toTypedArray())
     }
 
-    private fun bin(wearer: Id) = DecorBin.decode(contents.kept(wearer, Kept.TAKEN_OFF), wearer)
+    private fun bin(wearer: Id) = DecorBin.decode(contents.wear.takenOff(wearer), wearer)
 
     private fun binAfter(wearer: Id, decor: Decor): DecorBin {
         val there = decor.pieces.mapTo(HashSet()) { it.id }
@@ -439,7 +447,8 @@ class Workshop(
 
     /** Throws [things] away for good (SAFE-12; the caller confirms first); the bag's undo history goes with them, as in [dispose]. */
     fun disposeTakenOff(things: List<TakenOff>) {
-        val ops = things.groupBy { it.wearer }.mapNotNull { (w, l) -> change(w, Kept.TAKEN_OFF, bin(w).without(l.mapTo(HashSet()) { it.piece.id }).encode()) }
+        val ops = things.groupBy { it.wearer }.mapNotNull { (w, l) -> change(w, Kept.TAKEN_OFF, bin(w).without(l.mapTo(HashSet()) { it.piece.id }).encode()) } +
+            things.mapNotNull { contents.wear.rewritten(bag, InkOn(it.wearer, it.piece.id), emptyList()) }
         if (ops.isNotEmpty()) permanently(ops)
     }
 
@@ -462,7 +471,7 @@ class Workshop(
 
     /** Keeping [to] as [what] of [wearer], or null when that is what is kept already. */
     private fun change(wearer: Id, what: Kept, to: ByteArray?): Op.SetKept? {
-        val from = contents.kept(wearer, what)
+        val from = contents.wear.kept(wearer, what)
         return if (from == null && to == null || from != null && to != null && from.contentEquals(to)) null else Op.SetKept(bag, KeptOn(wearer, what), from, to)
     }
 
@@ -500,7 +509,7 @@ class Workshop(
                 store.swatches(bag),
                 store.quickSlots(bag),
                 store.containers(bag).mapNotNull { c -> store.place(c.id)?.let { c to it } },
-                store.kept(bag),
+                store.wear(bag),
             )
             return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH) { saves.onTrouble("older undo steps can't be read", it) }, saves, intern)
         }

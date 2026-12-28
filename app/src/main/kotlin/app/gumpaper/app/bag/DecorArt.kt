@@ -14,6 +14,7 @@ import app.gumpaper.app.surface.LyingArtist
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.Laid
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.ink.Region
@@ -56,13 +57,13 @@ object DecorArt {
 
     internal class Picture(val decor: Decor, val argb: Int, val stamp: Int, val bmp: Bitmap)
 
-    private class Read(val bytes: ByteArray, val decor: Decor)
+    private class Read(val laid: Laid, val decor: Decor)
     private val read = HashMap<Id, Read>()
 
-    /** What is laid on [wearer], from its [bytes]: read once and kept until they change. */
-    fun decor(wearer: Id, bytes: ByteArray?): Decor = synchronized(read) {
-        if (bytes == null) { read.remove(wearer); return Decor.NONE }
-        read[wearer]?.takeIf { it.bytes === bytes || it.bytes.contentEquals(bytes) }?.decor ?: Decor.decode(bytes, wearer).also { read[wearer] = Read(bytes, it) }
+    /** What is [laid] on [wearer]: read once and kept until they change. */
+    fun decor(wearer: Id, laid: Laid?): Decor = synchronized(read) {
+        if (laid == null) { read.remove(wearer); return Decor.NONE }
+        read[wearer]?.takeIf { it.laid.sameAs(laid) }?.decor ?: Decor.decode(laid, wearer).also { read[wearer] = Read(laid, it) }
     }
 
     /** Something that changes with [ink], for [Worn.stamp]. */

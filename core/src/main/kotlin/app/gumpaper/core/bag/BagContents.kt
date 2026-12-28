@@ -23,7 +23,8 @@ class BagContents(
     swatches: List<Int>,
     quickSlots: List<Id> = emptyList(),
     containers: List<Pair<Container, Place>> = emptyList(),
-    kept: Map<KeptOn, ByteArray> = emptyMap(),
+    /** What its parts wear: their ink, the things on them, and how its books stand. */
+    val wear: BagWear = BagWear(),
 ) {
     class Item(val stationery: Stationery, val place: Place)
     class Holder(val container: Container, val place: Place)
@@ -61,20 +62,15 @@ class BagContents(
 
     private var slots: List<Id> = quickSlots
 
-    private val keptMap = HashMap(kept)
 
-    /** What is kept as [what] for [wearer], in its own bytes, or null. */
-    fun kept(wearer: Id, what: Kept): ByteArray? = keptMap[KeptOn(wearer, what)]
-
-    /** The drawn label on a divider, a tool or the bag's own flap (TOOL-05, BAG-02, BAG-17), as LabelInk bytes. */
-    fun labelBytes(owner: Id): ByteArray? = kept(owner, Kept.INK)
-    fun label(owner: Id): LabelInk = LabelInk.decode(labelBytes(owner))
-    /** What is laid on [wearer], as the text module's Decor bytes, or null (BAG-17, LETTER-01). */
-    fun decorOn(wearer: Id): ByteArray? = kept(wearer, Kept.LAID)
+    /** The drawn label on a divider, a tool or the bag's own flap (TOOL-05, BAG-02, BAG-17): the same object until it changes. */
+    fun label(owner: Id): LabelInk = wear.label(owner)
+    /** What is laid on [wearer], or null (BAG-17, LETTER-01): the same object until it or the ink on it changes. */
+    fun decorOn(wearer: Id): Laid? = wear.laid(wearer)
     /** Whether [book] stands spine out on the book divider (BAG-03). */
-    fun spineOut(book: Id): Boolean = kept(book, Kept.SPINE_OUT) != null
+    fun spineOut(book: Id): Boolean = wear.kept(book, Kept.SPINE_OUT) != null
     /** Where [book] was put, or null while it stands where it was first stood (BAG-02). */
-    fun bookPlace(book: Id): BookPlace? = BookPlace.decode(kept(book, Kept.PLACE))
+    fun bookPlace(book: Id): BookPlace? = BookPlace.decode(wear.kept(book, Kept.PLACE))
 
     /**
      * Quick slots in order (BAG-06), skipping items now in the wastebasket. They are physical
@@ -176,7 +172,8 @@ class BagContents(
             is Op.AddSwatch -> swatchList.add(op.index.coerceIn(0, swatchList.size), op.argb)
             is Op.RemoveSwatch -> if (op.index in swatchList.indices) swatchList.removeAt(op.index)
             is Op.SetQuickSlots -> slots = op.to
-            is Op.SetKept -> if (op.to == null) keptMap.remove(op.on) else keptMap[op.on] = op.to
+            is Op.SetKept -> wear.apply(op)
+            is Op.SetInk -> wear.apply(op)
             is Op.AddContainer -> containerMap[op.container.id] = Holder(op.container, op.place)
             is Op.RemoveContainer -> containerMap.remove(op.container.id)
             is Op.SetContainer -> containerMap[op.to.id]?.let { containerMap[op.to.id] = Holder(op.to, it.place) }

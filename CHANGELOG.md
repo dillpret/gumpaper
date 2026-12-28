@@ -4,6 +4,12 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.3.0
+
+- Writing on your bag, its tabs, books and stickers is saved one stroke at a time, like writing on
+  a page. A bag with a lot of writing on it takes far less space, and its undo history stays small.
+- Everything already on your bag is kept, but undo in the bag starts over with this update.
+
 ## 0.2.1
 
 - Long strokes no longer fall further behind the pen: highlighter, pencil, wax, glitter and textured
