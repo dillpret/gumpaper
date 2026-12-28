@@ -114,9 +114,9 @@ jobs:
             echo "android=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The app's tests take about an hour one after another, so two emulators run half each. The test
-  # runner deals the tests out by name: a new test lands in one of the halves by itself.
-  emulator-half:
+  # The app's tests take about an hour and a half one after another, so three emulators share them. The test
+  # runner deals the tests out by name: a new test lands in one of the parts by itself.
+  emulator-part:
     needs: changes
     if: needs.changes.outputs.android == 'true' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        half: [0, 1]
+        part: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
       # The emulator needs about 7.4 GB for its userdata partition; hosted runners sometimes
@@ -192,8 +192,8 @@ jobs:
             adb shell settings put global hide_error_dialogs 1 || true
             # Copy screenshots off the device as they are taken, so they survive it dying mid-run.
             (while [ ! -f stop-pull ]; do sleep 20; timeout 30 adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ >/dev/null 2>&1 || true; done &) || true
-            if [ ${{ matrix.half }} = 0 ]; then ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed; fi
-            ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.half }} || echo app >> test-failed
+            if [ ${{ matrix.part }} = 0 ]; then ./gradlew :ink:connectedDebugAndroidTest || echo ink > test-failed; fi
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.numShards=3 -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.part }} || echo app >> test-failed
             touch stop-pull
             mkdir -p emu-out
             timeout 60 adb pull /sdcard/Android/data/app.gumpaper.debug/files/screenshots emu-out/ || true
@@ -211,16 +211,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-test-reports-${{ matrix.half }}
+          name: emulator-test-reports-${{ matrix.part }}
           path: |
             emu-out/
             ink/build/reports/androidTests/
             app/build/reports/androidTests/
 
-  # Both halves together: green only when each is. Puts the pictures of both in one place.
+  # All parts together: green only when each is. Puts the pictures of all in one place.
   emulator-tests:
-    needs: emulator-half
-    if: always() && needs.emulator-half.result != 'skipped'
+    needs: emulator-part
+    if: always() && needs.emulator-part.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -229,13 +229,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         continue-on-error: true
-        with: { pattern: emulator-test-reports-*, path: /tmp/halves }
+        with: { pattern: emulator-test-reports-*, path: /tmp/parts }
       - name: Publish screenshots to the ci-results branch
         run: |
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           mkdir -p /tmp/pub/emu-out/screenshots
-          for h in 0 1; do
-            d=/tmp/halves/emulator-test-reports-$h/emu-out
+          for h in 0 1 2; do
+            d=/tmp/parts/emulator-test-reports-$h/emu-out
             cp -r $d/screenshots/. /tmp/pub/emu-out/screenshots/ || true
             for f in live-logcat logcat; do cp $d/$f.txt /tmp/pub/emu-out/$f-$h.txt || true; done
             for f in ink-results app-results; do cp -r $d/$f /tmp/pub/emu-out/$f-$h || true; done
@@ -253,9 +253,9 @@ jobs:
             sleep $((RANDOM % 10 + i * 3))
           done
           echo "::warning::The screenshots could not be published to ci-results; they are in the run's artifact."
-      - name: Both halves passed
+      - name: Every part passed
         if: always()
-        run: test "${{ needs.emulator-half.result }}" = success
+        run: test "${{ needs.emulator-part.result }}" = success
 
   # The preview APK is published only from main, and pull requests already compile the app in
   # the emulator job, so this job runs only after a merge.
