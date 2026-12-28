@@ -81,6 +81,8 @@ class MainActivity : Activity() {
     }
 
     private fun openFirst() {
+        // A screen made anew reads what is saved: what the one before it had only just done goes first.
+        if (graph.saves.unsaved > 0) graph.onSaveThread { graph.saves.flush() }
         val bible = BibleSetup.firstBible(graph)
         val draft = if (bible == null) BibleSetup.pendingDraft(graph) else null
         when {

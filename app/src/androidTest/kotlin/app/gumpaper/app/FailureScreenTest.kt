@@ -48,6 +48,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.After
@@ -409,6 +411,18 @@ class FailureScreenTest {
         made += new().map { it.id }
         assertNull(on(s) { words(it.saveWarning).firstOrNull() })
         graph.onSaveThread { it.setMeta(Settings.LAST_BIBLE, was.id.toString()) }
+    }
+
+    /** The new screen reads what is saved, so what the old one had only just done must be saved by then. */
+    @Test fun aScreenMadeAnewShowsWhatWasJustDone() = inStudy { s ->
+        for (closed in listOf(false, true)) {
+            val old = on(s) { a ->
+                graph.saveHandler.post { CountDownLatch(1).await(1, TimeUnit.SECONDS) } // a slow disk
+                a.study!!.setSplit(0.4, collapsed = closed); a.recreate(); a
+            }
+            waitFor("the new screen") { on(s) { it !== old && it.study != null } }
+            assertEquals(closed, on(s) { it.study!!.marginCollapsed })
+        }
     }
 
     /** Remembered places, sizes and choices that make no sense are no reason not to open. */
