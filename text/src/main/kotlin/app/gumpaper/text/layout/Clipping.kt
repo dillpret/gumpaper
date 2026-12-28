@@ -249,24 +249,11 @@ object Clipping {
         return c
     }
 
-    private fun nearestLine(layout: FrozenLayout, y: Double): Int {
+    internal fun nearestLine(layout: FrozenLayout, y: Double): Int {
         val lines = layout.lines
         var best = 0; var d = Double.MAX_VALUE
         val near = layout.linesIn(y - 20, y + 20).let { if (it.isEmpty()) lines.indices else it }
         for (i in near) { val c = (lines[i].top + lines[i].bottom) / 2; val dd = abs(c - y); if (dd < d) { d = dd; best = i } }
         return best
-    }
-
-    /**
-     * Sort key for where a note's text starts (MARGIN-11): chapter, verse and character offset
-     * of the first run on its first line, zero padded so keys sort as strings.
-     */
-    fun startKey(layout: FrozenLayout, fragments: List<Fragment>): String? {
-        val f = fragments.minByOrNull { it.firstLine } ?: return null
-        val line = layout.lines[f.firstLine]
-        if (line.runCount == 0) return null
-        val run = (line.firstRun until line.firstRun + line.runCount).map { layout.runs[it] }
-            .firstOrNull { it.x + it.width >= f.minX } ?: layout.runs[line.firstRun]
-        return "%04d.%04d.%08d".format(run.chapter, run.verse, run.charStart)
     }
 }

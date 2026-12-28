@@ -37,8 +37,8 @@ fun interface TileSource {
  * bitmaps on the worker so texture upload never lands on the render thread, and count against
  * the shared byte budget (PERF-13).
  *
- * An invalidated tile keeps showing its old bitmap until the new one is ready, so edits never
- * flash. The coarsest stand-ins ([TilePlan.FLOOR_LEVEL]) have a small budget of their own, so a
+ * An invalidated tile on the screen keeps showing its old bitmap until the new one is ready, so
+ * edits never flash. One nobody sees, such as at another zoom, goes at once ([shown]). The coarsest stand-ins ([TilePlan.FLOOR_LEVEL]) have a small budget of their own, so a
  * screenful of sharp tiles never pushes them out, and [ahead] keeps them ready round the screen:
  * that is what a fling faster than the tiles shows instead of bare paper.
  * All public methods are called on the main thread.
@@ -85,6 +85,10 @@ class TileCache(
     private val queue = TileQueue<TileKey>()
     private var frame = 0L
     private var epoch = 0L
+    /** The tiles of each surface its last frame was drawn from, stand-ins too. */
+    private val onScreen = HashMap<Id, HashSet<TileKey>>()
+    /** Tiles that went while they were being drawn, and the epoch from which a drawing of them is good again. */
+    private val gone = HashMap<TileKey, Long>()
 
     /** Tiles rendering at once: one per worker, so the most urgent want is chosen as late as possible. */
     val maxInFlight get() = threads
@@ -131,8 +135,30 @@ class TileCache(
     fun invalidate(surface: Id, local: MmRect) {
         epoch++
         val e = epoch
-        for (key in knownKeys(surface)) if (TileGrid.touched(key, local)) { wanted[key] = e; worn.remove(key); dropStandIn(key) }
+        for (key in knownKeys(surface)) if (TileGrid.touched(key, local)) { wanted[key] = e; worn.remove(key); dropStale(key) }
         edited()
+    }
+
+    /**
+     * A frame of [surface] is about to be drawn: the set returned is to be filled with the tiles it
+     * is drawn from. Only those keep their old picture when an edit makes them stale. Any other
+     * would show the paper as it was when it is next looked at: a clipping thrown away came back
+     * for a moment after zooming (owner, 2026-12-27).
+     */
+    fun shown(surface: Id): MutableSet<TileKey> = alsoShown(surface).also { it.clear() }
+
+    /** The same for more of [surface] in the frame it was already drawn in. */
+    fun alsoShown(surface: Id): MutableSet<TileKey> = onScreen.getOrPut(surface) { HashSet() }
+
+    /** [surface] is no longer on the screen. */
+    fun hidden(surface: Id) { onScreen.remove(surface) }
+
+    /** [key] was just made stale: it goes, unless it is on the screen, where it shows until it is redrawn. */
+    private fun dropStale(key: TileKey) {
+        dropStandIn(key)
+        if (onScreen[key.surface]?.contains(key) == true) return
+        tilesOf(key).remove(key); worn.remove(key)
+        if (key in inFlight) gone[key] = epoch
     }
 
     // ---- Writing and rubbing out: drawing again only what changed ----
@@ -181,7 +207,7 @@ class TileCache(
             val before = worn[key]
             if (before != null) worn[key] = Wear(before.area.union(local), before.since, before.rubbed || rubbed)
             else if (isFresh(key) || (inFlight[key] ?: -1L) >= need) worn[key] = Wear(local, need, rubbed)
-            wanted[key] = epoch; dropStandIn(key)
+            wanted[key] = epoch; dropStale(key)
         }
         edited()
     }
@@ -199,11 +225,11 @@ class TileCache(
 
     fun invalidateSurface(surface: Id) {
         epoch++
-        for (key in knownKeys(surface)) { wanted[key] = epoch; worn.remove(key); dropStandIn(key) }
+        for (key in knownKeys(surface)) { wanted[key] = epoch; worn.remove(key); dropStale(key) }
         edited()
     }
 
-    fun clear() { sharp.removeIf { true }; floor.removeIf { true }; wanted.clear(); worn.clear(); mended.clear(); synchronized(bases) { bases.clear() }; queue.clear(); epoch++ }
+    fun clear() { sharp.removeIf { true }; floor.removeIf { true }; wanted.clear(); worn.clear(); mended.clear(); gone.clear(); synchronized(bases) { bases.clear() }; queue.clear(); epoch++ }
 
     // ---- Stand-ins drawn ahead of time ----
 
@@ -328,8 +354,8 @@ class TileCache(
         val ahead = key == drawingAhead
         if (ahead) drawingAhead = null
         if (workers.isShutdown) return
-        // A stand-in that an edit overtook is not kept (see dropStandIn).
-        val overtaken = key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level && jobEpoch < (wanted[key] ?: 0L)
+        // A stand-in that an edit overtook is not kept (see dropStandIn), nor any tile an edit took away meanwhile.
+        val overtaken = jobEpoch < (gone.remove(key) ?: 0L) || key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level && jobEpoch < (wanted[key] ?: 0L)
         if (result != null && !overtaken) tilesOf(key).put(key, result)
         if (rubbed) redrawMendedLater()
         pump()
