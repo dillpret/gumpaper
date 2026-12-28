@@ -37,6 +37,7 @@ import app.gumpaper.app.keepsake.reference
 import app.gumpaper.app.notebook.ContentsPage
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.app.notebook.PageOverview
+import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.edit.Edit
@@ -122,7 +123,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     private val colours = TextColours(look.bodyArgb, look.verseNumberArgb, look.headingArgb, look.christArgb, look.chapterNumberArgb)
     init {
         margin.paperArgb = look.marginPaperArgb; margin.ruling = look.marginRuling
-        page.edgeArgb = when (look.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> look.edgeArgb; else -> 0xFFE7DFCF.toInt() }
+        page.edgeArgb = CoverPeek.edge(look.pageEdges, look.edgeArgb)
         page.coverArgb = look.coverArgb
     }
     private val layouts = HashMap<Id, FrozenLayout>()
@@ -295,7 +296,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
             if (surface == page.surface) { if (Looper.getMainLooper().isCurrentThread) margin.bibleInkChanged(region) else post { margin.bibleInkChanged(region) } }
             marginNotes.scheduleMarginRefresh()
         }
-        notes.onChanged = { refreshNotes(); margin.focused = notes.focused; page.focusedNote = notes.focused }
+        notes.onChanged = { refreshNotes(); marginNotes.focus(notes.focused) }
         input.margin = margin
         input.onSectionWriting = { sec, depth ->
             if (depth == null) notes.focus(sec.note.id)
@@ -663,7 +664,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         n.onHeadingDrawn = { hand.inkAgain() }
         placeTopChrome()
         n.view.onDrawn = { pageWords.drawn(n.view) }
-        n.view.onCameraChanged = { refreshReference(); refreshPagePills(); scheduleRemember() }
+        n.view.onCameraChanged = { n.moved(); refreshReference(); refreshPagePills(); scheduleRemember() }
         n.onPagesChanged = { refreshReference(); refreshPagePills() }
         ipv.setOnTouchListener(hand.byRuler(n.input))
         graph.saveMeta(openNotebookKey, book.id.toString())

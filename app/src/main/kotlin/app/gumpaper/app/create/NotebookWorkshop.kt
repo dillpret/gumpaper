@@ -22,6 +22,7 @@ import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
 import app.gumpaper.app.notebook.NotebookArt
 import app.gumpaper.app.surface.BuildInTurn
+import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -32,6 +33,7 @@ import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.PageSize
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -142,7 +144,7 @@ class NotebookWorkshop(
             swatches("Cover colour", "Shows in the bag and peeks out behind the first page. Can be changed after binding.", COVERS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
             choice("Cover material", "Leather, cloth, linen or kraft card.",
                 listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
-            choice("Page edges", "Plain, gilt or coloured, seen in the bag.",
+            choice("Page edges", "Plain, gilt or coloured, seen in the bag and down the side of the open pages.",
                 listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
         }
     }
@@ -293,6 +295,7 @@ class NotebookWorkshop(
         private var scale = 1f; private var left = 0f; private var top = 0f
         private val live = TestLine(this)
         private val paper = StillScene("sample paper", picture = false)
+        private val closed = StillScene("closed notebook", picture = false)
 
         /** The sample sheet: the page size, or a window of an endless canvas. */
         private fun sheet(b: NotebookBinding) = MmSize(b.widthMm ?: 180.0, b.heightMm ?: 240.0)
@@ -303,13 +306,15 @@ class NotebookWorkshop(
             val s = sheet(b)
             val actual = resources.displayMetrics.xdpi / 25.4f
             val room = gap * 4f
-            scale = min(actual, min((width - room) / s.width.toFloat(), (height - room * 2) / s.height.toFloat()))
-            left = (width - s.width.toFloat() * scale) / 2; top = (height - s.height.toFloat() * scale) / 2
+            // The closed notebook lies in the top right corner, and the sheet never under it.
+            val most = Ui.dp(context, 104f) / max(s.width, s.height).toFloat()
+            val bw = s.width.toFloat() * most; val bh = s.height.toFloat() * most; val bx = width - gap * 2 - bw
+            scale = min(actual, min((bx - room) / s.width.toFloat(), (height - room * 2) / s.height.toFloat()))
+            left = min((width - s.width.toFloat() * scale) / 2, bx - room / 2 - s.width.toFloat() * scale); top = (height - s.height.toFloat() * scale) / 2
             val r = RectF(left, top, left + s.width.toFloat() * scale, top + s.height.toFloat() * scale)
             canvas.drawRect(r.left + 4f, r.top + 6f, r.right + 4f, r.bottom + 6f, shadow)
-            cover.color = b.coverArgb or 0xFF000000.toInt()
-            val o = 1.5f * scale
-            canvas.drawRoundRect(r.left - o, r.top - o, r.right + o, r.bottom + o, o, o, cover)
+            val coverArgb = b.coverArgb or 0xFF000000.toInt(); val edgeArgb = CoverPeek.edge(b.pageEdges, b.edgeArgb)
+            CoverPeek.draw(canvas, r, scale, coverArgb, edgeArgb, cover)
             canvas.save()
             canvas.clipRect(r)
             canvas.translate(left, top)
@@ -318,6 +323,12 @@ class NotebookWorkshop(
             inkPaint.color = if (b.night) 0xFFE8E2D6.toInt() else 0xFF22304A.toInt()
             strokes.forEach { canvas.drawPath(it, inkPaint) }
             live.draw(canvas, inkPaint)
+            canvas.restore()
+            // Its cover, material and page edges at a glance, as it sits closed in the bag (CREATE-04).
+            val by = gap * 2f
+            canvas.drawRect(bx + 3f, by + 5f, bx + bw + 3f, by + bh + 5f, shadow)
+            canvas.save(); canvas.translate(bx, by)
+            closed.draw(canvas, bw.toInt() + 1, bh.toInt() + 1, listOf(coverArgb, b.coverMaterial, edgeArgb, bw, bh)) { BindSample.closedBook(it, 0f, 0f, bw, bh, coverArgb, b.coverMaterial, edgeArgb) }
             canvas.restore()
             // Endless sides fade into the table, so the sheet reads as part of something bigger.
             note.color = Ui.INK; note.alpha = 160; note.textSize = Ui.dp(context, 13f)

@@ -211,20 +211,20 @@ class PageOverview(
 
     /** Moves page [s] from index [from] so it lies at index [to] (NOTE-05, one undoable step). */
     fun moveTo(s: Surface, from: Int, to: Int) {
-        val stored = mode.stored
+        val kept = mode.pages.kept
         if (to == from || to < 0) return
-        val before = if (to < from) stored[to].id else stored.getOrNull(to + 1)?.id
-        NotebookShelf.move(mode.doc, mode.book.id, stored, s.id, before)
+        val before = if (to < from) kept[to].id else kept.getOrNull(to + 1)?.id
+        NotebookShelf.move(mode.doc, mode.book.id, kept, s.id, before)
     }
 
     /** The menu of a held page that was let go where it was. */
     fun menu(anchor: View, s: Surface, i: Int) {
-        val stored = mode.stored
+        val kept = mode.pages.kept
         val loc = IntArray(2); anchor.getLocationInWindow(loc)
         val me = IntArray(2); getLocationInWindow(me)
         val r = RectF((loc[0] - me[0]).toFloat(), (loc[1] - me[1]).toFloat(), (loc[0] - me[0] + anchor.width).toFloat(), (loc[1] - me[1] + anchor.height).toFloat())
         menuShown = HoldMenu.show(this, r, "Page ${i + 1}", listOf(
-            HoldMenu.Item(IconDrawable.Icon.COPY, "Duplicate") { NotebookShelf.duplicate(mode.doc, mode.book.id, stored, s.id, System.currentTimeMillis(), Id::new) },
+            HoldMenu.Item(IconDrawable.Icon.COPY, "Duplicate") { NotebookShelf.duplicate(mode.doc, mode.book.id, kept, s.id, System.currentTimeMillis(), Id::new) },
             HoldMenu.Item(IconDrawable.Icon.SHARE, "Share…") { onShare(i) },
             HoldMenu.Item(IconDrawable.Icon.THROW_AWAY, "Delete page", danger = true) { delete(s, i) },
         ))

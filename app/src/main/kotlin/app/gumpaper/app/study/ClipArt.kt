@@ -3,11 +3,13 @@ package app.gumpaper.app.study
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.keepsake.reference
 import app.gumpaper.app.pictures.CutArt
 import app.gumpaper.app.pictures.SheetArt
+import app.gumpaper.app.pictures.TornEdge
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -223,29 +225,34 @@ class ClipArt(private val graph: AppGraph) {
         // A scrap metres long is drawn only where [c] shows it.
         if (f.height > TALL_MM && c.getClipBounds(clip)) region = MmRect(region.minX, maxOf(region.minY, clip.top - 2.0), region.maxX, maxOf(clip.top - 1.0, minOf(region.maxY, clip.bottom + 2.0)))
         val window = if (framed) ObjectShape.window(size, cut).toPath() else null
-        fun inWindow(draw: () -> Unit) { if (window == null) draw() else { c.save(); c.clipPath(window); draw(); c.restore() } }
-        if (window != null) c.drawColor(cut.frameArgb or 0xFF000000.toInt())
-        // OBJECT-18: a tear is in the clipping's own paper (or its frame's), under the print, never a border round it.
-        fun torn(argb: Int) { if (cut.edge == CutEdge.TORN) CutArt.drawTornPaper(c, outline!!, shape!!, argb, k.toDouble()) }
-        if (window != null) torn(cut.frameArgb)
-        inWindow {
-            art.drawPaper(c, region, k.toDouble())
-            // A scrap lifted off paper like its own catches a little more light, so it reads as a
-            // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
-            c.drawColor(if (dark) 0x14FFFFFF else 0x0AFFFFFF)
-            // Printed on one of the bag's papers: its pattern, ruling and fibres lie under the words (PASTE-01).
-            SheetArt.draw(c, cut, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble()) { _, _ -> null }
-            if (window == null) torn(look.paperArgb)
-        }
+        val paper = { on: Canvas -> drawPaper(on, art, cut, window, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble(), dark) }
+        // OBJECT-18: only the paper is worn thin at a tear, never the words on it.
+        val torn = cut.edge == CutEdge.TORN
+        if (torn) TornEdge.draw(c, shape!!, size, cut, k.toDouble(), k.toDouble().takeIf { renderer?.vectorInk == true }, paper) else paper(c)
         val (tints, inks) = if (renderer == null) emptyList<Pair<InkPortion, BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, tints, paperArgb = look.paperArgb))
-        inWindow { art.drawPrinted(c, region, k.toDouble()); reference?.let { drawReference(c, layout, look, it, plain) } }
+        c.save(); window?.let(c::clipPath)
+        art.drawPrinted(c, region, k.toDouble()); reference?.let { drawReference(c, layout, look, it, plain) }
+        c.restore()
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
         // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
         if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, inks))
-        if (outline != null) { c.restore(); CutArt.drawCut(c, outline, k.toDouble()) }
+        if (outline != null) { c.restore(); if (!torn) CutArt.drawCut(c, outline, k.toDouble()) }
         c.restore()
         if (outline == null) ClipFade.drawEdge(c, f, k, look.paperArgb)
+    }
+
+    /** The paper of a clipping, [whole] with its padding, and its frame round [window], for the part in [region]. */
+    private fun drawPaper(c: Canvas, art: BibleArt, cut: ObjectLook, window: Path?, whole: MmRect, region: MmRect, k: Double, dark: Boolean) {
+        c.save()
+        if (window != null) { c.drawColor(cut.frameArgb or 0xFF000000.toInt()); c.clipPath(window) }
+        art.drawPaper(c, region, k)
+        // A scrap lifted off paper like its own catches a little more light, so it reads as a
+        // separate piece even on the page it was cut from (CI screenshot 2026-12-21: dark on dark).
+        c.drawColor(if (dark) 0x14FFFFFF else 0x0AFFFFFF)
+        // Printed on one of the bag's papers: its pattern, ruling and fibres lie under the words (PASTE-01).
+        SheetArt.draw(c, cut, whole, region, k) { _, _ -> null }
+        c.restore()
     }
 
     /**

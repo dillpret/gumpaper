@@ -74,6 +74,9 @@ class MovingPart(name: String = "moving") {
         @Suppress("DEPRECATION") canvas.getMatrix(at)
         if (!canvas.isHardwareAccelerated || !at.invert(back)) { draw(canvas); return }
         part = draw
+        // As large as the scene: ink that mixes with what is under it (highlighter, wax) is drawn in a
+        // layer the size of the canvas, and on a canvas without a size it went missing altogether.
+        node.setPosition(0, 0, canvas.width, canvas.height)
         again()
         canvas.save(); canvas.concat(back); canvas.drawRenderNode(node); canvas.restore()
     }
