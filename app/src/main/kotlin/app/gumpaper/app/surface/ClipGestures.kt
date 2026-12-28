@@ -92,9 +92,7 @@ class ClipGestures(val host: Host) {
     private var now: Placed? = null
     private var dragStarted = false
     private var downX = 0f; private var downY = 0f
-    private var lastCx = 0f; private var lastCy = 0f; private var lastSpan = 0f
-    private var lastAngle = 0.0
-    private var fingers = 0
+    private val fingers = Fingers { byPen }
     private val density get() = host.view.resources.displayMetrics.density
 
     /** Whether a finger held at ([x], [y]) would take hold of a clipping (the press ripple shows). */
@@ -139,7 +137,7 @@ class ClipGestures(val host: Host) {
         if (near[at] >= density * GRIP_REACH_DP) return false
         byLeft = at == 1
         from = c; now = c; dragStarted = false; mode = Mode.RESIZE
-        downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+        downX = x; downY = y; fingers.startAt(x, y)
         onDragStart?.invoke()
         return true
     }
@@ -164,7 +162,7 @@ class ClipGestures(val host: Host) {
         lastHoldId = c.id; lastHoldAt = t; lastHoldX = x; lastHoldY = y
         host.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         from = c; now = c; dragStarted = false
-        downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+        downX = x; downY = y; fingers.startAt(x, y)
         val fixed = host.fixed(c)
         mode = if (fixed) Mode.PRESS else Mode.LIFT
         host.held = if (fixed) null else c
@@ -177,7 +175,7 @@ class ClipGestures(val host: Host) {
      */
     fun grab(p: Placed, x: Float, y: Float) {
         from = p; now = p; dragStarted = false; mode = Mode.LIFT
-        downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+        downX = x; downY = y; fingers.startAt(x, y)
         host.held = p
     }
 
@@ -211,7 +209,7 @@ class ClipGestures(val host: Host) {
             val t = turnOn(shown, host.pxPerMm / density); val (tx, ty) = host.toView(shown, t.x, t.y)
             if (hypot(x - tx, y - ty) < density * GRIP_REACH_DP) {
                 from = shown; now = shown; dragStarted = false; mode = Mode.TURN
-                downX = x; downY = y; lastCx = x; lastCy = y; lastSpan = 0f; fingers = 1
+                downX = x; downY = y; fingers.startAt(x, y)
                 onDragStart?.invoke()
                 return true
             }
@@ -247,19 +245,19 @@ class ClipGestures(val host: Host) {
         val c = now ?: run { mode = Mode.NONE; return true }
         val k = host.pxPerMm.toDouble()
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> baseline(e, -1)
-            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
-                val leaving = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP) e.actionIndex else -1
-                baseline(e, leaving); lastAngle = angle(e, leaving)
-            }
+            MotionEvent.ACTION_DOWN -> fingers.track(e)
+            MotionEvent.ACTION_POINTER_DOWN -> fingers.track(e)
+            MotionEvent.ACTION_POINTER_UP -> fingers.track(e, leaving = e.actionIndex)
             MotionEvent.ACTION_MOVE -> {
-                val (cx, cy, span) = centroid(e, -1)
+                val lastCx = fingers.x; val lastCy = fingers.y; val lastSpan = fingers.span; val lastAngle = fingers.angle
+                fingers.track(e)
+                val cx = fingers.x; val cy = fingers.y; val span = fingers.span
                 // A taped clipping stays put; only letting go matters.
                 if (mode == Mode.PRESS) return true
                 // Fingers wobble while holding: only a real move drags it (UX-15). The grip moves at once.
-                val reach = (if (mode == Mode.RESIZE || mode == Mode.TURN || byPen) TAP_SLOP_DP else HOLD_DRIFT_DP) * density
+                val reach = (if (mode == Mode.RESIZE || mode == Mode.TURN || byPen) TouchRule.SLOP_DP else HOLD_DRIFT_DP) * density
                 if (!dragStarted && hypot(cx - downX, cy - downY) > reach) { dragStarted = true; onDragStart?.invoke() }
-                if (!dragStarted && fingers < 2) return true
+                if (!dragStarted && fingers.count < 2) return true
                 if (!dragStarted) { dragStarted = true; onDragStart?.invoke() }
                 var next = c
                 if (mode == Mode.TURN) next = turned(from!!, cx, cy)
@@ -292,9 +290,8 @@ class ClipGestures(val host: Host) {
                         val dx = (cx - lastCx) / k; val dy = (cy - lastCy) / k
                         next.placedAt(xMm = next.xMm + dx * Math.cos(t) - dy * Math.sin(t), yMm = next.yMm + dx * Math.sin(t) + dy * Math.cos(t))
                     }
-                    if (fingers >= 2 && lastSpan > 0f && span > 0f) {
-                        val a = angle(e, -1)
-                        var dA = Math.toDegrees(a - lastAngle)
+                    if (lastSpan > 0f && span > 0f) {
+                        var dA = Math.toDegrees(fingers.angle - lastAngle)
                         if (dA > 180) dA -= 360; if (dA < -180) dA += 360
                         val s0 = next.scale
                         val s = (s0 * span / lastSpan).coerceIn(scales(next))
@@ -307,9 +304,7 @@ class ClipGestures(val host: Host) {
                             xMm = pcx + vx * Math.cos(r) - vy * Math.sin(r), yMm = pcy + vx * Math.sin(r) + vy * Math.cos(r),
                             rotDeg = (next.rotDeg + dA.toFloat()) % 360f, scale = s,
                         )
-                        lastAngle = a
                     }
-                    lastCx = cx; lastCy = cy; lastSpan = span
                 }
                 now = next; host.held = next
             }
@@ -336,29 +331,7 @@ class ClipGestures(val host: Host) {
     /** Drops a carry without laying anything down (the view is closing). */
     fun cancel() { now = null; from = null; host.held = null; mode = Mode.NONE; byPen = false }
 
-    private fun angle(e: MotionEvent, leaving: Int): Double {
-        val idx = (0 until e.pointerCount).filter { it != leaving && !isStylus(e, it) }
-        if (idx.size < 2) return lastAngle
-        return Math.atan2((e.getY(idx[1]) - e.getY(idx[0])).toDouble(), (e.getX(idx[1]) - e.getX(idx[0])).toDouble())
-    }
-
-    private fun baseline(e: MotionEvent, leaving: Int) { val (cx, cy, span) = centroid(e, leaving); lastCx = cx; lastCy = cy; lastSpan = span }
-
-    private fun centroid(e: MotionEvent, leaving: Int): Triple<Float, Float, Float> {
-        var sx = 0f; var sy = 0f; var n = 0
-        for (i in 0 until e.pointerCount) if (i != leaving && !isStylus(e, i)) { sx += e.getX(i); sy += e.getY(i); n++ }
-        fingers = n
-        if (n == 0) return Triple(lastCx, lastCy, 0f)
-        val cx = sx / n; val cy = sy / n
-        var span = 0f
-        if (n >= 2) for (i in 0 until e.pointerCount) if (i != leaving && !isStylus(e, i)) span += hypot(e.getX(i) - cx, e.getY(i) - cy)
-        return Triple(cx, cy, if (n >= 2) span / n else 0f)
-    }
-
-    private fun isStylus(e: MotionEvent, i: Int) = !byPen && e.getToolType(i).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }
-
     companion object {
-        const val TAP_SLOP_DP = 10f
         /** After a hold, how far a finger may wander before it drags (UX-15; same as pages and headings). */
         const val HOLD_DRIFT_DP = 18f
         /** How far beside something still being placed a finger still takes it. */

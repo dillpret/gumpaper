@@ -1,6 +1,5 @@
 package app.gumpaper.app.notebook
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
@@ -8,16 +7,10 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
-import android.view.animation.DecelerateInterpolator
-import android.widget.OverScroller
 import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.study.ClipPainter
-import app.gumpaper.app.study.FrameStats
-import app.gumpaper.app.study.PressRipple
-import app.gumpaper.app.surface.ClipGestures
-import app.gumpaper.app.surface.LiveInk
-import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.surface.PaperView
 import app.gumpaper.app.surface.TilePainter
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
@@ -33,29 +26,25 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.tiles.TileGrid
+import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
 import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
-import app.gumpaper.ink.TileCache
 import app.gumpaper.ink.TileCache.Change
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
-import app.gumpaper.ink.TileSource
 import app.gumpaper.store.Document
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Store
 import app.gumpaper.text.layout.NotebookBinding
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * An extra notebook, full screen (NOTE-02), drawn from cached tiles through the same
- * [TilePainter] and [LiveInk] as the Bible and
- * its margin, so writing, stand-ins and fade-in behave the same everywhere.
+ * An extra notebook, full screen (NOTE-02), on the same [PaperView] as the Bible, so writing,
+ * panning, pinching, stand-ins and fade-in behave the same in both.
  *
  * A paged notebook shows its pages as separate sheets one under another with a small gap and
  * shadow, scrolling continuously from page to page (NOTE-03); a continuous notebook is one
@@ -65,40 +54,24 @@ import kotlin.math.min
 class NotebookView(
     context: Context,
     budget: CacheBudget,
-    val meshes: Strokes.MeshCache,
-    private val reader: Store,
-    private val doc: Document,
+    meshes: Strokes.MeshCache,
+    reader: Store,
+    doc: Document,
     val binding: NotebookBinding,
     standIns: CacheBudget = budget,
-) : View(context) {
+) : PaperView(context, budget, meshes, reader, doc, standIns) {
     /** Every page shown, in order (the waiting blank page last), or the one canvas. */
     var pages: List<Surface> = emptyList()
         private set
     private var tops = DoubleArray(0)
 
-    var pxPerMm = 0f
-        private set
-    var ox = 0.0
-        private set
-    var oy = 0.0
-        private set
-
     /** Screen pixels from the top covered by the satchel and controls. */
     var chromeTopPx = 0f
         set(v) { if (field != v) { field = v; if (startPending && width > 0) fitIfNeeded() } }
 
-    /** Fired after the camera moves (page pill, remembered place). */
-    var onCameraChanged: (() -> Unit)? = null
-    /** Holds the tile level steady during a pinch. */
-    var gestureLevel: Int? = null
-
     private val art = NotebookArt(binding)
-    private val styles = ConcurrentHashMap<Id, BrushStyle>()
     @Volatile private var known: Set<Id> = emptySet()
-    private val source = TileSource { key, region ->
-        if (key.surface !in known) return@TileSource null
-        pageContent(key.surface, region)
-    }
+    override fun content(key: TileKey, region: MmRect): TileContent? = if (key.surface in known) pageContent(key.surface, region) else null
 
     // ---- Headings (NOTE-06, NOTE-07) ----
 
@@ -192,36 +165,26 @@ class NotebookView(
         settling = Triple(now, pages.indexOfFirst { it.id == now.page }, tiles.epochNow)
         invalidate()
     }
-    val tiles = TileCache(budget, source, meshes, standIns = standIns, extent = { id -> if (paged) paperOf?.let { layer.reachOf(id, it, EVERYWHERE) } else null }) { postInvalidateOnAnimation() }
-    val painter = TilePainter(tiles, budget)
-    val live = LiveInk(this, meshes, painter)
+
+    override fun paperOn(surface: Id): MmRect? = paperOf
+    override fun standInArea(surface: Id): MmRect? = if (paged) super.standInArea(surface) else null
+
     private val frame = TilePainter.Frame()
-    private val scroller = OverScroller(context)
     private var dirY = 0
     private var lastOy = 0.0
-    val stats = FrameStats()
 
-    private val docListener = object : Document.Listener {
-        override fun changed(surface: Id, region: MmRect) { post { inkChanged(surface, region, Change.OTHER) } }
-        override fun written(surface: Id, region: MmRect) { post { inkChanged(surface, region, Change.WRITTEN) } }
-        override fun rubbed(surface: Id, region: MmRect) = inkChanged(surface, region, Change.RUBBED)
-        // The tiles followed the eraser.
-        override fun rubbedOut(surface: Id, region: MmRect) = Unit
-    }
-
-    /** Ink of [s] changed in [r]; the tiles follow the eraser closely. */
-    private fun inkChanged(s: Id, r: MmRect, how: Change) {
+    override fun inkChanged(s: Id, r: MmRect, how: Change) {
         // A heading's title is drawn by its page's tiles.
-        val h = headingById[s]; val page = h?.page ?: s; val at = if (h != null) r.offset(h.xMm, h.yMm) else r
-        if (h != null || !layer.inkChanged(s, r, how)) { tiles.changed(page, at, how); painter.dropSnap(page) }
+        val h = headingById[s] ?: return super.inkChanged(s, r, how)
+        paperChanged(h.page, r.offset(h.xMm, h.yMm), how)
         invalidate()
     }
 
     // ---- What lies on the pages: clippings (WU-23), photos, stickers, notes and scraps (WU-26) ----
 
-    val layer: LyingLayer = LyingLayer(this, tiles, painter, live, doc, { style(it) }, { page, x, y -> indexOf(page).takeIf { it >= 0 }?.let { pageScreen(it, x, y) } }, { paperOf }).apply {
-        paperArgb = binding.paperArgb
-    }
+    override fun onScreen(surface: Id, xMm: Double, yMm: Double): Pair<Float, Float>? = indexOf(surface).takeIf { it >= 0 }?.let { pageScreen(it, xMm, yMm) }
+    override fun onPaper(surface: Id, x: Float, y: Float) = onPage(indexOf(surface).coerceAtLeast(0), x, y)
+
     /** Draws a held clipping; set by the notebook mode. */
     var clipPainter: ClipPainter? by layer::clipPainter
     /** Draws placed objects; set by the notebook mode, with the bag their pictures are kept in. */
@@ -261,10 +224,9 @@ class NotebookView(
     fun pageScreen(i: Int, xMm: Double, yMm: Double): Pair<Float, Float> =
         ((pageX + xMm - ox) * pxPerMm).toFloat() to ((pageY(i) + yMm - oy) * pxPerMm).toFloat()
 
-    /** Everything under screen point ([sx], [sy]), topmost first. */
-    fun lyingAt(sx: Float, sy: Float): List<Placed> {
-        hangingAt(sx, sy)?.let { i -> val (x, y) = onPage(i, sx, sy); return layer.at(pages[i].id, x, y) }
-        val at = pageAt(sx, sy) ?: nearestPage(sx, sy) ?: return emptyList()
+    override fun lyingAt(x: Float, y: Float): List<Placed> {
+        hangingAt(x, y)?.let { i -> val (px, py) = onPage(i, x, y); return layer.at(pages[i].id, px, py) }
+        val at = pageAt(x, y) ?: nearestPage(x, y) ?: return emptyList()
         return pages.getOrNull(at.first)?.let { layer.at(it.id, at.second, at.third) }.orEmpty()
     }
 
@@ -306,39 +268,7 @@ class NotebookView(
         return Triple(i, x - pageX, y - pageY(i))
     }
 
-    /** What lies on the pages for the shared finger gestures (move, twist, resize, menu). */
-    val clipHost = object : ClipGestures.Host {
-        override val view get() = this@NotebookView
-        override val pxPerMm get() = this@NotebookView.pxPerMm
-        override fun clipAt(x: Float, y: Float) = lyingAt(x, y).firstOrNull()
-        override fun clipsAt(x: Float, y: Float) = lyingAt(x, y)
-        override fun clipById(id: Id) = layer.item(id)
-        override fun fixed(c: Placed) = layer.fixed(c)
-        override fun ready(c: Placed) = layer.ready(c)
-        override fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double> {
-            val i = indexOf(c.parent).coerceAtLeast(0)
-            return (ox + x / pxPerMm - pageX) to (oy + y / pxPerMm - pageY(i))
-        }
-        override fun toView(c: Placed, xMm: Double, yMm: Double) = pageScreen(indexOf(c.parent).coerceAtLeast(0), xMm, yMm)
-        override var held: Placed?
-            get() = layer.held
-            set(v) { layer.carry(v) }
-        override var selected: Id?
-            get() = this@NotebookView.selected
-            set(v) { this@NotebookView.selected = v }
-        override val loose get() = layer.loose
-    }
-
-    private val ripple = PressRipple(this)
-    fun startRipple(x: Float, y: Float, ms: Long) = ripple.start(x, y, ms)
-    fun stopRipple() = ripple.stop()
-
-    init {
-        doc.addListener(docListener)
-        live.paperArgb = binding.paperArgb
-    }
-
-    fun style(id: Id): BrushStyle = styles.getOrPut(id) { reader.style(id) ?: error("missing brush style $id") }
+    init { live.paperArgb = binding.paperArgb; layer.paperArgb = binding.paperArgb }
 
     // ---- Pages ----
 
@@ -407,14 +337,7 @@ class NotebookView(
         val seen = seenOf(i)
         val dy = minOf(bottomMm + ROOM_MM - seen.maxY, topMm - GAP_MM - seen.minY)
         if (dy <= 0.0) return
-        stopFling()
-        if (!ValueAnimator.areAnimatorsEnabled()) { oy += dy; clamp(); invalidate(); onCameraChanged?.invoke(); return }
-        val from = oy
-        glide = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 320; interpolator = DecelerateInterpolator(1.6f)
-            addUpdateListener { oy = from + dy * (it.animatedValue as Float); clamp(); invalidate(); onCameraChanged?.invoke() }
-            start()
-        }
+        glideCamera(null, oy + dy)
     }
 
     /** The page a reader is mostly looking at: the one under the middle of the screen. */
@@ -433,7 +356,7 @@ class NotebookView(
         if (place == null || place.third <= 0f) { startPending = true; if (width > 0) fitIfNeeded(); return }
         startPending = false
         ox = place.first; oy = place.second; pxPerMm = place.third
-        clamp(); invalidate(); onCameraChanged?.invoke()
+        moved()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -447,10 +370,10 @@ class NotebookView(
     private fun fitZoom(): Float {
         if (width <= 0) return actualPxPerMm
         val fitW = if (pageW > 0) (width / (pageW + 2 * SIDE_MM)).toFloat() else actualPxPerMm
-        return min(fitW, actualPxPerMm * 1.25f).coerceAtLeast(minZoom())
+        return min(fitW, actualPxPerMm * 1.25f).coerceAtLeast(minZoom)
     }
 
-    private fun minZoom(): Float {
+    override val minZoom: Float get() {
         val pageFit = if (pageW > 0) (width / pageW).toFloat() * 0.3f else 0f
         return max(TileGrid.pxPerMm(TileGrid.MIN_LEVEL).toFloat() * 0.5f, min(pageFit, actualPxPerMm * 0.25f))
     }
@@ -462,7 +385,7 @@ class NotebookView(
         // Centred sideways when the page fits; the first page's top just below the chrome.
         ox = if (pageW > 0) (pageW - width / pxPerMm) / 2 else -SIDE_MM
         oy = -(chromeTopPx / pxPerMm + 4.0)
-        clamp(); invalidate(); onCameraChanged?.invoke()
+        moved()
     }
 
     private fun contentHeight(): Double? = when {
@@ -489,8 +412,7 @@ class NotebookView(
         return (seen + pagesHanging().filter { i -> i !in seen && layer.hangingAreas(pages[i].id, area.offset(-pageX, -pageY(i))).isNotEmpty() }).sorted()
     }
 
-    /** Keeps the pages in view. Moving on from [was], it never springs back from where it had been panned to. */
-    private fun clamp(was: Double? = null) {
+    override fun clamp(was: Double?) {
         if (pxPerMm <= 0f || width <= 0) return
         val viewW = width / pxPerMm.toDouble(); val viewH = height / pxPerMm.toDouble()
         val w = if (paged) pageW else binding.widthMm
@@ -505,36 +427,15 @@ class NotebookView(
         }
     }
 
-    fun panBy(dxPx: Float, dyPx: Float) {
-        val was = ox
-        ox -= dxPx / pxPerMm; oy -= dyPx / pxPerMm
-        clamp(was); invalidate(); onCameraChanged?.invoke()
-    }
-
-    fun zoomBy(factor: Float, fx: Float, fy: Float) {
-        val maxZoom = TileGrid.pxPerMm(TileGrid.MAX_LEVEL).toFloat()
-        val next = (pxPerMm * factor).coerceIn(minZoom(), maxZoom)
-        val mx = ox + fx / pxPerMm; val my = oy + fy / pxPerMm
-        pxPerMm = next
-        ox = mx - fx / pxPerMm; oy = my - fy / pxPerMm
-        gestureLevel?.let { g -> val t = TileGrid.levelFor(pxPerMm.toDouble()); if (abs(t - g) > 1) gestureLevel = t }
-        clamp(); invalidate(); onCameraChanged?.invoke()
-    }
-
-    fun fling(vx: Float, vy: Float) {
+    override fun flingRange(): FlingRange {
         val s = pxPerMm
-        val viewW = width / s.toDouble()
         val w = if (paged) pageW else binding.widthMm
-        val (lo, hi) = if (w == null) 0.0 to 0.0 else sideways(w, viewW).let { (a, b) -> min(a, ox) to max(b, ox) }
-        val canX = w == null || hi > lo
-        val minX = if (w == null) Int.MIN_VALUE / 2 else (lo * s).toInt()
-        val maxX = if (w == null) Int.MAX_VALUE / 2 else (hi * s).toInt().coerceAtLeast(minX)
-        val h = contentHeight()
-        val minY = if (h == null) Int.MIN_VALUE / 2 else (-(chromeTopPx + height * 0.3)).toInt()
-        val maxY = if (h == null) Int.MAX_VALUE / 2 else (h * s - height * 0.5).toInt().coerceAtLeast(minY)
-        scroller.fling((ox * s).toInt(), (oy * s).toInt(), if (canX) -vx.toInt() else 0, -vy.toInt(),
-            if (canX) minX else (ox * s).toInt(), if (canX) maxX else (ox * s).toInt(), minY, maxY)
-        postInvalidateOnAnimation()
+        val across = if (w == null) ENDLESS else sideways(w, width / s.toDouble()).let { (a, b) ->
+            val lo = min(a, ox); val hi = max(b, ox)
+            if (hi > lo) (lo * s).toInt()..(hi * s).toInt().coerceAtLeast((lo * s).toInt()) else null
+        }
+        val top = (-(chromeTopPx + height * 0.3)).toInt()
+        return FlingRange(across, contentHeight()?.let { h -> top..(h * s - height * 0.5).toInt().coerceAtLeast(top) } ?: ENDLESS)
     }
 
     private var aheadOf: Any? = null
@@ -551,18 +452,6 @@ class NotebookView(
                 .flatMap { p -> TileGrid.covering(p.id, layer.reachOf(p.id, MmRect(0.0, 0.0, pageW - 0.01, pageH - 0.01), EVERYWHERE), TilePlan.FLOOR_LEVEL) })
     }
 
-    /** While flinging, the area the screen sweeps until it stops (mm), so tiles are asked for ahead (PERF-06). */
-    private fun flingPath(): MmRect? {
-        if (scroller.isFinished) return null
-        val k = pxPerMm.toDouble()
-        val fx = scroller.finalX / k; val fy = scroller.finalY / k
-        return MmRect(min(ox, fx), min(oy, fy), max(ox, fx) + width / k, max(oy, fy) + height / k)
-    }
-
-    fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
-
-    private var glide: ValueAnimator? = null
-
     /** Glides (UX-05) so page [i]'s top sits just under the chrome; instant with reduced motion. */
     fun showPage(i: Int, animate: Boolean = true, atMm: Pair<Double, Double>? = null) {
         if (i !in pages.indices || (!paged && atMm == null)) return
@@ -574,13 +463,8 @@ class NotebookView(
         }
         val target = if (atMm != null) pageY(i) + atMm.second - (chromeTopPx + (height - chromeTopPx) / 3f) / pxPerMm
             else pageY(i) - chromeTopPx / pxPerMm - 4.0
-        if (!animate || !ValueAnimator.areAnimatorsEnabled()) { oy = target; clamp(); invalidate(); onCameraChanged?.invoke(); return }
-        val from = oy
-        glide = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 320; interpolator = DecelerateInterpolator(1.6f)
-            addUpdateListener { oy = from + (target - from) * (it.animatedValue as Float); clamp(); invalidate(); onCameraChanged?.invoke() }
-            start()
-        }
+        if (!animate) { oy = target; moved(); return }
+        glideCamera(null, target)
     }
 
     /**
@@ -594,14 +478,7 @@ class NotebookView(
         val ty = pageY(i) + area.minY - chromeTopPx / pxPerMm - 12.0
         val wantX = pageX + area.minX - 12.0
         val tx = if (wantX < ox || pageX + area.maxX > ox + viewW) wantX else ox
-        val fx = ox; val fy = oy
-        if (!ValueAnimator.areAnimatorsEnabled()) { ox = tx; oy = ty; clamp(); invalidate(); onCameraChanged?.invoke(); return }
-        glide?.cancel()
-        glide = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 360; interpolator = DecelerateInterpolator(1.6f)
-            addUpdateListener { val t = it.animatedValue as Float; ox = fx + (tx - fx) * t; oy = fy + (ty - fy) * t; clamp(); invalidate(); onCameraChanged?.invoke() }
-            start()
-        }
+        glideCamera(tx, ty, ms = 360)
     }
 
     /** Page [i]'s millimetres to view pixels (Ink's wet-stroke transform is the inverse). */
@@ -616,27 +493,13 @@ class NotebookView(
         postTranslate((ox - pageX).toFloat(), (oy - pageY(i)).toFloat())
     }
 
-    override fun computeScroll() {
-        if (scroller.computeScrollOffset()) {
-            val was = ox
-            ox = scroller.currX / pxPerMm.toDouble(); oy = scroller.currY / pxPerMm.toDouble()
-            clamp(was); onCameraChanged?.invoke()
-            postInvalidateOnAnimation()
-        }
-    }
-
     // ---- Drawing ----
 
     private val shadowPaint = Paint().apply { color = 0x26000000 }
     private val paperPaint = Paint()
     private val numberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = 0x88000000.toInt() }
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val page = RectF()
-
-    /** Screen x, y and radius of the eraser while erasing. */
-    var eraser: Triple<Float, Float, Float>? = null
-    var onFrame: (() -> Unit)? = null
 
     /** The colour at screen point ([sx], [sy]): the paper, or the desk around the pages. */
     fun paperAt(sx: Float, sy: Float): Int {
@@ -645,9 +508,6 @@ class NotebookView(
         val r = pageRect(if (paged) pageIndexAt(y) else 0)
         return if (x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY) binding.paperArgb or 0xFF000000.toInt() else Ui.DESK
     }
-
-    /** Each draw, for what follows the picture on screen (screen readers). */
-    var onDrawn: (() -> Unit)? = null
 
     /** Page [i]'s box in view pixels, clipped near the view (an endless page has no far edges). */
     internal fun pageBox(i: Int): RectF {
@@ -663,7 +523,7 @@ class NotebookView(
         val k = pxPerMm
         if (pages.isEmpty() || k <= 0f) return
         if (oy != lastOy) { dirY = if (oy > lastOy) 1 else -1; lastOy = oy }
-        val level = gestureLevel ?: TileGrid.levelFor(k.toDouble())
+        val level = this.level
         val view = MmRect(ox, oy, ox + width / k, oy + height / k)
         val path = flingPath()
         standInsAhead(view)
@@ -776,10 +636,7 @@ class NotebookView(
         canvas.restore()
     }
 
-    fun release() {
-        doc.removeListener(docListener)
-        glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release(); clipPainter?.release()
-    }
+    override fun release() { super.release(); clipPainter?.release() }
 
     /** Draws nothing: a heading floating over the page shows the page's own paper. */
     private object NoPaper : SurfaceArt {
@@ -800,6 +657,7 @@ class NotebookView(
         /** Paper kept in view under a clipping that just lay down, to write on. */
         const val ROOM_MM = 25.0
         private const val INF = 1e7
-        private val EVERYWHERE = MmRect(-INF, -INF, INF, INF)
+        /** A fling along a side with no end. */
+        private val ENDLESS = Int.MIN_VALUE / 2..Int.MAX_VALUE / 2
     }
 }

@@ -17,9 +17,12 @@ import android.view.animation.DecelerateInterpolator
 import app.gumpaper.app.Ui
 import app.gumpaper.app.export.Sheet
 import app.gumpaper.app.surface.ClipGestures
+import app.gumpaper.app.surface.Fingers
 import app.gumpaper.app.surface.LiveInk
 import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.surface.PressRipple
 import app.gumpaper.app.surface.TilePainter
+import app.gumpaper.app.surface.TouchRule
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Annotation
@@ -37,7 +40,6 @@ import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.Clipping
 import java.util.concurrent.Executors
 import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.max
 
 /**
@@ -179,7 +181,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** Holding, carrying, twisting and resizing clippings: the same gestures as on the Bible and in notebooks. */
     val clipGestures = ClipGestures(clipHost)
     private val ripple = PressRipple(this)
-    private val rippleStart = Runnable { if (!moved && !multi && canHold(downX, downY)) { ripple.start(downX, downY, HOLD_MS - 110L); clipGestures.resting(downX, downY) } }
+    private val rippleStart = Runnable { if (!moved && !multi && canHold(downX, downY)) { ripple.start(downX, downY, TouchRule.HOLD_MS - TouchRule.RIPPLE_DELAY_MS); clipGestures.resting(downX, downY) } }
     private var longPressed = false
 
     /** Sets the margin scroll directly (restoring a book's remembered position, MARGIN-13). */
@@ -690,8 +692,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     // ---- Touch: fingers pan and zoom, a tap focuses (ANNO-13) ----
 
-    private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var lastY = 0f
-    private var lastSpan = 0f; private var moved = false; private var multi = false
+    private var downX = 0f; private var downY = 0f; private var moved = false; private var multi = false
+    private val fingers = Fingers()
 
     /** One finger has begun to pan the paper (CTRL-05). */
     var onFingerDrag: (() -> Unit)? = null
@@ -704,18 +706,18 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (e.actionMasked == MotionEvent.ACTION_DOWN && (clipGestures.gripDown(e.x, e.y) || clipGestures.grabPending(layer.pending, e.x, e.y) || clipGestures.grabLoose(e.x, e.y))) { glide?.cancel(); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                glide?.cancel(); downX = e.x; downY = e.y; lastX = e.x; lastY = e.y; moved = false; multi = false; lastSpan = 0f
+                glide?.cancel(); downX = e.x; downY = e.y; fingers.track(e); moved = false; multi = false
                 longPressed = false; removeCallbacks(longPress); removeCallbacks(rippleStart)
-                postDelayed(longPress, HOLD_MS); postDelayed(rippleStart, 110L)
+                postDelayed(longPress, TouchRule.HOLD_MS); postDelayed(rippleStart, TouchRule.RIPPLE_DELAY_MS)
             }
-            MotionEvent.ACTION_POINTER_DOWN -> { multi = true; ripple.stop(); lastSpan = span(e); centre(e).let { (x, y) -> lastX = x; lastY = y } }
-            MotionEvent.ACTION_POINTER_UP -> { lastSpan = 0f; centre(e, e.actionIndex).let { (x, y) -> lastX = x; lastY = y } }
+            MotionEvent.ACTION_POINTER_DOWN -> { multi = true; ripple.stop(); fingers.track(e) }
+            MotionEvent.ACTION_POINTER_UP -> fingers.track(e, leaving = e.actionIndex)
             MotionEvent.ACTION_MOVE -> {
-                val (x, y) = centre(e)
-                if (abs(e.x - downX) + abs(e.y - downY) > TAP_SLOP) { if (!moved && !multi && !longPressed) onFingerDrag?.invoke(); moved = true; ripple.stop() }
-                panBy(x - lastX, y - lastY)
-                if (e.pointerCount >= 2) { val sp = span(e); if (lastSpan > 0f && sp > 0f) zoomBy(sp / lastSpan, x, y); lastSpan = sp }
-                lastX = x; lastY = y
+                if (TouchRule.moved(context, downX, downY, e.x, e.y)) { if (!moved && !multi && !longPressed) onFingerDrag?.invoke(); moved = true; ripple.stop() }
+                val x = fingers.x; val y = fingers.y; val span = fingers.span
+                fingers.track(e)
+                panBy(fingers.x - x, fingers.y - y)
+                if (span > 0f && fingers.span > 0f) zoomBy(fingers.span / span, fingers.x, fingers.y)
             }
             MotionEvent.ACTION_UP -> { removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop(); if (!moved && !multi && !longPressed) tap(e.x, e.y) }
             MotionEvent.ACTION_CANCEL -> { removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop() }
@@ -736,17 +738,6 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         onSectionTapped?.invoke(s, hit)
     }
 
-    private fun centre(e: MotionEvent, leaving: Int = -1): Pair<Float, Float> {
-        var x = 0f; var y = 0f; var n = 0
-        for (i in 0 until e.pointerCount) if (i != leaving) { x += e.getX(i); y += e.getY(i); n++ }
-        return if (n == 0) lastX to lastY else x / n to y / n
-    }
-
-    private fun span(e: MotionEvent): Float {
-        if (e.pointerCount < 2) return 0f
-        return hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
-    }
-
     fun release() { glide?.cancel(); moveGlide?.cancel(); removeCallbacks(askClips); clipWorker.shutdown(); clips.clear(); page.tileListeners -= tilesReady; page.otherLayers -= layer; live.release() }
 
     companion object {
@@ -762,7 +753,6 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val GLIDE_MS = 320L
         const val MIN_ZOOM = 2f
         const val MAX_ZOOM = 64f
-        const val TAP_SLOP = 18f
         const val RULE_GRAB_PX = 36f
         /** How long after a pinch clippings are drawn at the new zoom. */
         const val CLIP_REST_MS = 150L
@@ -772,7 +762,5 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val KEEP_SCREENS = 3
         /** About a tablet's density at 1:1: export scales pixel-sized details (rule widths, dots) from it. */
         const val EXPORT_DETAIL_PX_PER_MM = 10f
-        /** XREF-01: about half a second, as on the Bible. */
-        const val HOLD_MS = 500L
     }
 }

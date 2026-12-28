@@ -748,7 +748,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     fun undo(): Boolean = notebook?.let { n -> n.undo().also { refreshUndo(); if (it) things.revealLoose(n.doc.lastStep) } } ?: doc.undo().also { if (it) { afterStep(); things.revealLoose(doc.lastStep) } }
     fun redo(): Boolean = notebook?.let { n -> n.redo().also { refreshUndo() } } ?: doc.redo().also { if (it) afterStep() }
 
-    private fun afterStep() { page.clearFresh(); margin.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
+    private fun afterStep() { page.live.clearFresh(); margin.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
 
     /**
      * SAFE-07: if a step changed something off screen, in another book or in a collapsed margin,
