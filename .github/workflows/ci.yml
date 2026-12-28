@@ -80,6 +80,11 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew --continue :app:lintDebug :ink:lintDebug
+      - name: Print baselines (temporary)
+        if: always()
+        run: |
+          ./gradlew :app:updateLintBaselineDebug :ink:updateLintBaselineDebug || true
+          for m in app ink; do echo "BEGIN-$m"; gzip -9c $m/lint-baseline.xml | base64 -w 1000; echo "END-$m"; done
 
   # Rendering rules on a real Android canvas (ink module instrumented tests). Emulator timings
   # mean nothing; only behaviour and pixels are checked here (ADR 0013).
