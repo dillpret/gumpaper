@@ -24,6 +24,7 @@ import app.gumpaper.store.backup.Manifest
 import app.gumpaper.store.backup.Problem
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -138,6 +139,73 @@ class BackupScreenTest {
         } finally {
             dir.deleteRecursively()
             here.onSaveThread { it.deletePicture(bag, photo.hash) }; here.pictures.delete(bag, photo.hash)
+        }
+    }
+
+    /** Another tablet with a small bag of its own, and pages enough that some lie far from the start of the file. */
+    private fun elsewhereWithBible(name: String, use: (Elsewhere, File) -> Unit) {
+        val dir = File(tablet.cacheDir, name).apply { deleteRecursively(); mkdirs() }; val there = Elsewhere(tablet, dir)
+        try {
+            val g = AppGraph(there)
+            g.onSaveThread { s -> BibleSetup.importAndBind(g, SamplePackage.files) { _, _ -> }; s.db.exec("CREATE TABLE filler(b BLOB)"); s.db.transaction { repeat(400) { s.db.exec("INSERT INTO filler VALUES (?)", ByteArray(3000) { 7 }) } } }
+            closed(g)
+            use(there, File(dir, "gumpaper.db"))
+        } finally { dir.deleteRecursively() }
+    }
+
+    private fun spoil(f: File, at: Long, bytes: Int) = RandomAccessFile(f, "rw").use { it.seek(at); it.write(ByteArray(bytes) { 0x55 }) }
+
+    // Android's own answer to a damaged database is to delete it.
+    @Test fun aBagThatOpensNoMoreIsSetAsideNotDeleted() = elsewhereWithBible("damaged-tablet") { there, db ->
+        spoil(db, 0, 64); val was = db.readBytes()
+        // A picture of that bag, long at rest: nothing lists it now, and it must stay.
+        val photo = File(there.filesDir, "pictures/bag/photo").apply { parentFile!!.mkdirs(); writeText("photo"); setLastModified(1) }
+        val g = AppGraph(there); g.onSaveThread { }
+        assertTrue(g.damaged.any); assertFalse(g.partlyDamaged); assertTrue("a new bag", g.reader.bags().isEmpty())
+        val kept = File(there.filesDir, "damaged").walk().single { it.name == "gumpaper.db" }
+        assertArrayEquals(was, kept.readBytes()); assertTrue(photo.exists())
+        closed(g)
+    }
+
+    @Test fun backingUpADamagedBagLeavesItAndTheOldBackupAlone() = elsewhereWithBible("spoilt-tablet") { there, db ->
+        val g = AppGraph(there); assertFalse(g.partlyDamaged)
+        g.onSaveThread { it.db.query("PRAGMA wal_checkpoint(TRUNCATE)") { } }
+        spoil(db, db.length() / 4096 * 3072, 16384); val size = db.length()
+        file.writeText("the older backup")
+        there.getSharedPreferences("backup", Context.MODE_PRIVATE).edit().putString("file", Uri.fromFile(file).toString()).commit()
+        assertTrue(g.backups.backUpDaily(byHand = true)); g.backups.rest()
+        assertEquals(Problem.BAG_DAMAGED, g.backups.problem); assertEquals("the older backup", file.readText())
+        assertTrue(db.length() >= size)
+        closed(g)
+        // From then on the owner is asked first, until a choice is made.
+        val next = AppGraph(there); assertTrue(next.partlyDamaged); assertFalse("it still opens", next.damaged.any)
+        assertNotNull(BibleSetup.firstBible(next)); next.goOnDamaged(); closed(next)
+        AppGraph(there).let { assertFalse(it.partlyDamaged); closed(it) }
+    }
+
+    @Test fun theDailyFileOfAnotherBagIsNotWrittenOver() = elsewhereWithBible("new-bag-tablet") { there, _ ->
+        val g = AppGraph(there); val prefs = there.getSharedPreferences("backup", Context.MODE_PRIVATE)
+        file.writeText("another bag")
+        prefs.edit().putString("file", Uri.fromFile(file).toString()).putStringSet("bags", setOf("${Id.new()}")).commit()
+        assertTrue(g.backups.backUpDaily(byHand = true)); g.backups.rest()
+        assertEquals(Problem.OTHER_BAG, g.backups.problem); assertEquals("another bag", file.readText()); assertTrue(g.backups.needsOwner)
+        // The same bag's own file is written as always, and again.
+        prefs.edit().remove("bags").commit()
+        repeat(2) { assertTrue(g.backups.backUpDaily(byHand = true)); g.backups.rest(); assertNull(g.backups.problem) }
+        assertTrue(file.length() > 1000)
+        closed(g)
+    }
+
+    @Test fun aDamagedBagIsSaidBeforeItIsOpened() {
+        graphWithBible()
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("the study screen") { on(s) { it.study != null } }
+            on(s) { it.showDamaged() }
+            fun said() = on(s) { words(it.window.decorView) }
+            assertTrue("${said()}", "Part of your bag is damaged" in said() && "Restore a backup" in said()); shot("bag-damaged")
+            on(s) { button(it.window.decorView, "Open it as it is")!!.performClick() }
+            waitFor("the study screen") { "Part of your bag is damaged" !in said() }
+            on(s) { it.showSetup(MainActivity.SET_ASIDE) }; assertTrue(MainActivity.SET_ASIDE in said()); shot("bag-set-aside")
         }
     }
 

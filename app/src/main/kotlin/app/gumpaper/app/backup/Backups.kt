@@ -7,6 +7,7 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
@@ -93,6 +94,11 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     /** The screen was touched, or a pen is near it. */
     fun touched() { touchedAt = SystemClock.uptimeMillis() }
 
+    init {
+        // The owner put another bag in place on purpose: from now on that is the one to keep.
+        if (graph.restored == DataSwap.Outcome.Restored) prefs.edit().remove("bags").apply()
+    }
+
     private var shownAt = 0L
     private fun progress(done: Long, all: Long) {
         sent = done; toSend = all
@@ -119,7 +125,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     fun keepDaily(file: Uri): Boolean {
         if (!place.keep(file)) { prefs.edit().putString("problem", Problem.GONE.name).apply(); tell(); return false }
         val old = daily
-        prefs.edit().putString("file", file.toString()).putString("name", place.name(file)).remove("content").remove("dailyGood").remove("writing").remove("problem").commit()
+        prefs.edit().putString("file", file.toString()).putString("name", place.name(file)).remove("content").remove("dailyGood").remove("writing").remove("problem").remove("bags").commit()
         if (old != null && old != file) place.letGo(old)
         plan(); tell()
         return backUpDaily(byHand = true)
@@ -129,7 +135,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     fun endDaily() {
         stop(carryOn = false)
         daily?.let(place::letGo)
-        for (k in listOf("file", "name", "content", "dailyGood", "writing", "problem")) prefs.edit().remove(k).apply()
+        for (k in listOf("file", "name", "content", "dailyGood", "writing", "problem", "bags")) prefs.edit().remove(k).apply()
         plan(); tell()
     }
 
@@ -145,7 +151,8 @@ class Backups(private val app: Context, private val graph: AppGraph) {
             (graph.saves.status as? SaveStatus.Failing)?.let { throw BackupException(Problem.UNSAVED, "saving fails: ${it.reason}") }
             if (this@Backups.app.filesDir.usableSpace < graph.dbFile.length() * 2 + SPARE) throw BackupException(Problem.TABLET_FULL, "no room for the copy")
             // A connection of its own reads one moment of the database while saving goes on beside it.
-            if (Build.VERSION.SDK_INT >= 30) AndroidDb(graph.dbFile).use { it.exec("VACUUM INTO ?", to.path) }
+            if (Build.VERSION.SDK_INT >= 30) try { graph.connect().use { it.exec("VACUUM INTO ?", to.path) } }
+            catch (e: SQLiteDatabaseCorruptException) { throw BackupException(Problem.BAG_DAMAGED, "the bag is damaged", e) }
             // Android 10's SQLite can't: there both files are copied while nothing is being saved.
             else graph.onSaveThread { s -> s.db.transaction { graph.dbFile.copyTo(to); File(graph.dbFile.path + "-wal").takeIf { it.exists() }?.copyTo(File(to.path + "-wal")) } }
         }
@@ -163,8 +170,8 @@ class Backups(private val app: Context, private val graph: AppGraph) {
         }
     }
 
-    /** Whether there is anything worth keeping: a book that is bound. */
-    val worthKeeping: Boolean get() = graph.reader.bags().any { b -> graph.reader.books(b.id).isNotEmpty() }
+    /** Whether there is anything worth keeping: a book that is bound, or a bag too damaged to tell. */
+    val worthKeeping: Boolean get() = runCatching { graph.reader.bags().any { b -> graph.reader.books(b.id).isNotEmpty() } }.getOrDefault(true)
 
     private val maker get() = BackupFile(host, File(app.filesDir, "backup"))
 
@@ -194,6 +201,9 @@ class Backups(private val app: Context, private val graph: AppGraph) {
         try {
             if (file != null && worthKeeping) {
                 if (!place.reaches(file)) throw BackupException(Problem.GONE, "the daily file can't be reached")
+                // The file may hold all that is left of another bag, such as one that was damaged and set aside.
+                val bags = graph.reader.bags().map { "${it.id}" }.toSet()
+                prefs.getStringSet("bags", null)?.let { if (it.none(bags::contains)) throw BackupException(Problem.OTHER_BAG, "the daily file holds another bag") }
                 val now = System.currentTimeMillis()
                 val made = maker.make(prefs.getString("content", null).takeIf { !byHand && !halfWritten }, ::progress)
                 if (made != null) {
@@ -201,7 +211,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
                     prefs.edit().putBoolean("writing", true).commit()
                     place.write(made, file, {}, ::progress)
                 }
-                prefs.edit().putLong("good", now).putLong("dailyGood", now).remove("writing").remove("problem").apply {
+                prefs.edit().putLong("good", now).putLong("dailyGood", now).putStringSet("bags", bags).remove("writing").remove("problem").apply {
                     if (made != null) putString("content", made.manifest.content)
                 }.commit()
             }
@@ -214,6 +224,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     private fun failed(e: Exception): Problem {
         Log.w("GumPaper", "the backup did not finish", e)
         val p = (e as? BackupException)?.problem ?: Problem.OTHER
+        if (p == Problem.BAG_DAMAGED) graph.damaged.found()
         prefs.edit().putString("problem", p.name).apply()
         return p
     }
@@ -248,7 +259,9 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     private fun trade(ask: (String, List<String>, Long) -> Unit) = graph.onSaveThread { s ->
         graph.saves.flush()
         (graph.saves.status as? SaveStatus.Failing)?.let { throw BackupException(Problem.UNSAVED, "saving fails: ${it.reason}") }
-        ask(AppChoices.read(app), s.bags().flatMap { s.pictures(it.id) }.map { it.hash }, System.currentTimeMillis())
+        // A damaged bag must not stand in the way of its own backup.
+        val pictures = try { s.bags().flatMap { s.pictures(it.id) }.map { it.hash } } catch (e: SQLiteDatabaseCorruptException) { Log.w("GumPaper", "the damaged bag does not list its pictures", e); emptyList() }
+        ask(AppChoices.read(app), pictures, System.currentTimeMillis())
     }
 
     /** Starts GumPaper afresh, which is when a restore takes its place. Nothing of the old bag may stay in memory. */
@@ -348,6 +361,8 @@ class Backups(private val app: Context, private val graph: AppGraph) {
             Problem.PLACE -> "The backup file could not be written in full. Check that there is room where you keep it, then try again."
             Problem.TABLET_FULL -> "This tablet is too full to put a backup together. Free some space on it, then try again."
             Problem.UNSAVED -> "Your latest work could not be saved on the tablet, so no backup was made of it. Your older backup is safe."
+            Problem.BAG_DAMAGED -> "Part of your bag on this tablet is damaged, so no new backup was made. Your older backup was left as it is, and you can restore it."
+            Problem.OTHER_BAG -> "Your backup file holds a different bag from this one, so it was left as it is. Restore it to get that bag back, or choose a new place for this one."
             Problem.DAMAGED, Problem.NEWER, Problem.OTHER -> "Something went wrong with the backup. Try again; if it keeps happening, look at the crash logs in the settings."
         }
 
