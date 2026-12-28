@@ -6,6 +6,23 @@ app. The everyday build is published with these words. How to pick the next numb
 
 ## 0.2.2
 
+- Margin notes stay in the order of the words you marked, also along one line, as soon as you start
+  a new note.
+- A clipping you removed no longer comes back for a moment when you zoom in again.
+- Words in wax pencil or highlighter no longer disappear while you write on a cover you are binding.
+- A torn edge thins and fades into what lies beneath it. It has no white border any more.
+- A notebook keeps one blank page at its end. Pages you empty again go away once you turn from them,
+  and undo brings them back.
+- The notebook you are making shows its cover and page edges, and so do its pages while you write.
+
+## 0.2.1
+
+- Long strokes no longer fall further behind the pen: highlighter, pencil, wax, glitter and textured
+  pens stay as quick at the end of a stroke as at its start.
+- Writing on a full page redraws only the part you wrote on.
+- Rubbing out on the bag, and trying a pen on the test sheet, take less work.
+- The Pages view opens and moves pages quickly in a notebook with hundreds of pages.
+- Thin strips of highlighter and wax no longer disappear beside the eraser while you rub out.
 - When the tablet's storage is full, GumPaper keeps your writing and saves it once there is room.
   Buttons that can't do their work say why, instead of closing the app.
 - GumPaper opens even when a page position it remembered is damaged.
