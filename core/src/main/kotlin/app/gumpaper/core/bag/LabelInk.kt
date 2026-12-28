@@ -2,9 +2,7 @@ package app.gumpaper.core.bag
 
 import app.gumpaper.core.Id
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
-import java.io.DataOutputStream
 import kotlin.math.hypot
 
 /**
@@ -18,7 +16,10 @@ import kotlin.math.hypot
  * pen's pressure and timing, so it draws with the real brush.
  */
 class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
-    enum class Space(val code: Int) { STRIP(0), OBJECT(1) }
+    enum class Space(val code: Int) {
+        STRIP(0), OBJECT(1);
+        companion object { fun of(code: Int): Space = entries.first { it.code == code } }
+    }
 
     /**
      * One line: [xy] holds x, y pairs in the label's millimetres. [style] is the interned look of
@@ -27,7 +28,9 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
      * that drew it on a book cover (TAG-14); ink elsewhere on the bag never carries one (TAG-15).
      */
     class Stroke(val argb: Int, val widthMm: Float, val xy: FloatArray, val style: Id? = null,
-                 val pressure: FloatArray? = null, val timeMs: IntArray? = null, val keepsake: Id? = null) {
+                 val pressure: FloatArray? = null, val timeMs: IntArray? = null, val keepsake: Id? = null,
+                 /** Names it while it stays as it is; a line changed in any way is another. */
+                 val id: Id = Id.new()) {
         init {
             require(xy.size >= 2 && xy.size % 2 == 0) { "points come in x, y pairs" }
             require(pressure == null || pressure.size == xy.size / 2) { "one pressure per point" }
@@ -79,30 +82,7 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
         return false
     }
 
-    fun encode(): ByteArray {
-        val out = ByteArrayOutputStream()
-        DataOutputStream(out).use { o ->
-            o.writeByte(FORMAT)
-            o.writeByte(space.code)
-            o.writeInt(strokes.size)
-            for (s in strokes) {
-                o.writeInt(s.argb); o.writeFloat(s.widthMm)
-                o.writeByte((if (s.style != null) 1 else 0) or (if (s.pressure != null) 2 else 0) or (if (s.timeMs != null) 4 else 0) or (if (s.keepsake != null) 8 else 0))
-                s.style?.let { o.writeLong(it.hi); o.writeLong(it.lo) }
-                s.keepsake?.let { o.writeLong(it.hi); o.writeLong(it.lo) }
-                o.writeInt(s.points)
-                // Hundredths of a millimetre are finer than any hand.
-                for (v in s.xy) o.writeShort((v * 100f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
-                s.pressure?.forEach { o.writeByte((it.coerceIn(0f, 1f) * 255f).toInt()) }
-                s.timeMs?.forEach { o.writeInt(it) }
-            }
-        }
-        return out.toByteArray()
-    }
-
     companion object {
-        /** Format 1: strip labels with plain strokes. Format 2 adds the space, tool looks, pressure and timing. Format 3 adds a stroke's Keepsake. */
-        const val FORMAT = 3
         /** The writing strip, in millimetres: about three to one, like a tab or a name tape. */
         const val W = 60f
         const val H = 20f
@@ -110,6 +90,10 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
         /** A blank object label: an empty name tape, or a tab or face whose ink was all rubbed out. */
         val BLANK = LabelInk(emptyList(), Space.OBJECT)
 
+        /**
+         * Ink as it was kept until schema 21, whole for each part of the bag. Format 1: strip labels with
+         * plain strokes. Format 2 adds the space, tool looks, pressure and timing. Format 3 adds a stroke's Keepsake.
+         */
         fun decode(b: ByteArray?): LabelInk {
             if (b == null || b.isEmpty()) return EMPTY
             return DataInputStream(ByteArrayInputStream(b)).use { i ->
@@ -119,7 +103,7 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
                         Stroke(argb, w, FloatArray(n * 2) { i.readShort() / 100f })
                     })
                     2, 3 -> {
-                        val space = i.readUnsignedByte().let { c -> Space.entries.first { it.code == c } }
+                        val space = Space.of(i.readUnsignedByte())
                         LabelInk(List(i.readInt()) {
                             val argb = i.readInt(); val w = i.readFloat(); val flags = i.readUnsignedByte()
                             val style = if (flags and 1 != 0) Id.of(i.readLong(), i.readLong()) else null

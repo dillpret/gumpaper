@@ -5,6 +5,7 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.Laid
 import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Placed
@@ -27,8 +28,8 @@ import java.util.UUID
  * Everything laid on one part of the bag: a book's cover or spine, the flap or a divider's face
  * (BAG-14, BAG-17, LETTER-01). Stickers, tape, photos, scraps and lettering share one stack,
  * lowest first, just as on a page, and are the same [PlacedObject]s, in the millimetres of what
- * wears them. The bag is not a book with surfaces, so they are kept whole in one value beside the
- * wearer's own ink, each with the ink written on it and its words' stored layout (LETTER-07).
+ * wears them. The bag is not a book with surfaces, so they are kept whole in one value, each with its
+ * words' stored layout (LETTER-07). The ink written on each is kept beside it, stroke by stroke.
  */
 class Decor private constructor(val pieces: List<Piece>) {
     /** One thing. Its [item] lies on its wearer; [ink] is in its own millimetres; [lettering] is set for lettering only. */
@@ -58,7 +59,7 @@ class Decor private constructor(val pieces: List<Piece>) {
     fun replacing(changed: Collection<Piece>): Decor { val by = changed.associateBy { it.id }; return Decor(pieces.map { by[it.id] ?: it }) }
     fun without(ids: Set<Id>) = Decor(pieces.filter { it.id !in ids })
 
-    /** Its bytes, or null when there is nothing to keep. */
+    /** Its bytes without the ink on its things, or null when there is nothing to keep. */
     fun encode(): ByteArray? {
         if (pieces.isEmpty()) return null
         val out = ByteArrayOutputStream()
@@ -71,7 +72,6 @@ class Decor private constructor(val pieces: List<Piece>) {
                 writeDouble(o.widthMm); writeDouble(o.heightMm); writeDouble(o.xMm); writeDouble(o.yMm); writeFloat(o.rotDeg); writeFloat(o.scale)
                 block(LookCodec.encode(o.look.copy(letters = null)).toByteArray())
                 block(o.keepsake?.toBytes() ?: NOTHING)
-                block(if (p.ink.hasInk) p.ink.encode() else NOTHING)
                 block(p.lettering?.let(::words) ?: NOTHING)
             }
             flush()
@@ -82,7 +82,8 @@ class Decor private constructor(val pieces: List<Piece>) {
     companion object {
         /** What its bytes start with, unlike those of [LETTERS_ONLY]. */
         private const val MAGIC = 0x42
-        private const val FORMAT = 1
+        /** Until format 2 each thing was followed by the ink on it, all of it at once (LabelInk). */
+        private const val FORMAT = 2
         /** Before stickers and tape could be put there, only lettering was kept, starting with this. */
         private const val LETTERS_ONLY = 1
         private val NOTHING = ByteArray(0)
@@ -93,9 +94,9 @@ class Decor private constructor(val pieces: List<Piece>) {
 
         /** The pictures shown by the things in [bytes], kept as [what] for some part of the bag. */
         fun picturesIn(what: Kept, bytes: ByteArray?): Set<String> = when (what) {
-            Kept.LAID -> decode(bytes, NOBODY).pictures
-            Kept.TAKEN_OFF -> DecorBin.decode(bytes, NOBODY).pictures
-            Kept.INK, Kept.SPINE_OUT, Kept.PLACE -> emptySet()
+            Kept.LAID -> decode(bytes?.let(::Laid), NOBODY).pictures
+            Kept.TAKEN_OFF -> DecorBin.decode(bytes?.let(::Laid), NOBODY).pictures
+            Kept.LABEL, Kept.SPINE_OUT, Kept.PLACE -> emptySet()
         }
         private val NOBODY = Id.of(0, 0)
 
@@ -124,8 +125,10 @@ class Decor private constructor(val pieces: List<Piece>) {
             return Lettering(TypedText.decode(part()), LetterSetting.decode(String(part())), FrozenLayout.decode(part()))
         }
 
-        fun decode(bytes: ByteArray?, wearer: Id): Decor {
-            if (bytes == null) return NONE
+        /** [laid] on [wearer], each thing with its ink. */
+        fun decode(laid: Laid?, wearer: Id): Decor = if (laid == null) NONE else decode(laid.bytes, wearer, laid::inkOn)
+
+        internal fun decode(bytes: ByteArray, wearer: Id, inkOn: (Id) -> LabelInk): Decor {
             val i = DataInputStream(ByteArrayInputStream(bytes))
             fun block() = ByteArray(i.readInt()).also(i::readFully)
             fun id() = Id.fromBytes(ByteArray(16).also(i::readFully))
@@ -134,13 +137,14 @@ class Decor private constructor(val pieces: List<Piece>) {
                 val id = id(); val x = i.readDouble(); val y = i.readDouble(); val rot = i.readFloat(); val scale = i.readFloat()
                 lettering(id, wearer, Lettering(TypedText.decode(block()), LetterSetting.decode(String(block())), FrozenLayout.decode(block())), x, y, rot, scale, Placed.stackKeyOf(n.toLong()))
             })
-            require(first == MAGIC && i.readUnsignedByte() == FORMAT) { "what lies on this part of the bag was saved by a newer app" }
+            val format = if (first == MAGIC) i.readUnsignedByte() else 0
+            require(format in 1..FORMAT) { "what lies on this part of the bag was saved by a newer app" }
             return Decor(List(i.readInt()) { n ->
                 val id = id(); val kind = codeOf<SurfaceKind>(String(block()))
                 val size = MmSize(i.readDouble(), i.readDouble()); val x = i.readDouble(); val y = i.readDouble(); val rot = i.readFloat(); val scale = i.readFloat()
                 val look = LookCodec.decode(String(block()))
                 val keepsake = block().takeIf { it.isNotEmpty() }?.let(Id::fromBytes)
-                val ink = block().takeIf { it.isNotEmpty() }?.let(LabelInk::decode) ?: LabelInk.BLANK
+                val ink = if (format >= 2) inkOn(id) else block().takeIf { it.isNotEmpty() }?.let(LabelInk::decode) ?: LabelInk.BLANK
                 val words = block(); val key = Placed.stackKeyOf(n.toLong())
                 if (words.isNotEmpty()) lettering(id, wearer, wordsOf(words), words, x, y, rot, scale, key)
                 else Piece(item(id, wearer, kind, look, size, x, y, rot, scale, keepsake, key), ink)

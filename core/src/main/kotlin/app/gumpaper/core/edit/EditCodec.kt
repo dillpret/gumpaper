@@ -4,6 +4,8 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.BagStroke
+import app.gumpaper.core.bag.InkOn
 import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Container
@@ -58,6 +60,7 @@ object EditCodec {
     private const val REMOVE_CONTAINER = 20
     private const val SET_CONTAINER = 21
     private const val SET_KEPT = 40
+    private const val SET_INK = 41
     // 22 was a value of the old label table, whose kind only its key told; its undo steps ended with it (schema 20).
     private const val ADD_SURFACE = 23
     private const val REMOVE_SURFACE = 24
@@ -104,7 +107,7 @@ object EditCodec {
                 is Op.AddContainer -> { o.writeByte(ADD_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.RemoveContainer -> { o.writeByte(REMOVE_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.SetContainer -> { o.writeByte(SET_CONTAINER); o.container(op.from); o.container(op.to) }
-                is Op.SetKept -> { o.writeByte(SET_KEPT); o.id(op.bag); o.id(op.on.wearer); o.writeUTF(op.on.what.code); o.blob(op.from); o.blob(op.to) }
+                is Op.SetInk, is Op.SetKept -> o.onBag(op)
                 is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
                 is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
                 is Op.SetClipping -> { o.writeByte(SET_CLIPPING); o.clip(op.from); o.clip(op.to) }
@@ -153,6 +156,7 @@ object EditCodec {
                 ADD_CONTAINER -> Op.AddContainer(i.container(), i.place())
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
+                SET_INK -> Op.SetInk(i.id(), InkOn(i.id(), i.idOrNull()), i.bagStrokes(), i.bagStrokes())
                 SET_KEPT -> Op.SetKept(i.id(), KeptOn(i.id(), codeOf(i.readUTF())), i.blob(), i.blob())
                 ADD_CLIPPING -> Op.AddClipping(i.clip(format))
                 REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(format))
@@ -224,6 +228,23 @@ object EditCodec {
 
     private fun DataOutputStream.heading(h: Heading) { surface(h.surface); writeByte(h.level); writeDouble(h.xMm); writeDouble(h.yMm); longOrNull(h.trashedAt) }
     private fun DataInputStream.heading(outlines: Boolean) = Heading(surface(outlines), readUnsignedByte(), readDouble(), readDouble(), longOrNull())
+
+    /** A change to what the bag wears. */
+    private fun DataOutputStream.onBag(op: Op) = when (op) {
+        is Op.SetInk -> { writeByte(SET_INK); id(op.bag); id(op.on.wearer); idOrNull(op.on.thing); bagStrokes(op.removed); bagStrokes(op.added) }
+        is Op.SetKept -> { writeByte(SET_KEPT); id(op.bag); id(op.on.wearer); writeUTF(op.on.what.code); blob(op.from); blob(op.to) }
+        else -> error("${op::class.simpleName} is not about what the bag wears")
+    }
+
+    private fun DataOutputStream.bagStrokes(l: List<BagStroke>) {
+        writeInt(l.size)
+        for (s in l) {
+            id(s.id); writeLong(s.order); writeInt(s.argb); writeFloat(s.widthMm); idOrNull(s.style); idOrNull(s.keepsake)
+            writeDouble(s.origin.x); writeDouble(s.origin.y); blob(s.points)
+        }
+    }
+    private fun DataInputStream.bagStrokes(): List<BagStroke> =
+        List(readInt()) { BagStroke(id(), readLong(), readInt(), readFloat(), idOrNull(), idOrNull(), MmPoint(readDouble(), readDouble()), blob()!!) }
 
     private fun DataOutputStream.ids(l: List<Id>) { writeInt(l.size); l.forEach { id(it) } }
     private fun DataInputStream.ids(): List<Id> = List(readInt()) { id() }

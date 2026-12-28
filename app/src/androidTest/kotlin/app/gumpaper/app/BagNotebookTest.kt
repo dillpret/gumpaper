@@ -166,7 +166,7 @@ class BagNotebookTest {
                 // Thrown away for good, a pocket takes its label along.
                 w { workshop.trash(copy) }; Thread.sleep(100)
                 w { workshop.dispose(workshop.contents.trashed().first { t -> t is BagContents.Trashed.Box && t.holder.container.id == pocket || t is BagContents.Trashed.Tool && t.item.stationery.id == copy }.id) }
-                assertNull(w { workshop.contents.labelBytes(pocket) }); made = null
+                assertTrue(w { workshop.contents.label(pocket).isEmpty }); made = null
             } finally {
                 w { closeDecorBoard(); setDecorating(false)
                     for (o in listOf(spine, face)) workshop.setDecor(o, Decor.NONE)

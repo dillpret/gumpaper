@@ -158,7 +158,7 @@ class TakenOffTest {
         fun off() = w.takenOff(listOf(book.id))
         assertTrue(off().isEmpty())
         w.setDecor(book.id, Decor.NONE); assertEquals(listOf(photo.id), off().map { it.piece.id }, "not the plain sticker")
-        w.undo(); assertTrue(off().isEmpty()); assertContentEquals(cover.encode(), w.contents.decorOn(book.id)); w.redo()
+        w.undo(); assertTrue(off().isEmpty()); assertContentEquals(cover.encode(), w.contents.decorOn(book.id)?.bytes); w.redo()
         w.setDecor(spine, Decor.NONE); assertEquals(listOf(book.id, spine), off().map { it.wearer })
         assertTrue(w.takenOff(emptyList()).isEmpty(), "a deleted book keeps its own")
         // Long after undo has forgotten it, and in the next session.
@@ -166,10 +166,12 @@ class TakenOffTest {
         assertTrue(writer.unusedPictures(bag).isEmpty()); assertTrue(writer.wastebasketBytes(bag) >= 2_000_000)
         val next = Workshop.load(writer, bag, saves) { error("read only") }
         val back = next.takenOff(listOf(book.id)).first { it.wearer == book.id }
-        assertContentEquals(Decor.NONE.plus(photo).encode(), Decor.NONE.plus(back.piece).encode(), "as it lay, ink and all")
+        assertContentEquals(Decor.NONE.plus(photo).encode(), Decor.NONE.plus(back.piece).encode(), "as it lay")
+        assertEquals(line.strokes.map { it.id }, back.piece.ink.strokes.map { it.id }, "ink and all")
         next.putBack(back); next.putBack(back)
         assertEquals(listOf(photo.id), Decor.decode(next.contents.decorOn(book.id), book.id).pieces.map { it.id }); assertEquals(listOf(spine), next.takenOff(listOf(book.id)).map { it.wearer })
         next.disposeTakenOff(next.takenOff(listOf(book.id))); sched.runAll()
         assertTrue(next.takenOff(listOf(book.id)).isEmpty()); assertFalse(next.history.canUndo); assertNull(writer.kept(bag)[KeptOn(spine, Kept.TAKEN_OFF)])
+        assertEquals(setOf(book.id), writer.db.query("SELECT DISTINCT wearer_id FROM bag_stroke WHERE surface_id <> wearer_id") { Id.fromBytes(it.bytes(0)) }.toSet(), "the ink on the note went with it")
     }
 }

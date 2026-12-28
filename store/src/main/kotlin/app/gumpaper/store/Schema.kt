@@ -2,7 +2,6 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
-import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.model.PictureUse
 
 /**
@@ -36,6 +35,7 @@ object Schema {
         Migration(18, "Notebook pages in the wastebasket") { db -> V18.forEach { db.exec(it) } },
         Migration(19, "Clippings keep their printed lines, apart from which verses they are") { db -> V19.forEach { db.exec(it) } },
         Migration(20, "What is kept on the bag says what it is", ::nameWhatIsOnTheBag),
+        Migration(21, "Ink on the bag is kept stroke by stroke, as on a page", BagInkMigration::run),
     )
 
     val migrator = Migrator(migrations)
@@ -295,13 +295,13 @@ object Schema {
     /** Until version 20 the kind was hidden in the key, whose first half was mixed with a number of its own for each. */
     private fun nameWhatIsOnTheBag(db: Db) {
         V20.forEach { db.exec(it) }
-        val salts = mapOf(Kept.INK to 0L, Kept.LAID to 0x1E77_E400_0000_0000L, Kept.TAKEN_OFF to 0x0B17_5A00_0000_0000L, Kept.SPINE_OUT to 0x57A7_D000_0000_0000L, Kept.PLACE to 0x7A1A_CE00_0000_0000L)
+        val salts = mapOf("ink" to 0L, "laid" to 0x1E77_E400_0000_0000L, "taken-off" to 0x0B17_5A00_0000_0000L, "spine-out" to 0x57A7_D000_0000_0000L, "place" to 0x7A1A_CE00_0000_0000L)
         fun ids(table: String) = db.query("SELECT id FROM $table") { Id.fromBytes(it.bytes(0)) }
         val wearers = ids("bag") + ids("stationery") + ids("container") + ids("divider").flatMap(BagInk::ofDivider) + ids("book").flatMap(BagInk::ofBook)
         for (w in wearers) for ((kind, salt) in salts) {
             val old = Id.of(w.hi xor salt, w.lo).toBytes()
-            db.exec("INSERT INTO on_bag(wearer_id, kind, bag_id, data) SELECT ?, ?, bag_id, ink FROM label WHERE owner_id = ?", w.toBytes(), kind.code, old)
-            val use = if (kind == Kept.TAKEN_OFF) PictureUse.WASTEBASKET else PictureUse.DECORATION
+            db.exec("INSERT INTO on_bag(wearer_id, kind, bag_id, data) SELECT ?, ?, bag_id, ink FROM label WHERE owner_id = ?", w.toBytes(), kind, old)
+            val use = if (kind == "taken-off") PictureUse.WASTEBASKET else PictureUse.DECORATION
             db.exec("UPDATE picture_use SET user_id = ?, kind = ? WHERE kind = ? AND user_id = ?", w.toBytes(), use.code, PictureUse.DECORATION.code, old)
         }
         db.exec("DROP TABLE label")
