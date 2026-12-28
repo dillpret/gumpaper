@@ -4,6 +4,7 @@ package app.gumpaper.app
 
 import android.os.Debug
 import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
@@ -83,10 +84,11 @@ class KeepsUpTest {
         var since = 0L; var moving = 0L
         val drawn = ViewTreeObserver.OnDrawListener { val now = Debug.threadCpuTimeNanos(); frames += (now - since - moving) / 1e6; since = now; moving = 0L; shown = true }
         val v = on(s) { a -> view(a) }
-        val tiles0 = tileWork(); val t0 = SystemClock.uptimeMillis()
+        val tiles0 = tileWork(); val gc0 = stat("gc-count"); val kb0 = stat("bytes-allocated") / 1024; val t0 = SystemClock.uptimeMillis()
         inst.runOnMainSync { v.dispatchTouchEvent(event(t0, t0, MotionEvent.ACTION_DOWN, at[0].first, at[0].second, pen)) }
         Thread.sleep(maxOf(MOVE_MS, holdMs))
         on(s) { a -> a.window.decorView.viewTreeObserver.addOnDrawListener(drawn); since = Debug.threadCpuTimeNanos(); true }
+        val look = if (looking) Look().apply { start() } else null
         var next = SystemClock.uptimeMillis(); val h = Handler(v.context.mainLooper)
         for (some in at.drop(1).let { it.chunked(maxOf(MOVES_A_FRAME, it.size / FRAMES)) }) {
             val t = next; shown = false
@@ -100,14 +102,44 @@ class KeepsUpTest {
             val end = SystemClock.uptimeMillis() + FRAME_WAIT_MS; while (!shown && SystemClock.uptimeMillis() < end) Thread.sleep(2)
             next = maxOf(next + some.size * MOVE_MS, SystemClock.uptimeMillis()); Thread.sleep((next - SystemClock.uptimeMillis()).coerceAtLeast(0))
         }
+        look?.stop(what)
+        val gcs = stat("gc-count") - gc0; val kb = stat("bytes-allocated") / 1024 - kb0
         on(s) { a -> a.window.decorView.viewTreeObserver.removeOnDrawListener(drawn); true }
         inst.runOnMainSync { v.dispatchTouchEvent(event(t0, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, at.last().first, at.last().second, pen)) }
         Thread.sleep(900)
         fun part(l: List<Double>, from: Int, to: Int) = median(l.subList(l.size * from / 4, l.size * to / 4))
         fun cost(from: Int, to: Int) = MOVES_A_FRAME * part(moves, from, to) + part(frames, from, to)
         val c = Cost(cost(0, 1), cost(3, 4), cost(0, 4))
-        Log.i("GumPaperTest", "KEEPS %-44s %5.2f > %5.2f ms a frame, all %5.2f, a move %.2f, frames %d, tiles %d ms".format(what, c.early, c.late, c.all, median(moves), frames.size, tileWork() - tiles0))
+        Log.i("GumPaperTest", "KEEPS %-44s %5.2f > %5.2f ms a frame, all %5.2f, a move %.2f, frames %d, tiles %d ms, collections %d, %d KB a frame".format(what, c.early, c.late, c.all, median(moves), frames.size, tileWork() - tiles0, gcs, kb / maxOf(1, frames.size)))
         return c
+    }
+
+    private fun stat(name: String): Long = Debug.getRuntimeStat("art.gc.$name")?.toLongOrNull() ?: 0L
+
+    /** Set while something found slow is done once more, only to see where its time goes: looking costs time itself. */
+    private var looking = false
+
+    /** Looks at what the UI thread is doing every few milliseconds, and logs where it was most often. */
+    private class Look {
+        private val seen = HashMap<String, Int>()
+        @Volatile private var on = true
+        private val thread = Thread({
+            val ui = Looper.getMainLooper().thread
+            while (on) {
+                val at = ui.stackTrace
+                // Waiting for something to do, or for the render thread, is no work of its own.
+                if (at.isNotEmpty() && at[0].methodName !in WAITING) seen.merge(at.take(DEPTH).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }, 1, Int::plus)
+                Thread.sleep(3)
+            }
+        }, "keeps-up-look")
+
+        fun start() = thread.start()
+        fun stop(what: String) {
+            on = false; thread.join()
+            Log.i("GumPaperTest", "KEEPS LOOK $what: ${seen.values.sum()} looks")
+            for ((at, n) in seen.entries.sortedByDescending { it.value }.take(12).map { it.key to it.value }) Log.i("GumPaperTest", "KEEPS LOOK %4d %s".format(n, at))
+        }
+        private companion object { val WAITING = setOf("nativePollOnce", "nSyncAndDrawFrame", "park", "wait"); const val DEPTH = 9 }
     }
 
     /** Processor time the tile threads have had, in milliseconds. */
@@ -126,13 +158,14 @@ class KeepsUpTest {
      */
     private fun steady(what: String, measure: () -> Cost) {
         var c = measure(); repeat(TRIES - 1) { if (later(c)) c = measure() }
-        if (later(c)) slow += "$what grows from %.1f to %.1f ms a frame as it goes on".format(c.early, c.late)
+        if (later(c)) { look(measure); slow += "$what grows from %.1f to %.1f ms a frame as it goes on".format(c.early, c.late) }
     }
     /** Nor on a full page than on an empty one. */
     private fun same(what: String, empty: () -> Cost, full: () -> Cost) {
         var e = empty(); var f = full(); repeat(TRIES - 1) { if (fuller(e, f)) { e = empty(); f = full() } }
-        if (fuller(e, f)) slow += "$what takes %.1f ms a frame where there is much, %.1f where there is little".format(f.all, e.all)
+        if (fuller(e, f)) { look(empty, full); slow += "$what takes %.1f ms a frame where there is much, %.1f where there is little".format(f.all, e.all) }
     }
+    private fun look(vararg measures: () -> Cost) { looking = true; try { measures.forEach { it() } } finally { looking = false } }
 
     private fun loops(x: Float, y: Float, w: Float, n: Int, row: Int = 200) = (0 until n).map { i -> (x + w * (i % row) / row) to (y + i / row * 40f + 12f * sin(i * 0.5f)) }
     private fun line(x0: Float, y0: Float, x1: Float, y1: Float, n: Int = 180) = (0..n).map { (x0 + (x1 - x0) * it / n) to (y0 + (y1 - y0) * it / n) }
@@ -152,7 +185,17 @@ class KeepsUpTest {
     }
     private fun undo(s: ActivityScenario<MainActivity>) { on(s) { a -> a.study!!.undo(); true }; Thread.sleep(400) }
 
-    @Test fun inANotebook() {
+    /** A notebook of three hundred pages, open on the screen. */
+    private inner class Open(val s: ActivityScenario<MainActivity>, val bible: Book, val book: Book) {
+        val nb = { a: MainActivity -> a.study!!.notebook!!.view }
+        fun settled() { waitFor("tiles") { on(s) { a -> a.study!!.notebook?.view?.let { it.invalidate(); it.tiles.busy == 0 && it.pxPerMm > 0f } == true } }; Thread.sleep(300) }
+        fun page(i: Int) { on(s) { a -> nb(a).showPage(i, animate = false); true }; settled() }
+        init { settled() }
+        val w = on(s) { a -> nb(a).width.toFloat() }
+        val h = on(s) { a -> nb(a).height.toFloat() }
+    }
+
+    private fun inANotebook(use: Open.() -> Unit) {
         val bible = bible()
         val book = graph.onSaveThread { s ->
             val d = NotebookShelf.newDraft(s, bible.bag, NotebookBinding(), System.currentTimeMillis(), Id::new); NotebookShelf.bind(s, d.id, System.currentTimeMillis(), Id::new)
@@ -166,74 +209,77 @@ class KeepsUpTest {
             ActivityScenario.launch(MainActivity::class.java).use { s ->
                 waitFor("study") { on(s) { it.study != null && it.study!!.width > 0 } }
                 on(s) { a -> a.study!!.openNotebook(book); true }
-                val nb = { a: MainActivity -> a.study!!.notebook!!.view }
-                fun settled() { waitFor("tiles") { on(s) { a -> a.study!!.notebook?.view?.let { it.invalidate(); it.tiles.busy == 0 && it.pxPerMm > 0f } == true } }; Thread.sleep(300) }
-                fun page(i: Int) { on(s) { a -> nb(a).showPage(i, animate = false); true }; settled() }
-                settled()
-                val (w, h) = on(s) { a -> nb(a).let { it.width.toFloat() to it.height.toFloat() } }
-                val inks = on(s) { a -> a.study!!.let { st -> st.bag.workshopContents().items.filter { it.stationery.tool in BrushStyle.INK_TOOLS }.map { it to st.page.style(it.stationery.style!!) } } }
-                    .distinctBy { (_, st) -> listOf(st.tool, st.texturedEdges, st.finish.flecked) }
-
-                page(0); hold(s, ToolType.PEN); repeat(2) { use(s, "(warming up)", ipv, loops(w * .3f, h * .3f, w * .4f, 200)); undo(s) }
-                for ((item, st) in inks) {
-                    val name = "${st.tool.name.lowercase()}${if (st.texturedEdges) ", textured" else ""}${if (st.finish.flecked) ", flecked" else ""}"
-                    on(s) { a -> a.study!!.hand.pickFromBag(item); true }; Thread.sleep(300)
-                    fun stroke(on: String, i: Int, at: List<Pair<Float, Float>>): Cost { page(i); return use(s, "$name, $on", ipv, at).also { undo(s) } }
-                    steady(name) { stroke("long stroke", 0, loops(w * .3f, h * .25f, w * .4f, 1000)) }
-                    val short = loops(w * .3f, h * .4f, w * .4f, 200)
-                    same(name, { stroke("empty page", 0, short) }, { stroke("full page", FULL, short) })
-                }
-
-                fun rubLittle(): Cost {
-                    page(0); hold(s, ToolType.PEN); use(s, "(something to rub out)", ipv, loops(w * .3f, h * .4f, w * .4f, 200))
-                    on(s) { a -> a.study!!.hand.selectEraser(); true }
-                    return use(s, "eraser, nearly empty page", ipv, loops(w * .3f, h * .4f, w * .4f, 400, row = 100)).also { undo(s); undo(s) }
-                }
-                fun rubMuch(): Cost {
-                    on(s) { a -> a.study!!.hand.selectEraser(); true }
-                    page(FULL); return use(s, "eraser, full page", ipv, loops(w * .3f, h * .3f, w * .4f, 400, row = 100)).also { undo(s) }
-                }
-                same("the eraser", ::rubLittle, ::rubMuch); steady("the eraser", ::rubMuch)
-
-                hold(s, ToolType.TAPE)
-                fun strip(on: String, i: Int): Cost { page(i); return use(s, "tape, $on page", ipv, line(w * .3f, h * .5f, w * .7f, h * .52f)).also { undo(s) } }
-                same("tape", { strip("empty", 0) }, { strip("full", FULL) })
-
-                // A note and a clipping, carried about by a finger.
-                hold(s, ToolType.PEN)
-                val now = System.currentTimeMillis()
-                fun lay(i: Int, x: Double, y: Double, clip: Boolean) {
-                    val on = on(s) { a -> nb(a).pages[i].id }; val size = MmSize(50.0, 35.0)
-                    val op = if (clip) Op.AddClipping(ScriptureClip(Surface(Id.new(), book.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = on, orderKey = Placed.stackKeyOf(now + i), size = size, createdAt = now, modifiedAt = now, division = "bible:PSA"), bible.id, "PSA", 1, 1, 1, 6, x, y))
-                        else ObjectLook(paperArgb = 0xFFF7E58A.toInt()).let { l -> Op.AddObject(PlacedObject(Surface(Id.new(), book.id, SurfaceKind.STICKY_NOTE, parent = on, orderKey = Placed.stackKeyOf(now + i), size = size, createdAt = now, modifiedAt = now), l, x, y).looking(l)) }
-                    on(s) { a -> a.study!!.notebook!!.let { n -> n.doc.perform(Edit(Id.new(), book.id, n.input.materialize(on) + op)) }; true }
-                }
-                for (clip in listOf(false, true)) {
-                    val name = if (clip) "carrying a clipping" else "carrying a note"
-                    fun carry(i: Int): Cost {
-                        page(i); lay(i, 30.0, 40.0, clip); settled()
-                        val (x, y) = on(s) { a -> nb(a).pageScreen(i, 50.0, 55.0) }
-                        Thread.sleep(1500) // A finger straight after the pen is a palm (CTRL-04).
-                        return use(s, "$name, ${if (i == 0) "empty" else "full"} page", ipv, line(x, y, x + 250, y + 200), pen = false, holdMs = 750).also { undo(s); undo(s) }
-                    }
-                    same(name, { carry(0) }, { carry(FULL) })
-                }
-
-                val far = { i: Int -> page(i); use(s, "scrolling, ${if (i == 0) "empty" else "full"} pages", ipv, line(w * .5f, h * .85f, w * .5f, h * .15f), pen = false).also { Thread.sleep(1500) } }
-                same("scrolling", { far(0) }, { far(FULL) })
-
-                // The Pages view has views for the pages on screen, not for all three hundred.
-                on(s) { a -> a.study!!.openPageOverview(); true }; Thread.sleep(1500)
-                fun views(v: View): Int = 1 + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).sumOf { views(g.getChildAt(it)) } } ?: 0)
-                val views = on(s) { a -> views(a.study!!.pageOverview!!) }
-                if (views > 900) slow += "the Pages view has $views views"
-                val at = on(s) { a -> a.study!!.pageOverview!!.cellCentre(1) }
-                steady("carrying a page") { use(s, "carrying a page among 300", { it.window.decorView }, line(at[0], at[1], at[0] + 300, at[1] + 200), pen = false, holdMs = 600) }
+                Open(s, bible, book).use()
             }
         } finally {
             tidy(); graph.onSaveThread { st -> st.disposeBook(book.id) }
         }
         failIfSlow()
+    }
+
+    /** Every kind of ink. By itself: with all that is measured again it takes some minutes on a slow machine. */
+    @Test fun inksInANotebook() = inANotebook {
+        val inks = on(s) { a -> a.study!!.let { st -> st.bag.workshopContents().items.filter { it.stationery.tool in BrushStyle.INK_TOOLS }.map { it to st.page.style(it.stationery.style!!) } } }
+            .distinctBy { (_, st) -> listOf(st.tool, st.texturedEdges, st.finish.flecked) }
+
+        page(0); hold(s, ToolType.PEN); repeat(2) { use(s, "(warming up)", ipv, loops(w * .3f, h * .3f, w * .4f, 200)); undo(s) }
+        for ((item, st) in inks) {
+            val name = "${st.tool.name.lowercase()}${if (st.texturedEdges) ", textured" else ""}${if (st.finish.flecked) ", flecked" else ""}"
+            on(s) { a -> a.study!!.hand.pickFromBag(item); true }; Thread.sleep(300)
+            fun stroke(on: String, i: Int, at: List<Pair<Float, Float>>): Cost { page(i); return use(s, "$name, $on", ipv, at).also { undo(s) } }
+            steady(name) { stroke("long stroke", 0, loops(w * .3f, h * .25f, w * .4f, 1000)) }
+            val short = loops(w * .3f, h * .4f, w * .4f, 200)
+            same(name, { stroke("empty page", 0, short) }, { stroke("full page", FULL, short) })
+        }
+    }
+
+    /** The eraser, tape, what a finger carries, and the pages themselves. */
+    @Test fun toolsAndObjectsInANotebook() = inANotebook {
+        fun rubLittle(): Cost {
+            page(0); hold(s, ToolType.PEN); use(s, "(something to rub out)", ipv, loops(w * .3f, h * .4f, w * .4f, 200))
+            on(s) { a -> a.study!!.hand.selectEraser(); true }
+            return use(s, "eraser, nearly empty page", ipv, loops(w * .3f, h * .4f, w * .4f, 400, row = 100)).also { undo(s); undo(s) }
+        }
+        fun rubMuch(): Cost {
+            on(s) { a -> a.study!!.hand.selectEraser(); true }
+            page(FULL); return use(s, "eraser, full page", ipv, loops(w * .3f, h * .3f, w * .4f, 400, row = 100)).also { undo(s) }
+        }
+        same("the eraser", ::rubLittle, ::rubMuch); steady("the eraser", ::rubMuch)
+
+        hold(s, ToolType.TAPE)
+        fun strip(on: String, i: Int): Cost { page(i); return use(s, "tape, $on page", ipv, line(w * .3f, h * .5f, w * .7f, h * .52f)).also { undo(s) } }
+        same("tape", { strip("empty", 0) }, { strip("full", FULL) })
+
+        // A note and a clipping, carried about by a finger.
+        hold(s, ToolType.PEN)
+        val now = System.currentTimeMillis()
+        fun lay(i: Int, x: Double, y: Double, clip: Boolean) {
+            val on = on(s) { a -> nb(a).pages[i].id }; val size = MmSize(50.0, 35.0)
+            val op = if (clip) Op.AddClipping(ScriptureClip(Surface(Id.new(), book.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = on, orderKey = Placed.stackKeyOf(now + i), size = size, createdAt = now, modifiedAt = now, division = "bible:PSA"), bible.id, "PSA", 1, 1, 1, 6, x, y))
+                else ObjectLook(paperArgb = 0xFFF7E58A.toInt()).let { l -> Op.AddObject(PlacedObject(Surface(Id.new(), book.id, SurfaceKind.STICKY_NOTE, parent = on, orderKey = Placed.stackKeyOf(now + i), size = size, createdAt = now, modifiedAt = now), l, x, y).looking(l)) }
+            on(s) { a -> a.study!!.notebook!!.let { n -> n.doc.perform(Edit(Id.new(), book.id, n.input.materialize(on) + op)) }; true }
+        }
+        for (clip in listOf(false, true)) {
+            val name = if (clip) "carrying a clipping" else "carrying a note"
+            fun carry(i: Int): Cost {
+                page(i); lay(i, 30.0, 40.0, clip); settled()
+                val (x, y) = on(s) { a -> nb(a).pageScreen(i, 50.0, 55.0) }
+                Thread.sleep(1500) // A finger straight after the pen is a palm (CTRL-04).
+                return use(s, "$name, ${if (i == 0) "empty" else "full"} page", ipv, line(x, y, x + 250, y + 200), pen = false, holdMs = 750).also { undo(s); undo(s) }
+            }
+            same(name, { carry(0) }, { carry(FULL) })
+        }
+
+        val far = { i: Int -> page(i); use(s, "scrolling, ${if (i == 0) "empty" else "full"} pages", ipv, line(w * .5f, h * .85f, w * .5f, h * .15f), pen = false).also { Thread.sleep(1500) } }
+        same("scrolling", { far(0) }, { far(FULL) })
+
+        // The Pages view has views for the pages on screen, not for all three hundred.
+        on(s) { a -> a.study!!.openPageOverview(); true }; Thread.sleep(1500)
+        fun views(v: View): Int = 1 + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).sumOf { views(g.getChildAt(it)) } } ?: 0)
+        val views = on(s) { a -> views(a.study!!.pageOverview!!) }
+        if (views > 900) slow += "the Pages view has $views views"
+        val at = on(s) { a -> a.study!!.pageOverview!!.cellCentre(1) }
+        steady("carrying a page") { use(s, "carrying a page among 300", { it.window.decorView }, line(at[0], at[1], at[0] + 300, at[1] + 200), pen = false, holdMs = 600) }
     }
 
     @Test fun inABible() {
