@@ -63,6 +63,11 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
 
     private fun drawWet(canvas: Canvas, w: WetInk, k: Float, grid: WetGrain.Grid) {
         if (w.isEmpty) return
+        // Every page in view draws the ink of the pages beside it, in case it has run onto it. Mostly
+        // it hasn't, and preparing it for each of them made a frame cost two or three times as much.
+        w.boundsTo(area)
+        @Suppress("DEPRECATION") // The one without an edge type is newer than the oldest Android this runs on.
+        if (canvas.quickReject(area, Canvas.EdgeType.AA)) return
         val clip = w.clip
         if (clip != null) { canvas.save(); canvas.clipPath(clip) }
         if (w.under) { w.boundsTo(area); tint.draw(canvas, area) { w.draw(canvas, paperArgb, k.toDouble(), grid) } } else w.draw(canvas, pxPerMm = k.toDouble(), grid = grid)
