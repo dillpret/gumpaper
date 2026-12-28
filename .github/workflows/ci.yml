@@ -42,6 +42,46 @@ jobs:
           name: jvm-test-reports
           path: "*/build/reports/tests/"
 
+  # New code quality problems, against main as it was (tools/quality/README.md). About a minute.
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/gumpaper
+          key: quality-tools-${{ hashFiles('tools/quality/quality.py') }}
+          restore-keys: quality-tools-
+      - run: python3 -m unittest discover -s tools/quality -v
+      # A pull request is checked out merged into main, so main is its first parent.
+      # `before` is main before a push to it; on a pull request it would be the last push, not main.
+      - name: Nothing new or worse than on main
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          base=HEAD^1
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base=$BEFORE; fi
+          python3 tools/quality/quality.py --base "$base"
+
+  # Android's own code scan (lint). New problems fail; the old ones are in lint-baseline.xml.
+  lint:
+    needs: changes
+    if: needs.changes.outputs.android == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --continue :app:lintDebug :ink:lintDebug
+
   # Rendering rules on a real Android canvas (ink module instrumented tests). Emulator timings
   # mean nothing; only behaviour and pixels are checked here (ADR 0013).
   # Whether anything the emulator checks changed: the Android modules, the app's tests or CI
