@@ -7,10 +7,12 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.SaveQueue
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.NotABiblePackageException
 import app.gumpaper.text.PackageException
 import app.gumpaper.text.layout.BibleBinding
+import java.io.IOException
 import java.util.zip.ZipInputStream
 
 /**
@@ -18,15 +20,20 @@ import java.util.zip.ZipInputStream
  * zip once; it is imported into the app's own database and bound with the default options.
  */
 object BibleSetup {
+    /** No Bible is near this size: some other file, which must not fill the memory. */
+    private const val MAX_BYTES = 128 shl 20
+    private class ChosenFileTooBig : Exception("more than a Bible text file holds")
+
     /** Reads the package files from a zip (flat, or inside one folder). */
     fun readZip(resolver: ContentResolver, uri: Uri): Map<String, ByteArray> {
         val files = HashMap<String, ByteArray>()
-        resolver.openInputStream(uri)!!.use { raw ->
+        var room = MAX_BYTES
+        (resolver.openInputStream(uri) ?: throw IOException("nothing to read")).use { raw ->
             ZipInputStream(raw.buffered()).use { zip ->
                 while (true) {
                     val e = zip.nextEntry ?: break
                     val name = e.name.substringAfterLast('/')
-                    if (!e.isDirectory && name.endsWith(".json")) files[name] = zip.readBytes()
+                    if (!e.isDirectory && name.endsWith(".json")) files[name] = zip.readNBytes(room + 1).also { room -= it.size; if (room < 0) throw ChosenFileTooBig() }
                 }
             }
         }
@@ -39,9 +46,10 @@ object BibleSetup {
 
     /** TEXT-06: why a chosen file was not used, in plain words and without naming any file. */
     fun refusal(e: Throwable): String = when (e) {
-        is NotABiblePackageException -> "The file you chose is not a Bible text file GumPaper can read. Nothing was changed."
+        is ChosenFileTooBig, is NotABiblePackageException -> "The file you chose is not a Bible text file GumPaper can read. Nothing was changed."
         is PackageException -> "The Bible text file you chose is damaged or incomplete, so it was not used. Try another copy of it."
-        else -> "The file you chose could not be read. Try choosing it again."
+        else -> if (SaveQueue.isDiskFull(e)) "Storage is full, so your Bible text file could not be brought in. Free some space on the tablet, then choose it again."
+            else "The file you chose could not be read. Try choosing it again."
     }
 
     /** Imports and binds. Runs on the save thread; [progress] gets (books typeset, total). */
@@ -78,8 +86,8 @@ object BibleSetup {
         return BibleShelf.drafts(graph.reader, bag.id).firstOrNull()
     }
 
-    /** CREATE-06: a new Bible starts as a draft with [from]'s settings and none of its content. */
-    fun draftLike(graph: AppGraph, from: Book): Book = graph.onSaveThread { store ->
+    /** CREATE-06: a new Bible starts as a draft with [from]'s settings and none of its content. Null when it can't be saved, which the owner is told. */
+    fun draftLike(graph: AppGraph, from: Book): Book? = graph.change { store ->
         BibleShelf.newDraft(store, from.bag, from.textSource!!, BibleShelf.binding(store, from.id) ?: BibleBinding(), System.currentTimeMillis(), Id::new)
     }
 

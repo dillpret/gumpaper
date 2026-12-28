@@ -88,7 +88,7 @@ class SettingsCard(
                 pill("Delete them") {
                     row.removeAllViews()
                     val n = storage.free()
-                    text.text = "Freed ${pictures(n)}. " + about(storage.read())
+                    text.text = (if (n == null) "Nothing was freed. Try again. " else "Freed ${pictures(n)}. ") + about(storage.read())
                 }
                 pill("Keep them") { offer() }
             }

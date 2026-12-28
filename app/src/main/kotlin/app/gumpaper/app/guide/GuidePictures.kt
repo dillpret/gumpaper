@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.RectF
+import android.util.Log
 import org.json.JSONObject
 
 /**
@@ -35,5 +36,5 @@ class GuidePictures(private val context: Context, dark: Boolean) {
     /** Picture [name] at exactly [w] by [h] pixels, so drawing it never has to scale. */
     fun load(name: String, w: Int, h: Int): Bitmap? = load(name)?.let { if (it.width == w && it.height == h) it else Bitmap.createScaledBitmap(it, w, h, true) }
 
-    fun load(name: String): Bitmap? = runCatching { context.assets.open("guide/$look/$name.webp").use(BitmapFactory::decodeStream) }.getOrNull()
+    fun load(name: String): Bitmap? = runCatching { context.assets.open("guide/$look/$name.webp").use(BitmapFactory::decodeStream) }.onFailure { Log.w("GumPaper", "no guide picture $name", it) }.getOrNull()
 }

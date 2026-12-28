@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
+import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
 
 /**
@@ -44,16 +45,33 @@ class SaveWarning(context: Context) : TextView(context) {
         else -> null
     }
 
+    private var status: SaveStatus = SaveStatus.Saved
+    private var said: String? = null
+    private val unsay = Runnable { said = null; show(status) }
+
     fun show(s: SaveStatus) {
-        val m = message(s)
+        status = s
+        val m = said ?: message(s)
         text = m ?: ""
         visibility = if (m == null) View.GONE else View.VISIBLE
         contentDescription = m
+    }
+
+    /** Says for a moment why something that was asked for was not done; then the card is about saving again. */
+    fun say(text: String) {
+        said = text; show(status)
+        removeCallbacks(unsay); postDelayed(unsay, SAID_MS)
     }
 
     override fun onTouchEvent(event: MotionEvent?) = false
 
     companion object {
         const val TEXT_SP = 18f
+        private const val SAID_MS = 8_000L
+
+        /** Why something was not done, in plain words. */
+        fun refusal(e: Throwable): String =
+            if (SaveQueue.isDiskFull(e)) "Storage is full, so that could not be done and nothing was changed. Free some space on the tablet, then try again."
+            else "That could not be saved, so nothing was changed. Try again."
     }
 }

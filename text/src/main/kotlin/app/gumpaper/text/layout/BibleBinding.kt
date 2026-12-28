@@ -1,5 +1,6 @@
 package app.gumpaper.text.layout
 
+import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.DarkPaper
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -125,7 +126,7 @@ object BibleBindingJson {
         val o = json.parseToJsonElement(s) as JsonObject
         val d = BibleBinding()
         fun str(k: String) = (o[k] as? JsonPrimitive)?.content
-        fun dbl(k: String, def: Double) = str(k)?.toDoubleOrNull() ?: def
+        fun dbl(k: String, def: Double) = str(k)?.finiteDouble() ?: def
         fun bool(k: String, def: Boolean) = str(k)?.toBooleanStrictOrNull() ?: def
         fun int(k: String, def: Int) = str(k)?.toLongOrNull()?.toInt() ?: def
         return BibleBinding(

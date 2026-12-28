@@ -42,6 +42,8 @@ import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.finiteDouble
+import app.gumpaper.core.finiteFloat
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.Place
@@ -352,7 +354,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
         hand.loadTools()
         bagTools.addListener(toolsChanged)
-        graph.reader.meta("study.eraser.px")?.toFloatOrNull()?.let { input.eraserRadiusPx = it }
+        graph.reader.meta("study.eraser.px")?.finiteFloat()?.let { input.eraserRadiusPx = it }
         input.onEdited = { refreshUndo(); collections.peekPrints() }
         input.onFingerDrag = hand::hintStylus; margin.onFingerDrag = hand::hintStylus
         hand.chooseInk(0)
@@ -391,7 +393,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
     private fun loadSplit() {
         val saved = graph.reader.meta(splitKey())?.split(',')
-        split = saved?.getOrNull(0)?.toDoubleOrNull()?.takeIf { it >= COLLAPSE_SHARE } ?: if (splitKey().endsWith("portrait")) 0.5 else 2.0 / 3
+        split = saved?.getOrNull(0)?.finiteDouble()?.takeIf { it in COLLAPSE_SHARE..MAX_SPLIT } ?: if (splitKey().endsWith("portrait")) 0.5 else 2.0 / 3
         // Collapsed until the first note opens it, then remembered (MARGIN-02).
         marginCollapsed = saved?.getOrNull(1)?.toBooleanStrictOrNull() ?: true
         openSplit = split
@@ -996,7 +998,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         val next = listOf(i + 1, i - 1).filter { it in scrolls.indices && scrolls[it].surface.id !in layouts }.map { scrolls[it].surface }
         if (next.isEmpty()) return
         thread(name = "gumpaper-neighbours", priority = Thread.MIN_PRIORITY) {
-            for (s in next) runCatching { BibleShelf.layout(graph.reader, s) }.getOrNull()?.let { l -> post { layouts.getOrPut(s.id) { l } } }
+            for (s in next) runCatching { BibleShelf.layout(graph.reader, s) }.onFailure { Log.w("GumPaper", "the next book was not read ahead", it) }.getOrNull()?.let { l -> post { layouts.getOrPut(s.id) { l } } }
         }
     }
 
@@ -1096,8 +1098,8 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         val saved = graph.reader.meta(positionKey())?.split(',')
         val i = saved?.getOrNull(0)?.let { id -> scrolls.indexOfFirst { it.key == id } }?.takeIf { it >= 0 }
         if (i != null) {
-            openBook(i, saved[1].toDoubleOrNull() ?: 0.0, saved.getOrNull(2)?.toFloatOrNull() ?: 0f)
-            saved.getOrNull(3)?.toDoubleOrNull()?.let { page.panBy(((page.ox - it) * page.pxPerMm).toFloat(), 0f) }
+            openBook(i, saved.getOrNull(1)?.finiteDouble() ?: 0.0, saved.getOrNull(2)?.finiteFloat() ?: 0f)
+            saved.getOrNull(3)?.finiteDouble()?.let { page.panBy(((page.ox - it) * page.pxPerMm).toFloat(), 0f) }
         }
         else if (scrolls.isNotEmpty()) openBook(0, 0.0, 0f)
     }

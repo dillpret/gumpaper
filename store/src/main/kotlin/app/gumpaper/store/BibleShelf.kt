@@ -84,9 +84,11 @@ object BibleShelf {
 
     /**
      * Bind (CREATE-05, ENG-01): typesets every book of the draft's text with its options and
-     * freezes the result, all in one transaction; [progress] gets (books done, total).
+     * freezes the result, all in one transaction; [progress] gets (books done, total). [also] is
+     * what belongs to binding it, done in that transaction: a book that is bound can't be bound
+     * again, so nothing may be left to go wrong afterwards.
      */
-    fun bindDraft(store: Store, bookId: Id, measurer: TextMeasurer, now: Long, newId: () -> Id, progress: (Int, Int) -> Unit = { _, _ -> }): Book {
+    fun bindDraft(store: Store, bookId: Id, measurer: TextMeasurer, now: Long, newId: () -> Id, progress: (Int, Int) -> Unit = { _, _ -> }, also: (Book) -> Unit = {}): Book {
         val book = store.books(store.db.queryOne("SELECT bag_id FROM book WHERE id = ?", bookId.toBytes()) { Id.fromBytes(it.bytes(0)) }!!)
             .first { it.id == bookId }
         val (json, boundAt) = store.binding(bookId)!!
@@ -111,6 +113,7 @@ object BibleShelf {
                 store.putLayout(s.id, l)
             }
             store.putBinding(book.id, json, now)
+            also(book)
         }
         return book
     }

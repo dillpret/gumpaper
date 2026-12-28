@@ -25,8 +25,10 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.NewerSchemaException
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
 import app.gumpaper.text.layout.NotebookBinding
+import java.lang.ref.WeakReference
 
 /** Opens the default Bible, or the first-launch import when there is none yet. */
 class MainActivity : Activity() {
@@ -62,8 +64,16 @@ class MainActivity : Activity() {
             showMessage("Your GumPaper data was saved by a newer version of GumPaper (data version ${e.found}; this app reads up to ${e.supported}). " +
                 "Nothing has been opened or changed. Install the newer GumPaper to carry on.")
             return
+        } catch (e: Exception) {
+            // Nothing is made or cleared on the way in, so opening can simply be tried again.
+            Log.e("GumPaper", "GumPaper does not open", e)
+            CrashLog.note(this, e)
+            showNotOpening(e)
+            return
         }
+        latest = WeakReference(this)
         graph.addSaveListener(saveListener)
+        graph.onRefused = { saveWarning.say(it) }
         graph.backups.plan()
         if (graph.partlyDamaged) showDamaged() else openFirst()
         graph.backups.sayRestored(this)
@@ -98,7 +108,7 @@ class MainActivity : Activity() {
         study?.release()
         graph.saveMeta(BibleSetup.LAST_KEY, bible.id.toString())
         study = StudyScreen(this, graph, bible).also { s ->
-            s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
+            s.onNewBible = { BibleSetup.draftLike(graph, s.bible)?.let { showBinding(it, firstLaunch = false) } }
             s.onNewNotebook = { showNotebookBinding(s.bible) }
             s.pictures.onPickPicture = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
@@ -128,7 +138,7 @@ class MainActivity : Activity() {
         study?.remember(); study?.release(); study = null
         binding?.release()
         binding = BindingWorkshop(this, graph, draft, firstLaunch,
-            onBound = { openStudy(it); study?.bag?.finishCover(it) },
+            onBound = { if (isDestroyed) carryOn() else { openStudy(it); study?.bag?.finishCover(it) } },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
         ).also { show(it); it.requestApplyInsets() }
     }
@@ -141,10 +151,10 @@ class MainActivity : Activity() {
      * else a new one starts with the defaults. Binding opens it full screen over [over], once its cover is done.
      */
     internal fun showNotebookBinding(over: Book) {
-        val draft = graph.onSaveThread { store ->
+        val draft = graph.change { store ->
             NotebookShelf.drafts(store, over.bag).firstOrNull()
                 ?: NotebookShelf.newDraft(store, over.bag, NotebookBinding(), System.currentTimeMillis(), Id::new)
-        }
+        } ?: return
         study?.remember(); study?.release(); study = null
         notebookBinding = NotebookWorkshop(this, graph, draft,
             onBound = { nb -> notebookBinding = null; openStudy(over); study?.run { openNotebook(nb); bag.finishCover(nb) } },
@@ -206,6 +216,7 @@ class MainActivity : Activity() {
                 BibleSetup.importAndDraft(graph, files)
             }
             runOnUiThread {
+                if (isDestroyed) { result.onSuccess { carryOn() }; return@runOnUiThread }
                 result.onSuccess { showBinding(it, firstLaunch = true) }.onFailure {
                     Log.w("GumPaper", "Bible text file refused", it)
                     showSetup(BibleSetup.refusal(it))
@@ -213,6 +224,9 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    /** Long work ended after Android made this screen anew, for example for dark mode: the one in its place goes on from what is saved. */
+    private fun carryOn() { latest.get()?.takeIf { !it.isDestroyed && it.study == null }?.openFirst() }
 
     override fun onPause() {
         super.onPause()
@@ -257,13 +271,16 @@ class MainActivity : Activity() {
         return true
     }
 
+    internal fun showNotOpening(e: Exception) = showMessage(if (SaveQueue.isStorageTrouble(e)) FULL else NOT_OPEN, "Try again") { recreate() }
+
     /** A whole-screen message, for errors that stop GumPaper opening (ENG-05). */
-    private fun showMessage(text: String) {
+    private fun showMessage(text: String, button: String? = null, act: () -> Unit = {}) {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Ui.DESK)
             val gap = Ui.dp(context, 16f).toInt()
             setPadding(gap * 4, gap, gap * 4, gap)
             addView(Ui.title(context, text, 18f))
+            if (button != null) addView(Ui.pill(context, button, act), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2 })
         })
     }
 
@@ -283,7 +300,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (::graph.isInitialized) graph.removeSaveListener(saveListener)
+        if (::graph.isInitialized) { graph.removeSaveListener(saveListener); if (latest.get() === this) graph.onRefused = null }
         study?.release(); study = null
         binding?.release(); binding = null
         closeBackups()
@@ -291,6 +308,10 @@ class MainActivity : Activity() {
     }
 
     internal companion object {
+        /** The activity on screen, or the last one that was. */
+        private var latest = WeakReference<MainActivity>(null)
+        const val FULL = "GumPaper can't open your bag, because the tablet's storage is full or can't be used just now. Nothing has been lost. Free some space on the tablet, then try again."
+        const val NOT_OPEN = "GumPaper could not open your bag. Nothing has been deleted. Try again; if it keeps happening, restart the tablet."
         private const val REQUEST_PACKAGE = 1
         private const val REQUEST_PICTURE = 2
         /** The welcome of someone whose bag could not be opened any more. */

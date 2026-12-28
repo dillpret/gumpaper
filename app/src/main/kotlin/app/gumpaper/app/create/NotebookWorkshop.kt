@@ -29,6 +29,7 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.PendingWrite
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.PageSize
 import kotlin.math.min
@@ -155,7 +156,8 @@ class NotebookWorkshop(
         if (next == binding) return
         binding = next
         refreshers.forEach { it() }
-        graph.saveHandler.post { runCatching { NotebookShelf.saveDraft(graph.writer, draft.id, next) } }
+        // Saved behind with everything else, so it is kept trying while storage is full (SAVE-06).
+        graph.saves.submit(PendingWrite("a notebook's choices") { NotebookShelf.saveDraft(it, draft.id, next) })
         preview.invalidate()
     }
 
@@ -272,7 +274,7 @@ class NotebookWorkshop(
 
     fun bind() {
         val snapshot = binding
-        graph.onSaveThread { NotebookShelf.saveDraft(it, draft.id, snapshot); NotebookShelf.bind(it, draft.id, System.currentTimeMillis(), Id::new) }
+        graph.change { NotebookShelf.saveDraft(it, draft.id, snapshot); NotebookShelf.bind(it, draft.id, System.currentTimeMillis(), Id::new) } ?: return
         onBound(draft)
     }
 

@@ -23,7 +23,7 @@ class NavTest {
     @Test fun roundTripsAndDropsJunk() {
         val h = NavHistory()
         h.push(loc(1)); h.push(loc(2).copy(link = true))
-        val back = NavHistory.decode(h.encode() + ";garbage;,1,2,3")
+        val back = NavHistory.decode(h.encode() + ";garbage;,1,2,3;b,NaN,1,0;b,0,Infinity,0")
         assertEquals(h.all(), back.all())
         assertTrue(NavHistory.decode(null).isEmpty)
         assertTrue(NavHistory.decode("").isEmpty)

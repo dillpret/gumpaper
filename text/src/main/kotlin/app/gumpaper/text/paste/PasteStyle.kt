@@ -1,5 +1,7 @@
 package app.gumpaper.text.paste
 
+import app.gumpaper.core.finiteDouble
+import app.gumpaper.core.finiteFloat
 import app.gumpaper.text.layout.BibleBinding
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -48,8 +50,8 @@ data class PasteStyle(
             fun str(k: String) = (o[k] as? JsonPrimitive)?.content
             val d = PasteStyle()
             return PasteStyle(
-                str("family") ?: d.family, str("sizeMm")?.toFloatOrNull() ?: d.sizeMm, str("inkArgb")?.toIntOrNull() ?: d.inkArgb,
-                str("paperArgb")?.toIntOrNull() ?: d.paperArgb, str("paperTexture") ?: d.paperTexture, str("widthMm")?.toDoubleOrNull() ?: d.widthMm,
+                str("family") ?: d.family, str("sizeMm")?.finiteFloat() ?: d.sizeMm, str("inkArgb")?.toIntOrNull() ?: d.inkArgb,
+                str("paperArgb")?.toIntOrNull() ?: d.paperArgb, str("paperTexture") ?: d.paperTexture, str("widthMm")?.finiteDouble() ?: d.widthMm,
                 str("source") ?: d.source,
             )
         }
