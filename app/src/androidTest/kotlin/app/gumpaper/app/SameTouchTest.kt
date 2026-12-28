@@ -178,6 +178,9 @@ class SameTouchTest {
             check(h, { on(s) { a -> a.study!!.notebook!!.view.held != null } })
             on(s) { a -> a.study!!.closeNotebook(); true }
         }
+        // Nothing is left behind for the tests after this one.
+        graph.saves.flush()
+        graph.onSaveThread { st -> st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'"); st.disposeBook(book.id) }
     }
 
     /**
