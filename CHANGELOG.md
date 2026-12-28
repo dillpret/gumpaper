@@ -4,6 +4,12 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.3.4
+
+- Writing and rubbing out on your bag no longer get slower where there is a lot of writing already, or
+  as a line of pen or highlighter gets longer.
+- How the bag follows your pen and fingers was tidied up inside, ready for new ways of decorating it.
+
 ## 0.3.3
 
 - Pencil, wax, highlighter and glitter ink take less work to draw while you write on any notebook

@@ -15,13 +15,17 @@ import android.view.ViewTreeObserver
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
@@ -36,6 +40,7 @@ import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
 import java.io.File
 import kotlin.math.sin
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -332,6 +337,61 @@ class KeepsUpTest {
             tidy()
             // Disposed, not just trashed: other tests count the Bibles in the wastebasket.
             graph.onSaveThread { st -> BibleShelf.trash(st, heavy, null, System.currentTimeMillis()); BibleShelf.dispose(st, BibleShelf.trashed(st, heavy.bag).first { b -> b.id == heavy.id }) }
+        }
+        failIfSlow()
+    }
+
+    /** The open bag: writing, rubbing out, tape and carrying things about, on a bare divider and on one written full. */
+    @Test fun onTheBag() {
+        bible()
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study") { on(s) { it.study != null && it.study!!.width > 0 } }
+            fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.bag.openWorkshop().f() }
+            val table = { a: MainActivity -> a.study!!.bag.workshop!!.tableView }
+            val (bare, much) = w { workshop.contents.liveDividers.filter { it.icon != "book" && it.icon != "notebook" }.let { it[0].id to it[1].id } }
+            val was = w { listOf(bare, much).map { BagInk.faceOf(it) }.associateWith { workshop.contents.label(it) } }
+            waitFor("the worktable") { w { tableView.width > 0 } }
+            // Along the foot of the divider, clear of the tools standing on it.
+            val foot = w { onTable(20f, 126f) + onTable(230f, 148f) }; val wide = foot[2] - foot[0]
+            fun along(n: Int, row: Int = 200) = loops(foot[0], foot[1] + 14f, wide, n, row).map { (x, y) -> x to foot[1] + 14f + (y - foot[1]) % (foot[3] - foot[1] - 28f) }
+            fun go(what: String, on: Id, at: List<Pair<Float, Float>>, pen: Boolean = true, holdMs: Long = 0): Cost {
+                w { showDivider(on) }; Thread.sleep(300)
+                val steps = w { workshop.contents.label(BagInk.faceOf(on)).strokes.size }
+                return use(s, "$what, ${if (on == bare) "bare" else "full"} divider", table, at, pen, holdMs).also { w { workshop.undo() }; Thread.sleep(300); assertEquals("$what undone", steps, w { workshop.contents.label(BagInk.faceOf(on)).strokes.size }) }
+            }
+            try {
+                val inks = w { workshop.contents.items.filter { it.stationery.tool in BrushStyle.INK_TOOLS && it.stationery.trashedAt == null }.distinctBy { it.stationery.tool } }
+                w {
+                    workshop.setLabel(BagInk.faceOf(bare), LabelInk.BLANK)
+                    // Four hundred lines, with each tool in turn.
+                    workshop.setLabel(BagInk.faceOf(much), LabelInk(List(400) { i ->
+                        val x0 = 8f + (i % 20) * 11.5f; val y0 = 6f + i / 20 * 7f; val tool = inks[i % inks.size].stationery
+                        LabelInk.Stroke(0xFF1F2A44.toInt(), 0.5f, FloatArray(60) { n -> if (n % 2 == 0) x0 + n * 0.17f else y0 + 2f * sin(n * 0.4f) }, tool.style, FloatArray(30) { 0.5f }, IntArray(30) { n -> n * 8 })
+                    }, LabelInk.Space.OBJECT))
+                    setDecorating(true); hold(inks.first().stationery.id)
+                }
+                repeat(2) { go("(warming up)", bare, along(200)) }
+                for (item in inks) {
+                    val name = "${item.stationery.tool.name.lowercase()} on the bag"
+                    w { hold(item.stationery.id) }
+                    steady(name) { go("$name, long stroke", bare, along(1000)) }
+                    same(name, { go(name, bare, along(200)) }, { go(name, much, along(200)) })
+                }
+                w { hold(workshop.contents.eraser!!.stationery.id); workshop.setLabel(BagInk.faceOf(bare), LabelInk(workshop.contents.label(BagInk.faceOf(much)).strokes.takeLast(20).map { LabelInk.Stroke(it.argb, it.widthMm, it.xy, it.style, it.pressure, it.timeMs) }, LabelInk.Space.OBJECT)) }
+                same("the eraser on the bag", { go("eraser on the bag", bare, along(400, row = 100)) }, { go("eraser on the bag", much, along(400, row = 100)) })
+                w { hold(workshop.contents.items.first { it.stationery.tool == ToolType.TAPE && it.stationery.trashedAt == null }.stationery.id) }
+                val pull = line(foot[0], foot[1] + 20f, foot[2], foot[1] + 24f)
+                same("tape on the bag", { go("tape on the bag", bare, pull) }, { go("tape on the bag", much, pull) })
+                // A tool carried about by a finger.
+                fun carry(on: Id): Cost {
+                    val id = w { setDecorating(false); showDivider(on); workshop.duplicate(inks.first().stationery.id)!!.also { workshop.move(it, Place(on, 125.0, 20.0)) } }; Thread.sleep(300)
+                    val at = w { onTable(125f, 50f) }
+                    return go("carrying a tool", on, line(at[0], at[1], at[0] + 250f, at[1] + 60f), pen = false).also { w { workshop.trash(id) } }
+                }
+                same("carrying a tool", { carry(bare) }, { carry(much) })
+            } finally {
+                w { setDecorating(false); was.forEach { (face, ink) -> workshop.setLabel(face, ink) } }; on(s) { a -> a.study!!.bag.closeWorkshop() }
+            }
         }
         failIfSlow()
     }
