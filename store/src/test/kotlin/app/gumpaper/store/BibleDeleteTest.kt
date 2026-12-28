@@ -6,6 +6,8 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Annotation
@@ -95,8 +97,8 @@ class BibleDeleteTest {
         val style = s.internStyle(BrushStyle(ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
         annotate(s, keep, style); annotate(s, gone, style)
         // BAG-17: names written on the covers.
-        s.setLabel(bag, keep.id, byteArrayOf(1)); s.setLabel(bag, gone.id, byteArrayOf(2))
-        BagInk.ofBook(gone.id).drop(1).forEach { s.setLabel(bag, it, byteArrayOf(3)) }
+        s.setKept(bag, KeptOn(keep.id, Kept.INK), byteArrayOf(1))
+        for (part in BagInk.ofBook(gone.id)) for (what in listOf(Kept.INK, Kept.SPINE_OUT, Kept.PLACE)) s.setKept(bag, KeptOn(part, what), byteArrayOf(3))
         assertEquals(2L, count(s, "SELECT COUNT(*) FROM annotation"))
         assertEquals(4L, count(s, "SELECT COUNT(*) FROM mark"))
 
@@ -118,7 +120,7 @@ class BibleDeleteTest {
         assertEquals(count(s, "SELECT COUNT(*) FROM ink_portion"), count(s, "SELECT COUNT(*) FROM ink_portion_box"))
         assertEquals(1L, count(s, "SELECT COUNT(*) FROM history WHERE workspace_id = ?", keep.id.toBytes()))
         assertEquals(listOf(keep), BibleShelf.bibles(s, bag))
-        assertEquals(setOf(keep.id), s.labels(bag).keys, "the cover name goes with its Bible")
+        assertEquals(setOf(KeptOn(keep.id, Kept.INK)), s.kept(bag).keys, "the cover name goes with its Bible")
     }
 
     /** SAFE-09, MARGIN-14: a deleted note waits in the wastebasket, comes back linked, or goes for good. */

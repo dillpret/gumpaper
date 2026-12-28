@@ -8,11 +8,14 @@ import java.io.DataOutputStream
 
 /**
  * What was taken off one part of the bag and waits in the wastebasket (SAFE-08), each thing as it
- * lay, with its ink and when it went. Like the [Decor] it came from it is one value in the label
- * table, so taking something off and undoing that change both in one step (ADR 0029).
+ * lay, with its ink and when it went. Like the [Decor] it came from it is one value kept
+ * for its wearer, so taking something off and undoing that change both in one step (ADR 0029).
  */
 class DecorBin private constructor(val things: List<Thing>) {
     class Thing(val piece: Decor.Piece, val at: Long)
+
+    /** The pictures its things show. */
+    val pictures: Set<String> get() = things.mapNotNullTo(HashSet()) { it.piece.item.look.picture }
 
     fun plus(pieces: List<Decor.Piece>, at: Long) = if (pieces.isEmpty()) this else DecorBin(things + pieces.map { Thing(it, at) })
     fun without(ids: Set<Id>) = DecorBin(things.filter { it.piece.id !in ids })
@@ -30,8 +33,8 @@ class DecorBin private constructor(val things: List<Thing>) {
     }
 
     companion object {
-        /** Tells these bytes from ink and from a [Decor] in the same table. */
-        const val MAGIC = 0x57
+        /** What its bytes start with. */
+        private const val MAGIC = 0x57
         private const val FORMAT = 1
         val NONE = DecorBin(emptyList())
 
@@ -44,8 +47,5 @@ class DecorBin private constructor(val things: List<Thing>) {
                 Thing(Decor.decode(ByteArray(i.readInt()).also(i::readFully), wearer).pieces.single(), at)
             })
         }
-
-        internal fun picturesIn(bytes: ByteArray): Set<String> =
-            if (bytes[0].toInt() != MAGIC) emptySet() else decode(bytes, Decor.NOBODY).things.flatMapTo(HashSet()) { listOfNotNull(it.piece.item.look.picture) }
     }
 }

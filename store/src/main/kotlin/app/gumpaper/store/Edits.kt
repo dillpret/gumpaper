@@ -39,7 +39,7 @@ object Edits {
             is Op.AddContainer -> store.insertContainer(op.container, op.place)
             is Op.RemoveContainer -> store.deleteContainer(op.container.id)
             is Op.SetContainer -> store.updateContainer(op.to)
-            is Op.SetLabel -> store.setLabel(op.bag, op.owner, op.to)
+            is Op.SetKept -> store.setKept(op.bag, op.on, op.to)
             is Op.AddSurface -> store.insertSurface(op.surface)
             is Op.RemoveSurface -> store.deleteSurface(op.surface.id)
             is Op.SetSurfaceOrder -> store.setSurfaceOrder(op.surface, op.to)
@@ -63,7 +63,7 @@ object Edits {
                 // IMPORT-04: a picture an undo or redo could bring back is never cleaned up.
                 for ((book, hash) in change.entry.edit.pictures()) store.keepForHistory(workspace, change.entry.seq, book, hash)
                 change.entry.edit.stationeryStyles().takeIf { it.isNotEmpty() }?.let { store.keepStylesForHistory(workspace, change.entry.seq, it) }
-                for (op in change.entry.edit.ops) if (op is Op.SetLabel) store.keepDecorForHistory(workspace, change.entry.seq, Decor.picturesIn(op.from) + Decor.picturesIn(op.to))
+                for (op in change.entry.edit.ops) if (op is Op.SetKept) store.keepDecorForHistory(workspace, change.entry.seq, Decor.picturesIn(op.on.what, op.from) + Decor.picturesIn(op.on.what, op.to))
             }
             is History.Change.Flipped -> db.exec("UPDATE history SET done = ? WHERE workspace_id = ? AND seq = ?", change.done, ws, change.seq)
         }

@@ -2,6 +2,11 @@ package app.gumpaper.store
 
 // Spec: ENG-05, CLIP-13
 
+import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BookPlace
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
+import app.gumpaper.core.model.Place
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -70,6 +75,31 @@ class MigratorTest {
         JdbcDb(path).use { db ->
             Schema.migrator.migrate(db) { File(dir, "snap-e.db").path }
             assertEquals(listOf("clipping" to 34.0, "text-clipping" to 30.0, "photo" to 30.0), db.query("SELECT kind, height_mm FROM surface ORDER BY seq") { it.string(0) to it.double(1) })
+        }
+    }
+
+    /** Versions 19 and 20: clippings in their own tables, and what is on the bag under named kinds. */
+    @Test fun clippingsAndTheBagsThingsKeepWhatTheyHeld() {
+        val path = File(dir, "f.db").path
+        val made = OlderDataTest.kept().last { it.name.startsWith("v18") }
+        File(path).writeBytes(java.util.zip.GZIPInputStream(made.inputStream()).use { it.readBytes() })
+        fun Db.count(sql: String) = queryOne("SELECT COUNT(*) FROM $sql") { it.long(0) }!!
+        fun Db.held(table: String, column: String) = query("SELECT $column FROM $table") { it.bytes(0).contentHashCode() }.sorted()
+        JdbcDb(path).use { db ->
+            db.exec("PRAGMA foreign_keys = ON")
+            val (book, bag) = db.query("SELECT id, bag_id FROM book") { Id.fromBytes(it.bytes(0)) to it.bytes(1) }.first()
+            db.exec("INSERT INTO label(owner_id, bag_id, ink) VALUES (?, ?, ?)", Id.of(book.hi xor 0x7A1A_CE00_0000_0000L, book.lo).toBytes(), bag, BookPlace(Place(Id.new(), 1.0, 2.0), 3).encode())
+            val labels = db.held("label", "ink"); val clips = db.count("scripture_clip"); val pasted = db.count("scripture_clip WHERE pasted_id IS NOT NULL")
+            val uses = db.count("picture_use WHERE kind IN ('decoration', 'wastebasket')")
+            assertTrue(labels.size > 5 && clips > pasted && pasted > 0, "the file holds enough to show it")
+            Schema.migrator.migrate(db) { File(dir, "snap-f.db").path }
+            assertEquals(labels, db.held("on_bag", "data"))
+            assertEquals(Kept.entries.map { it.code }.toSet(), db.query("SELECT DISTINCT kind FROM on_bag") { it.string(0) }.toSet())
+            assertEquals(uses, db.count("picture_use WHERE kind IN ('decoration', 'wastebasket')"))
+            assertEquals(listOf(clips, clips - pasted), listOf(db.count("clipping"), db.count("passage")))
+            assertEquals(0, db.query("PRAGMA foreign_key_check") { 1 }.size)
+            assertEquals(3, BookPlace.decode(Store(db).kept(Id.fromBytes(bag))[KeptOn(book, Kept.PLACE)])?.order)
+            WholeBag.read(Store(db)) // everything decodes, each kind as what it is
         }
     }
 

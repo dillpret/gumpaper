@@ -2,7 +2,8 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
-import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.ink.Placement2D
 import app.gumpaper.core.keepsake.UseClusters
@@ -54,10 +55,10 @@ object KeepsakeUses {
     fun results(store: Store, bag: Id, keepsake: Id): List<Result> {
         val books = store.books(bag).filter { it.trashedAt == null && store.binding(it.id)?.second != null }
         val ordered = books.filter { it.kind == BookKind.BIBLE } + books.filter { it.kind == BookKind.NOTEBOOK }
-        val labels = store.labels(bag)
+        val kept = store.kept(bag)
         val uses = uses(store, keepsake).groupBy { it.book }
         return ordered.flatMap { b ->
-            val cover = onCover(labels, b.id, keepsake)
+            val cover = onCover(kept, b.id, keepsake)
             val here = uses[b.id].orEmpty()
             (if (cover.isEmpty()) emptyList() else listOf(Result(b, null, cover.reduce(MmRect::union), emptyList()))) +
                 when {
@@ -70,19 +71,19 @@ object KeepsakeUses {
 
     /** How many marks and things [keepsake] has left, counting no further than [limit] (the pocket shows it is filling). */
     fun count(store: Store, bag: Id, keepsake: Id, limit: Int): Int {
-        val labels = store.labels(bag)
-        val covers = store.books(bag).filter { it.trashedAt == null }.sumOf { onCover(labels, it.id, keepsake).size }
+        val kept = store.kept(bag)
+        val covers = store.books(bag).filter { it.trashedAt == null }.sumOf { onCover(kept, it.id, keepsake).size }
         if (covers >= limit) return limit
         return minOf(limit, covers + uses(store, keepsake).map { it.paper.id to it.clip?.id }.distinct().size)
     }
 
     /** Where [keepsake] marks [book]'s front cover: each stroke on the cover itself, and each thing laid there that is one or carries its ink (TAG-14). */
-    private fun onCover(labels: Map<Id, ByteArray>, book: Id, keepsake: Id): List<MmRect> {
-        val ink = labels[book]?.let(LabelInk::decode)?.strokes.orEmpty().filter { it.keepsake == keepsake }.map { s ->
+    private fun onCover(kept: Map<KeptOn, ByteArray>, book: Id, keepsake: Id): List<MmRect> {
+        val ink = kept[KeptOn(book, Kept.INK)]?.let(LabelInk::decode)?.strokes.orEmpty().filter { it.keepsake == keepsake }.map { s ->
             val xs = (0 until s.points).map { s.xy[it * 2].toDouble() }; val ys = (0 until s.points).map { s.xy[it * 2 + 1].toDouble() }
             MmRect(xs.min(), ys.min(), xs.max(), ys.max())
         }
-        return ink + Decor.decode(labels[BagInk.decorOf(book)], book).pieces.mapNotNull { it.useBox(keepsake) }
+        return ink + Decor.decode(kept[KeptOn(book, Kept.LAID)], book).pieces.mapNotNull { it.useBox(keepsake) }
     }
 
     private class Found(val use: Use, val book: Id, val paper: Surface, val clip: ScriptureClip?)

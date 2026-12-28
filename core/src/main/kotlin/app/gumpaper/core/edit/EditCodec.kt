@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
@@ -56,7 +57,8 @@ object EditCodec {
     private const val ADD_CONTAINER = 19
     private const val REMOVE_CONTAINER = 20
     private const val SET_CONTAINER = 21
-    private const val SET_LABEL = 22
+    private const val SET_KEPT = 40
+    // 22 was a value of the old label table, whose kind only its key told; its undo steps ended with it (schema 20).
     private const val ADD_SURFACE = 23
     private const val REMOVE_SURFACE = 24
     private const val SET_SURFACE_ORDER = 25
@@ -102,7 +104,7 @@ object EditCodec {
                 is Op.AddContainer -> { o.writeByte(ADD_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.RemoveContainer -> { o.writeByte(REMOVE_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.SetContainer -> { o.writeByte(SET_CONTAINER); o.container(op.from); o.container(op.to) }
-                is Op.SetLabel -> { o.writeByte(SET_LABEL); o.id(op.bag); o.id(op.owner); o.blob(op.from); o.blob(op.to) }
+                is Op.SetKept -> { o.writeByte(SET_KEPT); o.id(op.bag); o.id(op.on.wearer); o.writeUTF(op.on.what.code); o.blob(op.from); o.blob(op.to) }
                 is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
                 is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
                 is Op.SetClipping -> { o.writeByte(SET_CLIPPING); o.clip(op.from); o.clip(op.to) }
@@ -151,7 +153,7 @@ object EditCodec {
                 ADD_CONTAINER -> Op.AddContainer(i.container(), i.place())
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
-                SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
+                SET_KEPT -> Op.SetKept(i.id(), KeptOn(i.id(), codeOf(i.readUTF())), i.blob(), i.blob())
                 ADD_CLIPPING -> Op.AddClipping(i.clip(format))
                 REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(format))
                 SET_CLIPPING -> Op.SetClipping(i.clip(format), i.clip(format))

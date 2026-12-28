@@ -23,7 +23,7 @@ class BagContents(
     swatches: List<Int>,
     quickSlots: List<Id> = emptyList(),
     containers: List<Pair<Container, Place>> = emptyList(),
-    labels: Map<Id, ByteArray> = emptyMap(),
+    kept: Map<KeptOn, ByteArray> = emptyMap(),
 ) {
     class Item(val stationery: Stationery, val place: Place)
     class Holder(val container: Container, val place: Place)
@@ -61,17 +61,20 @@ class BagContents(
 
     private var slots: List<Id> = quickSlots
 
-    private val labelMap = HashMap(labels)
+    private val keptMap = HashMap(kept)
+
+    /** What is kept as [what] for [wearer], in its own bytes, or null. */
+    fun kept(wearer: Id, what: Kept): ByteArray? = keptMap[KeptOn(wearer, what)]
 
     /** The drawn label on a divider, a tool or the bag's own flap (TOOL-05, BAG-02, BAG-17), as LabelInk bytes. */
-    fun labelBytes(owner: Id): ByteArray? = labelMap[owner]
-    fun label(owner: Id): LabelInk = LabelInk.decode(labelMap[owner])
+    fun labelBytes(owner: Id): ByteArray? = kept(owner, Kept.INK)
+    fun label(owner: Id): LabelInk = LabelInk.decode(labelBytes(owner))
     /** What is laid on [wearer], as the text module's Decor bytes, or null (BAG-17, LETTER-01). */
-    fun decorOn(wearer: Id): ByteArray? = labelMap[BagInk.decorOf(wearer)]
+    fun decorOn(wearer: Id): ByteArray? = kept(wearer, Kept.LAID)
     /** Whether [book] stands spine out on the book divider (BAG-03). */
-    fun spineOut(book: Id): Boolean = BagInk.standOf(book) in labelMap
+    fun spineOut(book: Id): Boolean = kept(book, Kept.SPINE_OUT) != null
     /** Where [book] was put, or null while it stands where it was first stood (BAG-02). */
-    fun bookPlace(book: Id): BookPlace? = BookPlace.decode(labelMap[BagInk.placeOf(book)])
+    fun bookPlace(book: Id): BookPlace? = BookPlace.decode(kept(book, Kept.PLACE))
 
     /**
      * Quick slots in order (BAG-06), skipping items now in the wastebasket. They are physical
@@ -173,7 +176,7 @@ class BagContents(
             is Op.AddSwatch -> swatchList.add(op.index.coerceIn(0, swatchList.size), op.argb)
             is Op.RemoveSwatch -> if (op.index in swatchList.indices) swatchList.removeAt(op.index)
             is Op.SetQuickSlots -> slots = op.to
-            is Op.SetLabel -> if (op.to == null) labelMap.remove(op.owner) else labelMap[op.owner] = op.to
+            is Op.SetKept -> if (op.to == null) keptMap.remove(op.on) else keptMap[op.on] = op.to
             is Op.AddContainer -> containerMap[op.container.id] = Holder(op.container, op.place)
             is Op.RemoveContainer -> containerMap.remove(op.container.id)
             is Op.SetContainer -> containerMap[op.to.id]?.let { containerMap[op.to.id] = Holder(op.to, it.place) }

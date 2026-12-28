@@ -3,6 +3,7 @@ package app.gumpaper.text.decor
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.ObjectLook
@@ -79,7 +80,7 @@ class Decor private constructor(val pieces: List<Piece>) {
     }
 
     companion object {
-        /** Tells these bytes from the ink kept in the same table, whose first byte is a small format number. */
+        /** What its bytes start with, unlike those of [LETTERS_ONLY]. */
         private const val MAGIC = 0x42
         private const val FORMAT = 1
         /** Before stickers and tape could be put there, only lettering was kept, starting with this. */
@@ -90,9 +91,13 @@ class Decor private constructor(val pieces: List<Piece>) {
         /** A stack of [pieces], by their stack keys. */
         fun of(pieces: List<Piece>) = Decor(pieces.sortedWith { a, b -> Placed.STACK.compare(a.item, b.item) })
 
-        /** The pictures shown by the things in [bytes], whatever the label table holds there. */
-        fun picturesIn(bytes: ByteArray?): Set<String> = if (bytes == null || bytes.isEmpty()) emptySet() else if (bytes[0].toInt() != MAGIC) DecorBin.picturesIn(bytes) else decode(bytes, NOBODY).pictures
-        internal val NOBODY = Id.of(0, 0)
+        /** The pictures shown by the things in [bytes], kept as [what] for some part of the bag. */
+        fun picturesIn(what: Kept, bytes: ByteArray?): Set<String> = when (what) {
+            Kept.LAID -> decode(bytes, NOBODY).pictures
+            Kept.TAKEN_OFF -> DecorBin.decode(bytes, NOBODY).pictures
+            Kept.INK, Kept.SPINE_OUT, Kept.PLACE -> emptySet()
+        }
+        private val NOBODY = Id.of(0, 0)
 
         /** A thing of [kind] lying on [wearer]. */
         fun item(id: Id, wearer: Id, kind: SurfaceKind, look: ObjectLook, size: MmSize, xMm: Double, yMm: Double, rotDeg: Float = 0f, scale: Float = 1f, keepsake: Id? = null, stackKey: String = ""): PlacedObject {

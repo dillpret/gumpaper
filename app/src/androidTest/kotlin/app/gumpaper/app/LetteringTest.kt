@@ -22,6 +22,8 @@ import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LetterTreatment
@@ -291,7 +293,7 @@ class LetteringTest {
             w { workshop.undo() }; assertNull("one step for the spine's words", cover().spineDecor); w { workshop.redo(); workshop.redo() }
             val d = w { workshop.contents.liveDividers.first { it.icon != "book" } }
             w { showDivider(d.id); decorateDivider(d) }; letter(LetterTreatment.STITCHED, "Prayer"); w { closeDecorBoard() }; shot("119-divider")
-            graph.onSaveThread { }; assertNotEquals("saved", null, graph.onSaveThread { it.labels(bible.bag)[BagInk.decorOf(BagInk.faceOf(d.id))] })
+            graph.onSaveThread { }; assertNotEquals("saved", null, graph.onSaveThread { it.kept(bible.bag)[KeptOn(BagInk.faceOf(d.id), Kept.LAID)] })
         }
     }
 }

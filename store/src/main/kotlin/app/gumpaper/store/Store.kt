@@ -5,6 +5,8 @@ import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Bag
@@ -39,7 +41,6 @@ import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.codeOf
 import app.gumpaper.text.decor.Decor
-import app.gumpaper.text.decor.DecorBin
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.ConcurrentHashMap
 
@@ -96,7 +97,7 @@ class Store(val db: Db) {
         db.exec("DELETE FROM surface WHERE book_id = ?", b)
         db.exec("DELETE FROM binding WHERE book_id = ?", b)
         // Its cover's and spine's ink and what is laid on them, and how it stood in the bag.
-        BagInk.ofBook(book).forEach(::dropLabel)
+        BagInk.ofBook(book).forEach(::dropKept)
         forgetHistory(book)
         db.exec("DELETE FROM book WHERE id = ?", b)
     }
@@ -218,13 +219,12 @@ class Store(val db: Db) {
             (db.queryOne("SELECT COUNT(*) FROM divider WHERE bag_id = ? AND trashed_at IS NOT NULL", b) { it.long(0) } ?: 0L)
         val things = trashedThings(bag)
         val onThings = things.sumOf { t -> db.queryOne("SELECT COALESCE(SUM(LENGTH(points) + 64), 0) FROM ink_portion WHERE surface_seq = (SELECT seq FROM surface WHERE id = ?)", t.id.toBytes()) { it.long(0) } ?: 0L }
-        val bins = "SELECT owner_id FROM label WHERE bag_id = ? AND substr(ink, 1, 1) = x'${"%02x".format(DecorBin.MAGIC)}'"
-        val binned = db.queryOne("SELECT COALESCE(SUM(LENGTH(ink)), 0) FROM label WHERE bag_id = ? AND owner_id IN ($bins)", b, b) { it.long(0) } ?: 0L
-        val inBin = "(u.kind = '${PictureUse.WASTEBASKET.code}' OR u.user_id IN ($bins) OR u.user_id IN (SELECT surface_id FROM placed_object WHERE parent_id IN ($pages)))"
+        val binned = db.queryOne("SELECT COALESCE(SUM(LENGTH(data)), 0) FROM on_bag WHERE bag_id = ? AND kind = ?", b, Kept.TAKEN_OFF.code) { it.long(0) } ?: 0L
+        val inBin = "(u.kind = '${PictureUse.WASTEBASKET.code}' OR u.user_id IN (SELECT surface_id FROM placed_object WHERE parent_id IN ($pages)))"
         val pictures = db.queryOne(
             """SELECT COALESCE(SUM(p.bytes), 0) FROM picture p WHERE p.bag_id = ?
                AND EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND $inBin)
-               AND NOT EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND u.kind <> '${PictureUse.HISTORY.code}' AND NOT $inBin)""", b, b, b, b, b,
+               AND NOT EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND u.kind <> '${PictureUse.HISTORY.code}' AND NOT $inBin)""", b, b, b,
         ) { it.long(0) } ?: 0L
         return ink + layouts + pasted + printed + onThings + binned + pictures + (items + things.size + trashedPages(bag).size) * 256
     }
@@ -348,25 +348,28 @@ class Store(val db: Db) {
     }
 
     /**
-     * Sets or clears ([ink] null) what is kept for [owner] in the label table: its drawn label, or
-     * what is laid on it, whose pictures are then in use as decoration (IMPORT-04).
+     * Sets or clears ([data] null) what is kept [on] a part of the bag. Pictures shown by what
+     * lies there are in use as decoration, and by what was taken off as the wastebasket's (IMPORT-04).
      */
-    fun setLabel(bag: Id, owner: Id, ink: ByteArray?) = db.transaction {
-        dropLabel(owner)
-        if (ink != null) {
-            db.exec("INSERT INTO label(owner_id, bag_id, ink) VALUES (?, ?, ?)", owner.toBytes(), bag.toBytes(), ink)
-            for (hash in Decor.picturesIn(ink)) addPictureUse(bag, hash, PictureUse.DECORATION, owner)
+    fun setKept(bag: Id, on: KeptOn, data: ByteArray?) = db.transaction {
+        val wearer = on.wearer.toBytes(); val use = if (on.what == Kept.TAKEN_OFF) PictureUse.WASTEBASKET else PictureUse.DECORATION
+        db.exec("DELETE FROM on_bag WHERE wearer_id = ? AND kind = ?", wearer, on.what.code)
+        if (on.what == Kept.TAKEN_OFF || on.what == Kept.LAID) db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", use.code, wearer)
+        if (data != null) {
+            db.exec("INSERT INTO on_bag(wearer_id, kind, bag_id, data) VALUES (?, ?, ?, ?)", wearer, on.what.code, bag.toBytes(), data)
+            for (hash in Decor.picturesIn(on.what, data)) addPictureUse(bag, hash, use, on.wearer)
         }
     }
 
-    private fun dropLabel(owner: Id) {
-        db.exec("DELETE FROM label WHERE owner_id = ?", owner.toBytes())
-        db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", PictureUse.DECORATION.code, owner.toBytes())
+    /** Everything kept for [wearer] goes, with its hold on pictures. */
+    private fun dropKept(wearer: Id) {
+        db.exec("DELETE FROM on_bag WHERE wearer_id = ?", wearer.toBytes())
+        db.exec("DELETE FROM picture_use WHERE kind IN (?, ?) AND user_id = ?", PictureUse.DECORATION.code, PictureUse.WASTEBASKET.code, wearer.toBytes())
     }
 
-    /** Every drawn label in [bag], by owner. */
-    fun labels(bag: Id): Map<Id, ByteArray> = db.query("SELECT owner_id, ink FROM label WHERE bag_id = ?", bag.toBytes()) {
-        Id.fromBytes(it.bytes(0)) to it.bytes(1)
+    /** Everything kept for the parts of [bag]. */
+    fun kept(bag: Id): Map<KeptOn, ByteArray> = db.query("SELECT wearer_id, kind, data FROM on_bag WHERE bag_id = ?", bag.toBytes()) {
+        KeptOn(Id.fromBytes(it.bytes(0)), codeOf(it.string(1))) to it.bytes(2)
     }.toMap()
 
     fun swatches(bag: Id): List<Int> = db.query("SELECT argb FROM swatch WHERE bag_id = ? ORDER BY idx", bag.toBytes()) { it.long(0).toInt() }
