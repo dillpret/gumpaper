@@ -2,9 +2,14 @@ package app.gumpaper.store
 
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.EraserStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.InkTexture
+import app.gumpaper.core.model.LetterStyle
+import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.Nib
+import app.gumpaper.core.model.RulerStyle
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.codeOf
 import java.security.MessageDigest
@@ -54,3 +59,7 @@ object BrushStyleCodec {
 
     fun hash(text: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
 }
+
+/** The look written in [text]: of pieces, lettering, the ruler or the eraser, or else ink. */
+internal fun lookFrom(text: String): ToolLook? =
+    LookCodec.sheet(text) ?: LetterStyle.decode(text) ?: RulerStyle.decode(text) ?: EraserStyle.decode(text) ?: BrushStyleCodec.decode(text)

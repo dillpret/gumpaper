@@ -1,5 +1,8 @@
 package app.gumpaper.core.nav
 
+import app.gumpaper.core.finiteDouble
+import app.gumpaper.core.finiteFloat
+
 /**
  * A place to go back to (NAV-06): a location and its view state, never a document snapshot.
  * [link] marks a hop made by an explicit link (backlink, contents entry, collection result).
@@ -39,9 +42,9 @@ class NavHistory(val max: Int = MAX) {
             s?.split(';')?.forEach { e ->
                 val p = e.split(',')
                 if (p.size < 4 || p[0].isEmpty()) return@forEach
-                val y = p[1].toDoubleOrNull() ?: return@forEach
-                val z = p[2].toFloatOrNull() ?: return@forEach
-                val x = p[3].toDoubleOrNull() ?: return@forEach
+                val y = p[1].finiteDouble() ?: return@forEach
+                val z = p[2].finiteFloat() ?: return@forEach
+                val x = p[3].finiteDouble() ?: return@forEach
                 h.push(NavLocation(p[0], y, z, x, p.getOrNull(4) == "1"))
             }
         }

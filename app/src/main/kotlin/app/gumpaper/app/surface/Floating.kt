@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.core.Id
@@ -54,7 +55,8 @@ class Floating(private val art: ObjectArt, private val bag: Id, meshes: Strokes.
             if (kept(o, piece, k * o.scale, moving = false) != null) continue
             val written = inkOf(o); val then = forgotten
             WORKER.execute {
-                val d = runCatching { render(o, piece, k * o.scale, dark, paperArgb, written, aheadRenderer) }.getOrNull() ?: return@execute
+                val d = runCatching { render(o, piece, k * o.scale, dark, paperArgb, written, aheadRenderer) }
+                    .onFailure { Log.w("GumPaper", "a picture was not made ahead", it) }.getOrNull() ?: return@execute
                 MAIN.post {
                     if (then != forgotten || kept(o, piece, k * o.scale, moving = false) != null) return@post
                     drawn[o.id] = d

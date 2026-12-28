@@ -1,6 +1,7 @@
 package app.gumpaper.app.study
 
 import android.graphics.drawable.GradientDrawable
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout.LayoutParams
@@ -56,7 +57,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
         thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
             looks.forEach { Grain.warm(it); Flecks.warm(it) }
-            for ((tool, style) in things) if (!runCatching { ToolArt.warm(tool, style?.let { graph.reader.look(it) }) }.getOrDefault(true)) break
+            for ((tool, style) in things) if (!runCatching { ToolArt.warm(tool, style?.let { graph.reader.look(it) }) }.onFailure { Log.w("GumPaper", "a tool was not drawn ahead", it) }.getOrDefault(true)) break
         }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
         // The pen in hand has just become a Keepsake: what it writes from now on is collected.

@@ -1,7 +1,9 @@
 package app.gumpaper.app
 
 import android.app.ActivityManager
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.os.Handler
 import android.os.HandlerThread
@@ -18,10 +20,12 @@ import app.gumpaper.app.pictures.PictureStore
 import app.gumpaper.core.Id
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.input.StylusHint
+import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.nav.NavHistory
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.text.AndroidFonts
 import app.gumpaper.store.DamagedBag
+import app.gumpaper.store.PendingWrite
 import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
 import app.gumpaper.store.Schema
@@ -130,7 +134,7 @@ class AppGraph(context: Context) {
         }
     }
 
-    /** Runs [block] on the save thread and waits for its result (only for short, rare writes). */
+    /** Runs [block] on the save thread and waits for its result (only for short, rare writes). It throws what [block] throws: see [change]. */
     fun <T> onSaveThread(block: (Store) -> T): T {
         var result: Result<T>? = null
         val done = CountDownLatch(1)
@@ -138,6 +142,58 @@ class AppGraph(context: Context) {
         done.await()
         return result!!.getOrThrow()
     }
+
+    /** Told on the UI thread, in the owner's words, when something that was asked for could not be saved. */
+    @Volatile var onRefused: ((String) -> Unit)? = null
+    internal fun refuse(why: Throwable) {
+        Log.w("GumPaper", "not done", why)
+        main.post { onRefused?.invoke(SaveWarning.refusal(why)) }
+    }
+
+    /**
+     * Does what the owner asked for with a button, on the save thread: all of [block] or none of it.
+     * What was written before goes first. When it can't be saved (SAVE-06) nothing has changed, the
+     * owner is told, and the answer is null. For the UI thread, which a full disk must never stop.
+     */
+    fun <T : Any> change(block: (Store) -> T): T? = try {
+        onSaveThread { s ->
+            // Outside the transaction: writing that was just saved must not be undone with the rest.
+            saves.flush()
+            (saves.status as? SaveStatus.Failing)?.let { throw ChangeRefused(it) }
+            s.db.transaction { block(s) }
+        }
+    } catch (e: Exception) { refuse(e); null }
+
+    /** Looks that could not be stored at once, and the ids they will have. UI thread only. */
+    private val lateLooks = HashMap<ToolLook, Id>()
+
+    /** Stores a look a tool was given. When it can't be saved yet it waits with the writing, and is drawn with meanwhile. */
+    private fun keepLook(look: ToolLook): Id = lateLooks[look] ?: try { onSaveThread { it.internStyle(look, Id.new()) } } catch (e: Exception) {
+        Log.w("GumPaper", "a look is not saved yet", e)
+        Id.new().also { id ->
+            lateLooks[look] = id
+            reader.assumeLook(id, look); writer.assumeLook(id, look)
+            saves.submit(PendingWrite("a look") { it.internStyle(look, id) })
+        }
+    }
+
+    init {
+        // PERF-13: other apps need the room. What is on screen was used last, so it goes last.
+        app.registerComponentCallbacks(object : ComponentCallbacks2 {
+            override fun onConfigurationChanged(c: Configuration) {}
+            @Deprecated("Deprecated in Java") override fun onLowMemory() = trim(0.0)
+            @Suppress("DEPRECATION")
+            override fun onTrimMemory(level: Int) = trim(when {
+                level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE -> 0.0
+                level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> 0.25
+                level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> 0.5
+                else -> 1.0
+            })
+        })
+    }
+
+    /** Leaves at most [share] of what the caches may hold; all of it is made again when it is next drawn. */
+    private fun trim(share: Double) { budget.trimTo(share); standIns.trimTo(share) }
 
     /** CTRL-05: the one-time word that writing needs a stylus. Kept for the tablet, not in a bag. */
     val stylusHint: StylusHint = app.getSharedPreferences("hints", Context.MODE_PRIVATE).let { p ->
@@ -165,8 +221,9 @@ class AppGraph(context: Context) {
      * the bag workshop. Seeds the starter bag on first use (BAG-18). Call on the UI thread.
      */
     fun workshop(bag: Id): Workshop = workshopCache?.takeIf { it.bag == bag } ?: run {
-        onSaveThread { StarterBag.seedIfEmpty(it, bag, Id::new, System.currentTimeMillis()) }
-        Workshop.load(reader, bag, saves) { style -> onSaveThread { it.internStyle(style, Id.new()) } }.also {
+        // The bag opens with what it has when the rest can't be added now: each part is added whole, at some later start.
+        try { onSaveThread { StarterBag.seedIfEmpty(it, bag, Id::new, System.currentTimeMillis()) } } catch (e: Exception) { Log.w("GumPaper", "the bag was not filled up", e) }
+        Workshop.load(reader, bag, saves, ::keepLook).also {
             workshopCache = it
             ToolArt.piece = { c, sheet, tool, k -> objectArt.drawPiece(c, sheet, ObjectArt.kindOf(tool), bag, k) }
             DecorArt.kit = DecorArt.Kit(bag, letters, objectArt, meshes, budget) { id -> reader.style(id) }
@@ -176,6 +233,9 @@ class AppGraph(context: Context) {
 
     /** Some undo steps could not be read, and are gone; the paper itself is as it was. */
     fun noUndo(why: Throwable) { Log.w("GumPaper", "older undo steps can't be read", why) }
+
+    /** Nothing new is started while what was written before can't be saved. */
+    private class ChangeRefused(s: SaveStatus.Failing) : Exception("saving fails: ${s.reason}")
 
     companion object {
         @Volatile private var instance: AppGraph? = null

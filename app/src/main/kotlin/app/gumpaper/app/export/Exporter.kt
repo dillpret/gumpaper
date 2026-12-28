@@ -14,6 +14,8 @@ import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.time.LocalDateTime
 import kotlin.math.ceil
 
@@ -47,11 +49,16 @@ object Exporter {
     fun write(context: Context, meshes: Strokes.MeshCache, sheets: List<Sheet>, format: Format, nameWords: List<String>, rangeWords: String, at: LocalDateTime = LocalDateTime.now(), quality: ExportPlan.Quality = ExportPlan.Quality.PRINT, photos: Int = 1): List<File> {
         require(sheets.isNotEmpty()) { "nothing to export" }
         tidy(context, System.currentTimeMillis())
+        val made = ArrayList<File>()
+        /** Half an export is never left to be shared. */
+        fun make(name: String, draw: (File) -> Unit) = File(dir(context), name).also { made += it; draw(it) }
         fun name(words: String) = ExportPlan.fileName(nameWords + words, at.year, at.monthValue, at.dayOfMonth, at.hour, at.minute, format)
-        return when (format) {
-            Format.PDF -> listOf(File(dir(context), name(rangeWords)).also { pdf(meshes, sheets, it, quality, photos) })
-            Format.PNG -> sheets.map { s -> File(dir(context), name(if (sheets.size == 1) rangeWords else s.words)).also { png(meshes, s, it, quality) } }
-        }
+        return try {
+            when (format) {
+                Format.PDF -> listOf(make(name(rangeWords)) { pdf(meshes, sheets, it, quality, photos) })
+                Format.PNG -> sheets.map { s -> make(name(if (sheets.size == 1) rangeWords else s.words)) { png(meshes, s, it, quality) } }
+            }
+        } catch (e: Throwable) { made.forEach { it.delete() }; throw e }
     }
 
     fun pdf(meshes: Strokes.MeshCache, sheets: List<Sheet>, out: File, quality: ExportPlan.Quality = ExportPlan.Quality.PRINT, photos: Int = 1) {
@@ -64,13 +71,15 @@ object Exporter {
                 val w = ceil(s.widthMm * ExportPlan.PT_PER_MM).toInt().coerceAtLeast(1)
                 val h = ceil(s.heightMm * ExportPlan.PT_PER_MM).toInt().coerceAtLeast(1)
                 val page = doc.startPage(PdfDocument.PageInfo.Builder(w, h, i + 1).create())
-                val c = page.canvas
-                c.save(); c.scale(down, down)
-                s.draw(c, renderer, k)
-                c.restore()
-                doc.finishPage(page)
+                // A page left open would throw when the document closes, and hide what went wrong.
+                try {
+                    val c = page.canvas
+                    c.save(); c.scale(down, down)
+                    s.draw(c, renderer, k)
+                    c.restore()
+                } finally { doc.finishPage(page) }
             }
-            FileOutputStream(out).use { doc.writeTo(it) }
+            whole(FileOutputStream(out)) { doc.writeTo(it) }
         } finally {
             doc.close()
         }
@@ -80,10 +89,26 @@ object Exporter {
         val k = ExportPlan.pngPxPerMm(s.widthMm, s.heightMm)
         val bmp = picture(meshes, s, if (quality == ExportPlan.Quality.SHARE) k / 2 else k)
         try {
-            FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            whole(FileOutputStream(out)) { if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException("the picture could not be packed") }
         } finally {
             bmp.recycle()
         }
+    }
+
+    /**
+     * Lets [write] fill [out], and throws when any of it did not get there. Android's own PDF and
+     * picture writers drop what goes wrong underneath them, such as a full disk, and carry on.
+     */
+    internal fun whole(out: OutputStream, write: (OutputStream) -> Unit) = out.use {
+        var wrong: IOException? = null
+        fun <T> watch(f: () -> T): T = try { f() } catch (e: IOException) { if (wrong == null) wrong = e; throw e }
+        val watched = object : OutputStream() {
+            override fun write(b: Int) = watch { out.write(b) }
+            override fun write(b: ByteArray, off: Int, len: Int) = watch { out.write(b, off, len) }
+            override fun flush() = watch { out.flush() }
+        }
+        try { write(watched); watched.flush() } catch (e: Exception) { throw wrong ?: e }
+        wrong?.let { throw it }
     }
 
     /** [s] drawn into a new bitmap at [k] pixels per millimetre. */

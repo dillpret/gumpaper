@@ -1,5 +1,6 @@
 package app.gumpaper.app.study
 
+import android.util.Log
 import app.gumpaper.app.bag.KeepsakeArt
 import app.gumpaper.app.keepsake.CollectionView
 import app.gumpaper.core.Id
@@ -108,7 +109,7 @@ internal class KeepsakeCollections(study: StudyScreen) : StudyPart(study) {
         if (all.isEmpty()) return
         graph.saveHandler.post {
             graph.saves.flush()
-            val found = runCatching { all.associateWith { KeepsakeUses.count(graph.reader, bible.bag, it, KeepsakeArt.PEEKING) } }.getOrNull() ?: return@post
+            val found = runCatching { all.associateWith { KeepsakeUses.count(graph.reader, bible.bag, it, KeepsakeArt.PEEKING) } }.onFailure { Log.w("GumPaper", "the pockets were not counted", it) }.getOrNull() ?: return@post
             study.post { if (found != prints) { prints.clear(); prints.putAll(found); satchel.invalidate(); study.bag.openBagView?.invalidate(); study.bag.workshop?.refreshPrints() } }
         }
     }

@@ -14,6 +14,7 @@ import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.PictureDesk
 import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.pictures.PictureStore
 import app.gumpaper.app.pictures.PlaceBar
 import app.gumpaper.app.surface.ClipGestures
 import app.gumpaper.app.surface.HoldMenu
@@ -75,6 +76,10 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
     /** Who asked for the picture being picked; null means it goes on the page. */
     private var pictureWanted: ((Picture) -> Unit)? = null
 
+    private fun refusal(e: Throwable) =
+        if ((e as? PictureStore.ImportFailed)?.noRoom == true) "There is no room on the tablet for that picture. Free some space, then try again."
+        else "That file could not be read as a picture."
+
     /** Makes a stored picture off the UI thread and lists it in the bag. */
     private fun bringPicture(make: () -> Picture, got: (Picture) -> Unit) {
         fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
@@ -83,7 +88,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
             val made = runCatching(make)
             study.post {
                 made.onSuccess { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }); got(p) }
-                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); say("That file could not be read as a picture.") }
+                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); say(refusal(e)) }
             }
         }
     }
@@ -105,7 +110,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         override fun keep(drawn: Bitmap, got: (Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
         override val storage get() = bagStorage
         override fun outline(picture: Picture, got: (List<DoubleArray>) -> Unit) {
-            importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.getOrDefault(emptyList()); study.post { got(rings) } }
+            importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.onFailure { Log.w("GumPaper", "a picture's edge was not found", it) }.getOrDefault(emptyList()); study.post { got(rings) } }
         }
     }
 
@@ -132,7 +137,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
                 got.getOrNull()?.let { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }) }
                 if (job != importing || notebook !== n) return@post
                 got.onSuccess { p -> holdNew(SurfaceKind.PHOTO, ObjectLook(picture = p.hash), photoSize(p.widthPx, p.heightPx)) }
-                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); showBar().fail("That file could not be read as a picture.") }
+                    .onFailure { e -> Log.w("GumPaper", "picture not imported", e); showBar().fail(refusal(e)) }
             }
         }
     }

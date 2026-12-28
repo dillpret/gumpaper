@@ -43,10 +43,10 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
         }
     }
     override fun defaultId() = BibleShelf.defaultBible(graph.reader, bible.bag)?.id
-    override fun setDefault(book: Id) { graph.onSaveThread { BibleShelf.setDefaultBible(it, bible.bag, book) } }
+    override fun setDefault(book: Id) { graph.change { BibleShelf.setDefaultBible(it, bible.bag, book) } }
     override fun canTrash(book: Book) = BibleShelf.canTrash(graph.reader, book)
     override fun trash(book: Book, newDefault: Id?) {
-        if (!graph.onSaveThread { BibleShelf.trash(it, book, newDefault, System.currentTimeMillis()) }) return
+        if (graph.change { BibleShelf.trash(it, book, newDefault, System.currentTimeMillis()) } != true) return
         study.bag.workshop?.invalidateBooks()
         study.forget(book.id) // NAV-08
         // NAV-10: deleting the open Bible lands on the most recent remaining history place in
@@ -59,24 +59,28 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
     // The wastebasket holds deleted notebooks beside deleted Bibles (SAFE-09).
     override fun trashed() = (BibleShelf.trashed(graph.reader, bible.bag).map(study.bag::cover) +
         NotebookShelf.trashed(graph.reader, bible.bag).map(study.bag::notebookCover)).sortedByDescending { it.book.trashedAt }
-    override fun restore(book: Id) {
+    override fun restore(book: Id) { bringBack(book) }
+
+    /** False when it could not be done, which the owner is told. */
+    private fun bringBack(book: Id): Boolean {
         val nb = graph.reader.books(bible.bag).firstOrNull { it.id == book }?.kind == BookKind.NOTEBOOK
-        graph.onSaveThread { if (nb) NotebookShelf.restore(it, book) else BibleShelf.restore(it, book) }
+        graph.change { if (nb) NotebookShelf.restore(it, book) else BibleShelf.restore(it, book) } ?: return false
         study.bag.workshop?.invalidateBooks(); study.links.refreshBacklinks(); page.invalidate()
+        return true
     }
     override fun dispose(book: Book) {
-        graph.onSaveThread { graph.saves.flush(); if (book.kind == BookKind.NOTEBOOK) NotebookShelf.dispose(it, book) else BibleShelf.dispose(it, book) }
+        graph.change { if (book.kind == BookKind.NOTEBOOK) NotebookShelf.dispose(it, book) else BibleShelf.dispose(it, book) } ?: return
         study.links.refreshBacklinks(); page.invalidate()
     }
 
     override fun notebooks() = NotebookShelf.notebooks(graph.reader, bible.bag).map(study.bag::notebookCover)
     override fun trashNotebook(book: Book) {
         if (notebook?.book?.id == book.id) study.closeNotebook()
-        graph.onSaveThread { graph.saves.flush(); NotebookShelf.trash(it, book.id, System.currentTimeMillis()) }
+        graph.change { NotebookShelf.trash(it, book.id, System.currentTimeMillis()) } ?: return
         study.forget(book.id) // NAV-08: restoring it does not bring these back
         study.bag.workshop?.invalidateBooks(); study.links.refreshBacklinks(); page.invalidate()
     }
-    override fun restyleNotebookCover(book: Id, coverArgb: Int) { graph.onSaveThread { NotebookShelf.restyleCover(it, book, coverArgb = coverArgb) } }
+    override fun restyleNotebookCover(book: Id, coverArgb: Int) { graph.change { NotebookShelf.restyleCover(it, book, coverArgb = coverArgb) } }
     override fun clippingsFrom(book: Id): Int { graph.onSaveThread { graph.saves.flush() }; return BibleShelf.clippingsElsewhere(graph.reader, book) }
 
     override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)
@@ -98,7 +102,7 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
     }
 
     override fun restyleCover(book: Id, coverArgb: Int?, coverMaterial: String?) {
-        graph.onSaveThread { BibleShelf.restyleCover(it, book, coverArgb, coverMaterial) }
+        graph.change { BibleShelf.restyleCover(it, book, coverArgb, coverMaterial) }
     }
 
     override fun trashedNotes(): List<NoteEntry> {
@@ -113,11 +117,11 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
         val edit = Edit(Id.new(), note.book, ops)
         if (note.book == bible.id) { doc.perform(edit); study.refreshUndo(); study.marginNotes.scheduleMarginRefresh(); graph.onSaveThread { graph.saves.flush() } }
         // A note of another Bible comes back without an undo step there (its history isn't loaded).
-        else graph.onSaveThread { s -> s.db.transaction { Edits.apply(s, edit) } }
+        else graph.change { s -> Edits.apply(s, edit) }
     }
 
     override fun disposeNote(note: NoteEntry) {
-        graph.onSaveThread { graph.saves.flush(); it.disposeNote(note.id); it.setMeta(Settings.noteLinks(note.id), "") }
+        graph.change { it.disposeNote(note.id); it.setMeta(Settings.noteLinks(note.id), "") } ?: return
         // SAFE-12: the Bible's undo history went with it.
         if (note.book == bible.id) { study.history.clear(); study.refreshUndo(); study.marginNotes.scheduleMarginRefresh() }
     }
@@ -136,7 +140,7 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
             is TakenOffThing -> { t.onBag?.let { bagTools.putBack(it); return }; TakenOffPaper.putBack(t.thing) }
             is TakenOffPage -> {
                 val book = t.binned.book
-                if (book.trashedAt != null) restore(book.id)
+                if (book.trashedAt != null && !bringBack(book.id)) return
                 NotebookShelf.putBack(t.binned, graph.reader.surfaces(book.id).filter { it.kind == SurfaceKind.PAGE })
             }
         }
@@ -144,7 +148,7 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
             notebook?.book?.id -> notebook!!.doc.perform(edit)
             bible.id -> { doc.perform(edit); study.marginNotes.scheduleMarginRefresh() }
             // Like a note of another Bible: no undo step there, as its history isn't loaded.
-            else -> graph.onSaveThread { s -> s.db.transaction { Edits.apply(s, edit) } }
+            else -> graph.change { s -> Edits.apply(s, edit) } ?: return
         }
         graph.onSaveThread { graph.saves.flush() }
         study.refreshUndo(); study.links.refreshBacklinks(); page.invalidate()
@@ -155,7 +159,7 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
         val pages = things.filterIsInstance<TakenOffPage>().map { it.binned }
         bagTools.disposeTakenOff(onBag.map { it.onBag!! })
         // SAFE-12: an undo history that knew one of them went with it.
-        val cleared = graph.onSaveThread { s -> graph.saves.flush(); s.disposeThings(onPaper.map { it.thing }) + pages.filter { s.disposePage(it.page.id) }.map { it.book.id } }
+        val cleared = graph.change { s -> s.disposeThings(onPaper.map { it.thing }) + pages.filter { s.disposePage(it.page.id) }.map { it.book.id } } ?: return
         if (bible.id in cleared) study.history.clear()
         notebook?.let { if (it.book.id in cleared) it.history.clear() }
         study.refreshUndo()
