@@ -116,10 +116,23 @@ class KeepsUpTest {
         if (!stat.contains("(gumpaper-tile")) 0L else stat.substringAfterLast(") ").split(' ').let { (it[11].toLong() + it[12].toLong()) * 10 }
     }
 
-    /** A frame may not cost much more late in a long stroke than early in it. */
-    private fun steady(what: String, c: Cost) { if (c.late > maxOf(FLOOR_MS, c.early * LATER)) slow += "$what grows from %.1f to %.1f ms a frame as it goes on".format(c.early, c.late) }
+    private fun later(c: Cost) = c.late > maxOf(FLOOR_MS, c.early * LATER)
+    private fun fuller(empty: Cost, full: Cost) = full.all > maxOf(FLOOR_MS, empty.all * MORE)
+
+    /**
+     * A frame may not cost much more late in a long stroke than early in it. What looks slow is
+     * [measure]d again, up to [TRIES] times: the cloud's machines are shared, and now and then all
+     * takes several times as long for some seconds. Work that grows is there every time.
+     */
+    private fun steady(what: String, measure: () -> Cost) {
+        var c = measure(); repeat(TRIES - 1) { if (later(c)) c = measure() }
+        if (later(c)) slow += "$what grows from %.1f to %.1f ms a frame as it goes on".format(c.early, c.late)
+    }
     /** Nor on a full page than on an empty one. */
-    private fun same(what: String, empty: Cost, full: Cost) { if (full.all > maxOf(FLOOR_MS, empty.all * MORE)) slow += "$what takes %.1f ms a frame where there is much, %.1f where there is little".format(full.all, empty.all) }
+    private fun same(what: String, empty: () -> Cost, full: () -> Cost) {
+        var e = empty(); var f = full(); repeat(TRIES - 1) { if (fuller(e, f)) { e = empty(); f = full() } }
+        if (fuller(e, f)) slow += "$what takes %.1f ms a frame where there is much, %.1f where there is little".format(f.all, e.all)
+    }
 
     private fun loops(x: Float, y: Float, w: Float, n: Int, row: Int = 200) = (0 until n).map { i -> (x + w * (i % row) / row) to (y + i / row * 40f + 12f * sin(i * 0.5f)) }
     private fun line(x0: Float, y0: Float, x1: Float, y1: Float, n: Int = 180) = (0..n).map { (x0 + (x1 - x0) * it / n) to (y0 + (y1 - y0) * it / n) }
@@ -165,20 +178,26 @@ class KeepsUpTest {
                 for ((item, st) in inks) {
                     val name = "${st.tool.name.lowercase()}${if (st.texturedEdges) ", textured" else ""}${if (st.finish.flecked) ", flecked" else ""}"
                     on(s) { a -> a.study!!.hand.pickFromBag(item); true }; Thread.sleep(300)
-                    page(0); steady(name, use(s, "$name, long stroke", ipv, loops(w * .3f, h * .25f, w * .4f, 1000))); undo(s)
-                    val empty = use(s, "$name, empty page", ipv, loops(w * .3f, h * .4f, w * .4f, 200)); undo(s)
-                    page(FULL); same(name, empty, use(s, "$name, full page", ipv, loops(w * .3f, h * .4f, w * .4f, 200))); undo(s)
+                    fun stroke(on: String, i: Int, at: List<Pair<Float, Float>>): Cost { page(i); return use(s, "$name, $on", ipv, at).also { undo(s) } }
+                    steady(name) { stroke("long stroke", 0, loops(w * .3f, h * .25f, w * .4f, 1000)) }
+                    val short = loops(w * .3f, h * .4f, w * .4f, 200)
+                    same(name, { stroke("empty page", 0, short) }, { stroke("full page", FULL, short) })
                 }
 
-                page(0); hold(s, ToolType.PEN); use(s, "(something to rub out)", ipv, loops(w * .3f, h * .4f, w * .4f, 200))
-                on(s) { a -> a.study!!.hand.selectEraser(); true }
-                val little = use(s, "eraser, nearly empty page", ipv, loops(w * .3f, h * .4f, w * .4f, 400, row = 100)); undo(s); undo(s)
-                page(FULL); val much = use(s, "eraser, full page", ipv, loops(w * .3f, h * .3f, w * .4f, 400, row = 100)); undo(s)
-                same("the eraser", little, much); steady("the eraser", much)
+                fun rubLittle(): Cost {
+                    page(0); hold(s, ToolType.PEN); use(s, "(something to rub out)", ipv, loops(w * .3f, h * .4f, w * .4f, 200))
+                    on(s) { a -> a.study!!.hand.selectEraser(); true }
+                    return use(s, "eraser, nearly empty page", ipv, loops(w * .3f, h * .4f, w * .4f, 400, row = 100)).also { undo(s); undo(s) }
+                }
+                fun rubMuch(): Cost {
+                    on(s) { a -> a.study!!.hand.selectEraser(); true }
+                    page(FULL); return use(s, "eraser, full page", ipv, loops(w * .3f, h * .3f, w * .4f, 400, row = 100)).also { undo(s) }
+                }
+                same("the eraser", ::rubLittle, ::rubMuch); steady("the eraser", ::rubMuch)
 
-                hold(s, ToolType.TAPE); page(0)
-                val strip = use(s, "tape, empty page", ipv, line(w * .3f, h * .5f, w * .7f, h * .52f)); undo(s)
-                page(FULL); same("tape", strip, use(s, "tape, full page", ipv, line(w * .3f, h * .5f, w * .7f, h * .52f))); undo(s)
+                hold(s, ToolType.TAPE)
+                fun strip(on: String, i: Int): Cost { page(i); return use(s, "tape, $on page", ipv, line(w * .3f, h * .5f, w * .7f, h * .52f)).also { undo(s) } }
+                same("tape", { strip("empty", 0) }, { strip("full", FULL) })
 
                 // A note and a clipping, carried about by a finger.
                 hold(s, ToolType.PEN)
@@ -191,17 +210,17 @@ class KeepsUpTest {
                 }
                 for (clip in listOf(false, true)) {
                     val name = if (clip) "carrying a clipping" else "carrying a note"
-                    val costs = listOf(0, FULL).map { i ->
+                    fun carry(i: Int): Cost {
                         page(i); lay(i, 30.0, 40.0, clip); settled()
                         val (x, y) = on(s) { a -> nb(a).pageScreen(i, 50.0, 55.0) }
                         Thread.sleep(1500) // A finger straight after the pen is a palm (CTRL-04).
-                        use(s, "$name, ${if (i == 0) "empty" else "full"} page", ipv, line(x, y, x + 250, y + 200), pen = false, holdMs = 750).also { undo(s); undo(s) }
+                        return use(s, "$name, ${if (i == 0) "empty" else "full"} page", ipv, line(x, y, x + 250, y + 200), pen = false, holdMs = 750).also { undo(s); undo(s) }
                     }
-                    same(name, costs[0], costs[1])
+                    same(name, { carry(0) }, { carry(FULL) })
                 }
 
                 val far = { i: Int -> page(i); use(s, "scrolling, ${if (i == 0) "empty" else "full"} pages", ipv, line(w * .5f, h * .85f, w * .5f, h * .15f), pen = false).also { Thread.sleep(1500) } }
-                same("scrolling", far(0), far(FULL))
+                same("scrolling", { far(0) }, { far(FULL) })
 
                 // The Pages view has views for the pages on screen, not for all three hundred.
                 on(s) { a -> a.study!!.openPageOverview(); true }; Thread.sleep(1500)
@@ -209,7 +228,7 @@ class KeepsUpTest {
                 val views = on(s) { a -> views(a.study!!.pageOverview!!) }
                 if (views > 900) slow += "the Pages view has $views views"
                 val at = on(s) { a -> a.study!!.pageOverview!!.cellCentre(1) }
-                steady("carrying a page", use(s, "carrying a page among 300", { it.window.decorView }, line(at[0], at[1], at[0] + 300, at[1] + 200), pen = false, holdMs = 600))
+                steady("carrying a page") { use(s, "carrying a page among 300", { it.window.decorView }, line(at[0], at[1], at[0] + 300, at[1] + 200), pen = false, holdMs = 600) }
             }
         } finally {
             tidy(); graph.onSaveThread { st -> st.disposeBook(book.id) }
@@ -249,8 +268,15 @@ class KeepsUpTest {
                     go("sliding the divider", line(x, h * .2f, x - 200, h * .2f, 120), pen = false)
                     return out
                 }
-                val little = measure(like, full = false); val much = measure(heavy, full = true)
-                for ((name, c) in much) same(name, little.getValue(name), c)
+                // As in [same], but the two Bibles take long to open: all of it is measured again.
+                var worse = emptyMap<String, String>()
+                for (i in 0 until TRIES) {
+                    val little = measure(like, full = false); val much = measure(heavy, full = true)
+                    val now = much.filter { (name, c) -> fuller(little.getValue(name), c) }.mapValues { (name, c) -> "$name takes %.1f ms a frame where there is much, %.1f where there is little".format(c.all, little.getValue(name).all) }
+                    worse = if (i == 0) now else now.filterKeys { it in worse }
+                    if (worse.isEmpty()) break
+                }
+                slow += worse.values
                 on(s) { a -> a.study!!.onOpenBible?.invoke(like); true }
                 waitFor("sample Bible open") { on(s) { a -> a.study?.bible?.id == like.id } }
             }
@@ -276,5 +302,6 @@ class KeepsUpTest {
         const val MORE = 1.8
         /** A quarter into a long stroke it has some cost already, so growth shows less there. */
         const val LATER = 1.5
+        const val TRIES = 3
     }
 }
