@@ -22,6 +22,8 @@ ESV text is never committed to this repository (TEXT-04).
 - Android: CI builds everything. `preview` builds install as the separate app **GumPaper Preview**
   (`app.gumpaper.preview`) with their own data. The everyday app (`app.gumpaper`) is built and
   published only from `main`, signed with the release key (see `signing/README.md`).
+- Versions: a pull request that changes the installed app raises `version.txt` and adds its notes to
+  `CHANGELOG.md`; merging it publishes that version (`tools/version/README.md`).
 
 ## Backup
 
