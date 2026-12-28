@@ -4,8 +4,14 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.2.2
+## 0.2.1
 
+- Long strokes no longer fall further behind the pen: highlighter, pencil, wax, glitter and textured
+  pens stay as quick at the end of a stroke as at its start.
+- Writing on a full page redraws only the part you wrote on.
+- Rubbing out on the bag, and trying a pen on the test sheet, take less work.
+- The Pages view opens and moves pages quickly in a notebook with hundreds of pages.
+- Thin strips of highlighter and wax no longer disappear beside the eraser while you rub out.
 - When the tablet's storage is full, GumPaper keeps your writing and saves it once there is room.
   Buttons that can't do their work say why, instead of closing the app.
 - GumPaper opens even when a page position it remembered is damaged.
