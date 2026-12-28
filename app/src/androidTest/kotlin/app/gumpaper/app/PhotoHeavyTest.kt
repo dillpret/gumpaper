@@ -18,7 +18,10 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.ui.sizeInWords
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.graph.BagStorage
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.CutEdge
@@ -123,7 +126,7 @@ class PhotoHeavyTest {
             val use = BagStorage(graph, bag) { emptySet() }.read()
             assertEquals("each stored once", before.pictures + 400, use.pictures)
             assertEquals("all of them in use", before.unused, use.unused)
-            Log.i("GumPaperTest", "IMPORT-04 bag ${BagStorage.words(use.totalBytes)}, pictures ${BagStorage.words(use.pictureBytes)}")
+            Log.i("GumPaperTest", "IMPORT-04 bag ${sizeInWords(use.totalBytes)}, pictures ${sizeInWords(use.pictureBytes)}")
             ActivityScenario.launch(MainActivity::class.java).use { s ->
                 waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
                 on(s) { a -> a.study!!.openNotebook(book) }

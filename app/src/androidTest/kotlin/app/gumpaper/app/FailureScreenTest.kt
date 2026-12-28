@@ -18,9 +18,11 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.data.AndroidDb
 import app.gumpaper.app.export.Exporter
 import app.gumpaper.app.export.Sheet
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.app.notebook.NotebookSheets
 import app.gumpaper.app.pictures.PictureStore

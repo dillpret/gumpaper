@@ -14,13 +14,13 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.Ui
+import app.gumpaper.app.bag.BagArt
 import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.BookCover
-import app.gumpaper.app.bag.BagArt
 import app.gumpaper.app.bag.KeepsakeArt
 import app.gumpaper.app.bag.keepsakeTitle
+import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.Stationery

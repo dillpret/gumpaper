@@ -2,11 +2,11 @@ package app.gumpaper.app.bag
 
 import android.graphics.PointF
 import android.view.MotionEvent
-import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.Floating
 import app.gumpaper.app.surface.LiveInk
 import app.gumpaper.app.surface.Pen
 import app.gumpaper.app.surface.PenWriter
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.LetterStyle

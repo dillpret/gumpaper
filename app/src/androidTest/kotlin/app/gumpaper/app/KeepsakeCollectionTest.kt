@@ -13,6 +13,8 @@ import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book

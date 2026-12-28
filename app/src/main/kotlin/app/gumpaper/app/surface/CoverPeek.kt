@@ -19,4 +19,6 @@ object CoverPeek {
         paint.color = edgeArgb
         c.drawRect(page.right - 0.2f * k, page.top - 0.6f * k, page.right + 0.8f * k, page.bottom + 0.6f * k, paint)
     }
+
+    val COLOURS = listOf(0xFF5A3A2A, 0xFF2F2A26, 0xFF7A2E2A, 0xFF2D4A3E, 0xFF2D3E5A, 0xFF6B5B4A, 0xFF8C6A4F, 0xFFC9A27A, 0xFF4A3B5C, 0xFFB8860B, 0xFFD9C7A7, 0xFF9DB89A).map { it.toInt() }
 }

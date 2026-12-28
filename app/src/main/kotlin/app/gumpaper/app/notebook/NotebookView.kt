@@ -6,12 +6,12 @@ import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
-import app.gumpaper.app.Ui
+import app.gumpaper.app.clip.ClipPainter
 import app.gumpaper.app.pictures.ObjectArt
-import app.gumpaper.app.study.ClipPainter
 import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.PaperView
 import app.gumpaper.app.surface.TilePainter
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect

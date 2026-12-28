@@ -2,6 +2,7 @@ package app.gumpaper.app.bag
 
 import android.graphics.Canvas
 import android.graphics.PointF
+import app.gumpaper.app.data.refusal
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.Arrange
@@ -48,7 +49,7 @@ internal abstract class Carried(protected val table: Worktable, val id: Id,
 /** A tool, pad or sticker: loose, or out of its holder or its loop on the flap. */
 internal class CarriedTool(table: Worktable, item: BagContents.Item, x: Float, y: Float, rot: Float = 0f) : Carried(table, item.stationery.id, x, y, rot) {
     private val tool = item.stationery.tool
-    private val size = ToolArt.size(tool)
+    private val size = ToolSize.of(tool)
     private fun now() = contents.item(id)
 
     override val turns get() = tool != ToolType.ERASER

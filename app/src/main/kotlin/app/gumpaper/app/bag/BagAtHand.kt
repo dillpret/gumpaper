@@ -6,7 +6,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams
 import android.widget.PopupWindow
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.SatchelLook

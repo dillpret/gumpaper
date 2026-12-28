@@ -7,7 +7,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 
 /**
  * The workshop's "Make new" card (owner, 2026-12-19: a row of make buttons along the bottom

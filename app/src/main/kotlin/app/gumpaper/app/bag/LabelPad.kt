@@ -12,9 +12,9 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Shade
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Shade
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.bag.LabelInk
 import kotlin.math.hypot
 

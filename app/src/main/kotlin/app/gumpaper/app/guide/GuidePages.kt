@@ -1,6 +1,6 @@
 package app.gumpaper.app.guide
 
-import app.gumpaper.app.IconDrawable.Icon
+import app.gumpaper.app.ui.IconDrawable.Icon
 import app.gumpaper.app.bag.MakeIcon
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.StarterBag

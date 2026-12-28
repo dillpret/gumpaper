@@ -8,6 +8,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Schema
 import java.io.File

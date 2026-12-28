@@ -17,15 +17,10 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.CrashLogView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.MainActivity
-import app.gumpaper.app.SettingsCard
-import app.gumpaper.app.Ui
-import app.gumpaper.app.create.BindingWorkshop
-import app.gumpaper.app.letters.LetterBench
 import app.gumpaper.app.pictures.LookCard
+import app.gumpaper.app.surface.CoverPeek
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Arrange
@@ -75,11 +70,12 @@ class WorkshopView(
     private val onNewNotebook: () -> Unit = {},
     /** The bag's Bibles, shown on the book divider with a menu (BIBLE-08 to BIBLE-10). */
     val desk: BibleDesk? = null,
-    /** Saves the chrome's light/dark choice and recreates the screen with it (UX-10). */
-    private val onThemeChoice: (Ui.ThemeChoice) -> Unit = {},
-    /** CTRL-01, CTRL-02: handedness; tapping the hand swaps it and recreates the screen. */
+    /** Opens the settings card beside its button. */
+    private val onSettings: (View) -> PopupWindow,
+    /** Marks the settings button when a backup needs a look. */
+    private val markSettings: (View) -> Unit = {},
+    /** CTRL-02: handedness. */
     private val leftHanded: Boolean = false,
-    private val onHandChoice: (Boolean) -> Unit = {},
     /** BAG-17: the satchel's material and colour. */
     internal val satchelLook: () -> SatchelLook = { SatchelLook() },
     private val onSatchelLook: (SatchelLook) -> Unit = {},
@@ -338,7 +334,7 @@ class WorkshopView(
         // (owner, 2026-12-20: a separate satchel button did the same thing twice).
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
         settingsPill = Ui.iconPill(context, IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
-        AppGraph.get(context).backups.markIfNeeded(settingsPill)
+        markSettings(settingsPill)
         val leave = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; clipToPadding = false; clipChildren = false
             addView(settingsPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
@@ -358,13 +354,11 @@ class WorkshopView(
 
     fun openSettings() {
         settings?.dismiss()
-        settings = SettingsCard.show(settingsPill, SettingsCard(context, Ui.themeChoice(context), leftHanded,
-            onTheme = { settings?.dismiss(); onThemeChoice(it) },
-            onHand = { settings?.dismiss(); onHandChoice(it) },
-            onCrashLogs = { settings?.dismiss(); CrashLogView.open(context) },
-            onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }, storage = pictures?.storage,
-            backup = AppGraph.get(context).backups.sentence() to { settings?.dismiss(); (context as? MainActivity)?.showBackups(); Unit }))
+        settings = onSettings(settingsPill)
     }
+
+    /** The Bible a test copy is made of: the open one, or else the first (WU-20). */
+    internal fun testBible(): Book? = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }
 
     /** A finger drag across the worktable between two face points (millimetres), for checks; a second finger turns what is lifted by [turnDeg]. */
     internal fun dragOnTable(fromMm: FloatArray, toMm: FloatArray, turnDeg: Float = 0f) {
@@ -425,7 +419,7 @@ class WorkshopView(
 
     /** CREATE-07: the next cover colour for a bound Bible. */
     fun nextCover(b: BookCover) {
-        val colours = BindingWorkshop.COVER_COLOURS
+        val colours = CoverPeek.COLOURS
         desk?.restyleCover(b.book.id, coverArgb = colours[(colours.indexOf(b.coverArgb) + 1).mod(colours.size)])
     }
 
@@ -577,7 +571,7 @@ class WorkshopView(
         val d = item.place.divider
         val (w, h) = KeepsakeArt.size(item.stationery.tool)
         val taken = contents.containersOn(d).map { face0.bounds(contents, it, false) } + contents.itemsOn(d).filter { it.stationery.id != item.stationery.id }.map { o ->
-            val s = ToolArt.size(o.stationery.tool)
+            val s = ToolSize.of(o.stationery.tool)
             val b = Arrange.turnedBox(o.place.xMm, o.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), o.place.rotDeg)
             RectF(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat())
         }
@@ -780,7 +774,7 @@ class WorkshopView(
     }
 
     private fun freeSpot(d: Id, tool: ToolType): Place {
-        val w = ToolArt.size(tool)
+        val w = ToolSize.of(tool)
         val taken = contents.itemsOn(d)
         val boxes = contents.containersOn(d).map { face0.bounds(contents, it, false) } + booksOn(d).map { it.box }
         for (row in 0 until 3) for (col in 0 until 20) {
@@ -788,7 +782,7 @@ class WorkshopView(
             if (x + w.widthMm > FACE_W) break
             if (x - w.widthMm / 2 < 6) continue
             // Pads are wider than pens, so each keeps its own room.
-            if (taken.none { val o = ToolArt.size(it.stationery.tool); abs(it.place.xMm - x) < maxOf(16f, (w.widthMm + o.widthMm) / 2 + 2f) && it.place.yMm < y + maxOf(60f, w.lengthMm) && y < it.place.yMm + maxOf(60f, o.lengthMm) } &&
+            if (taken.none { val o = ToolSize.of(it.stationery.tool); abs(it.place.xMm - x) < maxOf(16f, (w.widthMm + o.widthMm) / 2 + 2f) && it.place.yMm < y + maxOf(60f, w.lengthMm) && y < it.place.yMm + maxOf(60f, o.lengthMm) } &&
                 boxes.none { x + w.widthMm / 2 > it.left && x - w.widthMm / 2 < it.right && y + w.lengthMm > it.top && y < it.bottom }) return Place(d, x, y)
         }
         return Place(d, FACE_W / 2, FACE_H / 3)

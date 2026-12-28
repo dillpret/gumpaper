@@ -14,8 +14,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.bag.BagFace
-import app.gumpaper.app.study.MarginView
+import app.gumpaper.app.bible.MarginView
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.nav.BackPriority

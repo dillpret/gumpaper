@@ -19,12 +19,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import app.gumpaper.app.Ui
-import app.gumpaper.app.bag.SwatchGrid
+import app.gumpaper.app.clip.ClipArt
 import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.SheetCell
+import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape

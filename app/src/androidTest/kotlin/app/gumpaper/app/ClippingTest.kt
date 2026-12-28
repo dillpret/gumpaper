@@ -12,7 +12,8 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.gumpaper.app.study.ClipArt
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -244,7 +245,7 @@ class ClippingTest {
             // ENG-01: its lines are kept, and are what is drawn from now on, whatever would be set today.
             val done = current(); graph.saves.flush()
             val kept = FrozenLayout.decode(graph.reader.printedClip(done.printed!!)!!.layout)
-            val drawn = ClipArt(graph).layout(done, done.widthMm / 2)!!
+            val drawn = graph.clipArt().layout(done, done.widthMm / 2)!!
             assertEquals(done.widthMm, drawn.widthMm, 0.01)
             assertEquals(kept.lines.size, drawn.lines.size)
             val finished = current()

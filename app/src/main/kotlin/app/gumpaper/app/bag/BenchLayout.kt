@@ -7,8 +7,8 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable.Icon
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable.Icon
+import app.gumpaper.app.ui.Ui
 
 /**
  * How every bench over the workshop is laid out (TOOL-02): what is being made and its controls on

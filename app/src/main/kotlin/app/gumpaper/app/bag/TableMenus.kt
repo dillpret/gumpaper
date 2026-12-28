@@ -2,10 +2,10 @@ package app.gumpaper.app.bag
 
 import android.app.AlertDialog
 import android.graphics.RectF
-import app.gumpaper.app.IconDrawable.Icon
-import app.gumpaper.app.Ui
-import app.gumpaper.app.create.BindingWorkshop
-import app.gumpaper.app.surface.HoldMenu
+import app.gumpaper.app.ui.IconDrawable.Icon
+import app.gumpaper.app.surface.CoverPeek
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
@@ -114,7 +114,7 @@ internal class TableMenus(private val table: Worktable) {
     /** Turns a loose tool to [deg] about its middle, kept on the face. */
     fun turn(id: Id, deg: Float) {
         val item = contents.item(id) ?: return
-        val s = ToolArt.size(item.stationery.tool)
+        val s = ToolSize.of(item.stationery.tool)
         val w = s.widthMm.toDouble(); val h = s.lengthMm.toDouble()
         workshop.move(id, shop.onFace(Arrange.turnedAbout(item.place, w, h, deg), w, h))
     }
@@ -148,7 +148,7 @@ internal class TableMenus(private val table: Worktable) {
     }
 
     private fun cover(b: BookCover, x: Float, y: Float, to: (Int) -> Unit) = entry(Icon.COLOUR, "Cover colour") {
-        pickStyle(x, y, BindingWorkshop.COVER_COLOURS, b.coverArgb) { c -> to(c); table.postDelayed({ table.invalidate() }, 120) }
+        pickStyle(x, y, CoverPeek.COLOURS, b.coverArgb) { c -> to(c); table.postDelayed({ table.invalidate() }, 120) }
     }
 
     /** Decorating a book and turning it on the divider (BAG-17, LETTER-01, BAG-03). */

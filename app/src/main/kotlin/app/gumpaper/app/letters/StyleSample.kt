@@ -5,8 +5,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
-import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.LetterArt
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LetterTreatment
 import app.gumpaper.text.layout.BibleBinding

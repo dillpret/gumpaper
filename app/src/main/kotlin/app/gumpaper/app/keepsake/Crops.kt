@@ -3,18 +3,18 @@ package app.gumpaper.app.keepsake
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.Ui
+import app.gumpaper.app.clip.reference
 import app.gumpaper.app.bag.BagArt
 import app.gumpaper.app.bag.BagFace
 import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.BookCover
-import app.gumpaper.app.create.textColours
+import app.gumpaper.app.bible.MarginView
+import app.gumpaper.app.bible.textColours
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookArt
 import app.gumpaper.app.notebook.pageContent
-import app.gumpaper.app.study.ClipArt
-import app.gumpaper.app.study.MarginView
 import app.gumpaper.app.surface.LyingArtist
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
@@ -25,7 +25,6 @@ import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
-import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.ink.PageDrawing
 import app.gumpaper.ink.PaperEdge
@@ -44,11 +43,6 @@ import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.VerseMarks
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
-
-/** The verses of a scripture clipping, such as "Psalm 23:1-3", after [bookName]. */
-fun ScriptureClip.reference(bookName: String): String =
-    if (fromChapter == toChapter) "$bookName $fromChapter:$fromVerse" + (if (toVerse != fromVerse) "-$toVerse" else "")
-    else "$bookName $fromChapter:$fromVerse\u2013$toChapter:$toVerse"
 
 /**
  * Draws a Keepsake's clippings (TAG-07, TAG-08) from the pages as they are saved now: the piece of
@@ -69,7 +63,7 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
         val textLeft by lazy { layout?.runs?.minOfOrNull { it.x } }
     }
 
-    private val clipArt = ClipArt(graph)
+    private val clipArt = graph.clipArt()
     private val styles = ConcurrentHashMap<Id, BrushStyle>()
     private val names = ConcurrentHashMap<Id, Map<String, String>>()
     private val papers = Recent<Paper>()

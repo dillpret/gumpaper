@@ -18,7 +18,7 @@ made smaller or removed can't grow back. A problem that moves to another file is
 | SilentFailure | none | The same for `runCatching { }.getOrNull()` and the like: use `onFailure`, or put `// expected: why` on it or the line above. |
 | PrintStackTrace, ReturnFromFinally, ThrowingExceptionFromFinally | none | |
 | ListPosition | none | Saved values never use `ordinal` or `entries[i]`, because reordering the list would change old notes. Give each value a fixed code. |
-| PackageLink | none | The app's packages gain no new links to each other. A new package may use others, but not in a circle. A link chosen on purpose goes in `allowed-links.txt` with its reason. |
+| PackageOrder | none | The app's packages stand in an order, in `package-order.txt`, and each may use only the ones listed before it. Pass in what the code needs, or move it up. A new package gets its place in that file. |
 | SwitchedOff | none | `@Suppress` can't switch these checks off. |
 | LintBaseline | none | See below. |
 

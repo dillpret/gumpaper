@@ -9,7 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.model.DarkPaper
 import kotlin.math.abs
 

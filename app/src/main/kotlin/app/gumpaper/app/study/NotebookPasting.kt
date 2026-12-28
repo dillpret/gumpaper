@@ -4,7 +4,6 @@ import android.content.ClipboardManager
 import android.text.Html
 import android.text.Spanned
 import android.util.Log
-import app.gumpaper.app.SharedText
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize

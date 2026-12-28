@@ -10,7 +10,7 @@ import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.View
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize

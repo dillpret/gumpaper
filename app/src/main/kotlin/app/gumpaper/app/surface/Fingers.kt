@@ -2,7 +2,7 @@ package app.gumpaper.app.surface
 
 import android.content.Context
 import android.view.MotionEvent
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import kotlin.math.abs
 import kotlin.math.hypot
 

@@ -6,7 +6,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
-import app.gumpaper.store.SaveQueue
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.store.SaveStatus
 
 /**
@@ -68,10 +68,5 @@ class SaveWarning(context: Context) : TextView(context) {
     companion object {
         const val TEXT_SP = 18f
         private const val SAID_MS = 8_000L
-
-        /** Why something was not done, in plain words. */
-        fun refusal(e: Throwable): String =
-            if (SaveQueue.isDiskFull(e)) "Storage is full, so that could not be done and nothing was changed. Free some space on the tablet, then try again."
-            else "That could not be saved, so nothing was changed. Try again."
     }
 }

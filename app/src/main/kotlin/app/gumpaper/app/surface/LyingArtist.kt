@@ -1,8 +1,8 @@
 package app.gumpaper.app.surface
 
 import android.graphics.Canvas
+import app.gumpaper.app.clip.ClipArt
 import app.gumpaper.app.pictures.ObjectArt
-import app.gumpaper.app.study.ClipArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.BrushStyle

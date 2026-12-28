@@ -17,6 +17,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.backup.AppChoices
 import app.gumpaper.app.backup.BackupView
 import app.gumpaper.app.backup.Backups
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.store.Store
 import app.gumpaper.store.backup.DataSwap

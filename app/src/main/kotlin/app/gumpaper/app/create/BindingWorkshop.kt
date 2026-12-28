@@ -13,11 +13,11 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
+import android.os.Handler
+import android.os.Looper
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -31,13 +31,12 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.HelpDot
-import app.gumpaper.app.BibleSetup
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
-import app.gumpaper.app.surface.BuildInTurn
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.surface.CoverPeek
+import app.gumpaper.app.ui.BuildInTurn
+import app.gumpaper.app.ui.HelpDot
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaperTexture
@@ -251,7 +250,7 @@ class BindingWorkshop(
         // Owner rule (2026-12-18): words where a choice is permanent and not obvious; each option
         // has a text heading, a faint "?" that explains it, and samples or swatches to pick from.
         group("Cover") {
-            swatches("Cover colour", "The colour of the book in your bag, and the thin edge of cover that peeks out behind the pages while you read. Covers can still be decorated after binding.", COVER_COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
+            swatches("Cover colour", "The colour of the book in your bag, and the thin edge of cover that peeks out behind the pages while you read. Covers can still be decorated after binding.", CoverPeek.COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
             choice("material", "Cover material", "What the cover is made of. It changes the cover's grain in your bag and behind the pages.",
                 listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
             choice("edges", "Page edges", "The edges of the pages, seen down the side of the page as you read and on the closed book: plain paper, gilt gold, or a colour of your choice.",
@@ -918,7 +917,6 @@ class BindingWorkshop(
             0xFF2E2B27, 0xFF34363C, 0xFF2A2D35, 0xFF232838, 0xFF1C2333, 0xFF26324A, 0xFF2C3A4A).map { it.toInt() }
         /** True for a paper or ink dark enough to need light marks on it. */
         fun isDark(c: Int): Boolean = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
-        val COVER_COLOURS = listOf(0xFF5A3A2A, 0xFF2F2A26, 0xFF7A2E2A, 0xFF2D4A3E, 0xFF2D3E5A, 0xFF6B5B4A, 0xFF8C6A4F, 0xFFC9A27A, 0xFF4A3B5C, 0xFFB8860B, 0xFFD9C7A7, 0xFF9DB89A).map { it.toInt() }
         val EDGE_COLOURS = listOf(0xFF9E2B22, 0xFF2D3E5A, 0xFF2D4A3E, 0xFF6A4C93, 0xFF2F2A26, 0xFFC0507A).map { it.toInt() }
         val TEXT_COLOURS = listOf(0xFF262320, 0xFF000000, 0xFF3A3630, 0xFF2B2F38, 0xFF2F3A48, 0xFF3B2E25, 0xFFECE6DA, 0xFFDCE3EE, 0xFFF5F2EA, 0xFFC9D1DD).map { it.toInt() }
         val ACCENT_COLOURS = listOf(0xFF8A7A62, 0xFF7A3B2E, 0xFF9E2B22, 0xFF2F3A48, 0xFF4F7CC4, 0xFF2F6B4F, 0xFFB8860B, 0xFF6A4C93, 0xFFC9B48E, 0xFFE2C28A, 0xFF9FB8D9, 0xFFB7A6E0).map { it.toInt() }

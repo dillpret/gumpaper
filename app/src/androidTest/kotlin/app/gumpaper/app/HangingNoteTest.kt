@@ -10,8 +10,11 @@ import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.export.Exporter
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookSheets
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize

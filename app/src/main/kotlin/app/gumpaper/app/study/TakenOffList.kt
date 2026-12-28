@@ -1,10 +1,10 @@
 package app.gumpaper.app.study
 
-import app.gumpaper.app.AppGraph
 import app.gumpaper.app.bag.Kept
 import app.gumpaper.app.bag.TakenOffPage
 import app.gumpaper.app.bag.TakenOffThing
-import app.gumpaper.app.keepsake.reference
+import app.gumpaper.app.clip.reference
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.model.BookKind

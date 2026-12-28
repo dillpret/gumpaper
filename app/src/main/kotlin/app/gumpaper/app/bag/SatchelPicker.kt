@@ -11,8 +11,8 @@ import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import app.gumpaper.app.Shade
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Shade
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.bag.SatchelLook
 import java.util.Random
 

@@ -7,7 +7,7 @@
         errorLine1="import android.R"
         errorLine2="~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/surface/HoldMenu.kt"
+            file="src/main/kotlin/app/gumpaper/app/ui/HoldMenu.kt"
             line="3"
             column="1"/>
     </issue>
@@ -249,7 +249,7 @@
         errorLine1="            val visible = MmRect(max(0.0, lox), max(0.0, loy), lox + width / pxPerMm, minOf(depth, end - s.originY, loy + height / pxPerMm))"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/MarginView.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/MarginView.kt"
             line="475"
             column="27"/>
     </issue>
@@ -260,7 +260,7 @@
         errorLine1="                painter.draw(canvas, sid, MmRect(0.0, 0.0, visible.maxX, depth), visible, level, pxPerMm, lox, loy, dirY, frame)"
         errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/MarginView.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/MarginView.kt"
             line="479"
             column="43"/>
     </issue>
@@ -458,7 +458,7 @@
         errorLine1="        paint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(clear or 0xE6000000.toInt(), clear or 0xD0000000.toInt(), clear), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/StatusBarInk.kt"
+            file="src/main/kotlin/app/gumpaper/app/ui/StatusBarInk.kt"
             line="94"
             column="24"/>
     </issue>
@@ -469,7 +469,7 @@
         errorLine1="        paint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(clear or 0xE6000000.toInt(), clear or 0xD0000000.toInt(), clear), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/StatusBarInk.kt"
+            file="src/main/kotlin/app/gumpaper/app/ui/StatusBarInk.kt"
             line="94"
             column="24"/>
     </issue>
@@ -480,7 +480,7 @@
         errorLine1="        val page = RectF(((0 - ox) * k).toFloat(), ((0 - oy) * k).toFloat(), ((l.widthMm - ox) * k).toFloat(), ((l.heightMm - oy) * k).toFloat())"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/StudyView.kt"
             line="465"
             column="20"/>
     </issue>
@@ -491,7 +491,7 @@
         errorLine1="        val paper = MmRect(0.0, 0.0, l.widthMm, l.heightMm)"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/StudyView.kt"
             line="479"
             column="21"/>
     </issue>
@@ -502,7 +502,7 @@
         errorLine1="        val visible = MmRect(max(reach.minX, ox), max(reach.minY, oy), min(reach.maxX, ox + width / k), min(reach.maxY, oy + height / k))"
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/StudyView.kt"
             line="482"
             column="23"/>
     </issue>
@@ -513,7 +513,7 @@
         errorLine1="        val cell = Triple(s, l, floor((visible.minY + visible.maxY) / 2 / TileGrid.mmSize(TilePlan.FLOOR_LEVEL)))"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/StudyView.kt"
             line="492"
             column="20"/>
     </issue>
@@ -535,7 +535,7 @@
         errorLine1="        @Volatile private var instance: AppGraph? = null"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/AppGraph.kt"
+            file="src/main/kotlin/app/gumpaper/app/graph/AppGraph.kt"
             line="152"
             column="9"/>
     </issue>
@@ -590,7 +590,7 @@
         errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/bag/BenchView.kt"
+            file="src/main/kotlin/app/gumpaper/app/ui/SwatchGrid.kt"
             line="293"
             column="18"/>
     </issue>
@@ -755,7 +755,7 @@
         errorLine1="    override fun onTouch(v: View, e: MotionEvent): Boolean {"
         errorLine2="                 ~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/StudyInput.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/StudyInput.kt"
             line="157"
             column="18"/>
     </issue>
@@ -821,7 +821,7 @@
         errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/study/XrefSlip.kt"
+            file="src/main/kotlin/app/gumpaper/app/bible/XrefSlip.kt"
             line="258"
             column="18"/>
     </issue>

@@ -6,10 +6,12 @@ import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
-import app.gumpaper.app.keepsake.reference
-import app.gumpaper.app.surface.HoldMenu
+import app.gumpaper.app.bible.BookPicker
+import app.gumpaper.app.bible.Xrefs
+import app.gumpaper.app.clip.reference
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.edit.Edit
@@ -283,7 +285,7 @@ internal class ClippingInHand(study: StudyScreen) : StudyPart(study) {
                 if (onRange != null) onRange(src.id, books[b].first, fc, fv, tc, tv)
                 // CLIP-12: in a notebook the passage lies down by itself; reading, a tap says where.
                 else if (notebook?.let { study.pasting.landPassage(it, src.id, books[b].first, fc, fv, tc, tv) } != true)
-                    startPendingRange(src.id, books[b].first, fc, fv, tc, tv, Xrefs.forSource(context, graph, source))
+                    startPendingRange(src.id, books[b].first, fc, fv, tc, tv, Xrefs.forSource(context, graph.reader, source))
             },
             maxVerses = MAX_CLIP_VERSES, initial = start,
             header = header, titleText = if (initial != null) "Change the verses" else "Choose a passage to place",

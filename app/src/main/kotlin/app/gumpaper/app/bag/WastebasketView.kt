@@ -14,9 +14,8 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
-import app.gumpaper.app.study.Divider
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.ContainerKind

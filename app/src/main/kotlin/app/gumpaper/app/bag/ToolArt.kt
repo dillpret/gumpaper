@@ -13,9 +13,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.LruCache
-import app.gumpaper.app.Shade
 import app.gumpaper.app.letters.StyleSample
 import app.gumpaper.app.surface.RulerArt
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Body
@@ -75,7 +75,7 @@ class ToolArt(
     /** The picture of a tool, drawn when first asked for. One at a time: the drawing shares its paints. */
     private fun pictureOf(key: Key): Bitmap = cache.get(key) ?: synchronized(cache) {
         cache.get(key) ?: run {
-            val s = size(key.tool)
+            val s = ToolSize.of(key.tool)
             val pad = 1f // mm around the tool for clips and sparkles that stand proud
             val w = ((s.widthMm + 2 * pad + 4f) * PX_PER_MM).toInt(); val h = ((s.lengthMm + 2 * pad) * PX_PER_MM).toInt()
             Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
@@ -136,7 +136,7 @@ class ToolArt(
             ToolType.ERASER -> EraserArt.draw(canvas, look as? EraserStyle ?: EraserStyle(), PX_PER_MM)
             ToolType.HEADING -> stencil(canvas)
             ToolType.TWEEZERS -> tweezers(canvas)
-            else -> { val s = size(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
+            else -> { val s = ToolSize.of(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
         }
     }
 
@@ -147,7 +147,7 @@ class ToolArt(
      * is, and for a pad the edges of the ones below it.
      */
     private fun sheet(canvas: Canvas, tool: ToolType, sheet: Sheet) {
-        val s = size(tool); val pad = tool != ToolType.STICKER
+        val s = ToolSize.of(tool); val pad = tool != ToolType.STICKER
         val seen = ObjectShape.outline(sheet.size, sheet.look)?.bounds ?: MmRect(0.0, 0.0, sheet.size.width, sheet.size.height)
         val under = if (pad) 2.6f else 0f
         val k = minOf((s.widthMm - under) / seen.width.toFloat(), (s.lengthMm - under) / seen.height.toFloat())
@@ -184,7 +184,7 @@ class ToolArt(
 
     /** A printer's proof of one lettering style: its letters on a small card, on leather for foil. */
     private fun proof(cv: Canvas, st: LetterStyle) {
-        val s = size(ToolType.LETTERING); val paper = StyleSample.paperFor(st)
+        val s = ToolSize.of(ToolType.LETTERING); val paper = StyleSample.paperFor(st)
         paint.shader = null; paint.pathEffect = null; paint.color = Shade.mix(paper, BLACK, 0.18f)
         r.set(-s.widthMm / 2, 0.35f, s.widthMm / 2, s.lengthMm); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
         paint.color = paper; r.set(-s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm - 0.45f); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
@@ -197,7 +197,7 @@ class ToolArt(
 
     /** A ruler stood on end, smaller than life: a long one is slimmer, as it would look from further off. */
     private fun ruler(cv: Canvas, st: RulerStyle) {
-        val s = size(ToolType.RULER)
+        val s = ToolSize.of(ToolType.RULER)
         val w = if (st.lengthMm == RulerStyle.LONG_MM) s.widthMm * 0.68f else s.widthMm
         val k = w / RulerArt.W
         cv.save(); cv.translate(-w / 2, s.lengthMm); cv.rotate(-90f); cv.scale(k, k)
@@ -212,7 +212,7 @@ class ToolArt(
      * is, with a short end hanging loose, cut the way its strips are.
      */
     private fun roll(cv: Canvas, tape: Sheet) {
-        val h = rollHeight(tape); val top = (size(ToolType.TAPE).lengthMm - h - 2 * ROLL_RY) / 2 + ROLL_RY
+        val h = rollHeight(tape); val top = (ToolSize.of(ToolType.TAPE).lengthMm - h - 2 * ROLL_RY) / 2 + ROLL_RY
         // The loose end leaves the roll at the right and lies on what is under it.
         val k = h / tape.size.height.toFloat(); val long = 13f / k
         cv.save(); cv.translate(ROLL_X, top); cv.skew(0f, 0.12f)
@@ -343,7 +343,7 @@ class ToolArt(
         cyl(cv, l, t, rt, b, c, rad, if (st?.finish == Finish.METALLIC) 0.85f else 0.4f)
 
     private fun pen(cv: Canvas, ink0: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.PEN); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.PEN); val hw = s.widthMm / 2; val l = s.lengthMm
         val ink = shownInk(ink0, st)
         val glitter = st?.finish == Finish.GLITTER
         val size = st?.sizeMm ?: 0.5f
@@ -417,7 +417,7 @@ class ToolArt(
     }
 
     private fun pencil(cv: Canvas, ink: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.PENCIL); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm; val third = w / 3
+        val s = ToolSize.of(ToolType.PENCIL); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm; val third = w / 3
         val t = (((st?.sizeMm ?: 0.6f) - 0.3f) / 1.7f).coerceIn(0f, 1f)
         val hard = st?.hardness ?: 0.5f
         val graphite = hsv(ink)[1] < 0.15f
@@ -484,7 +484,7 @@ class ToolArt(
     }
 
     private fun highlighter(cv: Canvas, ink: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.HIGHLIGHTER); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.HIGHLIGHTER); val hw = s.widthMm / 2; val l = s.lengthMm
         val soft = pastel(ink, 0xFFFFE9A0.toInt())
         val size = st?.sizeMm ?: 4.5f
         // The nib follows the settings (TOOL-08): a flat chisel as wide as its line, or a round bullet.
@@ -532,7 +532,7 @@ class ToolArt(
      * wax (TOOL-08). ACADEMIA holds the wax in a lacquered clutch holder with a brass collar.
      */
     private fun wax(cv: Canvas, ink: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.WAX); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.WAX); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm
         val size = st?.sizeMm ?: 2.5f
         val grain = st?.grain ?: 0.5f
         val paperEnd = l - 16f
@@ -607,7 +607,7 @@ class ToolArt(
      * big to small, marked 1 to 3 (heading levels), and a hang hole at the top.
      */
     private fun stencil(cv: Canvas) {
-        val s = size(ToolType.HEADING); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.HEADING); val hw = s.widthMm / 2; val l = s.lengthMm
         val layer = cv.saveLayer(-hw - 1f, -1f, hw + 1f, l + 1f, null)
         rrect(cv, -hw, 0f, hw, l, 3f, 0xB8A9C7DA.toInt())
         // A sheen down the left edge, like moulded plastic.
@@ -632,7 +632,7 @@ class ToolArt(
      * joined at the top, bowed apart and nearly meeting at rounded tips, with ridges to hold.
      */
     private fun tweezers(cv: Canvas) {
-        val s = size(ToolType.TWEEZERS); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.TWEEZERS); val hw = s.widthMm / 2; val l = s.lengthMm
         for (side in intArrayOf(1, -1)) {
             val arm = Path().apply {
                 moveTo(0f, 0.6f)
@@ -785,26 +785,6 @@ class ToolArt(
     private fun withAlpha(c: Int, a: Float) = (c and 0xFFFFFF) or ((a * 255).toInt() shl 24)
 
     companion object {
-        class Size(val widthMm: Float, val lengthMm: Float)
-
-        fun size(tool: ToolType): Size = when (tool) {
-            ToolType.PEN -> Size(10f, 100f)
-            ToolType.PENCIL -> Size(8f, 100f)
-            ToolType.HIGHLIGHTER -> Size(15f, 92f)
-            ToolType.WAX -> Size(9f, 88f)
-            ToolType.ERASER -> Size(22f, 46f)
-            ToolType.HEADING -> Size(24f, 66f)
-            ToolType.TWEEZERS -> Size(9f, 72f)
-            // Pads and stickers lie flat in the bag, smaller than life so a few fit side by side.
-            ToolType.STICKY_NOTE -> Size(34f, 38f)
-            ToolType.SCRAP -> Size(38f, 50f)
-            ToolType.STICKER -> Size(20f, 24f)
-            ToolType.TAPE -> Size(30f, 26f)
-            ToolType.LETTERING -> Size(22f, 25f)
-            ToolType.RULER -> Size(15f, 96f)
-            else -> Size(12f, 60f)
-        }
-
         /** How tall roll [tape] stands lying on its side, from how wide its tape is. */
         fun rollHeight(tape: Sheet) = (3f + tape.size.height.toFloat() * 0.62f).coerceIn(5.5f, 14f)
 

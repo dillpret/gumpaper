@@ -4,7 +4,6 @@ import android.util.Log
 import app.gumpaper.app.bag.BibleDesk
 import app.gumpaper.app.bag.Kept
 import app.gumpaper.app.bag.NoteEntry
-import app.gumpaper.app.bag.TakenOffArt
 import app.gumpaper.app.bag.TakenOffPage
 import app.gumpaper.app.bag.TakenOffThing
 import app.gumpaper.app.bag.TestPaper

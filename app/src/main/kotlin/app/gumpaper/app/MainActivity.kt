@@ -17,9 +17,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.BuildConfig
 import app.gumpaper.app.backup.BackupView
+import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
+import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.data.refusal
+import app.gumpaper.app.settings.CrashLog
 import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.app.ui.StatusBarInk
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.notes.NoteFocus
@@ -112,6 +118,7 @@ class MainActivity : Activity() {
         graph.saveMeta(Settings.LAST_BIBLE, bible.id.toString())
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { BibleSetup.draftLike(graph, s.bible)?.let { showBinding(it, firstLaunch = false) } }
+            s.onBackups = ::showBackups
             s.onNewNotebook = { showNotebookBinding(s.bible) }
             s.pictures.onPickPicture = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE) }
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }

@@ -22,10 +22,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.MakeIcon
 import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import java.util.concurrent.Executors
 import kotlin.math.min
 

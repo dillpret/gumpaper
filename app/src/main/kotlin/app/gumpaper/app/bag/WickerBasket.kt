@@ -4,7 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import app.gumpaper.app.Shade
+import app.gumpaper.app.ui.Shade
 
 /** The worktable's woven wicker wastebasket, tapering to its base, with a lid that lifts (SAFE-15). */
 internal object WickerBasket {

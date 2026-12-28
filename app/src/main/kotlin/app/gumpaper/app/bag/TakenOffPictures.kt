@@ -9,7 +9,7 @@ import android.os.Looper
 import android.util.Log
 import android.util.LruCache
 import android.view.View
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import java.util.concurrent.Executors
 

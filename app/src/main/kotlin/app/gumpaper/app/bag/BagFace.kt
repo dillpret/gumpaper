@@ -11,9 +11,9 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
-import app.gumpaper.app.Shade
 import app.gumpaper.app.letters.StyleSample
 import app.gumpaper.app.surface.MovingPart
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
@@ -239,7 +239,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         // Pockets and loops look the same open or closed; a pocket widens with what it holds.
         ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
         // A loop is as wide as the tool it holds, plus a little to wrap round it (owner, 2026-12-20).
-        ContainerKind.LOOP -> (contents.itemsIn(h.container.id).firstOrNull()?.let { ToolArt.size(it.stationery.tool).widthMm + 6f } ?: LOOP_W).coerceAtLeast(14f) to 100f
+        ContainerKind.LOOP -> (contents.itemsIn(h.container.id).firstOrNull()?.let { ToolSize.of(it.stationery.tool).widthMm + 6f } ?: LOOP_W).coerceAtLeast(14f) to 100f
     }
 
     private fun openSize(contents: BagContents, h: BagContents.Holder): Pair<Float, Float> {
@@ -334,7 +334,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         }
         if (h.container.kind == ContainerKind.TYPE_CASE) {
             val cols = caseCols(ringHolds); val cell = caseCell(cols)
-            return (b.left + CASE_RIM + cell * (i % cols + 0.5f)) to (b.top + CASE_RIM + (i / cols) * CASE_ROW + (CASE_ROW - ToolArt.size(ToolType.LETTERING).lengthMm) / 2)
+            return (b.left + CASE_RIM + cell * (i % cols + 0.5f)) to (b.top + CASE_RIM + (i / cols) * CASE_ROW + (CASE_ROW - ToolSize.of(ToolType.LETTERING).lengthMm) / 2)
         }
         if (h.container.kind == ContainerKind.LOOP) return b.centerX() to b.top
         if (h.container.kind == ContainerKind.POCKET) return (b.left + 8f + POUCH_PITCH * i + POUCH_PITCH / 2) to (b.top + 1f)
@@ -450,7 +450,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             page.color = Shade.mix(wood, 0xFF000000.toInt(), 0.3f); r.set(x + 1.5f, y + 2f, x + cell - 0.5f, y + CASE_ROW - 0.5f); canvas.drawRect(r, page)
             page.color = lit; r.set(x + 0.5f, y + CASE_ROW - 0.9f, x + cell - 0.1f, y + CASE_ROW - 0.4f); canvas.drawRect(r, page)
         }
-        val s = minOf(1f, (cell - 2f) / ToolArt.size(ToolType.LETTERING).widthMm)
+        val s = minOf(1f, (cell - 2f) / ToolSize.of(ToolType.LETTERING).widthMm)
         inside.forEachIndexed { i, it ->
             if (it.stationery.id == skip) return@forEachIndexed
             val (x, y) = slot(h, b, i)
@@ -742,12 +742,12 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             if (h.container.kind == ContainerKind.KEEPSAKE) {
                 // The tool and its pocket are two things to tap (TAG-06): round the tool is the pocket.
                 val it = inside.firstOrNull() ?: continue
-                val (x, y) = KeepsakeArt.toolAt(b, it.stationery.tool); val s = ToolArt.size(it.stationery.tool)
+                val (x, y) = KeepsakeArt.toolAt(b, it.stationery.tool); val s = ToolSize.of(it.stationery.tool)
                 if (mx in x - s.widthMm / 2 - 2f..x + s.widthMm / 2 + 2f && my in y - 2f..y + s.lengthMm + 2f) return it
                 continue
             }
             if (h.container.kind == ContainerKind.STICKER_BOOK) {
-                val now = spreadOf(contents, h.container.id); val s = ToolArt.size(ToolType.STICKER)
+                val now = spreadOf(contents, h.container.id); val s = ToolSize.of(ToolType.STICKER)
                 for (i in now * PER_SPREAD until minOf(inside.size, (now + 1) * PER_SPREAD)) {
                     val (x, y) = slot(h, b, i)
                     if (mx in x - s.widthMm / 2 - 1.5f..x + s.widthMm / 2 + 1.5f && my in y - 1f..y + s.lengthMm + 1f) return inside[i]
@@ -756,7 +756,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             }
             if (h.container.kind == ContainerKind.TAPE_RING) {
                 ringHolds = inside.size
-                val s = ToolArt.size(ToolType.TAPE)
+                val s = ToolSize.of(ToolType.TAPE)
                 for (i in inside.indices) { val (x, y) = slot(h, b, i); if (mx in x - s.widthMm / 2 - 1.5f..x + s.widthMm / 2 + 1.5f && my in y - 1f..y + s.lengthMm + 2f) return inside[i] }
                 continue
             }
@@ -789,7 +789,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
 
     fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean, label: LabelInk = LabelInk.EMPTY, owner: Id? = null) {
         canvas.save(); canvas.translate(x, y); canvas.rotate(rot)
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
         val lift = if (lifted) 2.5f else 0f
         val st = style?.let(styleOf)
         // The light comes from the same corner however the tool is turned.
@@ -808,9 +808,9 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
      */
     private fun nameTape(canvas: Canvas, tool: ToolType, owner: Id?, stored: LabelInk) {
         val label = shown(owner, stored)
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
         if (label.space != LabelInk.Space.OBJECT) { LabelArt.nameTape(canvas, label, s.widthMm, s.lengthMm); return }
-        val t = tapeRect(tool, tape)
+        val t = s.nameTape(tape)
         val curve = t.width() * 0.12f
         tapePath.reset()
         tapePath.moveTo(t.left, t.top); tapePath.quadTo(t.centerX(), t.top + curve, t.right, t.top)
@@ -848,13 +848,6 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         TabIcons.draw(canvas, icon, x + TAB_W.toFloat() / 2, -TAB_H.toFloat() / 2 + 0.6f, 7.5f, 0xDDFFF6E6.toInt())
     }
 
-    /** A tool's name tape in its own millimetres (tip at the top), wrapping a little past the barrel. */
-    fun tapeRect(tool: ToolType, out: RectF = RectF()): RectF {
-        val s = ToolArt.size(tool)
-        val tw = s.widthMm * 1.04f; val top = s.lengthMm * 0.46f
-        return out.apply { set(-tw / 2, top, tw / 2, top + s.lengthMm * 0.34f) }
-    }
-
     /** The book of [books] a tap at ([mx], [my]) reaches: the topmost there, unless a tool or a holder lies over it. */
     fun bookAt(contents: BagContents, divider: Id?, open: Id?, books: List<BagBook>, mx: Float, my: Float): BagBook? =
         books.lastOrNull { it.contains(mx, my) }?.takeIf { itemInOpen(contents, divider, open, mx, my) == null && containerAt(contents, divider, open, mx, my) == null && itemAt(contents, divider, mx, my) == null }
@@ -862,7 +855,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
     /** The item under ([mx], [my]) face millimetres, topmost first. */
     fun itemAt(contents: BagContents, divider: Id?, mx: Float, my: Float): BagContents.Item? =
         contents.itemsOn(divider ?: return null).lastOrNull {
-            val s = ToolArt.size(it.stationery.tool)
+            val s = ToolSize.of(it.stationery.tool)
             // In the tool's own millimetres, so a turned tool is hit where it is drawn.
             val (lx, ly) = Arrange.toLocal(it.place.xMm, it.place.yMm, it.place.rotDeg, mx.toDouble(), my.toDouble())
             lx >= -s.widthMm / 2 - 3 && lx <= s.widthMm / 2 + 3 && ly >= -2 && ly <= s.lengthMm + 2

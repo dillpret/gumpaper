@@ -6,7 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import app.gumpaper.app.Shade
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.SatchelLook
@@ -59,7 +59,7 @@ object CoverFlap {
     fun onBuckle(x: Float, y: Float) = x in -2f..STAR_W + 2f && y in -H - 2f..11f
 
     /** A tool's top-left offset in the slot so its tip pokes [POKE] (plus [raise]) below the flap. */
-    fun toolTop(item: BagContents.Item, raise: Float = 0f) = POKE + raise - ToolArt.size(item.stationery.tool).lengthMm
+    fun toolTop(item: BagContents.Item, raise: Float = 0f) = POKE + raise - ToolSize.of(item.stationery.tool).lengthMm
 
     private val leather = Paint(Paint.ANTI_ALIAS_FLAG)
     private val darker = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -102,7 +102,7 @@ object CoverFlap {
                 if (faded) canvas.saveLayerAlpha(null, 80)
                 canvas.save(); canvas.translate(x, toolTop(it, raise))
                 // A tool wider than the slot (the eraser) is drawn a little smaller to fit.
-                val s = ToolArt.size(it.stationery.tool)
+                val s = ToolSize.of(it.stationery.tool)
                 val fit = ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
                 if (fit < 1f) canvas.scale(fit, fit, 0f, s.lengthMm)
                 art.tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(art.styleOf))
@@ -165,7 +165,7 @@ object CoverFlap {
 
     /** Half the loop band's width round [item]: its drawn width plus a little to wrap it. */
     fun loopHalf(item: BagContents.Item): Float {
-        val s = ToolArt.size(item.stationery.tool)
+        val s = ToolSize.of(item.stationery.tool)
         val drawn = s.widthMm * ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
         return (drawn / 2f + 2.2f).coerceIn(6f, PITCH / 2f - 0.5f)
     }
@@ -216,7 +216,7 @@ object CoverFlap {
      * centre; [tipY] where its tip ends.
      */
     fun drawActive(canvas: Canvas, item: BagContents.Item, art: BagArt, x: Float, tipY: Float) {
-        val s = ToolArt.size(item.stationery.tool)
+        val s = ToolSize.of(item.stationery.tool)
         val st = item.stationery.style?.let(art.styleOf)
         canvas.save(); canvas.translate(x, tipY - s.lengthMm)
         art.tools.drawShadow(canvas, item.stationery.tool, st, 1.2f, 1.6f)
@@ -227,7 +227,7 @@ object CoverFlap {
 
     /** Where the active tool sits past the flap's end, given how many slots are shown. */
     fun activeX(shownSlots: Int, item: BagContents.Item?): Float {
-        val w = item?.let { ToolArt.size(it.stationery.tool).widthMm } ?: 12f
+        val w = item?.let { ToolSize.of(it.stationery.tool).widthMm } ?: 12f
         val end = if (shownSlots >= SLOTS) W else slotX(shownSlots - 1) + PITCH / 2 + 3f
         return end.coerceAtLeast(STAR_W + 8f) + 5f + w / 2
     }

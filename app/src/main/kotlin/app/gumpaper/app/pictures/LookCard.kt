@@ -17,8 +17,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import app.gumpaper.app.Ui
-import app.gumpaper.app.bag.SwatchGrid
+import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Contour

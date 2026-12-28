@@ -22,10 +22,15 @@ import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.CoverFlap
 import app.gumpaper.app.bag.LabelArt
 import app.gumpaper.app.bag.TestPaper
-import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.bag.ToolSize
 import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.bible.BibleSheets
+import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.create.BindingWorkshop
-import app.gumpaper.app.study.BibleSheets
+import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.settings.CrashLog
+import app.gumpaper.app.settings.CrashLogView
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.CoverPen
@@ -571,7 +576,7 @@ class StudyScreenTest {
             val tapeTool = on(s) { _ -> val c = w.workshop.contents; val p = c.inkTools().first { it.stationery.tool == ToolType.PENCIL }.stationery.id
                 w.workshop.move(p, Place(w.divider!!, 134.0, 30.0)); c.item(p)!! }
             on(s) { _ -> w.workshop.setLabel(tapeTool.stationery.id, LabelInk.BLANK) }
-            val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + ToolArt.size(tapeTool.stationery.tool).lengthMm * 0.6f
+            val tx = tapeTool.place.xMm.toFloat(); val ty = tapeTool.place.yMm.toFloat() + ToolSize.of(tapeTool.stationery.tool).lengthMm * 0.6f
             on(s) { _ -> w.penOnTable((0..10).map { i -> floatArrayOf(tx - 2.5f + i * 0.5f, ty + (i % 3) * 0.6f) }) }
             assertTrue("the pen wrote on the name tape", on(s) { _ -> w.workshop.contents.label(tapeTool.stationery.id).hasInk })
             // Starts on the second starter pen (no name tape) and runs down-right, well clear of the swirl.

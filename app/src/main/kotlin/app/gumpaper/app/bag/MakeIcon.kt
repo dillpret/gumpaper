@@ -7,7 +7,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import app.gumpaper.app.Shade
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.RulerStyle
@@ -51,7 +51,7 @@ class MakeIcon(private val art: ToolArt, private val what: What, private val wid
         val w = b.width().toFloat(); val h = b.height().toFloat()
         when (val t = what) {
             is Tool -> {
-                val s = ToolArt.size(t.tool)
+                val s = ToolSize.of(t.tool)
                 val k = minOf((w * 0.86f) / s.lengthMm, (h * 0.8f) / s.widthMm)
                 canvas.save()
                 canvas.translate(w * 0.06f, h / 2); canvas.scale(k, k); canvas.rotate(-90f)
@@ -59,7 +59,7 @@ class MakeIcon(private val art: ToolArt, private val what: What, private val wid
                 canvas.restore()
             }
             is Piece -> {
-                val s = ToolArt.size(t.tool); val k = minOf(w * 0.8f / s.widthMm, h * 0.96f / s.lengthMm)
+                val s = ToolSize.of(t.tool); val k = minOf(w * 0.8f / s.widthMm, h * 0.96f / s.lengthMm)
                 canvas.save(); canvas.translate(w * 0.44f, (h - s.lengthMm * k) / 2); canvas.scale(k, k)
                 art.draw(canvas, t.tool, t.sheet); canvas.restore()
             }
@@ -105,7 +105,7 @@ class MakeIcon(private val art: ToolArt, private val what: What, private val wid
                 }
             }
             is Letters -> {
-                val s = ToolArt.size(ToolType.LETTERING); val k = h * 0.9f / s.lengthMm
+                val s = ToolSize.of(ToolType.LETTERING); val k = h * 0.9f / s.lengthMm
                 canvas.save(); canvas.translate(w * 0.47f, h * 0.05f); canvas.scale(k, k); art.draw(canvas, ToolType.LETTERING, t.style); canvas.restore()
             }
             Pouch -> {

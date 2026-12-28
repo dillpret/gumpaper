@@ -6,15 +6,15 @@ import android.view.View
 import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import app.gumpaper.app.CrashLogView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.MainActivity
-import app.gumpaper.app.SettingsCard
-import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.BookCover
 import app.gumpaper.app.bag.CoverFlap
 import app.gumpaper.app.bag.OpenBagView
 import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.bible.StudyInput
+import app.gumpaper.app.settings.CrashLogView
+import app.gumpaper.app.settings.SettingsCard
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.Book
@@ -42,9 +42,9 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
         onNewBible = { closeWorkshop(); study.onNewBible?.invoke() },
         onNewNotebook = { closeWorkshop(); study.onNewNotebook?.invoke() },
         desk = study.desk,
-        onThemeChoice = { c -> Ui.setThemeChoice(context, c); (context as? Activity)?.recreate() },
+        onSettings = { anchor -> workshop?.let { w -> settingsCard(anchor, w.testBible()?.let { b -> { w.confirmTestBible(b) } }) { w.settings } } ?: error("no workshop") },
+        markSettings = graph.backups::markIfNeeded,
         leftHanded = study.leftHanded,
-        onHandChoice = { left -> Ui.setLeftHanded(context, left); (context as? Activity)?.recreate() },
         satchelLook = { satchel.look },
         onSatchelLook = { l -> satchel.look = l; graph.saveMeta(Settings.satchel(bible.bag), l.encode()) },
         pictures = study.pictures.pictureDesk,
@@ -157,17 +157,19 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
 
     fun openBagSettings(anchor: View = bagChrome ?: study) {
         bagSettings?.dismiss()
-        lateinit var card: SettingsCard
-        card = SettingsCard(context, Ui.themeChoice(context), study.leftHanded,
-            onTheme = { c -> bagSettings?.dismiss(); Ui.setThemeChoice(context, c); (context as? Activity)?.recreate() },
-            onHand = { left -> bagSettings?.dismiss(); Ui.setLeftHanded(context, left); (context as? Activity)?.recreate() },
-            onCrashLogs = { bagSettings?.dismiss(); CrashLogView.open(context) },
-            onTestBible = { bagSettings?.dismiss(); closeBag(); openWorkshop().confirmTestBible(bible) }, storage = study.pictures.bagStorage,
-            backup = graph.backups.sentence() to { bagSettings?.dismiss(); (context as? MainActivity)?.showBackups(); Unit })
-        bagSettings = SettingsCard.show(anchor, card)
+        bagSettings = settingsCard(anchor, { closeBag(); openWorkshop().confirmTestBible(bible) }) { bagSettings }
         // Margin clippings above or beside: picked up when the card closes.
         bagSettings?.setOnDismissListener { if (Ui.clipBeside(context) == study.marginNotes.stacked) study.marginNotes.refreshMargin() }
     }
+
+    /** The settings card beside [anchor]; it is [shown] once it is open, and goes before anything on it is done. */
+    private fun settingsCard(anchor: View, onTestBible: (() -> Unit)?, shown: () -> PopupWindow?): PopupWindow = SettingsCard.show(anchor,
+        SettingsCard(context, Ui.themeChoice(context), study.leftHanded,
+            onTheme = { c -> shown()?.dismiss(); Ui.setThemeChoice(context, c); (context as? Activity)?.recreate() },
+            onHand = { left -> shown()?.dismiss(); Ui.setLeftHanded(context, left); (context as? Activity)?.recreate() },
+            onCrashLogs = { shown()?.dismiss(); CrashLogView.open(context) },
+            onTestBible = onTestBible?.let { make -> { shown()?.dismiss(); make() } }, storage = study.pictures.bagStorage,
+            backup = graph.backups.sentence() to { shown()?.dismiss(); study.onBackups?.invoke(); Unit }))
 
     /** Bible [b] with its cover's looks, for the book divider (BAG-02). */
     fun cover(b: Book, open: Boolean = b.id == bible.id): BookCover {

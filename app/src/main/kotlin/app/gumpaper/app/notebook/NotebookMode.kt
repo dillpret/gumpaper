@@ -5,11 +5,11 @@ import android.graphics.Matrix
 import android.graphics.RectF
 import android.widget.PopupWindow
 import androidx.ink.authoring.InProgressStrokesView
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.study.ClipArt
-import app.gumpaper.app.study.ClipPainter
-import app.gumpaper.app.surface.HoldMenu
+import app.gumpaper.app.clip.ClipArt
+import app.gumpaper.app.clip.ClipPainter
+import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.IconDrawable
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Op

@@ -10,7 +10,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
-import app.gumpaper.app.Shade
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolLook
@@ -54,7 +54,7 @@ object KeepsakeArt {
     private val WHITE = 0xFFFFFFFF.toInt()
 
     fun size(tool: ToolType): Pair<Float, Float> {
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
         return if (s.lengthMm > LONG_MM) (SIDE + s.widthMm + FACE_W) to s.lengthMm + 4f
         else maxOf(s.widthMm + 2 * SIDE + 6f, 46f) to maxOf(MIN_H, BODY_TOP + s.lengthMm + 14f)
     }
@@ -64,7 +64,7 @@ object KeepsakeArt {
 
     /** Where the tool stands on the pocket at [b]: its centre and its top. */
     fun toolAt(b: RectF, tool: ToolType): Pair<Float, Float> {
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
         return if (s.lengthMm > LONG_MM) (b.left + SIDE + s.widthMm / 2) to b.top + 2f
         else b.centerX() to (b.top + BODY_TOP + (b.height() - BODY_TOP - s.lengthMm) / 2 + 1.5f)
     }
@@ -111,7 +111,7 @@ object KeepsakeArt {
      * [write] draws what is written on the envelope's [front], from its corner (BAG-19).
      */
     fun draw(canvas: Canvas, b: RectF, argb: Int, tool: ToolType, prints: Int, write: ((Canvas) -> Unit)? = null, drawTool: (() -> Unit)?) {
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
         val long = s.lengthMm > LONG_MM
         val peeking = prints.coerceIn(0, PEEKING)
         canvas.save(); canvas.translate(b.left, b.top)
@@ -125,7 +125,7 @@ object KeepsakeArt {
 
     /** The paper envelope at [b] with its stitching and [prints] standing in it, without its tool. */
     private fun envelope(canvas: Canvas, b: RectF, argb: Int, tool: ToolType, prints: Int) {
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
         val long = s.lengthMm > LONG_MM
         val top = b.top + BODY_TOP
         val dark = Shade.mix(argb, INK, 0.2f)
@@ -190,7 +190,7 @@ object KeepsakeArt {
      * on its corner.
      */
     fun ribbon(canvas: Canvas, tool: ToolType, at: Float = RIBBON_AT) {
-        val s = ToolArt.size(tool); val hw = s.widthMm / 2
+        val s = ToolSize.of(tool); val hw = s.widthMm / 2
         val long = s.lengthMm > LONG_MM
         val y = if (long) s.lengthMm * at else 0f
         val area = if (long) RectF(-maxOf(hw, 7f) - 1f, y - 3f, maxOf(hw, 7f) + 1f, y + 10f) else RectF(hw - 11f, -4f, hw + 6f, 11f)
@@ -198,7 +198,7 @@ object KeepsakeArt {
     }
 
     private fun tied(canvas: Canvas, tool: ToolType, at: Float) {
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
         val hw = s.widthMm / 2
         if (s.lengthMm > LONG_MM) {
             val y = s.lengthMm * at

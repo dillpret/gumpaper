@@ -18,12 +18,12 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.Ui
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookArt
-import app.gumpaper.app.surface.BuildInTurn
 import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.StillScene
+import app.gumpaper.app.ui.BuildInTurn
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize

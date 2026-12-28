@@ -7,9 +7,9 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
-import app.gumpaper.app.SpokenParts
-import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.StillScene
+import app.gumpaper.app.ui.SpokenParts
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 
@@ -98,7 +98,7 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
             face.draw(canvas, shop.contents, shop.divider, skip = skip, addTab = true, open = shop.openContainer, books = books)
             drawFlap(canvas, skip, inHand)
             if (inHand != null) {
-                val s = ToolArt.size(inHand.stationery.tool)
+                val s = ToolSize.of(inHand.stationery.tool)
                 CoverFlap.drawActive(canvas, inHand, shop.art, BagFace.FACE_W.toFloat() + 6f + s.widthMm / 2, WorkshopView.HINGE - CoverFlap.H + s.lengthMm)
             }
         }

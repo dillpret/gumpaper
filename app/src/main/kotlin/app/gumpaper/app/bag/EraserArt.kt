@@ -8,8 +8,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
-import app.gumpaper.app.Shade
 import app.gumpaper.app.pictures.SheetArt
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.EraserKind
 import app.gumpaper.core.model.EraserStyle
@@ -22,8 +22,8 @@ import app.gumpaper.core.model.ToolType
  * its top at y = 0, centred on x = 0, its worn end down. For software canvases only.
  */
 object EraserArt {
-    private val W = ToolArt.size(ToolType.ERASER).widthMm
-    private val L = ToolArt.size(ToolType.ERASER).lengthMm
+    private val W = ToolSize.of(ToolType.ERASER).widthMm
+    private val L = ToolSize.of(ToolType.ERASER).lengthMm
     private const val BLACK = 0xFF000000.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
     /** Room round a [picture] for its shadow. */

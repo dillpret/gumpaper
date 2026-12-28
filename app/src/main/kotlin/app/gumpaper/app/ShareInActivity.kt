@@ -7,17 +7,7 @@ import android.text.Html
 import android.text.Spanned
 import android.util.Log
 import android.widget.Toast
-
-/** Text shared from another app, waiting for a notebook to paste it into (PASTE-01). */
-class SharedText(val html: String?, val plain: String?, val source: String) {
-    /** The owner was already told to make a notebook for it. */
-    var told = false
-
-    companion object {
-        /** Set and taken on the UI thread. */
-        var waiting: SharedText? = null
-    }
-}
+import app.gumpaper.app.study.SharedText
 
 /**
  * "GumPaper" in another app's Share sheet (PASTE-01). It shows nothing itself: it keeps the text

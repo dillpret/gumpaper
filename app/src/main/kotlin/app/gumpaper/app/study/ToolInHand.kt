@@ -8,11 +8,12 @@ import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.Toast
-import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.EraserSize
 import app.gumpaper.app.bag.RulerOut
+import app.gumpaper.app.bible.StudyInput
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.Pen
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.LetterStyle

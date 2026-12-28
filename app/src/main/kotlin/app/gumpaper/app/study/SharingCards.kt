@@ -1,8 +1,10 @@
 package app.gumpaper.app.study
 
+import app.gumpaper.app.bible.BibleSheets
+import app.gumpaper.app.bible.MarginView
+import app.gumpaper.app.clip.reference
 import app.gumpaper.app.export.ExportCard
 import app.gumpaper.app.export.Exporter
-import app.gumpaper.app.keepsake.reference
 import app.gumpaper.app.notebook.NotebookSheets
 import app.gumpaper.app.surface.LyingLayer
 import app.gumpaper.core.Id

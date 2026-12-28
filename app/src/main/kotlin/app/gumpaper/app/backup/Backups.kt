@@ -25,12 +25,15 @@ import android.util.Log
 import android.view.View
 import android.widget.Toast
 import app.gumpaper.BuildConfig
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.Ui
 import app.gumpaper.app.data.AndroidDb
+import app.gumpaper.app.pictures.PictureStore
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
+import app.gumpaper.store.DamagedBag
 import app.gumpaper.store.Db
+import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
+import app.gumpaper.store.Store
 import app.gumpaper.store.backup.BackupException
 import app.gumpaper.store.backup.BackupFile
 import app.gumpaper.store.backup.BackupHost
@@ -52,7 +55,26 @@ import java.util.concurrent.Executors
  * touched or written on (BACKUP-04). Everything here is about this installation only, so none of
  * it is part of a backup.
  */
-class Backups(private val app: Context, private val graph: AppGraph) {
+class Backups(private val app: Context, private val data: Data) {
+    /** The app's data as a backup needs it. */
+    interface Data {
+        val dbFile: File
+        val swap: DataSwap
+        /** What came of a restore that was waiting when the app started. */
+        val restored: DataSwap.Outcome
+        val damaged: DamagedBag
+        val reader: Store
+        val saves: SaveQueue
+        val pictures: PictureStore
+        /** One more connection to the bag in use. */
+        fun connect(): AndroidDb
+        /** Runs [block] on the save thread and waits for its result. */
+        fun <T> onSaveThread(block: (Store) -> T): T
+    }
+
+    /** Whoever has the backups, for Android's own wake-up call ([BackupJob]): the application. */
+    interface Keeper { fun backups(): Backups }
+
     private val prefs = app.getSharedPreferences("backup", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r -> Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "gumpaper-backup") }
@@ -96,7 +118,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
 
     init {
         // The owner put another bag in place on purpose: from now on that is the one to keep.
-        if (graph.restored == DataSwap.Outcome.Restored) prefs.edit().remove("bags").apply()
+        if (data.restored == DataSwap.Outcome.Restored) prefs.edit().remove("bags").apply()
     }
 
     private var shownAt = 0L
@@ -147,18 +169,18 @@ class Backups(private val app: Context, private val graph: AppGraph) {
         override val device get() = Settings.Global.getString(this@Backups.app.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}"
 
         override fun copyDatabase(to: File) {
-            graph.onSaveThread { graph.saves.flush() }
-            (graph.saves.status as? SaveStatus.Failing)?.let { throw BackupException(Problem.UNSAVED, "saving fails: ${it.reason}") }
-            if (this@Backups.app.filesDir.usableSpace < graph.dbFile.length() * 2 + SPARE) throw BackupException(Problem.TABLET_FULL, "no room for the copy")
+            data.onSaveThread { data.saves.flush() }
+            (data.saves.status as? SaveStatus.Failing)?.let { throw BackupException(Problem.UNSAVED, "saving fails: ${it.reason}") }
+            if (this@Backups.app.filesDir.usableSpace < data.dbFile.length() * 2 + SPARE) throw BackupException(Problem.TABLET_FULL, "no room for the copy")
             // A connection of its own reads one moment of the database while saving goes on beside it.
-            if (Build.VERSION.SDK_INT >= 30) try { graph.connect().use { it.exec("VACUUM INTO ?", to.path) } }
+            if (Build.VERSION.SDK_INT >= 30) try { data.connect().use { it.exec("VACUUM INTO ?", to.path) } }
             catch (e: SQLiteDatabaseCorruptException) { throw BackupException(Problem.BAG_DAMAGED, "the bag is damaged", e) }
             // Android 10's SQLite can't: there both files are copied while nothing is being saved.
-            else graph.onSaveThread { s -> s.db.transaction { graph.dbFile.copyTo(to); File(graph.dbFile.path + "-wal").takeIf { it.exists() }?.copyTo(File(to.path + "-wal")) } }
+            else data.onSaveThread { s -> s.db.transaction { data.dbFile.copyTo(to); File(data.dbFile.path + "-wal").takeIf { it.exists() }?.copyTo(File(to.path + "-wal")) } }
         }
         override fun open(db: File): Db = AndroidDb(db)
         override fun settings() = AppChoices.read(this@Backups.app)
-        override fun picture(bag: Id, hash: String) = graph.pictures.file(bag, hash)
+        override fun picture(bag: Id, hash: String) = data.pictures.file(bag, hash)
         override fun room() = this@Backups.app.filesDir.usableSpace
         override fun pause() {
             while (true) {
@@ -171,7 +193,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     }
 
     /** Whether there is anything worth keeping: a book that is bound, or a bag too damaged to tell. */
-    val worthKeeping: Boolean get() = runCatching { graph.reader.bags().any { b -> graph.reader.books(b.id).isNotEmpty() } }
+    val worthKeeping: Boolean get() = runCatching { data.reader.bags().any { b -> data.reader.books(b.id).isNotEmpty() } }
         .onFailure { Log.w("GumPaper", "the bag could not be looked through", it) }.getOrDefault(true)
 
     private val maker get() = BackupFile(host, File(app.filesDir, "backup"))
@@ -210,7 +232,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     private fun writeDaily(file: Uri, maker: BackupFile, byHand: Boolean) {
         if (!place.reaches(file)) throw BackupException(Problem.GONE, "the daily file can't be reached")
         // The file may hold all that is left of another bag, such as one that was damaged and set aside.
-        val bags = graph.reader.bags().map { "${it.id}" }.toSet()
+        val bags = data.reader.bags().map { "${it.id}" }.toSet()
         prefs.getStringSet("bags", null)?.let { if (it.none(bags::contains)) throw BackupException(Problem.OTHER_BAG, "the daily file holds another bag") }
         val now = System.currentTimeMillis()
         val made = maker.make(prefs.getString("content", null).takeIf { !byHand && !halfWritten }, ::progress)
@@ -227,7 +249,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     private fun failed(e: Exception): Problem {
         Log.w("GumPaper", "the backup did not finish", e)
         val p = (e as? BackupException)?.problem ?: Problem.OTHER
-        if (p == Problem.BAG_DAMAGED) graph.damaged.found()
+        if (p == Problem.BAG_DAMAGED) data.damaged.found()
         prefs.edit().putString("problem", p.name).apply()
         return p
     }
@@ -236,15 +258,15 @@ class Backups(private val app: Context, private val graph: AppGraph) {
 
     /** Reads and checks the backup in [file]. What is in it, or what is wrong with it, is answered on the UI thread; nothing has changed yet. */
     fun read(file: Uri, answer: (Manifest?, Problem?) -> Unit): Boolean = begin(Doing.READING) {
-        val r = runCatching { RestoreFile(host, graph.swap).read({ place.open(file) }, place.size(file), ::progress) }
+        val r = runCatching { RestoreFile(host, data.swap).read({ place.open(file) }, place.size(file), ::progress) }
         main.post { answer(r.getOrNull(), r.exceptionOrNull()?.takeIf { it !is BackupStopped }?.let { Log.w("GumPaper", "the backup was not read", it); (it as? BackupException)?.problem ?: Problem.OTHER }) }
     }
 
     /** Puts what [read] found in place at the next start; [ready] on the UI thread means only that start is left. */
-    fun restore(failed: (Problem) -> Unit, ready: () -> Unit): Boolean = trading(failed, ready) { settings, pictures, now -> graph.swap.ready(settings, pictures, now, offer = worthKeeping) }
+    fun restore(failed: (Problem) -> Unit, ready: () -> Unit): Boolean = trading(failed, ready) { settings, pictures, now -> data.swap.ready(settings, pictures, now, offer = worthKeeping) }
 
     /** The owner looked at the backup and kept what is here. */
-    fun forgetRead() { begin(Doing.READING) { if (!graph.swap.pending) graph.swap.waiting.deleteRecursively() } }
+    fun forgetRead() { begin(Doing.READING) { if (!data.swap.pending) data.swap.waiting.deleteRecursively() } }
 
     private fun trading(failed: (Problem) -> Unit, ready: () -> Unit, ask: (String, List<String>, Long) -> Unit) = begin(Doing.RESTORE) {
         try { trade(ask); main.post(ready) } catch (e: Exception) {
@@ -254,14 +276,14 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     }
 
     /** When what was here before the last restore was set aside, while it can still be brought back. */
-    val safetyMadeAt: Long? get() = graph.swap.safetyMadeAt
+    val safetyMadeAt: Long? get() = data.swap.safetyMadeAt
 
-    fun goBack(failed: (Problem) -> Unit, ready: () -> Unit): Boolean = trading(failed, ready, graph.swap::readyToGoBack)
+    fun goBack(failed: (Problem) -> Unit, ready: () -> Unit): Boolean = trading(failed, ready, data.swap::readyToGoBack)
 
     /** Saves everything first, so the safety copy is the bag as it is now. */
-    private fun trade(ask: (String, List<String>, Long) -> Unit) = graph.onSaveThread { s ->
-        graph.saves.flush()
-        (graph.saves.status as? SaveStatus.Failing)?.let { throw BackupException(Problem.UNSAVED, "saving fails: ${it.reason}") }
+    private fun trade(ask: (String, List<String>, Long) -> Unit) = data.onSaveThread { s ->
+        data.saves.flush()
+        (data.saves.status as? SaveStatus.Failing)?.let { throw BackupException(Problem.UNSAVED, "saving fails: ${it.reason}") }
         // A damaged bag must not stand in the way of its own backup.
         val pictures = try { s.bags().flatMap { s.pictures(it.id) }.map { it.hash } } catch (e: SQLiteDatabaseCorruptException) { Log.w("GumPaper", "the damaged bag does not list its pictures", e); emptyList() }
         ask(AppChoices.read(app), pictures, System.currentTimeMillis())
@@ -278,7 +300,7 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     fun sayRestored(a: Activity) {
         if (said) return
         said = true
-        when (val r = graph.restored) {
+        when (val r = data.restored) {
             DataSwap.Outcome.None -> {}
             DataSwap.Outcome.Restored -> Toast.makeText(a, "Your bag is back.", Toast.LENGTH_LONG).show()
             is DataSwap.Outcome.PutBack -> { Log.w("GumPaper", "restore put back: ${r.why}"); AlertDialog.Builder(a).setTitle("The backup was not restored").setMessage("It could not be opened, so everything is just as it was before.").setPositiveButton("OK", null).show() }

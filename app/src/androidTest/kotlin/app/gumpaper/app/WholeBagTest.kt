@@ -14,10 +14,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.backup.AppChoices
 import app.gumpaper.app.backup.Backups
+import app.gumpaper.app.bible.BibleSheets
 import app.gumpaper.app.data.AndroidDb
 import app.gumpaper.app.export.Exporter
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookSheets
-import app.gumpaper.app.study.BibleSheets
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.ink.text.AndroidFonts
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.NotebookShelf

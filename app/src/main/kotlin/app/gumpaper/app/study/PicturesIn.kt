@@ -10,15 +10,16 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.FrameLayout.LayoutParams
 import android.widget.Toast
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.PictureDesk
-import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.graph.BagStorage
+import app.gumpaper.app.data.refusal
 import app.gumpaper.app.pictures.PictureStore
 import app.gumpaper.app.pictures.PlaceBar
 import app.gumpaper.app.surface.ClipGestures
-import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -105,7 +106,6 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         override fun pick(got: (Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
         override fun copied(): (((Picture) -> Unit) -> Unit)? = copiedPicture()?.let { uri -> { got -> bringPicture({ graph.pictures.import(bag, uri, System.currentTimeMillis()) }, got) } }
         override fun keep(drawn: Bitmap, got: (Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
-        override val storage get() = bagStorage
         override fun outline(picture: Picture, got: (List<DoubleArray>) -> Unit) {
             importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.onFailure { Log.w("GumPaper", "a picture's edge was not found", it) }.getOrDefault(emptyList()); study.post { got(rings) } }
         }

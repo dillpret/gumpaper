@@ -3,8 +3,8 @@ package app.gumpaper.app.study
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
-import app.gumpaper.app.SpokenParts
 import app.gumpaper.app.notebook.NotebookMode
+import app.gumpaper.app.ui.SpokenParts
 import app.gumpaper.core.model.ColourName
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject

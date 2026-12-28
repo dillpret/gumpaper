@@ -7,11 +7,11 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.export.ExportPlan
-import app.gumpaper.store.SaveQueue
 import app.gumpaper.core.export.ExportPlan.Format
+import app.gumpaper.store.SaveQueue
 import java.io.File
 import java.util.concurrent.Executors
 

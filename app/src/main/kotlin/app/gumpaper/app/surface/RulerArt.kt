@@ -9,8 +9,8 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import app.gumpaper.app.Shade
 import app.gumpaper.app.pictures.SheetArt
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.ObjectLook

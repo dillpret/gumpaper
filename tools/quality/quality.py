@@ -166,38 +166,23 @@ def app_links(sources):
     return links
 
 
-def reaches(links, start, goal):
-    seen, todo = set(), [start]
-    while todo:
-        at = todo.pop()
-        if at == goal:
-            return True
-        if at not in seen:
-            seen.add(at)
-            todo += [b for a, b in links if a == at]
-    return False
+def package_order(text):
+    """The app's packages from the bottom up, as package-order.txt lists them."""
+    return [l.split()[0] for l in text.splitlines() if l.strip() and not l.startswith("#")]
 
 
-def new_links(before, now, allowed):
-    """Links main does not have. A brand-new package may use others, but not in a circle."""
-    known = {p for link in before for p in link}
-    for (a, b), (file, n) in sorted(now.items()):
-        if (a, b) in before or (a, b) in allowed:
+def wrong_links(links, order):
+    """Links to a package that is not lower down, and packages that have no place yet."""
+    at = {p: i for i, p in enumerate(order)}
+    for (a, b), (file, n) in sorted(links.items()):
+        missing = next((p for p in (a, b) if p not in at), None)
+        if missing:
+            message = f"The package {missing} has no place in tools/quality/package-order.txt yet. Add it before everything that uses it."
+        elif at[b] > at[a]:
+            message = f"{a} now uses {b}, which comes later in tools/quality/package-order.txt. Pass in what it needs, or move the code that needs it up."
+        else:
             continue
-        circle = reaches(now, b, a)
-        if (a in known and b in known) or circle:
-            yield Finding("PackageLink", file, n, f"{a} -> {b}", 0, "",
-                          f"New link between the app's packages: {a} now uses {b}" + (", which also leads back to it" if circle else "") +
-                          ". Pass in what it needs instead, or give the reason in tools/quality/allowed-links.txt.")
-
-
-def allowed_links():
-    links = set()
-    for l in (HERE / "allowed-links.txt").read_text(encoding="utf-8").splitlines():
-        m = re.match(r"\s*([\w()]+)\s*->\s*([\w()]+)\s+\S", l)
-        if m:
-            links.add((m.group(1), m.group(2)))
-    return links
+        yield Finding("PackageOrder", file, n, f"{a} -> {b}", 0, "", message)
 
 
 def own_checks(sources):
@@ -276,7 +261,8 @@ def scan(jar, root):
     sources = read_sources(root)
     if not sources:
         raise SystemExit(f"no main code found in {root}")
-    return run_detekt(jar, root, sources) + own_checks(sources) + lint_baselines(root), app_links(sources)
+    order = package_order((HERE / "package-order.txt").read_text(encoding="utf-8"))
+    return run_detekt(jar, root, sources) + own_checks(sources) + lint_baselines(root) + list(wrong_links(app_links(sources), order))
 
 
 def main():
@@ -288,20 +274,18 @@ def main():
         with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", base, binary=True))) as tar:
             tar.extractall(tmp, filter="data")
         after, main_side = both.submit(scan, jar, ROOT), both.submit(scan, jar, pathlib.Path(tmp).resolve())
-        (now, links), (before, links_before) = after.result(), main_side.result()
+        now, before = after.result(), main_side.result()
 
     # A module's first lint baseline has nothing to be compared with.
     had = {f.file for f in before}
     first = [f for f in now if f.rule == "LintBaseline" and f.file not in had and not git("ls-tree", base, "--", f.file)]
     bad = worse(before, [f for f in now if f not in first])
-    bad += new_links(links_before, links, allowed_links())
-    report(base, before, now, links_before, links, bad)
+    report(base, before, now, bad)
     sys.exit(1 if bad else 0)
 
 
-def report(base, before, now, links_before, links, bad):
+def report(base, before, now, bad):
     old, new = collections.Counter(f.rule for f in before), collections.Counter(f.rule for f in now)
-    old["PackageLink"], new["PackageLink"] = len(links_before), len(links)
     table = ["| Check | On main | Now |", "|---|---:|---:|"] + [f"| {r} | {old[r]} | {new[r]} |" for r in sorted(set(old) | set(new))]
     print("\n".join(table) + "\n")
     for f in bad:

@@ -3,9 +3,11 @@ package app.gumpaper.app.study
 import android.graphics.RectF
 import android.util.Log
 import android.widget.PopupWindow
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
-import app.gumpaper.app.surface.HoldMenu
+import app.gumpaper.app.bible.MarginView
+import app.gumpaper.app.bible.StudyView
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Edit

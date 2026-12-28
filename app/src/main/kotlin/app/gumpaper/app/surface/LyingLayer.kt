@@ -8,9 +8,9 @@ import android.graphics.Path
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
-import app.gumpaper.app.Ui
+import app.gumpaper.app.clip.ClipPainter
 import app.gumpaper.app.pictures.ObjectArt
-import app.gumpaper.app.study.ClipPainter
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.ink.Placement2D

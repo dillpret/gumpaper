@@ -13,7 +13,10 @@ import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import app.gumpaper.app.Ui
+import app.gumpaper.app.bible.MarginView
+import app.gumpaper.app.bible.XrefSlip
+import app.gumpaper.app.bible.Xrefs
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.xref.Verse
 import app.gumpaper.store.BibleImport
@@ -62,7 +65,7 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
     fun openXref(book: Id, code: String, ch: Int, v: Int, anchor: RectF, x: Float, lightsPage: Boolean, notice: String? = null) {
         val verse = Verse.of(code, ch, v) ?: return
         val source = clipArt.look(book).source
-        val refs = source?.let { Xrefs.forSource(context, graph, it) }
+        val refs = source?.let { Xrefs.forSource(context, graph.reader, it) }
         val name = study.scrolls.firstOrNull { it.bookId == code }?.name ?: code
         val note = when {
             source == null -> "This Bible's text is not available."
@@ -201,7 +204,7 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
      */
     private fun showLetter(found: Markers.Found, bookName: String, x: Float): Boolean {
         val l = page.layout ?: return false
-        val refs = bible.textSource?.let { Xrefs.forSource(context, graph, it) } ?: return false
+        val refs = bible.textSource?.let { Xrefs.forSource(context, graph.reader, it) } ?: return false
         val rows = found.refs.map { it to refs.printed(it) }
         if (rows.none { it.second != null }) return false
         val unread = rows.filter { it.second == null }.map { it.first }

@@ -1,7 +1,8 @@
 package app.gumpaper.app.study
 
 import android.widget.Toast
-import app.gumpaper.app.Ui
+import app.gumpaper.app.bible.StudyView
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.ScriptureClip

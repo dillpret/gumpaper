@@ -27,17 +27,24 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.ink.authoring.InProgressStrokesView
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.StatusBarInk
-import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.SatchelView
+import app.gumpaper.app.bible.BookPicker
+import app.gumpaper.app.bible.Divider
+import app.gumpaper.app.bible.MarginView
+import app.gumpaper.app.bible.StudyInput
+import app.gumpaper.app.bible.StudyView
+import app.gumpaper.app.bible.Xrefs
+import app.gumpaper.app.clip.ClipPainter
+import app.gumpaper.app.clip.reference
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.guide.GuideView
-import app.gumpaper.app.keepsake.reference
 import app.gumpaper.app.notebook.ContentsPage
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.app.notebook.PageOverview
 import app.gumpaper.app.surface.CoverPeek
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.StatusBarInk
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.edit.Edit
@@ -88,6 +95,9 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     /** Starts a new notebook draft in the book-creation workshop (WU-21); set by the activity. */
     var onNewNotebook: (() -> Unit)? = null
 
+    /** Opens the backup card (Section 15); set by the activity. */
+    var onBackups: (() -> Unit)? = null
+
     /** The extra notebook open full screen over the Bible (NOTE-02), or null while reading the Bible. */
     var notebook: NotebookMode? = null
         private set
@@ -127,7 +137,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     }
     private val layouts = HashMap<Id, FrozenLayout>()
     /** How placed scripture clippings look (XREF-05); before init, which hands it to the painters. */
-    internal val clipArt = ClipArt(graph)
+    internal val clipArt = graph.clipArt()
     private var index = 0
     /** Which of [scrolls] is on screen. */
     val bookIndex get() = index

@@ -5,11 +5,12 @@ import android.content.Context
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import app.gumpaper.app.IconDrawable.Icon as I
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable.Icon as I
 import app.gumpaper.app.pictures.LookCard
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.SheetCell
+import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.BrushStyle

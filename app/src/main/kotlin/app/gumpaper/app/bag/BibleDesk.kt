@@ -6,7 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import app.gumpaper.app.Shade
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
