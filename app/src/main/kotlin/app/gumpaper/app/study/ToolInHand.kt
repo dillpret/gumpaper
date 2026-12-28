@@ -213,7 +213,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         val st = id?.let(::letterStyleOf)
         for (l in listOfNotNull(input.letters, notebook?.input?.letters)) { l.style = st; l.onBegin = study.lettering::beginLetters }
         input.fingerLetters = if (st == null) null else { x, y, inMargin -> study.lettering.fingerLetters(x, y, inMargin) }
-        notebook?.input?.fingerLetters = if (st == null) null else { x, y -> study.lettering.fingerLetters(x, y, false) }
+        notebook?.input?.fingerLetters = if (st == null) null else { x, y, _ -> study.lettering.fingerLetters(x, y, false) }
     }
 
     fun dropStencil() { stencil = null; notebook?.input?.stencilLevel = null }

@@ -55,7 +55,7 @@ internal class ClippingInHand(study: StudyScreen) : StudyPart(study) {
         hangPending(v)
         refreshPending()
         val n = notebook
-        if (n != null) n.input.placing = { x, y -> study.pasting.placeInNotebook(n, x, y) }
+        if (n != null) n.input.placing = { x, y, _ -> study.pasting.placeInNotebook(n, x, y) }
         // Reading, it lies on the Bible page or in a note (owner 2026-12-21: no sending to a
         // notebook from here; a notebook takes passages from its own clip button and clippings).
         else input.placing = { x, y, inMargin -> placePending(x, y, inMargin) }

@@ -1,4 +1,4 @@
-package app.gumpaper.app.study
+package app.gumpaper.app.surface
 
 import android.os.Build
 import android.view.FrameMetrics
