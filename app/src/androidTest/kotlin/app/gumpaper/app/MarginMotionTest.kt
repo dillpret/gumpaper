@@ -86,13 +86,13 @@ class MarginMotionTest {
      */
     @Test fun aNewNoteTakesItsPlaceAlongTheLine() = launch { s ->
         fun <T> st(f: StudyScreen.() -> T): T = on(s) { a -> a.study!!.f() }
-        st { if (notebook != null) closeNotebook(); jumpTo(0, 1); openMargin() }; Thread.sleep(300)
+        st { if (notebook != null) closeNotebook(); jumpTo(0, 1); marginPanel.open() }; Thread.sleep(300)
         // A line on screen of words long enough to underline by hand.
         val words = st { page.layout!!.let { l -> l.linesIn(page.oy + page.height / page.pxPerMm * 0.4, page.oy + page.height / page.pxPerMm * 0.8).map { li -> l.lines[li] }
             .map { ln -> (ln.firstRun until ln.firstRun + ln.runCount).map { l.runs[it] }.filter { it.charLength > 0 && it.width > 4.0 } }.first { it.size >= 5 } } }
         val made = ArrayList<Id>()
         fun note(word: Int): Id {
-            st { hand.selectInk(2); notes.clear(NoteFocus.Reason.BACK); pressNewNote() }
+            st { hand.selectInk(2); notes.clear(NoteFocus.Reason.BACK); notes.newNotePressed() }
             val r = words[word]; val t = SystemClock.uptimeMillis()
             val x = (0..20).map { r.x - 0.3 + (r.width + 0.3) * it / 20 }; val y = r.baseline + 0.7
             st {
