@@ -3,6 +3,7 @@ package app.gumpaper.app.study
 import android.content.ClipboardManager
 import android.text.Html
 import android.text.Spanned
+import android.util.Log
 import app.gumpaper.app.SharedText
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.core.Id
@@ -154,7 +155,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
             study.post {
                 if (notebook == null || !study.isAttachedToWindow) return@post
                 if (t.isEmpty) { study.say("There is no copied text to paste. Copy some words in another app first."); return@post }
-                val last = graph.reader.meta(pasteStyleKey)?.let { runCatching { PasteStyle.decode(it) }.getOrNull() } ?: PasteStyle()
+                val last = graph.reader.meta(pasteStyleKey)?.let { runCatching { PasteStyle.decode(it) }.onFailure { e -> Log.w("GumPaper", "the last paste's look can't be read", e) }.getOrNull() } ?: PasteStyle()
                 openPastePreview(t, last.copy(source = source))
             }
         }

@@ -198,10 +198,10 @@ class FinishesTest {
             fun counts() = st { notebook!!.view.stats.let { Triple(it.frames, it.blurryFrames, it.blankFrames) } }
             val step = st { notebook!!.view.height / 60f }; val top = st { notebook!!.view.oy }
             fun home() = st { notebook!!.view.let { it.panBy(0f, ((it.oy - top) * it.pxPerMm).toFloat()) } }
-            fun scroll(what: String): Int {
+            fun scroll(what: String, steps: Int = 120): Int {
                 shell("dumpsys gfxinfo ${inst.targetContext.packageName} reset")
                 val (f0, u0, b0) = counts()
-                for (d in listOf(-step, step)) for (i in 0 until 120) { st { notebook!!.view.panBy(0f, d) }; Thread.sleep(16) }
+                for (d in listOf(-step, step)) for (i in 0 until steps) { st { notebook!!.view.panBy(0f, d * 120 / steps) }; Thread.sleep(16) }
                 home(); st { notebook!!.view.fling(0f, -6_000f) }; Thread.sleep(1500)
                 val (f1, u1, b1) = counts()
                 val gfx = shell("dumpsys gfxinfo ${inst.targetContext.packageName}").lines().map { it.trim() }
@@ -210,8 +210,9 @@ class FinishesTest {
                 home()
                 return ((b1 - b0) * 100 / (f1 - f0).coerceAtLeast(1)).toInt()
             }
-            // Once over it first, so both runs find the same tiles ready.
-            scroll("warming up")
+            // Once over it first, so both runs find the same tiles ready. In long steps: every frame waits for
+            // new tiles, and on a slow cloud machine the short ones alone took half of the nine minutes a test has.
+            scroll("warming up", steps = 24)
             st { notebook!!.view.painter.gleams = false }; val without = scroll("without the light")
             st { notebook!!.view.painter.gleams = true }; val with = scroll("with the light")
             Thread.sleep(300); val before = angle(); st { notebook!!.view.panBy(0f, -step * 5) }; Thread.sleep(300)

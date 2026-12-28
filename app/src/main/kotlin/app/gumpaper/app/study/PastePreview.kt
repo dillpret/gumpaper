@@ -354,6 +354,6 @@ class PastePreview(
         private const val PAUSE_MS = 250L
         private val BLANKS = Regex("\\s+")
         /** Reads and sets pasted text off the UI thread. */
-        internal val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "paste-typeset").apply { isDaemon = true } }
+        internal val worker = Executors.newSingleThreadExecutor { r -> Ui.worker("paste-typeset", r).apply { isDaemon = true } }
     }
 }

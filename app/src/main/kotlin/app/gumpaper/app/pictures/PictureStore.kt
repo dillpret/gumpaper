@@ -18,6 +18,7 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.Contour
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.PictureSizes
+import app.gumpaper.store.SaveQueue
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -34,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Import and decoding run off the UI thread; every method may be called from any thread.
  */
-class PictureStore(context: Context, budget: CacheBudget) {
+class PictureStore(context: Context, private val budget: CacheBudget) {
     private val files = context.filesDir
     private val copies = File(context.cacheDir, "pictures")
     private val resolver: ContentResolver = context.contentResolver
@@ -46,7 +47,8 @@ class PictureStore(context: Context, budget: CacheBudget) {
 
     fun file(bag: Id, hash: String) = File(files, "pictures/$bag/$hash")
 
-    class ImportFailed(message: String, cause: Throwable? = null) : Exception(message, cause)
+    /** [noRoom]: nothing is wrong with the picture, the tablet is full. */
+    class ImportFailed(message: String, cause: Throwable? = null, val noRoom: Boolean = false) : Exception(message, cause)
 
     /**
      * Reads the picture at [uri] into [bag] (IMPORT-01): PNG, JPEG, WebP or HEIC. One that is
@@ -84,9 +86,10 @@ class PictureStore(context: Context, budget: CacheBudget) {
         val clear = bmp.hasAlpha() && seeThrough(bmp)
         val out = ByteArrayOutputStream()
         @Suppress("DEPRECATION")
-        if (!clear) bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+        val whole = if (!clear) bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
         else if (Build.VERSION.SDK_INT >= 30) bmp.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 60, out)
         else bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        if (!whole) throw ImportFailed("the picture could not be packed")
         val mime = if (!clear) "image/jpeg" else if (Build.VERSION.SDK_INT >= 30) "image/webp" else "image/png"
         return keep(bag, out.toByteArray(), mime, bmp.width, bmp.height, now)
     }
@@ -101,7 +104,7 @@ class PictureStore(context: Context, budget: CacheBudget) {
             try {
                 FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
                 if (!tmp.renameTo(f)) throw ImportFailed("cannot keep the picture")
-            } catch (e: IOException) { throw ImportFailed("no room to keep the picture", e) } finally { tmp.delete() }
+            } catch (e: IOException) { throw ImportFailed("cannot keep the picture", e, noRoom = SaveQueue.isDiskFull(e)) } finally { tmp.delete() }
         }
         sizes[bag to hash] = w to h
         return Picture(bag, hash, mime, w, h, bytes.size.toLong(), now)
@@ -159,22 +162,27 @@ class PictureStore(context: Context, budget: CacheBudget) {
         }
     }
 
-    private fun decode(key: Key): Bitmap? = try {
+    /** When memory is short, the pictures and pages drawn longest ago make room and it is tried once more. */
+    private fun decode(key: Key): Bitmap? = try { read(key) } catch (e: OutOfMemoryError) {
+        budget.trimTo(0.25)
+        try { read(key) } catch (e: OutOfMemoryError) { Log.w("GumPaper", "no memory for a picture copy", e); null }
+    }
+
+    private fun read(key: Key): Bitmap? {
         val disk = File(copies, "${key.bag}-${key.hash}-${key.halving}")
         val kept = if (key.halving >= DISK_FROM && disk.exists()) BitmapFactory.decodeFile(disk.path, options(1)) else null
-        kept ?: BitmapFactory.decodeFile(file(key.bag, key.hash).path, options(key.halving))?.also { bmp -> if (key.halving >= DISK_FROM) spare(bmp, disk) }
-    } catch (e: OutOfMemoryError) {
-        Log.w("GumPaper", "no memory for a picture copy", e); null
+        return kept ?: BitmapFactory.decodeFile(file(key.bag, key.hash).path, options(key.halving))?.also { bmp -> if (key.halving >= DISK_FROM) spare(bmp, disk) }
     }
 
     /** Keeps a coarse copy on disk, so a page of photos opens without reading 12 MP files. */
     private fun spare(bmp: Bitmap, to: File) {
+        copies.mkdirs()
+        val tmp = File(copies, to.name + ".${Thread.currentThread().id}.part")
         try {
-            copies.mkdirs()
-            val tmp = File(copies, to.name + ".${Thread.currentThread().id}.part")
-            FileOutputStream(tmp).use { bmp.compress(if (bmp.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, it) }
-            if (!tmp.renameTo(to)) tmp.delete()
-        } catch (e: IOException) { Log.w("GumPaper", "no display copy kept", e) }
+            // On a full disk Android's encoder only says so in its answer: half a picture must never be kept as the whole.
+            val whole = FileOutputStream(tmp).use { bmp.compress(if (bmp.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, it) }
+            if (!whole) Log.w("GumPaper", "no room for a display copy") else tmp.renameTo(to)
+        } catch (e: IOException) { Log.w("GumPaper", "no display copy kept", e) } finally { tmp.delete() }
     }
 
     private fun options(halving: Int) = BitmapFactory.Options().apply { inSampleSize = halving; inPreferredColorSpace = SRGB }
@@ -188,7 +196,8 @@ class PictureStore(context: Context, budget: CacheBudget) {
         @Suppress("DEPRECATION")
         val d = if (Build.VERSION.SDK_INT >= 31) BitmapRegionDecoder.newInstance(path) else BitmapRegionDecoder.newInstance(path, false)
         d?.let { try { it.decodeRegion(area, options(1)) } finally { it.recycle() } }
-    } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+    } catch (e: Exception) { Log.w("GumPaper", "part of a picture can't be read", e); null }
+    catch (e: OutOfMemoryError) { Log.w("GumPaper", "no memory for part of a picture", e); null }
 
     /** Deletes a picture's file and copies. Only for one the database no longer lists (IMPORT-05). */
     fun delete(bag: Id, hash: String) {

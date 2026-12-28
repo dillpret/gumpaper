@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.text.Html
 import android.text.Spanned
+import android.util.Log
 import android.widget.Toast
 
 /** Text shared from another app, waiting for a notebook to paste it into (PASTE-01). */
@@ -25,8 +26,11 @@ class SharedText(val html: String?, val plain: String?, val source: String) {
 class ShareInActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
-        val html = intent.getStringExtra(Intent.EXTRA_HTML_TEXT) ?: (text as? Spanned)?.let { Html.toHtml(it, Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE) }
+        // Any app can send anything here: what can't be unpacked counts as nothing, and never ends GumPaper.
+        val (text, html) = try {
+            val t = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+            t to (intent.getStringExtra(Intent.EXTRA_HTML_TEXT) ?: (t as? Spanned)?.let { Html.toHtml(it, Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE) })
+        } catch (e: RuntimeException) { Log.w("GumPaper", "what was shared can't be read", e); null to null }
         if (text.isNullOrBlank() && html.isNullOrBlank()) Toast.makeText(this, "GumPaper can take shared words, but there are none here.", Toast.LENGTH_LONG).show()
         else {
             SharedText.waiting = SharedText(html, text?.toString(), intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().trim())

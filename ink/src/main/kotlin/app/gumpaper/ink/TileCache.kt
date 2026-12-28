@@ -118,6 +118,15 @@ class TileCache(
         for (key in wanted.keys) if (key.surface == surface && TileGrid.touched(key, local) && (tilesOf(key).peek(key)?.epoch ?: Long.MAX_VALUE) < since) tilesOf(key).remove(key)
     }
 
+    /** What happened to the ink somewhere, which decides how much of a tile is drawn again. */
+    enum class Change { WRITTEN, RUBBED, OTHER }
+
+    fun changed(surface: Id, local: MmRect, how: Change) = when (how) {
+        Change.WRITTEN -> written(surface, local)
+        Change.RUBBED -> rubbed(surface, local)
+        Change.OTHER -> invalidate(surface, local)
+    }
+
     /** Marks tiles of [surface] that meet [local] stale at every level. */
     fun invalidate(surface: Id, local: MmRect) {
         epoch++
@@ -126,16 +135,19 @@ class TileCache(
         edited()
     }
 
-    // ---- Rubbing out ----
+    // ---- Writing and rubbing out: drawing again only what changed ----
 
-    /** The part of a stale tile that has to be drawn again, given a bitmap that shows every edit up to [since]. */
-    private class Wear(val area: MmRect, val since: Long)
+    /**
+     * The part of a stale tile that has to be drawn again, given a bitmap that shows every edit up
+     * to [since]. [rubbed]: the eraser was there, not only the pen.
+     */
+    private class Wear(val area: MmRect, val since: Long, val rubbed: Boolean)
     private val worn = HashMap<TileKey, Wear>()
-    /** Tiles drawn again in part since they were last drawn whole. */
+    /** Tiles the eraser had drawn again in part since they were last drawn whole. */
     private val mended = HashSet<TileKey>()
     /** True while some tile was drawn again only in part, and is still to be drawn whole. */
     val mending: Boolean get() = mended.isNotEmpty()
-    /** The drawable copies of tiles being mended, so the next bit of the same tile needn't read it back. Used by tile threads. */
+    /** The drawable copies of tiles being written on or rubbed out, so the next bit of the same tile needn't read it back. Used by tile threads. */
     private class Base(val bitmap: Bitmap, val epoch: Long)
     private val bases = object : LinkedHashMap<TileKey, Base>() {
         override fun removeEldestEntry(eldest: Map.Entry<TileKey, Base>) = size > MAX_BASES
@@ -149,18 +161,29 @@ class TileCache(
      * a moment they are drawn whole, since a cut can change the grain of what is left of a stroke.
      */
     fun rubbed(surface: Id, local: MmRect) {
+        wear(surface, local, rubbed = true)
+        // The eraser is on the screen, so these are too: begun now, they are often ready for the very next frame.
+        for (key in worn.keys.filter { it.surface == surface && it.level == shownLevel && TileGrid.touched(it, local) }) request(key, 0.0)
+        if (mended.isNotEmpty()) redrawMendedLater()
+    }
+
+    /**
+     * Whole strokes were written, or taken back, in [local] of [surface], and nothing else changed.
+     * A tile is drawn whole for the first of them, and for those that follow only where they are:
+     * on a full page a whole tile for each word kept every tile thread busy beside the pen.
+     */
+    fun written(surface: Id, local: MmRect) = wear(surface, local.outset(EDGE_ROOM_MM), rubbed = false)
+
+    private fun wear(surface: Id, local: MmRect, rubbed: Boolean) {
         epoch++
         for (key in knownKeys(surface)) if (TileGrid.touched(key, local)) {
             val need = wanted[key] ?: 0L
             val before = worn[key]
-            if (before != null) worn[key] = Wear(before.area.union(local), before.since)
-            else if (isFresh(key) || (inFlight[key] ?: -1L) >= need) worn[key] = Wear(local, need)
+            if (before != null) worn[key] = Wear(before.area.union(local), before.since, before.rubbed || rubbed)
+            else if (isFresh(key) || (inFlight[key] ?: -1L) >= need) worn[key] = Wear(local, need, rubbed)
             wanted[key] = epoch; dropStandIn(key)
         }
         edited()
-        // The eraser is on the screen, so these are too: begun now, they are often ready for the very next frame.
-        for (key in worn.keys.filter { it.surface == surface && it.level == shownLevel && TileGrid.touched(it, local) }) request(key, 0.0)
-        if (mended.isNotEmpty()) redrawMendedLater()
     }
 
     private fun redrawMendedLater() { main.removeCallbacks(redrawMended); main.postDelayed(redrawMended, QUIET_MS) }
@@ -180,7 +203,7 @@ class TileCache(
         edited()
     }
 
-    fun clear() { sharp.removeIf { true }; floor.removeIf { true }; wanted.clear(); worn.clear(); mended.clear(); queue.clear(); epoch++ }
+    fun clear() { sharp.removeIf { true }; floor.removeIf { true }; wanted.clear(); worn.clear(); mended.clear(); synchronized(bases) { bases.clear() }; queue.clear(); epoch++ }
 
     // ---- Stand-ins drawn ahead of time ----
 
@@ -277,34 +300,47 @@ class TileCache(
         }
     }
 
+    /** The tile of [key] on screen, when only what [wear] names of it needs drawing again. */
+    private fun mendable(key: TileKey, wear: Wear): Tile? {
+        val t = tilesOf(key).peek(key) ?: return null
+        if (t.area != null || t.epoch < wear.since || t.bitmap.width != TileGrid.PX) return null
+        // Reading a tile back holds up the thread that draws frames. The eraser can't wait for a
+        // whole tile; the pen's stroke shows meanwhile, so the first tile is drawn whole and kept.
+        return t.takeIf { wear.rubbed || synchronized(bases) { bases[key]?.epoch == t.epoch } }
+    }
+
     private fun start(key: TileKey) {
         val jobEpoch = epoch; val area = areaOf(key)
         inFlight[key] = jobEpoch
-        val mend = worn.remove(key)?.let { w -> tilesOf(key).peek(key)?.takeIf { area == null && it.area == null && it.epoch >= w.since && it.bitmap.width == TileGrid.PX }?.to(w.area) }
-        if (mend != null) mended += key else mended -= key
+        val wear = worn.remove(key)
+        val was = if (wear == null || area != null) null else mendable(key, wear)
+        if (was == null) mended -= key else if (wear!!.rubbed) mended += key
         workers.execute {
             val result = try {
-                mend?.let { (was, part) -> mend(key, jobEpoch, was, part) } ?: render(key, jobEpoch, area)
+                was?.let { mend(key, jobEpoch, it, wear!!) } ?: render(key, jobEpoch, area, keep = wear != null)
             } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
-            main.post {
-                inFlight -= key
-                val ahead = key == drawingAhead
-                if (ahead) drawingAhead = null
-                if (workers.isShutdown) return@post
-                // A stand-in that an edit overtook is not kept (see dropStandIn).
-                val overtaken = key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level && jobEpoch < (wanted[key] ?: 0L)
-                if (result != null && !overtaken) tilesOf(key).put(key, result)
-                if (mend != null) redrawMendedLater()
-                pump()
-                if (!ahead) onReady(key)
-            }
+            main.post { drawn(key, jobEpoch, result, rubbed = was != null && wear!!.rubbed) }
         }
+    }
+
+    private fun drawn(key: TileKey, jobEpoch: Long, result: Tile?, rubbed: Boolean) {
+        inFlight -= key
+        val ahead = key == drawingAhead
+        if (ahead) drawingAhead = null
+        if (workers.isShutdown) return
+        // A stand-in that an edit overtook is not kept (see dropStandIn).
+        val overtaken = key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level && jobEpoch < (wanted[key] ?: 0L)
+        if (result != null && !overtaken) tilesOf(key).put(key, result)
+        if (rubbed) redrawMendedLater()
+        pump()
+        if (!ahead) onReady(key)
     }
 
     /** Where tile render time goes (debug overlay, HeavyScrollTest): reading, drawing, uploading. */
     val timing = RenderTiming()
 
-    private fun render(key: TileKey, jobEpoch: Long, area: MmRect?): Tile? {
+    /** Draws [key] whole. [keep]: more is likely to be written there soon, so its drawable copy is kept. */
+    private fun render(key: TileKey, jobEpoch: Long, area: MmRect?, keep: Boolean): Tile? {
         val t0 = System.nanoTime()
         val content = source.content(key, key.rect) ?: return null
         val t1 = System.nanoTime()
@@ -327,27 +363,37 @@ class TileCache(
         val hw = bmp.copy(Bitmap.Config.HARDWARE, false)
         timing.add(key.level, content.ink.size, t1 - t0, t2 - t1, System.nanoTime() - t2)
         return if (hw != null) {
-            if (area == null && scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
+            if (area != null) bmp.recycle() else spare(key, bmp, jobEpoch, keep)
             Tile(hw, shine, jobEpoch, area)
         } else {
             Tile(bmp, shine, jobEpoch, area)
         }
     }
 
+    /** The drawable copy [bmp] of a whole tile just drawn: kept for more to be drawn on it, or used for another. */
+    private fun spare(key: TileKey, bmp: Bitmap, jobEpoch: Long, keep: Boolean) {
+        if (keep) synchronized(bases) { bases[key] = Base(bmp, jobEpoch) } else if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
+    }
+
     /**
-     * [was] with only [part] (surface millimetres) drawn again, or null when that is most of the
-     * tile, or the tile can't be read back, and drawing it whole is as good.
+     * [was] with only the part [wear] names drawn again, or null when that is most of the tile, or
+     * the tile can't be read back, and drawing it whole is as good.
      */
-    private fun mend(key: TileKey, jobEpoch: Long, was: Tile, part: MmRect): Tile? {
-        val t0 = System.nanoTime()
+    private fun mend(key: TileKey, jobEpoch: Long, was: Tile, wear: Wear): Tile? {
+        val t0 = System.nanoTime(); val part = wear.area
         val px = key.pxPerMm; val whole = key.rect
         // Whole pixels, so what is drawn again meets the rest without a seam.
         val x0 = floor((part.minX - whole.minX) * px).toInt().coerceIn(0, TileGrid.PX); val x1 = ceil((part.maxX - whole.minX) * px).toInt().coerceIn(0, TileGrid.PX)
         val y0 = floor((part.minY - whole.minY) * px).toInt().coerceIn(0, TileGrid.PX); val y1 = ceil((part.maxY - whole.minY) * px).toInt().coerceIn(0, TileGrid.PX)
         if ((x1 - x0) * (y1 - y0) > TileGrid.PX * TileGrid.PX / 2) return null
-        if (x1 <= x0 || y1 <= y0) return Tile(was.bitmap, was.shine, jobEpoch)
+        if (x1 <= x0 || y1 <= y0) {
+            synchronized(bases) { bases[key]?.takeIf { it.epoch == was.epoch }?.let { bases[key] = Base(it.bitmap, jobEpoch) } }
+            return Tile(was.bitmap, was.shine, jobEpoch)
+        }
         val r = MmRect(whole.minX + x0 / px, whole.minY + y0 / px, whole.minX + x1 / px, whole.minY + y1 / px)
-        val content = source.content(key, r) ?: return null
+        // All the ink that shows here, as far as it may reach past its bounds, though no more than the whole tile is drawn from.
+        val near = MmRect(maxOf(whole.minX, r.minX - EDGE_ROOM_MM), maxOf(whole.minY, r.minY - EDGE_ROOM_MM), minOf(whole.maxX, r.maxX + EDGE_ROOM_MM), minOf(whole.maxY, r.maxY + EDGE_ROOM_MM))
+        val content = source.content(key, near) ?: return null
         val bmp = synchronized(bases) { bases.remove(key) }?.takeIf { it.epoch == was.epoch }?.bitmap
             ?: was.bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return null
         val t1 = System.nanoTime()
@@ -357,8 +403,8 @@ class TileCache(
         c.scale(px.toFloat(), px.toFloat())
         c.translate(-whole.minX.toFloat(), -whole.minY.toFloat())
         renderers.get()!!.draw(c, r, px, content)
-        // What shines is one small map for the whole tile.
-        val shine = if (was.shine == null) null else source.content(key, whole)?.let { shines.get()!!.of(it, whole, px) }
+        // What shines is one small map for the whole tile. Rubbing out never adds to it.
+        val shine = if (!Gleam.supported || was.shine == null && (wear.rubbed || content.ink.none { ShineArt.shines(it.second) })) null else source.content(key, whole)?.let { shines.get()!!.of(it, whole, px) }
         val t2 = System.nanoTime()
         val hw = bmp.copy(Bitmap.Config.HARDWARE, false) ?: return null
         synchronized(bases) { bases[key] = Base(bmp, jobEpoch) }
@@ -375,8 +421,10 @@ class TileCache(
         const val TILE_NICE = 5
         /** How long after an edit stand-ins wait before they are drawn again, so writing is never slowed. */
         const val QUIET_MS = 600L
-        /** Drawable copies kept of tiles being mended, a megabyte each: the eraser touches four at most at a corner. */
-        const val MAX_BASES = 4
+        /** Drawable copies kept of tiles being changed, a megabyte each: a line of writing crosses three or four, twice that near a tile's edge. */
+        const val MAX_BASES = 6
+        /** How far ink may show past a stroke's stored bounds: specks beyond a textured edge, a nib's corners. */
+        const val EDGE_ROOM_MM = 2.0
         val EMPTY: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     }
 

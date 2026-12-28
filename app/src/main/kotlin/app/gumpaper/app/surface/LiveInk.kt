@@ -21,6 +21,7 @@ import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.TintBlend
+import app.gumpaper.ink.WetGrain
 import app.gumpaper.ink.toPath
 import java.util.concurrent.Executors
 
@@ -60,11 +61,11 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         tint.draw(canvas, area, draw)
     }
 
-    private fun drawWet(canvas: Canvas, w: WetInk, k: Float) {
+    private fun drawWet(canvas: Canvas, w: WetInk, k: Float, grid: WetGrain.Grid) {
         if (w.isEmpty) return
         val clip = w.clip
         if (clip != null) { canvas.save(); canvas.clipPath(clip) }
-        if (w.under) { w.boundsTo(area); tint.draw(canvas, area) { w.draw(canvas, paperArgb, k.toDouble()) } } else w.draw(canvas, pxPerMm = k.toDouble())
+        if (w.under) { w.boundsTo(area); tint.draw(canvas, area) { w.draw(canvas, paperArgb, k.toDouble(), grid) } } else w.draw(canvas, pxPerMm = k.toDouble(), grid = grid)
         if (clip != null) canvas.restore()
     }
 
@@ -164,9 +165,9 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.translate(-ox.toFloat(), -oy.toFloat())
         drawFresh(canvas, surface, k, covered)
         // Wet tints under the print and ink (W1), then wet pencil on top with its grain.
-        val list = wets(surface)
-        for (w in list) if (w.under) drawWet(canvas, w, k)
-        for (w in list) if (!w.under) drawWet(canvas, w, k)
+        val list = wets(surface); val grid = WetGrain.Grid.of(k, ox, oy)
+        for (w in list) if (w.under) drawWet(canvas, w, k, grid)
+        for (w in list) if (!w.under) drawWet(canvas, w, k, grid)
         canvas.restore()
     }
 
@@ -225,13 +226,13 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
      * when dry (owner 2026-12-21: wet ink stopped at the page edge, then appeared on drying).
      */
     fun drawWet(canvas: Canvas, surface: Id, k: Float, ox: Double, oy: Double) {
-        val list = wets(surface)
+        val list = wets(surface); val grid = WetGrain.Grid.of(k, ox, oy)
         if (list.isEmpty()) return
         canvas.save()
         canvas.scale(k, k)
         canvas.translate(-ox.toFloat(), -oy.toFloat())
-        for (w in list) if (w.under) drawWet(canvas, w, k)
-        for (w in list) if (!w.under) drawWet(canvas, w, k)
+        for (w in list) if (w.under) drawWet(canvas, w, k, grid)
+        for (w in list) if (!w.under) drawWet(canvas, w, k, grid)
         canvas.restore()
     }
 

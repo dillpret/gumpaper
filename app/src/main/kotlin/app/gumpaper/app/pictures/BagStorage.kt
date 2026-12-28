@@ -19,14 +19,13 @@ class BagStorage(private val graph: AppGraph, private val bag: Id, private val i
         return Use(pictures + s.writingBytes(bag), pictures, all.size, spare.size, spare.sumOf { it.bytes })
     }
 
-    /** Frees every unused picture, listed afresh after everything waiting is saved; returns how many. */
-    fun free(): Int {
+    /** Frees every unused picture, listed afresh after everything waiting is saved; returns how many, or null when it could not be done. */
+    fun free(): Int? {
         val held = inHand()
         // Off the list first, then its file: a file without a listing is only wasted space, never a missing photo.
-        val gone = graph.onSaveThread { s ->
-            graph.saves.flush()
+        val gone = graph.change { s ->
             s.unusedPictures(bag).filter { it.hash !in held }.onEach { s.deletePicture(bag, it.hash) }
-        }
+        } ?: return null
         // A restore's safety copy may still show one: its file goes when that copy does.
         val safety = graph.swap.safetyPictures
         gone.forEach { if (it.hash !in safety) graph.pictures.delete(bag, it.hash) }

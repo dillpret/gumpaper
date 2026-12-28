@@ -286,7 +286,7 @@ class ScratchSheet(
         litAt = now
         baseShine?.let { gleam?.draw(canvas, it, b, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (width - ox) / k.toDouble(), (height - oy) / k.toDouble()), k, -ox / k.toDouble(), -oy / k.toDouble(), light) }
         if (o != null) drawPiece(canvas, o, b)
-        val lp = livePortion ?: return
+        val lp = latest() ?: return
         val st = styleNow()
         if (o != null && onPiece) {
             canvas.save()
@@ -375,7 +375,7 @@ class ScratchSheet(
                 for (h in 0 until e.historySize) l += floatArrayOf(mmX(e.getHistoricalX(h)), mmY(e.getHistoricalY(h)), e.getHistoricalPressure(h), (e.getHistoricalEventTime(h) - liveT0).toFloat())
                 l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
                 tail.clear(); ahead.ahead(e) { ax, ay, p, t -> tail += floatArrayOf(mmX(ax), mmY(ay), p, (t - liveT0).toFloat()) }
-                rebuildLive(); invalidate()
+                stale = true; invalidate()
             }
             MotionEvent.ACTION_UP -> live?.let { l ->
                 l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
@@ -391,7 +391,12 @@ class ScratchSheet(
 
     private fun cancelLive() { livePortion?.let { meshes.drop(it.id) }; livePortion = null; live = null; invalidate() }
 
+    /** The pen has moved since [livePortion] was made. */
+    private var stale = false
+    /** The line under the pen. Several moves come in a frame, and it is made once, when it is drawn. */
+    private fun latest(): InkPortion? { if (stale) rebuildLive(); return livePortion }
     private fun rebuildLive() {
+        stale = false
         val l = (live ?: return) + tail
         if (l.size < 2) return
         livePortion?.let { meshes.drop(it.id) }

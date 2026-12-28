@@ -30,6 +30,10 @@ object CrashLog {
     fun fileName(now: Date = Date()): String =
         "gumpaper-crash-" + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT).format(now) + ".txt"
 
+    /** Something that stopped GumPaper opening, though it did not end the app. */
+    // expected: a full tablet, often the very error noted here; logcat has it already.
+    fun note(context: Context, error: Throwable) { runCatching { write(context, Thread.currentThread(), error) } }
+
     private fun write(context: Context, thread: Thread, error: Throwable) {
         val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }
         File(dir(context), fileName()).writeText(

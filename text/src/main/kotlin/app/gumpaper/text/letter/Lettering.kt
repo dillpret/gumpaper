@@ -1,5 +1,6 @@
 package app.gumpaper.text.letter
 
+import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.paste.TypedText
@@ -18,7 +19,7 @@ data class LetterSetting(val style: LetterStyle, val wrapMm: Double? = null, val
 
         fun decode(text: String): LetterSetting {
             val m = text.substringBefore('|').split(',').associate { it.substringBefore('=') to it.substringAfter('=') }
-            return LetterSetting(LetterStyle.decode(text.substringAfter('|')) ?: LetterStyle(), m["wrap"]?.toDoubleOrNull(), m["stacked"] == "true")
+            return LetterSetting(LetterStyle.decode(text.substringAfter('|')) ?: LetterStyle(), m["wrap"]?.finiteDouble(), m["stacked"] == "true")
         }
     }
 }

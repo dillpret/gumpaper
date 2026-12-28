@@ -3,6 +3,7 @@ package app.gumpaper.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.util.Log
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.gumpaper.app.surface.WetInk
@@ -15,11 +16,13 @@ import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.InkPortion
+import app.gumpaper.core.model.InkTexture
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.WetGrain
 import kotlin.math.abs
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
@@ -89,6 +92,54 @@ class WetInkTest {
             // Stored points are rounded, so a pixel on the edge may differ a little.
             val far = a.indices.count { i -> listOf(16, 8, 0).any { sh -> abs((a[i] shr sh and 255) - (b[i] shr sh and 255)) > 40 } }
             assertTrue("$finish, edge $edge: $far pixels change as it dries", far <= b.count { it != Color.WHITE } / 200)
+        }
+    }
+
+    /** Long shading keeps its settled passes as pictures: it must look as it would drawn afresh, whatever the pen does next. */
+    @Test fun longShadingLooksTheSameKeptOrDrawnAfresh() {
+        for (tool in listOf(ToolType.PENCIL, ToolType.WAX)) {
+            val style = style(tool, Nib.ROUND)
+            val a = WetInk(Id.new(), style); val b = WetInk(Id.new(), style)
+            val grid = WetGrain.Grid.of(k, 0.0, 0.0)
+            for (i in 0 until 1200) {
+                // Back and forth, 20 points each way, creeping across.
+                val turn = i / 20; val along = (i % 20) / 20f
+                val px = 6f + turn * 0.4f + 14f * (if (turn % 2 == 0) along else 1 - along); val py = 6f + turn * 0.25f
+                for (w in listOf(a, b)) w.add(px, py, 0.4f + 0.3f * along, 1000L + i * 4)
+                if (i % 50 != 49) continue
+                for (w in listOf(a, b)) for (s in 1..3) w.addPredicted(px + s * 0.5f, py - s * 0.4f, 0.5f, 1000L + (i + s) * 4)
+                val kept = picture { a.draw(it, Color.WHITE, k.toDouble(), grid) }; val afresh = picture { b.draw(it, Color.WHITE, k.toDouble()) }
+                val far = kept.indices.count { p -> listOf(16, 8, 0).any { sh -> abs((kept[p] shr sh and 255) - (afresh[p] shr sh and 255)) > 6 } }
+                assertTrue("$tool after ${i + 1} points: $far pixels differ", far <= afresh.count { it != Color.WHITE } / 500)
+                WetGrain.settle()
+            }
+            assertTrue("$tool: most passes were drawn once, ${a.grained.reused} of 60", a.grained.reused >= 45)
+        }
+    }
+
+    /** A long stroke is built in pieces while it is wet: nobody may see where they join, or the stroke move as it dries. */
+    @Test fun aLongStrokeInPiecesLooksLikeTheWholeOfIt() {
+        val pen = BrushStyle(ToolType.PEN, 0xFF1F5FA8.toInt(), 0.8f)
+        val styles = mapOf(
+            "highlighter" to style(ToolType.HIGHLIGHTER, Nib.ROUND), "square highlighter" to style(ToolType.HIGHLIGHTER, Nib.RECTANGLE),
+            "glitter" to pen.copy(finish = Finish.GLITTER), "toothy pen" to pen.copy(grain = 0.6f), "splotchy pen" to pen.copy(grain = 0.6f, texture = InkTexture.SPLOTCHY),
+            "see-through glitter" to pen.copy(finish = Finish.GLITTER, opacity = 0.5f),
+        )
+        fun lx(i: Int) = 4f + i * 0.042f
+        fun ly(i: Int) = 12f + 5f * sin(i / 22f)
+        for ((name, style) in styles) {
+            val n = 1100; val wet = WetInk(Id.new(), style); val scratch = Canvas(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
+            for (i in 0 until n) { wet.add(lx(i), ly(i), 0.5f, 1000L + i * 4); if (i % 6 == 0) wet.draw(scratch, Color.WHITE) }
+            wet.finish()
+            val pts = StrokePoints(FloatArray(n, ::lx), FloatArray(n, ::ly), FloatArray(n) { 0.5f }, IntArray(n) { it * 4 })
+            val ink = InkPortion(Id.new(), Id.new(), Id.new(), MmPoint.ZERO, MmRect(0.0, 0.0, 60.0, 30.0), StrokeCodec.encode(pts))
+            val a = picture { wet.draw(it, Color.WHITE, k.toDouble()) }
+            val b = picture { TileRenderer(Strokes.MeshCache(CacheBudget(1L shl 20))).draw(it, MmRect(0.0, 0.0, 60.0, 30.0), k.toDouble(), TileContent(null, listOf(ink to style))) }
+            val inked = b.count { it != Color.WHITE }
+            val far = a.indices.count { i -> listOf(16, 8, 0).any { sh -> abs((a[i] shr sh and 255) - (b[i] shr sh and 255)) > 40 } }
+            Log.i("GumPaperTest", "$name in pieces: $far of $inked pixels differ")
+            assertTrue("$name: something was drawn", inked > 3_000)
+            assertTrue("$name: $far of $inked pixels change as it dries", far <= inked / (if (style.texturedEdges) 50 else 100))
         }
     }
 

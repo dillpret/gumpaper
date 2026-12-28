@@ -52,9 +52,9 @@ class EdgeTexture {
     /**
      * Draws [stroke] (portion-local, built from [pts]) at origin ([ox], [oy]) of a canvas in surface
      * millimetres. [drawStroke] draws a stroke mesh (this one, or its narrower core) translated
-     * to its origin.
+     * to its origin. [starts] and [ends] are false where it is only a piece of a longer stroke.
      */
-    fun draw(canvas: Canvas, stroke: Stroke, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float, drawStroke: (Stroke) -> Unit) {
+    fun draw(canvas: Canvas, stroke: Stroke, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float, starts: Boolean = true, ends: Boolean = true, drawStroke: (Stroke) -> Unit) {
         val argb = Brushes.argb(s)
         val alpha = argb ushr 24
         if (alpha == 0) return
@@ -80,14 +80,10 @@ class EdgeTexture {
         val tooth = s.texture == InkTexture.TOOTH
         band.xfermode = null; band.pathEffect = null
         band.color = argb or (0xFF shl 24)
-        // A felt or fibre tip pools a little ink where it touches down and lifts (owner's macro
-        // photos of fineliners and markers, 2026-12-21): the ends are slightly wider blobs.
         if (s.tool == ToolType.PEN && s.texture != InkTexture.DRY && pts.size > 1) {
             fill.color = band.color
-            for (i in intArrayOf(0, pts.size - 1)) {
-                val pr = if (s.pressureWidth) 0.6f + 0.5f * (pts.pressure?.get(i) ?: 0.5f) else 1f
-                canvas.drawCircle(ox + pts.xs[i], oy + pts.ys[i], size * 0.5f * pr * (1.08f + 0.14f * g), fill)
-            }
+            if (starts) pool(canvas, s, pts, 0, ox, oy, g)
+            if (ends) pool(canvas, s, pts, pts.size - 1, ox, oy, g)
         }
         // Specks just beyond the edge: ink wicked along paper fibres (fine and feathery for paper
         // tooth, as in the macro photos) or caught on raised tooth.
@@ -132,6 +128,15 @@ class EdgeTexture {
         band.xfermode = null; band.pathEffect = null
         canvas.restore()
         if (seeThrough) canvas.restore()
+    }
+
+    /**
+     * A felt or fibre tip pools a little ink where it touches down and lifts (owner's macro photos
+     * of fineliners and markers, 2026-12-21): the ends, at point [i], are slightly wider blobs.
+     */
+    private fun pool(canvas: Canvas, s: BrushStyle, pts: StrokePoints, i: Int, ox: Float, oy: Float, g: Float) {
+        val pr = if (s.pressureWidth) 0.6f + 0.5f * (pts.pressure?.get(i) ?: 0.5f) else 1f
+        canvas.drawCircle(ox + pts.xs[i], oy + pts.ys[i], s.sizeMm * 0.5f * pr * (1.08f + 0.14f * g), fill)
     }
 
     private val cores = WeakHashMap<Stroke, Stroke>()

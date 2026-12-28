@@ -13,6 +13,8 @@ import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.finiteDouble
+import app.gumpaper.core.finiteFloat
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Placed
@@ -91,7 +93,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         refreshPages()
         refreshHeadings()
         view.restore(graph.reader.meta(Settings.notebookPlace(book.id))?.split(',')?.let { p ->
-            val x = p.getOrNull(0)?.toDoubleOrNull(); val y = p.getOrNull(1)?.toDoubleOrNull(); val z = p.getOrNull(2)?.toFloatOrNull()
+            val x = p.getOrNull(0)?.finiteDouble(); val y = p.getOrNull(1)?.finiteDouble(); val z = p.getOrNull(2)?.finiteFloat()
             if (x != null && y != null && z != null) Triple(x, y, z) else null
         })
     }

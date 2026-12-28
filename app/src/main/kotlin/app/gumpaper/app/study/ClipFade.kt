@@ -21,6 +21,7 @@ import app.gumpaper.core.model.InkPortion
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.saveWholeLayer
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.Random
@@ -142,7 +143,7 @@ object ClipFade {
             c.drawBitmap(bmp, null, RectF(region.minX.toFloat(), region.minY.toFloat(), region.maxX.toFloat(), region.maxY.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
             // Not recycled: the PDF page may still read its pixels until the page is finished.
         } else {
-            c.saveLayer(null, null)
+            c.saveWholeLayer(null)
             art.drawPrinted(c, region, k.toDouble())
             apply(c, layout, f, ink, marks)
             c.restore()
