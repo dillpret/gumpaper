@@ -109,6 +109,8 @@ class BooksInBagTest {
             assertTrue("one step back", on(s) { _ -> w.booksOn(home).any { it.id == nb.id } })
         } finally {
             on(s) { a -> w.setDecorating(false); a.study!!.bag.closeWorkshop(); a.study!!.desk.trashNotebook(nb) }
+            // Disposed, not just trashed: other tests count the books in the wastebasket.
+            AppGraph.get(inst.targetContext).onSaveThread { it.disposeBook(nb.id) }
         }
     }
 
