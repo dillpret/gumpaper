@@ -77,32 +77,55 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         }
         c.save()
         c.clipPath(path)
-        // A picture that is clear in places is finished only where there is something of it.
-        val apart = cutOut != null && look.finish != Finish.MATTE
-        if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), null)
-        val framed = look.frame != FrameStyle.NONE && look.frameMm > 0
-        val sheet = MmRect(0.0, 0.0, size.width, size.height)
-        if (framed) c.drawColor(look.frameArgb or OPAQUE) else if (look.borderMm > 0) c.drawColor(ObjectLook.WHITE)
-        if (framed || look.borderMm > 0) { c.save(); c.clipPath(ObjectShape.window(size, look).toPath()) }
-        // The paper or film first; a photo has none of its own, so what is clear in it stays clear.
-        if (!look.opaque) film(c, o, look, beneath, pageArgb)
-        else if (o.surface.kind != SurfaceKind.PHOTO && look.shownPicture == null) c.drawColor(look.paperArgb or OPAQUE)
-        val tornPaper = look.edge == CutEdge.TORN && look.opaque && look.shownPicture == null && !framed
-        if (tornPaper) CutArt.drawTornPaper(c, path, outline, look.paperArgb, k)
-        if (look.shownPicture == null) SheetArt.draw(c, look, outline.bounds, region, k) { hash, wide -> tile(bag, hash, wide * k) }
-        look.shownPicture?.let { drawPicture(c, bag, it, sheet, region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) }) }
-        look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
-        if (!look.opaque || look.material.plastic) SheetArt.film(c, look, path, k)
-        if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), ATOP)
-        if (look.finish == Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, outline.bounds, region) else SheetArt.gloss(c, outline.bounds) }
-        else if (look.finish != Finish.MATTE) outline.bounds.let { b -> Flecks.surface(c, RectF(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat()), look.finish, k) }
-        if (apart) { c.restore(); c.restore() }
-        if (framed || look.borderMm > 0) c.restore()
-        if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
-        if (look.edge == CutEdge.TORN && look.opaque && !tornPaper) CutArt.drawTear(c, path, ObjectShape.tornFace(size, look).toPath())
+        val paint = { on: Canvas -> drawFace(on, o, bag, k, region, renderer, cutOut != null, outline, path, beneath, pageArgb) }
+        val torn = look.edge == CutEdge.TORN && look.opaque
+        if (torn) TornEdge.draw(c, outline, size, look, k, if (renderer.vectorInk) renderer.photos?.let { it.pxPerMm * o.scale } ?: k else null, paint) else paint(c)
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink, paperArgb = if (look.shownPicture == null) look.paperArgb else null))
         c.restore()
-        if (cutOut == null) CutArt.drawCut(c, path, k)
+        // A tear has no clean cut to show.
+        if (cutOut == null && !torn) CutArt.drawCut(c, path, k)
+    }
+
+    /** What [o] is made of, without its ink: its paper or film, frame and picture, and its finish. [c] is clipped to its shape [path]. */
+    private fun drawFace(
+        c: Canvas, o: PlacedObject, bag: Id, k: Double, region: MmRect, renderer: TileRenderer,
+        cutOut: Boolean, outline: Outline, path: Path, beneath: Beneath?, pageArgb: Int,
+    ) {
+        val look = o.look; val size = o.surface.size!!
+        // A picture that is clear in places is finished only where there is something of it.
+        val apart = cutOut && look.finish != Finish.MATTE
+        if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), null)
+        val framed = look.framed; val edged = framed || look.borderMm > 0
+        if (framed) c.drawColor(look.frameArgb or OPAQUE) else if (edged) c.drawColor(ObjectLook.WHITE)
+        if (edged) { c.save(); c.clipPath(ObjectShape.window(size, look).toPath()) }
+        drawSheet(c, o, bag, k, region, renderer, outline, path, beneath, pageArgb)
+        if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), ATOP)
+        drawFinish(c, look, outline.bounds, region, k)
+        if (apart) { c.restore(); c.restore() }
+        if (edged) c.restore()
+        if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
+    }
+
+    private val ObjectLook.framed get() = frame != FrameStyle.NONE && frameMm > 0
+
+    /** The paper, film or picture itself. */
+    private fun drawSheet(
+        c: Canvas, o: PlacedObject, bag: Id, k: Double, region: MmRect, renderer: TileRenderer,
+        outline: Outline, path: Path, beneath: Beneath?, pageArgb: Int,
+    ) {
+        val look = o.look; val size = o.surface.size!!; val picture = look.shownPicture
+        // The paper or film first; a photo has none of its own, so what is clear in it stays clear.
+        if (!look.opaque) film(c, o, look, beneath, pageArgb)
+        else if (o.surface.kind != SurfaceKind.PHOTO && picture == null) c.drawColor(look.paperArgb or OPAQUE)
+        if (picture == null) SheetArt.draw(c, look, outline.bounds, region, k) { hash, wide -> tile(bag, hash, wide * k) }
+        else drawPicture(c, bag, picture, MmRect(0.0, 0.0, size.width, size.height), region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) })
+        look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
+        if (!look.opaque || look.material.plastic) SheetArt.film(c, look, path, k)
+    }
+
+    private fun drawFinish(c: Canvas, look: ObjectLook, b: MmRect, region: MmRect, k: Double) {
+        if (look.finish == Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, b, region) else SheetArt.gloss(c, b) }
+        else if (look.finish != Finish.MATTE) Flecks.surface(c, RectF(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat()), look.finish, k)
     }
 
     /** A small copy of [o]'s picture when parts of it are clear and nothing lies behind it, so its own shape is what one sees; else null. */

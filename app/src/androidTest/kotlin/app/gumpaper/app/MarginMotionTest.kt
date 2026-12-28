@@ -1,16 +1,19 @@
 package app.gumpaper.app
 
-// Spec: MARGIN-02, MARGIN-09, OBJECT-19, UX-05
+// Spec: MARGIN-02, MARGIN-09, MARGIN-11, OBJECT-19, UX-05
 
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.study.MarginView
+import app.gumpaper.app.study.StudyScreen
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.notes.MarginLayout
+import app.gumpaper.core.notes.NoteFocus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,5 +76,44 @@ class MarginMotionTest {
             Thread.sleep(30)
         }
         on(s) { act -> act.study!!.marginNotes.refreshMargin() }
+    }
+
+    /**
+     * MARGIN-11 (owner, 2026-12-27): a note comes after the one before it along the line and before the
+     * one after it, at once while it is still being written in, and is sorted again when that ends.
+     */
+    @Test fun aNewNoteTakesItsPlaceAlongTheLine() = launch { s ->
+        fun <T> st(f: StudyScreen.() -> T): T = on(s) { a -> a.study!!.f() }
+        st { if (notebook != null) closeNotebook(); jumpTo(0, 1); openMargin() }; Thread.sleep(300)
+        // A line on screen of words long enough to underline by hand.
+        val words = st { page.layout!!.let { l -> l.linesIn(page.oy + page.height / page.pxPerMm * 0.4, page.oy + page.height / page.pxPerMm * 0.8).map { li -> l.lines[li] }
+            .map { ln -> (ln.firstRun until ln.firstRun + ln.runCount).map { l.runs[it] }.filter { it.charLength > 0 && it.width > 4.0 } }.first { it.size >= 5 } } }
+        val made = ArrayList<Id>()
+        fun note(word: Int): Id {
+            st { hand.selectInk(2); notes.clear(NoteFocus.Reason.BACK); pressNewNote() }
+            val r = words[word]; val t = SystemClock.uptimeMillis()
+            val x = (0..20).map { r.x - 0.3 + (r.width + 0.3) * it / 20 }; val y = r.baseline + 0.7
+            st {
+                val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
+                x.forEachIndexed { i, mm ->
+                    val at = arrayOf(MotionEvent.PointerCoords().apply { this.x = page.left + ((mm - page.ox) * page.pxPerMm).toFloat(); this.y = page.top + ((y - page.oy) * page.pxPerMm).toFloat(); pressure = 0.6f; size = 0.01f })
+                    val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; x.lastIndex -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                    MotionEvent.obtain(t, t + i * 8L, action, 1, props, at, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0).let { e -> ipv.dispatchTouchEvent(e); e.recycle() }
+                }
+            }
+            waitFor("a note") { st { notes.focused.let { it != null && it !in made } } }
+            return st { notes.focused!! }.also { made += it }
+        }
+        fun order() = st { margin.sections.map { it.note.id }.filter { it in made } }
+        try {
+            val last = note(4); waitFor("one") { order() == listOf(last) }
+            val first = note(0); waitFor("the first word's note above it") { order() == listOf(first, last) }
+            val middle = note(2); waitFor("the note between them, while it is still in hand") { order() == listOf(first, middle, last) }
+            assertEquals(middle, st { margin.focused })
+            st { notes.clear(NoteFocus.Reason.BACK) }; Thread.sleep(800)
+            assertEquals(listOf(first, middle, last), order())
+        } finally {
+            st { repeat(made.size) { undo() }; marginNotes.refreshMargin() }
+        }
     }
 }

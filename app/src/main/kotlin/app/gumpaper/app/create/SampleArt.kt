@@ -246,13 +246,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
             val y0 = tops[i]; val h = sh.layout.heightMm.toFloat()
             if (cover) {
                 // The cover peeks out behind the page and the page block's edge shows down its side (CREATE-08).
-                fill.color = b.coverArgb
-                r.set(-1.5f, y0 - 1.5f, pw + 3f, y0 + h + 1.5f); c.drawRoundRect(r, 1.5f, 1.5f, fill)
-                BindSample.grain(c, b.coverMaterial, r)
-                fill.color = edge(b)
-                r.set(pw - 0.2f, y0 - 0.5f, pw + 1.6f, y0 + h + 0.5f); c.drawRect(r, fill)
-                line.color = 0x22000000; line.strokeWidth = 0.12f
-                var ly = y0; while (ly < y0 + h) { c.drawLine(pw, ly, pw + 1.6f, ly + 0.4f, line); ly += 0.7f }
+                c.save(); c.translate(0f, y0); BindSample.openBook(c, pw, h, b.coverArgb, b.coverMaterial, edge(b)); c.restore()
             }
             fill.color = b.paperArgb
             c.drawRect(0f, y0, pw, y0 + h, fill)

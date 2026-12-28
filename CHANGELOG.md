@@ -4,6 +4,17 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.3.1
+
+- Margin notes stay in the order of the words you marked, also along one line, as soon as you start
+  a new note.
+- A clipping you removed no longer comes back for a moment when you zoom in again.
+- Words in wax pencil or highlighter no longer disappear while you write on a cover you are binding.
+- A torn edge thins and fades into what lies beneath it. It has no white border any more.
+- A notebook keeps one blank page at its end. Pages you empty again go away once you turn from them,
+  and undo brings them back.
+- The notebook you are making shows its cover and page edges, and so do its pages while you write.
+
 ## 0.3.0
 
 - Writing on your bag, its tabs, books and stickers is saved one stroke at a time, like writing on

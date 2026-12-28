@@ -37,6 +37,7 @@ import app.gumpaper.app.BibleSetup
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.BuildInTurn
+import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaperTexture
@@ -674,7 +675,7 @@ class BindingWorkshop(
             fill.color = 0x386B4A2A; fill.maskFilter = bookShadow
             r.set(bx + Ui.dp(context, 3f), by + Ui.dp(context, 5f), bx + bw + Ui.dp(context, 2f), by + bh + Ui.dp(context, 4f)); canvas.drawRoundRect(r, bw * 0.06f, bw * 0.06f, fill)
             fill.maskFilter = null
-            val edge = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFE7DFCF.toInt() }
+            val edge = CoverPeek.edge(b.pageEdges, b.edgeArgb)
             BindSample.closedBook(canvas, bx, by, bw, bh, b.coverArgb, b.coverMaterial, edge)
             caption.alpha = 150
             canvas.drawText("Your Bible, closed", bx - caption.measureText("Your Bible, closed") - Ui.dp(context, 12f), by + bh / 2, caption)

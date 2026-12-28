@@ -79,30 +79,48 @@ object NotebookShelf {
     // ---- Pages (NOTE-05) ----
 
     /**
-     * The pages shown for a paged notebook: every stored page in order, then one blank page that
-     * is not stored yet ([waiting]), so a blank page always waits after the last one. Writing on
-     * the waiting page stores it in the same undo step as the stroke ([materialize]).
+     * The pages shown for a paged notebook: every page up to the last used one ([stored]), then one
+     * blank page ([waiting]), so exactly one always waits after the last. Writing on a waiting page
+     * that is not stored yet ([fresh]) stores it in the same undo step as the stroke ([materialize]).
+     *
+     * Pages at the end that lost what was on them are stored still, since Undo may fill them again,
+     * but only the first of them is shown, as the waiting page; the others are [hidden].
      */
-    class Pages(val stored: List<Surface>, val waiting: Surface?) {
+    class Pages(val stored: List<Surface>, val waiting: Surface?, val hidden: List<Surface> = emptyList(), val fresh: Boolean = true, /** Blank pages are kept because one of them is on screen. */ val lingering: Boolean = false) {
         val all: List<Surface> get() = if (waiting == null) stored else stored + waiting
+        /** Every stored page in order, also those not shown: what moving and copying a page counts with. [stored] is its beginning. */
+        val kept: List<Surface> get() = (if (waiting == null || fresh) stored else stored + waiting) + hidden
+
+        fun sameAs(o: Pages) = all == o.all && hidden == o.hidden && fresh == o.fresh && stored.size == o.stored.size
     }
 
     /**
      * [doc]'s pages of [book], with [waiting] reused while it is still the page after the last
      * (its id must stay the same while it is on screen, since its tiles and wet ink name it).
+     * No page up to [seen], the last one on the screen, ever goes from under its reader.
      */
-    fun pages(doc: Document, book: Id, binding: NotebookBinding, waiting: Surface?, now: Long, newId: () -> Id): Pages {
-        val stored = doc.surfaces(book, SurfaceKind.PAGE)
-        if (!binding.paged) return Pages(stored, null)
-        val lastKey = stored.lastOrNull()?.orderKey ?: ""
-        val w = waiting?.takeIf { it.orderKey > lastKey && stored.none { s -> s.id == it.id } }
+    fun pages(doc: Document, book: Id, binding: NotebookBinding, waiting: Surface?, now: Long, newId: () -> Id, seen: Id? = null): Pages {
+        val every = doc.surfaces(book, SurfaceKind.PAGE)
+        if (!binding.paged) return Pages(every, null)
+        val used = usedPages(doc, book, every)
+        val shown = maxOf(used, every.indexOfFirst { it.id == seen })
+        every.getOrNull(shown)?.let { return Pages(every.take(shown), it, every.drop(shown + 1), fresh = false, lingering = shown > used) }
+        val lastKey = every.lastOrNull()?.orderKey ?: ""
+        val w = waiting?.takeIf { it.orderKey > lastKey && every.none { s -> s.id == it.id } }
             ?: Surface(newId(), book, SurfaceKind.PAGE, orderKey = OrderKeys.after(lastKey), size = binding.surfaceSize, createdAt = now, modifiedAt = now)
-        return Pages(stored, w)
+        return Pages(every, w, lingering = shown > used)
+    }
+
+    /** How many of [every] page there are up to the last with something on it; the first always counts. */
+    private fun usedPages(doc: Document, book: Id, every: List<Surface>): Int {
+        val headed by lazy { doc.headings(book).mapTo(HashSet()) { it.page } }
+        val last = every.indexOfLast { p -> doc.hasInkOn(p.id) || (doc.clipsOn(p.id) + doc.objectsOn(p.id)).any { it.trashedAt == null } || p.id in headed }
+        return (last + 1).coerceIn(minOf(1, every.size), every.size)
     }
 
     /** Ops that store the waiting page [page] before a stroke on it, or nothing when it is stored. */
     fun materialize(pages: Pages, page: Id): List<Op> =
-        pages.waiting?.takeIf { it.id == page }?.let { listOf(Op.AddSurface(it)) } ?: emptyList()
+        pages.waiting?.takeIf { pages.fresh && it.id == page }?.let { listOf(Op.AddSurface(it)) } ?: emptyList()
 
     /** NOTE-05 reorder: moves [page] to sit before [before] (null: to the end). */
     fun move(doc: Document, workspace: Id, stored: List<Surface>, page: Id, before: Id?): Edit? {

@@ -311,6 +311,13 @@ class Document(
         return out
     }
 
+    /** Whether any ink is on [surface], without reading all of it. */
+    fun hasInkOn(surface: Id): Boolean {
+        val gone = HashSet<Id>()
+        synchronized(lock) { for ((id, e) in overlay) if (e.ink == null) gone += id else if (e.ink.portion.surface == surface) return true }
+        return reader.portionIds(surface, gone.size + 1).any { it !in gone }
+    }
+
     private fun snapshot(surface: Id, region: MmRect): Map<Id, Entry> = synchronized(lock) {
         overlay.filterValues { e -> e.ink == null || (e.ink.portion.surface == surface && e.ink.portion.bounds.intersects(region)) }
             .let { LinkedHashMap(it) }
