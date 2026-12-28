@@ -238,7 +238,7 @@ class TileRenderer(
         val highlighters = tints.filter { it.second.tool == ToolType.HIGHLIGHTER }
         if (highlighters.isNotEmpty()) {
             // One layer: a stroke never darkens itself (DISCARD), separate strokes combine (TOOL-04).
-            canvas.saveLayer(null, layer.apply { alpha = 255 })
+            canvas.saveWholeLayer(layer.apply { alpha = 255 })
             highlighters.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm, vector) }
             canvas.restore()
         }
@@ -246,7 +246,7 @@ class TileRenderer(
         // Wax: every pass builds up inside the layer, and the layer is composited at the cap,
         // so however often it is layered it never goes past the cap (W2).
         tints.filter { it.second.tool == ToolType.WAX }.groupBy { it.second.saturationCap }.forEach { (cap, wax) ->
-            canvas.saveLayer(null, layer.apply { alpha = (255 * cap).toInt() })
+            canvas.saveWholeLayer(layer.apply { alpha = (255 * cap).toInt() })
             wax.forEach { (p, s) -> drawInk(canvas, p, s, pxPerMm, vector) }
             canvas.restore()
         }

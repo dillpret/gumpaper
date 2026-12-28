@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.notebook.NotebookView
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.store.NotebookShelf
@@ -110,6 +111,40 @@ class EraserTest {
             assertEquals("a small eraser", 12.0, gaps[0], 6.0)
             assertEquals("a large one", 80.0, gaps[1], 6.0)
         } finally { on(s) { a -> a.study!!.input.eraserRadiusPx = was; true } }
+    }
+
+    /** After the first word on a tile only where the next ones went is drawn again, and the page looks as if all of it had been. */
+    @Test fun writingOnAFullTileLooksTheSameAsAllOfItDrawnAgain() = inNotebook { s, view ->
+        val (w, h) = on(s) { view().width.toFloat() to view().height.toFloat() }
+        val key = on(s) { a ->
+            val v = view(); val (x, y) = v.pageScreen(0, 0.0, 0.0); val level = TileGrid.levelFor(v.pxPerMm.toDouble()); val size = TileGrid.mmSize(level)
+            TileKey(a.study!!.notebook!!.pages.all[0].id, level, ((w * 0.5f - x) / v.pxPerMm / size).toInt(), ((h * 0.45f - y) / v.pxPerMm / size).toInt())
+        }
+        val (x0, y0, side) = on(s) { view().pageScreen(0, key.rect.minX, key.rect.minY).let { (x, y) -> Triple(x, y, (key.rect.width * view().pxPerMm).toFloat()) } }
+        fun tile(): Bitmap = on(s) { view().tiles.get(key)!!.bitmap.copy(Bitmap.Config.ARGB_8888, false) }
+        fun settled() = waitFor("the tile") { on(s) { a -> a.study!!.notebook!!.view.let { it.invalidate(); !it.live.wetAnywhere && it.tiles.busy == 0 && it.tiles.isFresh(key) } } }
+        val inks = on(s) { a -> a.study!!.bag.workshopContents().items.filter { it.stationery.tool in BrushStyle.INK_TOOLS }.distinctBy { it.stationery.tool } }
+        var strokes = 0
+        for (round in 0..2) for ((i, ink) in inks.withIndex()) {
+            on(s) { a -> a.study!!.hand.pickFromBag(ink); true }
+            // Lines that cross those before them, and the tile's edges.
+            val y = y0 + side * (0.15f + 0.6f * ((round * inks.size + i) % 7) / 7f)
+            pen(s, (0..60).map { (x0 + side * (0.1f + 0.35f * round + 0.6f * it / 60)) to y + side * 0.2f * sin(it / 5f) })
+            strokes++
+            waitFor("stroke $strokes kept") { on(s) { a -> a.study!!.notebook!!.let { n -> n.doc.inkIn(n.pages.all[0].id, EVERYWHERE).size >= strokes } } }
+            settled()
+        }
+        val mended = tile()
+        on(s) { view().tiles.invalidate(key.surface, key.rect); true }
+        settled()
+        val whole = tile()
+        assertTrue("written on", on(s) { true } && (0 until 512 * 512).count { whole.getPixel(it % 512, it / 512) != whole.getPixel(0, 0) } > 5_000)
+        assertEquals("pixels that change when all of it is drawn", 0, differ(mended, whole))
+        // Taking a stroke back draws again only where it was, too.
+        on(s) { a -> a.study!!.undo(); true }; Thread.sleep(200); settled()
+        val back = tile()
+        on(s) { view().tiles.invalidate(key.surface, key.rect); true }; settled()
+        assertEquals("after undo", 0, differ(back, tile()))
     }
 
     /** While the eraser is down only the part it touched is drawn again, and the page looks as if all of it had been. */

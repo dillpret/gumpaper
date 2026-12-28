@@ -379,7 +379,9 @@ class TileCache(
             return Tile(was.bitmap, was.shine, jobEpoch)
         }
         val r = MmRect(whole.minX + x0 / px, whole.minY + y0 / px, whole.minX + x1 / px, whole.minY + y1 / px)
-        val content = source.content(key, r) ?: return null
+        // All the ink that shows here, as far as it may reach past its bounds, though no more than the whole tile is drawn from.
+        val near = MmRect(maxOf(whole.minX, r.minX - EDGE_ROOM_MM), maxOf(whole.minY, r.minY - EDGE_ROOM_MM), minOf(whole.maxX, r.maxX + EDGE_ROOM_MM), minOf(whole.maxY, r.maxY + EDGE_ROOM_MM))
+        val content = source.content(key, near) ?: return null
         val bmp = synchronized(bases) { bases.remove(key) }?.takeIf { it.epoch == was.epoch }?.bitmap
             ?: was.bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return null
         val t1 = System.nanoTime()
