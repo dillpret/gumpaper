@@ -62,7 +62,7 @@ class BackupFile(private val host: BackupHost, private val work: File, private v
             try {
                 // A damaged database must never take the place of a good backup.
                 val check = store.db.query("PRAGMA quick_check(1)") { it.string(0) }.firstOrNull()
-                if (check != "ok") throw BackupException(Problem.UNSAVED, "the saved data fails its check: $check")
+                if (check != "ok") throw BackupException(Problem.BAG_DAMAGED, "the saved data fails its check: $check")
                 schema = store.db.userVersion
                 listed = store.bags().flatMap { store.pictures(it.id) }
             } finally { store.db.close() }

@@ -10,7 +10,7 @@ import app.gumpaper.store.SaveStatus
 
 /**
  * The save notice (SAVE-05, SAVE-06): hidden while saving works, a small persistent card while
- * it fails. It never blocks writing: touches pass through it, and all ink stays in memory while
+ * it fails or when a change was lost. It never blocks writing: touches pass through it, and all ink stays in memory while
  * the save queue retries.
  */
 class SaveWarning(context: Context) : TextView(context) {
@@ -39,6 +39,8 @@ class SaveWarning(context: Context) : TextView(context) {
         is SaveStatus.Failing ->
             if (s.diskFull) "Storage is full, so your latest work isn't saved yet. It's safe in memory and saving keeps retrying. Free some space on the tablet."
             else "Your latest work isn't saved yet (${s.reason}). It's safe in memory and saving keeps retrying."
+        is SaveStatus.Lost ->
+            "${if (s.count == 1) "One change" else "${s.count} changes"} could not be saved and will be gone when GumPaper closes (${s.reason}). Everything else is saved."
         else -> null
     }
 

@@ -81,4 +81,28 @@ class EditsTest {
             s.db.close()
         }
     }
+
+    @Test fun anUnreadableUndoStepNeverKeepsABookShut() {
+        val s = open()
+        val bag = Bag(Id.new(), 1).also(s::insertBag); val book = Id.new(); s.insertBook(Book(book, bag.id, BookKind.BIBLE, null, 1))
+        fun step(n: Int) = Edit(Id.new(), book, listOf(Op.AddSwatch(bag.id, n, n)))
+        val h = Edits.loadHistory(s, book, 100)
+        repeat(4) { i -> val e = step(i); Edits.recordWrite(e, h.record(e), 2).apply(s) }
+        s.db.exec("UPDATE history SET data = ? WHERE seq = 2", byteArrayOf(99, 1, 2))
+        val why = ArrayList<Throwable>()
+        val again = Edits.loadHistory(s, book, 100, why::add)
+        assertEquals(2, again.depth, "what came after it can still be undone"); assertEquals(1, why.size)
+        // Two are undone, the first of them unreadable: what is done can be undone, but redo has nothing safe to start from.
+        s.db.exec("UPDATE history SET done = 0 WHERE seq >= 3"); s.db.exec("UPDATE history SET data = ? WHERE seq = 3", byteArrayOf(99))
+        s.db.exec("DELETE FROM history WHERE seq = 2")
+        val half = Edits.loadHistory(s, book, 100); assertEquals(1, half.depth); assertTrue(!half.canRedo)
+        // The next step gets a number of its own, and the abandoned ones stay out of the way.
+        val e = step(9); Edits.recordWrite(e, half.record(e), 3).apply(s)
+        val last = Edits.loadHistory(s, book, 100); assertEquals(2, last.depth); assertTrue(!last.canRedo)
+        assertEquals(e.action, last.undo()!!.first.action)
+        // The newest step is the bad one: nothing is left to undo, and the book still opens.
+        s.db.exec("UPDATE history SET data = ? WHERE done = 1", byteArrayOf(99))
+        assertEquals(0, Edits.loadHistory(s, book, 100).depth)
+        s.db.close()
+    }
 }

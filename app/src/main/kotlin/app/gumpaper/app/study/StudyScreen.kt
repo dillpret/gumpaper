@@ -89,7 +89,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     var notebook: NotebookMode? = null
         private set
     internal val scrolls = BibleShelf.scrolls(graph.reader, bible)
-    internal val history: History = Edits.loadHistory(graph.reader, bible.id, HISTORY_DEPTH)
+    internal val history: History = Edits.loadHistory(graph.reader, bible.id, HISTORY_DEPTH, graph::noUndo)
     val doc = Document(graph.reader, graph.saves, history)
     internal val page = StudyView(context, graph.budget, graph.meshes, graph.reader, doc, graph.standIns)
     internal val ipv = InProgressStrokesView(context)
