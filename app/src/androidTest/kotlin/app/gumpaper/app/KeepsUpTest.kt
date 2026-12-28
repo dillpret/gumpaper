@@ -51,7 +51,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class KeepsUpTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
-    private val graph = AppGraph.get(inst.targetContext)
+    private val graph by lazy { AppGraph.get(inst.targetContext) }
     private val slow = ArrayList<String>()
 
     private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T { var r: T? = null; s.onActivity { r = f(it) }; return r!! }
@@ -140,7 +140,7 @@ class KeepsUpTest {
                 waitFor("study") { on(s) { it.study != null && it.study!!.width > 0 } }
                 on(s) { a -> a.study!!.openNotebook(book); true }
                 val nb = { a: MainActivity -> a.study!!.notebook!!.view }
-                fun settled() { waitFor("tiles") { on(s) { a -> a.study!!.notebook?.view?.let { it.tiles.busy == 0 && it.pxPerMm > 0f } == true } }; Thread.sleep(300) }
+                fun settled() { waitFor("tiles") { on(s) { a -> a.study!!.notebook?.view?.let { it.invalidate(); it.tiles.busy == 0 && it.pxPerMm > 0f } == true } }; Thread.sleep(300) }
                 fun page(i: Int) { on(s) { a -> nb(a).showPage(i, animate = false); true }; settled() }
                 settled()
                 val (w, h) = on(s) { a -> nb(a).let { it.width.toFloat() to it.height.toFloat() } }
@@ -215,7 +215,7 @@ class KeepsUpTest {
                 fun measure(book: Book, full: Boolean): Map<String, Cost> {
                     waitFor("study") { on(s) { it.study != null && it.study!!.width > 0 } }
                     on(s) { a -> a.study!!.onOpenBible?.invoke(book); true }
-                    fun settled() { waitFor("the page") { on(s) { a -> a.study?.let { it.bible.id == book.id && it.page.pxPerMm > 0f && it.page.tiles.busy == 0 && it.page.isFresh(it.page.visibleMm()) } == true } }; Thread.sleep(300) }
+                    fun settled() { waitFor("the page") { on(s) { a -> a.study?.let { it.page.invalidate(); it.bible.id == book.id && it.page.pxPerMm > 0f && it.page.tiles.busy == 0 && it.page.isFresh(it.page.visibleMm()) } == true } }; Thread.sleep(300) }
                     waitFor("the Bible") { on(s) { a -> a.study?.bible?.id == book.id && a.study!!.page.pxPerMm > 0f } }
                     on(s) { a -> a.study!!.let { st -> val p = st.bookIndex("PSA"); st.jumpTo(p.coerceAtLeast(0), 1) }; true }; Thread.sleep(500); settled()
                     val which = if (full) "full Bible" else "little written"; val out = LinkedHashMap<String, Cost>()
