@@ -39,6 +39,12 @@ class ObjectShapeTest {
         }
     }
 
+    @Test fun `edges already cut never change`() {
+        // The third point of each edge as version 0.1 cut it. If this fails, everybody's torn paper has moved.
+        fun third(e: CutEdge) = ObjectShape.outline(size, ObjectLook(edge = e, seed = 5))!!.rings[0].let { r -> "%.3f %.3f".format(java.util.Locale.ROOT, r[4], r[5]) }
+        assertEquals("TORN 2.098 0.350, DECKLED 2.200 0.657, SCALLOPED 2.878 0.371, PINKED 3.728 1.300", (CutEdge.entries - CutEdge.STRAIGHT).joinToString { "$it ${third(it)}" })
+    }
+
     @Test fun `a frame takes ink and a Polaroid has room for a caption at its foot`() {
         val o = ObjectShape.outline(size, ObjectLook(frame = FrameStyle.POLAROID, frameMm = 5.0))!!
         assertTrue(o.contains(45.0, 60.0 + 12.0), "the strip below the picture is part of the object")

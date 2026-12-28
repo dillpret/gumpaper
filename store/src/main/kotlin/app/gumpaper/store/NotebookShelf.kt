@@ -263,7 +263,5 @@ object NotebookShelf {
     /** A region larger than any page or canvas, for reading all of a surface's ink. */
     val EVERYWHERE = MmRect(-1e9, -1e9, 1e9, 1e9)
 
-    /** Meta key of a notebook's remembered place (NAV-02). */
-    fun placeKey(book: Id) = "notebook.place.$book"
 }
 

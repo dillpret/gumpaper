@@ -18,7 +18,7 @@ import kotlin.math.hypot
  * pen's pressure and timing, so it draws with the real brush.
  */
 class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
-    enum class Space { STRIP, OBJECT }
+    enum class Space(val code: Int) { STRIP(0), OBJECT(1) }
 
     /**
      * One line: [xy] holds x, y pairs in the label's millimetres. [style] is the interned look of
@@ -83,7 +83,7 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
         val out = ByteArrayOutputStream()
         DataOutputStream(out).use { o ->
             o.writeByte(FORMAT)
-            o.writeByte(space.ordinal)
+            o.writeByte(space.code)
             o.writeInt(strokes.size)
             for (s in strokes) {
                 o.writeInt(s.argb); o.writeFloat(s.widthMm)
@@ -119,7 +119,7 @@ class LabelInk(val strokes: List<Stroke>, val space: Space = Space.STRIP) {
                         Stroke(argb, w, FloatArray(n * 2) { i.readShort() / 100f })
                     })
                     2, 3 -> {
-                        val space = Space.entries[i.readUnsignedByte()]
+                        val space = i.readUnsignedByte().let { c -> Space.entries.first { it.code == c } }
                         LabelInk(List(i.readInt()) {
                             val argb = i.readInt(); val w = i.readFloat(); val flags = i.readUnsignedByte()
                             val style = if (flags and 1 != 0) Id.of(i.readLong(), i.readLong()) else null

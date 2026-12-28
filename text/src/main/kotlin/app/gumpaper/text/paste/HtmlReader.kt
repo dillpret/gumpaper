@@ -10,6 +10,32 @@ import app.gumpaper.text.paste.TypedText.Kind
  */
 internal object HtmlReader {
     private class Open(val tag: String, val bold: Boolean, val italic: Boolean)
+
+    /** The tags still open, with how many there are of each: a page full of stray closing tags must not search them all for each. */
+    private class OpenTags {
+        private val stack = ArrayList<Open>()
+        private val count = HashMap<String, Int>()
+        val last get() = stack.lastOrNull()
+
+        fun open(o: Open) { stack += o; count.merge(o.tag, 1, Int::plus) }
+        fun shut(): String = stack.removeAt(stack.lastIndex).tag.also { count.merge(it, -1, Int::plus) }
+
+        /** Closes the last open [tag] and all that was opened inside it, telling [closed] of each; false when none is open. */
+        fun shut(tag: String, closed: (String) -> Unit): Boolean {
+            if ((count[tag] ?: 0) == 0) return false
+            do { val t = shut(); closed(t) } while (t != tag)
+            return true
+        }
+
+        /** The end tags people leave out: a new item ends the last one, a new block an open paragraph. */
+        fun endsBefore(tag: String): Boolean = when (tag) {
+            "li", "tr" -> last?.tag == tag
+            "td", "th" -> last?.tag == "td" || last?.tag == "th"
+            in BLOCKS -> last?.tag == "p"
+            else -> false
+        }
+    }
+
     private class ListLevel(val numbered: Boolean, var next: Int)
 
     private val SKIPPED = setOf("script", "style", "head", "title", "template", "noscript", "svg", "math", "object", "iframe", "select", "textarea", "button")
@@ -19,11 +45,7 @@ internal object HtmlReader {
 
     fun read(html: String): TypedText {
         val b = TypedTextBuilder()
-        val stack = ArrayList<Open>()
-        // How many of each tag are open: a page full of stray closing tags must not search the whole stack for each.
-        val opened = HashMap<String, Int>()
-        fun open(o: Open) { stack += o; opened.merge(o.tag, 1, Int::plus) }
-        fun shut(): String = stack.removeAt(stack.lastIndex).tag.also { opened.merge(it, -1, Int::plus) }
+        val tags = OpenTags()
         val lists = ArrayList<ListLevel>()
         var bold = false; var italic = false
         var pre = 0
@@ -31,7 +53,7 @@ internal object HtmlReader {
         var i = 0
         val n = html.length
 
-        fun restyle() { bold = stack.lastOrNull()?.bold ?: false; italic = stack.lastOrNull()?.italic ?: false }
+        fun restyle() { bold = tags.last?.bold ?: false; italic = tags.last?.italic ?: false }
         fun say(raw: String) {
             val t = Entities.decode(raw)
             if (heading > 0 && !b.open) b.begin(Kind.HEADING, heading)
@@ -65,11 +87,8 @@ internal object HtmlReader {
             val tag = body.takeWhile { it.isLetterOrDigit() }.lowercase()
             i = gt + 1
             if (closing) {
-                val at = if ((opened[tag] ?: 0) == 0) -1 else stack.indexOfLast { it.tag == tag }
                 // A stray closing tag still ends its block; one that skips others closes them too.
-                if (at < 0) { if (tag in BLOCKS) b.end(); continue }
-                while (stack.size > at) closed(shut())
-                restyle()
+                if (tags.shut(tag, ::closed)) restyle() else if (tag in BLOCKS) b.end()
                 continue
             }
             if (tag in SKIPPED) {
@@ -81,10 +100,7 @@ internal object HtmlReader {
                 "hr" -> { b.end(); continue }
             }
             if (tag in VOID) continue
-            // The end tags people leave out: a new item ends the last one, a new block an open paragraph.
-            val implied = when (tag) { "li" -> stack.lastOrNull()?.tag == "li"; "td", "th" -> stack.lastOrNull()?.tag.let { it == "td" || it == "th" }
-                "tr" -> stack.lastOrNull()?.tag == "tr"; in BLOCKS -> stack.lastOrNull()?.tag == "p"; else -> false }
-            if (implied) { closed(shut()); restyle() }
+            if (tags.endsBefore(tag)) { closed(tags.shut()); restyle() }
             if (tag in BLOCKS && !(tag != "li" && lists.isNotEmpty() && !b.open)) b.end()
             when (tag) {
                 "ul" -> lists += ListLevel(false, 1)
@@ -106,7 +122,7 @@ internal object HtmlReader {
                 property(st, "font-weight")?.let { w -> bo = w.startsWith("bold") || (w.toIntOrNull() ?: 0) >= 600 }
                 property(st, "font-style")?.let { s -> it2 = s.startsWith("italic") || s.startsWith("oblique") }
             }
-            if (!body.endsWith("/")) { open(Open(tag, bo, it2)); restyle() }
+            if (!body.endsWith("/")) { tags.open(Open(tag, bo, it2)); restyle() }
         }
         return b.build()
     }

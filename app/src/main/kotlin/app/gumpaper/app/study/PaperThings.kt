@@ -136,7 +136,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
     fun finishLoose(): Boolean {
         val place = loosePlace() ?: return false
         if (place.gestures.carrying) return false
-        commitAll(place, place.layer.loose.map { it to it.copy(unfinished = false) })
+        commitAll(place, place.layer.loose.map { it to clipArt.finished(it) })
         return true
     }
 

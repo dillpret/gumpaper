@@ -8,3 +8,4 @@ local.properties
 *.keystore
 signing.properties
 !signing/preview.keystore
+__pycache__/

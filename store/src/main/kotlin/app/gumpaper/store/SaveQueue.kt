@@ -152,6 +152,7 @@ class SaveQueue(
             store.setMeta(key, value)
             lateSettings.remove(key)
         } catch (t: Exception) {
+            onTrouble("the setting $key is saved later", t)
             lateSettings[key] = value
             submit(PendingWrite("setting $key") { s -> lateSettings[key]?.let { s.setMeta(key, it) } })
         }

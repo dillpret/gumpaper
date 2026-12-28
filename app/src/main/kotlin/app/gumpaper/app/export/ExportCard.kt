@@ -162,13 +162,16 @@ class ExportCard(
                     if (hook != null) hook(files)
                     else context.startActivity(Exporter.shareIntent(context, files, f))
                     close()
-                }.onFailure { e ->
-                    Log.w("GumPaper", "export failed", e)
-                    share.isEnabled = true; share.alpha = 1f
-                    status.text = if (SaveQueue.isDiskFull(e)) "There is no room on the tablet for this export. Free some space, then try again." else "That didn't work. Nothing was changed; try again."
-                }
+                }.onFailure(::failed)
             }
         }
+    }
+
+    private fun failed(e: Throwable) {
+        Log.w("GumPaper", "export failed", e)
+        share.isEnabled = true; share.alpha = 1f
+        status.text = if (SaveQueue.isDiskFull(e)) "There is no room on the tablet for this export. Free some space, then try again."
+            else "That didn't work. Nothing was changed; try again."
     }
 
     private fun close() {

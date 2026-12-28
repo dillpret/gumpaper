@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.study.ClipArt
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -22,6 +23,9 @@ import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.Settings
+import app.gumpaper.store.printedClip
+import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.NotebookBinding
 import java.io.File
 import java.io.FileOutputStream
@@ -237,6 +241,12 @@ class ClippingTest {
             shot("35c-clip-done-asks")
             clickDesc(s, { it.study!!.things.looseBar }, "Done")
             waitFor("finished") { !current().unfinished }
+            // ENG-01: its lines are kept, and are what is drawn from now on, whatever would be set today.
+            val done = current(); graph.saves.flush()
+            val kept = FrozenLayout.decode(graph.reader.printedClip(done.printed!!)!!.layout)
+            val drawn = ClipArt(graph).layout(done, done.widthMm / 2)!!
+            assertEquals(done.widthMm, drawn.widthMm, 0.01)
+            assertEquals(kept.lines.size, drawn.lines.size)
             val finished = current()
             writeOnIt()
             waitFor("ink on the clipping") { ink() > 0 }
@@ -287,7 +297,7 @@ class ClippingTest {
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
         // All of it happens in a Bible of its own, thrown away after, so the first one stays as the other tests expect.
         val other = BibleSetup.firstBible(graph)!!
-        val bible = graph.onSaveThread { s -> BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> }.also { s.setMeta(BibleSetup.LAST_KEY, it.id.toString()) } }
+        val bible = graph.onSaveThread { s -> BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> }.also { s.setMeta(Settings.LAST_BIBLE, it.id.toString()) } }
         val laid = ArrayList<ScriptureClip>()
         try {
             ActivityScenario.launch(MainActivity::class.java).use { s ->
@@ -333,7 +343,7 @@ class ClippingTest {
                 graph.saves.flush()
                 // Its note opened the margin, which is remembered; the next tests start with it shut.
                 s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.nav.%'")
-                s.setMeta(BibleSetup.LAST_KEY, other.id.toString())
+                s.setMeta(Settings.LAST_BIBLE, other.id.toString())
                 s.disposeBook(bible.id)
             }
         }

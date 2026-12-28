@@ -8,6 +8,8 @@ import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.SaveQueue
+import app.gumpaper.store.Settings
+import app.gumpaper.store.StarterBag
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.NotABiblePackageException
 import app.gumpaper.text.PackageException
@@ -72,11 +74,32 @@ object BibleSetup {
         return BibleShelf.drafts(store, bag.id).firstOrNull() ?: BibleShelf.newDraft(store, bag.id, source, BibleBinding(), now, Id::new)
     }
 
+    /** Binds [draft] with [binding]'s choices, in the study and in the bag at once. Runs on the save thread. */
+    fun bind(graph: AppGraph, draft: Book, binding: BibleBinding, firstLaunch: Boolean, progress: (Int, Int) -> Unit): Book {
+        val store = graph.writer
+        // Choices still waiting to be saved would come too late for a bound book.
+        graph.saves.flush()
+        BibleShelf.saveDraft(store, draft.id, binding)
+        // BIBLE-10: binding another Bible keeps the default; the first one bound becomes it.
+        val before = BibleShelf.defaultBible(store, draft.bag)
+        val now = System.currentTimeMillis()
+        return BibleShelf.bindDraft(store, draft.id, PaintMeasurer(graph.fonts), now, Id::new, progress) { book ->
+            if (store.meta(Settings.defaultBible(book.bag)).isNullOrEmpty()) BibleShelf.setDefaultBible(store, book.bag, (before ?: book).id)
+            // First launch: the starter pens suit the chosen look (owner, 2026-12-19).
+            if (firstLaunch) StarterBag.seedIfEmpty(store, book.bag, Id::new, now, night = binding.night)
+        }
+    }
+
+    /** Why a Bible was not bound, in plain words. */
+    fun notBound(e: Throwable): String =
+        if (SaveQueue.isDiskFull(e)) "Storage is full, so this Bible is not bound yet. Your choices are kept. Free some space on the tablet, then bind it again."
+        else "This Bible could not be bound. Your choices are kept. Try again."
+
     /** The Bible to open: the one last open (NAV-02), else the default one, if any is bound. */
     fun firstBible(graph: AppGraph): Book? {
         val bag = graph.reader.bags().firstOrNull() ?: return null
         val all = BibleShelf.bibles(graph.reader, bag.id)
-        val last = graph.reader.meta(LAST_KEY)
+        val last = graph.reader.meta(Settings.LAST_BIBLE)
         return all.firstOrNull { it.id.toString() == last } ?: BibleShelf.defaultBible(graph.reader, bag.id)
     }
 
@@ -91,5 +114,4 @@ object BibleSetup {
         BibleShelf.newDraft(store, from.bag, from.textSource!!, BibleShelf.binding(store, from.id) ?: BibleBinding(), System.currentTimeMillis(), Id::new)
     }
 
-    const val LAST_KEY = BibleShelf.LAST_KEY
 }

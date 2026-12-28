@@ -126,11 +126,11 @@ object BibleShelf {
     /** The default Bible of [bag] (BIBLE-10): the one the owner chose, else the oldest bound one. */
     fun defaultBible(store: Store, bag: Id): Book? {
         val all = bibles(store, bag)
-        val chosen = store.meta("bible.default.$bag")
+        val chosen = store.meta(Settings.defaultBible(bag))
         return all.firstOrNull { it.id.toString() == chosen } ?: all.firstOrNull()
     }
 
-    fun setDefaultBible(store: Store, bag: Id, book: Id) = store.setMeta("bible.default.$bag", book.toString())
+    fun setDefaultBible(store: Store, bag: Id, book: Id) = store.setMeta(Settings.defaultBible(bag), book.toString())
 
     /** BIBLE-08: a Bible may go to the wastebasket only while another bound one stays in its bag. */
     fun canTrash(store: Store, book: Book): Boolean = bibles(store, book.bag).any { it.id != book.id }
@@ -149,8 +149,7 @@ object BibleShelf {
                 val next = bibles(store, book.bag).firstOrNull { it.id == newDefault } ?: bibles(store, book.bag).first()
                 setDefaultBible(store, book.bag, next.id)
             }
-            store.setMeta("study.nav.${book.id}", "")
-            if (store.meta(LAST_KEY) == book.id.toString()) store.setMeta(LAST_KEY, "")
+            if (store.meta(Settings.LAST_BIBLE) == book.id.toString()) store.setMeta(Settings.LAST_BIBLE, "")
         }
         return true
     }
@@ -170,7 +169,7 @@ object BibleShelf {
             // source and look, and their reference, but lead nowhere.
             val binding = store.binding(book.id)?.first
             if (book.textSource != null && binding != null && clippingsElsewhere(store, book.id) > 0)
-                store.setMeta(ghostKey(book.id), "${book.textSource}\n$binding")
+                store.setMeta(Settings.ghost(book.id), "${book.textSource}\n$binding")
             store.disposeBook(book.id)
         }
     }
@@ -178,11 +177,9 @@ object BibleShelf {
     /** Live clippings cut from Bible [book] that lie in other books (its delete warning says how many, CLIP-11). */
     fun clippingsElsewhere(store: Store, book: Id): Int = store.clipsFrom(book).count { it.trashedAt == null && it.book != book }
 
-    private fun ghostKey(book: Id) = "bible.ghost.$book"
-
     /** A disposed Bible's text source and look, kept for its clippings (CLIP-11), or null. */
     fun ghost(store: Store, book: Id): Pair<Id, BibleBinding>? {
-        val v = store.meta(ghostKey(book))?.takeIf { it.isNotEmpty() } ?: return null
+        val v = store.meta(Settings.ghost(book))?.takeIf { it.isNotEmpty() } ?: return null
         val nl = v.indexOf('\n').takeIf { it > 0 } ?: return null
         return runCatching { Id.parse(v.substring(0, nl)) to BibleBindingJson.decode(v.substring(nl + 1)) }.getOrNull()
     }
@@ -202,17 +199,12 @@ object BibleShelf {
         }
     }
 
-    /** Meta key holding the marks a deleted note was linked to, so a restore can link them again. */
-    fun noteLinksKey(note: Id) = "note.links.$note"
-
-    fun saveNoteLinks(store: Store, note: Id, marks: List<Id>) = store.setMeta(noteLinksKey(note), marks.joinToString(","))
+    /** Keeps the marks a deleted note was linked to, so a restore can link them again. */
+    fun saveNoteLinks(store: Store, note: Id, marks: List<Id>) = store.setMeta(Settings.noteLinks(note), marks.joinToString(","))
 
     /** The marks [note] had when deleted that still exist and belong to no other note. */
-    fun noteLinks(store: Store, note: Id): List<Id> = store.meta(noteLinksKey(note)).orEmpty().split(',').filter { it.isNotEmpty() }
+    fun noteLinks(store: Store, note: Id): List<Id> = store.meta(Settings.noteLinks(note)).orEmpty().split(',').filter { it.isNotEmpty() }
         .map(Id::parse).filter { m -> store.mark(m)?.let { it.annotation == null } == true }
-
-    /** Meta key of the Bible last open in study. */
-    const val LAST_KEY = "study.last.bible"
 
     /** The scrolls of a bound Bible in canonical order, with Bible book names. */
     fun scrolls(store: Store, book: Book): List<Scroll> {

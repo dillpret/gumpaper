@@ -33,6 +33,7 @@ import app.gumpaper.store.StarterBag
 import app.gumpaper.store.Store
 import app.gumpaper.store.Workshop
 import app.gumpaper.store.backup.DataSwap
+import app.gumpaper.store.pastedText
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -86,7 +87,7 @@ class AppGraph(context: Context) {
      * else. The whole file is only checked when damage was met before, as that takes a while.
      */
     var partlyDamaged: Boolean = damaged.suspected && restored != DataSwap.Outcome.Restored &&
-        runCatching { reader.db.query("PRAGMA quick_check(1)") { it.string(0) }.firstOrNull() == "ok" }.getOrDefault(false).not()
+        runCatching { reader.db.query("PRAGMA quick_check(1)") { it.string(0) }.firstOrNull() == "ok" }.onFailure { Log.w("GumPaper", "the damaged bag was not checked", it) }.getOrDefault(false).not()
         private set
     /** The owner goes on with the bag as it is, until damage is met again. */
     fun goOnDamaged() { partlyDamaged = false; damaged.cleared() }
@@ -208,10 +209,10 @@ class AppGraph(context: Context) {
 
     /**
      * The bag's one shared history (NAV-04), kept in memory so a Bible switch reads the same
-     * entries before the save thread has written them. [legacy] supplies older saved entries.
+     * entries before the save thread has written them.
      */
-    fun nav(bag: Id, key: String, legacy: () -> String?): NavHistory =
-        navs.getOrPut(bag) { NavHistory.decode(reader.meta(key) ?: legacy()) }
+    fun nav(bag: Id, key: String): NavHistory =
+        navs.getOrPut(bag) { NavHistory.decode(reader.meta(key)) }
 
     @Volatile private var workshopCache: Workshop? = null
 

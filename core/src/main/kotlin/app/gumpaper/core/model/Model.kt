@@ -354,15 +354,23 @@ data class Annotation(
 class PastedText(val id: Id, val book: Id, val content: ByteArray, val layout: ByteArray, val look: String)
 
 /**
+ * The lines of a finished scripture clipping exactly as they were set (ENG-01, ENG-16): [layout]
+ * alone decides where its words stand, so writing on them stays on them whatever later versions
+ * make of fonts and line breaks. Never changed. [book] is the book the clipping lies in.
+ */
+class PrintedClip(val id: Id, val book: Id, val layout: ByteArray)
+
+/**
  * A scripture clipping placed on a surface (CLIP-01, XREF-05). [surface] is its own surface of
  * kind SCRIPTURE_CLIPPING (so it can take handwriting later, CLIP-05, CLIP-07); its parent is the
  * surface it lies on (a Bible scroll, a margin section, later a notebook page) and its size is
  * the clipping's width and typeset height. [sourceBook] is the Bible copy whose text and style it
  * shows (XREF-06); [bookCode] and the chapter and verse numbers say which verses (CLIP-06: within
  * one book). [xMm], [yMm] are its top-left on the parent; [rotDeg] (about its top-left) and
- * [scale] come from moving it (OBJECT-09). Nothing about the text is copied: it is typeset from
+ * [scale] come from moving it (OBJECT-09). While it is loose it is typeset from
  * the source Bible at the surface's width, so a clipping rewraps only by changing that width,
- * which stops once it is finished (CLIP-07, CLIP-14). [taped] pins it to its paper (CLIP-05). The
+ * which stops once it is finished (CLIP-07, CLIP-14): from then on it shows the lines kept in
+ * [printed]. [taped] pins it to its paper (CLIP-05). The
  * surface's book is the book it lies in (a Bible or a notebook), so a backlink
  * knows where to go (CLIP-08).
  *
@@ -393,10 +401,13 @@ data class ScriptureClip(
     /** Its shape, edge and frame (OBJECT-17: rectangle or rounded corners); plain is the scissor-cut scrap. */
     val look: ObjectLook = ObjectLook(),
     val unfinished: Boolean = false,
+    /** Its [PrintedClip], from when it is finished. Pasted text keeps its lines in [pasted]. */
+    val printed: Id? = null,
 ) : Placed {
     init {
         val kind = if (pasted != null) SurfaceKind.TEXT_CLIPPING else SurfaceKind.SCRIPTURE_CLIPPING
         require(surface.kind == kind && surface.parent != null) { "a clipping is a $kind surface on a parent" }
+        require(printed == null || !unfinished) { "a loose clipping's lines can still change" }
         require(toChapter > fromChapter || (toChapter == fromChapter && toVerse >= fromVerse)) { "a clipping's range runs forwards" }
     }
     override fun placedAt(xMm: Double, yMm: Double, rotDeg: Float, scale: Float) = copy(xMm = xMm, yMm = yMm, rotDeg = rotDeg, scale = scale)

@@ -454,7 +454,7 @@ class WorkshopTest {
         assertEquals(s.workshop().contents.notebookDivider, seeded.divider)
         // An older bag: the stencil at its old place, never moved by hand.
         s.writer.setPlace(stencil(), seeded.copy(xMm = 24.0))
-        s.writer.db.exec("DELETE FROM meta WHERE key = ?", "bag.notebookroom.${s.bag}")
+        s.writer.db.exec("DELETE FROM meta WHERE key = ?", Settings.seeded("notebookroom", s.bag))
         StarterBag.makeRoomForNotebooksOnce(s.writer, s.bag)
         assertEquals(seeded.xMm, s.writer.place(stencil())!!.xMm)
         // Put back by hand, it stays.

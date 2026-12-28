@@ -33,18 +33,16 @@ import android.widget.Switch
 import android.widget.TextView
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.HelpDot
+import app.gumpaper.app.BibleSetup
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.BuildInTurn
-import app.gumpaper.core.Id
 import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.Book
-import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.PendingWrite
-import app.gumpaper.store.SaveQueue
-import app.gumpaper.store.StarterBag
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BundledFonts
 import app.gumpaper.text.layout.FontRef
@@ -84,7 +82,7 @@ class BindingWorkshop(
      */
     internal var marginShare: Double = run {
         val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        val saved = runCatching { graph.reader.meta("study.split." + if (portrait) "portrait" else "landscape") }.getOrNull()?.split(',')?.getOrNull(0)?.finiteDouble()
+        val saved = runCatching { graph.reader.meta(Settings.split(portrait)) }.getOrNull()?.split(',')?.getOrNull(0)?.finiteDouble()
         (saved ?: if (portrait) 0.5 else 2.0 / 3).coerceIn(MIN_SHARE, MAX_SHARE)
     }
         set(v) { field = v.coerceIn(MIN_SHARE, MAX_SHARE); preview.invalidate(); tryOut?.board?.invalidate() }
@@ -520,31 +518,19 @@ class BindingWorkshop(
         busy = status
         addView(status, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         graph.saveHandler.post {
-            val result = runCatching {
-                // Choices still waiting to be saved would come too late for a bound book.
-                graph.saves.flush()
-                BibleShelf.saveDraft(graph.writer, draft.id, b)
-                // BIBLE-10: binding another Bible keeps the default; the first one bound becomes it.
-                val before = BibleShelf.defaultBible(graph.writer, draft.bag)
-                BibleShelf.bindDraft(graph.writer, draft.id, PaintMeasurer(graph.fonts), System.currentTimeMillis(), Id::new, progress = { done, total ->
-                    main.post { status.text = "Setting the type: book $done of $total" }
-                }) { book ->
-                    if (graph.writer.meta("bible.default.${book.bag}").isNullOrEmpty()) BibleShelf.setDefaultBible(graph.writer, book.bag, (before ?: book).id)
-                    // First launch: the starter pens suit the chosen look (owner, 2026-12-19).
-                    if (firstLaunch) StarterBag.seedIfEmpty(graph.writer, book.bag, Id::new, System.currentTimeMillis(), night = b.night)
-                }
-            }
+            val result = runCatching { BibleSetup.bind(graph, draft, b, firstLaunch) { done, total -> main.post { status.text = "Setting the type: book $done of $total" } } }
             // Not this view's own queue: that stands still once the view is gone, and the Bible is bound all the same.
             main.post {
                 removeView(status); busy = null
-                result.onSuccess { onBound(it) }.onFailure {
-                    Log.w("GumPaper", "the Bible was not bound", it)
-                    problem = if (SaveQueue.isDiskFull(it)) "Storage is full, so this Bible is not bound yet. Your choices are kept. Free some space on the tablet, then bind it again."
-                        else "This Bible could not be bound. Your choices are kept. Try again."
-                    if (isAttachedToWindow) AlertDialog.Builder(context).setMessage(problem).setPositiveButton("OK", null).show()
-                }
+                result.onSuccess(onBound).onFailure(::notBound)
             }
         }
+    }
+
+    private fun notBound(e: Throwable) {
+        Log.w("GumPaper", "the Bible was not bound", e)
+        problem = BibleSetup.notBound(e)
+        if (isAttachedToWindow) AlertDialog.Builder(context).setMessage(problem).setPositiveButton("OK", null).show()
     }
 
     fun release() { preview.release() }

@@ -39,6 +39,7 @@ import app.gumpaper.store.PendingWrite
 import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
 import app.gumpaper.store.Schema
+import app.gumpaper.store.Settings
 import app.gumpaper.store.StarterBag
 import app.gumpaper.store.Store
 import app.gumpaper.store.backup.Problem
@@ -213,7 +214,7 @@ class FailureScreenTest {
             on(s) { it.study!!.desk.trashNotebook(book) }
             waitFor("it works again") { graph.reader.books(first.bag).single { it.id == book.id }.trashedAt != null }
         }
-        graph.onSaveThread { s -> s.setMeta(BibleSetup.LAST_KEY, first.id.toString()); BibleShelf.setDefaultBible(s, first.bag, first.id) }
+        graph.onSaveThread { s -> s.setMeta(Settings.LAST_BIBLE, first.id.toString()); BibleShelf.setDefaultBible(s, first.bag, first.id) }
     }
 
     @Test fun aNotebookThatCannotBeBoundKeepsItsChoices() = inStudy { s ->
@@ -244,7 +245,7 @@ class FailureScreenTest {
         waitFor("the new Bible") { on(s) { a -> a.study?.let { it.bible.id != was.id } == true } }
         val new = on(s) { it.study!!.bible }.also { made += it.id }
         assertEquals(Color.RED, BibleShelf.binding(graph.reader, new.id)!!.coverArgb)
-        graph.onSaveThread { it.setMeta(BibleSetup.LAST_KEY, was.id.toString()) }
+        graph.onSaveThread { it.setMeta(Settings.LAST_BIBLE, was.id.toString()) }
     }
 
     /** A new tool, and a new look for it, can be made and written with; both are saved with the writing. */
@@ -395,13 +396,13 @@ class FailureScreenTest {
         waitFor("the bound Bible") { BibleShelf.bibles(graph.reader, was.bag).any { it.id !in known } }
         made += new().map { it.id }
         assertNull(on(s) { words(it.saveWarning).firstOrNull() })
-        graph.onSaveThread { it.setMeta(BibleSetup.LAST_KEY, was.id.toString()) }
+        graph.onSaveThread { it.setMeta(Settings.LAST_BIBLE, was.id.toString()) }
     }
 
     /** Remembered places, sizes and choices that make no sense are no reason not to open. */
     @Test fun nonsenseInTheSettingsDoesNotStopIt() {
         val book = notebook(); inNotebook(book) { s, _ -> on(s) { it.study!!.remember() } }
-        val keys = "key LIKE 'study.%' AND key NOT LIKE 'study.notebook.%' OR key LIKE 'bag.open%' OR key LIKE 'paste.%'"
+        val keys = "key LIKE 'study.%' AND key NOT LIKE 'study.notebook.%' OR key LIKE 'notebook.place.%' OR key LIKE 'bag.open%' OR key LIKE 'paste.%'"
         val was = graph.onSaveThread { s -> graph.saves.flush(); s.db.query("SELECT key, value FROM meta WHERE $keys") { it.string(0) to it.string(1) } }
         assertTrue(was.size > 2)
         try {

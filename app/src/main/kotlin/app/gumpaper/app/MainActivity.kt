@@ -27,6 +27,7 @@ import app.gumpaper.store.NewerSchemaException
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.NotebookBinding
 import java.lang.ref.WeakReference
 
@@ -106,7 +107,7 @@ class MainActivity : Activity() {
     internal fun openStudy(bible: Book) {
         binding?.release(); binding = null
         study?.release()
-        graph.saveMeta(BibleSetup.LAST_KEY, bible.id.toString())
+        graph.saveMeta(Settings.LAST_BIBLE, bible.id.toString())
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { BibleSetup.draftLike(graph, s.bible)?.let { showBinding(it, firstLaunch = false) } }
             s.onNewNotebook = { showNotebookBinding(s.bible) }
