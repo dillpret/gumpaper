@@ -2,7 +2,10 @@ package app.gumpaper.app
 
 // Spec: BAG-03, BAG-15, BAG-16, BAG-19, BAG-20
 
+import android.graphics.Bitmap
+import android.graphics.RectF
 import android.os.SystemClock
+import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
@@ -23,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -170,6 +174,34 @@ class WorkshopTouchTest {
             assertEquals("no strip", before, laid())
             send(MotionEvent.ACTION_DOWN, a, pen = true); moveOver(a, b, pen = true); send(MotionEvent.ACTION_UP, b, pen = true); settle()
             assertEquals("a strip", before + 1, laid()); w { workshop.undo() }; assertEquals(before, laid())
+        } finally { w { workshop.setLabel(face, was) } }
+    }
+
+    /** The screen's own picture: a view drawn into a bitmap doesn't go through what is kept while the pen is down. */
+    private fun Hands.seen(box: RectF): IntArray {
+        inst.waitForIdleSync(); Thread.sleep(500)
+        val at = w { val o = IntArray(2); tableView.getLocationOnScreen(o); onTable(box.left, box.top) + onTable(box.right, box.bottom) + floatArrayOf(o[0].toFloat(), o[1].toFloat()) }
+        val shot = inst.uiAutomation.takeScreenshot()!!.copy(Bitmap.Config.ARGB_8888, false)
+        val width = (at[2] - at[0]).toInt(); val height = (at[3] - at[1]).toInt()
+        return IntArray(width * height).also { shot.getPixels(it, 0, width, (at[0] + at[4]).toInt(), (at[1] + at[5]).toInt(), width, height) }
+    }
+    private fun apart(a: IntArray, b: IntArray) = a.indices.sumOf { i -> listOf(0, 8, 16).sumOf { abs((a[i] shr it and 0xFF) - (b[i] shr it and 0xFF)) }.toLong() }.toDouble() / a.size
+
+    @Test fun aLineShowsUnderThePenAsItDries() = opened {
+        val face = w { BagInk.faceOf(divider!!) }; val was = w { workshop.contents.label(face) }
+        val a = 60f to 146f; val b = 124f to 146f
+        try {
+            w { workshop.setLabel(face, LabelInk.BLANK); setDecorating(true) }
+            // Each over the ones before it, so its place among them counts too.
+            for (tool in listOf(ToolType.WAX, ToolType.PEN, ToolType.HIGHLIGHTER, ToolType.PENCIL, ToolType.WAX)) {
+                w { hold(workshop.contents.items.first { it.stationery.tool == tool && it.stationery.trashedAt == null }.stationery.id) }; settle()
+                val box = RectF(64f, 142.5f, 116f, 149f); val before = seen(box)
+                send(MotionEvent.ACTION_DOWN, a, pen = true); moveOver(a, b, pen = true); val wet = seen(box)
+                send(MotionEvent.ACTION_UP, b, pen = true); val dry = seen(box)
+                Log.i("GumPaperTest", "LINE $tool drew ${apart(before, dry)}, dried by ${apart(wet, dry)}")
+                assertTrue("$tool shows when dry", apart(before, dry) > 1.0)
+                assertTrue("$tool dries by ${apart(wet, dry)} of ${apart(before, dry)}", apart(wet, dry) < apart(before, dry) / 4)
+            }
         } finally { w { workshop.setLabel(face, was) } }
     }
 
