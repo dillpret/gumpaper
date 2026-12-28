@@ -4,6 +4,11 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.3.1
+
+- Pencil, wax, highlighter and glitter ink take less work to draw while you write on any notebook
+  page but the first.
+
 ## 0.3.0
 
 - Writing on your bag, its tabs, books and stickers is saved one stroke at a time, like writing on
