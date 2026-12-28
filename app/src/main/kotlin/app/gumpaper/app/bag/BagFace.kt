@@ -81,7 +81,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         owner != liveOwner -> drawBase(canvas, label)
         line != null -> drawWithLine(canvas, liveBase ?: label, line)
         // While it is rubbed out, what is left of it.
-        label.hasInk -> moving.place(canvas) { c -> drawBase(c, liveBase ?: label) }
+        label.hasInk -> moving.place(canvas) { c -> inkArt?.drawRubbed(c, liveBase ?: label, pxPerMm) }
     } }
 
     /** [ink] with [line] among it: a highlighter goes beneath what is written there already. Only the line is drawn again as it goes on. */

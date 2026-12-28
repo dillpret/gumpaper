@@ -280,6 +280,9 @@ class TileRenderer(
     }
 
 
+    /** One stroke by itself, for whoever puts strokes together in the order and layers of [draw]. */
+    fun drawStroke(canvas: Canvas, p: InkPortion, s: BrushStyle, pxPerMm: Double) = drawInk(canvas, p, s, pxPerMm, vectorInk)
+
     private fun drawInk(canvas: Canvas, p: InkPortion, s: BrushStyle, pxPerMm: Double, vector: Boolean) {
         val b = p.bounds
         if (pxPerMm < BAR_BELOW_PX_PER_MM) {

@@ -32,6 +32,13 @@ class BagInkArt(private val meshes: Strokes.MeshCache, private val styleOf: (Id)
     /** Draws [ink] at 1:1 in the canvas's millimetres, [pxPerMm] screen pixels per millimetre (for the renderer's level of detail). */
     fun draw(canvas: Canvas, ink: LabelInk, pxPerMm: Float) = render(canvas, plainFirst(canvas, ink), pxPerMm)
 
+    /** The same while the eraser is cutting it ([RubbedInk]), until [release]. */
+    fun drawRubbed(canvas: Canvas, ink: LabelInk, pxPerMm: Float) {
+        val styled = plainFirst(canvas, ink)
+        if (canvas.isHardwareAccelerated) rubbed.draw(canvas, styled, pxPerMm) else render(canvas, styled, pxPerMm)
+    }
+    private val rubbed = RubbedInk(renderer)
+
     /** Draws the strokes with no tool's look, and answers the others with theirs. */
     private fun plainFirst(canvas: Canvas, ink: LabelInk): List<Pair<InkPortion, BrushStyle>> {
         val styled = ArrayList<Pair<InkPortion, BrushStyle>>()
@@ -84,8 +91,8 @@ class BagInkArt(private val meshes: Strokes.MeshCache, private val styleOf: (Id)
     private val kept = ArrayList<MovingPart>()
     private var inUse = 0
 
-    /** The pen is up: frees what was kept beside the line. */
-    fun release() { kept.forEach { it.release() }; kept.clear() }
+    /** The pen or eraser is up: frees what was kept meanwhile. */
+    fun release() { rubbed.release(); kept.forEach { it.release() }; kept.clear() }
 
     private companion object { const val WORTH_KEEPING = 24 }
 

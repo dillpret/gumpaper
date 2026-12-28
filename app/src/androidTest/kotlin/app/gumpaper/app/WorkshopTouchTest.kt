@@ -188,7 +188,7 @@ class WorkshopTouchTest {
     }
     private fun apart(a: IntArray, b: IntArray) = a.indices.sumOf { i -> listOf(0, 8, 16).sumOf { abs((a[i] shr it and 0xFF) - (b[i] shr it and 0xFF)) }.toLong() }.toDouble() / a.size
 
-    @Test fun aLineShowsUnderThePenAsItDries() = opened {
+    @Test fun aLineOrRubOutShowsUnderThePenAsItStays() = opened {
         val face = w { BagInk.faceOf(divider!!) }; val was = w { workshop.contents.label(face) }
         val a = 60f to 146f; val b = 124f to 146f
         try {
@@ -198,14 +198,14 @@ class WorkshopTouchTest {
                 workshop.setLabel(face, LabelInk(List(160) { i -> val x = 62f + i % 40 * 1.4f; val y = 143f + i / 40 * 1.4f
                     LabelInk.Stroke(0xFF1F2A44.toInt(), 0.5f, floatArrayOf(x, y, x + 1f, y + 0.6f, x + 2f, y), inks[i % inks.size].style) }, LabelInk.Space.OBJECT)); setDecorating(true)
             }
-            for (tool in listOf(ToolType.WAX, ToolType.PEN, ToolType.HIGHLIGHTER, ToolType.PENCIL, ToolType.WAX)) {
+            for (tool in listOf(ToolType.WAX, ToolType.PEN, ToolType.HIGHLIGHTER, ToolType.PENCIL, ToolType.WAX, ToolType.ERASER)) {
                 w { hold(workshop.contents.items.first { it.stationery.tool == tool && it.stationery.trashedAt == null }.stationery.id) }; settle()
                 val box = RectF(64f, 142.5f, 116f, 149f); val before = seen(box)
                 send(MotionEvent.ACTION_DOWN, a, pen = true); moveOver(a, b, pen = true); val wet = seen(box)
                 send(MotionEvent.ACTION_UP, b, pen = true); val dry = seen(box)
                 Log.i("GumPaperTest", "LINE $tool drew ${apart(before, dry)}, dried by ${apart(wet, dry)}")
-                assertTrue("$tool shows when dry", apart(before, dry) > 1.0)
-                assertTrue("$tool dries by ${apart(wet, dry)} of ${apart(before, dry)}", apart(wet, dry) < apart(before, dry) / 4)
+                assertTrue("$tool shows when the pen is up", apart(before, dry) > 1.0)
+                assertTrue("$tool changes by ${apart(wet, dry)} of ${apart(before, dry)}", apart(wet, dry) < apart(before, dry) / 4)
             }
         } finally { w { workshop.setLabel(face, was) } }
     }
