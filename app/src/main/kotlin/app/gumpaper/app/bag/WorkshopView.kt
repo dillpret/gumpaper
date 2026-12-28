@@ -775,6 +775,8 @@ class WorkshopView(
     /** What a screen reader finds on the worktable (test hook). */
     internal val spoken get() = table.spoken
     internal val tableView: View get() = table
+    /** Where a face point (millimetres) is on [tableView], for checks. */
+    internal fun onTable(mx: Float, my: Float): FloatArray = table.toView(mx, my)
 
     /** The "+" tab: a new, empty divider, shown at once. */
     internal fun addDivider() {
