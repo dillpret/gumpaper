@@ -117,7 +117,7 @@ class KeepsUpTest {
     }
 
     /** A frame may not cost much more late in a long stroke than early in it. */
-    private fun steady(what: String, c: Cost) { if (c.late > maxOf(FLOOR_MS, c.early * MORE)) slow += "$what grows from %.1f to %.1f ms a frame as it goes on".format(c.early, c.late) }
+    private fun steady(what: String, c: Cost) { if (c.late > maxOf(FLOOR_MS, c.early * LATER)) slow += "$what grows from %.1f to %.1f ms a frame as it goes on".format(c.early, c.late) }
     /** Nor on a full page than on an empty one. */
     private fun same(what: String, empty: Cost, full: Cost) { if (full.all > maxOf(FLOOR_MS, empty.all * MORE)) slow += "$what takes %.1f ms a frame where there is much, %.1f where there is little".format(full.all, empty.all) }
 
@@ -274,5 +274,7 @@ class KeepsUpTest {
         /** Costs under this are never too slow, on an emulator. */
         const val FLOOR_MS = 6.0
         const val MORE = 1.8
+        /** A quarter into a long stroke it has some cost already, so growth shows less there. */
+        const val LATER = 1.5
     }
 }
