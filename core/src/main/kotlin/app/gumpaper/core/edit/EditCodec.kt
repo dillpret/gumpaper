@@ -33,8 +33,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28); 7 whether a clipping is unfinished (CLIP-14, PASTE-03). Older edits still decode. */
-    private const val FORMAT = 7
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28); 7 whether a clipping is unfinished (CLIP-14, PASTE-03). 8 leaves the verses out of pasted text and adds a finished clipping's printed lines. Older edits still decode. */
+    private const val FORMAT = 8
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -185,13 +185,24 @@ object EditCodec {
     private fun DataInputStream.container() = Container(id(), id(), codeOf<ContainerKind>(readUTF()), readUTF(), readInt(), readLong(), longOrNull())
 
     private fun DataOutputStream.clip(c: ScriptureClip) {
-        surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
-        writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
+        surface(c.surface); idOrNull(c.pasted)
+        if (c.pasted == null) {
+            id(c.sourceBook); writeUTF(c.bookCode)
+            writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse); idOrNull(c.printed)
+        }
         writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
-        writeBoolean(c.taped); idOrNull(c.pasted); blob(LookCodec.encode(c.look).toByteArray()); writeBoolean(c.unfinished)
+        writeBoolean(c.taped); blob(LookCodec.encode(c.look).toByteArray()); writeBoolean(c.unfinished)
+    }
+    private fun DataInputStream.clip(format: Int): ScriptureClip {
+        if (format < 8) return olderClip(format)
+        val surface = surface(true); val pasted = idOrNull()
+        val c = if (pasted != null) ScriptureClip.ofPasted(surface, pasted, 0.0, 0.0)
+            else ScriptureClip(surface, id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), 0.0, 0.0, printed = idOrNull())
+        return c.copy(xMm = readDouble(), yMm = readDouble(), rotDeg = readFloat(), scale = readFloat(), trashedAt = longOrNull(), taped = readBoolean(),
+            look = LookCodec.decode(String(blob()!!)), unfinished = readBoolean())
     }
     /** Format 3 and later store whether the clipping is taped (WU-23), 4 its pasted text (WU-33), 5 its look (WU-26), 7 whether it is unfinished: one from before that is finished (CLIP-14). */
-    private fun DataInputStream.clip(format: Int) = ScriptureClip(
+    private fun DataInputStream.olderClip(format: Int) = ScriptureClip(
         surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
         readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (format >= 3) readBoolean() else false,
         if (format >= 4) idOrNull() else null,

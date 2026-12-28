@@ -152,10 +152,10 @@ class AppGraph(context: Context) {
 
     /**
      * The bag's one shared history (NAV-04), kept in memory so a Bible switch reads the same
-     * entries before the save thread has written them. [legacy] supplies older saved entries.
+     * entries before the save thread has written them.
      */
-    fun nav(bag: Id, key: String, legacy: () -> String?): NavHistory =
-        navs.getOrPut(bag) { NavHistory.decode(reader.meta(key) ?: legacy()) }
+    fun nav(bag: Id, key: String): NavHistory =
+        navs.getOrPut(bag) { NavHistory.decode(reader.meta(key)) }
 
     @Volatile private var workshopCache: Workshop? = null
 

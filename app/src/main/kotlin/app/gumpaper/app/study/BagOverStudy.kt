@@ -25,6 +25,7 @@ import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.nav.back
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
 
@@ -48,7 +49,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
         leftHanded = study.leftHanded,
         onHandChoice = { left -> Ui.setLeftHanded(context, left); (context as? Activity)?.recreate() },
         satchelLook = { satchel.look },
-        onSatchelLook = { l -> satchel.look = l; graph.saveMeta(SatchelLook.key(bible.bag.toString()), l.encode()) },
+        onSatchelLook = { l -> satchel.look = l; graph.saveMeta(Settings.satchel(bible.bag), l.encode()) },
         pictures = study.pictures.pictureDesk,
         onCollection = { study.collections.openCollection(it) }, prints = { study.collections.prints[it] ?: 0 }, onHelp = { study.openGuide("workshop") },
         eraser = study.hand.eraserSize, fingersWrite = { !graph.stylusHint.stylusUsed },
@@ -88,7 +89,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
     fun backToBag() {
         val d = workshop?.divider
         closeWorkshop()
-        if (d != null) { bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) }
+        if (d != null) { bagDivider = d; graph.saveMeta(Settings.openDivider(bible.bag), d.toString()) }
         openBag(animate = false)
     }
 
@@ -99,9 +100,9 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
      */
     fun openBag(animate: Boolean = true): OpenBagView = openBagView ?: run {
         val c = bagTools.contents
-        if (bagDivider == null) bagDivider = graph.reader.meta("bag.open.divider.${bible.bag}")?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
+        if (bagDivider == null) bagDivider = graph.reader.meta(Settings.openDivider(bible.bag))?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
         if (c.liveDividers.none { it.id == bagDivider }) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
-        val openKey = "bag.open.container.${bible.bag}"
+        val openKey = Settings.openContainer(bible.bag)
         val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
         OpenBagView(context, { bagTools.contents }, { graph.reader.look(it) }, bagDivider, open,
             bibles = { bookCovers() },
@@ -113,7 +114,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
                 else if (b.id != bible.id) { study.inHand.settleHeld(); study.recordHop(); study.onOpenBible?.invoke(b) }
             },
             onPick = { study.hand.pickFromBag(it) },
-            onDivider = { d -> bagDivider = d; graph.saveMeta("bag.open.divider.${bible.bag}", d.toString()) },
+            onDivider = { d -> bagDivider = d; graph.saveMeta(Settings.openDivider(bible.bag), d.toString()) },
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },

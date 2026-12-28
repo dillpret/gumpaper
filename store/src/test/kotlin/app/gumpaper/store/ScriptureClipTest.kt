@@ -22,6 +22,7 @@ import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.PastedText
+import app.gumpaper.core.model.PrintedClip
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
@@ -352,6 +353,39 @@ class ScriptureClipTest {
         assertEquals(quote, reader.clipsOn(p1.id).first { it.id == quote.id })
     }
 
+    @Test fun `ENG-01 a finished clipping keeps the lines it was printed with, and undo makes it loose again`() {
+        val path = File(dir, "printed.db").path
+        val db = JdbcDb(path); db.exec("PRAGMA foreign_keys = ON"); Schema.migrator.migrate(db) { error("fresh") }
+        val writer = Store(db)
+        val bag = Bag(Id.new(), t).also(writer::insertBag)
+        val bible = Book(Id.new(), bag.id, BookKind.BIBLE, null, t).also(writer::insertBook)
+        val book = Book(Id.new(), bag.id, BookKind.NOTEBOOK, null, t).also(writer::insertBook)
+        val page = Surface(Id.new(), book.id, SurfaceKind.PAGE, orderKey = "a", size = MmSize(148.0, 210.0), createdAt = t, modifiedAt = t).also(writer::insertSurface)
+        val reader = Store(JdbcDb(path)); val sched = Sched(); val saves = SaveQueue(writer, sched)
+        val doc = Document(reader, saves, History(book.id, 100), clock = { t })
+        val loose = clipOn(book.id, page.id).copy(sourceBook = bible.id, unfinished = true)
+        doc.perform(Edit(Id.new(), book.id, listOf(Op.AddClipping(loose))))
+        val row = PrintedClip(Id.new(), book.id, byteArrayOf(4, 5, 6))
+        saves.submit(PendingWrite("printed clipping") { it.insertPrintedClip(row) })
+        val done = loose.copy(unfinished = false, printed = row.id)
+        doc.perform(Edit(Id.new(), book.id, listOf(Op.SetClipping(loose, done)))); sched.runAll()
+
+        assertEquals(done, reader.clipsOn(page.id).single())
+        assertTrue(row.layout.contentEquals(reader.printedClip(row.id)!!.layout))
+        assertEquals(listOf(done), reader.clipsFrom(bible.id))
+        doc.undo(); sched.runAll()
+        assertEquals(loose, reader.clipsOn(page.id).single())
+        doc.redo(); sched.runAll()
+        assertEquals(done, reader.clipsOn(page.id).single())
+        // Its lines go with the book it lies in, not with the Bible it was cut from.
+        writer.disposeBook(bible.id)
+        assertEquals(done, reader.clipsOn(page.id).single())
+        writer.disposeBook(book.id)
+        assertNull(reader.printedClip(row.id))
+        assertEquals(0L, db.queryOne("SELECT COUNT(*) FROM passage") { it.long(0) })
+        reader.db.close(); db.close()
+    }
+
     @Test fun `CLIP-14 clippings on pages from before finishing count as finished`() {
         val path = File(dir, "old.db").path
         JdbcDb(path).use { db ->
@@ -361,13 +395,18 @@ class ScriptureClipTest {
         }
         JdbcDb(path).use { db ->
             Schema.migrator.migrate(db) { File(dir, "snap-old.db").path }
-            assertEquals(listOf(0L), db.query("SELECT unfinished FROM scripture_clip") { it.long(0) })
+            assertEquals(listOf(0L), db.query("SELECT unfinished FROM clipping") { it.long(0) })
         }
     }
 
     @Test fun `edits written before pasted text still decode`() {
         val clip = clipOn(Id.new(), Id.new()).copy(taped = true)
-        val now = EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.AddClipping(clip))))
+        val eight = EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.AddClipping(clip))))
+        assertEquals(clip, (EditCodec.decode(eight).ops.single() as Op.AddClipping).clip)
+        // Format 8 says whether the text was pasted before the verses, not after the taped flag, and adds its printed lines.
+        val lies = eight.size - LYING; val verses = lies - 1 - VERSES
+        val now = eight.copyOfRange(0, verses - 1) + eight.copyOfRange(verses, lies - 1) + eight.copyOfRange(lies, eight.size - 1 - EMPTY_BLOB) + 0 + eight.copyOfRange(eight.size - 1 - EMPTY_BLOB, eight.size)
+        now[0] = 7
         // Format 3 ended a clipping at its taped flag; format 4 adds one "no pasted text" byte,
         // format 5 its look (an empty text for a plain one: just its length), and format 7 whether
         // it is unfinished, so everything from before that is finished.
@@ -382,5 +421,8 @@ class ScriptureClipTest {
         assertEquals(pasted, (EditCodec.decode(EditCodec.encode(Edit(Id.new(), Id.new(), listOf(Op.RemoveClipping(pasted))))).ops.single() as Op.RemoveClipping).clip)
     }
 
-    private companion object { const val EMPTY_BLOB = 4 }
+    private companion object { const val EMPTY_BLOB = 4
+        /** Bytes of where a clipping lies, its taped flag, an empty look and whether it is unfinished; and of its Bible and verses in JOB. */
+        const val LYING = 31; const val VERSES = 29
+    }
 }

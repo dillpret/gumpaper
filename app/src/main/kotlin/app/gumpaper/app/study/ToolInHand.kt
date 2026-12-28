@@ -23,6 +23,7 @@ import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.nav.back
 import app.gumpaper.ink.Flecks
 import app.gumpaper.ink.Grain
+import app.gumpaper.store.Settings
 import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.random.Random
@@ -121,7 +122,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
     var stencil: Id? = null
         private set
     /** The level the stencil draws (1 to 3), remembered. */
-    var headingLevel: Int = graph.reader.meta("study.heading.level")?.toIntOrNull()?.coerceIn(1, 3) ?: 1
+    var headingLevel: Int = graph.reader.meta(Settings.HEADING_LEVEL)?.toIntOrNull()?.coerceIn(1, 3) ?: 1
         private set
 
     /**
@@ -220,7 +221,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
     fun setHeadingLevel(level: Int) {
         headingLevel = level.coerceIn(1, 3)
         notebook?.input?.let { if (it.stencilLevel != null) it.stencilLevel = headingLevel }
-        graph.saveMeta("study.heading.level", headingLevel.toString())
+        graph.saveMeta(Settings.HEADING_LEVEL, headingLevel.toString())
     }
 
     /** Heading level 1, 2 or 3, as three sample boxes under the satchel (UX-13: words, it is rare). */
@@ -255,7 +256,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
     }
 
     /** The eraser's size on screen, the same on every page and on the bag. */
-    val eraserSize = EraserSize({ input.eraserRadiusPx }, { input.eraserRadiusPx = it }) { graph.saveMeta("study.eraser.px", input.eraserRadiusPx.toString()) }
+    val eraserSize = EraserSize({ input.eraserRadiusPx }, { input.eraserRadiusPx = it }) { graph.saveMeta(Settings.ERASER_DP, (input.eraserRadiusPx / Ui.dp(context, 1f)).toString()) }
 
     fun selectPen() = selectInk(0)
     fun selectEraser() = choose(StudyInput.Tool.ERASER)

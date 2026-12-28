@@ -68,16 +68,14 @@ class BibleDeleteTest {
 
         val b = BibleShelf.bind(s, bag, source, BibleBinding(), HalfEm, 4, Id::new)
         val c = BibleShelf.bind(s, bag, source, BibleBinding(), HalfEm, 5, Id::new)
-        s.setMeta(BibleShelf.LAST_KEY, a.id.toString())
-        s.setMeta("study.nav.${a.id}", "something")
+        s.setMeta(Settings.LAST_BIBLE, a.id.toString())
         // BIBLE-10: deleting the default asks for the next one; the choice sticks.
         assertTrue(BibleShelf.trash(s, a, c.id, 6))
         assertEquals(c.id, BibleShelf.defaultBible(s, bag)!!.id)
         assertEquals(listOf(b.id, c.id), BibleShelf.bibles(s, bag).map { it.id })
         assertEquals(listOf(a.id), BibleShelf.trashed(s, bag).map { it.id })
         // NAV-08: its history and last-open mark are gone.
-        assertEquals("", s.meta("study.nav.${a.id}"))
-        assertEquals("", s.meta(BibleShelf.LAST_KEY))
+        assertEquals("", s.meta(Settings.LAST_BIBLE))
         // A trashed Bible doesn't count (BIBLE-08): with b gone too, c is the last one.
         assertTrue(BibleShelf.trash(s, b, null, 7))
         assertFalse(BibleShelf.canTrash(s, c))

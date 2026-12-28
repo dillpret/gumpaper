@@ -21,6 +21,7 @@ import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.NotebookBinding
 
 /**
@@ -89,7 +90,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         input.onHeadingMenu = { h, x, y -> headingMenu(h, x, y) }
         refreshPages()
         refreshHeadings()
-        view.restore(graph.reader.meta(NotebookShelf.placeKey(book.id))?.split(',')?.let { p ->
+        view.restore(graph.reader.meta(Settings.notebookPlace(book.id))?.split(',')?.let { p ->
             val x = p.getOrNull(0)?.toDoubleOrNull(); val y = p.getOrNull(1)?.toDoubleOrNull(); val z = p.getOrNull(2)?.toFloatOrNull()
             if (x != null && y != null && z != null) Triple(x, y, z) else null
         })
@@ -184,7 +185,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     fun remember() {
         if (view.pxPerMm <= 0f) return
         val value = "${view.ox},${view.oy},${view.pxPerMm}"
-        graph.saves.submit(PendingWrite("notebook position") { it.setMeta(NotebookShelf.placeKey(book.id), value) })
+        graph.saves.submit(PendingWrite("notebook position") { it.setMeta(Settings.notebookPlace(book.id), value) })
     }
 
     fun release() {

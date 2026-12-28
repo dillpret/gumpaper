@@ -35,6 +35,11 @@ class LabelInkTest {
         assertTrue(!LabelInk.decode(back.erase(3f, 4f, 1f).encode()).isEmpty)
     }
 
+    @Test fun whereItIsDrawnHasAFixedNumber() {
+        assertEquals(listOf(0, 1), listOf(LabelInk.Space.STRIP, LabelInk.Space.OBJECT).map { it.code })
+        for (s in LabelInk.Space.entries) assertEquals(s.code, LabelInk(listOf(LabelInk.Stroke(-1, 1f, floatArrayOf(1f, 1f))), s).encode()[1].toInt())
+    }
+
     @Test fun readsFormatOneLabels() {
         val bytes = ByteArrayOutputStream().also { out ->
             DataOutputStream(out).use { o -> o.writeByte(1); o.writeInt(1); o.writeInt(-1); o.writeFloat(0.6f); o.writeInt(2); for (v in listOf(100, 200, 300, 400)) o.writeShort(v) }

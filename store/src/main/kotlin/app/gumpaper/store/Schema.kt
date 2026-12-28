@@ -29,6 +29,7 @@ object Schema {
         Migration(16, "Scripture clippings show their reference") { db -> V16.forEach { db.exec(it) } },
         Migration(17, "Clippings are shaped, then finished") { db -> V17.forEach { db.exec(it) } },
         Migration(18, "Notebook pages in the wastebasket") { db -> V18.forEach { db.exec(it) } },
+        Migration(19, "Clippings keep their printed lines, apart from which verses they are") { db -> V19.forEach { db.exec(it) } },
     )
 
     val migrator = Migrator(migrations)
@@ -252,5 +253,27 @@ object Schema {
         // SAFE-18: when a notebook page was deleted. Everything on it stays as it is.
         """ALTER TABLE surface ADD COLUMN trashed_at INTEGER""",
         """CREATE INDEX surface_trashed ON surface(trashed_at) WHERE trashed_at IS NOT NULL""",
+    )
+
+    private val V19 = listOf(
+        // ENG-01, ENG-16: a finished scripture clipping's lines (FrozenLayout), never changed.
+        """CREATE TABLE printed_clip(id BLOB PRIMARY KEY, book_id BLOB NOT NULL REFERENCES book(id), layout BLOB NOT NULL)""",
+        """CREATE INDEX printed_clip_book ON printed_clip(book_id)""",
+        // How any clipping lies and looks. It shows either pasted text or a passage, never both.
+        """CREATE TABLE clipping(
+            surface_id BLOB PRIMARY KEY REFERENCES surface(id), parent_id BLOB NOT NULL,
+            x_mm REAL NOT NULL, y_mm REAL NOT NULL, rot_deg REAL NOT NULL, scale REAL NOT NULL, trashed_at INTEGER,
+            taped INTEGER NOT NULL, look TEXT, unfinished INTEGER NOT NULL,
+            pasted_id BLOB REFERENCES pasted_text(id))""",
+        """CREATE INDEX clipping_parent ON clipping(parent_id)""",
+        // CLIP-01: which verses of which Bible a scripture clipping shows.
+        """CREATE TABLE passage(
+            clipping_id BLOB PRIMARY KEY REFERENCES clipping(surface_id) ON DELETE CASCADE, source_book_id BLOB NOT NULL,
+            book_code TEXT NOT NULL, from_chapter INTEGER NOT NULL, from_verse INTEGER NOT NULL,
+            to_chapter INTEGER NOT NULL, to_verse INTEGER NOT NULL, printed_id BLOB REFERENCES printed_clip(id))""",
+        """CREATE INDEX passage_source ON passage(source_book_id)""",
+        """INSERT INTO clipping SELECT surface_id, parent_id, x_mm, y_mm, rot_deg, scale, trashed_at, taped, look, unfinished, pasted_id FROM scripture_clip""",
+        """INSERT INTO passage SELECT surface_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, NULL FROM scripture_clip WHERE pasted_id IS NULL""",
+        """DROP TABLE scripture_clip""",
     )
 }

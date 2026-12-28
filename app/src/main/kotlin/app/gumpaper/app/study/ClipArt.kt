@@ -18,6 +18,7 @@ import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.PrintedClip
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
@@ -28,6 +29,7 @@ import app.gumpaper.ink.text.TextColours
 import app.gumpaper.ink.toPath
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.PendingWrite
 import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BibleTypesetter
@@ -78,6 +80,22 @@ class ClipArt(private val graph: AppGraph) {
     /** Hands over pasted text just placed, so it draws before it is saved. */
     fun keep(text: Id, words: TypedText, layout: FrozenLayout, style: PasteStyle) { pasted[text] = Pasted(layout, style, lazyOf(words)) }
 
+    private val printed = ConcurrentHashMap<Id, FrozenLayout>()
+
+    /**
+     * [c] finished (CLIP-14): its words never move again. A scripture clipping's lines are kept as
+     * they stand now, before the edit that shows them; pasted text has its own already.
+     */
+    fun finished(c: ScriptureClip): ScriptureClip {
+        val done = c.copy(unfinished = false)
+        if (c.pasted != null) return done
+        val l = layout(c) ?: return done
+        val row = PrintedClip(Id.new(), c.book, l.encode())
+        printed[row.id] = l
+        graph.saves.submit(PendingWrite("printed clipping") { it.insertPrintedClip(row) })
+        return done.copy(printed = row.id)
+    }
+
     /** What pasted clipping [c] says and how it is set, to change it before it is finished (PASTE-02). */
     fun words(c: ScriptureClip): Pair<TypedText, PasteStyle>? = c.pasted?.let(::pasted)?.let { it.text.value to it.style }
 
@@ -99,6 +117,8 @@ class ClipArt(private val graph: AppGraph) {
             val p = pasted(id) ?: return null
             return if (!c.unfinished || abs(p.layout.widthMm - widthMm) < 0.01) p.layout else typesetPaste(p.text.value, p.style.copy(widthMm = widthMm))
         }
+        // Finished: the lines kept then, whatever this version would make of them (ENG-01).
+        c.printed?.let { id -> (printed[id] ?: graph.reader.printedClip(id)?.let { FrozenLayout.decode(it.layout) }?.also { printed[id] = it })?.let { return it } }
         val key = Triple(c.id, c.words, widthMm)
         layouts[key]?.let { return it }
         // One at a time: neighbouring tiles all want the same clipping, and the measurer is shared.

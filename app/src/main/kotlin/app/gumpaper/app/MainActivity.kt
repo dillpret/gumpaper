@@ -26,6 +26,7 @@ import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.NewerSchemaException
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.SaveStatus
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.NotebookBinding
 
 /** Opens the default Bible, or the first-launch import when there is none yet. */
@@ -96,7 +97,7 @@ class MainActivity : Activity() {
     internal fun openStudy(bible: Book) {
         binding?.release(); binding = null
         study?.release()
-        graph.saveMeta(BibleSetup.LAST_KEY, bible.id.toString())
+        graph.saveMeta(Settings.LAST_BIBLE, bible.id.toString())
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
             s.onNewNotebook = { showNotebookBinding(s.bible) }

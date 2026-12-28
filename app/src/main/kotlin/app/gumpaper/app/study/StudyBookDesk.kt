@@ -20,6 +20,7 @@ import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.Edits
 import app.gumpaper.store.HeavyDataset
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.Settings
 import app.gumpaper.store.TakenOffPaper
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
@@ -116,7 +117,7 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
     }
 
     override fun disposeNote(note: NoteEntry) {
-        graph.onSaveThread { graph.saves.flush(); it.disposeNote(note.id); it.setMeta(BibleShelf.noteLinksKey(note.id), "") }
+        graph.onSaveThread { graph.saves.flush(); it.disposeNote(note.id); it.setMeta(Settings.noteLinks(note.id), "") }
         // SAFE-12: the Bible's undo history went with it.
         if (note.book == bible.id) { study.history.clear(); study.refreshUndo(); study.marginNotes.scheduleMarginRefresh() }
     }
