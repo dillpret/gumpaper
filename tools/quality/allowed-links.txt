@@ -1,0 +1,2 @@
+# New links between the app's packages that were chosen on purpose, one a line:
+# from -> to   why
