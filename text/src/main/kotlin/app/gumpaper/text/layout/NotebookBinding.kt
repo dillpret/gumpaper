@@ -1,6 +1,7 @@
 package app.gumpaper.text.layout
 
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.finiteDouble
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -93,9 +94,9 @@ object NotebookBindingJson {
         val d = NotebookBinding()
         fun prim(k: String) = o[k] as? JsonPrimitive
         fun str(k: String) = prim(k)?.takeIf { it !is JsonNull }?.content
-        fun dbl(k: String, def: Double) = str(k)?.toDoubleOrNull() ?: def
+        fun dbl(k: String, def: Double) = str(k)?.finiteDouble() ?: def
         // A key present as null means infinite; an absent key takes the default.
-        fun dblOrNull(k: String, def: Double?) = if (k !in o) def else str(k)?.toDoubleOrNull()
+        fun dblOrNull(k: String, def: Double?) = if (k !in o) def else str(k)?.finiteDouble()
         fun bool(k: String, def: Boolean) = str(k)?.toBooleanStrictOrNull() ?: def
         fun int(k: String, def: Int) = str(k)?.toLongOrNull()?.toInt() ?: def
         return NotebookBinding(

@@ -55,15 +55,20 @@ class AndroidDb(private val file: File, onDamage: () -> Unit = {}) : Db {
         return cursor.use { c -> val row = CursorRow(c); buildList { while (c.moveToNext()) add(read(row)) } }
     }
 
+    /**
+     * On a full disk SQLite may roll back by itself, and rolling back once more then fails too. That
+     * second failure must not stand in for the first: what is retried and what is given up goes by it.
+     */
     override fun <T> transaction(block: () -> T): T {
         db.beginTransactionNonExclusive()
-        try {
-            val r = block()
-            db.setTransactionSuccessful()
-            return r
-        } finally {
-            db.endTransaction()
+        val r = try {
+            block().also { db.setTransactionSuccessful() }
+        } catch (t: Throwable) {
+            runCatching { db.endTransaction() }.onFailure(t::addSuppressed)
+            throw t
         }
+        db.endTransaction()
+        return r
     }
 
     override var userVersion: Int

@@ -197,6 +197,8 @@ class KeepsakeCollectionTest {
                 // The Keepsake itself is saved first: its marks refer to it.
                 val uses = graph.onSaveThread { graph.saves.flush(); HeavyDataset.populateKeepsakePages(it, book.id, keepsake, size) }
                 assertEquals(2000, uses)
+                // What the tests before this one left to be collected isn't memory the collection takes.
+                repeat(2) { Runtime.getRuntime().gc(); Runtime.getRuntime().runFinalization() }
                 val t0 = SystemClock.uptimeMillis()
                 on(s) { a -> a.study!!.collections.openCollection(keepsake) }
                 settled(s)

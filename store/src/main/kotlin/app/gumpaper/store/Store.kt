@@ -686,8 +686,11 @@ class Store(val db: Db) {
     private val looks = ConcurrentHashMap<Id, ToolLook>()
 
     /** What a stationery item with style [id] looks like: its ink, or its pieces. */
-    fun look(id: Id): ToolLook? = looks[id] ?: db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { val t = it.string(0); LookCodec.sheet(t) ?: LetterStyle.decode(t) ?: RulerStyle.decode(t) ?: EraserStyle.decode(t) ?: BrushStyleCodec.decode(t) }
+    fun look(id: Id): ToolLook? = looks[id] ?: db.queryOne("SELECT data FROM brush_style WHERE id = ?", id.toBytes()) { lookFrom(it.string(0)) }
         ?.also { looks[id] = it }
+
+    /** [id] looks like [look], which is still waiting to be stored. */
+    fun assumeLook(id: Id, look: ToolLook) { looks[id] = look }
 
     // Notes (Section 6): each with exactly one margin section surface.
 

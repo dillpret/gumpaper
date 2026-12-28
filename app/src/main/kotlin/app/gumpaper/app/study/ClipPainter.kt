@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.util.Log
 import android.view.View
 import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
@@ -152,7 +153,8 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
         val ink = inkOf?.invoke(c.id, MmRect(c.visible.minX, from - art.padOf(c.look), c.visible.maxX, to)).orEmpty()
         val look = art.binding(c); val reference = art.referenceLine(c)
         worker.execute {
-            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer, c.look, reference) }.getOrNull()
+            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer, c.look, reference) }
+                .onFailure { Log.w("GumPaper", "part of a clipping was not drawn", it) }.getOrNull()
             view.post {
                 banding -= c.id
                 if (b != null) { if (released) b.recycle() else { bands.put(c.id, Band(b, l, zoom, from, to, epoch, c.look))?.bmp?.recycle(); view.invalidate() } }

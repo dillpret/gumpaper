@@ -10,6 +10,7 @@ import android.widget.TextView
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.core.export.ExportPlan
+import app.gumpaper.store.SaveQueue
 import app.gumpaper.core.export.ExportPlan.Format
 import java.io.File
 import java.util.concurrent.Executors
@@ -161,13 +162,16 @@ class ExportCard(
                     if (hook != null) hook(files)
                     else context.startActivity(Exporter.shareIntent(context, files, f))
                     close()
-                }.onFailure { e ->
-                    Log.w("GumPaper", "export failed", e)
-                    share.isEnabled = true; share.alpha = 1f
-                    status.text = "That didn't work. Nothing was changed; try again."
-                }
+                }.onFailure(::failed)
             }
         }
+    }
+
+    private fun failed(e: Throwable) {
+        Log.w("GumPaper", "export failed", e)
+        share.isEnabled = true; share.alpha = 1f
+        status.text = if (SaveQueue.isDiskFull(e)) "There is no room on the tablet for this export. Free some space, then try again."
+            else "That didn't work. Nothing was changed; try again."
     }
 
     private fun close() {

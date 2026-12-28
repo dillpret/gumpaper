@@ -46,10 +46,11 @@ class JdbcDb(path: String) : Db {
             if (depth == 1) c.commit()
             return r
         } catch (t: Throwable) {
-            if (depth == 1) c.rollback()
+            if (depth == 1) runCatching { c.rollback() }.onFailure(t::addSuppressed) // as AndroidDb
             throw t
         } finally {
-            if (--depth == 0) c.autoCommit = true
+            // It commits, which fails where SQLite itself has rolled back already.
+            if (--depth == 0) runCatching { c.autoCommit = true }
         }
     }
 

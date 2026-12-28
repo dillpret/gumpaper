@@ -93,6 +93,31 @@ class PasteReaderTest {
         assertTrue(ms < 8_000, "took $ms ms")
     }
 
+    @Test fun `anything at all can be pasted or shared`() {
+        // Whatever it is, it is read without failing, and in a moment.
+        fun quick(what: String, read: () -> TypedText) {
+            val t0 = System.nanoTime(); val t = read(); val ms = (System.nanoTime() - t0) / 1_000_000
+            assertTrue(ms < 4_000, "$what took $ms ms"); TypedText.decode(t.encode()); t.limited(PasteReader.MAX_CHARS)
+        }
+        val open = "<b>".repeat(100_000); val shut = "</i>".repeat(100_000)
+        quick("tags that close nothing") { html(open + "x" + shut) }
+        quick("lists in lists") { html("<ul><li>x".repeat(50_000)) }
+        quick("attributes without end") { html("<p " + "style= ".repeat(100_000) + ">x") }
+        quick("comments without end") { html("<!-- <p>".repeat(100_000)) }
+        quick("quotes in tags") { html("<a =\"".repeat(100_000)) }
+        quick("skipped parts") { html("<script>x</script >y".repeat(50_000)) }
+        quick("references") { html("&#x1F600;&#xD800;&#99999999999;&;".repeat(50_000)) }
+        quick("a very long text") { plain("word ".repeat(1_000_000)) }
+        quick("a very long line of quotes") { plain("# h\n" + ">".repeat(20_000)) }
+        quick("empty lines") { plain("\n".repeat(1_000_000)) }
+        // Bytes that are no text, and half of a character that takes two.
+        val r = kotlin.random.Random(7)
+        repeat(300) { n ->
+            val any = String(CharArray(200) { if (r.nextInt(4) == 0) "<>/&;#*_`[]()\\\"'= \n\t\u0000\uD83D\uDE00"[r.nextInt(23)] else r.nextInt(1, 0x10000).toChar() })
+            quick("mess $n") { html(any) }; quick("mess $n") { plain(any) }; quick("mess $n") { PasteReader.read(any, any) }
+        }
+    }
+
     @Test fun `typed text round-trips and cuts between words`() {
         val t = plain("# Ünï 漢字\n\n**a** b\n\n1. x\n2. y")
         assertEquals(t, TypedText.decode(t.encode()))
