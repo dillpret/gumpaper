@@ -34,7 +34,6 @@ import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
 import java.io.File
-import java.util.Collections
 import kotlin.math.sin
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,31 +69,37 @@ class KeepsUpTest {
 
     private fun median(l: List<Double>) = l.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
 
-    /** Moves over [at] on [view] at the pace of a hand and logs what each frame costs. */
+    /**
+     * Moves over [at] on [view] at the pace of a hand and logs what each frame costs: the few moves
+     * that come in one, and everything else the UI thread does from one drawing to the next. An
+     * emulator draws fewer frames than a tablet, so the moves are counted by themselves.
+     */
     private fun use(s: ActivityScenario<MainActivity>, what: String, view: (MainActivity) -> View, at: List<Pair<Float, Float>>, pen: Boolean = true, holdMs: Long = 0): Cost {
-        val frames = Collections.synchronizedList(ArrayList<Double>())
-        var draws = 0; var spent = 0L; var drawn = 0
-        val count = ViewTreeObserver.OnDrawListener { draws++ }
-        val v = on(s) { a -> a.window.decorView.viewTreeObserver.addOnDrawListener(count); view(a) }
+        val moves = ArrayList<Double>(); val frames = ArrayList<Double>()
+        var since = 0L; var moving = 0L
+        val drawn = ViewTreeObserver.OnDrawListener { val now = Debug.threadCpuTimeNanos(); frames += (now - since - moving) / 1e6; since = now; moving = 0L }
+        val v = on(s) { a -> view(a) }
         val tiles0 = tileWork(); val t0 = SystemClock.uptimeMillis()
         inst.runOnMainSync { v.dispatchTouchEvent(event(t0, t0, MotionEvent.ACTION_DOWN, at[0].first, at[0].second, pen)) }
         Thread.sleep(maxOf(MOVE_MS, holdMs))
-        inst.runOnMainSync { spent = Debug.threadCpuTimeNanos(); drawn = draws }
+        on(s) { a -> a.window.decorView.viewTreeObserver.addOnDrawListener(drawn); since = Debug.threadCpuTimeNanos(); true }
         var next = SystemClock.uptimeMillis(); val h = Handler(v.context.mainLooper)
-        for ((i, p) in at.drop(1).withIndex()) {
+        for ((x, y) in at.drop(1)) {
             next += MOVE_MS; val t = next
             h.post {
-                v.dispatchTouchEvent(event(t0, t, MotionEvent.ACTION_MOVE, p.first, p.second, pen))
-                if (i % EACH == EACH - 1) { val now = Debug.threadCpuTimeNanos(); frames += (now - spent) / 1e6 / (draws - drawn).coerceAtLeast(1); spent = Debug.threadCpuTimeNanos(); drawn = draws }
+                val from = Debug.threadCpuTimeNanos()
+                v.dispatchTouchEvent(event(t0, t, MotionEvent.ACTION_MOVE, x, y, pen))
+                val took = Debug.threadCpuTimeNanos() - from; moves += took / 1e6; moving += took
             }
             Thread.sleep((next - SystemClock.uptimeMillis()).coerceAtLeast(0))
         }
+        on(s) { a -> a.window.decorView.viewTreeObserver.removeOnDrawListener(drawn); true }
         inst.runOnMainSync { v.dispatchTouchEvent(event(t0, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, at.last().first, at.last().second, pen)) }
-        on(s) { a -> a.window.decorView.viewTreeObserver.removeOnDrawListener(count); true }
         Thread.sleep(900)
-        val n = frames.size
-        val c = Cost(median(frames.subList(0, n / 4)), median(frames.subList(n * 3 / 4, n)), median(frames))
-        Log.i("GumPaperTest", "KEEPS %-44s %5.2f > %5.2f ms a frame, all %5.2f, frames %d, tiles %d ms".format(what, c.early, c.late, c.all, draws, tileWork() - tiles0))
+        fun part(l: List<Double>, from: Int, to: Int) = median(l.subList(l.size * from / 4, l.size * to / 4))
+        fun cost(from: Int, to: Int) = MOVES_A_FRAME * part(moves, from, to) + part(frames, from, to)
+        val c = Cost(cost(0, 1), cost(3, 4), cost(0, 4))
+        Log.i("GumPaperTest", "KEEPS %-44s %5.2f > %5.2f ms a frame, all %5.2f, a move %.2f, frames %d, tiles %d ms".format(what, c.early, c.late, c.all, median(moves), frames.size, tileWork() - tiles0))
         return c
     }
 
@@ -248,8 +253,8 @@ class KeepsUpTest {
 
     private companion object {
         const val MOVE_MS = 5L
-        /** Moves to a sample. */
-        const val EACH = 5
+        /** A pen reports about this often in a frame of the tablet's. */
+        const val MOVES_A_FRAME = 3
         /** The full page of the notebook. */
         const val FULL = 2
         /** Costs under this are never too slow, on an emulator. */
