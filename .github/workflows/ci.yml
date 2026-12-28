@@ -68,6 +68,17 @@ jobs:
           base=HEAD^1
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base=$BEFORE; fi
           python3 tools/quality/quality.py --base "$base"
+      - run: python3 -m unittest discover -s tools/version -v
+      # tools/version/README.md. After a merge this only catches one that went in with an old number.
+      - name: The version fits the change
+        if: always()
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          base=HEAD^1; merged=
+          if [ -n "$BEFORE" ]; then merged=--merged; fi
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base=$BEFORE; fi
+          python3 tools/version/version.py check --base "$base" $merged
 
   # Android's own code scan (lint). New problems fail; the old ones are in lint-baseline.xml.
   lint:
@@ -264,23 +275,35 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build preview APK (separate app id and data)
         run: ./gradlew --stacktrace :app:assemblePreview || (sleep 30 && ./gradlew --stacktrace :app:assemblePreview)
-      - name: Build everyday release APK (main only, needs the release key)
-        if: github.ref == 'refs/heads/main' && env.GUMPAPER_RELEASE_KEYSTORE_B64 != ''
+      # Empty unless main's version is above every published one (tools/version/README.md).
+      - name: Is this version new?
+        id: version
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.GUMPAPER_RELEASE_KEYSTORE_B64 != ''
+        run: |
+          new=$(python3 tools/version/version.py publish --notes "$RUNNER_TEMP/notes.md")
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+      - name: Build everyday release APK (only for a new version, needs the release key)
+        if: steps.version.outputs.new != ''
         run: ./gradlew --stacktrace :app:assembleRelease
-      - name: Collect APKs and check signatures
+      - name: Collect APKs, check signature and version
+        env:
+          NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
           set -euo pipefail
           mkdir -p out
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           stamp=$(date -u +%Y-%m-%d-%H%M)
           cp app/build/outputs/apk/preview/app-preview.apk "out/gumpaper-preview-$stamp.apk"
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+          if [ -n "$NEW_VERSION" ]; then
             # Refuse to publish anything signed with a key other than the pinned one: installing
             # it would force an uninstall and wipe every note (SCOPE-02).
             want=$(tr -d ' \n' < signing/release-cert-sha256.txt)
             got=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/.*SHA-256 digest: //p' | head -1)
             test -n "$want" && test "$want" = "$got" || { echo "Release signing key mismatch: want $want got $got"; exit 1; }
-            cp app/build/outputs/apk/release/app-release.apk "out/gumpaper-$stamp.apk"
+            badging=$("$(dirname "$APKSIGNER")/aapt2" dump badging app/build/outputs/apk/release/app-release.apk)
+            echo "${badging%%$'\n'*}"
+            [[ $badging == *"name='app.gumpaper' versionCode='$GITHUB_RUN_NUMBER' versionName='$NEW_VERSION'"* ]] || { echo "Not app.gumpaper $NEW_VERSION ($GITHUB_RUN_NUMBER)"; exit 1; }
+            cp app/build/outputs/apk/release/app-release.apk "out/gumpaper-v$NEW_VERSION.apk"
           fi
           ls -l out
       - uses: actions/upload-artifact@v4
@@ -297,10 +320,10 @@ jobs:
             --title "Preview ${GITHUB_REF_NAME} ${GITHUB_SHA::7}" \
             --notes "Preview build from ${GITHUB_REF_NAME}. Installs as the separate app GumPaper Preview with its own data; it never touches the everyday GumPaper app."
       - name: Publish everyday build
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && hashFiles('out/gumpaper-2*.apk') != ''
+        if: steps.version.outputs.new != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          NEW_VERSION: ${{ steps.version.outputs.new }}
         run: |
-          gh release create "build-${GITHUB_RUN_NUMBER}" out/gumpaper-2*.apk --target "$GITHUB_SHA" \
-            --title "GumPaper build ${GITHUB_RUN_NUMBER}" \
-            --notes "Everyday build from main (${GITHUB_SHA::7}). Installs over the previous GumPaper and keeps all data."
+          gh release create "v$NEW_VERSION" "out/gumpaper-v$NEW_VERSION.apk" --target "$GITHUB_SHA" --latest \
+            --title "GumPaper $NEW_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
