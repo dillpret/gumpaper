@@ -4,6 +4,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.ContainerKind
@@ -33,8 +34,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28); 7 whether a clipping is unfinished (CLIP-14, PASTE-03). Older edits still decode. */
-    private const val FORMAT = 7
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28); 7 whether a clipping is unfinished (CLIP-14, PASTE-03). 8 leaves the verses out of pasted text and adds a finished clipping's printed lines. Older edits still decode. */
+    private const val FORMAT = 8
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -56,7 +57,8 @@ object EditCodec {
     private const val ADD_CONTAINER = 19
     private const val REMOVE_CONTAINER = 20
     private const val SET_CONTAINER = 21
-    private const val SET_LABEL = 22
+    private const val SET_KEPT = 40
+    // 22 was a value of the old label table, whose kind only its key told; its undo steps ended with it (schema 20).
     private const val ADD_SURFACE = 23
     private const val REMOVE_SURFACE = 24
     private const val SET_SURFACE_ORDER = 25
@@ -102,7 +104,7 @@ object EditCodec {
                 is Op.AddContainer -> { o.writeByte(ADD_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.RemoveContainer -> { o.writeByte(REMOVE_CONTAINER); o.container(op.container); o.place(op.place) }
                 is Op.SetContainer -> { o.writeByte(SET_CONTAINER); o.container(op.from); o.container(op.to) }
-                is Op.SetLabel -> { o.writeByte(SET_LABEL); o.id(op.bag); o.id(op.owner); o.blob(op.from); o.blob(op.to) }
+                is Op.SetKept -> { o.writeByte(SET_KEPT); o.id(op.bag); o.id(op.on.wearer); o.writeUTF(op.on.what.code); o.blob(op.from); o.blob(op.to) }
                 is Op.AddClipping -> { o.writeByte(ADD_CLIPPING); o.clip(op.clip) }
                 is Op.RemoveClipping -> { o.writeByte(REMOVE_CLIPPING); o.clip(op.clip) }
                 is Op.SetClipping -> { o.writeByte(SET_CLIPPING); o.clip(op.from); o.clip(op.to) }
@@ -151,7 +153,7 @@ object EditCodec {
                 ADD_CONTAINER -> Op.AddContainer(i.container(), i.place())
                 REMOVE_CONTAINER -> Op.RemoveContainer(i.container(), i.place())
                 SET_CONTAINER -> Op.SetContainer(i.container(), i.container())
-                SET_LABEL -> Op.SetLabel(i.id(), i.id(), i.blob(), i.blob())
+                SET_KEPT -> Op.SetKept(i.id(), KeptOn(i.id(), codeOf(i.readUTF())), i.blob(), i.blob())
                 ADD_CLIPPING -> Op.AddClipping(i.clip(format))
                 REMOVE_CLIPPING -> Op.RemoveClipping(i.clip(format))
                 SET_CLIPPING -> Op.SetClipping(i.clip(format), i.clip(format))
@@ -185,13 +187,24 @@ object EditCodec {
     private fun DataInputStream.container() = Container(id(), id(), codeOf<ContainerKind>(readUTF()), readUTF(), readInt(), readLong(), longOrNull())
 
     private fun DataOutputStream.clip(c: ScriptureClip) {
-        surface(c.surface); id(c.sourceBook); writeUTF(c.bookCode)
-        writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse)
+        surface(c.surface); idOrNull(c.pasted)
+        if (c.pasted == null) {
+            id(c.sourceBook); writeUTF(c.bookCode)
+            writeShort(c.fromChapter); writeShort(c.fromVerse); writeShort(c.toChapter); writeShort(c.toVerse); idOrNull(c.printed)
+        }
         writeDouble(c.xMm); writeDouble(c.yMm); writeFloat(c.rotDeg); writeFloat(c.scale); longOrNull(c.trashedAt)
-        writeBoolean(c.taped); idOrNull(c.pasted); blob(LookCodec.encode(c.look).toByteArray()); writeBoolean(c.unfinished)
+        writeBoolean(c.taped); blob(LookCodec.encode(c.look).toByteArray()); writeBoolean(c.unfinished)
+    }
+    private fun DataInputStream.clip(format: Int): ScriptureClip {
+        if (format < 8) return olderClip(format)
+        val surface = surface(true); val pasted = idOrNull()
+        val c = if (pasted != null) ScriptureClip.ofPasted(surface, pasted, 0.0, 0.0)
+            else ScriptureClip(surface, id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), 0.0, 0.0, printed = idOrNull())
+        return c.copy(xMm = readDouble(), yMm = readDouble(), rotDeg = readFloat(), scale = readFloat(), trashedAt = longOrNull(), taped = readBoolean(),
+            look = LookCodec.decode(String(blob()!!)), unfinished = readBoolean())
     }
     /** Format 3 and later store whether the clipping is taped (WU-23), 4 its pasted text (WU-33), 5 its look (WU-26), 7 whether it is unfinished: one from before that is finished (CLIP-14). */
-    private fun DataInputStream.clip(format: Int) = ScriptureClip(
+    private fun DataInputStream.olderClip(format: Int) = ScriptureClip(
         surface(true), id(), readUTF(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(), readUnsignedShort(),
         readDouble(), readDouble(), readFloat(), readFloat(), longOrNull(), if (format >= 3) readBoolean() else false,
         if (format >= 4) idOrNull() else null,

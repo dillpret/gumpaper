@@ -24,6 +24,7 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.SheetPattern
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.pastedText
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.PageSize

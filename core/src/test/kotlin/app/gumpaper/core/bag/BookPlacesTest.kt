@@ -19,7 +19,7 @@ class BookPlacesTest {
     private fun cover(notebook: Boolean = false) = BookRow.Standing(Id.new(), notebook, W, false)
     private fun on(d: Divider, books: List<BookRow.Standing>) = BookRow.on(c, d.id, books, H, FACE)
     private fun put(b: BookRow.Standing, d: Divider, x: Double, y: Double, rot: Float = 0f, order: Int = 1) =
-        c.apply(Op.SetLabel(bag, BagInk.placeOf(b.book), c.labelBytes(BagInk.placeOf(b.book)), BookPlace(Place(d.id, x, y, rot), order).encode()))
+        c.apply(Op.SetKept(bag, KeptOn(b.book, Kept.PLACE), c.kept(b.book, Kept.PLACE), BookPlace(Place(d.id, x, y, rot), order).encode()))
 
     @Test fun aPlaceComesBackAsItWasKept() {
         val p = BookPlace(Place(pens.id, 12.5, 30.25, 270f), 7)

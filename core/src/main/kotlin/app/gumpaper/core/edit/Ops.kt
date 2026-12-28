@@ -1,6 +1,8 @@
 package app.gumpaper.core.edit
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Container
 import app.gumpaper.core.model.Divider
@@ -177,11 +179,11 @@ sealed interface Op {
     }
 
     /**
-     * A drawn label on [owner] (a divider, a tool or the bag itself for its flap) changes:
-     * TOOL-05, BAG-02, BAG-17. [from] and [to] are LabelInk bytes; null is no label.
+     * What is kept for a part of the bag changes ([Kept]): its ink, what lies on it or was taken
+     * off it, or how a book stands (TOOL-05, BAG-02, BAG-03, BAG-17). Null is nothing.
      */
-    class SetLabel(val bag: Id, val owner: Id, val from: ByteArray?, val to: ByteArray?) : Op {
-        override fun inverse() = SetLabel(bag, owner, to, from)
+    class SetKept(val bag: Id, val on: KeptOn, val from: ByteArray?, val to: ByteArray?) : Op {
+        override fun inverse() = SetKept(bag, on, to, from)
     }
 
     /** The bag's quick slots, in order, up to eight (BAG-06): references, never copies. */

@@ -17,6 +17,7 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.PendingWrite
+import app.gumpaper.store.insertPastedText
 import app.gumpaper.text.letter.LetterSetting
 import app.gumpaper.text.letter.LetterTypesetter
 import app.gumpaper.text.letter.Lettering

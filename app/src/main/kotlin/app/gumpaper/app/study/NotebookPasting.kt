@@ -21,6 +21,8 @@ import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.nav.back
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
+import app.gumpaper.store.Settings
+import app.gumpaper.store.insertPastedText
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.paste.PasteReader
@@ -131,7 +133,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
     /** The open preview of pasted text, or null. */
     var pastePreview: PastePreview? = null
         private set
-    private val pasteStyleKey get() = "paste.style.${bible.bag}"
+    private val pasteStyleKey get() = Settings.pasteStyle(bible.bag)
     /** Reads the clipboard, only ever when the Paste button is tapped, and opens the preview. */
     fun pasteFromClipboard() {
         // IMPORT-01: a copied picture is held over the page to be placed; words open the preview.

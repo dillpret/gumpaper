@@ -67,7 +67,7 @@ data class TypedText(val paragraphs: List<Paragraph>) {
         s.varint(paragraphs.size.toLong())
         for (p in paragraphs) {
             s.byte(p.kind.code); s.varint(p.level.toLong()); s.varint(p.number.toLong()); s.varint(p.runs.size.toLong())
-            if (own) s.byte(p.align?.let { it.ordinal + 1 } ?: 0)
+            if (own) s.byte(p.align?.let(ALIGN::getValue) ?: 0)
             for (r in p.runs) {
                 s.byte((if (r.bold) 1 else 0) or (if (r.italic) 2 else 0) or (if (r.sizeMm != null) 4 else 0) or (if (r.argb != null) 8 else 0))
                 r.sizeMm?.let { s.varint((it * 1000).roundToInt().toLong()) }
@@ -84,6 +84,8 @@ data class TypedText(val paragraphs: List<Paragraph>) {
         val EMPTY = TypedText(listOf(Paragraph(emptyList())))
         /** Format 2 adds a run's size and colour and a paragraph's alignment. */
         const val FORMAT = 2
+        /** What stands for each alignment in the stored bytes; 0 is the style's own. */
+        private val ALIGN = mapOf(LetterAlign.LEFT to 1, LetterAlign.CENTRE to 2, LetterAlign.RIGHT to 3)
 
         fun decode(bytes: ByteArray): TypedText {
             val s = ByteSource(bytes)
@@ -92,7 +94,7 @@ data class TypedText(val paragraphs: List<Paragraph>) {
             fun count() = s.varint().toInt().also { require(it in 0..10_000_000) { "bad count" } }
             val t = TypedText(List(count()) {
                 val kind = Kind.of(s.byte()); val level = count(); val number = count(); val n = count()
-                val align = if (f >= 2) s.byte().let { if (it == 0) null else LetterAlign.entries[it - 1] } else null
+                val align = if (f >= 2) s.byte().let { c -> if (c == 0) null else ALIGN.entries.first { it.value == c }.key } else null
                 Paragraph(List(n) {
                     val flags = s.byte()
                     val size = if (flags and 4 != 0) count() / 1000f else null

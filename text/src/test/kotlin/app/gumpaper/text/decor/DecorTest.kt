@@ -4,6 +4,7 @@ package app.gumpaper.text.decor
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Material
@@ -46,7 +47,7 @@ class DecorTest {
         }
         assertEquals(words.lettering!!.text, back.pieces[2].lettering!!.text); assertContentEquals(words.lettering!!.layout.encode(), back.pieces[2].lettering!!.layout.encode())
         assertContentEquals(bytes, back.encode())
-        assertEquals(setOf("ab12"), Decor.picturesIn(bytes))
+        assertEquals(setOf("ab12"), Decor.picturesIn(Kept.LAID, bytes))
     }
 
     /** Lettering kept before anything else could lie there is still read, at its place, whole. */
@@ -61,13 +62,14 @@ class DecorTest {
         val p = Decor.decode(old, wearer).pieces.single()
         assertEquals(id, p.id); assertEquals(l.text, p.lettering!!.text); assertEquals(l.setting, p.lettering!!.setting)
         assertEquals(listOf(3.5, 20.25, l.widthMm, l.heightMm), listOf(p.item.xMm, p.item.yMm, p.item.widthMm, p.item.heightMm))
-        assertEquals(emptySet(), Decor.picturesIn(old))
+        assertEquals(emptySet(), Decor.picturesIn(Kept.LAID, old))
     }
 
     @Test fun nothingIsKeptOfNothing() {
         assertNull(Decor.NONE.encode()); assertEquals(emptyList(), Decor.decode(null, wearer).pieces)
         assertFails("a later format is not guessed at") { Decor.decode(byteArrayOf(9, 0, 0, 0, 0), wearer) }
-        for (other in listOf(null, ByteArray(0), byteArrayOf(1), line().encode())) assertEquals(emptySet(), Decor.picturesIn(other), "ink and marks have no pictures")
+        for (what in Kept.entries) assertEquals(emptySet(), Decor.picturesIn(what, null))
+        for (what in listOf(Kept.INK, Kept.SPINE_OUT, Kept.PLACE)) assertEquals(emptySet(), Decor.picturesIn(what, byteArrayOf(1)), "ink and marks have no pictures")
     }
 
     @Test fun theStackFollowsItsKeys() {

@@ -37,6 +37,7 @@ import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.PlacedObject
+import app.gumpaper.core.model.PrintedClip
 import app.gumpaper.core.model.RulerMaterial
 import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.ScriptureClip
@@ -270,6 +271,9 @@ object SampleData {
             doc.does(notes, Op.AddClipping(scrap), ink(scrap.id, 5.0, 10.0))
             doc.does(notes, Op.SetClipping(scrap, scrap.copy(look = ObjectLook(edge = CutEdge.TORN, seed = 3))))
             doc.does(notes, Op.AddClipping(ScriptureClip(surface(notes, SurfaceKind.SCRIPTURE_CLIPPING, first.id, 80.0, 34.0), bible.id, "GEN", 2, 1, 2, 2, 100.0, 90.0, unfinished = true)))
+            val lines = PrintedClip(Id.new(), notes.id, set.encode())
+            store.insertPrintedClip(lines)
+            doc.does(notes, Op.AddClipping(ScriptureClip(surface(notes, SurfaceKind.SCRIPTURE_CLIPPING, first.id, 70.0, set.heightMm), bible.id, "GEN", 1, 3, 1, 4, 20.0, 130.0, printed = lines.id)))
             hash = picture()
             fun put(kind: SurfaceKind, look: ObjectLook, w: Double, h: Double, x: Double, y: Double, keepsake: Id? = null) =
                 PlacedObject(surface(notes, kind, first.id, w, h), look, x, y, keepsake = keepsake)
@@ -396,15 +400,15 @@ object SampleData {
 
         /** Where the owner was, as the study screen saves it. */
         fun places() {
-            store.setMeta("study.last.bible", bible.id.toString())
-            store.setMeta("bible.default.$bag", bible.id.toString())
-            store.setMeta("study.position.${bible.id}", "GEN,20.0,6.0,0.0")
-            store.setMeta(NotebookShelf.placeKey(notes.id), "0,10.0,5.0,0.0")
-            store.setMeta("study.nav.bag.$bag", NavHistory().apply { push(NavLocation("${bible.id}:PSA", 30.0, 6f, 0.0)); push(NavLocation("${bible.id}:GEN", 60.0, 6f, 0.0, link = true)) }.encode())
-            store.setMeta("study.split.landscape", "0.6,false")
-            store.setMeta("study.heading.level", "2")
-            store.setMeta("study.eraser.px", "14.0")
-            store.setMeta(SatchelLook.key("$bag"), SatchelLook(SatchelLook.Material.CANVAS, 0xFF2E4A62.toInt()).encode())
+            store.setMeta(Settings.LAST_BIBLE, bible.id.toString())
+            store.setMeta(Settings.defaultBible(bag), bible.id.toString())
+            store.setMeta(Settings.position(bible.id), "GEN,20.0,6.0,0.0")
+            store.setMeta(Settings.notebookPlace(notes.id), "0,10.0,5.0,0.0")
+            store.setMeta(Settings.history(bag), NavHistory().apply { push(NavLocation("${bible.id}:PSA", 30.0, 6f, 0.0)); push(NavLocation("${bible.id}:GEN", 60.0, 6f, 0.0, link = true)) }.encode())
+            store.setMeta(Settings.split(portrait = false), "0.6,false")
+            store.setMeta(Settings.HEADING_LEVEL, "2")
+            store.setMeta(Settings.ERASER_DP, "14.0")
+            store.setMeta(Settings.satchel(bag), SatchelLook(SatchelLook.Material.CANVAS, 0xFF2E4A62.toInt()).encode())
         }
     }
 }

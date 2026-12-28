@@ -5,6 +5,8 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.EditCodec
@@ -57,7 +59,7 @@ class LabelTest {
         sched.runAll()
         val again = Workshop.load(Store(JdbcDb(path)), bag.id, saves) { error("read only") }.contents
         assertTrue(again.spineOut(book)); assertContentEquals(onCover.encode(), again.decorOn(book)); assertContentEquals(onSpine.encode(), again.decorOn(spine))
-        assertEquals(11, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every key its own")
+        assertEquals(3, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every part its own")
         // A stroke or the eraser over the cover and a sticker on it is one step.
         w.setDecor(book, Decor.NONE, LabelInk.BLANK); assertNull(w.contents.decorOn(book)); assertTrue(!w.contents.label(book).hasInk)
         w.undo(); assertContentEquals(onCover.encode(), w.contents.decorOn(book)); assertEquals(1, w.contents.label(book).strokes.size)
@@ -96,7 +98,7 @@ class LabelTest {
         w.setDecor(bag, Decor.NONE); assertEquals(emptyList(), unused(), "undo can bring it back")
         // Enough steps push both out of what undo reaches.
         repeat(Workshop.HISTORY_DEPTH / 2) { w.setLabel(bag, LabelInk.EMPTY.plus(word(1f))); w.setLabel(bag, LabelInk.EMPTY) }; assertEquals(listOf("cafe"), unused())
-        store.setLabel(bag, BagInk.decorOf(bag), sticker(bag, "cafe").encode()); assertEquals(emptyList(), unused())
+        store.setKept(bag, KeptOn(bag, Kept.LAID), sticker(bag, "cafe").encode()); assertEquals(emptyList(), unused())
     }
 
     @Test fun labelsAreDrawnUndoableSavedAndGoWithTheirOwner() {
@@ -136,15 +138,15 @@ class LabelTest {
         // Throwing the tool away throws its label away too.
         w.trash(pen); w.dispose(pen)
         sched.runAll()
-        assertNull(Store(JdbcDb(path)).labels(bag.id)[pen])
+        assertNull(Store(JdbcDb(path)).kept(bag.id)[KeptOn(pen, Kept.INK)])
     }
 
     @Test fun labelOpsRoundTripTheUndoLog() {
         val ink = LabelInk.EMPTY.plus(word(1f)).encode()
-        val e = Edit(Id.new(), Id.new(), listOf(Op.SetLabel(Id.new(), Id.new(), null, ink)))
-        val back = EditCodec.decode(EditCodec.encode(e)).ops.single() as Op.SetLabel
+        val e = Edit(Id.new(), Id.new(), listOf(Op.SetKept(Id.new(), KeptOn(Id.new(), Kept.INK), null, ink)))
+        val back = EditCodec.decode(EditCodec.encode(e)).ops.single() as Op.SetKept
         assertNull(back.from)
         assertTrue(ink.contentEquals(back.to!!))
-        assertTrue(ink.contentEquals((back.inverse() as Op.SetLabel).from!!))
+        assertTrue(ink.contentEquals((back.inverse() as Op.SetKept).from!!))
     }
 }

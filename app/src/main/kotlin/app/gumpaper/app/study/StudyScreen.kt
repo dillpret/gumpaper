@@ -64,6 +64,7 @@ import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.SpokenPage
@@ -227,7 +228,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         satchel.elevation = Ui.dp(context, 3f)
         // CTRL-02: for left-handed use the satchel hangs at the top right, drawn mirrored.
         if (leftHanded) satchel.scaleX = -1f
-        satchel.look = SatchelLook.decode(graph.reader.meta(SatchelLook.key(bible.bag.toString())))
+        satchel.look = SatchelLook.decode(graph.reader.meta(Settings.satchel(bible.bag)))
         addView(satchel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or side).apply { leftMargin = gap; rightMargin = gap })
 
         // CTRL-01: New note, Undo and Redo in one row along the top, on the writing-hand side of
@@ -352,7 +353,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
         hand.loadTools()
         bagTools.addListener(toolsChanged)
-        graph.reader.meta("study.eraser.px")?.toFloatOrNull()?.let { input.eraserRadiusPx = it }
+        graph.reader.meta(Settings.ERASER_DP)?.toFloatOrNull()?.let { input.eraserRadiusPx = Ui.dp(context, it) }
         input.onEdited = { refreshUndo(); collections.peekPrints() }
         input.onFingerDrag = hand::hintStylus; margin.onFingerDrag = hand::hintStylus
         hand.chooseInk(0)
@@ -387,11 +388,11 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
     // ---- Magic margin (WU-13) ----
 
-    private fun splitKey() = "study.split." + if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) "portrait" else "landscape"
+    private val portrait get() = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     private fun loadSplit() {
-        val saved = graph.reader.meta(splitKey())?.split(',')
-        split = saved?.getOrNull(0)?.toDoubleOrNull()?.takeIf { it >= COLLAPSE_SHARE } ?: if (splitKey().endsWith("portrait")) 0.5 else 2.0 / 3
+        val saved = graph.reader.meta(Settings.split(portrait))?.split(',')
+        split = saved?.getOrNull(0)?.toDoubleOrNull()?.takeIf { it >= COLLAPSE_SHARE } ?: if (portrait) 0.5 else 2.0 / 3
         // Collapsed until the first note opens it, then remembered (MARGIN-02).
         marginCollapsed = saved?.getOrNull(1)?.toBooleanStrictOrNull() ?: true
         openSplit = split
@@ -408,7 +409,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         if (collapsed && !wasCollapsed) notes.clear(NoteFocus.Reason.MARGIN_COLLAPSED)
         if (!collapsed) margin.ensureZoom(page.pxPerMm)
         layoutPanels(sliding = drag)
-        if (!drag) graph.saves.submit(PendingWrite("split") { it.setMeta(splitKey(), "$split,$marginCollapsed") })
+        if (!drag) graph.saves.submit(PendingWrite("split") { it.setMeta(Settings.split(portrait), "$split,$marginCollapsed") })
     }
 
     fun openMargin() { if (marginCollapsed) glideSplit(collapsed = false) }
@@ -626,9 +627,9 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
     // ---- Extra notebooks (WU-21) ----
 
-    private val openNotebookKey get() = "study.notebook.${bible.id}"
+    private val openNotebookKey get() = Settings.openNotebook(bible.id)
     /** The notebook last open beside this Bible: a passage held while reading can be laid in it. */
-    private val lastNotebookKey get() = "study.notebook.last.${bible.id}"
+    private val lastNotebookKey get() = Settings.lastNotebook(bible.id)
     internal fun lastNotebook(): Book? = graph.reader.meta(lastNotebookKey)?.let { id ->
         NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }
     }
@@ -802,14 +803,10 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     /**
      * One history for the whole bag (NAV-04): its Bibles and notebooks share it. A place names its
      * book and page as "<book id>:<scroll key>" (a notebook's page key is empty; its camera says
-     * where). A Bible's history from before notebooks joined is read in once.
+     * where).
      */
-    private val navKey get() = "study.nav.bag.${bible.bag}"
-    val nav: NavHistory by lazy {
-        graph.nav(bible.bag, navKey) {
-            graph.reader.meta("study.nav.${bible.id}")?.split(';')?.filter { it.isNotEmpty() }?.joinToString(";") { "${bible.id}:$it" }
-        }
-    }
+    private val navKey get() = Settings.history(bible.bag)
+    val nav: NavHistory by lazy { graph.nav(bible.bag, navKey) }
 
     /** The index of the scroll for [key] ("PSA", "PSA/23" or a history place), or -1. */
     fun scrollIndex(key: String): Int {
@@ -1102,7 +1099,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         else if (scrolls.isNotEmpty()) openBook(0, 0.0, 0f)
     }
 
-    private fun positionKey() = "study.position.${bible.id}"
+    private fun positionKey() = Settings.position(bible.id)
 
     // ---- Book and chapter grids (NAV-01) ----
 

@@ -15,6 +15,7 @@ class DamagedBag(private val live: File) {
     private val mark = File(home, "found.txt")
 
     /** Damage was met while reading or writing, on whatever thread that was. */
+    // expected: on storage this bad the mark may not be written either, and the caller reports the damage itself.
     fun found() { runCatching { home.mkdirs(); mark.createNewFile() } }
 
     /** Damage was met since the bag was last found whole, or since the owner chose to go on with it. */

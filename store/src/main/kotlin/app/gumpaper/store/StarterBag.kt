@@ -2,6 +2,8 @@ package app.gumpaper.store
 
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
@@ -113,7 +115,7 @@ object StarterBag {
      * glitter (BAG-16, BAG-18: show off how lots of stuff fits). Once per bag, like quick slots.
      */
     fun seedPenRollOnce(store: Store, bag: Id, newId: () -> Id, now: Long, night: Boolean = false) = store.db.transaction {
-        val key = "bag.penroll.seeded.$bag"
+        val key = Settings.seeded("penroll", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         val pens = store.dividers(bag).firstOrNull { it.icon == "pen" && it.trashedAt == null } ?: return@transaction
@@ -130,12 +132,12 @@ object StarterBag {
      * traced as erasable pen lines. Once per bag; tabs already labelled keep their handwriting.
      */
     fun seedTabInkOnce(store: Store, bag: Id) = store.db.transaction {
-        val key = "bag.tabink.seeded.$bag"
+        val key = Settings.seeded("tabink", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
-        val labelled = store.labels(bag).keys
+        val labelled = store.kept(bag).keys.filter { it.what == Kept.INK }.map { it.wearer }
         for (d in store.dividers(bag)) if (d.id !in labelled)
-            store.setLabel(bag, d.id, TabInk.starter(d.icon, TabInk.TAB_W, TabInk.TAB_H).encode())
+            store.setKept(bag, KeptOn(d.id, Kept.INK), TabInk.starter(d.icon, TabInk.TAB_W, TabInk.TAB_H).encode())
     }
 
     /**
@@ -143,7 +145,7 @@ object StarterBag {
      * notebooks. Once per bag, so bags made before headings get it too.
      */
     fun seedHeadingStencilOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
-        val key = "bag.heading.seeded.$bag"
+        val key = Settings.seeded("heading", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         if (store.stationery(bag).any { it.tool == ToolType.HEADING }) return@transaction
@@ -159,7 +161,7 @@ object StarterBag {
      * notebook now goes. It moves to the far end, once, if it was never moved by hand.
      */
     fun makeRoomForNotebooksOnce(store: Store, bag: Id) = store.db.transaction {
-        val key = "bag.notebookroom.$bag"
+        val key = Settings.seeded("notebookroom", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         val d = store.dividers(bag).firstOrNull { it.icon == "notebook" && it.trashedAt == null } ?: return@transaction
@@ -173,7 +175,7 @@ object StarterBag {
      * bag, so bags made before Phase 3 get them too.
      */
     fun seedPaperOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
-        val key = "bag.paper.seeded.$bag"
+        val key = Settings.seeded("paper", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         val d = store.dividers(bag).firstOrNull { it.icon == "tape" && it.trashedAt == null } ?: store.dividers(bag).lastOrNull { it.trashedAt == null } ?: return@transaction
@@ -191,7 +193,7 @@ object StarterBag {
      * one of each other kind. Once per bag, so bags made before tape get it too.
      */
     fun seedTapeOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
-        val key = "bag.tape.seeded.$bag"
+        val key = Settings.seeded("tape", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         val d = store.dividers(bag).firstOrNull { it.icon == "tape" && it.trashedAt == null } ?: store.dividers(bag).lastOrNull { it.trashedAt == null } ?: return@transaction
@@ -205,7 +207,7 @@ object StarterBag {
      * bag, so bags made before lettering get it too.
      */
     fun seedLettersOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
-        val key = "bag.letters.seeded.$bag"
+        val key = Settings.seeded("letters", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
         val d = store.dividers(bag).firstOrNull { it.icon == "tape" && it.trashedAt == null } ?: store.dividers(bag).lastOrNull { it.trashedAt == null } ?: return@transaction
@@ -219,7 +221,7 @@ object StarterBag {
      * bags made before it get it too, and one that had several keeps the first.
      */
     fun seedRulerOnce(store: Store, bag: Id, newId: () -> Id, now: Long) = store.db.transaction {
-        val key = "bag.ruler.seeded.$bag"
+        val key = Settings.seeded("ruler", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         val old = store.stationery(bag).filter { it.tool == ToolType.RULER }
         val kept = old.firstOrNull { it.trashedAt == null }
@@ -306,7 +308,7 @@ object StarterBag {
      * empty; bags seeded before quick slots existed get them on first use.
      */
     fun seedQuickSlotsOnce(store: Store, bag: Id) = store.db.transaction {
-        val key = "bag.quickslots.seeded.$bag"
+        val key = Settings.seeded("quickslots", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         val items = store.stationery(bag).filter { it.trashedAt == null }
         fun first(t: ToolType, n: Int = 1) = items.filter { it.tool == t }.take(n).map { it.id }

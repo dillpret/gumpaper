@@ -9,7 +9,7 @@ import kotlin.math.max
 /**
  * Where a book lies in the bag once it has been moved or turned (BAG-02, BAG-03): its [place] is
  * the middle of its top edge, like a tool's, and a book with a higher [order] lies over the
- * others. Kept in the label table under [BagInk.placeOf] the book.
+ * others. Kept as [Kept.PLACE] of the book.
  */
 data class BookPlace(val place: Place, val order: Int) {
     fun encode(): ByteArray = ByteBuffer.allocate(BYTES)
