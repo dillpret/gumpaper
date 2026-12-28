@@ -111,7 +111,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
     /** Hooks a notebook's clipping gestures, taps and pen hints. */
     fun wireNotebookClips(n: NotebookMode) {
         wireClips(notebookPlace(n))
-        n.input.onTap = { _, _ -> clipMenu?.dismiss(); n.view.selected = null }
+        n.input.onTap = { clipMenu?.dismiss(); n.view.selected = null }
         n.input.onPenLands = ::penLands; n.input.onTapElsewhere = { finishLoose() }
         n.onClipsChanged = { clipMenu?.dismiss(); study.refreshUndo() }
     }

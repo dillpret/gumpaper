@@ -1,4 +1,4 @@
-package app.gumpaper.app.study
+package app.gumpaper.app.surface
 
 import android.graphics.Canvas
 import android.graphics.Paint

@@ -4,11 +4,19 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.3.2
+## 0.3.3
 
 - Writing on your bag no longer gets slower where there is a lot of writing already, or as a line of
   pen or highlighter gets longer.
 - How the bag follows your pen and fingers was tidied up inside, ready for new ways of decorating it.
+
+## 0.3.2
+
+- The Bible and notebooks now answer the pen and fingers through the same code, so a fix to one is a
+  fix to both.
+- A tap allows the same small wobble on the Bible, in the margin and in notebooks.
+- A hand resting on the margin or a notebook while the pen is near no longer moves or opens anything.
+- With the tweezers, tapping a notebook page lays down the clipping you are placing, as on the Bible.
 
 ## 0.3.1
 
