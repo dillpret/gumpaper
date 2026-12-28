@@ -375,10 +375,10 @@ class LyingLayer(
         }
     }
 
-    /** Ink on [id] changed over [r] of its own millimetres, or the eraser [rubbed] it out there: its paper's tiles redraw. False when it is not here. */
-    fun inkChanged(id: Id, r: MmRect, rubbed: Boolean): Boolean {
+    /** Ink on [id] changed over [r] of its own millimetres: its paper's tiles redraw. False when it is not here. */
+    fun inkChanged(id: Id, r: MmRect, how: TileCache.Change): Boolean {
         val p = byId[id] ?: return false
-        if (rubbed) tiles.rubbed(p.parent, onParent(p, r)) else tiles.invalidate(p.parent, onParent(p, r))
+        tiles.changed(p.parent, onParent(p, r), how)
         painter.dropSnap(p.parent); clipPainter?.inkChanged(id); floats?.forget(id)
         return true
     }

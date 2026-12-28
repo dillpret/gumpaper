@@ -22,6 +22,7 @@ import app.gumpaper.core.model.Fastening
 import app.gumpaper.ink.Beneath
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
+import app.gumpaper.ink.saveWholeLayer
 import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.BibleBinding
 import kotlin.math.ceil
@@ -118,7 +119,7 @@ object DecorArt {
         val area = MmRect(0.0, 0.0, on.widthMm.toDouble(), on.heightMm.toDouble())
         val out = base?.bmp?.copy(Bitmap.Config.ARGB_8888, true) ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.scale(k, k)
         // The shade falls on each thing once: what is new gets it by itself, before it joins the rest.
-        if (base != null) c.saveLayer(null, null)
+        if (base != null) c.saveWholeLayer(null)
         // What lies beneath is drawn along with it, for whatever shows it through.
         val scratch = if (decor.pieces.any { !it.item.look.opaque }) Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) else null
         val below = scratch?.let { b -> Canvas(b).apply { drawColor(on.argb); scale(k, k); on.under(this) } }

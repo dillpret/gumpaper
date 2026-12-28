@@ -114,7 +114,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         }
     }
 
-    val importer = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-import").apply { isDaemon = true } }
+    val importer = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-import", r).apply { isDaemon = true } }
     /** The import running now; a newer one, or cancelling, makes it lay nothing down. */
     var importing = 0
     var placeBar: PlaceBar? = null

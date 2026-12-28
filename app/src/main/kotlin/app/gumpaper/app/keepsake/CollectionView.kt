@@ -50,7 +50,7 @@ class CollectionView(
     private val gap = Ui.dp(context, 12f).toInt()
     private val crops = Crops(graph, tool.bag, covers)
     val grid = CropGrid(context, crops, graph.budget, graph.meshes) { onOpen(it) }
-    private val loader = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-collection") }
+    private val loader = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-collection", r) }
     private var released = false
     private var all: List<KeepsakeUses.Result> = emptyList()
     private var book: Id? = from?.book

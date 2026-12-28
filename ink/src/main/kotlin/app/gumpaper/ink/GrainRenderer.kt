@@ -41,46 +41,68 @@ class GrainRenderer {
     }
     private val path = Path()
 
-    fun drawWax(canvas: Canvas, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float) {
+    /**
+     * Finds where a pencil or wax stroke turns back on itself, point by point as it grows. What it
+     * has cut off never changes again, whatever comes after.
+     */
+    class Cutter(s: BrushStyle) {
+        /** Direction is judged over about one nib width. */
+        private val minRun = if (s.tool == ToolType.PENCIL) s.sizeMm.coerceAtLeast(0.4f) else s.sizeMm
+        private var ax = 0f; private var ay = 0f; private var dx = 0f; private var dy = 0f
+
+        /** Takes the next point; true when a pass ended at the point before it, where the next one starts. */
+        fun turns(x: Float, y: Float, first: Boolean): Boolean {
+            if (first) { ax = x; ay = y; return false }
+            val sx = x - ax; val sy = y - ay
+            val len = hypot(sx, sy)
+            if (len < minRun) return false
+            val l0 = hypot(dx, dy)
+            val back = l0 > 0f && (sx * dx + sy * dy) / (len * l0) < -0.3f
+            dx = sx; dy = sy; ax = x; ay = y
+            return back
+        }
+
+        fun set(o: Cutter) { ax = o.ax; ay = o.ay; dx = o.dx; dy = o.dy }
+    }
+
+    private inline fun passes(s: BrushStyle, pts: StrokePoints, draw: (Int, Int) -> Unit) {
+        val cut = Cutter(s); var start = 0
+        for (i in 0 until pts.size) if (cut.turns(pts.xs[i], pts.ys[i], i == 0)) { draw(start, i - 1); start = i - 1 }
+        draw(start, pts.size - 1)
+    }
+
+    fun drawWax(canvas: Canvas, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float) =
+        passes(s, pts) { from, to -> waxPass(canvas, s, pts, from, to, ox, oy) }
+
+    /** One pass of a pencil or wax stroke in [s], by itself. */
+    fun drawPass(canvas: Canvas, s: BrushStyle, pts: StrokePoints, from: Int, to: Int) =
+        if (s.tool == ToolType.PENCIL) pencilPass(canvas, s, pts, from, to, 0f, 0f) else waxPass(canvas, s, pts, from, to, 0f, 0f)
+
+    private fun waxPass(canvas: Canvas, s: BrushStyle, pts: StrokePoints, from: Int, to: Int, ox: Float, oy: Float) {
         val rgb = s.argb and 0x00FFFFFF
         val xs = pts.xs; val ys = pts.ys
         fun pr(i: Int) = pts.pressure?.get(i) ?: 0.6f
-        fun pass(from: Int, to: Int) {
-            path.reset(); path.moveTo(ox + xs[from], oy + ys[from])
-            if (to == from) path.lineTo(ox + xs[from] + 0.01f, oy + ys[from])
-            var sum = 0f
-            for (k in from..to) { if (k > from) path.lineTo(ox + xs[k], oy + ys[k]); sum += pr(k) }
-            val p = (sum / (to - from + 1)).coerceIn(0f, 1f)
-            paint.color = rgb or ((255 * (0.55f + 0.35f * p)).toInt() shl 24)
-            // A rough edge, not a smooth outline with texture inside (owner 2026-12-19): the outer
-            // rim catches only scattered tooth tops, so the stroke's border is broken and bitten,
-            // the next band in catches most of it, and the paper's grain decides the shape.
-            paint.shader = Grain.rim(0, s.grain)
-            // The rings are narrow so the stroke never reads as a solid core with a textured
-            // outline (owner 2026-12-21).
-            paint.strokeWidth = s.sizeMm * 1.04f
-            canvas.drawPath(path, paint)
-            paint.shader = Grain.rim(1, s.grain)
-            paint.strokeWidth = s.sizeMm * 0.96f
-            canvas.drawPath(path, paint)
-            // ...while the core fills as much of the tooth as the pressure reaches.
-            paint.shader = Grain.shader(p, s.grain)
-            paint.strokeWidth = s.sizeMm * 0.88f
-            canvas.drawPath(path, paint)
-        }
-        var start = 0
-        var ax = xs[0]; var ay = ys[0]; var dx0 = 0f; var dy0 = 0f
-        val minRun = s.sizeMm // direction is judged over about one nib width
-        for (i in 1 until pts.size) {
-            val sx = xs[i] - ax; val sy = ys[i] - ay
-            val len = hypot(sx, sy)
-            if (len >= minRun) {
-                val l0 = hypot(dx0, dy0)
-                if (l0 > 0f && (sx * dx0 + sy * dy0) / (len * l0) < -0.3f) { pass(start, i - 1); start = i - 1 }
-                dx0 = sx; dy0 = sy; ax = xs[i]; ay = ys[i]
-            }
-        }
-        pass(start, pts.size - 1)
+        path.reset(); path.moveTo(ox + xs[from], oy + ys[from])
+        if (to == from) path.lineTo(ox + xs[from] + 0.01f, oy + ys[from])
+        var sum = 0f
+        for (k in from..to) { if (k > from) path.lineTo(ox + xs[k], oy + ys[k]); sum += pr(k) }
+        val p = (sum / (to - from + 1)).coerceIn(0f, 1f)
+        paint.color = rgb or ((255 * (0.55f + 0.35f * p)).toInt() shl 24)
+        // A rough edge, not a smooth outline with texture inside (owner 2026-12-19): the outer
+        // rim catches only scattered tooth tops, so the stroke's border is broken and bitten,
+        // the next band in catches most of it, and the paper's grain decides the shape.
+        paint.shader = Grain.rim(0, s.grain)
+        // The rings are narrow so the stroke never reads as a solid core with a textured
+        // outline (owner 2026-12-21).
+        paint.strokeWidth = s.sizeMm * 1.04f
+        canvas.drawPath(path, paint)
+        paint.shader = Grain.rim(1, s.grain)
+        paint.strokeWidth = s.sizeMm * 0.96f
+        canvas.drawPath(path, paint)
+        // ...while the core fills as much of the tooth as the pressure reaches.
+        paint.shader = Grain.shader(p, s.grain)
+        paint.strokeWidth = s.sizeMm * 0.88f
+        canvas.drawPath(path, paint)
         paint.shader = null
     }
 
@@ -100,22 +122,8 @@ class GrainRenderer {
      * so where a light run meets a dark one the dark one wins: no pale dots where the pressure
      * eases off at a stroke's end.
      */
-    fun drawPencil(canvas: Canvas, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float) {
-        val xs = pts.xs; val ys = pts.ys
-        var start = 0
-        var ax = xs[0]; var ay = ys[0]; var dx0 = 0f; var dy0 = 0f
-        val minRun = s.sizeMm.coerceAtLeast(0.4f) // direction is judged over about one lead width
-        for (i in 1 until pts.size) {
-            val sx = xs[i] - ax; val sy = ys[i] - ay
-            val len = hypot(sx, sy)
-            if (len >= minRun) {
-                val l0 = hypot(dx0, dy0)
-                if (l0 > 0f && (sx * dx0 + sy * dy0) / (len * l0) < -0.3f) { pencilPass(canvas, s, pts, start, i - 1, ox, oy); start = i - 1 }
-                dx0 = sx; dy0 = sy; ax = xs[i]; ay = ys[i]
-            }
-        }
-        pencilPass(canvas, s, pts, start, pts.size - 1, ox, oy)
-    }
+    fun drawPencil(canvas: Canvas, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float) =
+        passes(s, pts) { from, to -> pencilPass(canvas, s, pts, from, to, ox, oy) }
 
     private fun pencilPass(canvas: Canvas, s: BrushStyle, pts: StrokePoints, from: Int, to: Int, ox: Float, oy: Float) {
         val rgb = s.argb and 0x00FFFFFF

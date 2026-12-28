@@ -1,8 +1,10 @@
 package app.gumpaper.app.bag
 
+import android.view.View
 import app.gumpaper.app.surface.LiveInk
 import app.gumpaper.app.surface.OwnInk
 import app.gumpaper.app.surface.Pen
+import app.gumpaper.app.surface.WetInk
 import app.gumpaper.app.surface.WriteTarget
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.LabelInk
@@ -33,6 +35,8 @@ abstract class BagInkTarget(
     /** What lies there: ink goes on it, and the eraser reaches only what it leaves bare. */
     private val on = DecorInk(surface, base, DecorArt.decor(surface, workshop.contents.decorOn(surface)), DecorArt::onLetters)
 
+    /** What draws it. */
+    protected abstract val view: View
     /** Shows a working copy while the pen is down: the wearer's ink, the line being drawn, and what lies there if rubbing changed it. */
     protected abstract fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?)
     /** The pen is up and whatever it did is kept: what is stored shows again. */
@@ -41,13 +45,21 @@ abstract class BagInkTarget(
     override val wetLayer get() = false
     override val own get() = this
     override fun stack(erasing: Boolean) = on.stack(erasing)
-    override fun moved(vx: Float, vy: Float) = show(base, liveStroke(), null)
+    /** The pen reports several times a frame, and each time the whole line would be made again: once a frame is enough. */
+    override fun moved(vx: Float, vy: Float) { if (!waiting) { waiting = true; line = live.wet; view.postOnAnimation(showLine) } }
+    private var waiting = false
+    private var line: WetInk? = null
+    private val showLine = Runnable { waiting = false; if (line != null && live.wet === line) show(base, liveStroke(), null) }
+    private fun done() { view.removeCallbacks(showLine); waiting = false; ended() }
 
     override fun eraser(radiusMm: Double) = EraseSession(on.stack(erasing = true), radiusMm, on.source, on::halfWidth, Id::new)
-    override fun previewErase(removed: Collection<InkPortion>, added: Collection<InkPortion>) = on.erased(removed, added).let { show(it.base, null, it.decor) }
+    override fun previewErase(removed: Collection<InkPortion>, added: Collection<InkPortion>) {
+        val left = on.erased(removed, added)
+        show(left.base, null, left.decor.takeIf { removed.any { it.surface != surface } })
+    }
     override fun commitErase(op: Op.ReplacePortions?) {
         if (op != null) save(on.erased(op.removed, op.added))
-        ended()
+        done()
     }
 
     override fun commitStroke(input: StrokeInput, pen: Pen) {
@@ -56,7 +68,7 @@ abstract class BagInkTarget(
             val stroke = strokeOf(input, pen, pen.keepsake.takeIf { cover })
             if (DecorArt.takesInk(on.decor)) save(on.written(input, stroke)) else workshop.setLabel(surface, base.plus(stroke))
         }
-        ended()
+        done()
     }
 
     /** Ink that went only on things leaves what is written on the wearer as it is stored. */

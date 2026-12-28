@@ -57,3 +57,13 @@ class TintBlend(paperArgb: Int = 0xFFFFFFFF.toInt()) {
 
     @PublishedApi internal fun passPaint() = if (dark) lighten else darken
 }
+
+/**
+ * A layer for everything that may still be drawn on. Android takes "no bounds" to mean the clip in
+ * whole units, rounded: in millimetres that cut up to half of one off the sides, where highlighter
+ * went missing beside the eraser.
+ */
+fun Canvas.saveWholeLayer(paint: Paint?): Int {
+    val r = RectF(clipBounds); r.inset(-1f, -1f)
+    return saveLayer(r, paint)
+}

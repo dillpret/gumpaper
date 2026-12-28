@@ -1436,7 +1436,7 @@ class WorkshopView(
         private val writer = PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") }
 
         private inner class BagTarget(val w: Wearer, pen: Pen?) : BagInkTarget(workshop, w.owner, w.base, bagLive, pen, cover = books.any { it.id == w.owner }) {
-            override val pxPerMm get() = k
+            override val pxPerMm get() = k; override val view get() = this@TableView
             // The wearer's own millimetres may be turned (a tool's name tape): three points fix the map.
             private val toLocal = Matrix().apply {
                 val src = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
@@ -1447,7 +1447,7 @@ class WorkshopView(
             override fun viewToSurface() = Matrix(toLocal)
             override fun eraserCursor(at: Triple<Float, Float, Float>?) { invalidate() }
             override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) {
-                val same = stroke != null && decor == null && face.liveBase === base && face.live?.first == w.owner
+                val same = decor == null && face.working(w.owner, line = stroke != null)
                 face.setWorking(w.owner, base, stroke, decor)
                 if (same) face.moving.again() else written.invalidate()
                 invalidate()

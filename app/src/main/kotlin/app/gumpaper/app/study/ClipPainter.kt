@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
+import app.gumpaper.app.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.BrushStyle
@@ -215,6 +216,6 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
             }
         }
 
-        private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "clip-typeset").apply { isDaemon = true } }
+        private val worker = Executors.newSingleThreadExecutor { r -> Ui.worker("clip-typeset", r).apply { isDaemon = true } }
     }
 }
