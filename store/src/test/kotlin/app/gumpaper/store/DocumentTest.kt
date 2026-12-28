@@ -85,6 +85,23 @@ class DocumentTest {
         assertEquals(s.style, s.doc.inkIn(s.surface, all).single().style)
     }
 
+    @Test fun whetherAnythingIsWrittenAgreesWithTheInk() {
+        val s = setup(); val other = Id.new()
+        fun agrees(written: Boolean, whenItIs: String) {
+            assertEquals(written, s.doc.inkIn(s.surface, all).isNotEmpty(), whenItIs)
+            assertEquals(written, s.doc.hasInk(s.surface), whenItIs)
+            assertEquals(false, s.doc.hasInk(other), "another page, $whenItIs")
+        }
+        agrees(false, "nothing written")
+        val (e1, _) = stroke(s, 10.0, 10.0); val (e2, _) = stroke(s, 20.0, 10.0)
+        s.doc.perform(e1); agrees(true, "written, not saved")
+        s.sched.runAll(); agrees(true, "saved")
+        s.doc.perform(e2); s.doc.undo(); agrees(true, "one of two taken back")
+        s.doc.undo(); agrees(false, "all taken back, not saved")
+        s.sched.runAll(); agrees(false, "all taken back and saved")
+        s.doc.redo(); agrees(true, "written again")
+    }
+
     @Test fun undoAndRedoBeforeAndAfterSaving() {
         val s = setup()
         val (e1, p1) = stroke(s, 10.0, 10.0)

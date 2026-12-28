@@ -157,15 +157,17 @@ class KeepsUpTest {
      * takes several times as long for some seconds. Work that grows is there every time.
      */
     private fun steady(what: String, measure: () -> Cost) {
-        var c = measure(); repeat(TRIES - 1) { if (later(c)) c = measure() }
+        var c = measure(); repeat(tries() - 1) { if (later(c)) c = measure() }
         if (later(c)) { look(measure); slow += "$what grows from %.1f to %.1f ms a frame as it goes on".format(c.early, c.late) }
     }
     /** Nor on a full page than on an empty one. */
     private fun same(what: String, empty: () -> Cost, full: () -> Cost) {
-        var e = empty(); var f = full(); repeat(TRIES - 1) { if (fuller(e, f)) { e = empty(); f = full() } }
+        var e = empty(); var f = full(); repeat(tries() - 1) { if (fuller(e, f)) { e = empty(); f = full() } }
         if (fuller(e, f)) { look(empty, full); slow += "$what takes %.1f ms a frame where there is much, %.1f where there is little".format(f.all, e.all) }
     }
-    private fun look(vararg measures: () -> Cost) { looking = true; try { measures.forEach { it() } } finally { looking = false } }
+    /** Fewer once the test has failed anyway: a slow machine that finds several things slow has little time left. */
+    private fun tries() = if (slow.isEmpty()) TRIES else 2
+    private fun look(vararg measures: () -> Cost) { if (slow.isNotEmpty()) return; looking = true; try { measures.forEach { it() } } finally { looking = false } }
 
     private fun loops(x: Float, y: Float, w: Float, n: Int, row: Int = 200) = (0 until n).map { i -> (x + w * (i % row) / row) to (y + i / row * 40f + 12f * sin(i * 0.5f)) }
     private fun line(x0: Float, y0: Float, x1: Float, y1: Float, n: Int = 180) = (0..n).map { (x0 + (x1 - x0) * it / n) to (y0 + (y1 - y0) * it / n) }

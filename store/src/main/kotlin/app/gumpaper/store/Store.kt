@@ -162,7 +162,8 @@ class Store(val db: Db) {
 
     private val inLiveBook = "s.book_id IN (SELECT id FROM book WHERE bag_id = ? AND trashed_at IS NULL)"
 
-    private fun hasInk(surface: Id) = db.queryOne("SELECT 1 FROM ink_portion WHERE surface_seq = (SELECT seq FROM surface WHERE id = ?) LIMIT 1", surface.toBytes()) { true } == true
+    /** Whether any ink is saved on [surface], other than [besides]. Reads no ink, however full it is. */
+    fun hasInk(surface: Id, besides: Set<Id> = emptySet()) = db.query("SELECT id FROM ink_portion WHERE surface_seq = (SELECT seq FROM surface WHERE id = ?) LIMIT ?", surface.toBytes(), besides.size + 1L) { Id.fromBytes(it.bytes(0)) }.any { it !in besides }
 
     /** What waits in [bag]'s wastebasket after being taken off a page, a Bible or a note, newest first. A deleted book keeps its own with it. */
     fun trashedThings(bag: Id): List<Placed> {

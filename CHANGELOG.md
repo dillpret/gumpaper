@@ -8,6 +8,7 @@ app. The everyday build is published with these words. How to pick the next numb
 
 - Pencil, wax, highlighter and glitter ink take less work to draw while you write on any notebook
   page but the first.
+- Writing on a full notebook page no longer hesitates when an accessibility service is on.
 
 ## 0.3.0
 
