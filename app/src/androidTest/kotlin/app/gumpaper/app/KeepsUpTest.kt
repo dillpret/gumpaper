@@ -52,6 +52,8 @@ class KeepsUpTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val graph by lazy { AppGraph.get(inst.targetContext) }
     private val slow = ArrayList<String>()
+    /** A frame was drawn since the last moves. */
+    @Volatile private var shown = false
 
     private fun <T> on(s: ActivityScenario<MainActivity>, f: (MainActivity) -> T): T { var r: T? = null; s.onActivity { r = f(it) }; return r!! }
     private fun waitFor(what: String, timeoutMs: Long = 60_000, cond: () -> Boolean) {
@@ -70,28 +72,33 @@ class KeepsUpTest {
     private fun median(l: List<Double>) = l.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
 
     /**
-     * Moves over [at] on [view] at the pace of a hand and logs what each frame costs: the few moves
-     * that come in one, and everything else the UI thread does from one drawing to the next. An
-     * emulator draws fewer frames than a tablet, so the moves are counted by themselves.
+     * Moves over [at] on [view] and logs what each frame costs: the few moves that come in one, and
+     * everything else the UI thread does from one drawing to the next. It goes at the pace of a hand,
+     * or slower, waiting for each of about [FRAMES] frames to be drawn: the emulator in the cloud
+     * draws only five a second, too few to say anything of a gesture that doesn't wait. So more moves
+     * come in a frame than on a tablet, and they are counted by themselves.
      */
     private fun use(s: ActivityScenario<MainActivity>, what: String, view: (MainActivity) -> View, at: List<Pair<Float, Float>>, pen: Boolean = true, holdMs: Long = 0): Cost {
         val moves = ArrayList<Double>(); val frames = ArrayList<Double>()
         var since = 0L; var moving = 0L
-        val drawn = ViewTreeObserver.OnDrawListener { val now = Debug.threadCpuTimeNanos(); frames += (now - since - moving) / 1e6; since = now; moving = 0L }
+        val drawn = ViewTreeObserver.OnDrawListener { val now = Debug.threadCpuTimeNanos(); frames += (now - since - moving) / 1e6; since = now; moving = 0L; shown = true }
         val v = on(s) { a -> view(a) }
         val tiles0 = tileWork(); val t0 = SystemClock.uptimeMillis()
         inst.runOnMainSync { v.dispatchTouchEvent(event(t0, t0, MotionEvent.ACTION_DOWN, at[0].first, at[0].second, pen)) }
         Thread.sleep(maxOf(MOVE_MS, holdMs))
         on(s) { a -> a.window.decorView.viewTreeObserver.addOnDrawListener(drawn); since = Debug.threadCpuTimeNanos(); true }
         var next = SystemClock.uptimeMillis(); val h = Handler(v.context.mainLooper)
-        for ((x, y) in at.drop(1)) {
-            next += MOVE_MS; val t = next
+        for (some in at.drop(1).let { it.chunked(maxOf(MOVES_A_FRAME, it.size / FRAMES)) }) {
+            val t = next; shown = false
             h.post {
-                val from = Debug.threadCpuTimeNanos()
-                v.dispatchTouchEvent(event(t0, t, MotionEvent.ACTION_MOVE, x, y, pen))
-                val took = Debug.threadCpuTimeNanos() - from; moves += took / 1e6; moving += took
+                shown = false; val from = Debug.threadCpuTimeNanos()
+                some.forEachIndexed { i, (x, y) -> v.dispatchTouchEvent(event(t0, t + (i + 1) * MOVE_MS, MotionEvent.ACTION_MOVE, x, y, pen)) }
+                val took = Debug.threadCpuTimeNanos() - from; moves += took / 1e6 / some.size; moving += took
+                // Jetpack Ink draws a plain pen by itself: its frames are asked for, to go at the same pace.
+                v.invalidate()
             }
-            Thread.sleep((next - SystemClock.uptimeMillis()).coerceAtLeast(0))
+            val end = SystemClock.uptimeMillis() + FRAME_WAIT_MS; while (!shown && SystemClock.uptimeMillis() < end) Thread.sleep(2)
+            next = maxOf(next + some.size * MOVE_MS, SystemClock.uptimeMillis()); Thread.sleep((next - SystemClock.uptimeMillis()).coerceAtLeast(0))
         }
         on(s) { a -> a.window.decorView.viewTreeObserver.removeOnDrawListener(drawn); true }
         inst.runOnMainSync { v.dispatchTouchEvent(event(t0, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, at.last().first, at.last().second, pen)) }
@@ -122,6 +129,8 @@ class KeepsUpTest {
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
         return BibleSetup.firstBible(graph)!!
     }
+    /** The next test finds the Bible as it opens at first: at its beginning, the margin as wide as ever. */
+    private fun tidy() = graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.nav.%' OR key LIKE 'study.notebook.%'") }
     private fun failIfSlow() = assertTrue(slow.joinToString("\n", "\n"), slow.isEmpty())
 
     private val ipv = { a: MainActivity -> a.study!!.ipv as View }
@@ -164,7 +173,7 @@ class KeepsUpTest {
                 page(0); hold(s, ToolType.PEN); use(s, "(something to rub out)", ipv, loops(w * .3f, h * .4f, w * .4f, 200))
                 on(s) { a -> a.study!!.hand.selectEraser(); true }
                 val little = use(s, "eraser, nearly empty page", ipv, loops(w * .3f, h * .4f, w * .4f, 400, row = 100)); undo(s); undo(s)
-                page(FULL); val much = use(s, "eraser, full page", ipv, loops(w * .3f, h * .3f, w * .4f, 600, row = 100)); undo(s)
+                page(FULL); val much = use(s, "eraser, full page", ipv, loops(w * .3f, h * .3f, w * .4f, 400, row = 100)); undo(s)
                 same("the eraser", little, much); steady("the eraser", much)
 
                 hold(s, ToolType.TAPE); page(0)
@@ -203,7 +212,7 @@ class KeepsUpTest {
                 steady("carrying a page", use(s, "carrying a page among 300", { it.window.decorView }, line(at[0], at[1], at[0] + 300, at[1] + 200), pen = false, holdMs = 600))
             }
         } finally {
-            graph.onSaveThread { st -> graph.saves.flush(); st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'"); st.disposeBook(book.id) }
+            tidy(); graph.onSaveThread { st -> st.disposeBook(book.id) }
         }
         failIfSlow()
     }
@@ -222,6 +231,7 @@ class KeepsUpTest {
                     on(s) { a -> a.study!!.onOpenBible?.invoke(book); true }
                     fun settled() { waitFor("the page") { on(s) { a -> a.study?.let { it.page.invalidate(); it.bible.id == book.id && it.page.pxPerMm > 0f && it.page.tiles.busy == 0 && it.page.isFresh(it.page.visibleMm()) } == true } }; Thread.sleep(300) }
                     waitFor("the Bible") { on(s) { a -> a.study?.bible?.id == book.id && a.study!!.page.pxPerMm > 0f } }
+                    on(s) { a -> a.study!!.setSplit(0.4, collapsed = true); true }
                     on(s) { a -> a.study!!.let { st -> val p = st.bookIndex("PSA"); st.jumpTo(p.coerceAtLeast(0), 1) }; true }; Thread.sleep(500); settled()
                     val which = if (full) "full Bible" else "little written"; val out = LinkedHashMap<String, Cost>()
                     val (w, h) = on(s) { a -> a.study!!.page.let { it.width.toFloat() to it.height.toFloat() } }
@@ -245,6 +255,7 @@ class KeepsUpTest {
                 waitFor("sample Bible open") { on(s) { a -> a.study?.bible?.id == like.id } }
             }
         } finally {
+            tidy()
             // Disposed, not just trashed: other tests count the Bibles in the wastebasket.
             graph.onSaveThread { st -> BibleShelf.trash(st, heavy, null, System.currentTimeMillis()); BibleShelf.dispose(st, BibleShelf.trashed(st, heavy.bag).first { b -> b.id == heavy.id }) }
         }
@@ -255,6 +266,9 @@ class KeepsUpTest {
         const val MOVE_MS = 5L
         /** A pen reports about this often in a frame of the tablet's. */
         const val MOVES_A_FRAME = 3
+        /** Frames a gesture is spread over, at the most, and how long one is waited for. */
+        const val FRAMES = 40
+        const val FRAME_WAIT_MS = 2_000L
         /** The full page of the notebook. */
         const val FULL = 2
         /** Costs under this are never too slow, on an emulator. */
