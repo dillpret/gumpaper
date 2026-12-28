@@ -327,6 +327,8 @@ class NotebookTest {
             waitFor("all four back") { n { stored.map { it.id } } == ids }
             on(s) { a -> a.study!!.closeNotebook() }
         }
-        graph.onSaveThread { it.setBookTrashed(book.id, System.currentTimeMillis()) }
+        // Thrown away, not just trashed: other tests count what is in the wastebasket.
+        graph.onSaveThread { it.setBookTrashed(book.id, System.currentTimeMillis()); it.disposeBook(book.id) }
+        assertTrue(graph.reader.books(book.bag!!).none { it.id == book.id })
     }
 }
