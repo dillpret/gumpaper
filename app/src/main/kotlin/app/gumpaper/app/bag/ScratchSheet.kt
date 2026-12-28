@@ -286,9 +286,7 @@ class ScratchSheet(
         litAt = now
         baseShine?.let { gleam?.draw(canvas, it, b, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (width - ox) / k.toDouble(), (height - oy) / k.toDouble()), k, -ox / k.toDouble(), -oy / k.toDouble(), light) }
         if (o != null) drawPiece(canvas, o, b)
-        // Several moves come in a frame; the line is made once.
-        if (stale) rebuildLive()
-        val lp = livePortion ?: return
+        val lp = latest() ?: return
         val st = styleNow()
         if (o != null && onPiece) {
             canvas.save()
@@ -395,6 +393,8 @@ class ScratchSheet(
 
     /** The pen has moved since [livePortion] was made. */
     private var stale = false
+    /** The line under the pen. Several moves come in a frame, and it is made once, when it is drawn. */
+    private fun latest(): InkPortion? { if (stale) rebuildLive(); return livePortion }
     private fun rebuildLive() {
         stale = false
         val l = (live ?: return) + tail

@@ -62,7 +62,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val over = live?.takeIf { it.first == on.id && DecorArt.takesInk(decor) }
         if (over == null) drawInk(canvas, on.id, ink) else drawBase(canvas, ink)
         DecorArt.draw(canvas, on, decor, pxPerMm)
-        if (over != null) moving.place(canvas) { c -> live?.let { if (inkArt != null) inkArt.draw(c, LabelInk.BLANK, pxPerMm, it.second to it.third) else LabelArt.stroke(c, it.second) } }
+        if (over != null) moving.place(canvas) { c -> live?.let { if (inkArt != null) withLine(c, LabelInk.BLANK) else LabelArt.stroke(c, it.second) } }
     }
 
     /** Whether a working copy of [owner]'s ink is in the scene already, with [line] under the pen or not, so that a new one only redraws [moving]. */
@@ -79,14 +79,14 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
 
     /** Ink written on the bag, at 1:1 in the canvas's millimetres (owner, 2026-12-19). */
     fun drawInk(canvas: Canvas, owner: Id, label: LabelInk) {
-        val l = live?.takeIf { it.first == owner }
-        if (!label.hasInk && l == null) return
         if (owner != liveOwner) { drawBase(canvas, label); return }
+        if (!label.hasInk && live == null) return
         // Its ink with the line among it: a highlighter goes beneath what is written there already.
         // While it is rubbed out, what is left of it.
-        if (inkArt != null) moving.place(canvas) { c -> (liveBase ?: label).let { if (it.hasInk || live != null) inkArt.draw(c, it, pxPerMm, live?.let { l -> l.second to l.third }) } }
-        else if (l == null) drawBase(canvas, label) else { label.strokes.forEach { LabelArt.stroke(canvas, it) }; LabelArt.stroke(canvas, l.second) }
+        if (inkArt != null) moving.place(canvas) { c -> withLine(c, liveBase ?: label) }
+        else { drawBase(canvas, label); live?.let { LabelArt.stroke(canvas, it.second) } }
     }
+    private fun withLine(c: Canvas, ink: LabelInk) { if (ink.hasInk || live != null) inkArt?.draw(c, ink, pxPerMm, live?.let { it.second to it.third }) }
 
     companion object {
         const val FACE_W = 250.0

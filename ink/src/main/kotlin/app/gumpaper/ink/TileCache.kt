@@ -300,32 +300,40 @@ class TileCache(
         }
     }
 
+    /** The tile of [key] on screen, when only what [wear] names of it needs drawing again. */
+    private fun mendable(key: TileKey, wear: Wear): Tile? {
+        val t = tilesOf(key).peek(key) ?: return null
+        if (t.area != null || t.epoch < wear.since || t.bitmap.width != TileGrid.PX) return null
+        // Reading a tile back holds up the thread that draws frames. The eraser can't wait for a
+        // whole tile; the pen's stroke shows meanwhile, so the first tile is drawn whole and kept.
+        return t.takeIf { wear.rubbed || synchronized(bases) { bases[key]?.epoch == t.epoch } }
+    }
+
     private fun start(key: TileKey) {
         val jobEpoch = epoch; val area = areaOf(key)
         inFlight[key] = jobEpoch
         val wear = worn.remove(key)
-        val was = tilesOf(key).peek(key)?.takeIf { wear != null && area == null && it.area == null && it.epoch >= wear.since && it.bitmap.width == TileGrid.PX }
-            // Reading a tile back holds up the thread that draws frames. The eraser can't wait for a
-            // whole tile; the pen's stroke shows meanwhile, so the first tile is drawn whole and kept.
-            ?.takeIf { wear!!.rubbed || synchronized(bases) { bases[key]?.epoch == it.epoch } }
+        val was = if (wear == null || area != null) null else mendable(key, wear)
         if (was == null) mended -= key else if (wear!!.rubbed) mended += key
         workers.execute {
             val result = try {
                 was?.let { mend(key, jobEpoch, it, wear!!) } ?: render(key, jobEpoch, area, keep = wear != null)
             } catch (t: Throwable) { Log.e("GumPaper", "tile render failed for $key", t); null }
-            main.post {
-                inFlight -= key
-                val ahead = key == drawingAhead
-                if (ahead) drawingAhead = null
-                if (workers.isShutdown) return@post
-                // A stand-in that an edit overtook is not kept (see dropStandIn).
-                val overtaken = key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level && jobEpoch < (wanted[key] ?: 0L)
-                if (result != null && !overtaken) tilesOf(key).put(key, result)
-                if (was != null && wear!!.rubbed) redrawMendedLater()
-                pump()
-                if (!ahead) onReady(key)
-            }
+            main.post { drawn(key, jobEpoch, result, rubbed = was != null && wear!!.rubbed) }
         }
+    }
+
+    private fun drawn(key: TileKey, jobEpoch: Long, result: Tile?, rubbed: Boolean) {
+        inFlight -= key
+        val ahead = key == drawingAhead
+        if (ahead) drawingAhead = null
+        if (workers.isShutdown) return
+        // A stand-in that an edit overtook is not kept (see dropStandIn).
+        val overtaken = key.level == TilePlan.FLOOR_LEVEL && shownLevel > key.level && jobEpoch < (wanted[key] ?: 0L)
+        if (result != null && !overtaken) tilesOf(key).put(key, result)
+        if (rubbed) redrawMendedLater()
+        pump()
+        if (!ahead) onReady(key)
     }
 
     /** Where tile render time goes (debug overlay, HeavyScrollTest): reading, drawing, uploading. */
@@ -355,12 +363,16 @@ class TileCache(
         val hw = bmp.copy(Bitmap.Config.HARDWARE, false)
         timing.add(key.level, content.ink.size, t1 - t0, t2 - t1, System.nanoTime() - t2)
         return if (hw != null) {
-            if (keep && area == null) synchronized(bases) { bases[key] = Base(bmp, jobEpoch) }
-            else if (area == null && scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
+            if (area != null) bmp.recycle() else spare(key, bmp, jobEpoch, keep)
             Tile(hw, shine, jobEpoch, area)
         } else {
             Tile(bmp, shine, jobEpoch, area)
         }
+    }
+
+    /** The drawable copy [bmp] of a whole tile just drawn: kept for more to be drawn on it, or used for another. */
+    private fun spare(key: TileKey, bmp: Bitmap, jobEpoch: Long, keep: Boolean) {
+        if (keep) synchronized(bases) { bases[key] = Base(bmp, jobEpoch) } else if (scratch.size < 2 * threads) scratch.add(bmp) else bmp.recycle()
     }
 
     /**

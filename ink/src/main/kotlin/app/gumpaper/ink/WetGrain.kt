@@ -50,19 +50,11 @@ class WetGrain(private val style: BrushStyle) {
      * of it is drawn afresh.
      */
     fun draw(canvas: Canvas, renderer: GrainRenderer, shown: BrushStyle, xs: FloatArray, ys: FloatArray, n: Int, total: Int, grid: Grid?, points: (Int, Int) -> StrokePoints) {
-        while (seen < n) {
-            if (cut.turns(xs[seen], ys[seen], seen == 0)) { if (closed == ends.size) ends = ends.copyOf(2 * closed); ends[closed++] = seen - 1 }
-            seen++
-        }
+        close(xs, ys, n)
         val ready = kept?.takeIf { it.grid == grid && it.style == shown }
         val from = ready?.count ?: 0
         reused = from
-        if (ready != null) {
-            canvas.save()
-            canvas.translate(ready.grid.fx / ready.grid.k, ready.grid.fy / ready.grid.k); canvas.scale(1 / ready.grid.k, 1 / ready.grid.k)
-            for ((at, b) in ready.squares) canvas.drawBitmap(b, (at shr 32).toInt() * PX.toFloat(), at.toInt() * PX.toFloat(), null)
-            canvas.restore()
-        }
+        if (ready != null) show(canvas, ready)
         val first = startOf(from)
         val pts = points(first, total)
         for (p in from until closed) renderer.drawPass(canvas, shown, pts, startOf(p) - first, ends[p] - first)
@@ -76,6 +68,21 @@ class WetGrain(private val style: BrushStyle) {
         val count = closed; val all = ends.copyOf(count); val settled = points(first, startOf(closed) + 1)
         drawing = true
         worker.execute { try { kept = keep(ready, grid, shown, settled, first, from, count, all) } finally { drawing = false } }
+    }
+
+    /** Finds the passes that have turned back among the first [n] points. */
+    private fun close(xs: FloatArray, ys: FloatArray, n: Int) {
+        while (seen < n) {
+            if (cut.turns(xs[seen], ys[seen], seen == 0)) { if (closed == ends.size) ends = ends.copyOf(2 * closed); ends[closed++] = seen - 1 }
+            seen++
+        }
+    }
+
+    private fun show(canvas: Canvas, k: Kept) {
+        canvas.save()
+        canvas.translate(k.grid.fx / k.grid.k, k.grid.fy / k.grid.k); canvas.scale(1 / k.grid.k, 1 / k.grid.k)
+        for ((at, b) in k.squares) canvas.drawBitmap(b, (at shr 32).toInt() * PX.toFloat(), at.toInt() * PX.toFloat(), null)
+        canvas.restore()
     }
 
     /** [was] with the passes [from] until [count] drawn on, [pts] starting at the stroke's point [first]. */

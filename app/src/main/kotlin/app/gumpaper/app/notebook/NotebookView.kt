@@ -212,8 +212,7 @@ class NotebookView(
     /** Ink of [s] changed in [r]; the tiles follow the eraser closely. */
     private fun inkChanged(s: Id, r: MmRect, how: Change) {
         // A heading's title is drawn by its page's tiles.
-        val h = headingById[s]
-        val page = h?.page ?: s; val at = if (h != null) r.offset(h.xMm, h.yMm) else r
+        val h = headingById[s]; val page = h?.page ?: s; val at = if (h != null) r.offset(h.xMm, h.yMm) else r
         if (h != null || !layer.inkChanged(s, r, how)) { tiles.changed(page, at, how); painter.dropSnap(page) }
         invalidate()
     }

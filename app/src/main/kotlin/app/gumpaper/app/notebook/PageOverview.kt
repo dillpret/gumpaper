@@ -173,15 +173,17 @@ class PageOverview(
             setOnClickListener { onPick(i) }
             if (!waiting) {
                 setOnTouchListener(PageHold(this, s, i))
-                // TalkBack has no drag: moving earlier or later stays reachable as actions.
-                val acts = ArrayList<Pair<String, () -> Unit>>()
-                if (i > 0) acts += "Move earlier" to { moveTo(s, i, i - 1) }
-                if (i < mode.stored.lastIndex) acts += "Move later" to { moveTo(s, i, i + 1) }
-                acts += "More for this page" to { menu(this, s, i) }
-                accessibilityActions(this, acts)
+                accessibilityActions(this, actionsFor(this, s, i))
             }
         }
         return Cell(cell, thumb)
+    }
+
+    /** TalkBack has no drag: moving page [s] earlier or later stays reachable as actions. */
+    private fun actionsFor(v: View, s: Surface, i: Int): List<Pair<String, () -> Unit>> = buildList {
+        if (i > 0) add("Move earlier" to { moveTo(s, i, i - 1) })
+        if (i < mode.stored.lastIndex) add("Move later" to { moveTo(s, i, i + 1) })
+        add("More for this page" to { menu(v, s, i) })
     }
 
     /** How far down the sheet is, for the thread that draws pages. */

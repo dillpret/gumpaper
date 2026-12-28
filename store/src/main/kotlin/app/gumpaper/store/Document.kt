@@ -316,6 +316,10 @@ class Document(
             .let { LinkedHashMap(it) }
     }
 
+    private fun tell(p: InkPortion, rubbed: Boolean, written: Boolean) = listeners.forEach {
+        when { rubbed -> it.rubbedOut(p.surface, p.bounds); written -> it.written(p.surface, p.bounds); else -> it.changed(p.surface, p.bounds) }
+    }
+
     /** Applies [edit] to the overlay; returns the version stamped on what it touched. */
     private fun show(edit: Edit, rubbed: Boolean = false): Long {
         val touched = ArrayList<InkPortion>()
@@ -360,8 +364,7 @@ class Document(
             }
             v
         }
-        val strokes = edit.ops.all { it is Op.AddMark || it is Op.RemoveMark }
-        for (p in touched) listeners.forEach { if (rubbed) it.rubbedOut(p.surface, p.bounds) else if (strokes) it.written(p.surface, p.bounds) else it.changed(p.surface, p.bounds) }
+        for (p in touched) tell(p, rubbed, written = edit.ops.all { it is Op.AddMark || it is Op.RemoveMark })
         for ((page, r) in areas) listeners.forEach { it.changed(page, r) }
         for (op in edit.ops) when (op) {
             is Op.AddSurface, is Op.RemoveSurface, is Op.SetSurfaceOrder -> surfaceListeners.forEach { it() }

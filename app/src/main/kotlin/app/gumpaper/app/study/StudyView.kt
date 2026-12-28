@@ -161,9 +161,8 @@ class StudyView(
 
     /** Ink of [s] changed in [r]; the tiles follow the eraser closely. */
     private fun inkChanged(s: Id, r: MmRect, how: Change) {
-        tiles.changed(s, r, how)
-        painter.dropSnap(s); layer.inkChanged(s, r, how); otherLayers.forEach { it.inkChanged(s, r, how) }
-        invalidate()
+        tiles.changed(s, r, how); painter.dropSnap(s)
+        layer.inkChanged(s, r, how); otherLayers.forEach { it.inkChanged(s, r, how) }; invalidate()
     }
 
     fun artFor(surface: Id): SurfaceArt? = arts[surface]

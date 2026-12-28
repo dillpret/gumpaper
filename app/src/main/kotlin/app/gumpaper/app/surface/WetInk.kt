@@ -147,25 +147,34 @@ class WetInk(val surface: Id, val style: BrushStyle) {
             }
             ToolType.PENCIL -> grained.draw(canvas, grain, style, xs, ys, n, n + tail, grid, ::points)
             else -> {
-                val ready = builtVersion == version && builtFrom == 0 && builtArgb == style.argb
-                if (ready || n + tail <= WHOLE_POINTS || !style.comesInPieces) { pieces.clear(); from = 0; drawPiece(canvas, whole(style), style, points(0, n + tail), pxPerMm, starts = true, ends = true); return }
-                if (piecesArgb != style.argb) { pieces.clear(); from = 0; piecesArgb = style.argb }
-                // Pieces overlap, so they are drawn solid; see-through ink fades as one.
-                val solid = style.copy(argb = style.argb or (0xFF shl 24), opacity = 1f)
-                while (n - from >= PIECE + LAP + SETTLE) {
-                    val pts = points(from, from + PIECE + LAP)
-                    pieces += Piece(Strokes.build(solid, pts), pts); from += PIECE
-                }
-                val alpha = Brushes.argb(style) ushr 24
-                if (alpha < 255) { cap.alpha = alpha; boundsTo(area); canvas.saveLayer(area, cap) }
-                for ((i, p) in pieces.withIndex()) drawPiece(canvas, p.stroke, solid, p.pts, pxPerMm, starts = i == 0, ends = false)
-                val pts = points(from, n + tail)
-                val end = built?.takeIf { builtVersion == version && builtArgb == solid.argb && builtFrom == from } ?: Strokes.build(solid, pts).also { built = it; builtVersion = version; builtArgb = solid.argb; builtFrom = from }
-                drawPiece(canvas, end, solid, pts, pxPerMm, starts = false, ends = true)
-                if (alpha < 255) canvas.restore()
+                val dried = builtVersion == version && builtFrom == 0 && builtArgb == style.argb
+                if (dried || n + tail <= WHOLE_POINTS || !style.comesInPieces) {
+                    pieces.clear(); from = 0
+                    drawPiece(canvas, whole(style), style, points(0, n + tail), pxPerMm, starts = true, ends = true)
+                } else drawInPieces(canvas, style, pxPerMm)
             }
         }
     }
+
+    private fun drawInPieces(canvas: Canvas, style: BrushStyle, pxPerMm: Double) {
+        if (piecesArgb != style.argb) { pieces.clear(); from = 0; piecesArgb = style.argb }
+        // Pieces overlap, so they are drawn solid; see-through ink fades as one.
+        val solid = style.copy(argb = style.argb or (0xFF shl 24), opacity = 1f)
+        while (n - from >= PIECE + LAP + SETTLE) {
+            val pts = points(from, from + PIECE + LAP)
+            pieces += Piece(Strokes.build(solid, pts), pts); from += PIECE
+        }
+        val alpha = Brushes.argb(style) ushr 24
+        if (alpha < 255) { cap.alpha = alpha; boundsTo(area); canvas.saveLayer(area, cap) }
+        for ((i, p) in pieces.withIndex()) drawPiece(canvas, p.stroke, solid, p.pts, pxPerMm, starts = i == 0, ends = false)
+        val pts = points(from, n + tail)
+        drawPiece(canvas, last(solid, pts), solid, pts, pxPerMm, starts = false, ends = true)
+        if (alpha < 255) canvas.restore()
+    }
+
+    /** The piece still under the pen, [pts], built once per new point. */
+    private fun last(solid: BrushStyle, pts: StrokePoints): Stroke = built?.takeIf { builtVersion == version && builtArgb == solid.argb && builtFrom == from }
+        ?: Strokes.build(solid, pts).also { built = it; builtVersion = version; builtArgb = solid.argb; builtFrom = from }
 
     companion object {
         /**
