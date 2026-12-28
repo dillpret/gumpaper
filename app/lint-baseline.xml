@@ -541,14 +541,14 @@
     </issue>
 
     <issue
-        id="UsableSpace"
-        message="Consider also using `StorageManager#getAllocatableBytes` and `allocateBytes` which will consider clearable cached data"
-        errorLine1="            if (this@Backups.app.filesDir.usableSpace &lt; graph.dbFile.length() * 2 + SPARE) throw BackupException(Problem.TABLET_FULL, &quot;no room for the copy&quot;)"
-        errorLine2="                                          ~~~~~~~~~~~">
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `AppGraph` which has field `app` pointing to `Context`); this is a memory leak"
+        errorLine1="        @Volatile private var instance: AppGraph? = null"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/app/gumpaper/app/backup/Backups.kt"
-            line="146"
-            column="43"/>
+            file="src/main/kotlin/app/gumpaper/app/Gone.kt"
+            line="152"
+            column="9"/>
     </issue>
 
     <issue
