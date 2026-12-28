@@ -33,7 +33,7 @@ internal class StickerDesk(
     onMade: (Bitmap, MmSize) -> Unit,
     onCancel: () -> Unit,
 ) : FrameLayout(context) {
-    private fun styleOf(i: BagContents.Item) = i.stationery.style?.let(bag.styleOf) as? BrushStyle
+    private fun styleOf(i: BagContents.Item) = i.stationery.style?.let(bag.art.styleOf) as? BrushStyle
     /** The pen it begins with: the first at hand that shows up on the card. */
     private val firstPen: BagContents.Item? = bag.contents().let { c -> (c.quickSlots + c.inkTools()).let { all -> all.firstOrNull { i -> styleOf(i)?.let { CoverPen.shows(it, CARD) } == true } ?: all.firstOrNull { styleOf(it) != null } } }
     private var pen: BrushStyle = firstPen?.let(::styleOf) ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.6f)

@@ -30,7 +30,6 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.export.ExportPlan
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ObjectLook
-import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.BibleShelf

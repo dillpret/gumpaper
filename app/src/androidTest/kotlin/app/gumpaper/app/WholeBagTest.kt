@@ -14,8 +14,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.backup.AppChoices
 import app.gumpaper.app.backup.Backups
-import app.gumpaper.app.bag.DecorArt
-import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.data.AndroidDb
 import app.gumpaper.app.export.Exporter
 import app.gumpaper.app.notebook.NotebookSheets
@@ -88,11 +86,11 @@ class WholeBagTest {
     /** Runs [use] with the app started on [graph] instead of the tablet's own bag. */
     private fun startedOn(graph: AppGraph, use: (ActivityScenario<MainActivity>) -> Unit) {
         val field = AppGraph::class.java.getDeclaredField("instance").apply { isAccessible = true }
-        val own = field.get(null); val piece = ToolArt.piece; val letters = ToolArt.letters; val kit = DecorArt.kit
+        val own = field.get(null)
         try {
             field.set(null, graph)
             ActivityScenario.launch(MainActivity::class.java).use(use)
-        } finally { field.set(null, own); ToolArt.piece = piece; ToolArt.letters = letters; DecorArt.kit = kit }
+        } finally { field.set(null, own) }
         graph.onSaveThread { graph.saves.flush() }
     }
 

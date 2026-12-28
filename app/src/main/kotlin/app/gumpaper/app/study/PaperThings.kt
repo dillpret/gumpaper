@@ -28,12 +28,9 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.nav.back
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.Document
 import app.gumpaper.text.layout.VerseHit
-import app.gumpaper.text.letter.Lettering
-import kotlin.concurrent.thread
 
 /**
  * What lies on the paper and can be moved: clippings, photos, stickers, tape and lettering on the

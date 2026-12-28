@@ -16,11 +16,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
-import app.gumpaper.core.Id
+import app.gumpaper.app.study.Divider
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.ContainerKind
-import app.gumpaper.core.model.ToolLook
 import app.gumpaper.store.Workshop
 import java.text.DateFormat
 import java.util.Date
@@ -33,7 +32,7 @@ import java.util.Date
 class WastebasketView(
     context: Context,
     private val workshop: Workshop,
-    private val styleOf: (Id) -> ToolLook?,
+    private val art: BagArt,
     /** The bag's Bibles; a deleted Bible waits here as one entry (BIBLE-09). */
     private val desk: BibleDesk? = null,
     private val onClose: () -> Unit,
@@ -125,7 +124,7 @@ class WastebasketView(
             override fun onDraw(canvas: Canvas) {
                 val k = height / (BookArt.H + 10f)
                 canvas.save(); canvas.translate(width / 2f, 4f); canvas.scale(k, k)
-                BookArt.draw(canvas, b, -BookArt.W / 2, 0f)
+                BookArt.draw(canvas, b, -BookArt.W / 2, 0f, art.decor)
                 canvas.restore()
             }
         }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 120f).toInt()))
@@ -267,13 +266,13 @@ class WastebasketView(
             val k = height / 120f
             canvas.save(); canvas.translate(width / 2f, 6f); canvas.scale(k, k)
             when (t) {
-                is BagContents.Trashed.Tool -> { canvas.rotate(20f, 0f, 50f); ToolArt.draw(canvas, t.item.stationery.tool, t.item.stationery.style?.let(styleOf)) }
+                is BagContents.Trashed.Tool -> { canvas.rotate(20f, 0f, 50f); art.tools.draw(canvas, t.item.stationery.tool, t.item.stationery.style?.let(art.styleOf)) }
                 is BagContents.Trashed.Box -> {
                     p.color = t.holder.container.argb
                     val kept = t.contents.firstOrNull()?.stationery?.takeIf { t.holder.container.kind == ContainerKind.KEEPSAKE }
                     if (kept != null) {
                         val (w, h) = KeepsakeArt.size(kept.tool); r.set(-w / 2, 0f, w / 2, h)
-                        KeepsakeArt.draw(canvas, RectF(r), t.holder.container.argb, kept.tool, 2, write = { c -> DecorArt.kit?.ink?.draw(c, workshop.contents.label(t.holder.container.id), 4f) }) { ToolArt.draw(canvas, kept.tool, kept.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, kept.tool) }
+                        KeepsakeArt.draw(canvas, RectF(r), t.holder.container.argb, kept.tool, 2, write = { c -> art.decor.ink.draw(c, workshop.contents.label(t.holder.container.id), 4f) }) { art.tools.draw(canvas, kept.tool, kept.style?.let(art.styleOf)); KeepsakeArt.ribbon(canvas, kept.tool) }
                     }
                     else if (t.holder.container.kind == ContainerKind.PEN_ROLL) { r.set(-14f, 10f, 14f, 106f); canvas.drawRoundRect(r, 8f, 8f, p) }
                     else { r.set(-40f, 40f, 40f, 80f); canvas.drawRoundRect(r, 7f, 7f, p) }

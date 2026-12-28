@@ -16,14 +16,12 @@ import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.notes.MarginLayout
 import app.gumpaper.store.BibleShelf
-import app.gumpaper.store.Edits
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.NoteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import kotlin.concurrent.thread
 import kotlin.math.max
 
 /**

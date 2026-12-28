@@ -11,8 +11,7 @@ import android.os.Looper
 import android.util.Log
 import app.gumpaper.app.backup.AppChoices
 import app.gumpaper.app.backup.Backups
-import app.gumpaper.app.bag.DecorArt
-import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.bag.BagArt
 import app.gumpaper.app.data.AndroidDb
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.app.pictures.ObjectArt
@@ -225,11 +224,13 @@ class AppGraph(context: Context) {
         try { onSaveThread { StarterBag.seedIfEmpty(it, bag, Id::new, System.currentTimeMillis()) } } catch (e: Exception) { Log.w("GumPaper", "the bag was not filled up", e) }
         Workshop.load(reader, bag, saves, ::keepLook).also {
             workshopCache = it
-            ToolArt.piece = { c, sheet, tool, k -> objectArt.drawPiece(c, sheet, ObjectArt.kindOf(tool), bag, k) }
-            DecorArt.kit = DecorArt.Kit(bag, letters, objectArt, meshes, budget) { id -> reader.style(id) }
-            ToolArt.letters = { c, style, box, paper -> letters.drawSample(c, letters.sample(style, "Aa"), box.left, box.top, box.right, box.bottom, paper) }
         }
     }
+
+    private var artCache: BagArt? = null
+
+    /** What [bag]'s things are drawn with, kept as long as it is the bag in use. Call on the UI thread. */
+    fun art(bag: Id): BagArt = artCache?.takeIf { it.bag == bag } ?: BagArt(bag, letters, objectArt, meshes, budget, reader::look).also { artCache = it }
 
     /** Some undo steps could not be read, and are gone; the paper itself is as it was. */
     fun noUndo(why: Throwable) { Log.w("GumPaper", "older undo steps can't be read", why) }

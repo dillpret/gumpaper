@@ -10,9 +10,7 @@ import android.widget.PopupWindow
 import android.widget.Toast
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.EraserSize
-import app.gumpaper.app.bag.Kept
 import app.gumpaper.app.bag.RulerOut
-import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.Pen
 import app.gumpaper.core.Id
@@ -21,12 +19,10 @@ import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.SHEET_TOOLS
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolType
-import app.gumpaper.core.nav.back
 import app.gumpaper.ink.Flecks
 import app.gumpaper.ink.Grain
 import app.gumpaper.store.Settings
 import kotlin.concurrent.thread
-import kotlin.math.max
 import kotlin.random.Random
 
 /**
@@ -57,7 +53,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
         thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
             looks.forEach { Grain.warm(it); Flecks.warm(it) }
-            for ((tool, style) in things) if (!runCatching { ToolArt.warm(tool, style?.let { graph.reader.look(it) }) }.onFailure { Log.w("GumPaper", "a tool was not drawn ahead", it) }.getOrDefault(true)) break
+            for ((tool, style) in things) if (!runCatching { study.art.tools.warm(tool, style?.let { graph.reader.look(it) }) }.onFailure { Log.w("GumPaper", "a tool was not drawn ahead", it) }.getOrDefault(true)) break
         }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
         // The pen in hand has just become a Keepsake: what it writes from now on is collected.

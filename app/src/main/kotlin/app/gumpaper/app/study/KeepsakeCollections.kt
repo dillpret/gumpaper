@@ -7,7 +7,6 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.nav.NavLocation
-import app.gumpaper.core.nav.back
 import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.text.layout.VerseHit
@@ -32,7 +31,7 @@ internal class KeepsakeCollections(study: StudyScreen) : StudyPart(study) {
     fun openCollection(keepsake: Id, from: CollectionView.Place? = null) {
         val item = keepsake(keepsake.toString()) ?: return
         closeCollection(); collectionReturned = from != null
-        val v = CollectionView(context, graph, item.stationery, bagTools.contents.container(keepsake)?.container?.argb ?: KeepsakeArt.paperFor(item.stationery.style?.let { graph.reader.look(it) }),
+        val v = CollectionView(context, graph, study.art, item.stationery, bagTools.contents.container(keepsake)?.container?.argb ?: KeepsakeArt.paperFor(item.stationery.style?.let { graph.reader.look(it) }),
             study.bag.bookCovers(), from, onOpen = { openUse(it) }, onClose = { closeCollection() })
         collection = v
         study.layOver(v, 42f)

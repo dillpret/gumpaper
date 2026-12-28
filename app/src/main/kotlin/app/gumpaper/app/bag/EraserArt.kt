@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import app.gumpaper.app.Shade
 import app.gumpaper.app.pictures.SheetArt
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.EraserKind
@@ -64,7 +65,7 @@ object EraserArt {
     /** The rubber itself: lit from the upper left, chalky, a little darker round its edge. */
     private fun rubber(c: Canvas, shape: Path, hw: Float, argb: Int) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(-hw, 0f, hw, 0f, intArrayOf(ToolArt.mix(argb, WHITE, 0.24f), argb, ToolArt.mix(argb, BLACK, 0.1f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(-hw, 0f, hw, 0f, intArrayOf(Shade.mix(argb, WHITE, 0.24f), argb, Shade.mix(argb, BLACK, 0.1f)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         c.drawPath(shape, p); p.shader = null
         p.style = Paint.Style.STROKE
         c.save(); c.clipPath(shape)
@@ -76,7 +77,7 @@ object EraserArt {
     /** Graphite rubbed into the end that is used. */
     private fun smudge(c: Canvas, shape: Path, hw: Float, argb: Int) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val grey = if (ToolArt.luma(argb) > 0.4f) 0x404048 else 0xE8E4DA
+        val grey = if (Shade.luma(argb) > 0.4f) 0x404048 else 0xE8E4DA
         p.shader = LinearGradient(0f, L - 5.5f, 0f, L, grey, grey or (0x3A shl 24), Shader.TileMode.CLAMP)
         c.save(); c.clipPath(shape); c.drawRect(-hw, L - 5.5f, hw, L, p); c.restore()
     }
@@ -99,7 +100,7 @@ object EraserArt {
             c.restore()
         } else {
             // A plain sleeve has the two bands of the classic ones, and a blank label between them.
-            p.color = ToolArt.mix(card, if (ToolArt.luma(card) > 0.45f) BLACK else WHITE, 0.24f)
+            p.color = Shade.mix(card, if (Shade.luma(card) > 0.45f) BLACK else WHITE, 0.24f)
             c.drawRect(-hw, t + 2.4f, hw, t + 4.4f, p); c.drawRect(-hw, b - 4.4f, hw, b - 2.4f, p)
             p.color = 0xD8FFFFFF.toInt(); c.drawRoundRect(RectF(-hw * 0.62f, t + 8f, hw * 0.62f, b - 8f), 1.4f, 1.4f, p)
         }

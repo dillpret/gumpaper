@@ -6,10 +6,10 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import app.gumpaper.app.Shade
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.SatchelLook
-import app.gumpaper.core.model.ToolLook
 import java.util.Random
 
 /**
@@ -75,11 +75,11 @@ object CoverFlap {
      * a tool is being dragged over. Returns each filled slot's cell with its item.
      */
     fun draw(
-        canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, styleOf: (Id) -> ToolLook?,
+        canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, art: BagArt,
         visibleTop: Float = -H, chosen: Id? = null, out: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true,
     ): List<Pair<RectF, BagContents.Item>> {
-        darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
+        darker.color = Shade.mix(look.argb, 0xFF000000.toInt(), 0.28f)
         val top = maxOf(-H, visibleTop)
         val right = if (showEmpty) W else (slotX(slots.size - 1) + PITCH / 2 + 3f).coerceAtLeast(STAR_W + 8f)
         // The flap itself, its lower corners rounded; it continues up past [visibleTop].
@@ -105,7 +105,7 @@ object CoverFlap {
                 val s = ToolArt.size(it.stationery.tool)
                 val fit = ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
                 if (fit < 1f) canvas.scale(fit, fit, 0f, s.lengthMm)
-                ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+                art.tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(art.styleOf))
                 if (it.stationery.keepsake != null) KeepsakeArt.ribbon(canvas, it.stationery.tool, KeepsakeArt.FLAP_RIBBON_AT)
                 canvas.restore()
                 if (faded) canvas.restore()
@@ -129,7 +129,7 @@ object CoverFlap {
     /** The flap's leather with its stitching and its buckle. */
     private fun bare(canvas: Canvas, look: SatchelLook, top: Float, right: Float) {
         leather.color = look.argb
-        darker.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.28f)
+        darker.color = Shade.mix(look.argb, 0xFF000000.toInt(), 0.28f)
         r.set(0f, top - 6f, right, 0f); canvas.drawRoundRect(r, 6f, 6f, leather)
         texture(canvas, r, look.material)
         r.set(2.5f, top - 6f, right - 2.5f, -2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
@@ -215,12 +215,12 @@ object CoverFlap {
      * like a slotted one (owner, 2026-12-20: there was no sign of what was in use). [x] is its
      * centre; [tipY] where its tip ends.
      */
-    fun drawActive(canvas: Canvas, item: BagContents.Item, styleOf: (Id) -> ToolLook?, x: Float, tipY: Float) {
+    fun drawActive(canvas: Canvas, item: BagContents.Item, art: BagArt, x: Float, tipY: Float) {
         val s = ToolArt.size(item.stationery.tool)
-        val st = item.stationery.style?.let(styleOf)
+        val st = item.stationery.style?.let(art.styleOf)
         canvas.save(); canvas.translate(x, tipY - s.lengthMm)
-        ToolArt.drawShadow(canvas, item.stationery.tool, st, 1.2f, 1.6f)
-        ToolArt.draw(canvas, item.stationery.tool, st)
+        art.tools.drawShadow(canvas, item.stationery.tool, st, 1.2f, 1.6f)
+        art.tools.draw(canvas, item.stationery.tool, st)
         if (item.stationery.keepsake != null) KeepsakeArt.ribbon(canvas, item.stationery.tool, KeepsakeArt.FLAP_RIBBON_AT)
         canvas.restore()
     }

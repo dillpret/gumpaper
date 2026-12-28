@@ -19,12 +19,10 @@ import app.gumpaper.core.model.SheetPattern
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
-import app.gumpaper.core.nav.back
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.store.Settings
 import app.gumpaper.store.insertPastedText
-import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.paste.PasteReader
 import app.gumpaper.text.paste.PasteStyle

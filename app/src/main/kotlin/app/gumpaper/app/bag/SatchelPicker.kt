@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import app.gumpaper.app.Shade
 import app.gumpaper.app.Ui
 import app.gumpaper.core.bag.SatchelLook
 import java.util.Random
@@ -64,9 +65,9 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
             val w = width.toFloat(); val h = height.toFloat()
             p.style = Paint.Style.FILL; p.color = look.argb
             r.set(w * 0.12f, h * 0.28f, w * 0.88f, h * 0.88f); canvas.drawRoundRect(r, w * 0.14f, w * 0.14f, p)
-            p.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.18f)
+            p.color = Shade.mix(look.argb, 0xFF000000.toInt(), 0.18f)
             r.set(w * 0.12f, h * 0.28f, w * 0.88f, h * 0.55f); canvas.drawRoundRect(r, w * 0.14f, w * 0.14f, p)
-            p.style = Paint.Style.STROKE; p.strokeWidth = w * 0.05f; p.color = ToolArt.mix(look.argb, 0xFF000000.toInt(), 0.3f)
+            p.style = Paint.Style.STROKE; p.strokeWidth = w * 0.05f; p.color = Shade.mix(look.argb, 0xFF000000.toInt(), 0.3f)
             r.set(w * 0.32f, h * 0.1f, w * 0.68f, h * 0.4f); canvas.drawArc(r, 180f, 180f, false, p)
             // The material's surface, so the three read apart.
             p.strokeWidth = w * 0.012f

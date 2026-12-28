@@ -9,7 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.Shade
 import app.gumpaper.app.pictures.SheetArt
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Finish
@@ -106,7 +106,7 @@ object RulerArt {
     }
 
     private fun wood(c: Canvas, shape: Path, l: Float, base: Int, p: Paint) {
-        p.shader = LinearGradient(0f, 0f, 0f, W, intArrayOf(ToolArt.mix(base, WHITE, 0.2f), base, ToolArt.mix(base, BLACK, 0.1f)), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, 0f, 0f, W, intArrayOf(Shade.mix(base, WHITE, 0.2f), base, Shade.mix(base, BLACK, 0.1f)), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
         c.drawPath(shape, p); p.shader = null
         c.save(); c.clipPath(shape)
         // Long grain, a little wavy, never crossing itself.
@@ -116,7 +116,7 @@ object RulerArt {
             val a = 0.15f + rnd.nextFloat() * 0.35f; val f = 0.012f + rnd.nextFloat() * 0.01f; val at = rnd.nextFloat() * 6f
             val g = Path().apply { moveTo(-1f, y + a * sin(at)); var x = 4f; while (x < l + 6f) { lineTo(x, y + a * sin(at + x * f * 6.28f)); x += 5f } }
             p.strokeWidth = 0.12f + rnd.nextFloat() * 0.3f
-            p.color = (ToolArt.mix(base, 0xFF5A3413.toInt(), 0.75f) and 0xFFFFFF) or ((22 + rnd.nextInt(48)) shl 24)
+            p.color = (Shade.mix(base, 0xFF5A3413.toInt(), 0.75f) and 0xFFFFFF) or ((22 + rnd.nextInt(48)) shl 24)
             c.drawPath(g, p); y += 0.45f + rnd.nextFloat() * 0.95f
         }
         p.style = Paint.Style.FILL
@@ -131,7 +131,7 @@ object RulerArt {
         p.color = (base and 0xFFFFFF) or (0x44 shl 24); c.drawPath(shape, p)
         c.save(); c.clipPath(shape)
         // Its edges gather its colour, as cut plastic does.
-        val deep = ToolArt.mix(base, BLACK, 0.28f) and 0xFFFFFF
+        val deep = Shade.mix(base, BLACK, 0.28f) and 0xFFFFFF
         p.shader = LinearGradient(0f, 0f, 0f, W, intArrayOf(deep or (0x70 shl 24), deep, deep, deep or (0x90 shl 24)), floatArrayOf(0f, 0.07f, 0.9f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, l, W, p)
         for ((from, to) in listOf(0f to 2.2f, l to l - 2.2f)) {
@@ -145,7 +145,7 @@ object RulerArt {
     }
 
     private fun brass(c: Canvas, shape: Path, l: Float, base: Int, p: Paint) {
-        p.shader = LinearGradient(0f, 0f, 0f, W, intArrayOf(ToolArt.mix(base, WHITE, 0.42f), base, ToolArt.mix(base, WHITE, 0.16f), ToolArt.mix(base, BLACK, 0.16f)), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, 0f, 0f, W, intArrayOf(Shade.mix(base, WHITE, 0.42f), base, Shade.mix(base, WHITE, 0.16f), Shade.mix(base, BLACK, 0.16f)), floatArrayOf(0f, 0.3f, 0.6f, 1f), Shader.TileMode.CLAMP)
         c.drawPath(shape, p); p.shader = null
         c.save(); c.clipPath(shape)
         // Brushed along its length, and a little worn where it is held.
@@ -163,7 +163,7 @@ object RulerArt {
         val r = MmRect(0.0, 0.0, l.toDouble(), W.toDouble())
         SheetArt.draw(c, ObjectLook(paperArgb = base, pattern = style.pattern, patternArgb = style.patternArgb, patternMm = PATTERN_MM), r, r, k.toDouble()) { _, _ -> null }
         // The marks stand on a plain band, so the print never muddles them.
-        if (style.ticks) { p.color = base; c.drawRect(0f, 0f, l, BAND_MM, p); p.color = ToolArt.mix(base, style.patternArgb or BLACK, 0.7f); c.drawRect(0f, BAND_MM, l, BAND_MM + 0.35f, p) }
+        if (style.ticks) { p.color = base; c.drawRect(0f, 0f, l, BAND_MM, p); p.color = Shade.mix(base, style.patternArgb or BLACK, 0.7f); c.drawRect(0f, BAND_MM, l, BAND_MM + 0.35f, p) }
         // Laminated: a faint sheen along the top.
         p.shader = LinearGradient(0f, 0f, 0f, W, intArrayOf(0x3CFFFFFF, 0x00FFFFFF, 0x12000000), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, l, W, p); p.shader = null
@@ -172,8 +172,8 @@ object RulerArt {
 
     /** Millimetres along the drawing edge, longer at every fifth and tenth, with the centimetres numbered. */
     private fun ticks(c: Canvas, style: RulerStyle, l: Float, base: Int) {
-        val dark = ToolArt.luma(base) < 0.35f && style.material != RulerMaterial.ACRYLIC
-        val ink = if (dark) ToolArt.mix(base, WHITE, 0.85f) else when (style.material) {
+        val dark = Shade.luma(base) < 0.35f && style.material != RulerMaterial.ACRYLIC
+        val ink = if (dark) Shade.mix(base, WHITE, 0.85f) else when (style.material) {
             RulerMaterial.WOOD -> 0xFF3A2413.toInt(); RulerMaterial.BRASS -> 0xFF3B2A0C.toInt()
             RulerMaterial.ACRYLIC -> 0xFF24333B.toInt(); RulerMaterial.PATTERN -> 0xFF3A3436.toInt()
         }

@@ -5,8 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
+import app.gumpaper.app.bag.BagArt
 import app.gumpaper.app.bag.BagFace
-import app.gumpaper.app.bag.BagInkArt
 import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.BookCover
 import app.gumpaper.app.create.textColours
@@ -55,7 +55,7 @@ fun ScriptureClip.reference(bookName: String): String =
  * paper round each use at a readable size, with the same page drawing as the tiles, and the words
  * under it. Nothing is kept beyond the open collection. Any thread, each with its own renderer.
  */
-class Crops(private val graph: AppGraph, private val bag: Id, private val covers: List<BookCover>) {
+class Crops(private val graph: AppGraph, private val art: BagArt, private val covers: List<BookCover>) {
     /** What is written under a clipping: [title] where it is, [where] which book it is in. */
     class Caption(val title: String, val where: String)
 
@@ -141,7 +141,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         val p = paper(r)
         val area = region(r, p.size, w.toDouble() / h, r.clip?.xMm ?: p.textLeft, whole(r, p)); val k = w / area.width
         val reach = LyingArtist.reach(p.lying, area)
-        val lying = LyingArtist(clipArt, graph.objectArt, bag, p.argb, ::ink).art(p.lying, p.fastening, area)
+        val lying = LyingArtist(clipArt, graph.objectArt, art.bag, p.argb, ::ink).art(p.lying, p.fastening, area)
         // Beyond the edge of a small page is the desk, not more page.
         c.drawColor(Ui.DESK)
         val edge = p.size?.takeIf { (pw, ph) -> pw < FAR && ph < FAR }?.let { (pw, ph) -> PaperEdge(MmRect(0.0, 0.0, pw, ph), Ui.DESK) }
@@ -157,7 +157,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
         val area = region(r, BookArt.W.toDouble() to BookArt.H.toDouble(), w.toDouble() / h); val k = (w / area.width).toFloat()
         c.drawColor(Ui.DESK)
         c.scale(k, k); c.translate(-area.minX.toFloat(), -area.minY.toFloat())
-        BookArt.draw(c, b, 0f, 0f, BagFace({ graph.reader.look(it) }, BagInkArt(graph.meshes) { graph.reader.style(it) }).apply { pxPerMm = k })
+        BookArt.draw(c, b, 0f, 0f, art.decor, BagFace(art).apply { pxPerMm = k })
     }
 
     /** What to call [book]: "Bible", or "Bible 2" when there are more. */
@@ -169,7 +169,7 @@ class Crops(private val graph: AppGraph, private val bag: Id, private val covers
 
     private fun scriptureName(r: KeepsakeUses.Result, code: String): String {
         val bible = r.clip?.sourceBook ?: r.book.id
-        return names.getOrPut(bible) { graph.reader.books(bag).firstOrNull { it.id == bible }?.let { b -> BibleShelf.scrolls(graph.reader, b).associate { it.bookId to it.name } } ?: emptyMap() }[code] ?: code
+        return names.getOrPut(bible) { graph.reader.books(art.bag).firstOrNull { it.id == bible }?.let { b -> BibleShelf.scrolls(graph.reader, b).associate { it.bookId to it.name } } ?: emptyMap() }[code] ?: code
     }
 
     /** TAG-08, TAG-10, TAG-16: the verse a result is about, or the page it is on. */

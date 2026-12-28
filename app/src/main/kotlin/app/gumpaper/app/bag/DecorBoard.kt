@@ -78,7 +78,6 @@ import kotlin.math.sin
 @SuppressLint("ViewConstructor")
 internal class DecorBoard(
     context: Context,
-    private val kit: DecorArt.Kit,
     private val workshop: Workshop,
     private val on: Wearer,
     private val bag: BagAtHand.Bag,
@@ -89,8 +88,9 @@ internal class DecorBoard(
     private val finishing: String? = null,
     private val onClose: () -> Unit,
 ) : FrameLayout(context) {
-    private val art: LetterArt get() = kit.letters
-    private val styleOf: (Id) -> ToolLook? get() = bag.styleOf
+    private val art: LetterArt get() = bag.art.letters
+    private val worn: DecorArt get() = bag.art.decor
+    private val styleOf: (Id) -> ToolLook? get() = bag.art.styleOf
     private fun styles(): List<LetterStyle> = workshop.contents.lettering().mapNotNull { it.stationery.style?.let(styleOf) as? LetterStyle }
 
     enum class Kind { COVER, SPINE, FACE }
@@ -132,7 +132,7 @@ internal class DecorBoard(
     private fun topKey() = Placed.stackKeyOf(top())
 
     private fun load() {
-        val now = DecorArt.decor(on.id, workshop.contents.decorOn(on.id))
+        val now = worn.decor(on.id, workshop.contents.decorOn(on.id))
         if (now === decor) return
         val inkWas = decor.pieces.associate { it.id to DecorArt.stampOf(it.ink) }
         for (p in now.pieces) if (inkWas[p.id].let { it != null && it != DecorArt.stampOf(p.ink) }) floating.forget(p.id)
@@ -242,7 +242,7 @@ internal class DecorBoard(
             // What is really under the finger comes before what is only near it.
             return pieces.asReversed().filter { o ->
                 val at = o.placement.toLocal(mx, my)
-                if (o.letters != null) DecorArt.piece(piece(o)).shapes.near(at.x, at.y, slop / o.scale)
+                if (o.letters != null) worn.piece(piece(o)).shapes.near(at.x, at.y, slop / o.scale)
                 // A small sticker can be taken a little outside its edge.
                 else o.holds(at.x, at.y, if (min(o.visible.width, o.visible.height) * o.scale < SMALL_MM) slop / o.scale else 0.0)
             }.sortedBy { o -> if (o.letters != null || o.placement.toLocal(mx, my).let { o.holds(it.x, it.y) }) 0 else 1 }
@@ -255,10 +255,10 @@ internal class DecorBoard(
         private fun float(canvas: Canvas, o: PlacedObject, lifted: Boolean) {
             canvas.save(); canvas.translate(o.xMm.toFloat() + if (o.letters != null && lifted) 0.4f else 0f, o.yMm.toFloat() + if (o.letters != null && lifted) 0.9f else 0f); canvas.rotate(o.rotDeg); canvas.scale(o.scale, o.scale)
             // Letters are few and stay sharp drawn as they are.
-            if (o.letters != null) { if (lifted) art.drawLift(canvas, DecorArt.piece(piece(o)), 0x46000000, 0.7f) }
+            if (o.letters != null) { if (lifted) art.drawLift(canvas, worn.piece(piece(o)), 0x46000000, 0.7f) }
             else floating.draw(canvas, o, seen.k, lifted, moving = true, BibleBinding.dark(on.argb), on.argb)
             canvas.restore()
-            if (o.letters != null) DecorArt.letters(canvas, piece(o), on.argb, seen.k)
+            if (o.letters != null) worn.letters(canvas, piece(o), on.argb, seen.k)
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -284,7 +284,7 @@ internal class DecorBoard(
         override fun onTouchEvent(e: MotionEvent) = touched(e)
     }
 
-    private val floating = Floating(kit.objects, kit.bag, kit.meshes) { o -> kit.ink.portions(piece(o).ink) }
+    private val floating = Floating(bag.art.objects, bag.art.bag, bag.art.meshes) { o -> worn.ink.portions(piece(o).ink) }
 
     private var menu: PopupWindow? = null
 
@@ -536,11 +536,11 @@ internal class DecorBoard(
     // ---- Writing ----
 
     private val liveInk by lazy { LiveInk(face, on.ink.meshes, null) }
-    private val writer by lazy { PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") } }
+    private val writer by lazy { PenWriter(null, null, null) { bag.art.brushOf(it) ?: error("missing brush style $it") } }
     private var penDown = false
     private fun penUp() { penDown = false; on.ink.show(null, null, null, null); face.invalidate() }
 
-    private inner class CoverInk(private val spot: Spot, pen: Pen?) : BagInkTarget(workshop, spot.owner, spot.base, liveInk, pen, cover = on.kind == Kind.COVER) {
+    private inner class CoverInk(private val spot: Spot, pen: Pen?) : BagInkTarget(workshop, worn, spot.owner, spot.base, liveInk, pen, cover = on.kind == Kind.COVER) {
         /** View pixels to the millimetres of what takes the ink, which may be turned: three points fix it. */
         private val m = Matrix().also { m ->
             val from = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
@@ -595,9 +595,9 @@ internal class DecorBoard(
     /** OBJECT-17 to OBJECT-20: the shape, edge, frame or crop of [o], with its ink as it is. */
     private fun shape(o: PlacedObject) {
         closeLook(); face.selected = null
-        val ink = kit.ink.portions(piece(o).ink); val renderer = TileRenderer(kit.meshes)
+        val ink = worn.ink.portions(piece(o).ink); val renderer = TileRenderer(bag.art.meshes)
         lookCard = LookCard(context, "Shape and frame", o.surface.size!!, o.look, o.scale, CutShape.entries, canCrop = true, workshop.contents.swatches, draw = { c, look, k, region ->
-            kit.objects.draw(c, o.looking(look).copy(rotDeg = 0f), kit.bag, k, region, ink, renderer, Ui.palette.dark)
+            bag.art.objects.draw(c, o.looking(look).copy(rotDeg = 0f), bag.art.bag, k, region, ink, renderer, Ui.palette.dark)
         }, onDone = { look -> closeLook(); pieces.firstOrNull { it.id == o.id }?.let { now -> if (now.look != look) change(listOf(piece(now).with(item = now.looking(look)))) } }, onClose = { closeLook() }).also {
             it.elevation = Ui.dp(context, 40f)
             addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets()

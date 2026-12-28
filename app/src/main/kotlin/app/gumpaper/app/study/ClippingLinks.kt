@@ -2,11 +2,9 @@ package app.gumpaper.app.study
 
 import android.widget.Toast
 import app.gumpaper.app.Ui
-import app.gumpaper.app.keepsake.reference
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.ScriptureClip
-import app.gumpaper.core.nav.back
 import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf

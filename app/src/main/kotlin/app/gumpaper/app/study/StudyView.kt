@@ -9,10 +9,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.view.View
 import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.CoverPeek
-import app.gumpaper.app.surface.LiveInk
 import app.gumpaper.app.surface.LyingLayer
 import app.gumpaper.app.surface.PaperView
 import app.gumpaper.app.surface.TilePainter

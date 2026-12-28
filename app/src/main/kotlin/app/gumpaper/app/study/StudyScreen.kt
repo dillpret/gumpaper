@@ -19,9 +19,9 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
-import android.view.animation.PathInterpolator
 import android.view.Window
 import android.view.WindowInsets
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -47,7 +47,6 @@ import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.finiteFloat
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
-import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.nav.BackPriority
 import app.gumpaper.core.nav.BackStep
@@ -152,7 +151,9 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     }
     // The bag's ink tools in bag order (WU-11); study only reads them (BAG-10).
     internal val bagTools = graph.workshop(bible.bag)
-    internal val satchel = SatchelView(context, { bagTools.contents }, { graph.reader.look(it) }, { hand.pickFromBag(it) }, { bag.openBag() }, { collections.openCollection(it) }, { collections.prints[it] ?: 0 })
+    /** What the bag's things are drawn with. */
+    internal val art = graph.art(bible.bag)
+    internal val satchel = SatchelView(context, { bagTools.contents }, art, { hand.pickFromBag(it) }, { bag.openBag() }, { collections.openCollection(it) }, { collections.prints[it] ?: 0 })
     val bibleBag: Id get() = bible.bag
     private val toolsChanged: () -> Unit = { post { hand.loadTools(); collections.forgetCollections(); collections.countPrints() } }
     // CTRL-01: New note, with a swatch of the colour the next note takes; lit while armed.
@@ -913,7 +914,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     internal fun openGuide(page: String) {
         if (guide != null) return
         hand.eraserPopup?.dismiss(); things.clipMenu?.dismiss()
-        val g = GuideView(context, GuideView.lastPage ?: page) { closeGuide() }
+        val g = GuideView(context, art.tools, GuideView.lastPage ?: page) { closeGuide() }
         guide = g
         addView(g, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); g.requestApplyInsets()
     }

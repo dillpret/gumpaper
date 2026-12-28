@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
+import app.gumpaper.app.Shade
 import app.gumpaper.app.letters.StyleSample
 import app.gumpaper.app.surface.MovingPart
 import app.gumpaper.core.Id
@@ -23,7 +24,6 @@ import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Sheet
-import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.decor.Decor
 
@@ -34,7 +34,9 @@ import app.gumpaper.text.decor.Decor
  * contents in a row. Shared by the workshop and the
  * study bag so both show the same object (BAG-01, BAG-03).
  */
-class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInkArt? = null) {
+class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.inkArt()) {
+    private val styleOf get() = art.styleOf
+    private val tools get() = art.tools
     /** Screen pixels per face millimetre, set by the view before drawing (the ink renderer's detail level). */
     var pxPerMm = 4f
     /** What is shown lying on the face instead of what is stored, while it is being changed. */
@@ -52,7 +54,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     fun shown(owner: Id?, label: LabelInk): LabelInk = if (owner != null && owner == liveOwner) liveBase ?: label else label
 
     /** What is laid on [owner] now: its working copy while the eraser is on it, else what is [laid] there. */
-    fun shown(owner: Id, laid: Laid?): Decor = liveDecor?.takeIf { owner == liveOwner } ?: DecorArt.decor(owner, laid)
+    fun shown(owner: Id, laid: Laid?): Decor = liveDecor?.takeIf { owner == liveOwner } ?: art.decor.decor(owner, laid)
 
     /**
      * Draws [on]'s own [ink] and then [decor] lying over it (LETTER-04). The line under the pen
@@ -61,7 +63,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     fun drawWorn(canvas: Canvas, on: DecorArt.Worn, ink: LabelInk, decor: Decor) {
         val over = live?.takeIf { liveOwner == on.id && DecorArt.takesInk(decor) }
         if (over == null) drawInk(canvas, on.id, ink) else drawBase(canvas, ink)
-        DecorArt.draw(canvas, on, decor, pxPerMm)
+        art.decor.draw(canvas, on, decor, pxPerMm)
         if (over != null) drawWithLine(canvas, LabelInk.BLANK, over)
     }
 
@@ -370,7 +372,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             canvas.drawRoundRect(b, 5f, 5f, bagPaint)
             r.set(b.left + 2f, b.top + 2f, b.right - 2f, b.bottom - 2f); canvas.drawRoundRect(r, 3.6f, 3.6f, stitch)
             val cols = ringCols(inside.size); val rows = maxOf(1, (inside.size + cols - 1) / cols)
-            cord.color = ToolArt.mix(h.container.argb, 0xFFFFFFFF.toInt(), 0.45f); cord.strokeWidth = 1.1f
+            cord.color = Shade.mix(h.container.argb, 0xFFFFFFFF.toInt(), 0.45f); cord.strokeWidth = 1.1f
             for (row in 0 until rows) {
                 val y = b.top + 15f + row * ROLL_ROW
                 leafPath.reset(); leafPath.moveTo(b.left + 4f, y); leafPath.quadTo(b.centerX(), y + 6f, b.right - 4f, y)
@@ -384,7 +386,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 faded(canvas, it.stationery.id) {
                     canvas.save(); canvas.translate(x, y)
                     val st = it.stationery.style?.let(styleOf)
-                    ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.5f, 0.8f); ToolArt.draw(canvas, it.stationery.tool, st)
+                    tools.drawShadow(canvas, it.stationery.tool, st, 0.5f, 0.8f); tools.draw(canvas, it.stationery.tool, st)
                     canvas.restore()
                 }
             }
@@ -403,7 +405,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         // From the bottom up, so each sits on the one below it.
         for (s in shown.asReversed()) {
             y -= ToolArt.rollHeight(s) * RING_SCALE + 0.5f
-            canvas.save(); canvas.translate(cx, y); canvas.scale(RING_SCALE, RING_SCALE); ToolArt.drawRollBody(canvas, s); canvas.restore()
+            canvas.save(); canvas.translate(cx, y); canvas.scale(RING_SCALE, RING_SCALE); tools.drawRollBody(canvas, s); canvas.restore()
         }
         // The strap comes up out of the top roll.
         if (shown.isNotEmpty()) { r.set(cx - 4f, b.top + 9.5f, cx + 4f, y + 1.5f); if (r.bottom > r.top) { canvas.drawRoundRect(r, 2f, 2f, bagPaint); r.inset(1.2f, 1.2f); canvas.drawRoundRect(r, 1.4f, 1.4f, stitch) } }
@@ -415,7 +417,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
      */
     private fun drawTypeCase(canvas: Canvas, h: BagContents.Holder, b: RectF, open: Boolean, inside: List<BagContents.Item>, skip: Id?) {
         ringHolds = inside.size
-        val wood = h.container.argb; val lit = ToolArt.mix(wood, 0xFFFFFFFF.toInt(), 0.22f)
+        val wood = h.container.argb; val lit = Shade.mix(wood, 0xFFFFFFFF.toInt(), 0.22f)
         canvas.drawRoundRect(b, 2.4f, 2.4f, bagPaint)
         // Grain, along the length of the wood.
         canvas.save(); leafPath.reset(); leafPath.addRoundRect(b, 2.4f, 2.4f, Path.Direction.CW); canvas.clipPath(leafPath)
@@ -432,7 +434,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             page.color = 0xFFB98F3C.toInt(); r.set(cx - 14f, b.top + 5.5f, cx + 14f, b.top + 24f); canvas.drawRoundRect(r, 1.4f, 1.4f, page)
             val first = inside.firstOrNull()?.stationery?.style?.let(styleOf) as? LetterStyle
             page.color = first?.let(StyleSample::paperFor) ?: 0xFFF6F0E2.toInt(); r.inset(1.5f, 1.5f); canvas.drawRoundRect(r, 0.6f, 0.6f, page)
-            if (first != null) { canvas.save(); canvas.clipRect(r); canvas.translate(cx, r.top - 3.6f); ToolArt.draw(canvas, ToolType.LETTERING, first); canvas.restore() }
+            if (first != null) { canvas.save(); canvas.clipRect(r); canvas.translate(cx, r.top - 3.6f); tools.draw(canvas, ToolType.LETTERING, first); canvas.restore() }
             leafPath.reset(); leafPath.moveTo(cx - 8f, b.top + 27.5f); leafPath.lineTo(cx + 8f, b.top + 27.5f); leafPath.quadTo(cx + 7.4f, b.top + 34f, cx, b.top + 34f); leafPath.quadTo(cx - 7.4f, b.top + 34f, cx - 8f, b.top + 27.5f); leafPath.close()
             canvas.save(); canvas.translate(0.5f, 0.9f); canvas.drawPath(leafPath, shadow); canvas.restore()
             page.color = 0xFFC9A24B.toInt(); canvas.drawPath(leafPath, page)
@@ -444,8 +446,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         for (row in 0 until rows) for (col in 0 until cols) {
             // Each compartment is a shallow well, darkest under its upper left walls.
             val x = b.left + CASE_RIM + col * cell; val y = b.top + CASE_RIM + row * CASE_ROW
-            r.set(x + 0.5f, y + 0.5f, x + cell - 0.5f, y + CASE_ROW - 0.5f); page.color = ToolArt.mix(wood, 0xFF000000.toInt(), 0.42f); canvas.drawRect(r, page)
-            page.color = ToolArt.mix(wood, 0xFF000000.toInt(), 0.3f); r.set(x + 1.5f, y + 2f, x + cell - 0.5f, y + CASE_ROW - 0.5f); canvas.drawRect(r, page)
+            r.set(x + 0.5f, y + 0.5f, x + cell - 0.5f, y + CASE_ROW - 0.5f); page.color = Shade.mix(wood, 0xFF000000.toInt(), 0.42f); canvas.drawRect(r, page)
+            page.color = Shade.mix(wood, 0xFF000000.toInt(), 0.3f); r.set(x + 1.5f, y + 2f, x + cell - 0.5f, y + CASE_ROW - 0.5f); canvas.drawRect(r, page)
             page.color = lit; r.set(x + 0.5f, y + CASE_ROW - 0.9f, x + cell - 0.1f, y + CASE_ROW - 0.4f); canvas.drawRect(r, page)
         }
         val s = minOf(1f, (cell - 2f) / ToolArt.size(ToolType.LETTERING).widthMm)
@@ -455,7 +457,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             faded(canvas, it.stationery.id) {
                 canvas.save(); canvas.translate(x, y); canvas.scale(s, s)
                 val st = it.stationery.style?.let(styleOf)
-                ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.4f, 0.7f); ToolArt.draw(canvas, it.stationery.tool, st)
+                tools.drawShadow(canvas, it.stationery.tool, st, 0.4f, 0.7f); tools.draw(canvas, it.stationery.tool, st)
                 canvas.restore()
             }
         }
@@ -478,7 +480,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             canvas.clipRect(r)
             for ((i, at) in listOf(floatArrayOf(-6.5f, 3f, -9f), floatArrayOf(6.5f, 11f, 8f), floatArrayOf(-5f, 21f, 5f)).withIndex()) inside.getOrNull(i)?.let {
                 canvas.save(); canvas.translate(at[0], at[1]); canvas.rotate(at[2]); canvas.scale(0.68f, 0.68f)
-                ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
+                tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
             }
             canvas.restore()
             return
@@ -489,7 +491,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         for (side in 0..1) {
             val l = if (side == 0) b.left + 2.2f else mid; val rt = if (side == 0) mid else b.right - 2.2f
             // A few pages' edges under the top one.
-            for (e in 2 downTo 1) { page.color = ToolArt.mix(0xFFF8F3E7.toInt(), 0xFF000000.toInt(), 0.05f * e); r.set(l - (if (side == 0) e * 0.5f else 0f), b.top + 2.2f + e * 0.3f, rt + (if (side == 1) e * 0.5f else 0f), b.bottom - 2.2f + e * 0.3f); canvas.drawRoundRect(r, 1.4f, 1.4f, page) }
+            for (e in 2 downTo 1) { page.color = Shade.mix(0xFFF8F3E7.toInt(), 0xFF000000.toInt(), 0.05f * e); r.set(l - (if (side == 0) e * 0.5f else 0f), b.top + 2.2f + e * 0.3f, rt + (if (side == 1) e * 0.5f else 0f), b.bottom - 2.2f + e * 0.3f); canvas.drawRoundRect(r, 1.4f, 1.4f, page) }
             page.color = 0xFFF8F3E7.toInt(); r.set(l, b.top + 2.2f, rt, b.bottom - 2.2f); canvas.drawRoundRect(r, 1.4f, 1.4f, page)
         }
         page.shader = LinearGradient(mid - 9f, 0f, mid + 9f, 0f, intArrayOf(0, 0x2A3A2A1A, 0), null, Shader.TileMode.CLAMP)
@@ -501,7 +503,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             faded(canvas, it.stationery.id) {
                 canvas.save(); canvas.translate(x, y)
                 val st = it.stationery.style?.let(styleOf)
-                ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.25f, 0.4f); ToolArt.draw(canvas, it.stationery.tool, st)
+                tools.drawShadow(canvas, it.stationery.tool, st, 0.25f, 0.4f); tools.draw(canvas, it.stationery.tool, st)
                 canvas.restore()
             }
         }
@@ -536,7 +538,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val c = h.container
         val inside = contents.itemsIn(c.id)
         bagPaint.color = c.argb
-        darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.22f)
+        darker.color = Shade.mix(c.argb, 0xFF000000.toInt(), 0.22f)
         if (!c.kind.alwaysOpen && !(c.kind == ContainerKind.TAPE_RING && !open)) { r.set(b.left + 0.8f, b.top + 1.2f, b.right + 0.8f, b.bottom + 1.2f); canvas.drawRoundRect(r, 3f, 3f, shadow) }
         when (c.kind) {
             ContainerKind.STICKER_BOOK -> drawStickerBook(canvas, contents, h, b, open, inside, skip)
@@ -548,8 +550,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                     val out = inside.isEmpty() || it.stationery.id == skip || it.stationery.id in ghosts
                     if (out) canvas.saveLayerAlpha(null, GHOST_ALPHA)
                     val st = it.stationery.style?.let(styleOf)
-                    if (!out) ToolArt.drawShadow(canvas, it.stationery.tool, st, 0.6f, 0.9f)
-                    ToolArt.draw(canvas, it.stationery.tool, st)
+                    if (!out) tools.drawShadow(canvas, it.stationery.tool, st, 0.6f, 0.9f)
+                    tools.draw(canvas, it.stationery.tool, st)
                     labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
                     KeepsakeArt.ribbon(canvas, it.stationery.tool)
                     if (out) canvas.restore()
@@ -560,7 +562,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 // Rolled up and tied: a fat leather bundle with the pens' ends peeking out of the top.
                 inside.take(4).forEachIndexed { i, it ->
                     canvas.save(); canvas.translate(b.left + 6f + i * 4.5f, b.top - 6f); canvas.scale(0.55f, 0.55f)
-                    ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
+                    tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); canvas.restore()
                 }
                 canvas.drawRoundRect(b, 8f, 8f, bagPaint)
                 r.set(b.left + 3f, b.top + 3f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 6f, 6f, stitch)
@@ -605,7 +607,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
                 writtenFront(canvas, contents, h, false)
             } else {
                 // Unzipped: the back panel with the tools standing in it, the front lip over their lower ends.
-                darker.color = ToolArt.mix(c.argb, 0xFF000000.toInt(), 0.35f)
+                darker.color = Shade.mix(c.argb, 0xFF000000.toInt(), 0.35f)
                 canvas.drawRoundRect(b, 7f, 7f, darker)
                 drawInside(canvas, h, b, inside, skip)
                 if (c.material != "mesh") {
@@ -696,7 +698,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
             val (x, y) = slot(h, b, i)
             faded(canvas, it.stationery.id) {
                 canvas.save(); canvas.translate(x, y)
-                ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+                tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
                 labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
                 canvas.restore()
             }
@@ -792,8 +794,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val st = style?.let(styleOf)
         // The light comes from the same corner however the tool is turned.
         val a = Math.toRadians(-rot.toDouble()); val sx = 0.8f + lift * 0.4f; val sy = 0.8f + lift
-        ToolArt.drawShadow(canvas, tool, st, (sx * Math.cos(a) - sy * Math.sin(a)).toFloat(), (sx * Math.sin(a) + sy * Math.cos(a)).toFloat())
-        ToolArt.draw(canvas, tool, st)
+        tools.drawShadow(canvas, tool, st, (sx * Math.cos(a) - sy * Math.sin(a)).toFloat(), (sx * Math.sin(a) + sy * Math.cos(a)).toFloat())
+        tools.draw(canvas, tool, st)
         // TOOL-05: the tool's handwritten name tape, if it has one.
         nameTape(canvas, tool, owner, label)
         canvas.restore()
@@ -833,7 +835,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         val label = shown(owner, stored)
         val x = (FACE_W - TAB_W).toFloat() * tabX
         r.set(x, -TAB_H.toFloat(), x + TAB_W.toFloat(), if (front) 4f else 2f)
-        bagPaint.color = if (front) argb else ToolArt.mix(argb, 0xFF000000.toInt(), 0.18f)
+        bagPaint.color = if (front) argb else Shade.mix(argb, 0xFF000000.toInt(), 0.18f)
         canvas.drawRoundRect(r, 3f, 3f, bagPaint)
         // BAG-02: a handwritten label when the tab has one; otherwise a drawn icon, not a word (UX-13).
         // Ink written on the tab itself, in tab millimetres (starter pictures are ink too).

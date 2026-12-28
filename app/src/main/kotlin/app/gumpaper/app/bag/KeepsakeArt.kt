@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
+import app.gumpaper.app.Shade
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolLook
@@ -75,7 +76,7 @@ object KeepsakeArt {
         // Black and grey ink have no colour to lend: plain cream paper.
         if (hsv[1] * hsv[2] < 0.08f) return CREAM
         hsv[1] = (hsv[1] * 0.5f).coerceIn(0.14f, 0.3f); hsv[2] = 0.94f
-        return ToolArt.mix(Color.HSVToColor(hsv), CREAM, 0.2f)
+        return Shade.mix(Color.HSVToColor(hsv), CREAM, 0.2f)
     }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -127,10 +128,10 @@ object KeepsakeArt {
         val s = ToolArt.size(tool)
         val long = s.lengthMm > LONG_MM
         val top = b.top + BODY_TOP
-        val dark = ToolArt.mix(argb, INK, 0.2f)
+        val dark = Shade.mix(argb, INK, 0.2f)
         // The envelope's back, a little taller than its front, with a soft shadow round it all.
         p.color = 0x33000000; r.set(b.left + 0.9f, top - 4.2f, b.right + 0.9f, b.bottom + 1.4f); canvas.drawRoundRect(r, 4f, 4f, p)
-        p.color = ToolArt.mix(argb, INK, 0.3f); r.set(b.left, top - 5f, b.right, b.bottom - 6f); canvas.drawRoundRect(r, 4f, 4f, p)
+        p.color = Shade.mix(argb, INK, 0.3f); r.set(b.left, top - 5f, b.right, b.bottom - 6f); canvas.drawRoundRect(r, 4f, 4f, p)
         prints(canvas, if (long) b.left + SIDE + s.widthMm + 1f else b.left + 4f, b.right - 3f, top, prints)
         // The front, its opening dipping for a thumb.
         val dipAt = if (long) (b.left + SIDE + s.widthMm + b.right) / 2 else b.centerX()
@@ -142,7 +143,7 @@ object KeepsakeArt {
         path.lineTo(b.left + 4f, b.bottom); path.quadTo(b.left, b.bottom, b.left, b.bottom - 4f); path.close()
         canvas.save(); canvas.translate(0f, -0.7f); p.color = 0x2A000000; canvas.drawPath(path, p); canvas.restore()
         p.color = argb; canvas.drawPath(path, p)
-        line.color = ToolArt.mix(argb, WHITE, 0.45f); line.strokeWidth = 0.5f; line.pathEffect = null; canvas.drawPath(path, line)
+        line.color = Shade.mix(argb, WHITE, 0.45f); line.strokeWidth = 0.5f; line.pathEffect = null; canvas.drawPath(path, line)
         // Stitched round the sides and the foot.
         line.color = dark; line.strokeWidth = 0.45f; line.pathEffect = stitches
         path.reset(); path.moveTo(b.left + 2.4f, top + 5f); path.lineTo(b.left + 2.4f, b.bottom - 5f); path.quadTo(b.left + 2.4f, b.bottom - 2.4f, b.left + 5f, b.bottom - 2.4f)

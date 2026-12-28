@@ -15,7 +15,7 @@ import app.gumpaper.app.Ui
  * under short headings (writing tools, holders, books), each shown as itself with its name
  * underneath, so a new type is one more cell in its group rather than one more button on the table.
  */
-class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> Unit) : LinearLayout(context) {
+class MakeCard(context: Context, private val art: ToolArt, groups: List<Group>, private val onPick: () -> Unit) : LinearLayout(context) {
     class Entry(val what: MakeIcon.What, val name: String, val make: () -> Unit)
     class Group(val heading: String, val entries: List<Entry>)
 
@@ -57,7 +57,7 @@ class MakeCard(context: Context, groups: List<Group>, private val onPick: () -> 
         contentDescription = "New ${e.name.lowercase()}"
         minimumHeight = Ui.dp(context, 48f).toInt()
         val iw = Ui.dp(context, CELL_W - 20f).toInt(); val ih = Ui.dp(context, 34f).toInt()
-        addView(View(context).apply { background = MakeIcon(e.what, iw, ih); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LayoutParams(iw, ih))
+        addView(View(context).apply { background = MakeIcon(art, e.what, iw, ih); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LayoutParams(iw, ih))
         addView(TextView(context).apply {
             typeface = Ui.font(context); text = e.name; textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO

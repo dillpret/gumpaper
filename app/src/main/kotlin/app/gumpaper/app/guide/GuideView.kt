@@ -25,6 +25,7 @@ import android.widget.TextView
 import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.MakeIcon
+import app.gumpaper.app.bag.ToolArt
 import java.util.concurrent.Executors
 import kotlin.math.min
 
@@ -33,7 +34,7 @@ import kotlin.math.min
  * each thing it explains, like the dividers in the bag. It covers the screen and changes nothing
  * under it, so closing it is back where it was opened. Everything in it is in the app itself.
  */
-class GuideView(context: Context, start: String, private val onClose: () -> Unit) : FrameLayout(context) {
+class GuideView(context: Context, private val art: ToolArt, start: String, private val onClose: () -> Unit) : FrameLayout(context) {
     private val pictures = GuidePictures(context, Ui.palette.dark)
     private val tabs = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
     private val tabScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(tabs) }
@@ -230,7 +231,7 @@ class GuideView(context: Context, start: String, private val onClose: () -> Unit
         val iw = dp(64f); val ih = dp(40f)
         val sign: Drawable = when (val s = w.sign) {
             is GuidePages.Drawn -> IconDrawable(s.icon, dp(30f))
-            is GuidePages.Thing -> MakeIcon(s.what, iw - dp(8f), ih - dp(8f), badge = false)
+            is GuidePages.Thing -> MakeIcon(art, s.what, iw - dp(8f), ih - dp(8f), badge = false)
         }
         addView(ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER; setImageDrawable(sign)

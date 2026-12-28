@@ -71,7 +71,7 @@ class TakenOffPage(val binned: NotebookShelf.BinnedPage) : Kept {
  * Draws things in the wastebasket as they looked, with their ink, on a little of the paper they
  * lay on: by the very code that draws them on their page. For one worker thread.
  */
-class TakenOffArt(private val graph: AppGraph, private val bag: Id, private val clipArt: ClipArt) {
+class TakenOffArt(private val graph: AppGraph, private val art: BagArt, private val clipArt: ClipArt) {
     private val renderer = TileRenderer(graph.meshes)
     private val styles = HashMap<Id, BrushStyle?>()
     private fun style(id: Id) = styles.getOrPut(id) { graph.reader.style(id) }
@@ -90,7 +90,7 @@ class TakenOffArt(private val graph: AppGraph, private val bag: Id, private val 
         val area = MmRect(0.0, 0.0, size.width, size.height); val k = min(w / size.width, h / size.height)
         val bmp = Bitmap.createBitmap(ceil(size.width * k).toInt().coerceAtLeast(1), ceil(size.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val lies = (db.clipsOn(page.id) + db.objectsOn(page.id)).filter { it.trashedAt == null }.sortedWith(Placed.STACK)
-        val lying = LyingArtist(clipArt, graph.objectArt, bag, b.paperArgb or OPAQUE, ::inkOn).art(lies, Fastening(lies), area)
+        val lying = LyingArtist(clipArt, art.objects, art.bag, b.paperArgb or OPAQUE, ::inkOn).art(lies, Fastening(lies), area)
         val heads = db.headings(page.book).filter { it.page == page.id && it.trashedAt == null }
         PageDrawing.draw(Canvas(bmp), renderer, area, k, pageContent(page.id, NotebookArt(b), b, area, heads, lying, LyingArtist.reach(lies, area), page.outline, ink = ::inkOn))
         // Its edge, as the paper can be the very colour of the card.
@@ -112,7 +112,7 @@ class TakenOffArt(private val graph: AppGraph, private val bag: Id, private val 
         val piece = t.onBag?.piece
         when {
             piece == null -> lay(c, t, area, k, ::inkOn)
-            piece.lettering != null -> DecorArt.letters(c, piece, t.paperArgb, k.toFloat())
+            piece.lettering != null -> art.decor.letters(c, piece, t.paperArgb, k.toFloat())
             else -> lay(c, t, area, k) { _, _ -> bagInk.portions(piece.ink) }
         }
         return bmp
@@ -120,7 +120,7 @@ class TakenOffArt(private val graph: AppGraph, private val bag: Id, private val 
 
     private fun lay(c: Canvas, t: TakenOffThing, area: MmRect, k: Double, ink: (Id, MmRect) -> List<Pair<InkPortion, BrushStyle>>) {
         val alone = listOf(t.thing)
-        for (a in LyingArtist(clipArt, graph.objectArt, bag, t.paperArgb, ink).art(alone, Fastening(alone), area)) a.draw(c, area, k, renderer, null)
+        for (a in LyingArtist(clipArt, art.objects, art.bag, t.paperArgb, ink).art(alone, Fastening(alone), area)) a.draw(c, area, k, renderer, null)
     }
 
     private companion object {

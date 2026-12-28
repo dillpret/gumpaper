@@ -22,7 +22,6 @@ import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
-import app.gumpaper.core.model.ToolLook
 import kotlin.math.min
 
 /**
@@ -36,7 +35,7 @@ import kotlin.math.min
 class SatchelView(
     context: Context,
     private val contents: () -> BagContents,
-    private val styleOf: (Id) -> ToolLook?,
+    private val art: BagArt,
     private val onPick: (BagContents.Item) -> Unit,
     private val onOpen: () -> Unit,
     /** Opens the collection of the Keepsake in hand (TAG-06). */
@@ -128,7 +127,7 @@ class SatchelView(
     /** The satchel for screen readers: the bag itself, each tool in its loop, and what is in hand. */
     internal val spoken = SpokenParts(this) {
         val items = slots(); val out = ArrayList<SpokenParts.Part>()
-        fun words(i: BagContents.Item) = BagWords.tool(i, i.stationery.style?.let(styleOf))
+        fun words(i: BagContents.Item) = BagWords.tool(i, i.stationery.style?.let(art.styleOf))
         val bottom = height.toFloat()
         out += SpokenParts.Part("bag", "Bag", RectF(pad, topInset.toFloat(), pad + CoverFlap.STAR_W * k, bottom), pressLabel = "Open")
         items.forEachIndexed { i, it ->
@@ -153,9 +152,9 @@ class SatchelView(
         canvas.translate(pad, flapBottom); canvas.scale(k, k)
         val c = contents()
         val items = slots()
-        CoverFlap.draw(canvas, items, look, styleOf, visibleTop = -flapBottom / k, chosen = chosen, out = out, showEmpty = false)
-        active()?.let { a -> CoverFlap.drawActive(canvas, a, styleOf, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
-        ruler()?.let { (r, x) -> CoverFlap.drawActive(canvas, r, styleOf, x, CoverFlap.POKE + CoverFlap.RAISE) }
+        CoverFlap.draw(canvas, items, look, art, visibleTop = -flapBottom / k, chosen = chosen, out = out, showEmpty = false)
+        active()?.let { a -> CoverFlap.drawActive(canvas, a, art, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
+        ruler()?.let { (r, x) -> CoverFlap.drawActive(canvas, r, art, x, CoverFlap.POKE + CoverFlap.RAISE) }
         canvas.restore()
         drawPocket(canvas, c)
     }
@@ -166,10 +165,10 @@ class SatchelView(
         val (w, h) = KeepsakeArt.size(it.stationery.tool)
         val s = min((at.width() - 4 * k) / w, (at.height() - 3 * k) / h)
         canvas.save(); canvas.translate(at.centerX() - w * s / 2, at.top + 1.5f * k); canvas.scale(s, s)
-        KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), c.container(id)?.container?.argb ?: KeepsakeArt.paperFor(it.stationery.style?.let(styleOf)), it.stationery.tool, prints(id),
+        KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), c.container(id)?.container?.argb ?: KeepsakeArt.paperFor(it.stationery.style?.let(art.styleOf)), it.stationery.tool, prints(id),
             // Mirrored for the left hand, what is written on it is left off, as on the flap.
-            write = { p -> if (scaleX > 0) DecorArt.kit?.ink?.draw(p, c.label(id), k * s) }) {
-            ToolArt.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, it.stationery.tool)
+            write = { p -> if (scaleX > 0) art.decor.ink.draw(p, c.label(id), k * s) }) {
+            art.tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(art.styleOf)); KeepsakeArt.ribbon(canvas, it.stationery.tool)
         }
         canvas.restore()
     }
@@ -222,7 +221,7 @@ class BookCover(val book: Book, val coverArgb: Int, val pageEdges: String, val e
 class OpenBagView(
     context: Context,
     private val contents: () -> BagContents,
-    private val styleOf: (Id) -> ToolLook?,
+    private val art: BagArt,
     var divider: Id?,
     /** The pouch or pen roll left open in place (BAG-05); it stays open between visits. */
     var openContainer: Id?,
@@ -233,8 +232,6 @@ class OpenBagView(
     private val onDismiss: () -> Unit,
     private val bibles: () -> List<BookCover> = { emptyList() },
     private val onBible: (Book) -> Unit = {},
-    /** Draws ink written on the bag with the real brushes (owner, 2026-12-19). */
-    inkArt: BagInkArt? = null,
     /**
      * The closed satchel at the top of the screen, to open out of: the flap's start and lower
      * edge in this view's pixels and its pixels per millimetre (owner, 2026-12-20: a cover-flap
@@ -260,7 +257,7 @@ class OpenBagView(
     /** Where the closed satchel's flap is on screen, to open out of and close back into. */
     class SatchelOrigin(val x: Float, val y: Float, val pxPerMm: Float)
 
-    private val face = BagFace(styleOf, inkArt).also { it.prints = prints }
+    private val face = BagFace(art).also { it.prints = prints }
     private val scrim = Paint().apply { color = 0x66000000 }
     private var k = 1f; private var fx = 0f; private var fy = 0f
     /** 0 = still the closed satchel at the top edge, 1 = open in the middle. */
@@ -322,11 +319,11 @@ class OpenBagView(
     internal val spoken = SpokenParts(this) {
         layoutFace()
         val c = contents(); val out = ArrayList<SpokenParts.Part>()
-        fun words(i: BagContents.Item) = BagWords.tool(i, i.stationery.style?.let(styleOf))
+        fun words(i: BagContents.Item) = BagWords.tool(i, i.stationery.style?.let(art.styleOf))
         fun view(r: RectF) = RectF(fx + r.left * k, fy + r.top * k, fx + r.right * k, fy + r.bottom * k)
         out += SpokenParts.Part("buckle", "Close the bag", view(CoverFlap.starRect().apply { offset(0f, hinge) }))
         for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, words(it), RectF(r), selected = it.stationery.id == chosen || it.stationery.id == this.out, pressLabel = if (it.stationery.id == this.out) "Put away" else "Pick up")
-        out + BagWords.face(c, face, divider, openContainer, books, styleOf, chosen, addTab = false, ::view)
+        out + BagWords.face(c, face, divider, openContainer, books, art.styleOf, chosen, addTab = false, ::view)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -367,14 +364,14 @@ class OpenBagView(
         if (cos >= 0f) { canvas.translate(0f, hinge + CoverFlap.H * cos); canvas.scale(1f, cos.coerceAtLeast(0.02f)) }
         else { canvas.translate(0f, hinge); canvas.scale(1f, (-cos).coerceAtLeast(0.02f)) }
         slotRects.clear()
-        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, styleOf, chosen = chosen, out = out)
+        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, art, chosen = chosen, out = out)
         canvas.restore()
         if (t >= 1f) for ((r, it) in drawn) slotRects += RectF(fx + r.left * k, fy + (hinge + r.top) * k, fx + r.right * k, fy + (hinge + r.bottom) * k) to it
         // The tool in hand stands beside the bag, full length, where it hangs on the closed satchel.
         if (act != null) {
             val w = ToolArt.size(act.stationery.tool).widthMm
             val x = if (activeLeft) -6f - w / 2 else BagFace.FACE_W.toFloat() + 6f + w / 2
-            CoverFlap.drawActive(canvas, act, styleOf, x, hinge - CoverFlap.H + ToolArt.size(act.stationery.tool).lengthMm)
+            CoverFlap.drawActive(canvas, act, art, x, hinge - CoverFlap.H + ToolArt.size(act.stationery.tool).lengthMm)
         }
         canvas.restore()
     }

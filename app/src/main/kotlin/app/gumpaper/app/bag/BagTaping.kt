@@ -24,7 +24,7 @@ internal class BagTaping(private val mode: Decorating, e: MotionEvent, at: Point
 
     init {
         table.requestUnbufferedDispatch(e)
-        val roll = shop.heldTool()?.stationery?.style?.let(shop.styleOf) as? Sheet
+        val roll = shop.heldTool()?.stationery?.style?.let(shop.art.styleOf) as? Sheet
         val on = table.spots.acrossAt(at.x, at.y)
         if (roll != null && on != null) {
             if (table.spots.holderAt(at.x, at.y) != null) overHolder = true
@@ -55,7 +55,7 @@ internal class BagTaping(private val mode: Decorating, e: MotionEvent, at: Point
 
     /** Lays the strip [o] on top of what lies on [a], as one step, with a firm tick when it holds something down (OBJECT-11). */
     private fun lay(a: TableSpots.Across, o: PlacedObject) {
-        val there = DecorArt.decor(a.id, shop.contents.decorOn(a.id)).pieces
+        val there = shop.art.decor.decor(a.id, shop.contents.decorOn(a.id)).pieces
         val top = (there.maxOfOrNull { Placed.stackValue(it.item.stackKey) } ?: 0L) + 1
         val laid = o.copy(surface = o.surface.copy(orderKey = Placed.stackKeyOf(top)), keepsake = shop.heldTool()?.stationery?.keepsake.takeIf { a.cover })
         shop.workshop.setDecor(a.id, Decor.of(there + Decor.Piece(laid)))

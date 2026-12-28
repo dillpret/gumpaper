@@ -14,7 +14,6 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.nav.back
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.Edits
@@ -24,7 +23,6 @@ import app.gumpaper.store.Settings
 import app.gumpaper.store.TakenOffPaper
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
-import kotlin.concurrent.thread
 
 /**
  * The bag's Bibles and notebooks for the bag views (BIBLE-08 to BIBLE-10), and what its wastebasket
@@ -126,7 +124,7 @@ internal class StudyBookDesk(study: StudyScreen) : StudyPart(study), BibleDesk {
         if (note.book == bible.id) { study.history.clear(); study.refreshUndo(); study.marginNotes.scheduleMarginRefresh() }
     }
 
-    private val art by lazy { TakenOffArt(graph, bible.bag, clipArt) }
+    private val art by lazy { TakenOffArt(graph, study.art, clipArt) }
     override fun drawTakenOff(t: Kept, w: Int, h: Int, lifePx: Float) = art.draw(t, w, h, lifePx)
 
     override fun takenOff(): List<Kept> {

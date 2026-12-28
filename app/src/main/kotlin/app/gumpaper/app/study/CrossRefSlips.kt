@@ -14,9 +14,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import app.gumpaper.app.Ui
-import app.gumpaper.app.keepsake.reference
 import app.gumpaper.core.Id
-import app.gumpaper.core.nav.back
 import app.gumpaper.core.xref.Verse
 import app.gumpaper.store.BibleImport
 import app.gumpaper.text.CrossReferences

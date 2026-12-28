@@ -11,15 +11,12 @@ import app.gumpaper.app.IconDrawable
 import app.gumpaper.app.MainActivity
 import app.gumpaper.app.SettingsCard
 import app.gumpaper.app.Ui
-import app.gumpaper.app.bag.BagInkArt
 import app.gumpaper.app.bag.BookCover
 import app.gumpaper.app.bag.CoverFlap
 import app.gumpaper.app.bag.OpenBagView
 import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
-import app.gumpaper.core.bag.SatchelLook
-import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.nav.back
@@ -41,7 +38,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
 
     /** Opens the bag workshop over study; study keeps its place, focus and tool. */
     fun openWorkshop(): WorkshopView = workshop ?: WorkshopView(
-        context, bagTools, graph.meshes, { graph.reader.look(it) }, { backToBag() },
+        context, bagTools, study.art, { backToBag() },
         onNewBible = { closeWorkshop(); study.onNewBible?.invoke() },
         onNewNotebook = { closeWorkshop(); study.onNewNotebook?.invoke() },
         desk = study.desk,
@@ -104,7 +101,7 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
         if (c.liveDividers.none { it.id == bagDivider }) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
         val openKey = Settings.openContainer(bible.bag)
         val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
-        OpenBagView(context, { bagTools.contents }, { graph.reader.look(it) }, bagDivider, open,
+        OpenBagView(context, { bagTools.contents }, study.art, bagDivider, open,
             bibles = { bookCovers() },
             onBible = { b ->
                 closeBag()
@@ -118,7 +115,6 @@ internal class BagOverStudy(study: StudyScreen) : StudyPart(study) {
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
-            inkArt = BagInkArt(graph.meshes) { graph.reader.style(it) },
             // The bag opens out of the satchel: its flap is the same flap, quick slots and all.
             from = if (!animate || satchel.width == 0) null else OpenBagView.SatchelOrigin(
                 if (study.leftHanded) satchel.right - satchel.flapLeft - CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,

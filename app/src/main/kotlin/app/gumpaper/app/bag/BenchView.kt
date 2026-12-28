@@ -2,11 +2,8 @@ package app.gumpaper.app.bag
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.view.MotionEvent
 import android.view.View
@@ -46,15 +43,14 @@ class BenchView(
     context: Context,
     private val workshop: Workshop,
     private val item: Id,
-    meshes: Strokes.MeshCache,
-    private val styleOf: (Id) -> BrushStyle?,
+    private val art: BagArt,
     papers: TestPapers,
     /** Makes the tool a Keepsake after asking (TOOL-06); null when it can't be one. */
     private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     private var draft: BrushStyle = current() ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
-    val scratch = ScratchSheet(context, meshes, papers = papers) { draft }
+    val scratch = ScratchSheet(context, art.meshes, papers = papers) { draft }
     /** The tool lying on the bench under the title, large enough to see its body and colour. */
     private val preview = object : View(context) {
         override fun onDraw(canvas: Canvas) {
@@ -63,7 +59,7 @@ class BenchView(
             canvas.translate((width - size.lengthMm * k) / 2f, height / 2f)
             canvas.scale(k, k)
             canvas.rotate(-90f)
-            ToolArt.draw(canvas, draft.tool, draft)
+            art.tools.draw(canvas, draft.tool, draft)
         }
     }
     private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -76,7 +72,7 @@ class BenchView(
     /** Scrolls the controls to their last group (for checks and screenshots). */
     internal fun scrollControlsToEnd() { controlsScroll.fullScroll(View.FOCUS_DOWN) }
 
-    private fun current(): BrushStyle? = workshop.contents.item(item)?.stationery?.style?.let(styleOf)
+    private fun current(): BrushStyle? = workshop.contents.item(item)?.stationery?.style?.let(art::brushOf)
 
     init {
         setBackgroundColor(Ui.palette.bench)
@@ -162,7 +158,7 @@ class BenchView(
                     val size = ToolArt.size(s.tool)
                     val k = minOf(width * 0.84f / size.lengthMm, height * 0.7f / size.widthMm)
                     canvas.save(); canvas.translate(width * 0.08f, height / 2f); canvas.scale(k, k); canvas.rotate(-90f)
-                    ToolArt.draw(canvas, s.tool, draft.copy(body = b)); canvas.restore()
+                    art.tools.draw(canvas, s.tool, draft.copy(body = b)); canvas.restore()
                 }
             }.apply {
                 contentDescription = names[b]; tooltipText = names[b]; isClickable = true

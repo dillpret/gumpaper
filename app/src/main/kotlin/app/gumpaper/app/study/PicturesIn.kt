@@ -28,15 +28,12 @@ import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.PictureSizes
-import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.nav.back
 import app.gumpaper.store.PendingWrite
 import java.util.concurrent.Executors
-import kotlin.concurrent.thread
 
 /**
  * Bringing in pictures (IMPORT-01, WU-26), and anything new held over the page until it is placed

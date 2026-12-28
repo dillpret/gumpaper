@@ -12,7 +12,6 @@ import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.StillScene
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
-import app.gumpaper.core.model.BrushStyle
 
 /**
  * The worktable: the open bag's current divider face, its tabs, the tools and books on it, the cover flap
@@ -22,7 +21,7 @@ import app.gumpaper.core.model.BrushStyle
 @SuppressLint("ViewConstructor")
 internal class Worktable(val shop: WorkshopView) : View(shop.context) {
     private val wood = Paint().apply { color = Ui.palette.table }
-    val face = BagFace(shop.styleOf, BagInkArt(shop.meshes) { shop.styleOf(it) as? BrushStyle }).apply { editPills = true; prints = shop.prints }
+    val face = BagFace(shop.art).apply { editPills = true; prints = shop.prints }
     val camera = TableCamera(this)
     /** The books on this divider as last drawn. */
     var books: List<BagBook> = emptyList()
@@ -70,8 +69,8 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
         val out = ArrayList<SpokenParts.Part>()
         fun onFlap(r: RectF) = camera.toView(RectF(r).apply { offset(0f, WorkshopView.HINGE) })
         out += SpokenParts.Part("buckle", "The bag's look", onFlap(CoverFlap.starRect()))
-        for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, BagWords.tool(it, it.stationery.style?.let(shop.styleOf)) + ", on the flap", onFlap(r))
-        out += BagWords.face(shop.contents, face, shop.divider, shop.openContainer, books, shop.styleOf, shop.held.takeIf { shop.decorating }, addTab = true, camera::toView)
+        for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, BagWords.tool(it, it.stationery.style?.let(shop.art.styleOf)) + ", on the flap", onFlap(r))
+        out += BagWords.face(shop.contents, face, shop.divider, shop.openContainer, books, shop.art.styleOf, shop.held.takeIf { shop.decorating }, addTab = true, camera::toView)
         out += SpokenParts.Part("bin", "Wastebasket", RectF(basket))
         out
     }
@@ -100,7 +99,7 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
             drawFlap(canvas, skip, inHand)
             if (inHand != null) {
                 val s = ToolArt.size(inHand.stationery.tool)
-                CoverFlap.drawActive(canvas, inHand, shop.styleOf, BagFace.FACE_W.toFloat() + 6f + s.widthMm / 2, WorkshopView.HINGE - CoverFlap.H + s.lengthMm)
+                CoverFlap.drawActive(canvas, inHand, shop.art, BagFace.FACE_W.toFloat() + 6f + s.widthMm / 2, WorkshopView.HINGE - CoverFlap.H + s.lengthMm)
             }
         }
     }
@@ -113,7 +112,7 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
     private fun drawFlap(canvas: Canvas, skip: Id?, inHand: BagContents.Item?) {
         canvas.save(); canvas.translate(0f, WorkshopView.HINGE)
         slotRects.clear()
-        slotRects += CoverFlap.draw(canvas, shop.contents.quickSlots, shop.satchelLook(), shop.styleOf, ghost = inHand?.stationery?.id, out = shop.ruler.id,
+        slotRects += CoverFlap.draw(canvas, shop.contents.quickSlots, shop.satchelLook(), shop.art, ghost = inHand?.stationery?.id, out = shop.ruler.id,
             skip = skip, dropAt = -1)
         canvas.restore()
     }

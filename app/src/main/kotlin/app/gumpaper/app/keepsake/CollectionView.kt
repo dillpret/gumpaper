@@ -18,9 +18,8 @@ import app.gumpaper.app.AppGraph
 import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.BookArt
 import app.gumpaper.app.bag.BookCover
-import app.gumpaper.app.bag.DecorArt
+import app.gumpaper.app.bag.BagArt
 import app.gumpaper.app.bag.KeepsakeArt
-import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.app.bag.keepsakeTitle
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.BookKind
@@ -36,7 +35,7 @@ import java.util.concurrent.Executors
  */
 @SuppressLint("ViewConstructor")
 class CollectionView(
-    context: Context, private val graph: AppGraph,
+    context: Context, private val graph: AppGraph, private val art: BagArt,
     private val tool: Stationery, private val pocketArgb: Int, private val covers: List<BookCover>,
     /** Which part is shown and how far down, kept for Back (AC-27). */
     from: Place?,
@@ -48,7 +47,7 @@ class CollectionView(
 
     val keepsake: Id = tool.keepsake!!
     private val gap = Ui.dp(context, 12f).toInt()
-    private val crops = Crops(graph, tool.bag, covers)
+    private val crops = Crops(graph, art, covers)
     val grid = CropGrid(context, crops, graph.budget, graph.meshes) { onOpen(it) }
     private val loader = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-collection", r) }
     private var released = false
@@ -156,8 +155,8 @@ class CollectionView(
             val (w, h) = KeepsakeArt.size(tool.tool); val k = minOf(width / (w + 2f), height / (h + 2f))
             canvas.translate((width - w * k) / 2, (height - h * k) / 2); canvas.scale(k, k)
             KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), pocketArgb, tool.tool, minOf(all.size, KeepsakeArt.PEEKING),
-                write = { c -> DecorArt.kit?.ink?.draw(c, written, k) }) {
-                ToolArt.draw(canvas, tool.tool, tool.style?.let { graph.reader.look(it) }); KeepsakeArt.ribbon(canvas, tool.tool)
+                write = { c -> art.decor.ink.draw(c, written, k) }) {
+                art.tools.draw(canvas, tool.tool, tool.style?.let (art.styleOf)); KeepsakeArt.ribbon(canvas, tool.tool)
             }
         }
     }
@@ -169,7 +168,7 @@ class CollectionView(
         override fun getIntrinsicWidth() = (h * (BookArt.W + 3f) / (BookArt.H + 2f)).toInt()
         override fun draw(canvas: Canvas) {
             val k = bounds.width() / (BookArt.W + 3f)
-            canvas.save(); canvas.clipRect(bounds); canvas.translate(bounds.left.toFloat(), bounds.top.toFloat()); canvas.scale(k, k); BookArt.draw(canvas, b, 0f, 0f); canvas.restore()
+            canvas.save(); canvas.clipRect(bounds); canvas.translate(bounds.left.toFloat(), bounds.top.toFloat()); canvas.scale(k, k); BookArt.draw(canvas, b, 0f, 0f, art.decor); canvas.restore()
         }
         override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(c: ColorFilter?) = Unit

@@ -8,8 +8,6 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.gumpaper.app.bag.DecorArt
-import app.gumpaper.app.bag.ToolArt
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Schema
 import java.io.File
@@ -60,7 +58,7 @@ class OlderDataStartTest {
         assets.open("older/$db").use { raw -> (if (db.endsWith(".gz")) GZIPInputStream(raw) else raw).use { i -> File(dir, "gumpaper.db").outputStream().use(i::copyTo) } }
 
         val field = AppGraph::class.java.getDeclaredField("instance").apply { isAccessible = true }
-        val own = field.get(null); val piece = ToolArt.piece; val letters = ToolArt.letters; val kit = DecorArt.kit
+        val own = field.get(null)
         val graph = AppGraph(Elsewhere(app, dir))
         try {
             val picture = assets.open("older/picture.png").use { it.readBytes() }
@@ -69,7 +67,7 @@ class OlderDataStartTest {
             field.set(null, graph)
             ActivityScenario.launch(MainActivity::class.java).use { use(it, graph) }
         } finally {
-            field.set(null, own); ToolArt.piece = piece; ToolArt.letters = letters; DecorArt.kit = kit
+            field.set(null, own)
             graph.onSaveThread { graph.saves.flush() }
             graph.saveHandler.looper.quitSafely()
             graph.reader.db.close(); graph.writer.db.close()
