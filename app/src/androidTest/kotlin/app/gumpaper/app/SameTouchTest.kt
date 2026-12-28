@@ -178,9 +178,12 @@ class SameTouchTest {
             check(h, { on(s) { a -> a.study!!.notebook!!.view.held != null } })
             on(s) { a -> a.study!!.closeNotebook(); true }
         }
-        // Nothing is left behind for the tests after this one.
+        // Nothing is left behind for the tests after this one: not the notebook, the open margin or the place in the Bible.
         graph.saves.flush()
-        graph.onSaveThread { st -> st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'"); st.disposeBook(book.id) }
+        graph.onSaveThread { st ->
+            st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%' OR key LIKE 'study.split.%' OR key LIKE 'study.position.%' OR key LIKE 'study.nav.%'")
+            st.disposeBook(book.id)
+        }
     }
 
     /**

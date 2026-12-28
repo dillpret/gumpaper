@@ -132,9 +132,14 @@ class WetInk(val surface: Id, val style: BrushStyle) {
         out.set(minX - reach, minY - reach, maxX + reach, maxY + reach)
     }
 
+    /** How often it was drawn, for tests. */
+    internal var timesDrawn = 0
+        private set
+
     /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer, on [paperArgb]. [grid]: where the canvas's millimetres fall on the screen's pixels, if known. */
     fun draw(canvas: Canvas, paperArgb: Int? = null, pxPerMm: Double = 10.0, grid: WetGrain.Grid? = null) {
         if (n == 0) return
+        timesDrawn++
         val style = DarkPaper.on(paperArgb, this.style)
         when (style.tool) {
             ToolType.WAX -> {
