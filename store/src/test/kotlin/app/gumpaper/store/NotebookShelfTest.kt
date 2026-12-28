@@ -126,14 +126,69 @@ class NotebookShelfTest {
         assertEquals(emptyList(), NotebookShelf.materialize(NotebookShelf.pages(doc, book.id, b, null, t, Id::new), first.id))
     }
 
+    /** Pages that were written on and emptied piled up at the end (owner, 2026-12-27): one blank page waits, never more. */
+    @Test fun emptiedPagesAtTheEndLeaveOneBlankPage() {
+        val s = setup()
+        val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(), t, Id::new)
+        val first = NotebookShelf.bind(s.writer, book.id, t, Id::new)
+        val doc = s.doc(book.id); val b = NotebookShelf.binding(s.writer, book.id)!!
+        fun ids(seen: Id? = null) = NotebookShelf.pages(doc, book.id, b, null, t, Id::new, seen)
+        fun writeOnNext(): Pair<Id, Edit> { val p = ids(); val w = p.waiting!!; return w.id to stroke(doc, s.style, w.id, NotebookShelf.materialize(p, w.id)) }
+        fun rubOut(e: Edit) { val m = e.ops.filterIsInstance<Op.AddMark>().single(); doc.perform(Edit(Id.new(), book.id, listOf(Op.ReplacePortions(m.portions, emptyList())))) }
+        val (p2, on2) = writeOnNext(); val (p3, on3) = writeOnNext(); val (p4, on4) = writeOnNext()
+        assertEquals(listOf(first.id, p2, p3, p4), ids().stored.map { it.id })
+        assertTrue(ids().fresh)
+
+        // The end is emptied, saved or not: its first blank page waits, the rest are out of sight.
+        for (e in listOf(on4, on3)) { rubOut(e); if (e === on4) s.sched.runAll() }
+        assertEquals(listOf(first.id, p2, p3), ids().all.map { it.id })
+        assertEquals(p3, ids().waiting!!.id)
+        assertEquals(listOf(p4), ids().hidden.map { it.id })
+        assertEquals(emptyList(), NotebookShelf.materialize(ids(), p3), "it is stored already")
+        assertEquals(listOf(first.id, p2, p3, p4), ids().kept.map { it.id })
+        s.sched.runAll()
+        assertEquals(listOf(first.id, p2, p3), ids().all.map { it.id }, "once saved too")
+
+        // The page a reader is on stays, with every page before it.
+        assertEquals(listOf(first.id, p2, p3, p4), ids(seen = p4).all.map { it.id })
+        assertTrue(ids(seen = p4).lingering); assertFalse(ids(seen = p2).lingering)
+
+        // A blank page between written ones was left on purpose, and the first page is never a spare one.
+        rubOut(on2); val again = stroke(doc, s.style, p3)
+        assertEquals(listOf(first.id, p2, p3, p4), ids().all.map { it.id })
+        rubOut(again)
+        assertEquals(listOf(first.id, p2), ids().all.map { it.id })
+
+        // Undo finds what was on them, and moving to the end goes before the pages out of sight.
+        doc.undo(); doc.undo(); doc.undo(); doc.undo()
+        assertEquals(listOf(first.id, p2, p3, p4), ids().all.map { it.id }, "page 3 is written on again, so page 4 waits")
+        doc.undo()
+        assertEquals(listOf(first.id, p2, p3, p4), ids().stored.map { it.id })
+        doc.redo()
+        NotebookShelf.move(doc, book.id, ids().kept, first.id, before = ids().kept[3].id)
+        assertEquals(listOf(p2, p3, first.id, p4), ids().kept.map { it.id })
+    }
+
+    /** What lies on a page or heads it counts as well as ink; what was thrown away doesn't. */
+    @Test fun aPageWithAHeadingIsNotBlank() {
+        val s = setup()
+        val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(), t, Id::new)
+        NotebookShelf.bind(s.writer, book.id, t, Id::new)
+        val doc = s.doc(book.id); val b = NotebookShelf.binding(s.writer, book.id)!!
+        val was = NotebookShelf.pages(doc, book.id, b, null, t, Id::new)
+        val h = NotebookShelf.addHeading(doc, book.id, was.waiting!!, 1, MmRect(10.0, 10.0, 60.0, 20.0), t, NotebookShelf.materialize(was, was.waiting!!.id))
+        assertEquals(2, NotebookShelf.pages(doc, book.id, b, null, t, Id::new).stored.size)
+        NotebookShelf.removeHeading(doc, book.id, h)
+        assertEquals(1, NotebookShelf.pages(doc, book.id, b, null, t, Id::new).stored.size)
+    }
+
     @Test fun reorderDuplicateAndDeleteAreUndoable() {
         val s = setup()
         val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(), t, Id::new)
         val p1 = NotebookShelf.bind(s.writer, book.id, t, Id::new)
         val doc = s.doc(book.id)
-        val b = NotebookShelf.binding(s.writer, book.id)!!
         fun stored() = doc.surfaces(book.id, SurfaceKind.PAGE)
-        fun addPage(): Id { val w = NotebookShelf.pages(doc, book.id, b, null, t, Id::new); doc.perform(Edit(Id.new(), book.id, NotebookShelf.materialize(w, w.waiting!!.id))); return w.waiting!!.id }
+        fun addPage(): Id = Id.new().also { doc.perform(Edit(Id.new(), book.id, listOf(Op.AddSurface(p1.copy(id = it, orderKey = OrderKeys.after(stored().last().orderKey)))))) }
         val p2 = addPage(); val p3 = addPage()
         stroke(doc, s.style, p2)
         assertEquals(listOf(p1.id, p2, p3), stored().map { it.id })

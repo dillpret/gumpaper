@@ -5,7 +5,6 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.Kept
-import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Coded
@@ -86,15 +85,15 @@ class SampleDataTest {
 
     /** Everything kept on the bag: writing, things laid on, things taken off, spines and places. */
     @Test fun everyPartOfTheBagIsDecorated() {
-        val kept = store.kept(bag); fun of(on: Id, what: Kept) = kept[KeptOn(on, what)]
+        val wear = store.wear(bag); fun of(on: Id, what: Kept) = wear.kept(on, what)
         val books = store.books(bag).map { it.id }; val faces = store.dividers(bag).map { BagInk.faceOf(it.id) }
-        val on = (books + books.map(BagInk::spineOf) + faces + bag).associateWith { Decor.decode(of(it, Kept.LAID), it).pieces }
-        for (part in listOf(books, books.map(BagInk::spineOf), faces)) assertTrue(part.any { on.getValue(it).isNotEmpty() } && part.any { of(it, Kept.INK) != null })
+        val on = (books + books.map(BagInk::spineOf) + faces + bag).associateWith { Decor.decode(wear.laid(it), it).pieces }
+        for (part in listOf(books, books.map(BagInk::spineOf), faces)) assertTrue(part.any { on.getValue(it).isNotEmpty() } && part.any { wear.label(it).hasInk })
         val kinds = on.values.flatten().map { it.item.surface.kind }.toSet()
         assertEquals(setOf(SurfaceKind.PHOTO, SurfaceKind.STICKER, SurfaceKind.STICKY_NOTE, SurfaceKind.SCRAP, SurfaceKind.TAPE, SurfaceKind.LETTERING), kinds)
-        assertTrue(books.any { DecorBin.decode(of(it, Kept.TAKEN_OFF), it).things.isNotEmpty() })
+        assertTrue(books.any { DecorBin.decode(wear.takenOff(it), it).things.isNotEmpty() })
         assertTrue(books.any { of(it, Kept.SPINE_OUT) != null } && books.any { of(it, Kept.PLACE) != null })
-        assertTrue(store.containers(bag).any { of(it.id, Kept.INK) != null }, "writing on a pocket")
+        assertTrue(store.containers(bag).any { wear.label(it.id).hasInk }, "writing on a pocket")
     }
 
     @Test fun aThrownAwayBiblesVersesStillRead() {

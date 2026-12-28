@@ -20,6 +20,7 @@ import app.gumpaper.store.Edits
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
+import app.gumpaper.text.layout.NoteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -82,6 +83,12 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
         }
     }
 
+    /** Shows [note] as the one being written in, or none. The one before may now take its new place (MARGIN-11). */
+    fun focus(note: Id?) {
+        if (margin.focused != note) scheduleMarginRefresh()
+        margin.focused = note; page.focusedNote = note
+    }
+
     /** Rebuilds sections and labels from the notes of the scroll on screen, now. */
     fun refreshMargin() {
         // Anything still being gathered is older than this: it is dropped, and what it was to read again is read here.
@@ -127,8 +134,9 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
             // ANNO-08: a note whose marks are all erased keeps its last clipping and label.
             val f = if (boxes.isEmpty()) from.fragments[n.id].orEmpty() else Clipping.plan(from.layout, boxes)
             frags[n.id] = f
-            // MARGIN-11: a focused note keeps its place; it re-sorts once it loses focus.
-            val key = if (n.id == from.focused) from.keys[n.id] else Clipping.startKey(from.layout, f)
+            // MARGIN-11: a focused note keeps the place its first mark gave it; it re-sorts once it loses focus.
+            val kept = from.keys[n.id]?.takeIf { n.id == from.focused || boxes.isEmpty() }
+            val key = kept ?: NoteOrder.startKey(from.layout, boxes)
             if (key != null) keys[n.id] = key
             // Only sections whose ink changed are read again (PERF-05: a margin refresh after a
             // stroke in a book with hundreds of notes read every section; HeavyBench measures it).

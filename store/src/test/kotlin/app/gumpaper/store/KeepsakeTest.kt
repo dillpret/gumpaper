@@ -243,8 +243,8 @@ class KeepsakeTest {
         assertEquals(1, KeepsakeUses.count(store, bag, k, 3))
         workshop.undo(); workshop.undo(); sched.runAll()
         assertTrue(results(k).isEmpty())
-        // The label codec keeps which stroke it was.
-        assertEquals(listOf(k, null), LabelInk.decode(line(k).plus(line(null).strokes[0]).encode()).strokes.map { it.keepsake })
+        workshop.setLabel(notebook.id, line(k).plus(line(null).strokes[0])); sched.runAll()
+        assertEquals(listOf(k, null), store.wear(bag).label(notebook.id).strokes.map { it.keepsake }, "which stroke it was is kept")
     }
 
     @Test fun `a Keepsake sticker or tape on a cover marks the whole book`() = World().run { // TAG-14, TAG-15

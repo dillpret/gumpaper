@@ -10,6 +10,7 @@ import android.view.View
 import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.study.ClipPainter
+import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.PaperView
 import app.gumpaper.app.surface.TilePainter
 import app.gumpaper.core.Id
@@ -284,6 +285,7 @@ class NotebookView(
 
     /** Spread x of every page's left edge (pages are one column). */
     val pageX: Double get() = 0.0
+    private val edgeArgb = CoverPeek.edge(binding.pageEdges, binding.edgeArgb)
     fun pageY(i: Int): Double = tops.getOrElse(i) { 0.0 }
 
     /** Sets the pages shown; keeps the camera on the same spread point. */
@@ -339,6 +341,9 @@ class NotebookView(
         if (dy <= 0.0) return
         glideCamera(null, oy + dy)
     }
+
+    /** The page furthest down that is on screen at all. */
+    val lastInView: Id? get() = if (pxPerMm <= 0f || !paged) null else pages.getOrNull(pageIndexAt(oy + height / pxPerMm - GAP_MM / 2))?.id
 
     /** The page a reader is mostly looking at: the one under the middle of the screen. */
     val currentPage: Int get() = if (pxPerMm <= 0f) 0 else pageIndexAt(oy + (chromeTopPx + (height - chromeTopPx) / 2) / pxPerMm)
@@ -556,13 +561,9 @@ class NotebookView(
             page.set(((max(r.minX, view.minX - 1) - ox) * k).toFloat(), ((max(r.minY, view.minY - 1) - oy) * k).toFloat(),
                 ((min(r.maxX, view.maxX + 1) - ox) * k).toFloat(), ((min(r.maxY, view.maxY + 1) - oy) * k).toFloat())
             if (paged || binding.widthMm != null || binding.heightMm != null) {
-                // A sheet of paper on the desk, with a soft shadow (and the cover peeking out for a paged book).
+                // A sheet of paper on the desk, with a soft shadow, and the cover and page edges peeking out as a Bible's do.
                 canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
-                if (paged && i == 0) {
-                    coverPaint.color = binding.coverArgb or 0xFF000000.toInt()
-                    val o = 1.2f * k
-                    canvas.drawRoundRect(page.left - o, page.top - o, page.right + o, page.bottom + o * 0.3f, o, o, coverPaint)
-                }
+                CoverPeek.draw(canvas, page, k, binding.coverArgb or 0xFF000000.toInt(), edgeArgb, coverPaint)
             }
             canvas.drawRect(page, paperPaint)
             canvas.save()

@@ -5,8 +5,8 @@ import app.gumpaper.core.model.Coded
 
 /** A kind of thing kept for a part of the bag. Its code is what the store and the undo log name it by. */
 enum class Kept(override val code: String) : Coded {
-    /** Ink written on it ([LabelInk]; TOOL-05, BAG-02, BAG-17). */
-    INK("ink"),
+    /** That it is written on, or was, and which way ([LabelInk.Space]'s code; TOOL-05, BAG-02, BAG-17). The strokes are kept one by one ([BagStroke]). */
+    LABEL("label"),
     /** The stickers, tape, photos and lettering on it (the text module's Decor; BAG-17, LETTER-01). */
     LAID("laid"),
     /** What was taken off it and waits in the wastebasket (DecorBin; SAFE-08). */

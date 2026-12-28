@@ -3,7 +3,6 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Kept
-import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
@@ -135,9 +134,9 @@ object StarterBag {
         val key = Settings.seeded("tabink", bag)
         if (store.db.queryOne("SELECT value FROM meta WHERE key = ?", key) { it.string(0) } != null) return@transaction
         store.db.exec("INSERT INTO meta(key, value) VALUES (?, '1')", key)
-        val labelled = store.kept(bag).keys.filter { it.what == Kept.INK }.map { it.wearer }
+        val labelled = store.kept(bag).keys.filter { it.what == Kept.LABEL }.map { it.wearer }
         for (d in store.dividers(bag)) if (d.id !in labelled)
-            store.setKept(bag, KeptOn(d.id, Kept.INK), TabInk.starter(d.icon, TabInk.TAB_W, TabInk.TAB_H).encode())
+            store.writeLabel(bag, d.id, TabInk.starter(d.icon, TabInk.TAB_W, TabInk.TAB_H))
     }
 
     /**

@@ -9,8 +9,10 @@ import app.gumpaper.text.decor.Decor
 
 /** Applies edits to the store and mirrors history changes (ADR 0021). */
 object Edits {
-    fun apply(store: Store, edit: Edit) {
-        for (op in edit.ops) when (op) {
+    fun apply(store: Store, edit: Edit) = apply(store, edit.ops)
+
+    fun apply(store: Store, ops: List<Op>) {
+        for (op in ops) when (op) {
             is Op.AddMark -> { store.insertMark(op.mark); op.portions.forEach(store::insertPortion) }
             is Op.RemoveMark -> store.deleteMark(op.mark.id)
             is Op.ReplacePortions -> { op.removed.forEach { store.deletePortion(it.id) }; op.added.forEach(store::insertPortion) }
@@ -39,6 +41,7 @@ object Edits {
             is Op.AddContainer -> store.insertContainer(op.container, op.place)
             is Op.RemoveContainer -> store.deleteContainer(op.container.id)
             is Op.SetContainer -> store.updateContainer(op.to)
+            is Op.SetInk -> store.setBagInk(op.bag, op.on, op.removed, op.added)
             is Op.SetKept -> store.setKept(op.bag, op.on, op.to)
             is Op.AddSurface -> store.insertSurface(op.surface)
             is Op.RemoveSurface -> store.deleteSurface(op.surface.id)

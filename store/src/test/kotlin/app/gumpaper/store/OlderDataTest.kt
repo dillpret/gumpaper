@@ -159,12 +159,12 @@ class OlderDataTest {
         fun nameOf(db: Db): String {
             fun has(table: String) = db.queryOne("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table) { true } == true
             fun first(table: String, column: String) = if (!has(table)) 0 else db.query("SELECT DISTINCT hex(substr($column, 1, 1)) FROM $table WHERE $column IS NOT NULL") { it.string(0).toInt(16) }.maxOrNull() ?: 0
-            // Ink on the bag starts with its format, and what lies there with a mark and then its format (Decor).
-            fun onBag(kind: Kept) = if (!has("on_bag")) emptyList() else db.query("SELECT DISTINCT hex(substr(data, 1, 2)) FROM on_bag WHERE kind = ?", kind.code) { it.string(0).chunked(2).map { b -> b.toInt(16) } }
+            // What lies on the bag starts with a mark and then its format (Decor).
+            val onBag = if (!has("on_bag")) emptyList() else db.query("SELECT DISTINCT hex(substr(data, 1, 2)) FROM on_bag WHERE kind = ?", Kept.LAID.code) { it.string(0).chunked(2).map { b -> b.toInt(16) } }
             val layout = db.queryOne("SELECT MAX(format) FROM layout") { it.long(0) }
             return "v%02d-layout%d-edit%d-stroke%d-typed%d-label%d-decor%d.db.gz".format(
                 db.userVersion, layout, first("history", "data"), first("ink_portion", "points"), first("pasted_text", "content"),
-                onBag(Kept.INK).maxOfOrNull { it[0] } ?: 0, onBag(Kept.LAID).maxOfOrNull { it[1] } ?: 0)
+                first("bag_stroke", "points"), onBag.maxOfOrNull { it[1] } ?: 0)
         }
 
         private fun tables(db: Db) = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name") { it.string(0) }
