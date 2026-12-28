@@ -290,11 +290,11 @@ class NotebookWorkshop(
 
     inner class Preview : View(context) {
         private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
-        private val cover = Paint(Paint.ANTI_ALIAS_FLAG)
         private val note = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textAlign = Paint.Align.CENTER }
         private var scale = 1f; private var left = 0f; private var top = 0f
         private val live = TestLine(this)
         private val paper = StillScene("sample paper", picture = false)
+        private val open = StillScene("open notebook", picture = false)
         private val closed = StillScene("closed notebook", picture = false)
 
         /** The sample sheet: the page size, or a window of an endless canvas. */
@@ -314,7 +314,13 @@ class NotebookWorkshop(
             val r = RectF(left, top, left + s.width.toFloat() * scale, top + s.height.toFloat() * scale)
             canvas.drawRect(r.left + 4f, r.top + 6f, r.right + 4f, r.bottom + 6f, shadow)
             val coverArgb = b.coverArgb or 0xFF000000.toInt(); val edgeArgb = CoverPeek.edge(b.pageEdges, b.edgeArgb)
-            CoverPeek.draw(canvas, r, scale, coverArgb, edgeArgb, cover)
+            // Room for the cover on all sides of the sheet, as its scene is kept from its own top left corner.
+            val around = 3f * scale
+            canvas.save(); canvas.translate(left - around, top - around)
+            open.draw(canvas, (r.width() + 2 * around).toInt() + 1, (r.height() + 2 * around).toInt() + 1, listOf(coverArgb, b.coverMaterial, edgeArgb, s, scale)) {
+                it.translate(around, around); it.scale(scale, scale); BindSample.openBook(it, s.width.toFloat(), s.height.toFloat(), coverArgb, b.coverMaterial, edgeArgb)
+            }
+            canvas.restore()
             canvas.save()
             canvas.clipRect(r)
             canvas.translate(left, top)

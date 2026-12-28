@@ -135,6 +135,16 @@ object BindSample {
         }
     }
 
+    /** Behind an open page [w] by [h] millimetres, with its top left at the canvas origin: the cover with its material's grain, and the page edges down the side. */
+    fun openBook(c: Canvas, w: Float, h: Float, cover: Int, material: String, edge: Int) {
+        fill.color = cover
+        r.set(-1.5f, -1.5f, w + 3f, h + 1.5f); c.drawRoundRect(r, 1.5f, 1.5f, fill)
+        grain(c, material, r)
+        fill.color = edge; r.set(w - 0.2f, -0.5f, w + 1.6f, h + 0.5f); c.drawRect(r, fill)
+        line.color = 0x22000000; line.strokeWidth = 0.12f; line.pathEffect = null
+        var y = 0f; while (y < h) { c.drawLine(w, y, w + 1.6f, y + 0.4f, line); y += 0.7f }
+    }
+
     /** The bound book as it stands closed: cover in its colour and material, page block edge on the right. */
     fun closedBook(c: Canvas, x: Float, y: Float, w: Float, h: Float, cover: Int, material: String, edge: Int) {
         val block = w * 0.14f
