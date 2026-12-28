@@ -69,12 +69,22 @@ object Edits {
         }
     }
 
-    fun loadHistory(store: Store, workspace: Id, maxDepth: Int): History = History(
-        workspace, maxDepth,
-        store.db.query("SELECT seq, done, data FROM history WHERE workspace_id = ? ORDER BY seq", workspace.toBytes()) {
-            History.Entry(it.long(0), EditCodec.decode(it.bytes(2)), it.long(1) != 0L)
-        },
-    )
+    /**
+     * The undo history as it was left (SAFE-05). A step that can't be read must not keep the book
+     * from opening. Steps only work in their order, so a done one that is unreadable ends undo
+     * there, and an undone one ends redo there; the book itself loses nothing. [unreadable] hears
+     * why, for the log.
+     */
+    fun loadHistory(store: Store, workspace: Id, maxDepth: Int, unreadable: (Throwable) -> Unit = {}): History {
+        class Step(val seq: Long, val done: Boolean, val edit: Edit?)
+        val steps = store.db.query("SELECT seq, done, data FROM history WHERE workspace_id = ? ORDER BY seq", workspace.toBytes()) {
+            Step(it.long(0), it.long(1) != 0L, try { EditCodec.decode(it.bytes(2)) } catch (e: Exception) { unreadable(e); null })
+        }
+        val done = steps.filter { it.done }.takeLastWhile { it.edit != null }
+        // An undone step older than a done one was given up when that was made: left here only when it could not be read.
+        val undone = steps.takeLastWhile { !it.done }.takeWhile { it.edit != null }
+        return History(workspace, maxDepth, (done + undone).map { History.Entry(it.seq, it.edit!!, it.done) }, lastSeq = steps.lastOrNull()?.seq ?: 0)
+    }
 
     /** The write for a new user action: the edit itself plus its history entry, in one batch. */
     fun recordWrite(edit: Edit, change: History.Change, now: Long, committed: () -> Unit = {}) = PendingWrite("edit ${edit.action}", committed) { s ->

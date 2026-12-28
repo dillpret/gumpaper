@@ -500,7 +500,7 @@ class Workshop(
                 store.containers(bag).mapNotNull { c -> store.place(c.id)?.let { c to it } },
                 store.labels(bag),
             )
-            return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH), saves, intern)
+            return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH) { saves.onTrouble("older undo steps can't be read", it) }, saves, intern)
         }
     }
 }
