@@ -51,7 +51,7 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
     // Rebuilding the margin reads every note of the book and works out its clipping, on the tablet
     // well over a frame's time. After a stroke it is gathered on [marginWorker] and only laid out
     // here, and never while the pen is down, so the next letter is not held up.
-    val marginWorker = Executors.newSingleThreadExecutor { r -> Thread(r, "gumpaper-margin") }
+    val marginWorker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-margin", r) }
     /** What [marginWorker] is gathering now. */
     private var gathering: MarginAsk? = null
     /** Edits shown so far, and those of them that changed more than strokes. */

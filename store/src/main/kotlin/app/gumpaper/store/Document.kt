@@ -37,6 +37,8 @@ class Document(
     /** Called with each changed surface region, so tiles there can be redrawn. */
     fun interface Listener {
         fun changed(surface: Id, region: MmRect)
+        /** Whole strokes were written, or taken back, in [region] and nowhere else: no other ink looks different for it. */
+        fun written(surface: Id, region: MmRect) = changed(surface, region)
         /** The eraser, still down, rubbed out [region]. Only what shows the ink itself needs to follow; [rubbedOut] comes when it lifts. */
         fun rubbed(surface: Id, region: MmRect) {}
         /** The eraser lifted, and what it did is kept: [region] holds every stroke it cut. All of it was told of by [rubbed]. */
@@ -358,7 +360,8 @@ class Document(
             }
             v
         }
-        for (p in touched) listeners.forEach { if (rubbed) it.rubbedOut(p.surface, p.bounds) else it.changed(p.surface, p.bounds) }
+        val strokes = edit.ops.all { it is Op.AddMark || it is Op.RemoveMark }
+        for (p in touched) listeners.forEach { if (rubbed) it.rubbedOut(p.surface, p.bounds) else if (strokes) it.written(p.surface, p.bounds) else it.changed(p.surface, p.bounds) }
         for ((page, r) in areas) listeners.forEach { it.changed(page, r) }
         for (op in edit.ops) when (op) {
             is Op.AddSurface, is Op.RemoveSurface, is Op.SetSurfaceOrder -> surfaceListeners.forEach { it() }

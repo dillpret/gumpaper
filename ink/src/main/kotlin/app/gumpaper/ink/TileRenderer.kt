@@ -289,7 +289,8 @@ class TileRenderer(
             canvas.drawLine(b.minX.toFloat(), y, b.maxX.toFloat(), y, line)
             return
         }
-        val pts = StrokeCodec.decode(p.points)
+        // Most pen ink on a tile is drawn from a mesh that is ready, and needs none of its points.
+        val pts by lazy(LazyThreadSafetyMode.NONE) { StrokeCodec.decode(p.points) }
         val ox = p.origin.x.toFloat(); val oy = p.origin.y.toFloat()
         if (pxPerMm < POLYLINE_BELOW_PX_PER_MM) {
             drawPolyline(canvas, pts, ox, oy, s, pxPerMm)
@@ -310,7 +311,7 @@ class TileRenderer(
                     }
                 }
                 // Pens and highlighters with grain break up at their sides and ends (TOOL-09).
-                val ink = { if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy, mesh) else mesh(stroke) }
+                val ink = { if (s.texturedEdges) edges.draw(canvas, stroke, s, pts, ox, oy, drawStroke = mesh) else mesh(stroke) }
                 if (s.finish.flecked) finishes.draw(canvas, stroke, s, ox, oy, pxPerMm, ink) else ink()
             }
         }

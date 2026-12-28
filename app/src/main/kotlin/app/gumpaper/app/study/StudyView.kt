@@ -38,6 +38,7 @@ import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileCache
+import app.gumpaper.ink.TileCache.Change
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileSource
 import app.gumpaper.store.Document
@@ -150,17 +151,18 @@ class StudyView(
 
     init {
         doc.addListener(object : Document.Listener {
-            override fun changed(surface: Id, region: MmRect) { post { inkChanged(surface, region, rubbed = false) } }
-            override fun rubbed(surface: Id, region: MmRect) = inkChanged(surface, region, rubbed = true)
+            override fun changed(surface: Id, region: MmRect) { post { inkChanged(surface, region, Change.OTHER) } }
+            override fun written(surface: Id, region: MmRect) { post { inkChanged(surface, region, Change.WRITTEN) } }
+            override fun rubbed(surface: Id, region: MmRect) = inkChanged(surface, region, Change.RUBBED)
             // The tiles followed the eraser.
             override fun rubbedOut(surface: Id, region: MmRect) = Unit
         })
     }
 
-    /** Ink of [s] changed in [r]; [rubbed]: the eraser is taking it off, and the tiles follow closely. */
-    private fun inkChanged(s: Id, r: MmRect, rubbed: Boolean) {
-        if (rubbed) tiles.rubbed(s, r) else tiles.invalidate(s, r)
-        painter.dropSnap(s); layer.inkChanged(s, r, rubbed); otherLayers.forEach { it.inkChanged(s, r, rubbed) }
+    /** Ink of [s] changed in [r]; the tiles follow the eraser closely. */
+    private fun inkChanged(s: Id, r: MmRect, how: Change) {
+        tiles.changed(s, r, how)
+        painter.dropSnap(s); layer.inkChanged(s, r, how); otherLayers.forEach { it.inkChanged(s, r, how) }
         invalidate()
     }
 

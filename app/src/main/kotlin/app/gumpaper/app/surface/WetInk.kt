@@ -11,11 +11,14 @@ import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.ink.StrokeInput
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.DarkPaper
+import app.gumpaper.core.model.InkTexture
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.Brushes
 import app.gumpaper.ink.EdgeTexture
 import app.gumpaper.ink.FinishInk
 import app.gumpaper.ink.GrainRenderer
 import app.gumpaper.ink.Strokes
+import app.gumpaper.ink.WetGrain
 
 /**
  * A stroke still being written that the page or margin draws itself instead of Jetpack Ink's
@@ -48,6 +51,32 @@ class WetInk(val surface: Id, val style: BrushStyle) {
     private var built: Stroke? = null
     private var builtVersion = -1
     private var builtArgb = 0
+    private var builtFrom = 0
+
+    /** Stretches of a long stroke that the pen has left behind, each built once. The next starts at point [from]. */
+    private class Piece(val stroke: Stroke, val pts: StrokePoints)
+    private val pieces = ArrayList<Piece>()
+    private var piecesArgb = 0
+    private var from = 0
+
+    /**
+     * The stroke in one, as it dries. Built whole, as the dry stroke is: Ink's own growing stroke
+     * (InProgressStroke) came out a different shape. Built once per new point: tints draw twice a
+     * frame (see LiveInk.paperArgb).
+     */
+    private fun whole(style: BrushStyle): Stroke = built?.takeIf { builtVersion == version && builtArgb == style.argb && builtFrom == 0 }
+        ?: Strokes.build(style, points(0, n + tail)).also { built = it; builtVersion = version; builtArgb = style.argb; builtFrom = 0 }
+
+    private fun drawPiece(canvas: Canvas, stroke: Stroke, style: BrushStyle, pts: StrokePoints, pxPerMm: Double, starts: Boolean, ends: Boolean) {
+        val ink = {
+            if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f, starts, ends) { st -> strokes.draw(canvas, st, canvas.matrix) }
+            else strokes.draw(canvas, stroke, canvas.matrix)
+        }
+        if (style.finish.flecked) finishes.draw(canvas, stroke, style, 0f, 0f, pxPerMm, ink) else ink()
+    }
+
+    /** What is settled of a pencil or wax stroke, drawn once. */
+    internal val grained by lazy(LazyThreadSafetyMode.NONE) { WetGrain(style) }
 
     /** Whether this ink goes under the printed text (W1). */
     val under get() = style.isTint
@@ -103,8 +132,8 @@ class WetInk(val surface: Id, val style: BrushStyle) {
         out.set(minX - reach, minY - reach, maxX + reach, maxY + reach)
     }
 
-    /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer, on [paperArgb]. */
-    fun draw(canvas: Canvas, paperArgb: Int? = null, pxPerMm: Double = 10.0) {
+    /** Draws onto [canvas], whose units are the surface's millimetres. Tints go through the caller's under-text layer, on [paperArgb]. [grid]: where the canvas's millimetres fall on the screen's pixels, if known. */
+    fun draw(canvas: Canvas, paperArgb: Int? = null, pxPerMm: Double = 10.0, grid: WetGrain.Grid? = null) {
         if (n == 0) return
         val style = DarkPaper.on(paperArgb, this.style)
         when (style.tool) {
@@ -113,25 +142,45 @@ class WetInk(val surface: Id, val style: BrushStyle) {
                 cap.alpha = (255 * style.saturationCap).toInt().coerceIn(0, 255)
                 boundsTo(area)
                 canvas.saveLayer(area, cap)
-                grain.drawWax(canvas, style, points(0, n + tail), 0f, 0f)
+                grained.draw(canvas, grain, style, xs, ys, n, n + tail, grid, ::points)
                 canvas.restore()
             }
-            ToolType.PENCIL -> grain.drawPencil(canvas, style, points(0, n + tail), 0f, 0f)
+            ToolType.PENCIL -> grained.draw(canvas, grain, style, xs, ys, n, n + tail, grid, ::points)
             else -> {
-                val pts = points(0, n + tail)
-                // Built whole, as the dry stroke is: Ink's own growing stroke (InProgressStroke) came out
-                // a different shape. Built once per new point: tints draw twice a frame (see LiveInk.paperArgb).
-                val stroke = built?.takeIf { builtVersion == version && builtArgb == style.argb } ?: Strokes.build(style, pts).also { built = it; builtVersion = version; builtArgb = style.argb }
-                val ink = {
-                    if (style.texturedEdges) edges.draw(canvas, stroke, style, pts, 0f, 0f) { st -> strokes.draw(canvas, st, canvas.matrix) }
-                    else strokes.draw(canvas, stroke, canvas.matrix)
+                val ready = builtVersion == version && builtFrom == 0 && builtArgb == style.argb
+                if (ready || n + tail <= WHOLE_POINTS || !style.comesInPieces) { pieces.clear(); from = 0; drawPiece(canvas, whole(style), style, points(0, n + tail), pxPerMm, starts = true, ends = true); return }
+                if (piecesArgb != style.argb) { pieces.clear(); from = 0; piecesArgb = style.argb }
+                // Pieces overlap, so they are drawn solid; see-through ink fades as one.
+                val solid = style.copy(argb = style.argb or (0xFF shl 24), opacity = 1f)
+                while (n - from >= PIECE + LAP + SETTLE) {
+                    val pts = points(from, from + PIECE + LAP)
+                    pieces += Piece(Strokes.build(solid, pts), pts); from += PIECE
                 }
-                if (style.finish.flecked) finishes.draw(canvas, stroke, style, 0f, 0f, pxPerMm, ink) else ink()
+                val alpha = Brushes.argb(style) ushr 24
+                if (alpha < 255) { cap.alpha = alpha; boundsTo(area); canvas.saveLayer(area, cap) }
+                for ((i, p) in pieces.withIndex()) drawPiece(canvas, p.stroke, solid, p.pts, pxPerMm, starts = i == 0, ends = false)
+                val pts = points(from, n + tail)
+                val end = built?.takeIf { builtVersion == version && builtArgb == solid.argb && builtFrom == from } ?: Strokes.build(solid, pts).also { built = it; builtVersion = version; builtArgb = solid.argb; builtFrom = from }
+                drawPiece(canvas, end, solid, pts, pxPerMm, starts = false, ends = true)
+                if (alpha < 255) canvas.restore()
             }
         }
     }
 
     companion object {
+        /**
+         * Building a stroke takes as long as it has points, every frame: a long highlight or a page of
+         * joined-up glitter lagged further and further behind the pen. Up to this many points, a
+         * couple of words, it is built whole; past it only its last stretch is built again.
+         */
+        private const val WHOLE_POINTS = 200
+        /** Points to a piece, how many more it shares with the next, and how many more there must be before its shape is settled. */
+        private const val PIECE = 112
+        private const val LAP = 10
+        private const val SETTLE = 48
+        /** A dry marker's streaks run the length of its stroke, and flecks show differently through see-through ink: neither can be drawn in pieces. */
+        private val BrushStyle.comesInPieces get() = !(texturedEdges && texture == InkTexture.DRY) && !(finish.flecked && Brushes.argb(this) ushr 24 < 255)
+
         /** Tools whose wet ink the page draws itself instead of Ink's wet layer. */
         fun drawnByPage(s: BrushStyle) = s.isTint || s.tool == ToolType.PENCIL || s.texturedEdges || s.finish.flecked
 

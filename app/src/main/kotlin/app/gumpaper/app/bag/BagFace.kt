@@ -65,6 +65,9 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
         if (over != null) moving.place(canvas) { c -> live?.let { if (inkArt != null) inkArt.draw(c, LabelInk.BLANK, pxPerMm, it.second to it.third) else LabelArt.stroke(c, it.second) } }
     }
 
+    /** Whether a working copy of [owner]'s ink is in the scene already, with [line] under the pen or not, so that a new one only redraws [moving]. */
+    fun working(owner: Id, line: Boolean) = moving.placed && owner == liveOwner && liveDecor == null && line == (live != null)
+
     /** Ink without the line under the pen. */
     fun drawBase(canvas: Canvas, ink: LabelInk) { if (ink.hasInk) inkArt?.draw(canvas, ink, pxPerMm) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) } }
 
@@ -78,10 +81,11 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     fun drawInk(canvas: Canvas, owner: Id, label: LabelInk) {
         val l = live?.takeIf { it.first == owner }
         if (!label.hasInk && l == null) return
-        if (l == null) { drawBase(canvas, label); return }
+        if (owner != liveOwner) { drawBase(canvas, label); return }
         // Its ink with the line among it: a highlighter goes beneath what is written there already.
-        if (inkArt != null) moving.place(canvas) { c -> inkArt.draw(c, label, pxPerMm, live?.let { it.second to it.third }) }
-        else { label.strokes.forEach { LabelArt.stroke(canvas, it) }; LabelArt.stroke(canvas, l.second) }
+        // While it is rubbed out, what is left of it.
+        if (inkArt != null) moving.place(canvas) { c -> (liveBase ?: label).let { if (it.hasInk || live != null) inkArt.draw(c, it, pxPerMm, live?.let { l -> l.second to l.third }) } }
+        else if (l == null) drawBase(canvas, label) else { label.strokes.forEach { LabelArt.stroke(canvas, it) }; LabelArt.stroke(canvas, l.second) }
     }
 
     companion object {

@@ -12,9 +12,9 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
@@ -31,6 +31,7 @@ import app.gumpaper.store.Document
 import app.gumpaper.store.NotebookShelf
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.floor
 
 /**
  * The page overview of a paged notebook (NOTE-05): a sheet of page thumbnails laid out on the
@@ -48,17 +49,18 @@ class PageOverview(
     private val onShare: (Int) -> Unit = {},
 ) : FrameLayout(context) {
     private val gap = Ui.dp(context, 12f).toInt()
-    private val grid = GridLayout(context)
+    private val sheet = Sheet()
     private val scroll = ScrollView(context).apply {
-        addView(grid)
-        setOnScrollChangeListener { _, _, _, _, _ -> askSeen() }
-        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { askSeen() } }
+        addView(sheet)
+        setOnScrollChangeListener { _, _, _, _, _ -> seen() }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { seen() } }
     }
-    /** The pages on screen, which are drawn; the rest wait until they are scrolled to. */
-    private val cells = ArrayList<Pair<View, Thumb>>()
     private val worker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-thumbs", r) }
     private val renderer = TileRenderer(mode.view.meshes)
-    private val thumbs = HashMap<Id, Bitmap>()
+    /** Drawn pages, the ones seen longest ago dropped first: a thousand of them would fill the memory. */
+    private val thumbs = object : LinkedHashMap<Id, Bitmap>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Id, Bitmap>) = size > maxOf(MIN_THUMBS, 2 * sheet.childCount)
+    }
     private val pagesChanged: () -> Unit = { post { rebuild() } }
     private val inkChanged = Document.Listener { s, _ -> post { thumbs.remove(mode.view.heading(s)?.page ?: s); rebuild() } }
 
@@ -92,48 +94,105 @@ class PageOverview(
     private fun thumbH(s: Surface): Float = s.size?.let { thumbW * (it.height / it.width).toFloat() } ?: thumbW
 
     private fun rebuild() {
-        val all = mode.pages.all
-        val cols = ((width - gap * 10) / (thumbW + gap * 2)).toInt().coerceAtLeast(2)
-        grid.removeAllViews(); cells.clear()
-        grid.columnCount = cols
-        all.forEachIndexed { i, s ->
-            val waiting = s.id == mode.pages.waiting?.id
-            val thumb = Thumb(s, waiting)
-            val cell = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
-                addView(thumb, LinearLayout.LayoutParams(thumbW.toInt(), thumbH(s).toInt()))
-                addView(TextView(context).apply {
-                    typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
-                    text = if (waiting) "Next blank page" else "${i + 1}"; alpha = if (waiting) 0.6f else 0.9f
-                })
-                contentDescription = if (waiting) "Next blank page" else "Page ${i + 1}"
-                isClickable = true
-                setOnClickListener { onPick(i) }
-                if (!waiting) {
-                    setOnTouchListener(PageHold(this, s, i))
-                    // TalkBack has no drag: moving earlier or later stays reachable as actions.
-                    val acts = ArrayList<Pair<String, () -> Unit>>()
-                    if (i > 0) acts += "Move earlier" to { moveTo(s, i, i - 1) }
-                    if (i < mode.stored.lastIndex) acts += "Move later" to { moveTo(s, i, i + 1) }
-                    acts += "More for this page" to { menu(this, s, i) }
-                    accessibilityActions(this, acts)
-                }
-            }
-            grid.addView(cell); cells += cell to thumb
+        sheet.lay(mode.pages.all, ((width - gap * 10) / (thumbW + gap * 2)).toInt().coerceAtLeast(2))
+        seen()
+    }
+
+    private inner class Cell(val view: View, val thumb: Thumb)
+
+    /**
+     * The pages in rows. Only those on screen and a screen either way have views: a notebook of
+     * hundreds of pages took a second or more to open, and as long again at every change.
+     */
+    private inner class Sheet : ViewGroup(context) {
+        private var pages: List<Surface> = emptyList()
+        private var cols = 2
+        /** The top of each row, and the bottom of the last. */
+        private var tops = IntArray(1)
+        private val cellW = thumbW.toInt() + gap
+        private val labelH = label("0").let { it.measure(0, 0); it.measuredHeight }
+        private val shown = HashMap<Int, Cell>()
+        private val at = IntArray(2)
+
+        fun cell(i: Int) = shown[i]?.view
+
+        fun lay(all: List<Surface>, columns: Int) {
+            pages = all; cols = columns
+            val rows = (all.size + cols - 1) / cols
+            tops = IntArray(rows + 1)
+            for (r in 0 until rows) tops[r + 1] = tops[r] + gap / 2 * 2 + labelH + (r * cols until minOf(all.size, (r + 1) * cols)).maxOf { thumbH(all[it]).toInt() }
+            removeAllViews(); shown.clear(); requestLayout()
         }
+
+        /** Has views for the pages between [from] and [to] down the sheet, and only those. */
+        fun show(from: Int, to: Int) {
+            var first = 0; while (first < tops.size - 1 && tops[first + 1] <= from) first++
+            var last = first; while (last < tops.size - 1 && tops[last] < to) last++
+            val want = first * cols until minOf(pages.size, last * cols)
+            val gone = shown.keys.filter { it !in want }
+            for (i in gone) removeView(shown.remove(i)!!.view)
+            for (i in want) if (i !in shown) shown[i] = cellOf(pages[i], i).also { addView(it.view) }
+        }
+
+        /** Asks for the pictures of what has views, nearest [middle] first. */
+        fun ask(middle: Int) = shown.entries.sortedBy { (i, _) -> abs((tops[i / cols] + tops[i / cols + 1]) / 2 - middle) }.forEach { it.value.thumb.ask() }
+
+        /** The page at screen ([rx], [ry]), or -1. */
+        fun pageAt(rx: Float, ry: Float): Int {
+            getLocationOnScreen(at)
+            val x = rx - at[0]; val y = ry - at[1]
+            val c = floor(x / cellW).toInt(); val r = tops.indexOfLast { it <= y }
+            val i = r * cols + c
+            return if (c in 0 until cols && r in 0 until tops.size - 1 && i < pages.size) i else -1
+        }
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            for ((i, c) in shown) c.view.measure(exactly(cellW), exactly(tops[i / cols + 1] - tops[i / cols]))
+            setMeasuredDimension(maxOf(MeasureSpec.getSize(widthSpec), cols * cellW), tops.last())
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            for ((i, c) in shown) { val x = i % cols * cellW; val y = tops[i / cols]; c.view.layout(x, y, x + c.view.measuredWidth, y + c.view.measuredHeight) }
+        }
+
+        private fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
+    }
+
+    private fun label(words: String) = TextView(context).apply { typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER; text = words }
+
+    private fun cellOf(s: Surface, i: Int): Cell {
+        val waiting = s.id == mode.pages.waiting?.id
+        val thumb = Thumb(s, waiting)
+        val cell = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
+            addView(thumb, LinearLayout.LayoutParams(thumbW.toInt(), thumbH(s).toInt()))
+            addView(label(if (waiting) "Next blank page" else "${i + 1}").apply { alpha = if (waiting) 0.6f else 0.9f })
+            contentDescription = if (waiting) "Next blank page" else "Page ${i + 1}"
+            isClickable = true
+            setOnClickListener { onPick(i) }
+            if (!waiting) {
+                setOnTouchListener(PageHold(this, s, i))
+                // TalkBack has no drag: moving earlier or later stays reachable as actions.
+                val acts = ArrayList<Pair<String, () -> Unit>>()
+                if (i > 0) acts += "Move earlier" to { moveTo(s, i, i - 1) }
+                if (i < mode.stored.lastIndex) acts += "Move later" to { moveTo(s, i, i + 1) }
+                acts += "More for this page" to { menu(this, s, i) }
+                accessibilityActions(this, acts)
+            }
+        }
+        return Cell(cell, thumb)
     }
 
     /** How far down the sheet is, for the thread that draws pages. */
     @Volatile private var seenY = 0
 
-    /** Draws the pages on screen, and a screen ahead of them either way, nearest the middle first. */
-    private fun askSeen() {
+    /** Has the pages on screen, and a screen ahead of them either way, drawn nearest the middle first. */
+    private fun seen() {
         val h = scroll.height; if (h == 0) return
         seenY = scroll.scrollY
-        val middle = seenY + h / 2
-        cells.filter { (c, _) -> c.bottom > scroll.scrollY - h && c.top < scroll.scrollY + 2 * h }
-            .sortedBy { (c, _) -> abs((c.top + c.bottom) / 2 - middle) }.forEach { (_, t) -> t.ask() }
+        sheet.show(seenY - h, seenY + 2 * h)
+        sheet.ask(seenY + h / 2)
     }
 
     private fun accessibilityActions(v: View, acts: List<Pair<String, () -> Unit>>) {
@@ -171,7 +230,7 @@ class PageOverview(
 
     /** The centre of page [i]'s thumbnail in window pixels (tests). */
     internal fun cellCentre(i: Int): FloatArray {
-        val c = grid.getChildAt(i); val loc = IntArray(2); c.getLocationInWindow(loc)
+        val c = sheet.cell(i)!!; val loc = IntArray(2); c.getLocationInWindow(loc)
         return floatArrayOf(loc[0] + c.width / 2f, loc[1] + c.height / 2f)
     }
 
@@ -230,27 +289,18 @@ class PageOverview(
         }
 
         /** The stored index the page would take if let go at screen ([rx], [ry]); -1 off the pages. */
-        private fun dropIndex(rx: Float, ry: Float): Int {
-            val loc = IntArray(2)
-            val last = mode.stored.lastIndex
-            for (k in 0 until grid.childCount) {
-                val c = grid.getChildAt(k)
-                if (c === cell) continue
-                c.getLocationOnScreen(loc)
-                if (rx >= loc[0] && rx < loc[0] + c.width && ry >= loc[1] && ry < loc[1] + c.height) return k.coerceAtMost(last)
-            }
-            return -1
-        }
+        private fun dropIndex(rx: Float, ry: Float): Int = sheet.pageAt(rx, ry).takeIf { it != i }?.coerceAtMost(mode.stored.lastIndex) ?: -1
 
+        private var marked = -1
+        /** Lights page [k], the one this would land before, or none (-1). */
         private fun mark(k: Int) {
-            for (n in 0 until grid.childCount) {
-                val c = grid.getChildAt(n)
-                if (c === cell) continue
-                c.background = if (n == k) GradientDrawable().apply {
-                    cornerRadius = Ui.dp(context, 10f); setColor((Ui.ACCENT and 0x00FFFFFF) or 0x33000000)
-                    setStroke(Ui.dp(context, 2f).toInt(), Ui.ACCENT)
-                } else null
+            if (k == marked) return
+            sheet.cell(marked)?.background = null
+            sheet.cell(k)?.background = GradientDrawable().apply {
+                cornerRadius = Ui.dp(context, 10f); setColor((Ui.ACCENT and 0x00FFFFFF) or 0x33000000)
+                setStroke(Ui.dp(context, 2f).toInt(), Ui.ACCENT)
             }
+            marked = k
         }
     }
 
@@ -300,6 +350,7 @@ class PageOverview(
         const val HOLD_MS = 450L
         /** After a hold, the finger may wander this far before it counts as a drag (fingers wobble). */
         const val HOLD_DRIFT_DP = 18f
+        private const val MIN_THUMBS = 64
     }
 
     fun release() {

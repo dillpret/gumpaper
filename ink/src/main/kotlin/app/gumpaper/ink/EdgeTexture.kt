@@ -52,9 +52,9 @@ class EdgeTexture {
     /**
      * Draws [stroke] (portion-local, built from [pts]) at origin ([ox], [oy]) of a canvas in surface
      * millimetres. [drawStroke] draws a stroke mesh (this one, or its narrower core) translated
-     * to its origin.
+     * to its origin. [starts] and [ends] are false where it is only a piece of a longer stroke.
      */
-    fun draw(canvas: Canvas, stroke: Stroke, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float, drawStroke: (Stroke) -> Unit) {
+    fun draw(canvas: Canvas, stroke: Stroke, s: BrushStyle, pts: StrokePoints, ox: Float, oy: Float, starts: Boolean = true, ends: Boolean = true, drawStroke: (Stroke) -> Unit) {
         val argb = Brushes.argb(s)
         val alpha = argb ushr 24
         if (alpha == 0) return
@@ -85,6 +85,7 @@ class EdgeTexture {
         if (s.tool == ToolType.PEN && s.texture != InkTexture.DRY && pts.size > 1) {
             fill.color = band.color
             for (i in intArrayOf(0, pts.size - 1)) {
+                if (!(if (i == 0) starts else ends)) continue
                 val pr = if (s.pressureWidth) 0.6f + 0.5f * (pts.pressure?.get(i) ?: 0.5f) else 1f
                 canvas.drawCircle(ox + pts.xs[i], oy + pts.ys[i], size * 0.5f * pr * (1.08f + 0.14f * g), fill)
             }

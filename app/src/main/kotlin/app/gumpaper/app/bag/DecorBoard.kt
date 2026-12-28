@@ -550,6 +550,7 @@ internal class DecorBoard(
         }
         private val labelled = workshop.contents.labelBytes(spot.owner); private val laid = workshop.contents.decorOn(spot.owner)
         override val pxPerMm = seen.k
+        override val view: View get() = face
         override fun viewToSurface() = Matrix(m)
         override fun eraserCursor(at: Triple<Float, Float, Float>?) = face.invalidate()
         override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) { on.ink.show(spot.owner, base, stroke, decor); face.invalidate() }

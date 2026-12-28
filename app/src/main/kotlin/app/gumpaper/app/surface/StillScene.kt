@@ -66,6 +66,9 @@ class MovingPart(name: String = "moving") {
     private val back = Matrix()
     private var part: ((Canvas) -> Unit)? = null
 
+    /** Whether it has its place in the scene last recorded. */
+    val placed get() = part != null
+
     /** Marks this place in the scene being recorded on [canvas] for what [draw] draws, now and at each [again]. */
     fun place(canvas: Canvas, draw: (Canvas) -> Unit) {
         @Suppress("DEPRECATION") canvas.getMatrix(at)
