@@ -4,7 +4,7 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.2.1
+## 0.2.2
 
 - When the tablet's storage is full, GumPaper keeps your writing and saves it once there is room.
   Buttons that can't do their work say why, instead of closing the app.
