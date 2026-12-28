@@ -24,6 +24,7 @@ import app.gumpaper.text.decor.DecorInk
  */
 abstract class BagInkTarget(
     private val workshop: Workshop,
+    art: DecorArt,
     override val surface: Id,
     private val base: LabelInk,
     override val live: LiveInk,
@@ -32,7 +33,7 @@ abstract class BagInkTarget(
     private val cover: Boolean,
 ) : WriteTarget(), OwnInk {
     /** What lies there: ink goes on it, and the eraser reaches only what it leaves bare. */
-    private val on = DecorInk(surface, base, DecorArt.decor(surface, workshop.contents.decorOn(surface)), DecorArt::onLetters)
+    private val on = DecorInk(surface, base, art.decor(surface, workshop.contents.decorOn(surface)), art::onLetters)
 
     /** What draws it. */
     protected abstract val view: View

@@ -2,7 +2,7 @@ package app.gumpaper.app.bag
 
 import android.graphics.Matrix
 import android.graphics.RectF
-import app.gumpaper.app.SpokenParts
+import app.gumpaper.app.ui.SpokenParts
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.model.BookKind
@@ -82,7 +82,7 @@ object BagWords {
         fun items(list: List<BagContents.Item>, where: (BagContents.Item) -> Pair<Float, Float>?, hit: (Float, Float) -> Id?) {
             for (item in list) {
                 val (x, y) = where(item) ?: continue
-                val s = ToolArt.size(item.stationery.tool)
+                val s = ToolSize.of(item.stationery.tool)
                 val b = RectF(x - s.widthMm / 2, y, x + s.widthMm / 2, y + s.lengthMm)
                 val turned = item.place.container == null && item.place.rotDeg != 0f
                 if (turned) Matrix().apply { setRotate(item.place.rotDeg, x, y); mapRect(b) }

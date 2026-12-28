@@ -2,13 +2,12 @@ package app.gumpaper.app.bag
 
 import android.graphics.PointF
 import android.view.MotionEvent
-import app.gumpaper.app.Ui
 import app.gumpaper.app.surface.Floating
 import app.gumpaper.app.surface.LiveInk
 import app.gumpaper.app.surface.Pen
 import app.gumpaper.app.surface.PenWriter
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
-import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.SHEET_TOOLS
@@ -31,10 +30,10 @@ internal class Decorating(val table: Worktable) {
      * The same pen pipeline as Bible pages and margin sections (owner 2026-12-20): the same wet ink,
      * the same eraser cutting strokes instead of rubbing them out whole. The ink is kept on its wearer.
      */
-    val live by lazy { LiveInk(table, shop.meshes, null) }
-    val writer by lazy { PenWriter(null, null, null) { shop.styleOf(it) as? BrushStyle ?: error("missing brush style $it") } }
+    val live by lazy { LiveInk(table, shop.art.meshes, null) }
+    val writer by lazy { PenWriter(null, null, null) { shop.art.brushOf(it) ?: error("missing brush style $it") } }
     /** Draws the strip being pulled. */
-    val floating by lazy { DecorArt.kit?.let { Floating(it.objects, it.bag, it.meshes) { emptyList() } } }
+    val floating by lazy { Floating(shop.art.objects, shop.art.bag, shop.art.meshes) { emptyList() } }
     /** What was written on last and when, for the dot that follows. */
     private var wroteOn: Id? = null; private var wroteAt = 0L
 
@@ -59,7 +58,7 @@ internal class Decorating(val table: Worktable) {
     private fun write(e: MotionEvent, at: PointF, rubbing: Boolean): BagWriting? {
         if (table.strip.contains(e.x, e.y) || table.basket.contains(e.x, e.y)) return null
         val on = spots.inkAt(at.x, at.y) ?: return null
-        val pen = shop.heldTool()?.stationery?.let { s -> s.style?.let { id -> (shop.styleOf(id) as? BrushStyle)?.let { Pen(it, id, s.keepsake) } } }
+        val pen = shop.heldTool()?.stationery?.let { s -> s.style?.let { id -> shop.art.brushOf(id)?.let { Pen(it, id, s.keepsake) } } }
         return BagWriting(this, on, e).takeIf { it.begin(e, pen, rubbing) }
     }
 
@@ -89,7 +88,7 @@ internal class Decorating(val table: Worktable) {
         val a = spots.acrossAt(at.x, at.y) ?: return false
         if (spots.holderAt(at.x, at.y) != null) return false
         val (x, y) = a.local(at.x, at.y).map { it.toDouble() }
-        val there = DecorArt.decor(a.id, contents.decorOn(a.id)).pieces.lastOrNull { p -> p.item.placement.toLocal(x, y).let { p.item.holds(it.x, it.y) } } ?: return false
+        val there = shop.art.decor.decor(a.id, contents.decorOn(a.id)).pieces.lastOrNull { p -> p.item.placement.toLocal(x, y).let { p.item.holds(it.x, it.y) } } ?: return false
         val board = upClose(a.book)
         board?.show(there.id)
         return board != null
@@ -106,7 +105,7 @@ internal class Decorating(val table: Worktable) {
             if (spots.acrossAt(at.x, at.y) == null) return false
             shop.note("Pull the tape from where it starts to where it ends."); return true
         }
-        val style = held.stationery.style?.let(shop.styleOf) ?: return false
+        val style = held.stationery.style?.let(shop.art.styleOf) ?: return false
         val book = spots.bookAt(at.x, at.y)
         if (book == null && !spots.onFace(at.x, at.y)) return false
         val (x, y) = book?.local(at.x, at.y) ?: floatArrayOf(at.x, at.y)

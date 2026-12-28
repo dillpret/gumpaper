@@ -27,7 +27,9 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
-import app.gumpaper.app.Ui
+import app.gumpaper.app.clip.ClipArt
+import app.gumpaper.app.clip.ClipFade
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.ink.text.AndroidFonts

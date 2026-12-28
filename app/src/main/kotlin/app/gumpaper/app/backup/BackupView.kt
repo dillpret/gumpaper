@@ -1,5 +1,6 @@
 package app.gumpaper.app.backup
 
+import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
@@ -11,10 +12,9 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
-import app.gumpaper.app.MainActivity
-import app.gumpaper.app.Ui
-import app.gumpaper.app.WrapRow
-import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.ui.Ui
+import app.gumpaper.app.ui.WrapRow
+import app.gumpaper.app.ui.sizeInWords
 import app.gumpaper.store.backup.Manifest
 import app.gumpaper.store.backup.Problem
 import java.time.ZoneId
@@ -25,7 +25,7 @@ import java.time.ZoneId
  * own screens. Words rather than icons, as all of it is rare (UX-13). It is the same card from the
  * settings and from the first screen of a fresh install (BACKUP-06).
  */
-class BackupView(private val activity: MainActivity, private val backups: Backups, private val onClose: () -> Unit) : FrameLayout(activity) {
+class BackupView(private val activity: Activity, private val backups: Backups, private val onClose: () -> Unit) : FrameLayout(activity) {
     private val gap = Ui.dp(context, 12f).toInt()
     private val card = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     /** Why a restore did not work; shown until the next try. */
@@ -139,7 +139,7 @@ class BackupView(private val activity: MainActivity, private val backups: Backup
         safety()
     }
 
-    private fun about(m: Manifest) = listOf(m.device.takeIf { it.isNotBlank() }?.let { "Made on $it" }, BagStorage.words(m.dbBytes + m.pictures.sumOf { it.bytes }), when (m.pictures.size) { 0 -> "no pictures"; 1 -> "1 picture"; else -> "${m.pictures.size} pictures" }).filterNotNull().joinToString(", ") + "."
+    private fun about(m: Manifest) = listOf(m.device.takeIf { it.isNotBlank() }?.let { "Made on $it" }, sizeInWords(m.dbBytes + m.pictures.sumOf { it.bytes }), when (m.pictures.size) { 0 -> "no pictures"; 1 -> "1 picture"; else -> "${m.pictures.size} pictures" }).filterNotNull().joinToString(", ") + "."
 
     /** BACKUP-07: says what goes and what stays before anything changes. */
     private fun confirm(m: Manifest) {
@@ -188,7 +188,7 @@ class BackupView(private val activity: MainActivity, private val backups: Backup
             stopping -> "Stopping…"
             all <= 0 -> "Getting ready…"
             done >= all -> "Finishing…"
-            else -> "${BagStorage.words(done)} of ${BagStorage.words(all)}"
+            else -> "${sizeInWords(done)} of ${sizeInWords(all)}"
         }
     }
 

@@ -4,14 +4,15 @@ import android.graphics.RectF
 import android.view.View
 import android.widget.PopupWindow
 import android.widget.Toast
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
-import app.gumpaper.app.keepsake.reference
+import app.gumpaper.app.clip.ClipPainter
+import app.gumpaper.app.clip.reference
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.app.pictures.LookCard
 import app.gumpaper.app.surface.ClipGestures
-import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -28,19 +29,35 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.nav.back
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.Document
+import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.VerseHit
-import app.gumpaper.text.letter.Lettering
-import kotlin.concurrent.thread
+import app.gumpaper.text.paste.PasteStyle
+import app.gumpaper.text.paste.TypedText
 
 /**
  * What lies on the paper and can be moved: clippings, photos, stickers, tape and lettering on the
  * Bible page, in the margin and in notebooks. One set of gestures, menus and undoable changes for
  * all three.
  */
-internal class PaperThings(study: StudyScreen) : StudyPart(study) {
+internal class PaperThings(table: StudyTable, private val reading: ReadingPlace, private val panel: MarginPanel, private val marginNotes: MarginKeeper, private val around: Around) : StudyPart(table) {
+    /** What can be done with a thing beyond moving it, by the parts that do those things. */
+    interface Around {
+        /** Types in lettering that already lies there. */
+        fun typeIn(place: ClipPlace, o: PlacedObject): Boolean
+        /** Opens the paste box on the words of the unfinished clipping [c]. */
+        fun changeWords(text: TypedText, style: PasteStyle, paper: ObjectLook?, c: ScriptureClip)
+        /** Pasted text [c] rewrapped to its new width, its text typeset as [l]. */
+        fun rewrapped(place: ClipPlace, c: ScriptureClip, l: FrozenLayout): ScriptureClip
+        fun canChangeVerses(c: ScriptureClip): Boolean
+        /** Opens the range picker on the verses of [c]; [got] gets the new ones. */
+        fun changeVerses(c: ScriptureClip, got: (code: String, fc: Int, fv: Int, tc: Int, tv: Int) -> Unit)
+        /** Opens the references for verse [ch]:[v] of [c], pointing at [anchor]. */
+        fun crossReferences(c: ScriptureClip, ch: Int, v: Int, anchor: RectF, x: Float)
+        fun readInItsBible(c: ScriptureClip)
+    }
+
     /** The open clipping menu's buttons, for tests. */
     val clipMenuView: View? get() = clipMenu?.takeIf { it.isShowing }?.contentView
     var clipMenu: PopupWindow? = null
@@ -102,9 +119,9 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
             }
         }
         g.onDragStart = { clipMenu?.dismiss() }
-        g.onPenTap = { c -> (c as? PlacedObject)?.takeIf { it.letters != null && !placing(it) }?.let { study.lettering.typeIn(place, it) } == true }
+        g.onPenTap = { c -> (c as? PlacedObject)?.takeIf { it.letters != null && !placing(it) }?.let { around.typeIn(place, it) } == true }
         // Its words are set again as the handle moves; they are stored once it is let go.
-        g.rewrap = { o, w -> o.letters?.let(graph.letters::of)?.lettering?.let { l -> study.lettering.lettered(o, graph.letters.set(l.text, l.setting.copy(wrapMm = w))) } ?: o }
+        g.rewrap = { o, w -> o.letters?.let(graph.letters::of)?.lettering?.let { l -> Lettered.set(graph, o, graph.letters.set(l.text, l.setting.copy(wrapMm = w))) } ?: o }
         g.onDropped = { from, to -> if (placing(from)) place.host.held = to else { if (!isLoose(from)) finishLoose(); place.host.selected = null; dropClip(place, from, to) } }
     }
 
@@ -113,7 +130,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         wireClips(notebookPlace(n))
         n.input.onTap = { clipMenu?.dismiss(); n.view.selected = null }
         n.input.onPenLands = ::penLands; n.input.onTapElsewhere = { finishLoose() }
-        n.onClipsChanged = { clipMenu?.dismiss(); study.refreshUndo() }
+        n.onClipsChanged = { clipMenu?.dismiss(); refreshUndo() }
     }
 
 
@@ -156,13 +173,13 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         if (place.layer.held != null) { looseBar.visibility = View.INVISIBLE; return }
         if (!inSight(place, c)) {
             looseBar.visibility = View.INVISIBLE
-            if (looseSeen == c.id) { looseSeen = null; study.post { finishLoose() } }
+            if (looseSeen == c.id) { looseSeen = null; screen.post { finishLoose() } }
             return
         }
         looseSeen = c.id
         looseBar.offer(if (c.pasted != null) "Edit words" else if (canChangeVerses(c)) "Change verses" else null)
-        @Suppress("DEPRECATION") val foot = study.rootWindowInsets?.systemWindowInsetBottom ?: 0
-        looseBar.beside(onScreen(place, c), RectF(0f, place.chromeTop(), study.width.toFloat(), (study.height - foot).toFloat()))
+        @Suppress("DEPRECATION") val foot = screen.rootWindowInsets?.systemWindowInsetBottom ?: 0
+        looseBar.beside(onScreen(place, c), RectF(0f, place.chromeTop(), screen.width.toFloat(), (screen.height - foot).toFloat()))
         looseBar.visibility = View.VISIBLE
     }
 
@@ -178,20 +195,20 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         val c = (n?.doc ?: doc).clip(id)?.takeIf { it.unfinished && it.trashedAt == null } ?: return
         if (n != null) { if (!inSight(notebookPlace(n), c)) n.view.showArea(n.view.indexOf(c.parent), c.area()); return }
         val note = graph.reader.annotationOf(c.parent)
-        val at = study.scrolls.indexOfFirst { it.surface.id == (note?.scroll ?: c.parent) }
+        val at = reading.scrolls.indexOfFirst { it.surface.id == (note?.scroll ?: c.parent) }
         if (at < 0) return
         val top = (if (note != null) graph.reader.noteTop(note.id, note.scroll) ?: 0.0 else c.yMm) - page.height / page.pxPerMm * 0.3
-        if (at != study.bookIndex) study.openBook(at, top) else if (note == null && !inSight(pagePlace(), c)) page.jumpTo(top)
-        if (note != null) { study.openMargin(); study.marginNotes.showInMargin(note.id, c.yMm) }
+        if (at != reading.bookIndex) reading.openBook(at, top) else if (note == null && !inSight(pagePlace(), c)) page.jumpTo(top)
+        if (note != null) { panel.open(); marginNotes.showInMargin(note.id, c.yMm) }
     }
 
-    private fun canChangeVerses(c: ScriptureClip) = c.pasted == null && study.inHand.clipBibles().any { it.id == c.sourceBook && it.trashedAt == null }
+    private fun canChangeVerses(c: ScriptureClip) = c.pasted == null && around.canChangeVerses(c)
 
     /** Changes what an unfinished clipping says: its words in the paste box, or its verses in the picker. */
     private fun changeWords(place: ClipPlace, c: ScriptureClip) {
         clipMenu?.dismiss()
         if (c.pasted == null) changeClipVerses(place, c)
-        else clipArt.words(c)?.let { (text, style) -> study.pasting.openPastePreview(text, style, c.look.takeIf { it != it.onPaper(ObjectLook()) }, c) }
+        else clipArt.words(c)?.let { (text, style) -> around.changeWords(text, style, c.look.takeIf { it != it.onPaper(ObjectLook()) }, c) }
     }
 
     /**
@@ -201,7 +218,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
      */
     private fun dropClip(place: ClipPlace, from: Placed, to0: Placed) {
         var to = to0
-        if (to is PlacedObject && to.letters != (from as? PlacedObject)?.letters) study.lettering.storeLetters(place, to)
+        if (to is PlacedObject && to.letters != (from as? PlacedObject)?.letters) Lettered.store(graph, place.workspace, to)
         val clip = to as? ScriptureClip
         if (clip != null && clip.widthMm != from.widthMm) {
             var l = place.painters().firstNotNullOfOrNull { it?.ready(clip) }
@@ -209,12 +226,12 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
                 // Setting a very long paste again takes a moment: off the UI thread, then this once more.
                 PastePreview.worker.execute {
                     val set = clipArt.layout(clip) ?: return@execute
-                    study.post { if (place.host.clipById(from.id) == from) { place.painters().forEach { it?.seed(clip, set) }; dropClip(place, from, to0) } }
+                    screen.post { if (place.host.clipById(from.id) == from) { place.painters().forEach { it?.seed(clip, set) }; dropClip(place, from, to0) } }
                 }
                 return
             }
             l = l ?: clipArt.layout(clip) ?: return
-            to = study.pasting.rewrapped(place, clip, l).also { next -> place.painters().forEach { it?.seed(next, l) } }
+            to = around.rewrapped(place, clip, l).also { next -> place.painters().forEach { it?.seed(next, l) } }
         }
         val (settled, before) = place.settle(from, to) ?: run { place.host.view.invalidate(); return }
         // OBJECT-09: the last moved clipping lies on top.
@@ -245,7 +262,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         }
         if (ops.isEmpty()) return
         place.doc.perform(Edit(Id.new(now), place.workspace, before + ops))
-        study.refreshUndo()
+        refreshUndo()
     }
 
     private fun gone(p: Placed, at: Long): Placed = when (p) {
@@ -306,20 +323,19 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         val verse = clipArt.layout(c)?.takeIf { c.pasted == null }?.let { l -> VerseHit.at(l, local.x, local.y, 2.5) }
         if (verse != null) add(IconDrawable.Icon.XREF, "Cross references") {
             val d = Ui.dp(context, 14f)
-            val (from, notice) = study.links.xrefBible(c)
-            study.xrefs.openXref(from, c.bookCode, verse.first, verse.second, RectF(sx - d, sy - d, sx + d, sy + d), sx, lightsPage = false, notice = notice)
+            around.crossReferences(c, verse.first, verse.second, RectF(sx - d, sy - d, sx + d, sy + d), sx)
         }
-        if (c.pasted == null) add(IconDrawable.Icon.SOURCE, "Read it in its Bible") { study.links.showPassage(c) }
+        if (c.pasted == null) add(IconDrawable.Icon.SOURCE, "Read it in its Bible") { around.readInItsBible(c) }
         items += shapeAndFrame(place, c)
         sendToBack(place, c)?.let { items += it }
         add(IconDrawable.Icon.REMOVE, "Take it off", danger = true) { takeOff(place, c) }
         if (!fixed) place.host.selected = c.id
         val at = onScreen(place, c)
-        val name = study.scrolls.firstOrNull { it.bookId == c.bookCode }?.name ?: c.bookCode
+        val name = reading.scrolls.firstOrNull { it.bookId == c.bookCode }?.name ?: c.bookCode
         val ref = if (c.pasted != null) clipArt.sourceLine(c).let { if (it.isEmpty()) "Pasted text" else if (it.length > 40) it.take(39).trimEnd() + "\u2026" else it }
             else c.reference(name)
         // The selection (and its width grip) stays when the menu goes: a tap on the page clears it.
-        clipMenu = HoldMenu.show(study, at, ref, items, passThrough = true, top = place.chromeTop(),
+        clipMenu = HoldMenu.show(screen, at, ref, items, passThrough = true, top = place.chromeTop(),
             sides = listOf(HoldMenu.Side.LEFT, HoldMenu.Side.ABOVE, HoldMenu.Side.BELOW, HoldMenu.Side.RIGHT))
     }
 
@@ -352,7 +368,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         clipMenu?.dismiss()
         val o = p as? PlacedObject ?: return
         val items = ArrayList<HoldMenu.Item>()
-        if (o.letters != null) items += HoldMenu.Item(IconDrawable.Icon.EDIT, "Edit the words") { study.lettering.typeIn(place, o) }
+        if (o.letters != null) items += HoldMenu.Item(IconDrawable.Icon.EDIT, "Edit the words") { around.typeIn(place, o) }
         if (o.surface.kind == SurfaceKind.PHOTO || o.surface.kind == SurfaceKind.SCRAP) items += shapeAndFrame(place, o)
         if (o.surface.kind == SurfaceKind.PHOTO) items += HoldMenu.Item(IconDrawable.Icon.STICKER, "Make a sticker of it") { stickerOf(o) }
         peelOff(place, o)?.let { items.add(if (o.letters != null) 1 else 0, it) }
@@ -369,7 +385,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
             SurfaceKind.LETTERING -> "Lettering"
             else -> "Paper scrap"
         } + if (fixed) ", held down" else ""
-        clipMenu = HoldMenu.show(study, onScreen(place, o), name, items, passThrough = true, top = place.chromeTop(),
+        clipMenu = HoldMenu.show(screen, onScreen(place, o), name, items, passThrough = true, top = place.chromeTop(),
             sides = listOf(HoldMenu.Side.LEFT, HoldMenu.Side.BELOW, HoldMenu.Side.ABOVE, HoldMenu.Side.RIGHT))
     }
 
@@ -423,7 +439,7 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
             else -> return
         }
         lookCard = v
-        study.layOver(v, 40f)
+        table.layOver(v, 40f)
     }
 
     private fun commitLook(place: ClipPlace, p: Placed, look: ObjectLook) {
@@ -436,14 +452,14 @@ internal class PaperThings(study: StudyScreen) : StudyPart(study) {
         }
     }
 
-    fun closeLookCard(): Boolean { val v = lookCard ?: return false; lookCard = null; study.removeView(v); return true }
+    fun closeLookCard(): Boolean { val v = lookCard ?: return false; lookCard = null; screen.removeView(v); return true }
 
     /** Changes an unfinished clipping's verses in the range picker: one undo step, rewrapped at its width. */
     private fun changeClipVerses(place: ClipPlace, c: ScriptureClip) {
         place.host.selected = null
-        study.inHand.openClipPicker(initial = ClippingInHand.ClipRange(c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse), fixedSource = c.sourceBook) { _, code, fc, fv, tc, tv ->
-            val cur = (place.host.clipById(c.id) as? ScriptureClip)?.takeIf { it.unfinished } ?: return@openClipPicker
-            val l = clipArt.typeset(cur.sourceBook, code, fc, fv, tc, tv, cur.widthMm) ?: return@openClipPicker
+        around.changeVerses(c) { code, fc, fv, tc, tv ->
+            val cur = (place.host.clipById(c.id) as? ScriptureClip)?.takeIf { it.unfinished } ?: return@changeVerses
+            val l = clipArt.typeset(cur.sourceBook, code, fc, fv, tc, tv, cur.widthMm) ?: return@changeVerses
             val next = cur.copy(surface = cur.surface.copy(division = "bible:$code"),
                 bookCode = code, fromChapter = fc, fromVerse = fv, toChapter = tc, toVerse = tv).sized(MmSize(cur.widthMm, l.heightMm))
             place.painters().forEach { it?.seed(next, l) }

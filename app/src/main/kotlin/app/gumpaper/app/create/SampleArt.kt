@@ -11,16 +11,16 @@ import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.Ui
-import app.gumpaper.app.study.ClipFade
+import app.gumpaper.app.bible.textColours
+import app.gumpaper.app.clip.ClipFade
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.surface.StillScene
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.ink.text.PrintedText
-import app.gumpaper.ink.text.TextColours
 import app.gumpaper.store.BibleImport
 import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding
@@ -33,9 +33,6 @@ import app.gumpaper.text.layout.Markers
 import java.util.Random
 import kotlin.math.max
 import kotlin.math.min
-
-/** The ink colours of a Bible's printed text. */
-fun BibleBinding.textColours() = TextColours(bodyArgb, verseNumberArgb, headingArgb, christArgb, chapterNumberArgb)
 
 /**
  * The binding workshop's sample (CREATE-04) and how it is drawn, shared by the sample beside the

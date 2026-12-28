@@ -9,7 +9,8 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.EraserKind
@@ -110,7 +111,7 @@ class EraserBench(
         private val blit = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private var drawn: Triple<EraserStyle, Float, Bitmap>? = null
         override fun onDraw(c: Canvas) {
-            val s = ToolArt.size(ToolType.ERASER); val k = scratch.actual
+            val s = ToolSize.of(ToolType.ERASER); val k = scratch.actual
             val b = drawn?.takeIf { it.first == draft && it.second == k }?.third ?: EraserArt.picture(draft, k).also { drawn = Triple(draft, k, it) }
             c.save()
             c.translate(width - s.widthMm * k * 1.5f, height * 0.5f); c.rotate(14f)
@@ -135,7 +136,7 @@ class EraserBench(
         override fun onDraw(c: Canvas) {
             val m = Ui.dp(context, 3f); val r = Ui.dp(context, 12f); val foot = height - Ui.dp(context, 22f)
             fill.color = PAPER; c.drawRoundRect(m, m, width - m, foot, r, r, fill)
-            val st = style(); val s = ToolArt.size(ToolType.ERASER)
+            val st = style(); val s = ToolSize.of(ToolType.ERASER)
             // Lying on its side, so it is as large as the cell allows.
             val k = minOf((foot - m) * 0.92f / (s.widthMm + 2 * EraserArt.PAD_MM), (width - 2 * m) * 0.94f / (s.lengthMm + 2 * EraserArt.PAD_MM))
             val b = drawn?.takeIf { it.first == st && it.second == k }?.third ?: EraserArt.picture(st, k).also { drawn = Triple(st, k, it) }

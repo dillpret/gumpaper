@@ -11,6 +11,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.study.StudyScreen
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -19,9 +21,9 @@ import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.input.Straightedge
-import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.EraserKind
 import app.gumpaper.core.model.EraserStyle
+import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.RulerMaterial
 import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.SheetPattern
@@ -30,18 +32,18 @@ import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.NotebookBinding
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * The ruler end to end (WU-31): it comes out of the bag under the pen, is set down and turned with
@@ -121,9 +123,9 @@ class RulerTest {
         inst.runOnMainSync { graph.workshop(BibleSetup.firstBible(graph)!!.bag).run { setStyle(contents.ruler!!.stationery.id, RulerStyle()); setStyle(contents.eraser!!.stationery.id, EraserStyle()) } }
         graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.notebook.%'") }
     }
-    private fun StudyScreen.item(t: ToolType): BagContents.Item = bagTools.contents.let { c -> (c.quickSlots + c.items).first { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
+    private fun StudyScreen.item(t: ToolType): BagContents.Item = table.bagTools.contents.let { c -> (c.quickSlots + c.items).first { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
     /** The bag's ruler, made of [m] first. */
-    private fun StudyScreen.ruler(m: RulerMaterial): BagContents.Item = bagTools.run { setStyle(contents.ruler!!.stationery.id, RulerStyle(m)); contents.ruler!! }
+    private fun StudyScreen.ruler(m: RulerMaterial): BagContents.Item = table.bagTools.run { setStyle(contents.ruler!!.stationery.id, RulerStyle(m)); contents.ruler!! }
 
     /** How far the points in [xy] stray from the straight line through their two farthest ends, and that line's angle. */
     private fun straight(xy: List<Pair<Double, Double>>): Pair<Double, Double> {

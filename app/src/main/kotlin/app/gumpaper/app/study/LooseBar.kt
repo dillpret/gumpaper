@@ -7,7 +7,7 @@ import android.view.HapticFeedbackConstants
 import android.view.animation.BounceInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 
 /**
  * The two buttons beside an unfinished clipping (PASTE-03, CLIP-14): Done, which finishes it so it

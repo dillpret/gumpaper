@@ -9,6 +9,8 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.guide.GuidePages
 import app.gumpaper.app.guide.GuidePictures
 import app.gumpaper.app.guide.GuideView

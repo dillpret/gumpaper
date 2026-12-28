@@ -14,12 +14,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.backup.AppChoices
 import app.gumpaper.app.backup.Backups
-import app.gumpaper.app.bag.DecorArt
-import app.gumpaper.app.bag.ToolArt
+import app.gumpaper.app.bible.BibleSheets
 import app.gumpaper.app.data.AndroidDb
 import app.gumpaper.app.export.Exporter
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookSheets
-import app.gumpaper.app.study.BibleSheets
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.ink.text.AndroidFonts
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.NotebookShelf
@@ -88,11 +88,11 @@ class WholeBagTest {
     /** Runs [use] with the app started on [graph] instead of the tablet's own bag. */
     private fun startedOn(graph: AppGraph, use: (ActivityScenario<MainActivity>) -> Unit) {
         val field = AppGraph::class.java.getDeclaredField("instance").apply { isAccessible = true }
-        val own = field.get(null); val piece = ToolArt.piece; val letters = ToolArt.letters; val kit = DecorArt.kit
+        val own = field.get(null)
         try {
             field.set(null, graph)
             ActivityScenario.launch(MainActivity::class.java).use(use)
-        } finally { field.set(null, own); ToolArt.piece = piece; ToolArt.letters = letters; DecorArt.kit = kit }
+        } finally { field.set(null, own) }
         graph.onSaveThread { graph.saves.flush() }
     }
 
@@ -111,8 +111,8 @@ class WholeBagTest {
         }
         startedOn(graph) { s ->
             waitFor("the study screen") { on(s) { a -> a.study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
-            on(s) { a -> a.study!!.openMargin() }
-            waitFor("the margin") { on(s) { a -> !a.study!!.marginCollapsed && a.study!!.margin.sections.isNotEmpty() } }
+            on(s) { a -> a.study!!.marginPanel.open() }
+            waitFor("the margin") { on(s) { a -> !a.study!!.marginPanel.collapsed && a.study!!.margin.sections.isNotEmpty() } }
             Thread.sleep(1_000)
             keep("bible", on(s) { a -> BibleSheets.chapters(a.study!!.page, a.study!!.margin, 1..2, withNotes = true) })
             val bag = graph.reader.bags().single().id

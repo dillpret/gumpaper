@@ -65,19 +65,22 @@ class OwnChecks(unittest.TestCase):
 
 
 class Links(unittest.TestCase):
-    A = {("study", "bag"): ("f", 1), ("bag", "surface"): ("f", 1)}
+    ORDER = q.package_order("# from the bottom up\nsurface  paper\n\nbag  the bag\nstudy  the study screen\n")
 
-    def new(self, *links, allowed=()):
-        return [f.name for f in q.new_links(self.A, {**self.A, **{l: ("f", 1) for l in links}}, set(allowed))]
+    def wrong(self, *links):
+        return [f.name for f in q.wrong_links({l: ("f", 1) for l in links}, self.ORDER)]
 
-    def test_new_links(self):
-        self.assertEqual([], self.new())
-        self.assertEqual(["study -> surface"], self.new(("study", "surface")))
-        self.assertEqual([], self.new(("study", "surface"), allowed=[("study", "surface")]))
+    def test_a_package_uses_only_the_ones_below_it(self):
+        self.assertEqual([], self.wrong(("study", "bag"), ("study", "surface"), ("bag", "surface")))
+        self.assertEqual(["bag -> study", "surface -> bag"], self.wrong(("bag", "study"), ("surface", "bag"), ("study", "bag")))
 
-    def test_a_new_package_may_join_in_but_not_in_a_circle(self):
-        self.assertEqual([], self.new(("study", "ruler"), ("ruler", "surface")))
-        self.assertEqual(["ruler -> study", "study -> ruler"], self.new(("study", "ruler"), ("ruler", "study")))
+    def test_a_new_package_needs_a_place(self):
+        self.assertEqual(["ruler -> surface"], self.wrong(("ruler", "surface")))
+
+    def test_every_package_of_the_app_has_a_place(self):
+        order = q.package_order((q.HERE / "package-order.txt").read_text(encoding="utf-8"))
+        packages = {p.name for p in (q.ROOT / q.APP).iterdir() if p.is_dir()} | {"(top)"}
+        self.assertEqual(packages, set(order))
 
     def test_links_are_read_from_the_code(self):
         code = "package app.gumpaper.app.bag\nimport app.gumpaper.app.Ui\nimport app.gumpaper.app.study.Desk\nimport app.gumpaper.app.bag.Bag\n// app.gumpaper.app.guide.X"

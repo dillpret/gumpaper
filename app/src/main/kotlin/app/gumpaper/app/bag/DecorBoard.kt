@@ -18,18 +18,17 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
 import app.gumpaper.app.letters.LetterEditor
-import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.app.pictures.LookCard
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.ClipGestures
 import app.gumpaper.app.surface.Floating
-import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.app.surface.LiveInk
 import app.gumpaper.app.surface.Pen
 import app.gumpaper.app.surface.PenWriter
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -49,7 +48,6 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Stationery
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
@@ -78,7 +76,6 @@ import kotlin.math.sin
 @SuppressLint("ViewConstructor")
 internal class DecorBoard(
     context: Context,
-    private val kit: DecorArt.Kit,
     private val workshop: Workshop,
     private val on: Wearer,
     private val bag: BagAtHand.Bag,
@@ -89,9 +86,8 @@ internal class DecorBoard(
     private val finishing: String? = null,
     private val onClose: () -> Unit,
 ) : FrameLayout(context) {
-    private val art: LetterArt get() = kit.letters
-    private val styleOf: (Id) -> ToolLook? get() = bag.styleOf
-    private fun styles(): List<LetterStyle> = workshop.contents.lettering().mapNotNull { it.stationery.style?.let(styleOf) as? LetterStyle }
+    private val art: BagArt get() = bag.art
+    private fun styles(): List<LetterStyle> = workshop.contents.lettering().mapNotNull { it.stationery.style?.let(art.styleOf) as? LetterStyle }
 
     enum class Kind { COVER, SPINE, FACE }
 
@@ -132,7 +128,7 @@ internal class DecorBoard(
     private fun topKey() = Placed.stackKeyOf(top())
 
     private fun load() {
-        val now = DecorArt.decor(on.id, workshop.contents.decorOn(on.id))
+        val now = art.decor.decor(on.id, workshop.contents.decorOn(on.id))
         if (now === decor) return
         val inkWas = decor.pieces.associate { it.id to DecorArt.stampOf(it.ink) }
         for (p in now.pieces) if (inkWas[p.id].let { it != null && it != DecorArt.stampOf(p.ink) }) floating.forget(p.id)
@@ -242,7 +238,7 @@ internal class DecorBoard(
             // What is really under the finger comes before what is only near it.
             return pieces.asReversed().filter { o ->
                 val at = o.placement.toLocal(mx, my)
-                if (o.letters != null) DecorArt.piece(piece(o)).shapes.near(at.x, at.y, slop / o.scale)
+                if (o.letters != null) art.decor.piece(piece(o)).shapes.near(at.x, at.y, slop / o.scale)
                 // A small sticker can be taken a little outside its edge.
                 else o.holds(at.x, at.y, if (min(o.visible.width, o.visible.height) * o.scale < SMALL_MM) slop / o.scale else 0.0)
             }.sortedBy { o -> if (o.letters != null || o.placement.toLocal(mx, my).let { o.holds(it.x, it.y) }) 0 else 1 }
@@ -255,10 +251,10 @@ internal class DecorBoard(
         private fun float(canvas: Canvas, o: PlacedObject, lifted: Boolean) {
             canvas.save(); canvas.translate(o.xMm.toFloat() + if (o.letters != null && lifted) 0.4f else 0f, o.yMm.toFloat() + if (o.letters != null && lifted) 0.9f else 0f); canvas.rotate(o.rotDeg); canvas.scale(o.scale, o.scale)
             // Letters are few and stay sharp drawn as they are.
-            if (o.letters != null) { if (lifted) art.drawLift(canvas, DecorArt.piece(piece(o)), 0x46000000, 0.7f) }
+            if (o.letters != null) { if (lifted) art.letters.drawLift(canvas, art.decor.piece(piece(o)), 0x46000000, 0.7f) }
             else floating.draw(canvas, o, seen.k, lifted, moving = true, BibleBinding.dark(on.argb), on.argb)
             canvas.restore()
-            if (o.letters != null) DecorArt.letters(canvas, piece(o), on.argb, seen.k)
+            if (o.letters != null) art.decor.letters(canvas, piece(o), on.argb, seen.k)
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -284,7 +280,7 @@ internal class DecorBoard(
         override fun onTouchEvent(e: MotionEvent) = touched(e)
     }
 
-    private val floating = Floating(kit.objects, kit.bag, kit.meshes) { o -> kit.ink.portions(piece(o).ink) }
+    private val floating = Floating(art.objects, art.bag, art.meshes) { o -> art.decor.ink.portions(piece(o).ink) }
 
     private var menu: PopupWindow? = null
 
@@ -298,7 +294,7 @@ internal class DecorBoard(
      * there is room, its handles out ready to be moved. With a roll of tape, takes it in hand.
      */
     internal fun lay(item: BagContents.Item, xMm: Double? = null, yMm: Double? = null) {
-        val sheet = item.stationery.style?.let(styleOf) as? Sheet ?: return
+        val sheet = item.stationery.style?.let(art.styleOf) as? Sheet ?: return
         if (item.stationery.tool == ToolType.TAPE) { take(item); return }
         // A big sticker is made to fit a small cover.
         val a = on.area; val share = if (on.kind == Kind.SPINE) 0.86f else 0.7f
@@ -354,7 +350,7 @@ internal class DecorBoard(
     private val spare: BagContents.Item by lazy {
         BagContents.Item(Stationery(Id.new(), workshop.bag, ToolType.PEN, workshop.keepStyle(CoverPen.spare(on.argb)), createdAt = 0), Place(on.id, 0.0, 0.0))
     }
-    private fun shows(i: BagContents.Item) = (i.stationery.style?.let(styleOf) as? BrushStyle)?.let { CoverPen.shows(it, on.argb) } ?: false
+    private fun shows(i: BagContents.Item) = (i.stationery.style?.let(art.styleOf) as? BrushStyle)?.let { CoverPen.shows(it, on.argb) } ?: false
     /** The pen to start with: the first at hand that can be read on this colour. */
     private fun firstPen(): BagContents.Item = (workshop.contents.quickSlots + workshop.contents.inkTools()).firstOrNull(::shows) ?: spare
 
@@ -505,12 +501,12 @@ internal class DecorBoard(
         if (x < -EDGE_MM || y < -EDGE_MM - on.aboveMm || x > on.widthMm + EDGE_MM || y > on.heightMm + EDGE_MM) return false
         val rub = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || item.stationery.tool == ToolType.ERASER
         if (item.stationery.tool == ToolType.TAPE && !rub) {
-            strip.down(on.id, item.stationery.style?.let(styleOf) as? Sheet ?: return false, on.widthMm, on.heightMm, x, y)
+            strip.down(on.id, item.stationery.style?.let(art.styleOf) as? Sheet ?: return false, on.widthMm, on.heightMm, x, y)
             return true
         }
         // A line may start a little off the edge.
         val spot = on.ink.at(x.toFloat().coerceIn(0f, on.widthMm), if (y < 0 && y > -EDGE_MM && on.aboveMm == 0f) 0f else y.toFloat().coerceAtMost(on.heightMm)) ?: return false
-        val pen = if (rub) null else item.stationery.style?.let { id -> (styleOf(id) as? BrushStyle)?.let { Pen(it, id, item.stationery.keepsake) } } ?: return false
+        val pen = if (rub) null else item.stationery.style?.let { id -> (art.styleOf(id) as? BrushStyle)?.let { Pen(it, id, item.stationery.keepsake) } } ?: return false
         penDown = writer.down(face, e, CoverInk(spot, pen), pen, rub, bag.eraser.px())
         return penDown
     }
@@ -530,17 +526,17 @@ internal class DecorBoard(
     private fun typeAt(vx: Float, vy: Float) {
         (face.clipAt(vx, vy) as? PlacedObject)?.takeIf { it.letters != null }?.let { typeIn(it); return }
         val (x, y) = seen.toMm(vx, vy)
-        if (x in on.area.left.toDouble()..on.area.right.toDouble() && y in on.area.top.toDouble()..on.area.bottom.toDouble()) begin(x, y, inHand.stationery.style?.let(styleOf) as? LetterStyle)
+        if (x in on.area.left.toDouble()..on.area.right.toDouble() && y in on.area.top.toDouble()..on.area.bottom.toDouble()) begin(x, y, inHand.stationery.style?.let(art.styleOf) as? LetterStyle)
     }
 
     // ---- Writing ----
 
     private val liveInk by lazy { LiveInk(face, on.ink.meshes, null) }
-    private val writer by lazy { PenWriter(null, null, null) { styleOf(it) as? BrushStyle ?: error("missing brush style $it") } }
+    private val writer by lazy { PenWriter(null, null, null) { art.brushOf(it) ?: error("missing brush style $it") } }
     private var penDown = false
     private fun penUp() { penDown = false; on.ink.show(null, null, null, null); face.invalidate() }
 
-    private inner class CoverInk(private val spot: Spot, pen: Pen?) : BagInkTarget(workshop, spot.owner, spot.base, liveInk, pen, cover = on.kind == Kind.COVER) {
+    private inner class CoverInk(private val spot: Spot, pen: Pen?) : BagInkTarget(workshop, art.decor, spot.owner, spot.base, liveInk, pen, cover = on.kind == Kind.COVER) {
         /** View pixels to the millimetres of what takes the ink, which may be turned: three points fix it. */
         private val m = Matrix().also { m ->
             val from = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
@@ -595,9 +591,9 @@ internal class DecorBoard(
     /** OBJECT-17 to OBJECT-20: the shape, edge, frame or crop of [o], with its ink as it is. */
     private fun shape(o: PlacedObject) {
         closeLook(); face.selected = null
-        val ink = kit.ink.portions(piece(o).ink); val renderer = TileRenderer(kit.meshes)
+        val ink = art.decor.ink.portions(piece(o).ink); val renderer = TileRenderer(art.meshes)
         lookCard = LookCard(context, "Shape and frame", o.surface.size!!, o.look, o.scale, CutShape.entries, canCrop = true, workshop.contents.swatches, draw = { c, look, k, region ->
-            kit.objects.draw(c, o.looking(look).copy(rotDeg = 0f), kit.bag, k, region, ink, renderer, Ui.palette.dark)
+            art.objects.draw(c, o.looking(look).copy(rotDeg = 0f), art.bag, k, region, ink, renderer, Ui.palette.dark)
         }, onDone = { look -> closeLook(); pieces.firstOrNull { it.id == o.id }?.let { now -> if (now.look != look) change(listOf(piece(now).with(item = now.looking(look)))) } }, onClose = { closeLook() }).also {
             it.elevation = Ui.dp(context, 40f)
             addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets()
@@ -735,7 +731,7 @@ internal class DecorBoard(
             override val turnDeg get() = seen.turn
             override fun slide(dyPx: Float) { moving?.end(); seen = Seen(seen.xMm, seen.yMm, seen.x, seen.y + dyPx, seen.k, seen.turn); face.invalidate() }
         }
-        val e = LetterEditor(context, art, paper, text, setting, spot, styles(), workshop.contents.swatches, inTop, spine = on.kind == Kind.SPINE) { typed ->
+        val e = LetterEditor(context, art.letters, paper, text, setting, spot, styles(), workshop.contents.swatches, inTop, spine = on.kind == Kind.SPINE) { typed ->
             editor?.let(::removeView); editor = null
             typed?.let { last = it.lettering.setting.style }
             done(typed); typing = null
@@ -785,7 +781,7 @@ internal class DecorBoard(
         addView(hint, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         addView(done, LayoutParams(wrap, wrap, Gravity.TOP or BagAtHand.side(!bag.leftHanded)))
         atHand = BagAtHand(this, bag, ::pick)
-        atHand.rule(face, { inHand.stationery.style?.let(styleOf) }, { writing != null || rolling != null }) { seen.k }
+        atHand.rule(face, { inHand.stationery.style?.let(art.styleOf) }, { writing != null || rolling != null }) { seen.k }
         addView(tools, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setOnApplyWindowInsetsListener { _, i ->
             @Suppress("DEPRECATION") run { inTop = i.systemWindowInsetTop; if (editor == null) inBottom = i.systemWindowInsetBottom }
@@ -795,7 +791,7 @@ internal class DecorBoard(
             atHand.inset(inTop)
             requestLayout(); i
         }
-        gestures.rewrap = { o, w -> val l = words(o); placed(o.id, art.set(l.text, l.setting.copy(wrapMm = w)), o.xMm, o.yMm, o.rotDeg, o.scale).item }
+        gestures.rewrap = { o, w -> val l = words(o); placed(o.id, art.letters.set(l.text, l.setting.copy(wrapMm = w)), o.xMm, o.yMm, o.rotDeg, o.scale).item }
         gestures.onPenTap = { p -> (p as? PlacedObject)?.takeIf { it.letters != null }?.let(::typeIn) ?: false }
         gestures.onDragStart = { menu?.dismiss() }
         gestures.onDropped = { from, to -> dropped(from as PlacedObject, to as PlacedObject) }

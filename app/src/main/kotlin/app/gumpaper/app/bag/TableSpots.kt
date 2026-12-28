@@ -42,7 +42,7 @@ internal class TableSpots(private val table: Worktable) {
         val d = shop.divider ?: return emptyList()
         val out = ArrayList<MmRect>()
         for (o in contents.itemsOn(d)) if (o.stationery.id != but) {
-            val s = ToolArt.size(o.stationery.tool)
+            val s = ToolSize.of(o.stationery.tool)
             out += Arrange.turnedBox(o.place.xMm, o.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), o.place.rotDeg)
         }
         for (h in contents.containersOn(d)) if (h.container.id != but) face.bounds(contents, h, h.container.id == shop.openContainer).let { b ->
@@ -83,8 +83,8 @@ internal class TableSpots(private val table: Worktable) {
         val local = if (held != null) face.slotOf(contents, face.holderOf(contents, held)!!, id)!!.let { (x, y) -> turnedBack(x, y, 0f) }
             else turnedBack(item.place.xMm.toFloat(), item.place.yMm.toFloat(), item.place.rotDeg)
         val p = local(mx, my)
-        if (!face.tapeRect(tool).contains(p[0], p[1])) return null
-        val s = ToolArt.size(tool)
+        val s = ToolSize.of(tool)
+        if (!s.nameTape().contains(p[0], p[1])) return null
         val len = s.lengthMm * 0.34f - 1.2f; val thick = s.widthMm * 0.92f - 0.8f; val cy = s.lengthMm * 0.46f + s.lengthMm * 0.17f
         return DecorBoard.Spot(id, label.toObject(-thick / 2, cy - len / 2, thick / 2, cy + len / 2, turned = true), local)
     }

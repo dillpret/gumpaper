@@ -11,9 +11,9 @@ import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.PenAhead
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect

@@ -12,8 +12,9 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Shade
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.bag.LabelInk
 import kotlin.math.hypot
 
@@ -37,7 +38,7 @@ class LabelPad(
     private val history = ArrayList<LabelInk>()
     var rubbing = false
         private set
-    var inkArgb: Int = if (ToolArt.luma(surfaceArgb) < 0.5f) 0xFFF6EEDC.toInt() else 0xFF1F2A44.toInt()
+    var inkArgb: Int = if (Shade.luma(surfaceArgb) < 0.5f) 0xFFF6EEDC.toInt() else 0xFF1F2A44.toInt()
         private set
     private val strip = Strip()
     private lateinit var rubPill: View
@@ -100,7 +101,7 @@ class LabelPad(
             r.set(0.6f, 0.9f, LabelInk.W + 0.6f, LabelInk.H + 0.9f); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
             paper.color = surfaceArgb
             r.set(0f, 0f, LabelInk.W, LabelInk.H); canvas.drawRoundRect(r, 2.5f, 2.5f, paper)
-            stitch.color = if (ToolArt.luma(surfaceArgb) < 0.5f) 0x66F3E3C8 else 0x33000000
+            stitch.color = if (Shade.luma(surfaceArgb) < 0.5f) 0x66F3E3C8 else 0x33000000
             r.inset(1.2f, 1.2f); canvas.drawRoundRect(r, 1.8f, 1.8f, stitch)
             for (s in label.strokes) LabelArt.stroke(canvas, s)
             if (n > 0) LabelArt.stroke(canvas, LabelInk.Stroke(inkArgb, PEN_MM, xs.copyOf(n)))

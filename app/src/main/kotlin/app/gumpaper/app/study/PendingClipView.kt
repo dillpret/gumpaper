@@ -8,8 +8,8 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 
 /**
  * A picked cross reference waiting to be laid down (XREF-05): the clipping itself, already cut

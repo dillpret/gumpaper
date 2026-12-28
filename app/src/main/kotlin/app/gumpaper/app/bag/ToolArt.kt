@@ -15,12 +15,13 @@ import android.graphics.Typeface
 import android.util.LruCache
 import app.gumpaper.app.letters.StyleSample
 import app.gumpaper.app.surface.RulerArt
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Body
 import app.gumpaper.core.model.BrushStyle
-import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.EraserStyle
+import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectShape
@@ -42,40 +43,16 @@ import kotlin.math.cos
  * looks ([Body]): SOFT (Japanese and Korean study stationery, the default), ACADEMIA (dark
  * lacquer, wood and brass) and POP (bright colour blocks, stripes and dots).
  */
-object ToolArt {
-    class Size(val widthMm: Float, val lengthMm: Float)
-
-    fun size(tool: ToolType): Size = when (tool) {
-        ToolType.PEN -> Size(10f, 100f)
-        ToolType.PENCIL -> Size(8f, 100f)
-        ToolType.HIGHLIGHTER -> Size(15f, 92f)
-        ToolType.WAX -> Size(9f, 88f)
-        ToolType.ERASER -> Size(22f, 46f)
-        ToolType.HEADING -> Size(24f, 66f)
-        ToolType.TWEEZERS -> Size(9f, 72f)
-        // Pads and stickers lie flat in the bag, smaller than life so a few fit side by side.
-        ToolType.STICKY_NOTE -> Size(34f, 38f)
-        ToolType.SCRAP -> Size(38f, 50f)
-        ToolType.STICKER -> Size(20f, 24f)
-        ToolType.TAPE -> Size(30f, 26f)
-        ToolType.LETTERING -> Size(22f, 25f)
-        ToolType.RULER -> Size(15f, 96f)
-        else -> Size(12f, 60f)
-    }
-
+class ToolArt(
+    /** Draws one piece of a pad, or a sticker, in its own millimetres at the given pixels each, with the bag's own pictures. */
+    private val piece: (Canvas, Sheet, ToolType, Double) -> Unit,
+    /** Draws a sample of a lettering style in the box given, over the paper colour given. */
+    private val letters: (Canvas, LetterStyle, RectF, Int) -> Unit,
+) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.3f }
     private val r = RectF()
-    private const val WHITE = 0xFFFFFFFF.toInt()
-    private const val BLACK = 0xFF000000.toInt()
-    private const val GOLD = 0xFFC9A24E.toInt()
-    private const val SILVER = 0xFFC9CCD2.toInt()
-    private const val LACQUER = 0xFF1C1816.toInt()
-    private const val CEDAR = 0xFFE2BF8E.toInt()
-    private const val GRAPHITE = 0xFF4A4A50.toInt()
 
-    /** Pixels per millimetre for cached tool pictures: a little sharper than a 320 dpi screen. */
-    private const val PX_PER_MM = 14f
     private val cache = object : LruCache<Key, Bitmap>(48 * 1024 * 1024) {
         override fun sizeOf(key: Key, value: Bitmap) = value.allocationByteCount
     }
@@ -95,12 +72,10 @@ object ToolArt {
         canvas.drawBitmap(bmp, null, dst, bitmapPaint)
     }
 
-    private data class Key(val tool: ToolType, val look: ToolLook?, val roll: Boolean = false)
-
     /** The picture of a tool, drawn when first asked for. One at a time: the drawing shares its paints. */
     private fun pictureOf(key: Key): Bitmap = cache.get(key) ?: synchronized(cache) {
         cache.get(key) ?: run {
-            val s = size(key.tool)
+            val s = ToolSize.of(key.tool)
             val pad = 1f // mm around the tool for clips and sparkles that stand proud
             val w = ((s.widthMm + 2 * pad + 4f) * PX_PER_MM).toInt(); val h = ((s.lengthMm + 2 * pad) * PX_PER_MM).toInt()
             Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
@@ -119,15 +94,6 @@ object ToolArt {
         shadowOf(Key(tool, look))
         return true
     }
-
-    /**
-     * Draws one piece of a pad, or a sticker, in its own millimetres at the given pixels each: set
-     * by the app with the open bag's pictures, so everything that draws tools needs only this.
-     */
-    var piece: ((Canvas, Sheet, ToolType, Double) -> Unit)? = null
-
-    /** Draws a sample of a lettering style in the box given, over the paper colour given: set by the app like [piece]. */
-    var letters: ((Canvas, LetterStyle, RectF, Int) -> Unit)? = null
 
     private val shadowCache = object : LruCache<Key, Pair<Bitmap, IntArray>>(12 * 1024 * 1024) {
         override fun sizeOf(key: Key, value: Pair<Bitmap, IntArray>) = value.first.allocationByteCount
@@ -170,7 +136,7 @@ object ToolArt {
             ToolType.ERASER -> EraserArt.draw(canvas, look as? EraserStyle ?: EraserStyle(), PX_PER_MM)
             ToolType.HEADING -> stencil(canvas)
             ToolType.TWEEZERS -> tweezers(canvas)
-            else -> { val s = size(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
+            else -> { val s = ToolSize.of(tool); cyl(canvas, -s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm, ink, 2f) }
         }
     }
 
@@ -181,7 +147,7 @@ object ToolArt {
      * is, and for a pad the edges of the ones below it.
      */
     private fun sheet(canvas: Canvas, tool: ToolType, sheet: Sheet) {
-        val s = size(tool); val pad = tool != ToolType.STICKER
+        val s = ToolSize.of(tool); val pad = tool != ToolType.STICKER
         val seen = ObjectShape.outline(sheet.size, sheet.look)?.bounds ?: MmRect(0.0, 0.0, sheet.size.width, sheet.size.height)
         val under = if (pad) 2.6f else 0f
         val k = minOf((s.widthMm - under) / seen.width.toFloat(), (s.lengthMm - under) / seen.height.toFloat())
@@ -192,14 +158,14 @@ object ToolArt {
             val paper = sheet.look.paperArgb or BLACK
             for (i in 6 downTo 1) {
                 val o = under * i / 6f
-                paint.shader = null; paint.color = mix(paper, BLACK, if (i % 2 == 0) 0.2f else 0.09f)
+                paint.shader = null; paint.color = Shade.mix(paper, BLACK, if (i % 2 == 0) 0.2f else 0.09f)
                 r.set(x + o * 0.55f, y + o, x + w + o * 0.55f, y + h + o); canvas.drawRoundRect(r, 0.5f, 0.5f, paint)
             }
         }
         canvas.save(); canvas.translate(x, y); canvas.scale(k, k); canvas.translate(-seen.minX.toFloat(), -seen.minY.toFloat())
         // A clear sticker waits on white backing paper, as on its own sheet.
         if (!sheet.look.opaque) { paint.shader = null; paint.color = 0xFFF6F3EC.toInt(); canvas.drawRect(seen.minX.toFloat(), seen.minY.toFloat(), seen.maxX.toFloat(), seen.maxY.toFloat(), paint) }
-        piece?.invoke(canvas, sheet, tool, (k * PX_PER_MM).toDouble())
+        piece(canvas, sheet, tool, (k * PX_PER_MM).toDouble())
         canvas.restore()
         if (tool == ToolType.STICKY_NOTE) {
             // The gummed top holds flat; the lower corner lifts a little.
@@ -218,20 +184,20 @@ object ToolArt {
 
     /** A printer's proof of one lettering style: its letters on a small card, on leather for foil. */
     private fun proof(cv: Canvas, st: LetterStyle) {
-        val s = size(ToolType.LETTERING); val paper = StyleSample.paperFor(st)
-        paint.shader = null; paint.pathEffect = null; paint.color = mix(paper, BLACK, 0.18f)
+        val s = ToolSize.of(ToolType.LETTERING); val paper = StyleSample.paperFor(st)
+        paint.shader = null; paint.pathEffect = null; paint.color = Shade.mix(paper, BLACK, 0.18f)
         r.set(-s.widthMm / 2, 0.35f, s.widthMm / 2, s.lengthMm); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
         paint.color = paper; r.set(-s.widthMm / 2, 0f, s.widthMm / 2, s.lengthMm - 0.45f); cv.drawRoundRect(r, 1.2f, 1.2f, paint)
         edgePaint.strokeWidth = 0.25f; edgePaint.color = 0x40FFFFFF; cv.drawLine(-s.widthMm / 2 + 1.2f, 0.25f, s.widthMm / 2 - 1.2f, 0.25f, edgePaint); edgePaint.strokeWidth = 0.3f
         r.set(-s.widthMm / 2 + 2.6f, 3f, s.widthMm / 2 - 2.6f, s.lengthMm - 3.4f)
-        letters?.invoke(cv, st, RectF(r), paper)
+        letters(cv, st, RectF(r), paper)
     }
 
     // ---- rulers ----
 
     /** A ruler stood on end, smaller than life: a long one is slimmer, as it would look from further off. */
     private fun ruler(cv: Canvas, st: RulerStyle) {
-        val s = size(ToolType.RULER)
+        val s = ToolSize.of(ToolType.RULER)
         val w = if (st.lengthMm == RulerStyle.LONG_MM) s.widthMm * 0.68f else s.widthMm
         val k = w / RulerArt.W
         cv.save(); cv.translate(-w / 2, s.lengthMm); cv.rotate(-90f); cv.scale(k, k)
@@ -241,21 +207,18 @@ object ToolArt {
 
     // ---- tape ----
 
-    /** How tall roll [tape] stands lying on its side, from how wide its tape is. */
-    fun rollHeight(tape: Sheet) = (3f + tape.size.height.toFloat() * 0.62f).coerceIn(5.5f, 14f)
-
     /**
      * A roll of tape lying on its side, seen a little from above: its outside shows the tape as it
      * is, with a short end hanging loose, cut the way its strips are.
      */
     private fun roll(cv: Canvas, tape: Sheet) {
-        val h = rollHeight(tape); val top = (size(ToolType.TAPE).lengthMm - h - 2 * ROLL_RY) / 2 + ROLL_RY
+        val h = rollHeight(tape); val top = (ToolSize.of(ToolType.TAPE).lengthMm - h - 2 * ROLL_RY) / 2 + ROLL_RY
         // The loose end leaves the roll at the right and lies on what is under it.
         val k = h / tape.size.height.toFloat(); val long = 13f / k
         cv.save(); cv.translate(ROLL_X, top); cv.skew(0f, 0.12f)
         cv.translate(ROLL_RX - 13f + 5.4f, 0f); cv.scale(k, k)
         waiting(cv, tape, long, tape.size.height.toFloat())
-        piece?.invoke(cv, Sheet(tape.look, MmSize(long.toDouble().coerceAtLeast(Sheet.MIN_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
+        piece(cv, Sheet(tape.look, MmSize(long.toDouble().coerceAtLeast(Sheet.MIN_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
         cv.restore()
         rollBody(cv, tape, top, h)
     }
@@ -263,7 +226,7 @@ object ToolArt {
     /** A see-through tape on the roll lies over its own layers, so it looks like more of itself. */
     private fun waiting(cv: Canvas, tape: Sheet, w: Float, h: Float) {
         if (tape.look.opaque) return
-        paint.shader = null; paint.color = mix(tape.look.paperArgb or BLACK, WHITE, 0.25f); r.set(0.4f, 0f, w - 1f, h); cv.drawRect(r, paint)
+        paint.shader = null; paint.color = Shade.mix(tape.look.paperArgb or BLACK, WHITE, 0.25f); r.set(0.4f, 0f, w - 1f, h); cv.drawRect(r, paint)
     }
 
     /** Roll [tape] by itself with no loose end, its upper rim centred on the origin: drawn once and kept, like [draw]. */
@@ -294,7 +257,7 @@ object ToolArt {
         for (dy in floatArrayOf(ROLL_RY / k, 0f)) {
             cv.save(); cv.translate(0f, dy)
             waiting(cv, tape, 2 * ROLL_RX / k, tape.size.height.toFloat())
-            piece?.invoke(cv, Sheet(tape.look.copy(tapeEnd = TapeEnd.SQUARE, finish = Finish.MATTE), MmSize((2.0 * ROLL_RX / k).coerceIn(Sheet.MIN_MM, Sheet.MAX_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
+            piece(cv, Sheet(tape.look.copy(tapeEnd = TapeEnd.SQUARE, finish = Finish.MATTE), MmSize((2.0 * ROLL_RX / k).coerceIn(Sheet.MIN_MM, Sheet.MAX_MM), tape.size.height)), ToolType.TAPE, (k * PX_PER_MM).toDouble())
             cv.restore()
         }
         cv.restore()
@@ -304,8 +267,8 @@ object ToolArt {
         cv.restore()
         // Its side: turns of tape round a card core.
         fun ring(s: Float, c: Int) { paint.color = c; r.set(ROLL_X - ROLL_RX * s, top - ROLL_RY * s, ROLL_X + ROLL_RX * s, top + ROLL_RY * s); cv.drawOval(r, paint) }
-        ring(1f, mix(argb, WHITE, 0.3f))
-        edgePaint.strokeWidth = 0.16f; edgePaint.color = mix(argb, BLACK, 0.22f)
+        ring(1f, Shade.mix(argb, WHITE, 0.3f))
+        edgePaint.strokeWidth = 0.16f; edgePaint.color = Shade.mix(argb, BLACK, 0.22f)
         for (s in floatArrayOf(0.96f, 0.9f, 0.84f, 0.79f)) { r.set(ROLL_X - ROLL_RX * s, top - ROLL_RY * s, ROLL_X + ROLL_RX * s, top + ROLL_RY * s); cv.drawOval(r, edgePaint) }
         ring(0.74f, 0xFFD6B585.toInt()); ring(0.66f, 0xFF9C7A4E.toInt())
         // Down inside the core: dark, with the far wall catching a little light.
@@ -313,11 +276,6 @@ object ToolArt {
         r.set(ROLL_X - ROLL_RX * 0.61f, top - ROLL_RY * 0.58f, ROLL_X + ROLL_RX * 0.61f, top + ROLL_RY * 0.61f); cv.drawOval(r, paint); paint.shader = null
         edgePaint.strokeWidth = 0.3f
     }
-
-    /** The roll's middle (its loose end reaches further right), and half its width and depth as seen. */
-    const val ROLL_X = -2.4f
-    const val ROLL_RX = 11.6f
-    const val ROLL_RY = 4.4f
 
     // ---- tools ----
 
@@ -353,7 +311,7 @@ object ToolArt {
             }
             size >= 1.2f -> {
                 val fw = (0.35f + 0.45f * size).coerceAtMost(1.7f); val len = 3.2f + size * 0.6f
-                fill(0); gradient(-fw, fw, intArrayOf(mix(ink, BLACK, 0.25f), mix(ink, WHITE, 0.3f), ink, mix(ink, BLACK, 0.2f)), floatArrayOf(0f, 0.3f, 0.62f, 1f))
+                fill(0); gradient(-fw, fw, intArrayOf(Shade.mix(ink, BLACK, 0.25f), Shade.mix(ink, WHITE, 0.3f), ink, Shade.mix(ink, BLACK, 0.2f)), floatArrayOf(0f, 0.3f, 0.62f, 1f))
                 r.set(-fw, l - len, fw, l); cv.drawRoundRect(r, fw, fw, paint)
                 Point(len, fw)
             }
@@ -362,7 +320,7 @@ object ToolArt {
                 val cw = 0.55f + 0.45f * size; val br = 0.18f + 0.3f * size; val len = 4f
                 val p = Path().apply { moveTo(-cw, l - len); lineTo(-br * 1.15f, l - br * 1.2f); quadTo(0f, l - br * 0.2f, br * 1.15f, l - br * 1.2f); lineTo(cw, l - len); close() }
                 shaded(cv, p, cw, metal)
-                fill(mix(ink, GRAPHITE, 0.5f)); cv.drawCircle(0f, l - br, br, paint)
+                fill(Shade.mix(ink, GRAPHITE, 0.5f)); cv.drawCircle(0f, l - br, br, paint)
                 fill(0x66FFFFFF); cv.drawCircle(-br * 0.35f, l - br * 1.35f, br * 0.35f, paint)
                 Point(len, cw)
             }
@@ -378,14 +336,14 @@ object ToolArt {
     }
 
     /** The ink as it shows through a pen: paler when the ink is see-through (opacity). */
-    private fun shownInk(ink: Int, st: BrushStyle?) = mix(ink, WHITE, (1f - (st?.opacity ?: 1f)) * 0.55f)
+    private fun shownInk(ink: Int, st: BrushStyle?) = Shade.mix(ink, WHITE, (1f - (st?.opacity ?: 1f)) * 0.55f)
 
     /** Parts showing the ink itself (refill, clicker): shinier for a metallic finish. */
     private fun inkPart(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, c: Int, rad: Float, st: BrushStyle?) =
         cyl(cv, l, t, rt, b, c, rad, if (st?.finish == Finish.METALLIC) 0.85f else 0.4f)
 
     private fun pen(cv: Canvas, ink0: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.PEN); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.PEN); val hw = s.widthMm / 2; val l = s.lengthMm
         val ink = shownInk(ink0, st)
         val glitter = st?.finish == Finish.GLITTER
         val size = st?.sizeMm ?: 0.5f
@@ -395,7 +353,7 @@ object ToolArt {
         when (body) {
             Body.SOFT -> {
                 // A Japanese gel pen: frosted pastel barrel with the refill showing, soft dotted grip, clicker in the ink colour.
-                val c = pastel(ink0, 0xFFC9D9F2.toInt()); val cl = mix(c, WHITE, 0.45f)
+                val c = pastel(ink0, 0xFFC9D9F2.toInt()); val cl = Shade.mix(c, WHITE, 0.45f)
                 inkPart(cv, -2.6f, 0f, 2.6f, 9f, ink, 2.6f, st)
                 val pt = penPoint(cv, l, ink, st, SILVER)
                 val nose = l - pt.len + 0.7f
@@ -406,19 +364,19 @@ object ToolArt {
                 val rw = (0.6f + size * 0.35f).coerceAtMost(1.6f)
                 rrect(cv, -rw, 12f, rw, l - 20, rw, withAlpha(ink, 0.5f))
                 if (st?.finish == Finish.GLOSSY || st?.finish == Finish.METALLIC) { fill(0x66FFFFFF); cv.drawRect(-rw * 0.5f, 13f, -rw * 0.1f, l - 21, paint) }
-                band(cv, hw, l - 37, l - 18, mix(c, WHITE, 0.08f), frosted = true)
-                dots(cv, -hw, l - 36, hw, l - 19, withAlpha(mix(c, BLACK, 0.28f), 0.5f), 2.2f, 0.38f)
+                band(cv, hw, l - 37, l - 18, Shade.mix(c, WHITE, 0.08f), frosted = true)
+                dots(cv, -hw, l - 36, hw, l - 19, withAlpha(Shade.mix(c, BLACK, 0.28f), 0.5f), 2.2f, 0.38f)
                 if (glitter) sparkle(cv, hw, 8f, l - 38)
                 cv.restore(); outline(cv, prof, 0x22)
-                rrect(cv, hw - 1.4f, 6.5f, hw + 1.4f, 33f, 1.4f, mix(cl, WHITE, 0.4f), outline = true)
+                rrect(cv, hw - 1.4f, 6.5f, hw + 1.4f, 33f, 1.4f, Shade.mix(cl, WHITE, 0.4f), outline = true)
                 // The line width printed on the clip, as gel pens have.
-                barrelText(cv, String.format(Locale.ROOT, "%.1f", size), hw, 19f, 1.7f, withAlpha(mix(ink0, BLACK, 0.3f), 0.85f))
+                barrelText(cv, String.format(Locale.ROOT, "%.1f", size), hw, 19f, 1.7f, withAlpha(Shade.mix(ink0, BLACK, 0.3f), 0.85f))
                 fill(c); cv.drawCircle(hw, 31.6f, 1.6f, paint)
             }
             Body.ACADEMIA -> {
                 // A fountain pen: the gold nib tucked under the section, ink-tinted lacquer, brass bands and clip.
                 // The nib widens with the line, and a chisel (italic) nib is cut flat (TOOL-08).
-                val lac = mix(ink0, LACQUER, 0.78f)
+                val lac = Shade.mix(ink0, LACQUER, 0.78f)
                 val f = 0.75f + 0.35f * ((size - 0.2f) / 2.8f).coerceIn(0f, 1f)
                 val tipW = if (st?.nib == Nib.CHISEL) (size * 0.5f).coerceIn(0.6f, 1.6f) else 0.55f * f
                 val nib = Path().apply {
@@ -426,16 +384,16 @@ object ToolArt {
                     if (st?.nib == Nib.CHISEL) lineTo(tipW, l - 1.1f) else quadTo(0f, l - 0.1f, tipW, l - 1.1f)
                     cubicTo(0.9f * f + tipW * 0.5f, l - 2.2f, 2.5f * f, l - 7, 2.3f * f, l - 15); close()
                 }
-                shaded(cv, nib, 2.4f * f, if (st?.finish == Finish.METALLIC) mix(GOLD, WHITE, 0.15f) else GOLD)
-                fill(mix(GOLD, BLACK, 0.55f)); cv.drawCircle(0f, l - 7.4f, 0.45f * f, paint)
-                fill(mix(GOLD, BLACK, 0.5f)); paint.strokeWidth = 0.25f; cv.drawLine(0f, l - 7f, 0f, l - 1.4f, paint)
+                shaded(cv, nib, 2.4f * f, if (st?.finish == Finish.METALLIC) Shade.mix(GOLD, WHITE, 0.15f) else GOLD)
+                fill(Shade.mix(GOLD, BLACK, 0.55f)); cv.drawCircle(0f, l - 7.4f, 0.45f * f, paint)
+                fill(Shade.mix(GOLD, BLACK, 0.5f)); paint.strokeWidth = 0.25f; cv.drawLine(0f, l - 7f, 0f, l - 1.4f, paint)
                 val prof = profile(hw - 0.2f, 30f, 2f, l - 24, l - 10.5f, 2.3f)
                 fillPath(cv, prof, hw, lac); outline(cv, prof, 0x30)
                 cyl(cv, -hw + 0.1f, l - 25.4f, hw - 0.1f, l - 23.4f, GOLD, 0.4f, 0.75f)
                 cyl(cv, -hw - 0.3f, 0f, hw + 0.3f, 39.5f, lac, hw, 0.4f)
                 cyl(cv, -hw - 0.35f, 34f, hw + 0.35f, 37.6f, GOLD, 0.5f, 0.75f)
                 cyl(cv, hw - 1.1f, 3f, hw + 1.2f, 30f, GOLD, 1.1f, 0.75f)
-                fill(mix(GOLD, WHITE, 0.2f)); cv.drawCircle(hw + 0.05f, 29.2f, 1.4f, paint)
+                fill(Shade.mix(GOLD, WHITE, 0.2f)); cv.drawCircle(hw + 0.05f, 29.2f, 1.4f, paint)
                 if (glitter) sparkle(cv, hw, 41f, l - 27)
             }
             Body.POP -> {
@@ -450,7 +408,7 @@ object ToolArt {
                 band(cv, hw, l - 17, l, 0xFFFBF7F0.toInt())
                 if (glitter) sparkle(cv, hw, 34f, l - 19)
                 cv.restore(); outline(cv, prof, 0x30)
-                cyl(cv, hw - 1.3f, 4f, hw + 1.9f, 26f, mix(b, WHITE, 0.35f), 1.6f, 0.6f)
+                cyl(cv, hw - 1.3f, 4f, hw + 1.9f, 26f, Shade.mix(b, WHITE, 0.35f), 1.6f, 0.6f)
                 fill(0xFFFFE066.toInt()); cv.drawCircle(hw + 0.3f, 6.5f, 2.1f, paint)
                 // A dab of the ink on the cap end shows the colour at a glance.
                 inkPart(cv, -1.6f, -0.4f, 1.6f, 2.2f, ink, 1.4f, st)
@@ -458,22 +416,16 @@ object ToolArt {
         }
     }
 
-    /** A graphite pencil's grade, from its hardness slider: 4H (hardest) to 6B (softest). */
-    fun grade(hardness: Float): String {
-        val grades = arrayOf("4H", "2H", "H", "HB", "B", "2B", "4B", "6B")
-        return grades[(hardness.coerceIn(0f, 1f) * (grades.size - 1) + 0.5f).toInt()]
-    }
-
     private fun pencil(cv: Canvas, ink: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.PENCIL); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm; val third = w / 3
+        val s = ToolSize.of(ToolType.PENCIL); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm; val third = w / 3
         val t = (((st?.sizeMm ?: 0.6f) - 0.3f) / 1.7f).coerceIn(0f, 1f)
         val hard = st?.hardness ?: 0.5f
         val graphite = hsv(ink)[1] < 0.15f
         // The lead: graphite is silvery when hard and near black when soft; a coloured lead is its colour.
-        val leadC = if (graphite) mix(0xFF9A9CA3.toInt(), 0xFF26262B.toInt(), hard) else mix(ink, BLACK, 0.1f + hard * 0.25f)
+        val leadC = if (graphite) Shade.mix(0xFF9A9CA3.toInt(), 0xFF26262B.toInt(), hard) else Shade.mix(ink, BLACK, 0.1f + hard * 0.25f)
         fun hex(c: Int, t0: Float, b: Float) {
-            fill(mix(c, BLACK, 0.16f)); cv.drawRect(-hw, t0, -hw + third, b, paint)
-            fill(mix(c, WHITE, 0.2f)); cv.drawRect(-hw + third, t0, hw - third, b, paint)
+            fill(Shade.mix(c, BLACK, 0.16f)); cv.drawRect(-hw, t0, -hw + third, b, paint)
+            fill(Shade.mix(c, WHITE, 0.2f)); cv.drawRect(-hw + third, t0, hw - third, b, paint)
             fill(c); cv.drawRect(hw - third, t0, hw, b, paint)
             r.set(-hw, t0, hw, b); edge(cv, 0x26)
         }
@@ -506,16 +458,16 @@ object ToolArt {
                 val c = pastel(ink, 0xFFF3C6D3.toInt())
                 hex(c, 11f, top)
                 cyl(cv, -hw + 0.2f, 0f, hw - 0.2f, 7.6f, 0xFFF7D6DD.toInt(), 2.4f, 0.3f)
-                cyl(cv, -hw - 0.2f, 6.6f, hw + 0.2f, 11.6f, mix(c, WHITE, 0.55f), 0.8f, 0.6f)
+                cyl(cv, -hw - 0.2f, 6.6f, hw + 0.2f, 11.6f, Shade.mix(c, WHITE, 0.55f), 0.8f, 0.6f)
                 sharpened(c, CEDAR, top)
                 if (graphite) barrelText(cv, grade(hard), 0f, 46f, 2.3f, 0x99303034.toInt())
                 else { fill(withAlpha(ink, 0.9f)); cv.drawRect(-hw, 40f, hw, 42f, paint) }
             }
             Body.ACADEMIA -> {
-                val c = mix(ink, 0xFF1F3A2E.toInt(), 0.75f)
+                val c = Shade.mix(ink, 0xFF1F3A2E.toInt(), 0.75f)
                 hex(c, 4f, top)
                 fill(GOLD); cv.drawRect(-hw, 14f, hw, 14.8f, paint); cv.drawRect(-hw, 16f, hw, 16.4f, paint)
-                cyl(cv, -hw, 0f, hw, 4.6f, mix(c, BLACK, 0.3f), 1.6f, 0.3f)
+                cyl(cv, -hw, 0f, hw, 4.6f, Shade.mix(c, BLACK, 0.3f), 1.6f, 0.3f)
                 sharpened(c, 0xFFD9B27C.toInt(), top)
                 barrelText(cv, if (graphite) grade(hard) else "\u25CF", 0f, 44f, 2.3f, GOLD)
             }
@@ -532,7 +484,7 @@ object ToolArt {
     }
 
     private fun highlighter(cv: Canvas, ink: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.HIGHLIGHTER); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.HIGHLIGHTER); val hw = s.widthMm / 2; val l = s.lengthMm
         val soft = pastel(ink, 0xFFFFE9A0.toInt())
         val size = st?.sizeMm ?: 4.5f
         // The nib follows the settings (TOOL-08): a flat chisel as wide as its line, or a round bullet.
@@ -540,7 +492,7 @@ object ToolArt {
         val cw: Float
         if (st?.nib == Nib.ROUND) {
             cw = (size * 0.32f).coerceIn(0.9f, hw * 0.55f)
-            fill(0); gradient(-cw, cw, intArrayOf(mix(ink, BLACK, 0.2f), mix(ink, WHITE, 0.4f), ink, mix(ink, BLACK, 0.18f)), floatArrayOf(0f, 0.3f, 0.62f, 1f))
+            fill(0); gradient(-cw, cw, intArrayOf(Shade.mix(ink, BLACK, 0.2f), Shade.mix(ink, WHITE, 0.4f), ink, Shade.mix(ink, BLACK, 0.18f)), floatArrayOf(0f, 0.3f, 0.62f, 1f))
             r.set(-cw, nibTop, cw, l); cv.drawRoundRect(r, cw, cw, paint)
         } else {
             cw = (size * 0.48f).coerceIn(1.0f, hw * 0.7f)
@@ -548,13 +500,13 @@ object ToolArt {
                 moveTo(-cw, nibTop); lineTo(cw, nibTop); lineTo(cw, l - 3.4f); quadTo(cw, l - 2.6f, cw - 1.2f, l - 2.3f)
                 lineTo(-cw + 1.2f, l - 0.2f); quadTo(-cw, l, -cw, l - 1.2f); close()
             }
-            shaded(cv, nib, cw, mix(ink, WHITE, 0.15f))
+            shaded(cv, nib, cw, Shade.mix(ink, WHITE, 0.15f))
         }
         val prof = profile(hw, 0f, hw * 0.8f, l - 14, l - 7, maxOf(hw * 0.5f, cw + 0.8f))
         val frosted = body == Body.SOFT
         val (base, cap) = when (body) {
-            Body.SOFT -> mix(soft, WHITE, 0.6f) to soft
-            Body.ACADEMIA -> mix(ink, LACQUER, 0.8f) to mix(ink, LACQUER, 0.8f)
+            Body.SOFT -> Shade.mix(soft, WHITE, 0.6f) to soft
+            Body.ACADEMIA -> Shade.mix(ink, LACQUER, 0.8f) to Shade.mix(ink, LACQUER, 0.8f)
             Body.POP -> contrast(ink) to bright(ink)
         }
         fillPath(cv, prof, hw, base, frosted)
@@ -569,7 +521,7 @@ object ToolArt {
             }
             Body.POP -> { var y = 28f; fill(withAlpha(WHITE, 0.5f)); while (y < l - 16) { cv.drawRect(-hw, y, hw, y + 1.6f, paint); y += 3.6f } }
         }
-        band(cv, hw, l - 14, l, if (frosted) mix(soft, BLACK, 0.08f) else mix(ink, BLACK, 0.15f), frosted)
+        band(cv, hw, l - 14, l, if (frosted) Shade.mix(soft, BLACK, 0.08f) else Shade.mix(ink, BLACK, 0.15f), frosted)
         cv.restore(); outline(cv, prof, 0x30)
     }
 
@@ -580,7 +532,7 @@ object ToolArt {
      * wax (TOOL-08). ACADEMIA holds the wax in a lacquered clutch holder with a brass collar.
      */
     private fun wax(cv: Canvas, ink: Int, body: Body, st: BrushStyle?) {
-        val s = size(ToolType.WAX); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.WAX); val w = s.widthMm; val hw = w / 2; val l = s.lengthMm
         val size = st?.sizeMm ?: 2.5f
         val grain = st?.grain ?: 0.5f
         val paperEnd = l - 16f
@@ -594,11 +546,11 @@ object ToolArt {
             lineTo(hw * 0.94f, paperEnd - 2f); close()
         }
         // Wax is glossy: a narrow bright streak over the colour.
-        gradient(-hw, hw, intArrayOf(mix(ink, BLACK, 0.3f), mix(ink, WHITE, 0.15f), mix(ink, WHITE, 0.55f), ink, mix(ink, BLACK, 0.25f)), floatArrayOf(0f, 0.22f, 0.3f, 0.55f, 1f))
+        gradient(-hw, hw, intArrayOf(Shade.mix(ink, BLACK, 0.3f), Shade.mix(ink, WHITE, 0.15f), Shade.mix(ink, WHITE, 0.55f), ink, Shade.mix(ink, BLACK, 0.25f)), floatArrayOf(0f, 0.22f, 0.3f, 0.55f, 1f))
         cv.drawPath(cone, paint); edgePaint.color = 0x22000000; cv.drawPath(cone, edgePaint)
         cv.save(); cv.clipPath(cone)
         // A worn facet near the tip, where it has been drawing.
-        fill(withAlpha(mix(ink, WHITE, 0.35f), 0.55f))
+        fill(withAlpha(Shade.mix(ink, WHITE, 0.35f), 0.55f))
         cv.save(); cv.rotate(-28f, 0f, l - tipR * 2f); r.set(-tipR * 1.3f, l - tipR * 3.4f, tipR * 0.6f, l - tipR * 0.6f); cv.drawOval(r, paint); cv.restore()
         if (grain > 0.05f) {
             val rnd = Random(31)
@@ -619,7 +571,7 @@ object ToolArt {
         }
         when (body) {
             Body.ACADEMIA -> {
-                val lac = mix(ink, LACQUER, 0.82f)
+                val lac = Shade.mix(ink, LACQUER, 0.82f)
                 fillPath(cv, barrel, hw, lac); outline(cv, barrel, 0x30)
                 // A knurled brass collar gripping the wax.
                 cyl(cv, -hw - 0.3f, paperEnd - 5f, hw + 0.3f, paperEnd + 1.4f, GOLD, 0.8f, 0.75f)
@@ -644,7 +596,7 @@ object ToolArt {
                 cv.drawLine(hw * 0.55f, 2.5f, hw * 0.55f, paperEnd, paint); paint.style = Paint.Style.FILL
                 cv.restore(); outline(cv, barrel, 0x30)
                 // The flat end shows the wax inside.
-                rrect(cv, -hw + 0.8f, -0.4f, hw - 0.8f, 1.2f, 0.6f, mix(ink, BLACK, 0.1f))
+                rrect(cv, -hw + 0.8f, -0.4f, hw - 0.8f, 1.2f, 0.6f, Shade.mix(ink, BLACK, 0.1f))
                 fill(0xDDFBF5E6.toInt()); r.set(hw * 0.55f - 1.1f, 1.6f, hw * 0.55f + 1.1f, 4.4f); cv.drawRoundRect(r, 0.5f, 0.5f, paint)
             }
         }
@@ -655,7 +607,7 @@ object ToolArt {
      * big to small, marked 1 to 3 (heading levels), and a hang hole at the top.
      */
     private fun stencil(cv: Canvas) {
-        val s = size(ToolType.HEADING); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.HEADING); val hw = s.widthMm / 2; val l = s.lengthMm
         val layer = cv.saveLayer(-hw - 1f, -1f, hw + 1f, l + 1f, null)
         rrect(cv, -hw, 0f, hw, l, 3f, 0xB8A9C7DA.toInt())
         // A sheen down the left edge, like moulded plastic.
@@ -680,7 +632,7 @@ object ToolArt {
      * joined at the top, bowed apart and nearly meeting at rounded tips, with ridges to hold.
      */
     private fun tweezers(cv: Canvas) {
-        val s = size(ToolType.TWEEZERS); val hw = s.widthMm / 2; val l = s.lengthMm
+        val s = ToolSize.of(ToolType.TWEEZERS); val hw = s.widthMm / 2; val l = s.lengthMm
         for (side in intArrayOf(1, -1)) {
             val arm = Path().apply {
                 moveTo(0f, 0.6f)
@@ -722,8 +674,8 @@ object ToolArt {
 
     /** Fills [path] as round plastic or lacquer lit from the left ([frosted] for pale frosted plastic). */
     private fun fillPath(cv: Canvas, path: Path, hw: Float, c: Int, frosted: Boolean = false) {
-        if (frosted) gradient(-hw, hw, intArrayOf(mix(c, BLACK, 0.12f), mix(c, WHITE, 0.5f), mix(c, WHITE, 0.3f), c, mix(c, BLACK, 0.14f)), floatArrayOf(0f, 0.24f, 0.42f, 0.72f, 1f))
-        else gradient(-hw, hw, intArrayOf(mix(c, BLACK, 0.3f), mix(c, WHITE, 0.27f), mix(c, WHITE, 0.45f), c, mix(c, BLACK, 0.12f), mix(c, BLACK, 0.34f)), floatArrayOf(0f, 0.2f, 0.32f, 0.55f, 0.82f, 1f))
+        if (frosted) gradient(-hw, hw, intArrayOf(Shade.mix(c, BLACK, 0.12f), Shade.mix(c, WHITE, 0.5f), Shade.mix(c, WHITE, 0.3f), c, Shade.mix(c, BLACK, 0.14f)), floatArrayOf(0f, 0.24f, 0.42f, 0.72f, 1f))
+        else gradient(-hw, hw, intArrayOf(Shade.mix(c, BLACK, 0.3f), Shade.mix(c, WHITE, 0.27f), Shade.mix(c, WHITE, 0.45f), c, Shade.mix(c, BLACK, 0.12f), Shade.mix(c, BLACK, 0.34f)), floatArrayOf(0f, 0.2f, 0.32f, 0.55f, 0.82f, 1f))
         cv.drawPath(path, paint)
     }
 
@@ -753,20 +705,20 @@ object ToolArt {
 
     /** A round part lit from the upper left: darker at both edges, a soft highlight a third of the way across. */
     private fun cyl(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, c: Int, rad: Float = 1.5f, gloss: Float = 0.45f) {
-        gradient(l, rt, intArrayOf(mix(c, BLACK, 0.28f), mix(c, WHITE, gloss * 0.6f), mix(c, WHITE, gloss), c, mix(c, BLACK, 0.12f), mix(c, BLACK, 0.32f)),
+        gradient(l, rt, intArrayOf(Shade.mix(c, BLACK, 0.28f), Shade.mix(c, WHITE, gloss * 0.6f), Shade.mix(c, WHITE, gloss), c, Shade.mix(c, BLACK, 0.12f), Shade.mix(c, BLACK, 0.32f)),
             floatArrayOf(0f, 0.2f, 0.32f, 0.55f, 0.82f, 1f))
         r.set(l, t, rt, b); cv.drawRoundRect(r, rad, rad, paint); edge(cv, 0x26, rad)
     }
 
     /** Frosted pastel plastic: a pale body with a wide soft sheen and no hard highlight. */
     private fun frost(cv: Canvas, l: Float, t: Float, rt: Float, b: Float, c: Int, rad: Float) {
-        gradient(l, rt, intArrayOf(mix(c, BLACK, 0.1f), mix(c, WHITE, 0.5f), mix(c, WHITE, 0.3f), c, mix(c, BLACK, 0.1f)), floatArrayOf(0f, 0.24f, 0.42f, 0.72f, 1f))
+        gradient(l, rt, intArrayOf(Shade.mix(c, BLACK, 0.1f), Shade.mix(c, WHITE, 0.5f), Shade.mix(c, WHITE, 0.3f), c, Shade.mix(c, BLACK, 0.1f)), floatArrayOf(0f, 0.24f, 0.42f, 0.72f, 1f))
         r.set(l, t, rt, b); cv.drawRoundRect(r, rad, rad, paint); edge(cv, 0x1C, rad)
     }
 
     /** Fills [path] lit from the left, with a faint outline (software canvas only, see [draw]). */
     private fun shaded(cv: Canvas, path: Path, hw: Float, c: Int) {
-        gradient(-hw, hw, intArrayOf(mix(c, BLACK, 0.22f), mix(c, WHITE, 0.32f), c, mix(c, BLACK, 0.2f)), floatArrayOf(0f, 0.3f, 0.62f, 1f))
+        gradient(-hw, hw, intArrayOf(Shade.mix(c, BLACK, 0.22f), Shade.mix(c, WHITE, 0.32f), c, Shade.mix(c, BLACK, 0.2f)), floatArrayOf(0f, 0.3f, 0.62f, 1f))
         cv.drawPath(path, paint); edgePaint.color = 0x22000000; cv.drawPath(path, edgePaint)
     }
 
@@ -832,11 +784,31 @@ object ToolArt {
 
     private fun withAlpha(c: Int, a: Float) = (c and 0xFFFFFF) or ((a * 255).toInt() shl 24)
 
-    /** Rough perceived lightness, 0 (black) to 1 (white), to pick ink that shows on a colour. */
-    fun luma(c: Int): Float = (0.2126f * ((c shr 16) and 0xFF) + 0.7152f * ((c shr 8) and 0xFF) + 0.0722f * (c and 0xFF)) / 255f
+    companion object {
+        /** How tall roll [tape] stands lying on its side, from how wide its tape is. */
+        fun rollHeight(tape: Sheet) = (3f + tape.size.height.toFloat() * 0.62f).coerceIn(5.5f, 14f)
 
-    fun mix(a: Int, b: Int, t: Float): Int {
-        fun ch(s: Int) = (((a shr s) and 0xFF) * (1 - t) + ((b shr s) and 0xFF) * t).toInt().coerceIn(0, 255)
-        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+        /** The roll's middle (its loose end reaches further right), and half its width and depth as seen. */
+        const val ROLL_X = -2.4f
+        const val ROLL_RX = 11.6f
+        const val ROLL_RY = 4.4f
+
+        /** A graphite pencil's grade, from its hardness slider: 4H (hardest) to 6B (softest). */
+        fun grade(hardness: Float): String {
+            val grades = arrayOf("4H", "2H", "H", "HB", "B", "2B", "4B", "6B")
+            return grades[(hardness.coerceIn(0f, 1f) * (grades.size - 1) + 0.5f).toInt()]
+        }
+
+        /** Pixels per millimetre for cached tool pictures: a little sharper than a 320 dpi screen. */
+        private const val PX_PER_MM = 14f
+        private const val WHITE = 0xFFFFFFFF.toInt()
+        private const val BLACK = 0xFF000000.toInt()
+        private const val GOLD = 0xFFC9A24E.toInt()
+        private const val SILVER = 0xFFC9CCD2.toInt()
+        private const val LACQUER = 0xFF1C1816.toInt()
+        private const val CEDAR = 0xFFE2BF8E.toInt()
+        private const val GRAPHITE = 0xFF4A4A50.toInt()
     }
+
+    private data class Key(val tool: ToolType, val look: ToolLook?, val roll: Boolean = false)
 }

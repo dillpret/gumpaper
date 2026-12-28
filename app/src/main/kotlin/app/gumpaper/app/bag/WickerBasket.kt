@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import app.gumpaper.app.ui.Shade
 
 /** The worktable's woven wicker wastebasket, tapering to its base, with a lid that lifts (SAFE-15). */
 internal object WickerBasket {
@@ -25,7 +26,7 @@ internal object WickerBasket {
     private fun weave(canvas: Canvas, b: RectF, base: Int, inset: Float) {
         val rows = 7; val rh = b.height() / rows
         for (i in 0 until rows) {
-            paint.color = if (i % 2 == 0) ToolArt.mix(base, 0xFF000000.toInt(), 0.12f) else ToolArt.mix(base, 0xFFFFFFFF.toInt(), 0.1f)
+            paint.color = if (i % 2 == 0) Shade.mix(base, 0xFF000000.toInt(), 0.12f) else Shade.mix(base, 0xFFFFFFFF.toInt(), 0.1f)
             canvas.drawRect(b.left, b.top + i * rh, b.right, b.top + i * rh + rh * 0.55f, paint)
         }
         paint.color = 0x33000000; paint.strokeWidth = 2f
@@ -38,9 +39,9 @@ internal object WickerBasket {
     private fun rimAndLid(canvas: Canvas, b: RectF, base: Int, open: Float) {
         val lift = 10f * open
         canvas.save(); canvas.rotate(-30f * open, b.left, b.top)
-        paint.color = ToolArt.mix(base, 0xFF000000.toInt(), 0.25f)
+        paint.color = Shade.mix(base, 0xFF000000.toInt(), 0.25f)
         canvas.drawRoundRect(RectF(b.left - 5, b.top - 9 - lift, b.right + 5, b.top - lift), 5f, 5f, paint)
-        paint.color = ToolArt.mix(base, 0xFF000000.toInt(), 0.4f)
+        paint.color = Shade.mix(base, 0xFF000000.toInt(), 0.4f)
         canvas.drawRoundRect(RectF(b.centerX() - 10, b.top - 15 - lift, b.centerX() + 10, b.top - 8 - lift), 3f, 3f, paint)
         canvas.restore()
     }

@@ -13,6 +13,9 @@ import android.view.WindowInsets
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.ui.Ui
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
@@ -66,7 +69,7 @@ class StudyTopEdgeTest {
             // (Not rect(): the left-handed satchel is drawn mirrored, which moves its reported corner.)
             add("satchel" to study.satchel.let { v -> val o = rect(study); Rect(v.left + o.left, v.top + o.top, v.right + o.left, v.bottom + o.top) })
             for (d in listOf("New note", "Paste", "Place a passage", "Add a picture", "Undo", "Redo", "Help guide", "Focused note")) find(study, d)?.let { add(d to rect(it)) }
-            add("reference pills" to rect(study.navView))
+            add("reference pills" to rect(study.topRow.nav))
         }
         val screen = rect(study)
         return shown.filter { !screen.contains(it.second) }.map { "${it.first} off screen at ${it.second}" } +
@@ -75,9 +78,9 @@ class StudyTopEdgeTest {
 
     private fun ready(s: ActivityScenario<MainActivity>, left: Boolean) {
         waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
-        if (on(s) { a -> a.study!!.leftHanded } != left) {
+        if (on(s) { a -> a.study!!.table.leftHanded } != left) {
             on(s) { a -> Ui.setLeftHanded(a, left); a.recreate() }
-            waitFor("the other hand") { on(s) { a -> a.study?.leftHanded == left && a.study!!.width > 0 } }
+            waitFor("the other hand") { on(s) { a -> a.study?.table?.leftHanded == left && a.study!!.width > 0 } }
         }
         on(s) { a -> a.study!!.closeNotebook() }
         inst.waitForIdleSync()
@@ -98,7 +101,7 @@ class StudyTopEdgeTest {
                     ready(s, left)
                     val hand = if (left) "left" else "right"
                     for (share in listOf(0.15, 0.35, 0.5, 2.0 / 3, 0.85)) {
-                        on(s) { a -> a.study!!.setSplit(share, collapsed = false) }
+                        on(s) { a -> a.study!!.marginPanel.setSplit(share, collapsed = false) }
                         inst.waitForIdleSync()
                         assertEquals("$hand-handed, margin share $share", emptyList<String>(), on(s, ::clashes))
                         if (share > 0.6 && share < 0.7) shot("20-top-edge-margin-open-$hand")
@@ -107,30 +110,30 @@ class StudyTopEdgeTest {
 
                     waitFor("gesture navigation") { on(s) { a -> a.window.decorView.rootWindowInsets.getInsets(WindowInsets.Type.systemGestures()).let { minOf(it.left, it.right) } > 0 } }
                     fun drag(): Boolean {
-                        on(s) { a -> a.study!!.setSplit(0.5, collapsed = true) }
+                        on(s) { a -> a.study!!.marginPanel.setSplit(0.5, collapsed = true) }
                         inst.waitForIdleSync(); Thread.sleep(700) // the system hears of the handle's place a little later
                         val r = on(s) { a -> rect(a.study!!) }
                         val from = if (left) r.left + 8 else r.right - 8
                         shell("input swipe $from ${r.centerY()} ${r.centerX()} ${r.centerY()} 500")
                         Thread.sleep(500)
-                        return on(s) { a -> !a.study!!.marginCollapsed }
+                        return on(s) { a -> !a.study!!.marginPanel.collapsed }
                     }
                     // Without the handle's claim on the edge, the same drag is Android's: this is the
                     // bug, and it shows that the drag below really meets the Back swipe.
-                    on(s) { a -> a.study!!.marginHandle.reachable = false }
+                    on(s) { a -> a.study!!.marginPanel.divider.reachable = false }
                     val unguarded = drag()
                     Log.i("GumPaperTest", "handle drag, $hand-handed, edge not claimed: opened=$unguarded")
-                    on(s) { a -> a.study!!.marginHandle.reachable = true }
+                    on(s) { a -> a.study!!.marginPanel.divider.reachable = true }
                     assertTrue("the handle drags open, $hand-handed", drag())
                     assertEquals(0.5, on(s) { a -> a.study!!.margin.width / a.study!!.width.toDouble() }, 0.05)
                     assertTrue("the Back swipe takes an unclaimed edge drag, $hand-handed", !unguarded)
                     // Covered by the workshop, the edge belongs to Back again.
-                    on(s) { a -> a.study!!.collapseMargin(); a.study!!.bag.openWorkshop() }
-                    assertTrue(on(s) { a -> a.study!!.marginHandle.systemGestureExclusionRects.isEmpty() })
+                    on(s) { a -> a.study!!.marginPanel.close(); a.study!!.bag.openWorkshop() }
+                    assertTrue(on(s) { a -> a.study!!.marginPanel.divider.systemGestureExclusionRects.isEmpty() })
                     on(s) { a -> a.study!!.bag.closeWorkshop() }
-                    assertEquals(1, on(s) { a -> a.study!!.marginHandle.systemGestureExclusionRects.size })
+                    assertEquals(1, on(s) { a -> a.study!!.marginPanel.divider.systemGestureExclusionRects.size })
                 }
-                on(s) { a -> a.study!!.setSplit(0.5, collapsed = true) }
+                on(s) { a -> a.study!!.marginPanel.setSplit(0.5, collapsed = true) }
             }
         } finally {
             if (!wasGestures) shell("cmd overlay enable-exclusive --category $buttons")

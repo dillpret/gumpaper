@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.OverScroller
+import app.gumpaper.app.ui.PressRipple
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget

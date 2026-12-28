@@ -8,8 +8,8 @@ import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import app.gumpaper.app.Ui
 import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize

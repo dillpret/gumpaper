@@ -12,7 +12,8 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.gumpaper.app.study.ClipArt
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -103,13 +104,13 @@ class ClippingTest {
     }
 
     private fun clickText(s: ActivityScenario<MainActivity>, text: String) = on(s) { a ->
-        val v = find(a.study!!.pickerView) { it is TextView && it.text.toString() == text && it.hasOnClickListeners() } ?: throw AssertionError("no '$text' in the picker")
+        val v = find(a.study!!.picker.view) { it is TextView && it.text.toString() == text && it.hasOnClickListeners() } ?: throw AssertionError("no '$text' in the picker")
         v.performClick()
     }
 
     /** A finger slid across the picker from verse [from] to verse [to]. */
     private fun sweep(s: ActivityScenario<MainActivity>, from: String, to: String) = on(s) { a ->
-        val card = a.study!!.pickerView!!
+        val card = a.study!!.picker.view!!
         fun at(text: String): Pair<Float, Float> {
             val v = find(card) { it is TextView && it.text.toString() == text && it.contentDescription?.startsWith("Verse") == true }!!
             val p = IntArray(2); v.getLocationInWindow(p); val o = IntArray(2); card.getLocationInWindow(o)
@@ -143,7 +144,7 @@ class ClippingTest {
             // CLIP-02: the picker opens over the page; books, then chapters, then a range of
             // verses chosen like days in a date range picker (owner 2026-12-21).
             on(s) { a -> a.study!!.inHand.openClipPicker() }
-            waitFor("picker") { on(s) { a -> a.study!!.pickerView != null } }
+            waitFor("picker") { on(s) { a -> a.study!!.picker.view != null } }
             shot("30-clip-picker-books")
             // CLIP-12: the second verse finishes it. The passage lies down by itself under the writing.
             stroke(s, (0..30).map { i -> on(s) { a -> a.study!!.notebook!!.view.pageScreen(0, 20.0 + i * 2, 30.0) }.let { (x, y) -> floatArrayOf(x, y + 10f * sin(i / 3f)) } })
@@ -153,7 +154,7 @@ class ClippingTest {
             clickText(s, "1")
             shot("31-clip-picker-verses")
             clickText(s, "2")
-            waitFor("laid by itself") { on(s) { a -> a.study!!.pickerView == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
+            waitFor("laid by itself") { on(s) { a -> a.study!!.picker.view == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
             assertTrue("nothing left in the hand", on(s) { a -> a.study!!.inHand.pendingReference == null })
             shot("31a-clip-landed")
             on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().single() }.let { c ->
@@ -180,10 +181,10 @@ class ClippingTest {
             waitFor("held clipping") { on(s) { a -> a.study!!.inHand.pendingReference != null } }
             // XREF-03: its verses change in the same picker, opened on its range.
             clickDesc(s, { it.study!!.inHand.pendingView }, "Change verses")
-            waitFor("range picker") { on(s) { a -> a.study!!.pickerView != null } }
+            waitFor("range picker") { on(s) { a -> a.study!!.picker.view != null } }
             shot("31b-clip-change-verses")
             clickText(s, "1"); clickText(s, "3")
-            waitFor("range changed") { on(s) { a -> a.study!!.pickerView == null } }
+            waitFor("range changed") { on(s) { a -> a.study!!.picker.view == null } }
             shot("32-clip-held")
 
             // CLIP-01: a tap on the page lays it down, one undo step.
@@ -244,7 +245,7 @@ class ClippingTest {
             // ENG-01: its lines are kept, and are what is drawn from now on, whatever would be set today.
             val done = current(); graph.saves.flush()
             val kept = FrozenLayout.decode(graph.reader.printedClip(done.printed!!)!!.layout)
-            val drawn = ClipArt(graph).layout(done, done.widthMm / 2)!!
+            val drawn = graph.clipArt().layout(done, done.widthMm / 2)!!
             assertEquals(done.widthMm, drawn.widthMm, 0.01)
             assertEquals(kept.lines.size, drawn.lines.size)
             val finished = current()
@@ -265,7 +266,7 @@ class ClippingTest {
             on(s) { a -> a.study!!.back() }
             assertTrue(on(s) { a -> a.study!!.notebook == null })
             waitFor("saved") { graph.reader.clipsFrom(bible.id).any { it.id == id } }
-            on(s) { a -> a.study!!.jumpTo(a.study!!.bookIndex("PSA"), 2) }
+            on(s) { a -> a.study!!.jumpTo(a.study!!.reading.scrollIndex("PSA"), 2) }
             on(s) { a -> a.study!!.links.refreshBacklinks() }
             waitFor("backlink") { on(s) { a -> a.study!!.page.backlinks.any { it.clip == id } } }
             shot("38-backlink-in-bible")
@@ -308,7 +309,7 @@ class ClippingTest {
                 fun clip(source: Id, parent: Id, y: Double) = ScriptureClip(
                     Surface(Id.new(), bible.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = parent, orderKey = "",
                         size = MmSize(50.0, 20.0), createdAt = now, modifiedAt = now, division = "bible:PSA"), source, "PSA", 2, 1, 2, 2, 5.0, y)
-                on(s) { a -> a.study!!.hand.selectPen(); a.study!!.pressNewNote() }
+                on(s) { a -> a.study!!.hand.selectPen(); a.study!!.notes.newNotePressed() }
                 val (x, y) = on(s) { a -> a.study!!.page.let { it.left + it.width * 0.4f to it.height * 0.5f } }
                 stroke(s, (0..20).map { i -> floatArrayOf(x + i * 6f, y) })
                 waitFor("a note") { on(s) { a -> a.study!!.doc.annotations(home).isNotEmpty() } }
@@ -318,7 +319,7 @@ class ClippingTest {
                 waitFor("saved") { laid.all { graph.reader.clipById(it.id) != null } && graph.reader.annotationOf(note.section) != null }
 
                 // From Psalms to a clipping on Genesis's page, then to one in a note there; Back returns each time.
-                val psalms = on(s) { a -> a.study!!.let { it.jumpTo(it.bookIndex("PSA"), 2); it.page.surface!! } }
+                val psalms = on(s) { a -> a.study!!.let { it.jumpTo(it.reading.scrollIndex("PSA"), 2); it.page.surface!! } }
                 for (c in laid.take(2)) {
                     on(s) { a -> a.study!!.links.goToClip(c.id) }
                     assertEquals("the book it lies in", home, on(s) { a -> a.study!!.page.surface })
@@ -331,7 +332,7 @@ class ClippingTest {
                 // A passage cut from another Bible opens in that Bible; Back returns to this one.
                 on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.links.showPassage(laid[2]) }
                 waitFor("the other Bible") { on(s) { a -> a.study!!.bible.id == other.id && a.study!!.page.surface != null } }
-                waitFor("at the passage") { on(s) { a -> a.study!!.let { it.page.surface == BibleShelf.scrolls(graph.reader, other)[it.bookIndex("PSA")].surface.id } } }
+                waitFor("at the passage") { on(s) { a -> a.study!!.let { it.page.surface == BibleShelf.scrolls(graph.reader, other)[it.reading.scrollIndex("PSA")].surface.id } } }
                 shot("39b-passage-in-other-bible")
                 on(s) { a -> a.study!!.back() }
                 waitFor("back in the first Bible") { on(s) { a -> a.study!!.bible.id == bible.id } }
@@ -342,7 +343,7 @@ class ClippingTest {
             graph.onSaveThread { s ->
                 graph.saves.flush()
                 // Its note opened the margin, which is remembered; the next tests start with it shut.
-                s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.nav.%'")
+                s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.journey.nav.%'")
                 s.setMeta(Settings.LAST_BIBLE, other.id.toString())
                 s.disposeBook(bible.id)
             }

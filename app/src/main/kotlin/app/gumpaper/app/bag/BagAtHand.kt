@@ -6,7 +6,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams
 import android.widget.PopupWindow
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.SatchelLook
@@ -23,8 +23,7 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     /** What the bag holds and how it looks, the same for everything opened over the workshop. */
     class Bag(
         val contents: () -> BagContents,
-        val styleOf: (Id) -> ToolLook?,
-        val inkArt: BagInkArt,
+        val art: BagArt,
         val look: () -> SatchelLook,
         val leftHanded: Boolean,
         /** The divider the bag opens at first. */
@@ -39,10 +38,10 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
 
     private val context: Context get() = over.context
     /** A ruler out of the bag, over what is decorated or drawn. */
-    val ruler: RulerOut = RulerOut(context, bag.contents, bag.styleOf) { satchel.out = it }.also { it.overlay.fingersDraw = bag.fingersWrite }
+    val ruler: RulerOut = RulerOut(context, bag.contents, bag.art.styleOf) { satchel.out = it }.also { it.overlay.fingersDraw = bag.fingersWrite }
     /** A ruler comes out or goes back whatever is in hand; anything else is taken in hand. */
     private val onPick: (BagContents.Item) -> Unit = { if (it.stationery.tool == ToolType.RULER) ruler.pick(it) else pick(it) }
-    val satchel: SatchelView = SatchelView(context, bag.contents, bag.styleOf, onPick, { open() }, bag.onCollection, bag.prints).also { v ->
+    val satchel: SatchelView = SatchelView(context, bag.contents, bag.art, onPick, { open() }, bag.onCollection, bag.prints).also { v ->
         v.look = bag.look(); v.elevation = Ui.dp(context, 3f)
         // CTRL-02: left-handed, it hangs on the other side, mirrored.
         if (bag.leftHanded) v.scaleX = -1f
@@ -82,9 +81,9 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
         sizes?.dismiss()
         val c = bag.contents()
         if (c.liveDividers.none { it.id == divider }) divider = bag.divider() ?: c.liveDividers.firstOrNull()?.id
-        OpenBagView(context, bag.contents, bag.styleOf, divider, holder?.takeIf { h -> c.containers.any { it.container.id == h && it.place.divider == divider } },
+        OpenBagView(context, bag.contents, bag.art, divider, holder?.takeIf { h -> c.containers.any { it.container.id == h && it.place.divider == divider } },
             onPick = { close(); onPick(it) }, onDivider = { divider = it }, onContainer = { holder = it }, onWorkshop = {}, onDismiss = ::close,
-            bibles = bag.books, inkArt = bag.inkArt,
+            bibles = bag.books,
             from = if (satchel.width == 0) null else OpenBagView.SatchelOrigin(
                 if (bag.leftHanded) satchel.right - satchel.flapLeft - CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,
                 satchel.top + satchel.flapBottom, satchel.k),

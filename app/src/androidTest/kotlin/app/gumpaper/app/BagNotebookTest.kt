@@ -10,17 +10,19 @@ import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.DecorBoard
 import app.gumpaper.app.bag.SatchelView
 import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
-import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.decor.Decor
+import java.io.File
+import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -28,8 +30,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 /**
  * Decorating the bag feels like writing in a notebook (owner, 2026-12-23): the satchel with its
@@ -92,13 +92,13 @@ class BagNotebookTest {
             fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.bag.openWorkshop().f() }
             fun <T> board(f: DecorBoard.() -> T): T = w { decorBoard!!.f() }
             fun strokes(o: Id) = w { workshop.contents.label(o).strokes.size }
-            fun things(o: Id) = w { DecorArt.decor(o, workshop.contents.decorOn(o)).pieces }
+            fun things(o: Id) = w { Decor.decode(workshop.contents.decorOn(o), o).pieces }
             fun tool(t: ToolType): BagContents.Item = w { workshop.contents.items.first { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
             val eraser = w { workshop.contents.eraser!! }; val pen = tool(ToolType.PEN); val tape = tool(ToolType.TAPE)
             val spine = BagInk.spineOf(bible.id); val spineWas = w { workshop.contents.label(spine) }
             val books = w { workshop.contents.liveDividers.first { it.icon == "book" } }; val divider = w { workshop.contents.liveDividers.first { it.icon != "book" } }
             val face = BagInk.faceOf(divider.id); val faceWas = w { workshop.contents.label(face) }
-            val coverWas = w { DecorArt.decor(bible.id, workshop.contents.decorOn(bible.id)) to booksOn(books.id).firstOrNull { it.id == bible.id } }
+            val coverWas = w { Decor.decode(workshop.contents.decorOn(bible.id), bible.id) to booksOn(books.id).firstOrNull { it.id == bible.id } }
             var made: Id? = null
             try {
                 // Up close, the satchel hangs over what is decorated: its eraser rubs out, its buckle opens the bag.

@@ -11,9 +11,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.bag.BookArt
-import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.DecorBoard
 import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.model.Book
@@ -83,7 +84,7 @@ class CoverDecorTest {
             waitFor("study screen") { on(s) { it.study != null } }
             fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.bag.openWorkshop().f() }
             fun <T> board(f: DecorBoard.() -> T): T = w { decorBoard!!.f() }
-            fun things(on: Id) = w { DecorArt.decor(on, workshop.contents.decorOn(on)).pieces }
+            fun things(on: Id) = w { Decor.decode(workshop.contents.decorOn(on), on).pieces }
             fun items(t: ToolType) = w { workshop.contents.items.filter { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
             val tape = items(ToolType.TAPE)[0]; val sticker = items(ToolType.STICKER)[0]
             val spine = BagInk.spineOf(bible.id); val divider = w { workshop.contents.liveDividers.first { it.icon != "book" } }; val face = BagInk.faceOf(divider.id)

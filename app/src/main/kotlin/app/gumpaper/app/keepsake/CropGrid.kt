@@ -15,7 +15,7 @@ import android.view.SoundEffectConstants
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.OverScroller
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.ink.Strokes

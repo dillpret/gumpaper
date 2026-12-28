@@ -11,6 +11,8 @@ import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.study.StudyScreen
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
@@ -64,7 +66,7 @@ class SeveralBiblesTest {
     }
 
     private fun tap(s: ActivityScenario<MainActivity>, words: String) = on(s) { a ->
-        (all(a.study!!.pickerView).firstOrNull { it is TextView && it.text.toString() == words && it.hasOnClickListeners() } ?: throw AssertionError("no '$words' in the picker")).performClick()
+        (all(a.study!!.picker.view).firstOrNull { it is TextView && it.text.toString() == words && it.hasOnClickListeners() } ?: throw AssertionError("no '$words' in the picker")).performClick()
     }
 
     /** Places Psalm 2:1-2 in the open notebook, from the Bible [chosen] names in the picker, or the one it starts on. */
@@ -72,7 +74,7 @@ class SeveralBiblesTest {
         val had = on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().map { it.id } }
         on(s) { a -> a.study!!.inHand.openClipPicker() }
         if (chosen != null) on(s) { a ->
-            val pills = all(a.study!!.pickerView).filter { it.contentDescription?.startsWith("From ") == true }
+            val pills = all(a.study!!.picker.view).filter { it.contentDescription?.startsWith("From ") == true }
             (pills.firstOrNull { it.contentDescription == chosen } ?: throw AssertionError("no '$chosen' among ${pills.map { it.contentDescription }}")).performClick()
         }
         shot("39c-two-bibles-picker")
@@ -107,7 +109,7 @@ class SeveralBiblesTest {
                 assertEquals("the default Bible", first.id, fromDefault.sourceBook)
                 val label = on(s) { a ->
                     a.study!!.inHand.openClipPicker()
-                    all(a.study!!.pickerView).mapNotNull { it.contentDescription?.toString() }.filter { it.startsWith("From ") }
+                    all(a.study!!.picker.view).mapNotNull { it.contentDescription?.toString() }.filter { it.startsWith("From ") }
                 }
                 assertEquals(BibleShelf.bibles(graph.reader, first.bag).size, label.size)
                 val chosen = place(s, label[number - 1])

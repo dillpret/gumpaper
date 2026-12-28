@@ -13,7 +13,9 @@ import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.export.Exporter
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookSheets
 import app.gumpaper.core.Id
 import app.gumpaper.core.export.ExportPlan
@@ -105,10 +107,10 @@ class ExportTest {
             val mode = on(s) { a -> a.study!!.notebook!! }
 
             // The share card from the page overview.
-            on(s) { a -> a.study!!.openPageOverview() }
+            on(s) { a -> a.study!!.notebookOver.openPages() }
             Thread.sleep(500)
             on(s) { a -> a.study!!.sharing.openNotebookExport(0) }
-            assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.sharing.exportCard != null })
+            assertTrue(on(s) { a -> a.study!!.notebookOver.pages == null && a.study!!.sharing.exportCard != null })
             shot("40-share-card")
             on(s) { a -> a.study!!.sharing.exportCard!!.choose(1, 2, ExportPlan.Format.PDF) }
             shot("40b-share-card-all-pages")

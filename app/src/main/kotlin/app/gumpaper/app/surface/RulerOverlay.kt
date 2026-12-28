@@ -11,7 +11,7 @@ import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
 import android.view.View
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.input.PalmRule

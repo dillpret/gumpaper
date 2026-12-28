@@ -6,6 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
@@ -96,11 +97,11 @@ object BookArt {
      * canvas turned [rotDeg] for it, its shadow still falls the way every other does, further off
      * while it is [lifted].
      */
-    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, rotDeg: Float = 0f, lifted: Boolean = false) {
+    fun draw(canvas: Canvas, b: BookCover, x: Float, y: Float, art: DecorArt, face: BagFace? = null, rotDeg: Float = 0f, lifted: Boolean = false) {
         val lift = if (lifted) 2.5f else 0f
         val a = Math.toRadians(-rotDeg.toDouble()); val dx = 1.2f + lift * 0.4f; val dy = 1.6f + lift
         shadowX = (dx * Math.cos(a) - dy * Math.sin(a)).toFloat(); shadowY = (dx * Math.sin(a) + dy * Math.cos(a)).toFloat()
-        if (b.spineOut) spine(canvas, b, x, y, face) else front(canvas, b, x, y, face)
+        if (b.spineOut) spine(canvas, b, x, y, art, face) else front(canvas, b, x, y, art, face)
         shadowX = 1.2f; shadowY = 1.6f
     }
 
@@ -108,7 +109,7 @@ object BookArt {
     private var shadowY = 1.6f
 
     /** [b]'s spine: its cover's colour rounding away at both sides, with raised bands, its label, ink and whatever is laid on it ([things] while that is being changed). */
-    fun spine(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, things: Decor? = null) {
+    fun spine(canvas: Canvas, b: BookCover, x: Float, y: Float, art: DecorArt, face: BagFace? = null, things: Decor? = null) {
         r.set(x, y, x + SPINE_W + 0.4f, y + H); r.offset(shadowX, shadowY); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
         canvas.save(); canvas.translate(x, y); bareSpine(canvas, b)
         val owner = BagInk.spineOf(b.book.id); val ink = face?.shown(owner, b.spineLabel) ?: b.spineLabel
@@ -123,7 +124,7 @@ object BookArt {
         }
         r.set(0f, 0f, SPINE_W, H); canvas.clipRect(r)
         val on = DecorArt.Worn(owner, SPINE_W, H, 2.2f, b.coverArgb, DecorArt.stampOf(ink), shade = rounding(b.coverArgb)) { c -> bareSpine(c, b); drawBase(c, ink, face) }
-        worn(canvas, on, ink, things ?: face?.shown(owner, b.spineDecor) ?: DecorArt.decor(owner, b.spineDecor), face)
+        worn(canvas, on, ink, things ?: face?.shown(owner, b.spineDecor) ?: art.decor(owner, b.spineDecor), art, face)
         canvas.restore()
     }
 
@@ -138,23 +139,23 @@ object BookArt {
 
     /** The shade of a spine rounding away at both sides. */
     private fun rounding(argb: Int): Shader {
-        val dark = ToolArt.mix(argb, 0xFF000000.toInt(), 0.42f) and 0xFFFFFF; val light = 0xFFFFFF
+        val dark = Shade.mix(argb, 0xFF000000.toInt(), 0.42f) and 0xFFFFFF; val light = 0xFFFFFF
         return LinearGradient(0f, 0f, SPINE_W, 0f, intArrayOf(dark or 0xB0000000.toInt(), dark or 0x20000000, light or 0x26000000, dark or 0x10000000, dark or 0xC0000000.toInt()),
             floatArrayOf(0f, 0.22f, 0.4f, 0.7f, 1f), Shader.TileMode.CLAMP)
     }
 
     private fun drawBase(canvas: Canvas, ink: LabelInk, face: BagFace?) = face?.drawBase(canvas, ink) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) }
 
-    private fun worn(canvas: Canvas, on: DecorArt.Worn, ink: LabelInk, decor: Decor, face: BagFace?) {
+    private fun worn(canvas: Canvas, on: DecorArt.Worn, ink: LabelInk, decor: Decor, art: DecorArt, face: BagFace?) {
         if (face != null) { face.drawWorn(canvas, on, ink, decor); return }
-        drawBase(canvas, ink, null); DecorArt.draw(canvas, on, decor, 4f)
+        drawBase(canvas, ink, null); art.draw(canvas, on, decor, 4f)
     }
 
     /** Where a spine's raised bands cross it, clear of the title between them. */
     private val BANDS = floatArrayOf(7f, 12f, H - 12f, H - 7f)
 
     /** [b] standing front out, with whatever is laid on it ([things] while that is being changed). */
-    fun front(canvas: Canvas, b: BookCover, x: Float, y: Float, face: BagFace? = null, things: Decor? = null) {
+    fun front(canvas: Canvas, b: BookCover, x: Float, y: Float, art: DecorArt, face: BagFace? = null, things: Decor? = null) {
         r.set(x, y, x + W + 1f, y + H); r.offset(shadowX, shadowY); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
         p.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
         r.set(x + 2f, y + 2f, x + W + 2.5f, y + H - 2f); canvas.drawRect(r, p)
@@ -164,14 +165,14 @@ object BookArt {
         canvas.save(); canvas.translate(x, y); bareFront(canvas, b, label)
         r.set(0f, 0f, W, H); canvas.clipRect(r)
         val on = DecorArt.Worn(b.book.id, W, H, 2.5f, b.coverArgb, DecorArt.stampOf(label)) { c -> bareFront(c, b, label); drawBase(c, ink, face) }
-        worn(canvas, on, ink, things ?: face?.shown(b.book.id, b.decor) ?: DecorArt.decor(b.book.id, b.decor), face)
+        worn(canvas, on, ink, things ?: face?.shown(b.book.id, b.decor) ?: art.decor(b.book.id, b.decor), art, face)
         canvas.restore()
     }
 
     private fun bareFront(canvas: Canvas, b: BookCover, label: LabelInk) {
         p.color = b.coverArgb
         r.set(0f, 0f, W, H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
-        p.color = ToolArt.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
+        p.color = Shade.mix(b.coverArgb, 0xFF000000.toInt(), 0.25f)
         r.set(0f, 0f, 5f, H); canvas.drawRoundRect(r, 2.5f, 2.5f, p)
         if (label.space == LabelInk.Space.STRIP && !label.isEmpty) bookplate(canvas, b, 0f, 0f)
     }
@@ -216,7 +217,7 @@ class BagBook(val cover: BookCover, val place: Place) {
     /** Draws it at [at], where it lies unless it is being carried. */
     fun draw(canvas: Canvas, face: BagFace, at: Place = place, lifted: Boolean = false) {
         canvas.save(); canvas.translate(at.xMm.toFloat(), at.yMm.toFloat() - if (lifted) 2.5f else 0f); canvas.rotate(at.rotDeg)
-        BookArt.draw(canvas, cover, -wMm / 2, 0f, face, at.rotDeg, lifted)
+        BookArt.draw(canvas, cover, -wMm / 2, 0f, face.art.decor, face, at.rotDeg, lifted)
         canvas.restore()
     }
 

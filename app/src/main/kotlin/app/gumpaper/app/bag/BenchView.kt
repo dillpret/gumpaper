@@ -2,13 +2,9 @@ package app.gumpaper.app.bag
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -16,9 +12,10 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.IconDrawable.Icon as I
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable.Icon as I
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.model.Body
@@ -46,24 +43,23 @@ class BenchView(
     context: Context,
     private val workshop: Workshop,
     private val item: Id,
-    meshes: Strokes.MeshCache,
-    private val styleOf: (Id) -> BrushStyle?,
+    private val art: BagArt,
     papers: TestPapers,
     /** Makes the tool a Keepsake after asking (TOOL-06); null when it can't be one. */
     private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     private var draft: BrushStyle = current() ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
-    val scratch = ScratchSheet(context, meshes, papers = papers) { draft }
+    val scratch = ScratchSheet(context, art.meshes, papers = papers) { draft }
     /** The tool lying on the bench under the title, large enough to see its body and colour. */
     private val preview = object : View(context) {
         override fun onDraw(canvas: Canvas) {
-            val size = ToolArt.size(draft.tool)
+            val size = ToolSize.of(draft.tool)
             val k = minOf(width * 0.92f / size.lengthMm, height * 0.8f / size.widthMm)
             canvas.translate((width - size.lengthMm * k) / 2f, height / 2f)
             canvas.scale(k, k)
             canvas.rotate(-90f)
-            ToolArt.draw(canvas, draft.tool, draft)
+            art.tools.draw(canvas, draft.tool, draft)
         }
     }
     private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -76,7 +72,7 @@ class BenchView(
     /** Scrolls the controls to their last group (for checks and screenshots). */
     internal fun scrollControlsToEnd() { controlsScroll.fullScroll(View.FOCUS_DOWN) }
 
-    private fun current(): BrushStyle? = workshop.contents.item(item)?.stationery?.style?.let(styleOf)
+    private fun current(): BrushStyle? = workshop.contents.item(item)?.stationery?.style?.let(art::brushOf)
 
     init {
         setBackgroundColor(Ui.palette.bench)
@@ -159,10 +155,10 @@ class BenchView(
         Body.entries.forEach { b ->
             val cell = object : View(context) {
                 override fun onDraw(canvas: Canvas) {
-                    val size = ToolArt.size(s.tool)
+                    val size = ToolSize.of(s.tool)
                     val k = minOf(width * 0.84f / size.lengthMm, height * 0.7f / size.widthMm)
                     canvas.save(); canvas.translate(width * 0.08f, height / 2f); canvas.scale(k, k); canvas.rotate(-90f)
-                    ToolArt.draw(canvas, s.tool, draft.copy(body = b)); canvas.restore()
+                    art.tools.draw(canvas, s.tool, draft.copy(body = b)); canvas.restore()
                 }
             }.apply {
                 contentDescription = names[b]; tooltipText = names[b]; isClickable = true
@@ -262,39 +258,4 @@ class BenchView(
         target.addView(HorizontalScrollView(context).apply { addView(row) })
     }
 
-}
-
-/** The bag's swatch box (UX-14) as rows of colour dots; the chosen colour is ringed. */
-class SwatchGrid(context: Context, private val colours: () -> List<Int>, private val chosen: () -> Int, private val pick: (Int) -> Unit) : View(context) {
-    private val dot = Ui.dp(context, 30f); private val gap = Ui.dp(context, 8f)
-    /** Room for the ring round a colour at the edge. */
-    private val edgeGap = Ui.dp(context, 3f)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(context, 2.5f); color = Ui.ACCENT }
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(context, 1f); color = Ui.palette.line or 0x22000000 }
-    private fun perRow() = ((width - 2 * edgeGap + gap) / (dot + gap)).toInt().coerceAtLeast(1)
-
-    override fun onMeasure(w: Int, h: Int) {
-        val width = MeasureSpec.getSize(w)
-        val per = ((width - 2 * edgeGap + gap) / (dot + gap)).toInt().coerceAtLeast(1)
-        val rows = (colours().size + per - 1) / per
-        setMeasuredDimension(width, (rows * (dot + gap) - gap + 2 * edgeGap).toInt())
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val per = perRow(); val now = chosen() and 0xFFFFFF
-        colours().forEachIndexed { i, c ->
-            val cx = edgeGap + (i % per) * (dot + gap) + dot / 2; val cy = edgeGap + (i / per) * (dot + gap) + dot / 2
-            fill.color = c or 0xFF000000.toInt(); canvas.drawCircle(cx, cy, dot / 2 - 2, fill); canvas.drawCircle(cx, cy, dot / 2 - 2, edge)
-            if ((c and 0xFFFFFF) == now) canvas.drawCircle(cx, cy, dot / 2 + 1, ring)
-        }
-    }
-
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_UP) {
-            val i = (e.y / (dot + gap)).toInt() * perRow() + (e.x / (dot + gap)).toInt().coerceAtMost(perRow() - 1)
-            colours().getOrNull(i)?.let { pick(it); invalidate() }
-        }
-        return true
-    }
 }

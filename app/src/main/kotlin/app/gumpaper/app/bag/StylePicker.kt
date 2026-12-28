@@ -12,7 +12,7 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.Ui
 
 /**
  * A small card for restyling a bag thing in place (owner, 2026-12-18: real selectors, not "next

@@ -6,8 +6,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 
 /**
  * The small card shown while something new is held over the page (NAV-11): what to do with it, a

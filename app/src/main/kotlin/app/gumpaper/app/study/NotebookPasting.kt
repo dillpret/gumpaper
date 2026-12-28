@@ -4,13 +4,13 @@ import android.content.ClipboardManager
 import android.text.Html
 import android.text.Spanned
 import android.util.Log
-import app.gumpaper.app.SharedText
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.clip.ClipLanding
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.ScriptureClip
@@ -19,32 +19,20 @@ import app.gumpaper.core.model.SheetPattern
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
-import app.gumpaper.core.nav.back
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.store.Settings
 import app.gumpaper.store.insertPastedText
-import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.paste.PasteReader
 import app.gumpaper.text.paste.PasteStyle
 import app.gumpaper.text.paste.TypedText
 
-/** What a new clipping will be: its kind of paper, and itself once it has a place. */
-internal class Cut(val kind: SurfaceKind, val division: String?, val on: (Surface, Double, Double) -> ScriptureClip) {
-    companion object {
-        /** A passage of a Bible as a clipping. */
-        fun passage(book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int) = Cut(SurfaceKind.SCRIPTURE_CLIPPING, "bible:$code") { s, x, y ->
-            ScriptureClip(s, book, code, fc, fv, tc, tv, x, y)
-        }
-    }
-}
-
 /**
  * Words and passages laid in a notebook (PASTE-01 to PASTE-06, CLIP-12): the paste box, text
  * shared from other apps, and finding a clear place on the page.
  */
-internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
+internal class NotebookPasting(table: StudyTable, private val things: PaperThings, private val pictures: PicturesIn, private val picker: PickerCard, private val held: Held, private val travel: Travel, private val closeBag: () -> Unit) : StudyPart(table) {
     /** Stores words for a pasted clipping, before the edit that shows them (PASTE-05, ENG-16). */
     private fun storeWords(book: Id, text: TypedText, layout: FrozenLayout, style: PasteStyle): Id {
         val row = PastedText(Id.new(), book, text.encode(), layout.encode(), style.encode())
@@ -66,7 +54,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
 
     /** Lays the held passage on the notebook page under ([x], [y]) (CLIP-01): one undo step, loose until it is finished. */
     fun placeInNotebook(n: NotebookMode, x: Float, y: Float): Boolean {
-        val p = study.inHand.pending ?: return false
+        val p = held.passage ?: return false
         val (i, lx, ly) = n.view.pageAt(x, y) ?: return false
         val pageSurface = n.view.pages.getOrNull(i) ?: return false
         val pageW = n.binding.widthMm
@@ -86,7 +74,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
 
     /** How wide a passage is laid in notebook [n]: the usual width, or what its page holds. */
     private fun notebookClipWidth(n: NotebookMode): Double =
-        n.binding.widthMm?.let { minOf(NOTEBOOK_CLIP_WIDTH_MM, it - 8.0).coerceAtLeast(ClippingInHand.MIN_CLIP_WIDTH_MM) } ?: NOTEBOOK_CLIP_WIDTH_MM
+        n.binding.widthMm?.let { minOf(NOTEBOOK_CLIP_WIDTH_MM, it - 8.0).coerceAtLeast(HeldPassage.MIN_WIDTH_MM) } ?: NOTEBOOK_CLIP_WIDTH_MM
 
     /** CLIP-12: a passage just picked lies down by itself ([land]). False when it must be laid by hand. */
     fun landPassage(n: NotebookMode, book: Id, code: String, fc: Int, fv: Int, tc: Int, tv: Int): Boolean =
@@ -101,7 +89,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
         val view = n.view
         val i = view.currentPage
         if (view.pages.getOrNull(i) == null || view.pxPerMm <= 0f) return false
-        study.inHand.settleHeld()
+        held.settle()
         val w = layout.widthMm; val h = layout.heightMm
         val seen = view.seenOf(i)
         var at = i
@@ -123,10 +111,10 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
         val clip = cut.on(Surface(Id.new(now), n.book.id, cut.kind, parent = pageSurface.id,
             orderKey = "", size = MmSize(layout.widthMm, layout.heightMm), createdAt = now, modifiedAt = now, division = cut.division), px, py).copy(unfinished = true)
         n.view.clipPainter?.seed(clip, layout)
-        study.inHand.cancelPending()
+        held.cancel()
         // Laid on the waiting blank page, the page is kept in the same step (NOTE-05).
         n.doc.perform(Edit(Id.new(now), n.book.id, n.input.materialize(pageSurface.id) + Op.AddClipping(clip)))
-        study.refreshUndo()
+        refreshUndo()
         return clip.id
     }
 
@@ -138,7 +126,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
     /** Reads the clipboard, only ever when the Paste button is tapped, and opens the preview. */
     fun pasteFromClipboard() {
         // IMPORT-01: a copied picture is held over the page to be placed; words open the preview.
-        study.pictures.copiedPicture()?.let { study.pictures.takePicture(it); return }
+        pictures.copiedPicture()?.let { pictures.takePicture(it); return }
         val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
         val items = (0 until (clip?.itemCount ?: 0)).map { clip!!.getItemAt(it) }
         val rich = items.firstNotNullOfOrNull { it.htmlText ?: (it.text as? Spanned)?.let { s -> Html.toHtml(s, Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE) } }
@@ -152,9 +140,9 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
     fun pasteText(html: String?, plain: String?, source: String = "") {
         PastePreview.worker.execute {
             val t = PasteReader.read(html, plain)
-            study.post {
-                if (notebook == null || !study.isAttachedToWindow) return@post
-                if (t.isEmpty) { study.say("There is no copied text to paste. Copy some words in another app first."); return@post }
+            screen.post {
+                if (notebook == null || !screen.isAttachedToWindow) return@post
+                if (t.isEmpty) { table.say("There is no copied text to paste. Copy some words in another app first."); return@post }
                 val last = graph.reader.meta(pasteStyleKey)?.let { runCatching { PasteStyle.decode(it) }.onFailure { e -> Log.w("GumPaper", "the last paste's look can't be read", e) }.getOrNull() } ?: PasteStyle()
                 openPastePreview(t, last.copy(source = source))
             }
@@ -164,16 +152,16 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
     /** Opens the paste box on [text], or on the words of the unfinished clipping [editing]. */
     fun openPastePreview(text: TypedText, style: PasteStyle, paper: ObjectLook? = null, editing: ScriptureClip? = null) {
         val n = notebook ?: return
-        closePastePreview(); study.closePicker(); study.things.clipMenu?.dismiss(); study.bag.closeBag()
+        closePastePreview(); picker.close(); things.clipMenu?.dismiss(); closeBag()
         val v = PastePreview(context, graph.fonts, clipArt, text, style, n.binding, bagTools.contents.swatches, bagPapers(), paper, graph.objectArt, bible.bag, editing != null,
             onPlace = { t, s, l, p ->
-                if (editing != null) reword(study.things.notebookPlace(n), editing.id, t, s, l, p)
+                if (editing != null) reword(things.notebookPlace(n), editing.id, t, s, l, p)
                 else if (!land(n, l, words(storeWords(n.book.id, t, l, s), p))) return@PastePreview
                 rememberPaste(s)
                 closePastePreview()
             }, onClose = { closePastePreview() })
         pastePreview = v
-        study.layOver(v, 34f)
+        table.layOver(v, 34f)
     }
 
     /** Clipping [id] says [t] instead, on [paper]: one undo step, or none when nothing changed. Its shape and frame stay. */
@@ -186,7 +174,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
         if (clipArt.words(cur) == t to s && look == cur.look) return
         val next = cur.copy(pasted = storeWords(place.workspace, t, l, s)).looking(look).sized(MmSize(l.widthMm, l.heightMm))
         place.painters().forEach { it?.seed(next, l) }
-        study.things.commitClip(place, cur, next)
+        things.commitClip(place, cur, next)
     }
 
     /** The papers in the bag that words can be printed on (PASTE-01): not the see-through ones, nor those patterned with a picture. */
@@ -198,7 +186,7 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
     fun closePastePreview(): Boolean {
         val v = pastePreview ?: return false
         pastePreview = null
-        v.hideKeyboard(); study.removeView(v)
+        v.hideKeyboard(); screen.removeView(v)
         return true
     }
 
@@ -208,21 +196,26 @@ internal class NotebookPasting(study: StudyScreen) : StudyPart(study) {
      */
     fun takeShared() {
         if (SharedText.waiting == null) return
-        study.post {
+        screen.post {
             val t = SharedText.waiting ?: return@post
             if (notebook == null) {
-                val book = study.lastNotebook() ?: NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull()
+                val book = lastNotebook() ?: NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull()
                 if (book == null) {
-                    if (!t.told) study.say("Pasted text goes in a notebook. Make one from your bag, and your shared text will be waiting there.")
+                    if (!t.told) table.say("Pasted text goes in a notebook. Make one from your bag, and your shared text will be waiting there.")
                     t.told = true
                     return@post
                 }
-                study.openNotebook(book) // which asks again
+                travel.openNotebook(book) // which asks again
                 return@post
             }
             SharedText.waiting = null
             pasteText(t.html, t.plain, t.source)
         }
+    }
+
+    /** The notebook last open beside this Bible: a passage held while reading can be laid in it. */
+    private fun lastNotebook(): Book? = graph.reader.meta(Settings.lastNotebook(bible.id))?.let { id ->
+        NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id.toString() == id }
     }
 
     private companion object {

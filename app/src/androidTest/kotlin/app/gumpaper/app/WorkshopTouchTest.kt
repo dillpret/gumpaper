@@ -13,23 +13,25 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.bag.BagFace
 import app.gumpaper.app.bag.CoverFlap
-import app.gumpaper.app.bag.DecorArt
 import app.gumpaper.app.bag.WorkshopView
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.text.decor.Decor
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * What each touch of the worktable does, and above all what becomes of it when a second finger lands,
@@ -154,7 +156,7 @@ class WorkshopTouchTest {
     @Test fun aLineOrStripCalledOffLeavesNothing() = opened {
         val face = w { BagInk.faceOf(divider!!) }; val was = w { workshop.contents.label(face) }
         fun strokes() = w { workshop.contents.label(face).strokes.size }
-        fun laid() = w { DecorArt.decor(face, workshop.contents.decorOn(face)).pieces.size }
+        fun laid() = w { Decor.decode(workshop.contents.decorOn(face), face).pieces.size }
         val a = 60f to 146f; val b = 120f to 146f
         try {
             w { workshop.setLabel(face, LabelInk.BLANK); setDecorating(true); hold(workshop.contents.items.first { it.stationery.tool == ToolType.PEN && it.stationery.trashedAt == null }.stationery.id) }; settle()

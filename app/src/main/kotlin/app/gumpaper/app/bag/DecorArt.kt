@@ -9,7 +9,6 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import app.gumpaper.app.pictures.LetterArt
-import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.LyingArtist
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -18,10 +17,8 @@ import app.gumpaper.core.bag.Laid
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.ink.Region
-import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
 import app.gumpaper.ink.Beneath
-import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.saveWholeLayer
 import app.gumpaper.text.decor.Decor
@@ -39,14 +36,11 @@ import kotlin.math.pow
  * for each thing that wears them: the bag redraws often, and a stack of shadows and cut edges is
  * too much to draw each time. Safe on any thread (a Keepsake's crops draw covers on theirs).
  */
-object DecorArt {
-    /** What draws them; set with the bag's other pictures. */
-    class Kit(val bag: Id, val letters: LetterArt, val objects: ObjectArt, val meshes: Strokes.MeshCache, budget: CacheBudget, styleOf: (Id) -> BrushStyle?) {
-        internal val renderer = TileRenderer(meshes)
-        internal val ink = BagInkArt(meshes, styleOf)
-        internal val pictures = ByteCache<Pair<Id, Int>, Picture>(budget, { it.bmp.byteCount.toLong() })
-    }
-    @Volatile var kit: Kit? = null
+class DecorArt(private val bag: BagArt, budget: CacheBudget) {
+    private val renderer = TileRenderer(bag.meshes)
+    /** The bag's ink, drawn on the main thread. */
+    val ink = bag.inkArt()
+    private val pictures = ByteCache<Pair<Id, Int>, Picture>(budget, { it.bmp.byteCount.toLong() })
 
     /**
      * One part of the bag as things lie on it, in its own millimetres from its top left corner.
@@ -66,41 +60,34 @@ object DecorArt {
         read[wearer]?.takeIf { it.laid.sameAs(laid) }?.decor ?: Decor.decode(laid, wearer).also { read[wearer] = Read(laid, it) }
     }
 
-    /** Something that changes with [ink], for [Worn.stamp]. */
-    fun stampOf(ink: LabelInk): Int = ink.strokes.fold(ink.strokes.size) { h, s -> (h * 31 + s.points) * 31 + (s.xy[0] * 100).toInt() * 7 + (s.xy[s.xy.size - 1] * 100).toInt() + s.argb }
-
-    /** Whether ink written on it now goes over things: then the pen's line shows on top of them. */
-    fun takesInk(decor: Decor) = decor.pieces.any { it.lettering == null }
-
     /** Draws [decor] on [canvas], which is in the millimetres of what wears it, at [pxPerMm] pixels each. */
     fun draw(canvas: Canvas, on: Worn, decor: Decor, pxPerMm: Float) {
-        val kit = kit ?: return
         if (decor.pieces.isEmpty()) return
         // Letters alone are few and thin; a press also takes its shade from what is right under it.
         if (!takesInk(decor)) { for (p in decor.pieces) letters(canvas, p, on.argb, pxPerMm); return }
-        val picture = synchronized(kit) { picture(kit, on, decor, pxPerMm) }
+        val picture = synchronized(pictures) { picture(on, decor, pxPerMm) }
         canvas.drawBitmap(picture.bmp, null, RectF(0f, 0f, on.widthMm, on.heightMm), smooth)
     }
 
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
-    private fun picture(kit: Kit, on: Worn, decor: Decor, pxPerMm: Float): Picture {
+    private fun picture(on: Worn, decor: Decor, pxPerMm: Float): Picture {
         // Drawn a little larger than asked for, in steps, so zooming and opening the bag reuse it.
         val step = ceil(log2(max(pxPerMm, 0.5f)) * 2).toInt(); val key = on.id to step
         // Only what shows through changes with what is beneath.
         val stamp = if (decor.pieces.any { !it.item.look.opaque }) on.stamp else 0
-        val shown = kit.pictures[key]?.takeIf { it.argb == on.argb && it.stamp == stamp }
+        val shown = pictures[key]?.takeIf { it.argb == on.argb && it.stamp == stamp }
         if (shown?.decor === decor) return shown
         // The one before is kept as well: laying something down, lifting it and letting it go again
         // move between what lies there with it and without it.
         val spare = on.id to step + SPARE
-        val before = kit.pictures[spare]?.takeIf { it.argb == on.argb && it.stamp == stamp }
+        val before = pictures[spare]?.takeIf { it.argb == on.argb && it.stamp == stamp }
         val fastening = Fastening(decor.pieces.map { it.item })
         val base = listOfNotNull(shown, before).filter { beneath(it.decor, decor, fastening) }.maxByOrNull { it.decor.pieces.size }
-        if (shown != null && base !== before) kit.pictures.put(spare, shown)
+        if (shown != null && base !== before) pictures.put(spare, shown)
         val k = min(2f.pow(step / 2f), MOST_PX / max(on.widthMm, on.heightMm))
-        val bmp = if (base != null && base.decor.pieces.size == decor.pieces.size) base.bmp else render(kit, on, decor, fastening, k, base)
-        return Picture(decor, on.argb, stamp, bmp).also { it.bmp.prepareToDraw(); kit.pictures.put(key, it) }
+        val bmp = if (base != null && base.decor.pieces.size == decor.pieces.size) base.bmp else render(on, decor, fastening, k, base)
+        return Picture(decor, on.argb, stamp, bmp).also { it.bmp.prepareToDraw(); pictures.put(key, it) }
     }
 
     /** Whether what [was] lay there is now the lowest of [now], looking just the same, so the rest can be drawn over its picture. */
@@ -115,7 +102,7 @@ object DecorArt {
     }
 
     /** Draws [decor], over the picture of the lowest of it when there is one ([base]). */
-    private fun render(kit: Kit, on: Worn, decor: Decor, fastening: Fastening, k: Float, base: Picture?): Bitmap {
+    private fun render(on: Worn, decor: Decor, fastening: Fastening, k: Float, base: Picture?): Bitmap {
         val w = ceil(on.widthMm * k).toInt(); val h = ceil(on.heightMm * k).toInt()
         val area = MmRect(0.0, 0.0, on.widthMm.toDouble(), on.heightMm.toDouble())
         val out = base?.bmp?.copy(Bitmap.Config.ARGB_8888, true) ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.scale(k, k)
@@ -129,13 +116,13 @@ object DecorArt {
         all.forEach { it.clipPath(edge) }
         val by = decor.pieces.associateBy { it.id }
         val items = decor.pieces.map { it.item }
-        val art = LyingArtist(null, kit.objects, kit.bag, on.argb) { id, _ -> kit.ink.portions(by.getValue(id).ink) }
+        val art = LyingArtist(null, bag.objects, bag.bag, on.argb) { id, _ -> ink.portions(by.getValue(id).ink) }
         for (o in items.drop(base?.decor?.pieces?.size ?: 0)) {
             val p = by.getValue(o.id)
             if (p.lettering != null) { all.forEach { letters(it, p, on.argb, k) }; continue }
             for (lying in art.art(listOf(o), fastening, area)) {
                 val beneath = if (lying.seeThrough) scratch?.let { Beneath(it, area, k.toDouble()) } else null
-                all.forEach { cv -> lying.draw(cv, area, k.toDouble(), kit.renderer, beneath) }
+                all.forEach { cv -> lying.draw(cv, area, k.toDouble(), renderer, beneath) }
             }
         }
         on.shade?.let { s -> c.drawRect(0f, 0f, on.widthMm, on.heightMm, Paint().apply { shader = s; xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) }) }
@@ -146,7 +133,7 @@ object DecorArt {
 
     /** Lettering [p] where it lies on something coloured [onArgb]. A blind press lets what it is pressed into show through. */
     fun letters(canvas: Canvas, p: Decor.Piece, onArgb: Int, pxPerMm: Float) {
-        val art = kit?.letters ?: return; val o = p.item
+        val art = bag.letters; val o = p.item
         canvas.save()
         canvas.translate(o.xMm.toFloat(), o.yMm.toFloat()); canvas.rotate(o.rotDeg); canvas.scale(o.scale, o.scale)
         art.draw(canvas, piece(p), (pxPerMm * o.scale).toDouble(), ALL, null, BibleBinding.dark(onArgb))
@@ -154,14 +141,22 @@ object DecorArt {
     }
 
     /** The shapes of lettering [p]. */
-    fun piece(p: Decor.Piece): LetterArt.Piece = kit!!.letters.of(p.item.letters!!) { p.lettering!! }
+    fun piece(p: Decor.Piece): LetterArt.Piece = bag.letters.of(p.item.letters!!) { p.lettering!! }
 
     /** Where the letters of [p] are, in its own millimetres. */
     fun onLetters(p: Decor.Piece) = Region { x, y -> piece(p).shapes.on(x, y) }
 
-    /** The longest side of a kept picture. */
-    private const val MOST_PX = 3000f
-    /** Added to the size step in the key of the picture before the one shown. */
-    private const val SPARE = 1000
-    private val ALL = MmRect(-1e4, -1e4, 1e4, 1e4)
+    companion object {
+        /** Something that changes with [ink], for [Worn.stamp]. */
+        fun stampOf(ink: LabelInk): Int = ink.strokes.fold(ink.strokes.size) { h, s -> (h * 31 + s.points) * 31 + (s.xy[0] * 100).toInt() * 7 + (s.xy[s.xy.size - 1] * 100).toInt() + s.argb }
+
+        /** Whether ink written on it now goes over things: then the pen's line shows on top of them. */
+        fun takesInk(decor: Decor) = decor.pieces.any { it.lettering == null }
+
+        /** The longest side of a kept picture. */
+        private const val MOST_PX = 3000f
+        /** Added to the size step in the key of the picture before the one shown. */
+        private const val SPARE = 1000
+        private val ALL = MmRect(-1e4, -1e4, 1e4, 1e4)
+    }
 }

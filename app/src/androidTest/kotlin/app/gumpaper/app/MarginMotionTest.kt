@@ -8,7 +8,9 @@ import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.gumpaper.app.study.MarginView
+import app.gumpaper.app.bible.MarginView
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.study.StudyScreen
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Annotation
@@ -36,7 +38,7 @@ class MarginMotionTest {
 
     @Test fun aTapOnTheDividerClosesAndOpensTheMarginAtTheSameShare() = launch { s ->
         fun touch(points: List<Float>) = on(s) { a ->
-            val d = a.study!!.marginHandle; val t = SystemClock.uptimeMillis(); val at = IntArray(2).also(d::getLocationOnScreen)
+            val d = a.study!!.marginPanel.divider; val t = SystemClock.uptimeMillis(); val at = IntArray(2).also(d::getLocationOnScreen)
             val from = at[0] + d.width / 2f
             points.forEachIndexed { i, dx ->
                 val action = if (i == 0) MotionEvent.ACTION_DOWN else if (i == points.lastIndex) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
@@ -45,22 +47,22 @@ class MarginMotionTest {
                 MotionEvent.obtain(t, t + i * 16L, action, from + dx, at[1] + d.height / 2f, 0).let { it.offsetLocation(-now[0].toFloat(), -now[1].toFloat()); d.dispatchTouchEvent(it); it.recycle() }
             }
         }
-        fun shown() = on(s) { a -> a.study!!.let { st -> st.width - st.page.width - st.marginHandle.width } }
+        fun shown() = on(s) { a -> a.study!!.let { st -> st.width - st.page.width - st.marginPanel.divider.width } }
         fun still(want: Int) = waitFor("the margin $want wide, not ${shown()}") { shown() == want && on(s) { a -> a.study!!.margin.translationX == 0f } }
-        on(s) { a -> a.study!!.setSplit(0.4, collapsed = false) }
+        on(s) { a -> a.study!!.marginPanel.setSplit(0.4, collapsed = false) }
         val open = shown(); assertTrue(open > 0)
-        touch(listOf(0f, 2f, 1f)); assertTrue(on(s) { a -> a.study!!.marginCollapsed }); still(0)
-        touch(listOf(0f, 1f, 0f)); assertTrue(on(s) { a -> !a.study!!.marginCollapsed }); still(open)
+        touch(listOf(0f, 2f, 1f)); assertTrue(on(s) { a -> a.study!!.marginPanel.collapsed }); still(0)
+        touch(listOf(0f, 1f, 0f)); assertTrue(on(s) { a -> !a.study!!.marginPanel.collapsed }); still(open)
         assertEquals(open, on(s) { a -> a.study!!.margin.width })
         // Dragged closed, it still opens where it was.
-        touch((0..20).map { open * it / 20f }); assertTrue(on(s) { a -> a.study!!.marginCollapsed }); still(0)
+        touch((0..20).map { open * it / 20f }); assertTrue(on(s) { a -> a.study!!.marginPanel.collapsed }); still(0)
         touch(listOf(0f, 1f, 0f)); still(open)
         // And after the app was closed.
-        on(s) { a -> a.study!!.collapseMargin() }; still(0)
+        on(s) { a -> a.study!!.marginPanel.close() }; still(0)
         s.recreate(); waitFor("study screen again") { on(s) { it.study != null && it.study!!.width > 0 } }
-        assertTrue(on(s) { a -> a.study!!.marginCollapsed })
-        on(s) { a -> a.study!!.openMargin() }; still(open)
-        on(s) { a -> a.study!!.setSplit(0.5, collapsed = true) }
+        assertTrue(on(s) { a -> a.study!!.marginPanel.collapsed })
+        on(s) { a -> a.study!!.marginPanel.open() }; still(open)
+        on(s) { a -> a.study!!.marginPanel.setSplit(0.5, collapsed = true) }
     }
 
     @Test fun aGrowingNoteAndTheNextOneMoveTogether() = launch { s ->
@@ -84,13 +86,13 @@ class MarginMotionTest {
      */
     @Test fun aNewNoteTakesItsPlaceAlongTheLine() = launch { s ->
         fun <T> st(f: StudyScreen.() -> T): T = on(s) { a -> a.study!!.f() }
-        st { if (notebook != null) closeNotebook(); jumpTo(0, 1); openMargin() }; Thread.sleep(300)
+        st { if (notebook != null) closeNotebook(); jumpTo(0, 1); marginPanel.open() }; Thread.sleep(300)
         // A line on screen of words long enough to underline by hand.
         val words = st { page.layout!!.let { l -> l.linesIn(page.oy + page.height / page.pxPerMm * 0.4, page.oy + page.height / page.pxPerMm * 0.8).map { li -> l.lines[li] }
             .map { ln -> (ln.firstRun until ln.firstRun + ln.runCount).map { l.runs[it] }.filter { it.charLength > 0 && it.width > 4.0 } }.first { it.size >= 5 } } }
         val made = ArrayList<Id>()
         fun note(word: Int): Id {
-            st { hand.selectInk(2); notes.clear(NoteFocus.Reason.BACK); pressNewNote() }
+            st { hand.selectInk(2); notes.clear(NoteFocus.Reason.BACK); notes.newNotePressed() }
             val r = words[word]; val t = SystemClock.uptimeMillis()
             val x = (0..20).map { r.x - 0.3 + (r.width + 0.3) * it / 20 }; val y = r.baseline + 0.7
             st {

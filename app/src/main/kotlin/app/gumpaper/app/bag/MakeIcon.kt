@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.RulerStyle
@@ -20,7 +21,7 @@ import app.gumpaper.store.StarterBag
  * down, with a small plus badge, instead of a word. Without the [badge] it is just the thing, as
  * the help guide shows it.
  */
-class MakeIcon(private val what: What, private val widthPx: Int, private val heightPx: Int, private val badge: Boolean = true) : Drawable() {
+class MakeIcon(private val art: ToolArt, private val what: What, private val widthPx: Int, private val heightPx: Int, private val badge: Boolean = true) : Drawable() {
     sealed interface What
     class Tool(val tool: ToolType) : What
     object StickerBook : What
@@ -50,17 +51,17 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
         val w = b.width().toFloat(); val h = b.height().toFloat()
         when (val t = what) {
             is Tool -> {
-                val s = ToolArt.size(t.tool)
+                val s = ToolSize.of(t.tool)
                 val k = minOf((w * 0.86f) / s.lengthMm, (h * 0.8f) / s.widthMm)
                 canvas.save()
                 canvas.translate(w * 0.06f, h / 2); canvas.scale(k, k); canvas.rotate(-90f)
-                ToolArt.draw(canvas, t.tool, SAMPLE[t.tool])
+                art.draw(canvas, t.tool, SAMPLE[t.tool])
                 canvas.restore()
             }
             is Piece -> {
-                val s = ToolArt.size(t.tool); val k = minOf(w * 0.8f / s.widthMm, h * 0.96f / s.lengthMm)
+                val s = ToolSize.of(t.tool); val k = minOf(w * 0.8f / s.widthMm, h * 0.96f / s.lengthMm)
                 canvas.save(); canvas.translate(w * 0.44f, (h - s.lengthMm * k) / 2); canvas.scale(k, k)
-                ToolArt.draw(canvas, t.tool, t.sheet); canvas.restore()
+                art.draw(canvas, t.tool, t.sheet); canvas.restore()
             }
             StickerBook -> {
                 p.color = 0xFFF4EEDF.toInt(); r.set(w * 0.3f, h * 0.08f, w * 0.7f, h * 0.96f); canvas.drawRect(r, p)
@@ -91,7 +92,7 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 val tapes = StarterBag.TAPES
                 p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.05f; p.color = 0xFFB98F3C.toInt(); canvas.drawCircle(w * 0.44f, h * 0.11f, h * 0.08f, p); p.style = Paint.Style.FILL
                 val k = h * 0.026f; var y = h * 0.86f
-                for (t2 in listOf(tapes[5], tapes[1], tapes[0])) { y -= ToolArt.rollHeight(t2) * k * 0.72f; canvas.save(); canvas.translate(w * 0.44f, y); canvas.scale(k, k); ToolArt.drawRollBody(canvas, t2); canvas.restore() }
+                for (t2 in listOf(tapes[5], tapes[1], tapes[0])) { y -= ToolArt.rollHeight(t2) * k * 0.72f; canvas.save(); canvas.translate(w * 0.44f, y); canvas.scale(k, k); art.drawRollBody(canvas, t2); canvas.restore() }
             }
             TypeCase -> {
                 // A tray of small compartments, a few with something in them.
@@ -104,8 +105,8 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
                 }
             }
             is Letters -> {
-                val s = ToolArt.size(ToolType.LETTERING); val k = h * 0.9f / s.lengthMm
-                canvas.save(); canvas.translate(w * 0.47f, h * 0.05f); canvas.scale(k, k); ToolArt.draw(canvas, ToolType.LETTERING, t.style); canvas.restore()
+                val s = ToolSize.of(ToolType.LETTERING); val k = h * 0.9f / s.lengthMm
+                canvas.save(); canvas.translate(w * 0.47f, h * 0.05f); canvas.scale(k, k); art.draw(canvas, ToolType.LETTERING, t.style); canvas.restore()
             }
             Pouch -> {
                 p.color = 0xFF6E8FA8.toInt(); r.set(w * 0.08f, h * 0.22f, w * 0.86f, h * 0.84f); canvas.drawRoundRect(r, h * 0.16f, h * 0.16f, p)
@@ -155,7 +156,7 @@ class MakeIcon(private val what: What, private val widthPx: Int, private val hei
         val b = RectF(w * 0.45f - wide / 2, h * 0.04f, w * 0.45f + wide / 2, h * 0.04f + high)
         p.color = pages; canvas.drawRect(b.left + wide * 0.1f, b.top + h * 0.04f, b.right + wide * 0.07f, b.bottom + h * 0.02f, p)
         p.color = cover; canvas.drawRoundRect(b, 3f, 3f, p)
-        p.color = ToolArt.mix(cover, 0xFF000000.toInt(), 0.25f); canvas.drawRoundRect(b.left, b.top, b.left + wide * 0.1f, b.bottom, 3f, 3f, p)
+        p.color = Shade.mix(cover, 0xFF000000.toInt(), 0.25f); canvas.drawRoundRect(b.left, b.top, b.left + wide * 0.1f, b.bottom, 3f, 3f, p)
         return b
     }
 

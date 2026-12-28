@@ -10,15 +10,16 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.FrameLayout.LayoutParams
 import android.widget.Toast
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
 import app.gumpaper.app.bag.PictureDesk
-import app.gumpaper.app.pictures.BagStorage
+import app.gumpaper.app.data.refusal
+import app.gumpaper.app.graph.BagStorage
 import app.gumpaper.app.pictures.PictureStore
 import app.gumpaper.app.pictures.PlaceBar
 import app.gumpaper.app.surface.ClipGestures
-import app.gumpaper.app.surface.HoldMenu
 import app.gumpaper.app.surface.LyingLayer
+import app.gumpaper.app.ui.HoldMenu
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -28,21 +29,18 @@ import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.PictureSizes
-import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.nav.back
 import app.gumpaper.store.PendingWrite
 import java.util.concurrent.Executors
-import kotlin.concurrent.thread
 
 /**
  * Bringing in pictures (IMPORT-01, WU-26), and anything new held over the page until it is placed
  * (OBJECT-16).
  */
-internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
+internal class PicturesIn(table: StudyTable, private val held: Held, private val button: () -> RectF?) : StudyPart(table) {
     /** What the placing card says, or null when it is away (test hook). */
     val placeBarText: String? get() = placeBar?.text
 
@@ -64,10 +62,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         // The Bible has no Paste button (words go in notebooks), so a copied picture is offered here.
         val copied = if (notebook == null) copiedPicture() else null
         if (copied == null) { pick(); return }
-        val bar = study.clusterView ?: return pick()
-        val x = bar.left + bar.translationX; val y = bar.top + bar.translationY
-        val r = RectF(x + study.pictureButton.left, y + study.pictureButton.top, x + study.pictureButton.right, y + study.pictureButton.bottom)
-        HoldMenu.show(study, r, "Add a picture", listOf(
+        HoldMenu.show(screen, button() ?: return pick(), "Add a picture", listOf(
             HoldMenu.Item(IconDrawable.Icon.PASTE, "Paste the copied one") { takePicture(copied) },
             HoldMenu.Item(IconDrawable.Icon.PICTURE, "Choose from the tablet") { pick() },
         ), sides = listOf(HoldMenu.Side.BELOW, HoldMenu.Side.LEFT))
@@ -86,7 +81,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         if (graph.saves.refuseImports) { say("Storage is full, so no pictures can be added until space is freed."); return }
         importer.execute {
             val made = runCatching(make)
-            study.post {
+            screen.post {
                 made.onSuccess { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }); got(p) }
                     .onFailure { e -> Log.w("GumPaper", "picture not imported", e); say(refusal(e)) }
             }
@@ -108,9 +103,8 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         override fun pick(got: (Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
         override fun copied(): (((Picture) -> Unit) -> Unit)? = copiedPicture()?.let { uri -> { got -> bringPicture({ graph.pictures.import(bag, uri, System.currentTimeMillis()) }, got) } }
         override fun keep(drawn: Bitmap, got: (Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
-        override val storage get() = bagStorage
         override fun outline(picture: Picture, got: (List<DoubleArray>) -> Unit) {
-            importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.onFailure { Log.w("GumPaper", "a picture's edge was not found", it) }.getOrDefault(emptyList()); study.post { got(rings) } }
+            importer.execute { val rings = runCatching { graph.pictures.outline(bag, picture.hash) }.onFailure { Log.w("GumPaper", "a picture's edge was not found", it) }.getOrDefault(emptyList()); screen.post { got(rings) } }
         }
     }
 
@@ -123,7 +117,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
     fun takePicture(uri: Uri) {
         pictureWanted?.let { got -> pictureWanted = null; bringPicture({ graph.pictures.import(bible.bag, uri, System.currentTimeMillis()) }, got); return }
         val n = notebook
-        study.inHand.settleHeld()
+        held.settle()
         // SAVE-06: while storage is full, new imports are refused first.
         if (graph.saves.refuseImports) { showBar().fail("Storage is full, so no pictures can be added until space is freed."); return }
         val job = ++importing
@@ -133,7 +127,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
             val got = runCatching { graph.pictures.import(bag, uri, System.currentTimeMillis()) }
             // Read its display copy now, so it shows the moment it is held.
             got.getOrNull()?.let { p -> graph.pictures.copy(bag, p.hash, PictureSizes.halving(p.widthPx, 900.0)) }
-            study.post {
+            screen.post {
                 got.getOrNull()?.let { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }) }
                 if (job != importing || notebook !== n) return@post
                 got.onSuccess { p -> holdNew(SurfaceKind.PHOTO, ObjectLook(picture = p.hash), photoSize(p.widthPx, p.heightPx)) }
@@ -215,7 +209,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         val c = moved.centre
         from.pending = null
         to.pending = moved.placedAt(xMm = moved.xMm + cx - c.x, yMm = moved.yMm + cy - c.y) as PlacedObject
-        study.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        screen.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         return true
     }
 
@@ -245,7 +239,7 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
         layer.land(laid); layer.tellHeld(laid)
         layer.pending = null
         input.placing = null
-        hideBar(); study.refreshUndo()
+        hideBar(); refreshUndo()
         return true
     }
 
@@ -261,15 +255,15 @@ internal class PicturesIn(study: StudyScreen) : StudyPart(study) {
     }
 
     private fun showBar(): PlaceBar {
-        val b = placeBar ?: PlaceBar(context, onPlace = { placeNew() }, onCancel = { study.inHand.cancelPending() }).also {
+        val b = placeBar ?: PlaceBar(context, onPlace = { placeNew() }, onCancel = { held.cancel() }).also {
             placeBar = it; it.elevation = Ui.dp(context, 30f)
-            study.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            screen.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 // Clear of Android's own bar, which draws over the app.
-                bottomMargin = (study.rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetBottom } ?: 0) + Ui.dp(context, 28f).toInt()
+                bottomMargin = (screen.rootWindowInsets?.let { @Suppress("DEPRECATION") it.systemWindowInsetBottom } ?: 0) + Ui.dp(context, 28f).toInt()
             })
         }
         return b
     }
 
-    fun hideBar() { placeBar?.let { study.removeView(it) }; placeBar = null }
+    fun hideBar() { placeBar?.let { screen.removeView(it) }; placeBar = null }
 }

@@ -17,16 +17,10 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
-import app.gumpaper.app.AppGraph
-import app.gumpaper.app.CrashLogView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.MainActivity
-import app.gumpaper.app.SettingsCard
-import app.gumpaper.app.Ui
-import app.gumpaper.app.create.BindingWorkshop
-import app.gumpaper.app.letters.LetterBench
 import app.gumpaper.app.pictures.LookCard
-import app.gumpaper.app.surface.Pen
+import app.gumpaper.app.surface.CoverPeek
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.Arrange
@@ -42,21 +36,19 @@ import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Contour
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.Divider
-import app.gumpaper.core.model.KEEPSAKE_TOOLS
 import app.gumpaper.core.model.EraserStyle
+import app.gumpaper.core.model.KEEPSAKE_TOOLS
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.Place
-import app.gumpaper.core.model.SHEET_TOOLS
 import app.gumpaper.core.model.RulerStyle
+import app.gumpaper.core.model.SHEET_TOOLS
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
-import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
-import app.gumpaper.ink.Strokes
 import app.gumpaper.store.StarterBag
 import app.gumpaper.store.Workshop
 import kotlin.math.abs
@@ -71,19 +63,19 @@ import kotlin.math.hypot
 class WorkshopView(
     context: Context,
     val workshop: Workshop,
-    internal val meshes: Strokes.MeshCache,
-    internal val styleOf: (Id) -> ToolLook?,
+    internal val art: BagArt,
     private val onClose: () -> Unit,
     private val onNewBible: () -> Unit = {},
     /** Starts a new notebook in the book-creation workshop (WU-21, CREATE-02). */
     private val onNewNotebook: () -> Unit = {},
     /** The bag's Bibles, shown on the book divider with a menu (BIBLE-08 to BIBLE-10). */
     val desk: BibleDesk? = null,
-    /** Saves the chrome's light/dark choice and recreates the screen with it (UX-10). */
-    private val onThemeChoice: (Ui.ThemeChoice) -> Unit = {},
-    /** CTRL-01, CTRL-02: handedness; tapping the hand swaps it and recreates the screen. */
+    /** Opens the settings card beside its button. */
+    private val onSettings: (View) -> PopupWindow,
+    /** Marks the settings button when a backup needs a look. */
+    private val markSettings: (View) -> Unit = {},
+    /** CTRL-02: handedness. */
     private val leftHanded: Boolean = false,
-    private val onHandChoice: (Boolean) -> Unit = {},
     /** BAG-17: the satchel's material and colour. */
     internal val satchelLook: () -> SatchelLook = { SatchelLook() },
     private val onSatchelLook: (SatchelLook) -> Unit = {},
@@ -100,6 +92,8 @@ class WorkshopView(
     /** Whether a finger draws like the pen up close: only until a stylus has been used. */
     private val fingersWrite: () -> Boolean = { true },
 ) : FrameLayout(context) {
+    private val meshes get() = art.meshes
+    private val styleOf get() = art.styleOf
     internal val contents: BagContents get() = workshop.contents
     /** What the benches' scratch sheets are made of; the one picked stays from bench to bench. */
     private val testPapers by lazy { TestPapers(desk?.papers().orEmpty()) }
@@ -183,7 +177,7 @@ class WorkshopView(
     }
 
     private fun boardFor(b: BookCover, spine: Boolean): DecorBoard.Wearer {
-        val h = BookArt.H; val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle })
+        val h = BookArt.H; val face = BagFace(art)
         // As it is now: its colour or ink may have changed since it was drawn.
         // Written on up close, its ink changes while it is shown.
         val id = if (spine) BagInk.spineOf(b.book.id) else b.book.id
@@ -192,10 +186,10 @@ class WorkshopView(
         val local = { x: Float, y: Float -> floatArrayOf(x, y) }
         val ink = DecorBoard.Ink(meshes, { _, _ -> DecorBoard.Spot(id, if (spine) label().toObject(1f, 1f, 2f, 2f) else BookArt.inkOn(label()), local) }) { owner, base, line, decor -> working = owner != null; face.setWorking(owner, base, line, decor) }
         return if (spine) DecorBoard.Wearer(id, DecorBoard.Kind.SPINE, BookArt.SPINE_W, h, RectF(0f, 14f, BookArt.SPINE_W, h - 14f), b.coverArgb, ink = ink) { c, k, d ->
-                face.pxPerMm = k; BookArt.spine(c, b.wearing(b.label, b.decor, label(), contents.decorOn(id)), 0f, 0f, face, if (working) null else d)
+                face.pxPerMm = k; BookArt.spine(c, b.wearing(b.label, b.decor, label(), contents.decorOn(id)), 0f, 0f, art.decor, face, if (working) null else d)
             }
             else DecorBoard.Wearer(id, DecorBoard.Kind.COVER, BookArt.W, h, RectF(6.5f, 3f, BookArt.W - 1.5f, h - 3f), b.coverArgb, ink = ink) { c, k, d ->
-                face.pxPerMm = k; BookArt.front(c, b.wearing(label(), contents.decorOn(id)), 0f, 0f, face, if (working) null else d)
+                face.pxPerMm = k; BookArt.front(c, b.wearing(label(), contents.decorOn(id)), 0f, 0f, art.decor, face, if (working) null else d)
             }
     }
 
@@ -206,8 +200,8 @@ class WorkshopView(
      * [onLeft] runs when its board goes, whether anything was put on it or not.
      */
     fun finishBook(b: BookCover, onLeft: () -> Unit) {
-        val board = openDecorBoard(boardFor(b, spine = false), finishing = if (b.book.kind == BookKind.NOTEBOOK) "notebook" else "Bible")
-        if (board == null) onLeft() else afterBoard = onLeft
+        openDecorBoard(boardFor(b, spine = false), finishing = if (b.book.kind == BookKind.NOTEBOOK) "notebook" else "Bible")
+        afterBoard = onLeft
     }
     private var afterBoard: (() -> Unit)? = null
 
@@ -240,8 +234,8 @@ class WorkshopView(
         placeBook(b, onFace(Arrange.turnedAbout(b.place, w, h, deg), w, h))
     }
 
-    internal fun decorateDivider(d: Divider): DecorBoard? {
-        val face = BagFace(styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }).also { it.prints = prints }; val books = booksOn(d.id)
+    internal fun decorateDivider(d: Divider): DecorBoard {
+        val face = BagFace(art).also { it.prints = prints }; val books = booksOn(d.id)
         if (divider != d.id) divider = d.id
         openContainer = null
         var on: Id? = null
@@ -255,15 +249,14 @@ class WorkshopView(
 
     /** The satchel and the whole bag, over whatever is decorated up close or drawn. */
     private val bagAtHand by lazy {
-        BagAtHand.Bag({ contents }, styleOf, BagInkArt(meshes) { styleOf(it) as? BrushStyle }, satchelLook, leftHanded, { divider },
+        BagAtHand.Bag({ contents }, art, satchelLook, leftHanded, { divider },
             { desk?.let { it.covers() + it.notebooks() }.orEmpty() }, eraser, prints, onCollection, fingersWrite)
     }
 
     /** Brings a part of the bag up close to decorate it. */
-    private fun openDecorBoard(on: DecorBoard.Wearer, finishing: String? = null): DecorBoard? {
-        val kit = DecorArt.kit ?: return null
+    private fun openDecorBoard(on: DecorBoard.Wearer, finishing: String? = null): DecorBoard {
         closeDecorBoard()
-        return DecorBoard(context, kit, workshop, on, bagAtHand, pictures, heldTool().takeIf { decorating }, finishing) { closeDecorBoard() }.also { v ->
+        return DecorBoard(context, workshop, on, bagAtHand, pictures, heldTool().takeIf { decorating }, finishing) { closeDecorBoard() }.also { v ->
             decorBoard = v; v.elevation = Ui.dp(context, 30f)
             // The worktable's own padding keeps clear of the bars; the board covers all of it.
             clipToPadding = false
@@ -341,7 +334,7 @@ class WorkshopView(
         // (owner, 2026-12-20: a separate satchel button did the same thing twice).
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
         settingsPill = Ui.iconPill(context, IconDrawable.Icon.SETTINGS, "Settings") { openSettings() }
-        AppGraph.get(context).backups.markIfNeeded(settingsPill)
+        markSettings(settingsPill)
         val leave = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; clipToPadding = false; clipChildren = false
             addView(settingsPill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
@@ -361,13 +354,11 @@ class WorkshopView(
 
     fun openSettings() {
         settings?.dismiss()
-        settings = SettingsCard.show(settingsPill, SettingsCard(context, Ui.themeChoice(context), leftHanded,
-            onTheme = { settings?.dismiss(); onThemeChoice(it) },
-            onHand = { settings?.dismiss(); onHandChoice(it) },
-            onCrashLogs = { settings?.dismiss(); CrashLogView.open(context) },
-            onTestBible = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }?.let { b -> { settings?.dismiss(); confirmTestBible(b); Unit } }, storage = pictures?.storage,
-            backup = AppGraph.get(context).backups.sentence() to { settings?.dismiss(); (context as? MainActivity)?.showBackups(); Unit }))
+        settings = onSettings(settingsPill)
     }
+
+    /** The Bible a test copy is made of: the open one, or else the first (WU-20). */
+    internal fun testBible(): Book? = desk?.covers()?.let { cs -> (cs.firstOrNull { it.open } ?: cs.firstOrNull())?.book }
 
     /** A finger drag across the worktable between two face points (millimetres), for checks; a second finger turns what is lifted by [turnDeg]. */
     internal fun dragOnTable(fromMm: FloatArray, toMm: FloatArray, turnDeg: Float = 0f) {
@@ -428,7 +419,7 @@ class WorkshopView(
 
     /** CREATE-07: the next cover colour for a bound Bible. */
     fun nextCover(b: BookCover) {
-        val colours = BindingWorkshop.COVER_COLOURS
+        val colours = CoverPeek.COLOURS
         desk?.restyleCover(b.book.id, coverArgb = colours[(colours.indexOf(b.coverArgb) + 1).mod(colours.size)])
     }
 
@@ -482,7 +473,7 @@ class WorkshopView(
         private set
 
     /** The worktable bin opens the wastebasket (WU-18). */
-    fun openWastebasket(): WastebasketView = wastebasket ?: WastebasketView(context, workshop, styleOf, desk) { closeWastebasket() }.also {
+    fun openWastebasket(): WastebasketView = wastebasket ?: WastebasketView(context, workshop, art, desk) { closeWastebasket() }.also {
         it.elevation = Ui.dp(context, 24f)
         wastebasket = it
         addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); it.requestApplyInsets()
@@ -544,7 +535,7 @@ class WorkshopView(
             return
         }
         closeBench()
-        bench = show(BenchView(context, workshop, item, meshes, { styleOf(it) as? BrushStyle }, testPapers, keepsakeOffer(item)) { closeBench() })
+        bench = show(BenchView(context, workshop, item, art, testPapers, keepsakeOffer(item)) { closeBench() })
     }
 
     // ---- Keepsakes (TOOL-06, TAG-05) ----
@@ -580,7 +571,7 @@ class WorkshopView(
         val d = item.place.divider
         val (w, h) = KeepsakeArt.size(item.stationery.tool)
         val taken = contents.containersOn(d).map { face0.bounds(contents, it, false) } + contents.itemsOn(d).filter { it.stationery.id != item.stationery.id }.map { o ->
-            val s = ToolArt.size(o.stationery.tool)
+            val s = ToolSize.of(o.stationery.tool)
             val b = Arrange.turnedBox(o.place.xMm, o.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), o.place.rotDeg)
             RectF(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat())
         }
@@ -725,7 +716,7 @@ class WorkshopView(
                 MakeCard.Entry(MakeIcon.Notebook, "Notebook") { onNewNotebook() },
             )),
         )
-        val card = MakeCard(context, groups) { makeCard?.dismiss() }.apply { isClickable = true }
+        val card = MakeCard(context, art.tools, groups) { makeCard?.dismiss() }.apply { isClickable = true }
         val catcher = FrameLayout(context).apply {
             isClickable = true; elevation = Ui.dp(context, 20f)
             addView(card, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -783,7 +774,7 @@ class WorkshopView(
     }
 
     private fun freeSpot(d: Id, tool: ToolType): Place {
-        val w = ToolArt.size(tool)
+        val w = ToolSize.of(tool)
         val taken = contents.itemsOn(d)
         val boxes = contents.containersOn(d).map { face0.bounds(contents, it, false) } + booksOn(d).map { it.box }
         for (row in 0 until 3) for (col in 0 until 20) {
@@ -791,13 +782,13 @@ class WorkshopView(
             if (x + w.widthMm > FACE_W) break
             if (x - w.widthMm / 2 < 6) continue
             // Pads are wider than pens, so each keeps its own room.
-            if (taken.none { val o = ToolArt.size(it.stationery.tool); abs(it.place.xMm - x) < maxOf(16f, (w.widthMm + o.widthMm) / 2 + 2f) && it.place.yMm < y + maxOf(60f, w.lengthMm) && y < it.place.yMm + maxOf(60f, o.lengthMm) } &&
+            if (taken.none { val o = ToolSize.of(it.stationery.tool); abs(it.place.xMm - x) < maxOf(16f, (w.widthMm + o.widthMm) / 2 + 2f) && it.place.yMm < y + maxOf(60f, w.lengthMm) && y < it.place.yMm + maxOf(60f, o.lengthMm) } &&
                 boxes.none { x + w.widthMm / 2 > it.left && x - w.widthMm / 2 < it.right && y + w.lengthMm > it.top && y < it.bottom }) return Place(d, x, y)
         }
         return Place(d, FACE_W / 2, FACE_H / 3)
     }
 
-    private val face0 = BagFace(styleOf)
+    private val face0 = BagFace(art, inkArt = null)
 
     companion object {
         fun ContainerKind.label() = when (this) { ContainerKind.PEN_ROLL -> "pen roll"; ContainerKind.STICKER_BOOK -> "sticker book"; ContainerKind.TAPE_RING -> "tape ring"; ContainerKind.TYPE_CASE -> "type case"; ContainerKind.POCKET -> "pocket"; ContainerKind.LOOP -> "loop"; ContainerKind.POUCH -> "pouch"; ContainerKind.KEEPSAKE -> "clipping pocket" }

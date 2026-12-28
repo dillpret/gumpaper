@@ -17,10 +17,10 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
-import app.gumpaper.app.bag.SwatchGrid
 import app.gumpaper.app.pictures.LetterArt
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.model.LetterAlign
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LetterTreatment

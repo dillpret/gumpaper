@@ -19,7 +19,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.bag.BookArt
+import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.guide.GuidePages
+import app.gumpaper.app.ui.SpokenParts
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ContainerKind
@@ -197,7 +200,7 @@ class GuidePicturesTest {
                 while (SystemClock.uptimeMillis() < end && on { a -> insetBottom(a) } > 0f) Thread.sleep(50)
                 Thread.sleep(700)
             }
-            on { a -> a.study!!.setSplit(0.6, collapsed = true); a.study!!.jumpTo(a.study!!.bookIndex("PSA"), 23) }
+            on { a -> a.study!!.marginPanel.setSplit(0.6, collapsed = true); a.study!!.jumpTo(a.study!!.reading.scrollIndex("PSA"), 23) }
             settle()
             along()
             note()
@@ -225,8 +228,8 @@ class GuidePicturesTest {
         }
         take("top-bag", RectF(0f, bag.top, bag.right + 28 * dp, bag.bottom + 34 * dp), marks)
         val page = on { a -> a.study!!.let { st ->
-            val h = rect(st.marginHandle)
-            mapOf("reference" to rect(st.navView), "new-note" to rect(named(st, "New note")), "passage" to rect(named(st, "Place a passage")), "picture" to rect(named(st, "Add a picture")), "undo" to around(rect(named(st, "Undo")), rect(named(st, "Redo"))), "help" to rect(named(st, "Help guide")),
+            val h = rect(st.marginPanel.divider)
+            mapOf("reference" to rect(st.topRow.nav), "new-note" to rect(named(st, "New note")), "passage" to rect(named(st, "Place a passage")), "picture" to rect(named(st, "Add a picture")), "undo" to around(rect(named(st, "Undo")), rect(named(st, "Redo"))), "help" to rect(named(st, "Help guide")),
                 "margin" to RectF(h.left, h.top + h.height() * 0.45f, h.right, h.top + h.height() * 0.55f))
         } }
         take("top-page", RectF(page.getValue("reference").left - 40 * dp, bag.top, on { a -> rect(a.study!!).right }, page.getValue("margin").bottom + 50 * dp), page)
@@ -253,7 +256,7 @@ class GuidePicturesTest {
         underline(words, lift = false)
         take("note-2", step(RectF(words.right, words.top, words.right, words.bottom), fx = 0.85f), mapOf("words" to RectF(words.right - 30 * dp, words.bottom - 8 * dp, words.right, words.bottom)))
         on { a -> a.study!!.ipv.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, words.right - 6 * dp, words.bottom - 3 * dp, SystemClock.uptimeMillis(), true)) }
-        waitFor("the margin") { on { a -> !a.study!!.marginCollapsed && a.study!!.margin.sections.isNotEmpty() } }
+        waitFor("the margin") { on { a -> !a.study!!.marginPanel.collapsed && a.study!!.margin.sections.isNotEmpty() } }
         Thread.sleep(1200)
         val at = on { a -> a.study!!.margin.let { m -> val sec = m.sections.first(); rect(m).let { o -> floatArrayOf(o.left, o.top + m.screenY(sec.originY), o.top + m.screenY(sec.placed.top)) } } }
         val x = at[0] + 26 * dp; val pitch = 34 * dp
@@ -263,7 +266,7 @@ class GuidePicturesTest {
         take("note-3", step(RectF(at[0], at[2], at[0], at[2]), fx = 0.12f, fy = 0.3f), emptyMap())
         val flag = on { a -> a.study!!.page.let { p -> rect(p, p.labelBoxes().first().second) } }
         take("note-4", step(flag, fx = 0.6f, fy = 0.2f), mapOf("flag" to flag))
-        on { a -> a.study!!.collapseMargin(); a.study!!.notes.clear(NoteFocus.Reason.BACK) }
+        on { a -> a.study!!.marginPanel.close(); a.study!!.notes.clear(NoteFocus.Reason.BACK) }
         settle()
     }
 
@@ -295,14 +298,14 @@ class GuidePicturesTest {
         settle()
         take("clipping-1", step(buttons.getValue("passage"), fx = 0.75f, aspect = SHORT), mapOf("passage" to buttons.getValue("passage")))
         on { a -> a.study!!.inHand.openClipPicker() }
-        fun click(text: String) { on { a -> find(a.study!!.pickerView) { it is TextView && it.text.toString() == text && it.hasOnClickListeners() }!!.performClick() }; inst.waitForIdleSync(); Thread.sleep(200) }
+        fun click(text: String) { on { a -> find(a.study!!.picker.view) { it is TextView && it.text.toString() == text && it.hasOnClickListeners() }!!.performClick() }; inst.waitForIdleSync(); Thread.sleep(200) }
         click("Psalms"); click("23")
-        val (from, to) = on { a -> listOf("1", "4").map { n -> rect(find(a.study!!.pickerView) { it is TextView && it.text.toString() == n && it.contentDescription?.startsWith("Verse") == true }!!) } }
-        fun sweep(action: Int, share: Float) = on { a -> a.study!!.pickerView!!.let { c -> val o = rect(c); c.dispatchTouchEvent(ev(action, from.centerX() + (to.centerX() - from.centerX()) * share - o.left, from.centerY() + (to.centerY() - from.centerY()) * share - o.top, SystemClock.uptimeMillis(), false)) } }
+        val (from, to) = on { a -> listOf("1", "4").map { n -> rect(find(a.study!!.picker.view) { it is TextView && it.text.toString() == n && it.contentDescription?.startsWith("Verse") == true }!!) } }
+        fun sweep(action: Int, share: Float) = on { a -> a.study!!.picker.view!!.let { c -> val o = rect(c); c.dispatchTouchEvent(ev(action, from.centerX() + (to.centerX() - from.centerX()) * share - o.left, from.centerY() + (to.centerY() - from.centerY()) * share - o.top, SystemClock.uptimeMillis(), false)) } }
         t0 = SystemClock.uptimeMillis(); sweep(MotionEvent.ACTION_DOWN, 0f); for (i in 1..10) sweep(MotionEvent.ACTION_MOVE, i / 10f)
         take("clipping-2", step(RectF(from.left, from.top, from.left, to.bottom), wide = 720f, fx = 0.04f, aspect = SHORT), mapOf("verses" to around(from, to)))
         sweep(MotionEvent.ACTION_UP, 1f)
-        waitFor("the clipping") { on { a -> a.study!!.pickerView == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
+        waitFor("the clipping") { on { a -> a.study!!.picker.view == null && a.study!!.notebook!!.view.clips.values.flatten().size == 1 } }
         waitFor("it drawn") { on { a -> !a.study!!.notebook!!.view.clipPainter!!.behind } }
         waitFor("Done beside it") { on { a -> a.study!!.things.looseBar.visibility == View.VISIBLE } }
         Thread.sleep(800)

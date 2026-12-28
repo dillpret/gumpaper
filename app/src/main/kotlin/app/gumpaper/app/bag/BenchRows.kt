@@ -11,10 +11,10 @@ import android.view.View.VISIBLE
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import app.gumpaper.app.HelpDot
-import app.gumpaper.app.IconDrawable
-import app.gumpaper.app.Ui
-import app.gumpaper.app.surface.BuildInTurn
+import app.gumpaper.app.ui.BuildInTurn
+import app.gumpaper.app.ui.HelpDot
+import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.Ui
 
 /** The rows of controls on a stationery bench (UX-14), shared by the pens' bench and the pads'. */
 class BenchRows(private val context: Context, private val controls: LinearLayout) {
