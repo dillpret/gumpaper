@@ -311,15 +311,11 @@ class Document(
         return out
     }
 
-    /** Whether [inkIn] finds anything on all of [surface], without reading the ink: a full page takes a good part of a frame to read. */
-    fun hasInk(surface: Id): Boolean {
+    /** Whether any ink is on [surface], without reading all of it. */
+    fun hasInkOn(surface: Id): Boolean {
         val gone = HashSet<Id>()
-        fun live() = synchronized(lock) {
-            for (changes in listOf(overlay, preview)) for ((id, e) in changes) { if (e.ink == null) gone += id else if (e.ink.portion.surface == surface) return@synchronized true }
-            false
-        }
-        // As in [inkIn], what is unsaved is looked at before and after the database.
-        return live() || reader.hasInk(surface, gone) || live()
+        synchronized(lock) { for ((id, e) in overlay) if (e.ink == null) gone += id else if (e.ink.portion.surface == surface) return true }
+        return reader.portionIds(surface, gone.size + 1).any { it !in gone }
     }
 
     private fun snapshot(surface: Id, region: MmRect): Map<Id, Entry> = synchronized(lock) {

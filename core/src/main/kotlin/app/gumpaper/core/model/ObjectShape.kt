@@ -94,7 +94,7 @@ object ObjectShape {
 
     /**
      * Where the printed face of a torn piece ends, a little inside its [outline]: between the two
-     * shows the paper's pale core, wide here and narrow there as real tears leave it (OBJECT-18).
+     * the paper is worn thinnest, wide here and narrow there as real tears leave it (OBJECT-18).
      */
     fun tornFace(size: MmSize, look: ObjectLook): Outline = outline(size, look.copy(edge = CutEdge.STRAIGHT))
         .let { it ?: Outline.rect(size.width, size.height) }

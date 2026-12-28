@@ -89,8 +89,8 @@ class DocumentTest {
         val s = setup(); val other = Id.new()
         fun agrees(written: Boolean, whenItIs: String) {
             assertEquals(written, s.doc.inkIn(s.surface, all).isNotEmpty(), whenItIs)
-            assertEquals(written, s.doc.hasInk(s.surface), whenItIs)
-            assertEquals(false, s.doc.hasInk(other), "another page, $whenItIs")
+            assertEquals(written, s.doc.hasInkOn(s.surface), whenItIs)
+            assertEquals(false, s.doc.hasInkOn(other), "another page, $whenItIs")
         }
         agrees(false, "nothing written")
         val (e1, _) = stroke(s, 10.0, 10.0); val (e2, _) = stroke(s, 20.0, 10.0)

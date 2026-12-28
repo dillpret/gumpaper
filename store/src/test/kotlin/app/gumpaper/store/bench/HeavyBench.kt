@@ -19,6 +19,7 @@ import app.gumpaper.store.Store
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.Clipping
+import app.gumpaper.text.layout.NoteOrder
 import app.gumpaper.text.layout.FontRef
 import app.gumpaper.text.layout.TextMeasurer
 import java.io.File
@@ -104,7 +105,7 @@ class HeavyBench {
                 val boxes = bounds[n.id].orEmpty().map { Clipping.Box(it.minX, it.minY, it.maxX, it.maxY) }
                 val f = Clipping.plan(layout, boxes)
                 val ink = cache[n.id]?.takeIf { n.section != changed } ?: doc.inkIn(n.section, everywhere).also { cache[n.id] = it }
-                MarginLayout.Input(n.id, Clipping.startKey(layout, f), n.createdAt, f.sumOf { it.height }, ink.maxOfOrNull { it.portion.bounds.maxY } ?: 0.0)
+                MarginLayout.Input(n.id, NoteOrder.startKey(layout, boxes), n.createdAt, f.sumOf { it.height }, ink.maxOfOrNull { it.portion.bounds.maxY } ?: 0.0)
             }
             MarginLayout.place(inputs)
         }

@@ -64,6 +64,8 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
     private val src = Rect()
     private val dst = RectF()
     private var k = 1f; private var ox = 0.0; private var oy = 0.0
+    /** What the surface being drawn is drawn from, for [TileCache.shown]. */
+    private var from: MutableSet<TileKey> = HashSet()
 
     private var frameNo = 0L
     private var missingBefore = HashSet<TileKey>()
@@ -79,6 +81,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         frameNo++
         val t = missingBefore; missingBefore = missingNow; missingNow = t; missingNow.clear()
         animating = false
+        for (id in seenBefore.keys) if (id !in seenNow) tiles.hidden(id)
         val s = seenBefore; seenBefore = seenNow; seenNow = s; seenNow.clear()
         lit = false
         val now = SystemClock.uptimeMillis()
@@ -102,6 +105,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         val keys = TileGrid.covering(surface, visible, level)
         val complete = keys.all { tiles.get(it) != null }
         request(surface, visible, bounds, level, dirY, path, complete)
+        from = tiles.shown(surface); from.addAll(keys)
         if (!complete) drawSnap(canvas, surface, keys)
         val now = SystemClock.uptimeMillis()
         val fading = ValueAnimator.areAnimatorsEnabled()
@@ -161,6 +165,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
         if (area.isEmpty || k <= 0f) return
         this.k = k; this.ox = ox; this.oy = oy
         val keys = TileGrid.covering(surface, area, level)
+        from = tiles.alsoShown(surface); from.addAll(keys)
         drawSnap(canvas, surface, keys)
         val now = SystemClock.uptimeMillis()
         for (key in keys) {
@@ -237,7 +242,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             if (p.level <= TileGrid.MIN_LEVEL) break
             p = p.parent()
             val t = tiles.get(p) ?: continue
-            draw(canvas, t, p, key.rect, paint); oldest = min(oldest, t.epoch)
+            draw(canvas, t, p, key.rect, paint); from += p; oldest = min(oldest, t.epoch)
             break
         }
         for (depth in 2 downTo 1) {
@@ -245,7 +250,7 @@ class TilePainter(val tiles: TileCache, private val budget: CacheBudget) {
             val n = 1 shl depth
             for (dx in 0 until n) for (dy in 0 until n) {
                 val c = TileKey(key.surface, key.level + depth, key.tx * n + dx, key.ty * n + dy)
-                tiles.get(c)?.let { draw(canvas, it, c, null, paint); oldest = min(oldest, it.epoch) }
+                tiles.get(c)?.let { draw(canvas, it, c, null, paint); from += c; oldest = min(oldest, it.epoch) }
             }
         }
         return if (oldest == Long.MAX_VALUE) NOTHING else oldest

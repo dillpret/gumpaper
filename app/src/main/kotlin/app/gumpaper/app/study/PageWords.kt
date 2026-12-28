@@ -96,7 +96,7 @@ class PageWords(private val screen: StudyScreen) {
             val r = v.pageBox(i)
             if (r.bottom < 0 || r.top > v.height) continue
             val lying = v.layer.on(p.id); val heads = v.headingsOn(p.id)
-            val written = n.doc.hasInk(p.id)
+            val written = n.doc.hasInkOn(p.id)
             val what = if (written) "handwriting on it" else if (lying.isEmpty() && heads.isEmpty()) "empty" else "no handwriting on it"
             out += SpokenParts.Part(p.id, (if (n.binding.paged) "Page ${i + 1} of ${v.pages.size}, " else "Endless page, ") + what, r, tappable = false)
             heads.forEach { h -> out += SpokenParts.Part(h.id, "Heading ${h.level}, handwritten", RectF(l + (h.xMm * k).toFloat(), t + (h.yMm * k).toFloat(), l + ((h.xMm + h.rect.width) * k).toFloat(), t + ((h.yMm + h.rect.height) * k).toFloat()), heading = true, tappable = false) }

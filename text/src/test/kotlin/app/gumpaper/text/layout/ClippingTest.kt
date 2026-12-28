@@ -1,9 +1,8 @@
 package app.gumpaper.text.layout
 
-// Spec: MARGIN-07, MARGIN-11, GATE-09
+// Spec: MARGIN-07, GATE-09
 
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.Test
 
@@ -38,13 +37,6 @@ class ClippingTest {
         assertEquals(2..5, near[0].firstLine..near[0].lastLine)
         val far = Clipping.plan(layout, listOf(underline(2, 20.0, 40.0), underline(10, 30.0, 60.0)))
         assertEquals(listOf(2 to 2, 10 to 10), far.map { it.firstLine to it.lastLine })
-    }
-
-    @Test fun startKeysSortInReadingOrder() {
-        val a = Clipping.startKey(layout, Clipping.plan(layout, listOf(underline(1, 15.0, 40.0))))
-        val b = Clipping.startKey(layout, Clipping.plan(layout, listOf(underline(8, 15.0, 40.0))))
-        assertNotNull(a); assertNotNull(b)
-        assertTrue(a < b, "$a before $b")
     }
 
     private fun runsOn(line: Int) = layout.lines[line].let { ln -> (ln.firstRun until ln.firstRun + ln.runCount).filter { layout.runs[it].charLength > 0 } }

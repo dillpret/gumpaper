@@ -11,7 +11,10 @@ import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.core.Id
+import app.gumpaper.core.edit.Op
+import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.ToolType
@@ -289,5 +292,43 @@ class NotebookTest {
             // Leave the shelf as it was: later checks count the books on the bag's book divider.
             s.books(BibleSetup.firstBible(graph)!!.bag).filter { it.kind == BookKind.NOTEBOOK }.forEach { s.disposeBook(it.id) }
         }
+    }
+
+    /** NOTE-05 (owner, 2026-12-27: blank pages piled up): one blank page waits, and none goes while it is being looked at. */
+    @Test fun emptiedPagesGoOnceTheyAreOutOfSight() {
+        val graph = AppGraph.get(inst.targetContext)
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        val book = notebook(graph, BibleSetup.firstBible(graph)!!.bag, NotebookBinding(pageEdges = "gilt", coverArgb = 0xFF7A3B2E.toInt()))
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("study screen") { on(s) { it.study != null } }
+            on(s) { a -> a.study!!.openNotebook(book) }
+            waitFor("notebook") { on(s) { a -> a.study!!.notebook?.view?.let { it.pxPerMm > 0f } == true } }
+            fun <T> n(f: NotebookMode.() -> T): T = on(s) { a -> a.study!!.notebook!!.f() }
+            for (i in 0..3) {
+                n { view.showPage(i, animate = false) }; Thread.sleep(200)
+                stylus(s, wave(s, 0.5f)); waitFor("page ${i + 1} written") { n { doc.hasInkOn(pages.stored.last().id) && stored.size == i + 1 } }
+            }
+            val ids = n { stored.map { it.id } }
+            shot("25-notebook-edges")
+            // The strokes of the last two pages are undone and redone out of the way: rubbed out, the pages stay stored.
+            fun rubOut(page: Id) = n { doc.inkIn(page, NotebookShelf.EVERYWHERE).map { it.portion }.let { doc.perform(Edit(Id.new(), book.id, listOf(Op.ReplacePortions(it, emptyList())))) } }
+            rubOut(ids[3]); rubOut(ids[2])
+            Thread.sleep(300)
+            assertEquals("the page on screen stays", ids, n { pages.all.map { it.id } })
+            n { view.showPage(0, animate = false) }
+            waitFor("one blank page after the last used one") { n { pages.all.map { it.id } } == ids.take(3) }
+            // Writing on it goes on the stored page and brings the next blank one.
+            n { view.showPage(2, animate = false) }; Thread.sleep(300)
+            stylus(s, wave(s, 0.5f))
+            waitFor("written on again") { n { stored.map { it.id } } == ids.take(3) && n { pages.waiting!!.id } == ids[3] }
+            // Undo finds what was on a page out of sight.
+            on(s) { a -> repeat(3) { a.study!!.undo() } }
+            waitFor("all four back") { n { stored.map { it.id } } == ids }
+            on(s) { a -> a.study!!.closeNotebook() }
+        }
+        // Thrown away, not just trashed: other tests count what is in the wastebasket.
+        graph.onSaveThread { it.setBookTrashed(book.id, System.currentTimeMillis()); it.disposeBook(book.id) }
+        assertTrue(graph.reader.books(book.bag!!).none { it.id == book.id })
     }
 }

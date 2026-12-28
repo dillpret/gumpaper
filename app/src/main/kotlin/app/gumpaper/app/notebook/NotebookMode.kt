@@ -79,6 +79,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
                 else -> Unit
             }
             if (e.ops.any { it is Op.TrashSurface }) refreshClips() else if (changed.isNotEmpty()) refreshClips(changed)
+            if (binding.paged && e.touchedSurfaces().any { it in lastPages }) recountPages()
         }
         refreshClips()
         doc.addSurfaceListener(surfacesChanged)
@@ -125,11 +126,25 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
             .filter { it.intersects(r) }
     }
 
-    fun refreshPages() {
-        pages = NotebookShelf.pages(doc, book.id, binding, pages.waiting, System.currentTimeMillis(), Id::new)
-        view.setPages(pages.all)
+    fun refreshPages() = show(countPages())
+
+    private fun countPages() = NotebookShelf.pages(doc, book.id, binding, pages.waiting, System.currentTimeMillis(), Id::new, seen = view.lastInView)
+
+    private fun show(now: NotebookShelf.Pages) {
+        pages = now
+        lastPages = (now.hidden + listOfNotNull(now.waiting, now.stored.lastOrNull())).mapTo(HashSet()) { it.id }
+        view.setPages(now.all)
         onPagesChanged?.invoke()
     }
+
+    /** The pages that decide where the notebook ends, by being blank or not (NOTE-05). */
+    private var lastPages: Set<Id> = emptySet()
+
+    /** Something came onto one of the [lastPages] or went: another blank page may have to wait, or one less. */
+    private fun recountPages() { val now = countPages(); if (now.sameAs(pages)) pages = now else show(now) }
+
+    /** The reader moved: blank pages that stayed only because they were on screen can go (NOTE-05). */
+    fun moved() { if (pages.lingering && view.lastInView != pages.all.last().id) view.post { recountPages() } }
 
     val stored: List<Surface> get() = pages.stored
 
