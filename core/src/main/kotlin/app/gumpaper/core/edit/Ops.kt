@@ -1,6 +1,8 @@
 package app.gumpaper.core.edit
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BagStroke
+import app.gumpaper.core.bag.InkOn
 import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.Annotation
@@ -179,11 +181,16 @@ sealed interface Op {
     }
 
     /**
-     * What is kept for a part of the bag changes ([Kept]): its ink, what lies on it or was taken
+     * What is kept for a part of the bag changes ([Kept]): whether it has a label, what lies on it or was taken
      * off it, or how a book stands (TOOL-05, BAG-02, BAG-03, BAG-17). Null is nothing.
      */
     class SetKept(val bag: Id, val on: KeptOn, val from: ByteArray?, val to: ByteArray?) : Op {
         override fun inverse() = SetKept(bag, on, to, from)
+    }
+
+    /** Strokes on a part of the bag, or on a thing lying there, go and come (TOOL-05, BAG-17). */
+    class SetInk(val bag: Id, val on: InkOn, val removed: List<BagStroke>, val added: List<BagStroke>) : Op {
+        override fun inverse() = SetInk(bag, on, added, removed)
     }
 
     /** The bag's quick slots, in order, up to eight (BAG-06): references, never copies. */

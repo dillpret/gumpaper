@@ -3,9 +3,6 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.bag.BagInk
-import app.gumpaper.core.bag.Kept
-import app.gumpaper.core.bag.KeptOn
-import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.ScriptureClip
@@ -30,12 +27,13 @@ object WholeBag {
         for (bag in s.bags()) {
             appendLine("bag ${s.stationery(bag.id)} ${s.stationery(bag.id).map { s.place(it.id) }} ${s.dividers(bag.id)} ${s.containers(bag.id)} ${s.swatches(bag.id)} ${s.quickSlots(bag.id)} ${s.pictures(bag.id)}")
             for ((on, bytes) in s.kept(bag.id).toSortedMap(compareBy({ it.wearer }, { it.what }))) appendLine("on the bag $on ${bytes.sum()}")
-            val kept = s.kept(bag.id)
+            val wear = s.wear(bag.id)
             val wearers = listOf(bag.id) + s.dividers(bag.id).flatMap { listOf(it.id, BagInk.faceOf(it.id)) } + s.stationery(bag.id).map { it.id } + s.books(bag.id).flatMap { listOf(it.id, BagInk.spineOf(it.id)) }
             for (w in wearers) {
-                LabelInk.decode(kept[KeptOn(w, Kept.INK)])
-                Decor.decode(kept[KeptOn(w, Kept.LAID)], w)
-                DecorBin.decode(kept[KeptOn(w, Kept.TAKEN_OFF)], w)
+                wear.label(w)
+                Decor.decode(wear.laid(w), w)
+                DecorBin.decode(wear.takenOff(w), w)
+                for ((on, strokes) in wear.allInk(w)) appendLine("ink on the bag $on ${strokes.map { "${it.id} ${it.order} ${it.argb} ${it.widthMm} ${it.style} ${it.keepsake} ${it.origin} ${it.points.sum()}" }}")
             }
             for (k in s.stationery(bag.id).mapNotNull { it.keepsake }) appendLine("keepsake $k ${KeepsakeUses.results(s, bag.id, k).size}")
             appendLine("bin ${s.trashedThings(bag.id)} ${s.trashedPages(bag.id)} ${BibleShelf.trashedNotes(s, bag.id).map { it.id }} ${NotebookShelf.binnedPages(s, bag.id).size} ${s.wastebasketBytes(bag.id) >= 0}")

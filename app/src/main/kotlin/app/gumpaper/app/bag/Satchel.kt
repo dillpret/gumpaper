@@ -17,6 +17,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.Laid
 import app.gumpaper.core.bag.SatchelLook
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ContainerKind
@@ -209,13 +210,13 @@ class SatchelView(
 /** A bound book as it shows in the bag: its cover and page edges (CREATE-08); [open] is the one in study. */
 /** A Bible as the bag shows it; [label] is the name written on its cover (BAG-17), empty if none. */
 class BookCover(val book: Book, val coverArgb: Int, val pageEdges: String, val edgeArgb: Int, val open: Boolean,
-    val label: LabelInk = LabelInk.decode(null),
-    /** Ink on its spine, what is laid on its cover and its spine (Decor bytes), and how it stands (BAG-03, BAG-17). */
-    val spineLabel: LabelInk = LabelInk.EMPTY, val decor: ByteArray? = null, val spineDecor: ByteArray? = null, val spineOut: Boolean = false) {
+    val label: LabelInk = LabelInk.EMPTY,
+    /** Ink on its spine, what is laid on its cover and its spine, and how it stands (BAG-03, BAG-17). */
+    val spineLabel: LabelInk = LabelInk.EMPTY, val decor: Laid? = null, val spineDecor: Laid? = null, val spineOut: Boolean = false) {
     constructor(book: Book, coverArgb: Int, pageEdges: String, edgeArgb: Int, open: Boolean, bag: BagContents) : this(book, coverArgb, pageEdges, edgeArgb, open, bag.label(book.id),
         bag.label(BagInk.spineOf(book.id)), bag.decorOn(book.id), bag.decorOn(BagInk.spineOf(book.id)), bag.spineOut(book.id))
     /** This book with other ink ([label]) and things ([decor]) on its cover. */
-    fun wearing(label: LabelInk, decor: ByteArray?, spineLabel: LabelInk = this.spineLabel, spineDecor: ByteArray? = this.spineDecor) = BookCover(book, coverArgb, pageEdges, edgeArgb, open, label, spineLabel, decor, spineDecor, spineOut)
+    fun wearing(label: LabelInk, decor: Laid?, spineLabel: LabelInk = this.spineLabel, spineDecor: Laid? = this.spineDecor) = BookCover(book, coverArgb, pageEdges, edgeArgb, open, label, spineLabel, decor, spineDecor, spineOut)
 }
 
 class OpenBagView(

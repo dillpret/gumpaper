@@ -222,7 +222,7 @@ class Store(val db: Db) {
                AND EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND $inBin)
                AND NOT EXISTS (SELECT 1 FROM picture_use u WHERE u.bag_id = p.bag_id AND u.hash = p.hash AND u.kind <> '${PictureUse.HISTORY.code}' AND NOT $inBin)""", b, b, b,
         ) { it.long(0) } ?: 0L
-        return ink + layouts + pasted + printed + onThings + binned + pictures + (items + things.size + trashedPages(bag).size) * 256
+        return ink + layouts + pasted + printed + onThings + binned + binnedInkBytes(bag) + pictures + (items + things.size + trashedPages(bag).size) * 256
     }
 
     /** Notes in the wastebasket on live books of [bag]: id, book, scroll division, colour, deleted at. */

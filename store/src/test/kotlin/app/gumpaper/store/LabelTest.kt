@@ -8,9 +8,6 @@ import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.LabelInk
-import app.gumpaper.core.edit.Edit
-import app.gumpaper.core.edit.EditCodec
-import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Bag
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Picture
@@ -54,15 +51,15 @@ class LabelTest {
         val onCover = sticker(book, null); val onSpine = sticker(spine, null)
         w.setDecor(book, onCover); w.setDecor(spine, onSpine); w.standSpineOut(book, true)
         assertTrue(w.contents.spineOut(book)); assertEquals(1, w.contents.label(book).strokes.size, "its ink is its own")
-        w.undo(); assertTrue(!w.contents.spineOut(book)); assertContentEquals(onSpine.encode(), w.contents.decorOn(spine))
-        w.undo(); assertNull(w.contents.decorOn(spine)); w.redo(); w.redo()
+        w.undo(); assertTrue(!w.contents.spineOut(book)); assertContentEquals(onSpine.encode(), w.contents.decorOn(spine)?.bytes)
+        w.undo(); assertNull(w.contents.decorOn(spine)?.bytes); w.redo(); w.redo()
         sched.runAll()
         val again = Workshop.load(Store(JdbcDb(path)), bag.id, saves) { error("read only") }.contents
-        assertTrue(again.spineOut(book)); assertContentEquals(onCover.encode(), again.decorOn(book)); assertContentEquals(onSpine.encode(), again.decorOn(spine))
+        assertTrue(again.spineOut(book)); assertContentEquals(onCover.encode(), again.decorOn(book)?.bytes); assertContentEquals(onSpine.encode(), again.decorOn(spine)?.bytes)
         assertEquals(3, (BagInk.ofBook(book) + BagInk.ofDivider(book)).toSet().size, "every part its own")
         // A stroke or the eraser over the cover and a sticker on it is one step.
-        w.setDecor(book, Decor.NONE, LabelInk.BLANK); assertNull(w.contents.decorOn(book)); assertTrue(!w.contents.label(book).hasInk)
-        w.undo(); assertContentEquals(onCover.encode(), w.contents.decorOn(book)); assertEquals(1, w.contents.label(book).strokes.size)
+        w.setDecor(book, Decor.NONE, LabelInk.BLANK); assertNull(w.contents.decorOn(book)?.bytes); assertTrue(!w.contents.label(book).hasInk)
+        w.undo(); assertContentEquals(onCover.encode(), w.contents.decorOn(book)?.bytes); assertEquals(1, w.contents.label(book).strokes.size)
     }
 
     /** BAG-02, BAG-04: moving a book is one undo step that leaves the books round it where they were. */
@@ -124,7 +121,7 @@ class LabelTest {
         w.undo()
         assertEquals(2, w.contents.label(divider).strokes.size, "undo brings the erased word back")
         w.setLabel(pen, LabelInk.EMPTY)
-        assertNull(w.contents.labelBytes(pen))
+        assertTrue(w.contents.label(pen).isEmpty)
         w.undo()
 
         sched.runAll()
@@ -138,15 +135,7 @@ class LabelTest {
         // Throwing the tool away throws its label away too.
         w.trash(pen); w.dispose(pen)
         sched.runAll()
-        assertNull(Store(JdbcDb(path)).kept(bag.id)[KeptOn(pen, Kept.INK)])
-    }
-
-    @Test fun labelOpsRoundTripTheUndoLog() {
-        val ink = LabelInk.EMPTY.plus(word(1f)).encode()
-        val e = Edit(Id.new(), Id.new(), listOf(Op.SetKept(Id.new(), KeptOn(Id.new(), Kept.INK), null, ink)))
-        val back = EditCodec.decode(EditCodec.encode(e)).ops.single() as Op.SetKept
-        assertNull(back.from)
-        assertTrue(ink.contentEquals(back.to!!))
-        assertTrue(ink.contentEquals((back.inverse() as Op.SetKept).from!!))
+        val left = Store(JdbcDb(path)).wear(bag.id)
+        assertTrue(left.kept(pen, Kept.LABEL) == null && left.allInk(pen).isEmpty())
     }
 }

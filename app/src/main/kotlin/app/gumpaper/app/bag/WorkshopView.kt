@@ -209,8 +209,7 @@ class WorkshopView(
         // As it is now: its colour or ink may have changed since it was drawn.
         // Written on up close, its ink changes while it is shown.
         val id = if (spine) BagInk.spineOf(b.book.id) else b.book.id
-        var bytes = contents.labelBytes(id); var now = contents.label(id)
-        fun label(): LabelInk { contents.labelBytes(id).let { if (it !== bytes) { bytes = it; now = LabelInk.decode(it) } }; return now }
+        fun label(): LabelInk = contents.label(id)
         var working = false
         val local = { x: Float, y: Float -> floatArrayOf(x, y) }
         val ink = DecorBoard.Ink(meshes, { _, _ -> DecorBoard.Spot(id, if (spine) label().toObject(1f, 1f, 2f, 2f) else BookArt.inkOn(label()), local) }) { owner, base, stroke, decor -> working = owner != null; face.setWorking(owner, base, stroke, decor) }

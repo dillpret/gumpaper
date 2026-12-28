@@ -18,6 +18,7 @@ import app.gumpaper.core.bag.Arrange
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.bag.Laid
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
@@ -51,8 +52,8 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     /** What [owner] shows now: its working copy while the pen is on it, else [label]. */
     fun shown(owner: Id?, label: LabelInk): LabelInk = if (owner != null && owner == liveOwner) liveBase ?: label else label
 
-    /** What is laid on [owner] now: its working copy while the eraser is on it, else what [bytes] hold. */
-    fun shown(owner: Id, bytes: ByteArray?): Decor = liveDecor?.takeIf { owner == liveOwner } ?: DecorArt.decor(owner, bytes)
+    /** What is laid on [owner] now: its working copy while the eraser is on it, else what is [laid] there. */
+    fun shown(owner: Id, laid: Laid?): Decor = liveDecor?.takeIf { owner == liveOwner } ?: DecorArt.decor(owner, laid)
 
     /**
      * Draws [on]'s own [ink] and then [decor] lying over it (LETTER-04). The line under the pen
