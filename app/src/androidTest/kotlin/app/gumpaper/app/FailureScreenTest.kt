@@ -142,6 +142,18 @@ class FailureScreenTest {
 
     private fun marks(book: Book) = graph.onSaveThread { s -> graph.saves.flush(); s.surfaces(book.id).sumOf { p -> s.db.query(INK_ON, p.id.toBytes()) { it.long(0) }.single() } }
 
+    /** Draws everything on the screen anew: what can't be drawn ends the test here, or the app in its next frame. */
+    private fun drawn(s: ActivityScenario<MainActivity>) {
+        fun again(v: View) { v.invalidate(); if (v is ViewGroup) for (i in 0 until v.childCount) again(v.getChildAt(i)) }
+        on(s) { a ->
+            again(a.study!!)
+            // Where the app keeps pictures on the graphics chip, only the real frame can show them.
+            try { a.study!!.draw(android.graphics.Canvas(Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888))) }
+            catch (e: IllegalArgumentException) { if ("hardware bitmaps" !in e.message.orEmpty()) throw e }
+        }
+        inst.waitForIdleSync(); Thread.sleep(200)
+    }
+
     private fun samplePackage(f: File) = ZipOutputStream(f.outputStream()).use { z -> SamplePackage.files.forEach { (n, b) -> z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() } }
 
     private fun picture(argb: Int): Bitmap = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(argb) }
@@ -331,7 +343,7 @@ class FailureScreenTest {
                 on(s) { a -> a.study!!.pictures.run { holdNew(SurfaceKind.PHOTO, ObjectLook(picture = p.hash), MmSize(60.0, 40.0)); assertTrue(what, placeNew()) } }
                 settled(s)
                 graph.pictures.copy(bag, p.hash, 1); graph.pictures.part(bag, p.hash, android.graphics.Rect(0, 0, 100, 100)); graph.pictures.outline(bag, p.hash)
-                on(s) { a -> val v = a.study!!; v.draw(android.graphics.Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888))) }
+                drawn(s)
                 for (f in ExportPlan.Format.entries) assertTrue(what, Exporter.write(tablet, graph.meshes, NotebookSheets.pages(n, 1..1), f, listOf("damaged"), "page 1").single().length() > 100)
                 pen(s, 0.7f); waitFor("writing goes on") { on(s) { n.history.canUndo } }
             }
@@ -408,7 +420,7 @@ class FailureScreenTest {
         try {
             for (odd in listOf("", "x", "NaN,NaN,NaN,NaN", ",,,;;;", "-1e308,1e308,1e38,-1e308", "GEN", "GEN,NaN,NaN,NaN", "GEN,1e308,1e38,1e308", "Infinity,Infinity,Infinity,Infinity")) {
                 graph.onSaveThread { it.db.exec("UPDATE meta SET value = ? WHERE $keys", odd) }
-                try { inNotebook(book) { s, _ -> on(s) { it.study!!.closeNotebook() }; Thread.sleep(200); on(s) { it.study!!.draw(android.graphics.Canvas(Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888))) } } }
+                try { inNotebook(book) { s, _ -> on(s) { it.study!!.closeNotebook() }; drawn(s) } }
                 catch (e: Throwable) { throw AssertionError("with \"$odd\"", e) }
             }
         } finally { graph.onSaveThread { s -> graph.saves.flush(); was.forEach { (k, v) -> s.setMeta(k, v) } } }

@@ -995,7 +995,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         val next = listOf(i + 1, i - 1).filter { it in scrolls.indices && scrolls[it].surface.id !in layouts }.map { scrolls[it].surface }
         if (next.isEmpty()) return
         thread(name = "gumpaper-neighbours", priority = Thread.MIN_PRIORITY) {
-            for (s in next) runCatching { BibleShelf.layout(graph.reader, s) }.onFailure { Log.w("GumPaper", "the next book was not read ahead", it) }.getOrNull()?.let { l -> post { layouts.getOrPut(s.id) { l } } }
+            for (s in next) runCatching { BibleShelf.layout(graph.reader, s)?.let { post { layouts.getOrPut(s.id) { it } } } }.onFailure { Log.w("GumPaper", "not read ahead", it) }
         }
     }
 
@@ -1092,13 +1092,13 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     }
 
     private fun restore() {
-        val saved = graph.reader.meta(positionKey())?.split(',')
-        val i = saved?.getOrNull(0)?.let { id -> scrolls.indexOfFirst { it.key == id } }?.takeIf { it >= 0 }
-        if (i != null) {
-            openBook(i, saved.getOrNull(1)?.finiteDouble() ?: 0.0, saved.getOrNull(2)?.finiteFloat() ?: 0f)
-            saved.getOrNull(3)?.finiteDouble()?.let { page.panBy(((page.ox - it) * page.pxPerMm).toFloat(), 0f) }
-        }
-        else if (scrolls.isNotEmpty()) openBook(0, 0.0, 0f)
+        // Written as a place in the history is, and read as one: what makes no sense is left out.
+        val saved = NavHistory.decode(graph.reader.meta(positionKey())).peek()
+        val i = scrolls.indexOfFirst { it.key == saved?.book }
+        if (saved != null && i >= 0) {
+            openBook(i, saved.yMm, saved.zoom)
+            page.panBy(((page.ox - saved.xMm) * page.pxPerMm).toFloat(), 0f)
+        } else if (scrolls.isNotEmpty()) openBook(0, 0.0, 0f)
     }
 
     private fun positionKey() = Settings.position(bible.id)

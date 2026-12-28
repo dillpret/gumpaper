@@ -389,8 +389,7 @@ class BindingWorkshop(
         art.dropClips(binding, next)
         binding = next; changed = true
         refreshers.forEach { it() }
-        val snapshot = next
-        keep(snapshot)
+        keep(next)
         if (relayout) preview.retypeset() else preview.invalidate()
         tryOut?.board?.invalidate()
     }

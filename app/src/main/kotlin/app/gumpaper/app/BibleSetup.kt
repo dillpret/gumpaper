@@ -14,7 +14,9 @@ import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.NotABiblePackageException
 import app.gumpaper.text.PackageException
 import app.gumpaper.text.layout.BibleBinding
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /**
@@ -35,11 +37,22 @@ object BibleSetup {
                 while (true) {
                     val e = zip.nextEntry ?: break
                     val name = e.name.substringAfterLast('/')
-                    if (!e.isDirectory && name.endsWith(".json")) files[name] = zip.readNBytes(room + 1).also { room -= it.size; if (room < 0) throw ChosenFileTooBig() }
+                    if (!e.isDirectory && name.endsWith(".json")) files[name] = readUpTo(zip, room).also { room -= it.size }
                 }
             }
         }
         return files
+    }
+
+    /** All that is left of [from]. (readNBytes, which does this, needs Android 13.) */
+    private fun readUpTo(from: InputStream, most: Int): ByteArray {
+        val all = ByteArrayOutputStream(); val part = ByteArray(1 shl 16)
+        while (true) {
+            val n = from.read(part)
+            if (n < 0) return all.toByteArray()
+            if (all.size() + n > most) throw ChosenFileTooBig()
+            all.write(part, 0, n)
+        }
     }
 
     /** TEXT-06: the first screen's sentence, always in view: what GumPaper is and what it needs. */
