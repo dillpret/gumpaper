@@ -317,7 +317,8 @@ abstract class PaperTouch(
         }
     }
 
-    private fun cancelHold() { paper.removeCallbacks(hold); paper.removeCallbacks(rippleStart); paper.stopRipple() }
+    /** Whatever a resting finger was about to hold is left alone. */
+    protected open fun cancelHold() { paper.removeCallbacks(hold); paper.removeCallbacks(rippleStart); paper.stopRipple() }
     private fun dropVelocity() { velocity?.recycle(); velocity = null }
     private fun buzz() { paper.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
 
@@ -327,7 +328,7 @@ abstract class PaperTouch(
     private var penHovering = false
 
     /** A contact while the pen hovers or just lifted, or one wider than a fingertip, is a palm. */
-    private fun isPalm(e: MotionEvent): Boolean {
+    protected fun isPalm(e: MotionEvent): Boolean {
         val now = SystemClock.uptimeMillis()
         val wideMm = e.getTouchMajor(0) / (paper.resources.displayMetrics.xdpi / 25.4)
         return PalmRule.isPalm(now, lastPenAt, penHovering && now - lastPenAt < HOVER_MS, wideMm)
@@ -340,7 +341,7 @@ abstract class PaperTouch(
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
                 penHovering = true; lastPenAt = SystemClock.uptimeMillis()
                 // The pen coming near turns a finger already resting there into a palm.
-                if (mode == Mode.PAN) cancelHold()
+                cancelHold()
             }
             MotionEvent.ACTION_HOVER_EXIT -> { penHovering = false; lastPenAt = SystemClock.uptimeMillis() }
         }

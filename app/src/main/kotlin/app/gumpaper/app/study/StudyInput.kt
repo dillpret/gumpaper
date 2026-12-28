@@ -72,7 +72,8 @@ class StudyInput(
     private var downX = 0f; private var downY = 0f; private var moved = false
 
     override fun fingers(e: MotionEvent) {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) fingersOn = marginAt(e.x)
+        // A palm on the margin moves nothing either (CTRL-04): [finger] leaves its whole gesture out.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) fingersOn = if (isPalm(e)) null else marginAt(e.x)
         val m = fingersOn
         // The Bible panel sits right of the margin for left-handed use (CTRL-02): fingers work in its coordinates.
         val left = if (m != null) marginLeft else view.left.toFloat()
@@ -80,6 +81,8 @@ class StudyInput(
         e.offsetLocation(-left, 0f)
         try { if (m != null) marginFinger(m, e) else finger(e) } finally { e.offsetLocation(left, 0f) }
     }
+
+    override fun cancelHold() { super.cancelHold(); margin?.cancelHold() }
 
     private fun marginFinger(m: MarginView, e: MotionEvent) {
         when (e.actionMasked) {

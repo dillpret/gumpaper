@@ -114,6 +114,24 @@ class SameTouchTest {
         assertEquals("${h.name}: the paper stays put under a hold", oy, on(h.s) { h.paper.oy }, 1e-6)
     }
 
+    /** CTRL-04 in the margin beside the Bible: a hand resting there while the pen is near pans nothing. */
+    private fun marginLeavesPalmsAlone(s: ActivityScenario<MainActivity>) {
+        on(s) { a -> a.study!!.openMargin(); true }
+        waitFor("the margin") { on(s) { a -> a.study!!.let { it.margin.width > 0 && it.input.marginLeft < it.width } } }
+        Thread.sleep(500)
+        val h = on(s) { a -> Hands(s, "margin", a.study!!.page, a.study!!.input) }
+        val x = on(s) { a -> a.study!!.input.marginLeft + a.study!!.margin.width / 2f }
+        var drags = 0
+        val was = on(s) { a -> val m = a.study!!.margin; val d = m.onFingerDrag; m.onFingerDrag = { drags++ }; listOf(d) }
+        fun drag() { for ((action, dy) in listOf(MotionEvent.ACTION_DOWN to 0f, MotionEvent.ACTION_MOVE to 40f, MotionEvent.ACTION_MOVE to 80f, MotionEvent.ACTION_UP to 80f)) h.send(action, x to h.y - dy * h.dp) }
+        try {
+            h.send(MotionEvent.ACTION_HOVER_ENTER, x to h.y, pen = true); drag()
+            assertEquals("margin: a palm pans nothing", 0, drags)
+            h.send(MotionEvent.ACTION_HOVER_EXIT, x to h.y, pen = true); Thread.sleep(500); drag()
+            assertEquals("margin: a finger pans", 1, drags)
+        } finally { on(s) { a -> a.study!!.margin.onFingerDrag = was[0]; true } }
+    }
+
     @Test fun bibleAndNotebookAnswerAlike() {
         val graph = AppGraph.get(inst.targetContext)
         if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
@@ -127,6 +145,8 @@ class SameTouchTest {
             var verse = false
             on(s) { a -> val st = a.study!!; st.input.canHold = { _, _ -> true }; st.input.onHold = { _, _ -> verse = true; true }; true }
             check(on(s) { a -> Hands(s, "Bible", a.study!!.page, a.study!!.input) }, { verse })
+
+            marginLeavesPalmsAlone(s)
 
             on(s) { a -> a.study!!.openNotebook(book); true }
             waitFor("the notebook") { on(s) { a -> a.study!!.notebook?.view?.let { it.width > 0 && it.pxPerMm > 0f && it.pages.isNotEmpty() } == true } }

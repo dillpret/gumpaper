@@ -698,16 +698,19 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** One finger has begun to pan the paper (CTRL-05). */
     var onFingerDrag: (() -> Unit)? = null
 
+    /** Whatever a resting finger was about to hold is left alone. */
+    fun cancelHold() { removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop() }
+
     fun touch(e: MotionEvent): Boolean {
         if (clipGestures.carrying) {
-            removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop()
+            cancelHold()
             return clipGestures.touch(e)
         }
         if (e.actionMasked == MotionEvent.ACTION_DOWN && (clipGestures.gripDown(e.x, e.y) || clipGestures.grabPending(layer.pending, e.x, e.y) || clipGestures.grabLoose(e.x, e.y))) { glide?.cancel(); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 glide?.cancel(); downX = e.x; downY = e.y; fingers.track(e); moved = false; multi = false
-                longPressed = false; removeCallbacks(longPress); removeCallbacks(rippleStart)
+                longPressed = false; cancelHold()
                 postDelayed(longPress, TouchRule.HOLD_MS); postDelayed(rippleStart, TouchRule.RIPPLE_DELAY_MS)
             }
             MotionEvent.ACTION_POINTER_DOWN -> { multi = true; ripple.stop(); fingers.track(e) }
@@ -719,8 +722,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
                 panBy(fingers.x - x, fingers.y - y)
                 if (span > 0f && fingers.span > 0f) zoomBy(fingers.span / span, fingers.x, fingers.y)
             }
-            MotionEvent.ACTION_UP -> { removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop(); if (!moved && !multi && !longPressed) tap(e.x, e.y) }
-            MotionEvent.ACTION_CANCEL -> { removeCallbacks(longPress); removeCallbacks(rippleStart); ripple.stop() }
+            MotionEvent.ACTION_UP -> { cancelHold(); if (!moved && !multi && !longPressed) tap(e.x, e.y) }
+            MotionEvent.ACTION_CANCEL -> { cancelHold() }
         }
         return true
     }

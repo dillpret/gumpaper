@@ -4,6 +4,14 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.2.2
+
+- The Bible and notebooks now answer the pen and fingers through the same code, so a fix to one is a
+  fix to both.
+- A tap allows the same small wobble on the Bible, in the margin and in notebooks.
+- A hand resting on the margin or a notebook while the pen is near no longer moves or opens anything.
+- With the tweezers, tapping a notebook page lays down the clipping you are placing, as on the Bible.
+
 ## 0.2.1
 
 - Long strokes no longer fall further behind the pen: highlighter, pencil, wax, glitter and textured
