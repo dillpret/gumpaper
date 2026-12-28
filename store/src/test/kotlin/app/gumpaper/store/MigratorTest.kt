@@ -92,12 +92,13 @@ class MigratorTest {
             val labels = db.held("label", "ink"); val clips = db.count("scripture_clip"); val pasted = db.count("scripture_clip WHERE pasted_id IS NOT NULL")
             val uses = db.count("picture_use WHERE kind IN ('decoration', 'wastebasket')")
             assertTrue(labels.size > 5 && clips > pasted && pasted > 0, "the file holds enough to show it")
-            Schema.migrator.migrate(db) { File(dir, "snap-f.db").path }
+            Migrator(Schema.migrations.filter { it.to <= 20 }).migrate(db) { File(dir, "snap-f.db").path }
             assertEquals(labels, db.held("on_bag", "data"))
-            assertEquals(Kept.entries.map { it.code }.toSet(), db.query("SELECT DISTINCT kind FROM on_bag") { it.string(0) }.toSet())
+            assertEquals(setOf("ink", "laid", "taken-off", "spine-out", "place"), db.query("SELECT DISTINCT kind FROM on_bag") { it.string(0) }.toSet())
             assertEquals(uses, db.count("picture_use WHERE kind IN ('decoration', 'wastebasket')"))
             assertEquals(listOf(clips, clips - pasted), listOf(db.count("clipping"), db.count("passage")))
             assertEquals(0, db.query("PRAGMA foreign_key_check") { 1 }.size)
+            Schema.migrator.migrate(db) { File(dir, "snap-g.db").path }
             assertEquals(3, BookPlace.decode(Store(db).kept(Id.fromBytes(bag))[KeptOn(book, Kept.PLACE)])?.order)
             WholeBag.read(Store(db)) // everything decodes, each kind as what it is
         }

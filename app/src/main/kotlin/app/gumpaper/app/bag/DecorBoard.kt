@@ -548,13 +548,13 @@ internal class DecorBoard(
             for (i in 0 until 3) { val (x, y) = seen.toMm(from[i * 2], from[i * 2 + 1]); val q = spot.local(x.toFloat(), y.toFloat()); to[i * 2] = q[0]; to[i * 2 + 1] = q[1] }
             m.setPolyToPoly(from, 0, to, 0, 3)
         }
-        private val labelled = workshop.contents.labelBytes(spot.owner); private val laid = workshop.contents.decorOn(spot.owner)
+        private val labelled = workshop.contents.label(spot.owner); private val laid = workshop.contents.decorOn(spot.owner)
         override val pxPerMm = seen.k; override val view: View get() = face
         override fun viewToSurface() = Matrix(m)
         override fun eraserCursor(at: Triple<Float, Float, Float>?) = face.invalidate()
         override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) { on.ink.show(spot.owner, base, stroke, decor); face.invalidate() }
         override fun ended() {
-            if (workshop.contents.labelBytes(spot.owner) !== labelled || workshop.contents.decorOn(spot.owner) !== laid) { steps++; undone = 0 }
+            if (workshop.contents.label(spot.owner) !== labelled || workshop.contents.decorOn(spot.owner) !== laid) { steps++; undone = 0 }
             penUp(); load(); refresh()
         }
     }
