@@ -6,7 +6,6 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.Kept
-import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.edit.EditCodec
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.Bag
@@ -24,13 +23,11 @@ import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.LookCodec
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Outline
-import app.gumpaper.core.model.PastedText
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.PictureUse
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
-import app.gumpaper.core.model.PrintedClip
 import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.core.model.Sheet
@@ -40,7 +37,6 @@ import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.core.model.codeOf
-import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.FrozenLayout
 import java.util.concurrent.ConcurrentHashMap
 
@@ -347,31 +343,6 @@ class Store(val db: Db) {
         db.exec("UPDATE swatch SET idx = idx - 1 WHERE bag_id = ? AND idx > ?", bag.toBytes(), index)
     }
 
-    /**
-     * Sets or clears ([data] null) what is kept [on] a part of the bag. Pictures shown by what
-     * lies there are in use as decoration, and by what was taken off as the wastebasket's (IMPORT-04).
-     */
-    fun setKept(bag: Id, on: KeptOn, data: ByteArray?) = db.transaction {
-        val wearer = on.wearer.toBytes(); val use = if (on.what == Kept.TAKEN_OFF) PictureUse.WASTEBASKET else PictureUse.DECORATION
-        db.exec("DELETE FROM on_bag WHERE wearer_id = ? AND kind = ?", wearer, on.what.code)
-        if (on.what == Kept.TAKEN_OFF || on.what == Kept.LAID) db.exec("DELETE FROM picture_use WHERE kind = ? AND user_id = ?", use.code, wearer)
-        if (data != null) {
-            db.exec("INSERT INTO on_bag(wearer_id, kind, bag_id, data) VALUES (?, ?, ?, ?)", wearer, on.what.code, bag.toBytes(), data)
-            for (hash in Decor.picturesIn(on.what, data)) addPictureUse(bag, hash, use, on.wearer)
-        }
-    }
-
-    /** Everything kept for [wearer] goes, with its hold on pictures. */
-    private fun dropKept(wearer: Id) {
-        db.exec("DELETE FROM on_bag WHERE wearer_id = ?", wearer.toBytes())
-        db.exec("DELETE FROM picture_use WHERE kind IN (?, ?) AND user_id = ?", PictureUse.DECORATION.code, PictureUse.WASTEBASKET.code, wearer.toBytes())
-    }
-
-    /** Everything kept for the parts of [bag]. */
-    fun kept(bag: Id): Map<KeptOn, ByteArray> = db.query("SELECT wearer_id, kind, data FROM on_bag WHERE bag_id = ?", bag.toBytes()) {
-        KeptOn(Id.fromBytes(it.bytes(0)), codeOf(it.string(1))) to it.bytes(2)
-    }.toMap()
-
     fun swatches(bag: Id): List<Int> = db.query("SELECT argb FROM swatch WHERE bag_id = ? ORDER BY idx", bag.toBytes()) { it.long(0).toInt() }
 
     fun setQuickSlots(bag: Id, items: List<Id>) = db.transaction {
@@ -454,23 +425,6 @@ class Store(val db: Db) {
             "INSERT OR REPLACE INTO passage(clipping_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, printed_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             c.id.toBytes(), c.sourceBook.toBytes(), c.bookCode, c.fromChapter, c.fromVerse, c.toChapter, c.toVerse, c.printed?.toBytes(),
         )
-    }
-
-    // The lines of finished scripture clippings (ENG-16): written once, before the edit that finishes the clipping.
-
-    fun insertPrintedClip(p: PrintedClip) = db.exec("INSERT OR IGNORE INTO printed_clip(id, book_id, layout) VALUES (?, ?, ?)", p.id.toBytes(), p.book.toBytes(), p.layout)
-
-    fun printedClip(id: Id): PrintedClip? = db.queryOne("SELECT id, book_id, layout FROM printed_clip WHERE id = ?", id.toBytes()) {
-        PrintedClip(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), it.bytes(2))
-    }
-
-    // The words of pasted text clippings (PASTE-05): written once, before the clipping showing them.
-
-    fun insertPastedText(t: PastedText) = db.exec(
-        "INSERT OR IGNORE INTO pasted_text(id, book_id, content, layout, look) VALUES (?, ?, ?, ?, ?)", t.id.toBytes(), t.book.toBytes(), t.content, t.layout, t.look)
-
-    fun pastedText(id: Id): PastedText? = db.queryOne("SELECT id, book_id, content, layout, look FROM pasted_text WHERE id = ?", id.toBytes()) {
-        PastedText(Id.fromBytes(it.bytes(0)), Id.fromBytes(it.bytes(1)), it.bytes(2), it.bytes(3), it.string(4))
     }
 
     /** A clipping moved, resized, reworded, finished, taped, moved to another page or taken off (WU-23): its row and its surface's place and size. */

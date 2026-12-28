@@ -171,7 +171,8 @@ class Backups(private val app: Context, private val graph: AppGraph) {
     }
 
     /** Whether there is anything worth keeping: a book that is bound, or a bag too damaged to tell. */
-    val worthKeeping: Boolean get() = runCatching { graph.reader.bags().any { b -> graph.reader.books(b.id).isNotEmpty() } }.getOrDefault(true)
+    val worthKeeping: Boolean get() = runCatching { graph.reader.bags().any { b -> graph.reader.books(b.id).isNotEmpty() } }
+        .onFailure { Log.w("GumPaper", "the bag could not be looked through", it) }.getOrDefault(true)
 
     private val maker get() = BackupFile(host, File(app.filesDir, "backup"))
 
@@ -199,26 +200,28 @@ class Backups(private val app: Context, private val graph: AppGraph) {
         val file = daily
         val maker = maker
         try {
-            if (file != null && worthKeeping) {
-                if (!place.reaches(file)) throw BackupException(Problem.GONE, "the daily file can't be reached")
-                // The file may hold all that is left of another bag, such as one that was damaged and set aside.
-                val bags = graph.reader.bags().map { "${it.id}" }.toSet()
-                prefs.getStringSet("bags", null)?.let { if (it.none(bags::contains)) throw BackupException(Problem.OTHER_BAG, "the daily file holds another bag") }
-                val now = System.currentTimeMillis()
-                val made = maker.make(prefs.getString("content", null).takeIf { !byHand && !halfWritten }, ::progress)
-                if (made != null) {
-                    // From here to the end the file holds neither backup, so nothing but the end of the app stops it.
-                    prefs.edit().putBoolean("writing", true).commit()
-                    place.write(made, file, {}, ::progress)
-                }
-                prefs.edit().putLong("good", now).putLong("dailyGood", now).putStringSet("bags", bags).remove("writing").remove("problem").apply {
-                    if (made != null) putString("content", made.manifest.content)
-                }.commit()
-            }
+            if (file != null && worthKeeping) writeDaily(file, maker, byHand)
         } catch (e: BackupStopped) { again = later } catch (e: Exception) { again = failed(e) in SELF_CURING } finally { maker.clear() }
         again = again && daily != null
         if (again) carryOnLater()
         told(again)
+    }
+
+    private fun writeDaily(file: Uri, maker: BackupFile, byHand: Boolean) {
+        if (!place.reaches(file)) throw BackupException(Problem.GONE, "the daily file can't be reached")
+        // The file may hold all that is left of another bag, such as one that was damaged and set aside.
+        val bags = graph.reader.bags().map { "${it.id}" }.toSet()
+        prefs.getStringSet("bags", null)?.let { if (it.none(bags::contains)) throw BackupException(Problem.OTHER_BAG, "the daily file holds another bag") }
+        val now = System.currentTimeMillis()
+        val made = maker.make(prefs.getString("content", null).takeIf { !byHand && !halfWritten }, ::progress)
+        if (made != null) {
+            // From here to the end the file holds neither backup, so nothing but the end of the app stops it.
+            prefs.edit().putBoolean("writing", true).commit()
+            place.write(made, file, {}, ::progress)
+        }
+        prefs.edit().putLong("good", now).putLong("dailyGood", now).putStringSet("bags", bags).remove("writing").remove("problem").apply {
+            if (made != null) putString("content", made.manifest.content)
+        }.commit()
     }
 
     private fun failed(e: Exception): Problem {

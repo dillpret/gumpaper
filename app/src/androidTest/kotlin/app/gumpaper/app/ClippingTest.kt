@@ -24,6 +24,7 @@ import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Settings
+import app.gumpaper.store.printedClip
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.NotebookBinding
 import java.io.File

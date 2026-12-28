@@ -32,6 +32,7 @@ import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.kept
 import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.letter.LetterSetting

@@ -30,6 +30,9 @@ import app.gumpaper.ink.toPath
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.PendingWrite
+import app.gumpaper.store.insertPrintedClip
+import app.gumpaper.store.pastedText
+import app.gumpaper.store.printedClip
 import app.gumpaper.text.ScriptureItem
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BibleTypesetter

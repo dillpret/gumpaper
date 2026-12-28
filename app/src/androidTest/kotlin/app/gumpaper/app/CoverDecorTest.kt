@@ -22,6 +22,7 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.store.kept
 import app.gumpaper.text.decor.Decor
 import java.io.File
 import java.io.FileOutputStream

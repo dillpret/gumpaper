@@ -22,6 +22,7 @@ import app.gumpaper.core.nav.back
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.store.Settings
+import app.gumpaper.store.insertPastedText
 import app.gumpaper.text.layout.Clipping
 import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.paste.PasteReader
