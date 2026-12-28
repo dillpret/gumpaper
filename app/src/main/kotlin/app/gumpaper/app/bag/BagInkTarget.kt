@@ -11,7 +11,6 @@ import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.ink.EraseSession
 import app.gumpaper.core.ink.StrokeInput
-import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.store.Workshop
 import app.gumpaper.text.decor.Decor
@@ -38,7 +37,7 @@ abstract class BagInkTarget(
     /** What draws it. */
     protected abstract val view: View
     /** Shows a working copy while the pen is down: the wearer's ink, the line being drawn, and what lies there if rubbing changed it. */
-    protected abstract fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?)
+    protected abstract fun show(base: LabelInk, line: LiveLine?, decor: Decor?)
     /** The pen is up and whatever it did is kept: what is stored shows again. */
     protected abstract fun ended()
 
@@ -49,7 +48,7 @@ abstract class BagInkTarget(
     override fun moved(vx: Float, vy: Float) { if (!waiting) { waiting = true; line = live.wet; view.postOnAnimation(showLine) } }
     private var waiting = false
     private var line: WetInk? = null
-    private val showLine = Runnable { waiting = false; if (line != null && live.wet === line) show(base, liveStroke(), null) }
+    private val showLine = Runnable { waiting = false; if (line != null && live.wet === line) show(base, liveLine(), null) }
     private fun done() { view.removeCallbacks(showLine); waiting = false; ended() }
 
     override fun eraser(radiusMm: Double) = EraseSession(on.stack(erasing = true), radiusMm, on.source, on::halfWidth, Id::new)
@@ -79,10 +78,10 @@ abstract class BagInkTarget(
     private fun strokeOf(input: StrokeInput, pen: Pen, keepsake: Id? = null) = LabelInk.Stroke(pen.style.argb, pen.style.sizeMm,
         FloatArray(input.size * 2) { i -> (if (i % 2 == 0) input.xs[i / 2] else input.ys[i / 2]).toFloat() }, pen.styleId, input.pressure, input.timeMs, keepsake)
 
-    /** The stroke under the pen as bag ink with the tool's look, to draw like dry ink. */
-    private fun liveStroke(): Pair<LabelInk.Stroke, BrushStyle>? {
-        val input = live.wet?.inputAhead() ?: return null
+    private fun liveLine(): LiveLine? {
+        val wet = live.wet ?: return null
+        val input = wet.inputAhead()
         val p = pen ?: return null
-        return if (input.size < 2) null else strokeOf(input, p) to p.style
+        return if (input.size < 2) null else LiveLine(strokeOf(input, p), p.style, wet)
     }
 }

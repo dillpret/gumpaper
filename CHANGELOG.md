@@ -6,8 +6,9 @@ app. The everyday build is published with these words. How to pick the next numb
 
 ## 0.3.1
 
-- Nothing new to use. How the bag follows your pen and fingers was tidied up inside, ready for new
-  ways of decorating it.
+- Writing on your bag no longer gets slower where there is a lot of writing already, or as a line of
+  pen or highlighter gets longer.
+- How the bag follows your pen and fingers was tidied up inside, ready for new ways of decorating it.
 
 ## 0.3.0
 

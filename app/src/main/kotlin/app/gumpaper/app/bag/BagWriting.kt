@@ -4,7 +4,6 @@ import android.graphics.Matrix
 import android.view.MotionEvent
 import app.gumpaper.app.surface.Pen
 import app.gumpaper.core.bag.LabelInk
-import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.text.decor.Decor
 import kotlin.math.hypot
 
@@ -60,9 +59,9 @@ internal class BagWriting(private val mode: Decorating, private val on: DecorBoa
         }
         override fun viewToSurface() = Matrix(toLocal)
         override fun eraserCursor(at: Triple<Float, Float, Float>?) = table.invalidate()
-        override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) {
-            val same = decor == null && face.working(on.owner, line = stroke != null)
-            face.setWorking(on.owner, base, stroke, decor)
+        override fun show(base: LabelInk, line: LiveLine?, decor: Decor?) {
+            val same = decor == null && face.working(on.owner, line = line != null)
+            face.setWorking(on.owner, base, line, decor)
             if (same) face.moving.again() else table.written.invalidate()
             table.invalidate()
         }

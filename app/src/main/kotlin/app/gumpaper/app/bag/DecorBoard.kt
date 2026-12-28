@@ -108,7 +108,7 @@ internal class DecorBoard(
      * How it is written on: what takes the ink at a point of it (nothing where [at] gives null), and
      * how a working copy of that ink is shown while the pen is down (all null: what is stored).
      */
-    class Ink(val meshes: Strokes.MeshCache, val at: (Float, Float) -> Spot?, val show: (owner: Id?, base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) -> Unit)
+    class Ink(val meshes: Strokes.MeshCache, val at: (Float, Float) -> Spot?, val show: (owner: Id?, base: LabelInk?, line: LiveLine?, decor: Decor?) -> Unit)
 
     /** Part of the bag that takes ink: its key, its own ink in its millimetres, and where a point of the whole lies in those. */
     class Spot(val owner: Id, val base: LabelInk, val local: (Float, Float) -> FloatArray)
@@ -552,7 +552,7 @@ internal class DecorBoard(
         override val pxPerMm = seen.k; override val view: View get() = face
         override fun viewToSurface() = Matrix(m)
         override fun eraserCursor(at: Triple<Float, Float, Float>?) = face.invalidate()
-        override fun show(base: LabelInk, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor?) { on.ink.show(spot.owner, base, stroke, decor); face.invalidate() }
+        override fun show(base: LabelInk, line: LiveLine?, decor: Decor?) { on.ink.show(spot.owner, base, line, decor); face.invalidate() }
         override fun ended() {
             if (workshop.contents.label(spot.owner) !== labelled || workshop.contents.decorOn(spot.owner) !== laid) { steps++; undone = 0 }
             penUp(); load(); refresh()

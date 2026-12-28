@@ -190,7 +190,7 @@ class WorkshopView(
         fun label(): LabelInk = contents.label(id)
         var working = false
         val local = { x: Float, y: Float -> floatArrayOf(x, y) }
-        val ink = DecorBoard.Ink(meshes, { _, _ -> DecorBoard.Spot(id, if (spine) label().toObject(1f, 1f, 2f, 2f) else BookArt.inkOn(label()), local) }) { owner, base, stroke, decor -> working = owner != null; face.setWorking(owner, base, stroke, decor) }
+        val ink = DecorBoard.Ink(meshes, { _, _ -> DecorBoard.Spot(id, if (spine) label().toObject(1f, 1f, 2f, 2f) else BookArt.inkOn(label()), local) }) { owner, base, line, decor -> working = owner != null; face.setWorking(owner, base, line, decor) }
         return if (spine) DecorBoard.Wearer(id, DecorBoard.Kind.SPINE, BookArt.SPINE_W, h, RectF(0f, 14f, BookArt.SPINE_W, h - 14f), b.coverArgb, ink = ink) { c, k, d ->
                 face.pxPerMm = k; BookArt.spine(c, b.wearing(b.label, b.decor, label(), contents.decorOn(id)), 0f, 0f, face, if (working) null else d)
             }
@@ -248,7 +248,7 @@ class WorkshopView(
         return openDecorBoard(DecorBoard.Wearer(BagInk.faceOf(d.id), DecorBoard.Kind.FACE, FACE_W.toFloat(), FACE_H.toFloat(), RectF(4f, 4f, FACE_W.toFloat() - 4f, FACE_H.toFloat() - 4f), d.argb, TAB_H.toFloat(),
             covered = { x, y -> face.itemAt(contents, d.id, x, y) != null || face.containerAt(contents, d.id, null, x, y) != null || books.any { it.contains(x, y) } },
             // What stands on it is written on here just as on the open bag: tabs, covers, pockets and name tapes.
-            ink = DecorBoard.Ink(meshes, table.spots::inkAt) { owner, base, stroke, decor -> on = owner; face.setWorking(owner, base, stroke, decor) }) { c, k, laid ->
+            ink = DecorBoard.Ink(meshes, table.spots::inkAt) { owner, base, line, decor -> on = owner; face.setWorking(owner, base, line, decor) }) { c, k, laid ->
             face.pxPerMm = k; face.things = if (on == BagInk.faceOf(d.id)) null else laid; face.draw(c, contents, d.id, books = books)
         })
     }

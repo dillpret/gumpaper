@@ -19,7 +19,6 @@ import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.Laid
-import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.LetterStyle
@@ -40,10 +39,10 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     var pxPerMm = 4f
     /** What is shown lying on the face instead of what is stored, while it is being changed. */
     var things: Decor? = null
-    /** A stroke still under the pen, drawn on its wearer: (wearer, stroke, look). */
-    var live: Triple<Id, LabelInk.Stroke, BrushStyle>? = null
+    /** The line still under the pen, on [liveOwner]. */
+    private var live: LiveLine? = null
     /** The wearer's ink while a stroke or rub-out is under way (converted to object ink, or part rubbed out). */
-    var liveBase: LabelInk? = null
+    private var liveBase: LabelInk? = null
     private var liveOwner: Id? = null
     /** Where the line under the pen is in the scene, so that each point redraws only it. */
     val moving = MovingPart("line")
@@ -60,10 +59,10 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
      * runs over things, which take it when the pen lifts, but beneath bare letters.
      */
     fun drawWorn(canvas: Canvas, on: DecorArt.Worn, ink: LabelInk, decor: Decor) {
-        val over = live?.takeIf { it.first == on.id && DecorArt.takesInk(decor) }
+        val over = live?.takeIf { liveOwner == on.id && DecorArt.takesInk(decor) }
         if (over == null) drawInk(canvas, on.id, ink) else drawBase(canvas, ink)
         DecorArt.draw(canvas, on, decor, pxPerMm)
-        if (over != null) moving.place(canvas) { c -> live?.let { if (inkArt != null) withLine(c, LabelInk.BLANK) else LabelArt.stroke(c, it.second) } }
+        if (over != null) drawWithLine(canvas, LabelInk.BLANK, over)
     }
 
     /** Whether a working copy of [owner]'s ink is in the scene already, with [line] under the pen or not, so that a new one only redraws [moving]. */
@@ -72,22 +71,23 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
     /** Ink without the line under the pen. */
     fun drawBase(canvas: Canvas, ink: LabelInk) { if (ink.hasInk) inkArt?.draw(canvas, ink, pxPerMm) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) } }
 
-    /** Starts showing a working copy of [owner]'s ink; [stroke] is the line being drawn, if any. */
-    fun setWorking(owner: Id?, base: LabelInk?, stroke: Pair<LabelInk.Stroke, BrushStyle>?, decor: Decor? = null) {
-        liveOwner = owner; liveBase = base; liveDecor = decor
-        live = if (owner != null && stroke != null) Triple(owner, stroke.first, stroke.second) else null
+    /** Starts showing a working copy of [owner]'s ink; [line] is the one being drawn, if any. */
+    fun setWorking(owner: Id?, base: LabelInk?, line: LiveLine?, decor: Decor? = null) {
+        liveOwner = owner; liveBase = base; liveDecor = decor; live = line.takeIf { owner != null }
     }
 
     /** Ink written on the bag, at 1:1 in the canvas's millimetres (owner, 2026-12-19). */
-    fun drawInk(canvas: Canvas, owner: Id, label: LabelInk) {
-        if (owner != liveOwner) { drawBase(canvas, label); return }
-        if (!label.hasInk && live == null) return
-        // Its ink with the line among it: a highlighter goes beneath what is written there already.
+    fun drawInk(canvas: Canvas, owner: Id, label: LabelInk) = live.let { line -> when {
+        owner != liveOwner -> drawBase(canvas, label)
+        line != null -> drawWithLine(canvas, liveBase ?: label, line)
         // While it is rubbed out, what is left of it.
-        if (inkArt != null) moving.place(canvas) { c -> withLine(c, liveBase ?: label) }
-        else { drawBase(canvas, label); live?.let { LabelArt.stroke(canvas, it.second) } }
+        label.hasInk -> moving.place(canvas) { c -> drawBase(c, liveBase ?: label) }
+    } }
+
+    /** [ink] with [line] among it: a highlighter goes beneath what is written there already. Only the line is drawn again as it goes on. */
+    private fun drawWithLine(canvas: Canvas, ink: LabelInk, line: LiveLine) {
+        inkArt?.drawAround(canvas, ink, pxPerMm, line.style) { at -> moving.place(at) { c -> live?.let { inkArt.drawLine(c, it, pxPerMm) } } }
     }
-    private fun withLine(c: Canvas, ink: LabelInk) { if (ink.hasInk || live != null) inkArt?.draw(c, ink, pxPerMm, live?.let { it.second to it.third }) }
 
     companion object {
         const val FACE_W = 250.0
