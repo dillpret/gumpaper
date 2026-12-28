@@ -5,7 +5,8 @@
 #
 #   tools/install-over.sh <older checkout> <newer checkout> [adb serial]
 #
-# Both checkouts must be built first, the newer one with a higher number:
+# Both checkouts must be built first, the newer one with a higher version code (this number, not
+# version.txt):
 #   GITHUB_RUN_NUMBER=1 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest   (older)
 #   GITHUB_RUN_NUMBER=2 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest   (newer)
 # The older checkout needs WholeBagTest too; copy it in if it is from before that test.

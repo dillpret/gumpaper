@@ -12,6 +12,10 @@ val releaseKeystoreB64: String? = System.getenv("GUMPAPER_RELEASE_KEYSTORE_B64")
 val releasePassword: String? = System.getenv("GUMPAPER_RELEASE_PASSWORD")?.takeIf { it.isNotBlank() }
 val releaseKeystoreFile = layout.buildDirectory.file("signing/release.keystore").get().asFile
 
+// The version lives only in version.txt (tools/version/README.md).
+val appVersion: String = providers.fileContents(rootProject.layout.projectDirectory.file("version.txt")).asText.get().trim()
+check(Regex("""\d+\.\d+\.\d+""").matches(appVersion)) { "version.txt must hold a version like 0.2.0, not \"$appVersion\"" }
+
 android {
     namespace = "app.gumpaper"
     compileSdk = 36
@@ -21,9 +25,9 @@ android {
         applicationId = "app.gumpaper"
         minSdk = 29
         targetSdk = 36
-        // CI run number, so every published build is newer than the last and installs over it.
+        // Android's own number: the CI run number, so every published build is newer than the last and installs over it.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionName = appVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["listener"] = "app.gumpaper.app.StuckTestWatch"
         buildConfigField("String", "COMMIT", "\"" + (System.getenv("GITHUB_SHA")?.take(7) ?: "dev") + "\"")
