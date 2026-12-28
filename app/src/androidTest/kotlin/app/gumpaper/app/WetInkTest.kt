@@ -4,8 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.util.Log
+import android.view.View
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.surface.LiveInk
 import app.gumpaper.app.surface.WetInk
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
@@ -140,6 +143,27 @@ class WetInkTest {
             Log.i("GumPaperTest", "$name in pieces: $far of $inked pixels differ")
             assertTrue("$name: something was drawn", inked > 3_000)
             assertTrue("$name: $far of $inked pixels change as it dries", far <= inked / (if (style.texturedEdges) 50 else 100))
+        }
+    }
+
+    @Test fun aPageTheStrokeHasNotReachedDoesNotDrawIt() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val page = Id.new()
+        for (tool in listOf(ToolType.PENCIL, ToolType.WAX, ToolType.HIGHLIGHTER)) {
+            val live = LiveInk(View(context), Strokes.MeshCache(CacheBudget(1L shl 20)), null)
+            try {
+                live.startWet(page, style(tool, Nib.ROUND))
+                for (i in 0 until 40) live.addWet(x(i), y(i), 0.5f, 1000L + i * 4)
+                fun drawn(top: Float, bottom: Float): Int {
+                    val before = live.wet!!.timesDrawn
+                    val c = Canvas(Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)); c.clipRect(0f, top * k, W.toFloat(), bottom * k)
+                    live.drawWet(c, page, k, 0.0, 0.0)
+                    return live.wet!!.timesDrawn - before
+                }
+                assertEquals("$tool on its own page", 1, drawn(0f, 20f))
+                assertEquals("$tool run a little way onto the next page", 1, drawn(16f, 20f))
+                assertEquals("$tool on a page it is nowhere near", 0, drawn(24f, H / k))
+            } finally { live.release() }
         }
     }
 
