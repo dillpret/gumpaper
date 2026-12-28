@@ -186,11 +186,15 @@ class WorkshopTouchTest {
         val width = (at[2] - at[0]).toInt(); val height = (at[3] - at[1]).toInt()
         return IntArray(width * height).also { shot.getPixels(it, 0, width, (at[0] + at[4]).toInt(), (at[1] + at[5]).toInt(), width, height) }
     }
-    private fun apart(a: IntArray, b: IntArray) = a.indices.sumOf { i -> listOf(0, 8, 16).sumOf { abs((a[i] shr it and 0xFF) - (b[i] shr it and 0xFF)) }.toLong() }.toDouble() / a.size
+    /** How many of a hundred pixels clearly differ, and how it all differs, for the log. */
+    private class Apart(a: IntArray, b: IntArray) {
+        private val by = IntArray(a.size) { i -> listOf(0, 8, 16).maxOf { abs((a[i] shr it and 0xFF) - (b[i] shr it and 0xFF)) } }
+        val percent = by.count { it > CLEARLY } * 100.0 / by.size
+        override fun toString() = "%.2f%% (mean %.2f, worst %d, over 4: %.2f%%)".format(percent, by.average(), by.max(), by.count { it > 4 } * 100.0 / by.size)
+    }
 
     @Test fun aLineOrRubOutShowsUnderThePenAsItStays() = opened {
         val face = w { BagInk.faceOf(divider!!) }; val was = w { workshop.contents.label(face) }
-        val a = 60f to 146f; val b = 124f to 146f
         try {
             // Among much that is there already, by each tool in turn, and each over the ones before it.
             w {
@@ -198,19 +202,22 @@ class WorkshopTouchTest {
                 workshop.setLabel(face, LabelInk(List(160) { i -> val x = 62f + i % 40 * 1.4f; val y = 143f + i / 40 * 1.4f
                     LabelInk.Stroke(0xFF1F2A44.toInt(), 0.5f, floatArrayOf(x, y, x + 1f, y + 0.6f, x + 2f, y), inks[i % inks.size].style) }, LabelInk.Space.OBJECT)); setDecorating(true)
             }
-            for (tool in listOf(ToolType.WAX, ToolType.PEN, ToolType.HIGHLIGHTER, ToolType.PENCIL, ToolType.WAX, ToolType.ERASER)) {
+            for ((tool, y) in listOf(ToolType.WAX to 146f, ToolType.PEN to 146f, ToolType.HIGHLIGHTER to 146f, ToolType.PENCIL to 146f, ToolType.WAX to 143.5f, ToolType.ERASER to 146f)) {
                 w { hold(workshop.contents.items.first { it.stationery.tool == tool && it.stationery.trashedAt == null }.stationery.id) }; settle()
-                val box = RectF(64f, 142.5f, 116f, 149f); val before = seen(box)
+                val a = 60f to y; val b = 124f to y; val box = RectF(64f, 142.5f, 116f, 149f); val before = seen(box)
                 send(MotionEvent.ACTION_DOWN, a, pen = true); moveOver(a, b, pen = true); val wet = seen(box)
                 send(MotionEvent.ACTION_UP, b, pen = true); val dry = seen(box)
-                Log.i("GumPaperTest", "LINE $tool drew ${apart(before, dry)}, dried by ${apart(wet, dry)}")
-                assertTrue("$tool shows when the pen is up", apart(before, dry) > 1.0)
-                assertTrue("$tool changes by ${apart(wet, dry)} of ${apart(before, dry)}", apart(wet, dry) < apart(before, dry) / 4)
+                val drew = Apart(before, dry); val changed = Apart(wet, dry)
+                Log.i("GumPaperTest", "LINE $tool drew $drew, changed by $changed as it dried")
+                assertTrue("$tool shows when the pen is up", drew.percent > 1.0)
+                assertTrue("$tool changes by $changed of $drew", changed.percent < drew.percent / 10)
             }
         } finally { w { workshop.setLabel(face, was) } }
     }
 
     private companion object {
+        /** Levels of 255 between two colours that an eye may tell apart in a thin line. */
+        const val CLEARLY = 12
         const val SECOND_DOWN = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         const val SECOND_UP = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
     }
