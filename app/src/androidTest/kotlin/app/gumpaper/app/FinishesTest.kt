@@ -134,7 +134,7 @@ class FinishesTest {
                 waitFor("notebook") { st { notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
                 val page = st { notebook!!.pages.all[0].id }; val (x, y) = st { width * 0.3f to height * 0.35f }
                 fun written() = st { notebook!!.doc.inkIn(page, MmRect(-1e5, -1e5, 1e5, 1e5)).map { graph.reader.style(it.style)!!.finish } }
-                fun pick() = st { hand.pickFromBag(bagTools.contents.item(pen)!!) }
+                fun pick() = st { hand.pickFromBag(table.bagTools.contents.item(pen)!!) }
                 pick(); write(s, x, y)
                 waitFor("matte ink") { written() == listOf(Finish.MATTE) }
 

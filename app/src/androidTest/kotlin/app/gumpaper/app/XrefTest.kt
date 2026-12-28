@@ -265,7 +265,7 @@ class XrefTest {
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
             // The Bible under the notebook is in another book, so opening the reference has to turn to Genesis.
-            on(s) { a -> a.study!!.let { it.jumpTo(it.bookIndex("PSA"), 2); it.openNotebook(book) } }
+            on(s) { a -> a.study!!.let { it.jumpTo(it.reading.scrollIndex("PSA"), 2); it.openNotebook(book) } }
             waitFor("notebook tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             val study = on(s) { a -> a.study!! }
             on(s) { _ -> study.inHand.holdPassage("GEN", 1, 5, 1, 5) }
@@ -293,7 +293,7 @@ class XrefTest {
             shot("xref-06-slip-on-notebook")
             tapSlip(s, on(s) { _ -> study.xrefs.slip!!.rowBounds(i) })
             assertNull("the Bible is in front", on(s) { _ -> study.notebook })
-            assertEquals("turned to Genesis", BibleShelf.scrolls(graph.reader, bible)[on(s) { _ -> study.bookIndex("GEN") }].surface.id, on(s) { _ -> study.page.surface })
+            assertEquals("turned to Genesis", BibleShelf.scrolls(graph.reader, bible)[on(s) { _ -> study.reading.scrollIndex("GEN") }].surface.id, on(s) { _ -> study.page.surface })
             shot("xref-07-opened-from-notebook")
             on(s) { _ -> study.back() }
             assertEquals("one Back returns to the notebook", book.id, on(s) { _ -> study.notebook?.book?.id })
@@ -304,7 +304,7 @@ class XrefTest {
         Thread.sleep(1800)
         graph.onSaveThread { s ->
             graph.saves.flush()
-            s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.nav.%'")
+            s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.journey.nav.%'")
             s.setMeta("study.notebook.${bible.id}", "")
             s.disposeBook(book.id)
         }

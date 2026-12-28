@@ -123,9 +123,9 @@ class RulerTest {
         inst.runOnMainSync { graph.workshop(BibleSetup.firstBible(graph)!!.bag).run { setStyle(contents.ruler!!.stationery.id, RulerStyle()); setStyle(contents.eraser!!.stationery.id, EraserStyle()) } }
         graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.notebook.%'") }
     }
-    private fun StudyScreen.item(t: ToolType): BagContents.Item = bagTools.contents.let { c -> (c.quickSlots + c.items).first { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
+    private fun StudyScreen.item(t: ToolType): BagContents.Item = table.bagTools.contents.let { c -> (c.quickSlots + c.items).first { it.stationery.tool == t && it.stationery.trashedAt == null && it.stationery.keepsake == null } }
     /** The bag's ruler, made of [m] first. */
-    private fun StudyScreen.ruler(m: RulerMaterial): BagContents.Item = bagTools.run { setStyle(contents.ruler!!.stationery.id, RulerStyle(m)); contents.ruler!! }
+    private fun StudyScreen.ruler(m: RulerMaterial): BagContents.Item = table.bagTools.run { setStyle(contents.ruler!!.stationery.id, RulerStyle(m)); contents.ruler!! }
 
     /** How far the points in [xy] stray from the straight line through their two farthest ends, and that line's angle. */
     private fun straight(xy: List<Pair<Double, Double>>): Pair<Double, Double> {

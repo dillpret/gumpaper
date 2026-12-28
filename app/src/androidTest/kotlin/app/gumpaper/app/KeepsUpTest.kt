@@ -185,7 +185,7 @@ class KeepsUpTest {
         return BibleSetup.firstBible(graph)!!
     }
     /** The next test finds the Bible as it opens at first: at its beginning, the margin as wide as ever. */
-    private fun tidy() = graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.nav.%' OR key LIKE 'study.notebook.%'") }
+    private fun tidy() = graph.onSaveThread { s -> graph.saves.flush(); s.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.split.%' OR key LIKE 'study.journey.nav.%' OR key LIKE 'study.notebook.%'") }
     private fun failIfSlow() = assertTrue(slow.joinToString("\n", "\n"), slow.isEmpty())
 
     private val ipv = { a: MainActivity -> a.study!!.ipv as View }
@@ -283,11 +283,11 @@ class KeepsUpTest {
         same("scrolling", { far(0) }, { far(FULL) })
 
         // The Pages view has views for the pages on screen, not for all three hundred.
-        on(s) { a -> a.study!!.openPageOverview(); true }; Thread.sleep(1500)
+        on(s) { a -> a.study!!.notebookOver.openPages(); true }; Thread.sleep(1500)
         fun views(v: View): Int = 1 + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).sumOf { views(g.getChildAt(it)) } } ?: 0)
-        val views = on(s) { a -> views(a.study!!.pageOverview!!) }
+        val views = on(s) { a -> views(a.study!!.notebookOver.pages!!) }
         if (views > 900) slow += "the Pages view has $views views"
-        val at = on(s) { a -> a.study!!.pageOverview!!.cellCentre(1) }
+        val at = on(s) { a -> a.study!!.notebookOver.pages!!.cellCentre(1) }
         steady("carrying a page") { use(s, "carrying a page among 300", { it.window.decorView }, line(at[0], at[1], at[0] + 300, at[1] + 200), pen = false, holdMs = 600) }
     }
 
@@ -305,8 +305,8 @@ class KeepsUpTest {
                     on(s) { a -> a.study!!.onOpenBible?.invoke(book); true }
                     fun settled() { waitFor("the page") { on(s) { a -> a.study?.let { it.page.invalidate(); it.bible.id == book.id && it.page.pxPerMm > 0f && it.page.tiles.busy == 0 && it.page.isFresh(it.page.visibleMm()) } == true } }; Thread.sleep(300) }
                     waitFor("the Bible") { on(s) { a -> a.study?.bible?.id == book.id && a.study!!.page.pxPerMm > 0f } }
-                    on(s) { a -> a.study!!.setSplit(0.4, collapsed = true); true }
-                    on(s) { a -> a.study!!.let { st -> val p = st.bookIndex("PSA"); st.jumpTo(p.coerceAtLeast(0), 1) }; true }; Thread.sleep(500); settled()
+                    on(s) { a -> a.study!!.marginPanel.setSplit(0.4, collapsed = true); true }
+                    on(s) { a -> a.study!!.let { st -> val p = st.reading.scrollIndex("PSA"); st.jumpTo(p.coerceAtLeast(0), 1) }; true }; Thread.sleep(500); settled()
                     val which = if (full) "full Bible" else "little written"; val out = LinkedHashMap<String, Cost>()
                     val (w, h) = on(s) { a -> a.study!!.page.let { it.width.toFloat() to it.height.toFloat() } }
                     fun go(name: String, at: List<Pair<Float, Float>>, pen: Boolean = true, undo: Boolean = pen) { out[name] = use(s, "$name, $which", ipv, at, pen); if (undo) undo(s) else Thread.sleep(1200); settled() }
@@ -316,7 +316,7 @@ class KeepsUpTest {
                     on(s) { a -> a.study!!.hand.selectEraser(); true }; go("rubbing out in the Bible", loops(w * .2f, h * .3f, w * .5f, 400, row = 100), undo = full)
                     Thread.sleep(1500)
                     go("scrolling the Bible", line(w * .5f, h * .85f, w * .5f, h * .2f), pen = false)
-                    on(s) { a -> a.study!!.openMargin(); true }; Thread.sleep(1500); settled()
+                    on(s) { a -> a.study!!.marginPanel.open(); true }; Thread.sleep(1500); settled()
                     val m = on(s) { a -> a.study!!.margin.let { floatArrayOf(it.left.toFloat(), it.width.toFloat(), it.height.toFloat()) } }
                     go("scrolling the margin", line(m[0] + m[1] / 2, m[2] * .85f, m[0] + m[1] / 2, m[2] * .2f), pen = false)
                     val x = on(s) { a -> a.study!!.page.right + 6f }

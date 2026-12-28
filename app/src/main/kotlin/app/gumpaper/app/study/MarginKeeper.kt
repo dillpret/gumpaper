@@ -24,13 +24,14 @@ import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.NoteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
  * Keeps the magic margin in step with the Bible page (WU-13): gathers each note's clipping and
  * writing off the UI thread, stacks the sections, and deletes notes.
  */
-internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
+internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace, private val onShare: (MarginView.Section) -> Unit) : StudyPart(table) {
     /** What lies on scroll [s] and, by section, in its margin, lowest first. Any thread. */
     private fun lyingOn(s: Id, notes: List<Annotation>): Pair<List<Placed>, Map<Id, List<Placed>>> {
         val stack = Placed.STACK
@@ -52,14 +53,14 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
     // Rebuilding the margin reads every note of the book and works out its clipping, on the tablet
     // well over a frame's time. After a stroke it is gathered on [marginWorker] and only laid out
     // here, and never while the pen is down, so the next letter is not held up.
-    val marginWorker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-margin", r) }
+    private val marginWorker = Executors.newSingleThreadExecutor { r -> Ui.worker("gumpaper-margin", r) }
     /** What [marginWorker] is gathering now. */
     private var gathering: MarginAsk? = null
     /** Edits shown so far, and those of them that changed more than strokes. */
     var edits = 0L
     var arranged = 0L
-    val marginRefresh = Runnable { refreshMarginSoon() }
-    fun scheduleMarginRefresh() { study.removeCallbacks(marginRefresh); study.postDelayed(marginRefresh, MARGIN_REFRESH_MS) }
+    private val marginRefresh = Runnable { refreshMarginSoon() }
+    fun scheduleMarginRefresh() { screen.removeCallbacks(marginRefresh); screen.postDelayed(marginRefresh, MARGIN_REFRESH_MS) }
 
     fun refreshMarginSoon() {
         if (input.penBusy || gathering != null) { scheduleMarginRefresh(); return }
@@ -68,13 +69,13 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
         gathering = from
         marginWorker.execute {
             val g = runCatching { gatherMargin(from) }
-            study.post {
+            screen.post {
                 gathering = null
                 if (marginWorker.isShutdown) return@post
                 val got = g.getOrNull()
                 // Another book, or notes and pictures that changed meanwhile: gathered again. Strokes
                 // written meanwhile only make it a moment old, and their own refresh is on its way.
-                if (got == null || from.scroll != page.surface || arranged != arrangedThen || study.notes.focused != from.focused || input.penBusy) {
+                if (got == null || from.scroll != page.surface || arranged != arrangedThen || notes.focused != from.focused || input.penBusy) {
                     g.exceptionOrNull()?.let { Log.w("GumPaper", "margin refresh failed", it) }
                     staleSections += from.stale
                     if (g.isSuccess) scheduleMarginRefresh()
@@ -117,7 +118,7 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
         val layout = page.layout ?: return null
         if (scroll != inkScroll) { sectionInk = emptyMap(); inkScroll = scroll; liveDepth.clear() }
         val stale = HashSet(staleSections).also { staleSections.removeAll(it) }
-        return MarginAsk(scroll, layout, stale, study.notes.focused, !Ui.clipBeside(context), HashMap(lastFragments), HashMap(sortKeys), sectionInk)
+        return MarginAsk(scroll, layout, stale, notes.focused, !Ui.clipBeside(context), HashMap(lastFragments), HashMap(sortKeys), sectionInk)
     }
 
     /** Reads the notes of a scroll and works out their clippings. Any thread. */
@@ -154,7 +155,7 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
     /** Shows what was gathered. [settled]: it holds every stroke, so sections end where their content does. */
     private fun showMargin(from: MarginAsk, g: MarginGathered, settled: Boolean) {
         stacked = from.stacked
-        margin.bookName = study.scrolls.getOrNull(study.bookIndex)?.name ?: ""
+        margin.bookName = reading.scroll?.name ?: ""
         page.layer.set(mapOf(from.scroll to g.onPage)); margin.layer.set(g.inMargin)
         lastNotes = g.notes; lastInputs = g.inputs; lastFrags = g.fragments
         for ((n, f) in g.fragments) if (f.isNotEmpty()) lastFragments[n] = f
@@ -168,6 +169,7 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
     private var lastInputs: List<MarginLayout.Input> = emptyList()
     /** MARGIN-06: clippings above each note's writing (default) or beside it (settings card). */
     var stacked = true
+        private set
     private var lastFrags: Map<Id, List<Clipping.Fragment>> = emptyMap()
     /** Each note's writing in the margin, as last read. Never changed in place: [marginWorker] reads it. */
     private var sectionInk: Map<Id, List<Pair<InkPortion, BrushStyle>>> = emptyMap()
@@ -176,10 +178,15 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
     /** The scroll [sectionInk] belongs to. */
     private var inkScroll: Id? = null
     /** MARGIN-09: how deep the pen has gone in a section since the margin was last gathered. */
-    val liveDepth = HashMap<Id, Double>()
+    private val liveDepth = HashMap<Id, Double>()
+
+    /** The pen went [depth] deep in [note]'s section. */
+    fun writtenTo(note: Id, depth: Double) {
+        if (depth > (liveDepth[note] ?: 0.0) + 1.0) { liveDepth[note] = depth; placeSections() }
+    }
 
     /** Stacks the sections from the last gathered content (cheap: no database reads). */
-    fun placeSections() {
+    private fun placeSections() {
         val layout = page.layout ?: return
         val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d, i.stacked) else i } ?: i }
         val frags = lastFrags
@@ -191,7 +198,24 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
             StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb)
         }
     }
-    val marginPositions = HashMap<Id, Double>()
+
+    /** Where the margin of each scroll was left. */
+    private val positions = HashMap<Id, Double>()
+    fun keepPlace() { page.surface?.let { positions[it] = margin.scrollY } }
+
+    /** MARGIN-13: the margin returns to where it was for this book, or to the note nearest the landing point [yMm]. */
+    fun returnTo(yMm: Double) {
+        val scroll = page.surface
+        screen.post {
+            refreshMargin()
+            val remembered = positions[scroll]
+            if (remembered != null) margin.scrollToY(remembered)
+            else page.labels.minByOrNull { abs(it.yMm - (yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
+        }
+    }
+
+    fun release() { screen.removeCallbacks(marginRefresh); marginWorker.shutdown(); deletePopup?.dismiss() }
+
     private val lastFragments = HashMap<Id, List<Clipping.Fragment>>()
     private val sortKeys = HashMap<Id, String>()
 
@@ -203,8 +227,8 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
         deletePopup?.dismiss()
         val d = Ui.dp(context, 22f)
         val at = RectF(margin.left + x - d, y - d, margin.left + x + d, y + d)
-        deletePopup = HoldMenu.show(study, at, "Note", listOf(
-            HoldMenu.Item(IconDrawable.Icon.SHARE, "Share…") { study.sharing.openNoteExport(sec) },
+        deletePopup = HoldMenu.show(screen, at, "Note", listOf(
+            HoldMenu.Item(IconDrawable.Icon.SHARE, "Share…") { onShare(sec) },
             HoldMenu.Item(IconDrawable.Icon.DELETE_NOTE, "Delete note", danger = true) { deleteNote(sec.note.id) },
         ))
     }
@@ -218,7 +242,7 @@ internal class MarginKeeper(study: StudyScreen) : StudyPart(study) {
         // Remembered so a restore from the wastebasket links them again (MARGIN-14).
         graph.saves.submit(PendingWrite("note links") { BibleShelf.saveNoteLinks(it, note, marks) })
         doc.perform(Edit(Id.new(), bible.id, ops))
-        study.refreshUndo()
+        refreshUndo()
         scheduleMarginRefresh()
     }
 

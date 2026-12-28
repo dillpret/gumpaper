@@ -105,7 +105,7 @@ class EverydaySlipsTest {
         val nb = notebook(s)
         fun hold() = on(s) { a -> val st = a.study!!; st.inHand.startPendingRange(st.bible.id, "GEN", 1, 1, 1, 2, null) }
         hold()
-        on(s) { a -> a.study!!.openBook(1, 0.0) }
+        on(s) { a -> a.study!!.reading.openBook(1, 0.0) }
         assertNotNull("it stays in the hand in another book of the same Bible", on(s) { a -> a.study!!.inHand.pendingView })
         val said = on(s) { a -> a.study!!.inHand.putAwayCount }
         on(s) { a -> a.study!!.openNotebook(nb) }
@@ -145,15 +145,15 @@ class EverydaySlipsTest {
         val cream = on(s) { a -> a.study!!.page.paperArgb }
         val night = 0xFF20222B.toInt()
         try {
-            icons("cream page", true) { it.study!!.collapseMargin() }
+            icons("cream page", true) { it.study!!.marginPanel.close() }
             icons("night page", false) { it.study!!.page.paperArgb = night }
             // A dark margin beside a cream page: the wider one decides, and the other end is washed with it.
-            icons("cream page, dark margin", true) { it.study!!.page.paperArgb = cream; it.study!!.margin.paperArgb = night; it.study!!.setSplit(0.35, collapsed = false) }
+            icons("cream page, dark margin", true) { it.study!!.page.paperArgb = cream; it.study!!.margin.paperArgb = night; it.study!!.marginPanel.setSplit(0.35, collapsed = false) }
             waitFor("the wash") { on(s) { a -> a.study!!.statusBar.wash } != null }
             shot("22-status-bar-two-papers")
             icons("the workshop", !Ui.palette.dark) { it.study!!.bag.openWorkshop() }
             on(s) { it.study!!.bag.closeWorkshop() }
-        } finally { on(s) { it.study!!.page.paperArgb = cream; it.study!!.margin.paperArgb = cream; it.study!!.collapseMargin() } }
+        } finally { on(s) { it.study!!.page.paperArgb = cream; it.study!!.margin.paperArgb = cream; it.study!!.marginPanel.close() } }
     }
 
     @Test fun screenReadersFindTheToolsTheBagAndTheWords() = opened { s ->
@@ -168,7 +168,7 @@ class EverydaySlipsTest {
         assertTrue(on(s) { a -> a.study!!.satchel.spoken.list().single { it.key == pen.key }.selected })
 
         // The page: each verse with its reference and words, and its cross references on a long press.
-        val verse = on(s) { a -> a.study!!.pageWords.bible.list().first { it.label.startsWith("Genesis 1:2. ") } }
+        val verse = on(s) { a -> a.study!!.pageWords.onBible.list().first { it.label.startsWith("Genesis 1:2. ") } }
         assertTrue(verse.label.length > "Genesis 1:2. ".length + 10)
         on(s) { verse.hold!!() }
         waitFor("the cross references") { on(s) { a -> a.study!!.xrefs.slip != null } }

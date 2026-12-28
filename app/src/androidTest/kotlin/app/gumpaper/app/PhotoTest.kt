@@ -490,7 +490,7 @@ class PhotoTest {
             waitFor("study screen") { on(s) { it.study != null && it.study!!.width > 0 } }
             val study = on(s) { a -> a.study!! }
             val page = study.page; val margin = study.margin
-            on(s) { _ -> study.jumpTo(0, 1); study.hand.selectPen(); study.openMargin() }
+            on(s) { _ -> study.jumpTo(0, 1); study.hand.selectPen(); study.marginPanel.open() }
             waitFor("page drawn") { on(s) { _ -> page.tiles.busy == 0 && page.pxPerMm > 0f } }
             var steps = 0
             fun held(): PlacedObject? { var o: PlacedObject? = null; s.onActivity { _ -> o = page.layer.pending ?: margin.layer.pending }; return o }
@@ -545,7 +545,7 @@ class PhotoTest {
             on(s) { _ -> assertTrue(study.hand.tweezers == null) }
 
             // A note for the margin, then a sticky note tapped over into it, still in the hand, and laid.
-            on(s) { _ -> study.pressNewNote() }
+            on(s) { _ -> study.notes.newNotePressed() }
             val y = page.height * 0.3f
             stroke(s, (0..30).map { i -> floatArrayOf(page.left + page.width * 0.4f + i * 5f, y) }); steps++
             waitFor("a section") { on(s) { _ -> margin.sections.any { it.note.id == study.notes.focused } } }

@@ -102,7 +102,7 @@ class StudyScreenTest {
      */
     private fun restingShot(s: ActivityScenario<MainActivity>, name: String, withTop: Boolean = false) {
         shot(name)
-        val words = on(s) { a -> a.study?.takeIf { it.bag.workshop == null && it.bag.openBagView == null }?.textUnderChrome(withTop).orEmpty() }
+        val words = on(s) { a -> a.study?.takeIf { it.bag.workshop == null && it.bag.openBagView == null }?.topRow?.textUnderChrome(withTop).orEmpty() }
         if (words.isNotEmpty()) {
             Log.i("GumPaperTest", "text under chrome in $name: ${words.size} words, e.g. ${words.take(5)}")
             covered += "$name: ${words.size} words (${words.take(3).joinToString()})"
@@ -170,10 +170,10 @@ class StudyScreenTest {
             assertTrue(on(s) { a -> listOf("Undo", "Redo").all { d -> visibleWith(a.window.decorView, d) } })
             // ENG-08: Android Auto Backup never copies the documents.
             assertEquals(0, inst.targetContext.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
-            on(s) { a -> a.study!!.openPicker() }
+            on(s) { a -> a.study!!.grids.open() }
             assertEquals(emptyList<String>(), on(s) { a -> smallTargets(a.window.decorView) })
             shot("01b-book-picker")
-            on(s) { a -> a.study!!.closePicker() }
+            on(s) { a -> a.study!!.picker.close() }
 
             // A stylus stroke under the first prose line.
             val (doc, page) = on(s) { a -> a.study!!.doc to a.study!!.page }
@@ -245,7 +245,7 @@ class StudyScreenTest {
 
             // WU-12: New note arms; the next mark creates the note and focuses it; later marks join.
             val study = on(s) { a -> a.study!! }
-            on(s) { _ -> study.hand.selectInk(2); study.pressNewNote() }
+            on(s) { _ -> study.hand.selectInk(2); study.notes.newNotePressed() }
             shot("03e-new-note-armed")
             // Page millimetres, fixed before the margin opens (the Bible panel refits when it does).
             val (y54, y60) = on(s) { _ -> (page.oy + page.height / page.pxPerMm * 0.54) to (page.oy + page.height / page.pxPerMm * 0.6) }
@@ -261,7 +261,7 @@ class StudyScreenTest {
                 graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).map { graph.reader.mark(it.first.mark)!! }.count { it.annotation == note }
             })
             // WU-13: the new note opened the margin with its section, clipping and Bible label.
-            waitFor("margin shows the note") { on(s) { _ -> !study.marginCollapsed && study.margin.sections.size == 1 && page.labels.size == 1 } }
+            waitFor("margin shows the note") { on(s) { _ -> !study.marginPanel.collapsed && study.margin.sections.size == 1 && page.labels.size == 1 } }
             assertEquals(1, on(s) { _ -> study.margin.sections[0].fragments.size })
             // LABEL-02: the first linked mark's ink colour is the label colour.
             val inkArgb = on(s) { _ -> graph.reader.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 400.0)).map { graph.reader.mark(it.first.mark)!! }
@@ -313,11 +313,11 @@ class StudyScreenTest {
             assertTrue("note PDF has the clipping and writing: ${nr.darkPdf} vs ${nr.darkPng}", nr.darkPng[0] > 50 && nr.darkPdf[0] > nr.darkPng[0] / 2)
             assertTrue("note PDF differs by ${nr.meanDiff}", nr.meanDiff[0] < 10.0)
             // EXPORT-04: the chapter as bound with its marks, and its margin notes beside it.
-            on(s) { _ -> study.openPicker() }
+            on(s) { _ -> study.grids.open() }
             shot("03h4-book-picker-share")
             on(s) { _ -> study.sharing.openBibleExport() }
             shot("03h5-share-chapters-card")
-            val chapter = on(s) { _ -> page.layout!!.chapters.indexOfFirst { it.chapter == study.currentChapter() } + 1 }
+            val chapter = on(s) { _ -> page.layout!!.chapters.indexOfFirst { it.chapter == study.reading.currentChapter() } + 1 }
             on(s) { _ -> study.sharing.exportCard!!.choose(chapter, chapter, ExportPlan.Format.PDF, withOption = true) }
             shot("03h6-share-chapters-with-notes")
             val bibleSheets = on(s) { _ -> BibleSheets.chapters(page, m, chapter..chapter, true) }
@@ -347,14 +347,14 @@ class StudyScreenTest {
             assertEquals(zooms, on(s) { _ -> page.pxPerMm to m.pxPerMm })
             // AC-40: collapsing the margin clears focus; new marks are standalone.
             on(s) { _ -> study.notes.focus(note) }
-            on(s) { _ -> study.collapseMargin() }
+            on(s) { _ -> study.marginPanel.close() }
             assertTrue("focus cleared", on(s) { _ -> study.notes.focused == null })
-            on(s) { _ -> study.openMargin() }
+            on(s) { _ -> study.marginPanel.open() }
 
             // MARGIN-03, AC-05: moving the divider, collapsing and reopening never rescale the Bible.
             val scale0 = on(s) { _ -> page.pxPerMm }
             for ((share, collapsed) in listOf(0.45 to false, 0.65 to false, 0.65 to true, 0.55 to false)) {
-                on(s) { _ -> study.setSplit(share, collapsed) }
+                on(s) { _ -> study.marginPanel.setSplit(share, collapsed) }
                 assertEquals("Bible scale at split $share collapsed=$collapsed", scale0.toDouble(), on(s) { _ -> page.pxPerMm }.toDouble(), 1e-4)
             }
             // MARGIN-03 (owner 2026-12-19): dragging the divider trims blank paper before text and
@@ -363,7 +363,7 @@ class StudyScreenTest {
             fun dragSweep(): Double = on(s) { _ ->
                 val lineStart = page.layout!!.runs.asSequence().take(400).minOf { it.x }
                 for (share in sweep) {
-                    study.setSplit(share, false, drag = true)
+                    study.marginPanel.setSplit(share, false, drag = true)
                     val startPx = (lineStart - page.ox) * page.pxPerMm
                     assertTrue("line starts clear of the satchel at $share", startPx >= page.chromeLeftPx - 1.0)
                 }
@@ -373,17 +373,17 @@ class StudyScreenTest {
             assertEquals("no drift after dragging back and forth", afterFirst, dragSweep(), 0.05)
             // Screenshots of the divider at three places, dragged there step by step, zoomed out
             // so the text column first fits with paper to spare.
-            val zoomBefore = on(s) { _ -> study.setSplit(0.20, false, drag = true); page.pxPerMm.also { page.zoomBy(0.62f, 0f, 0f) } }
+            val zoomBefore = on(s) { _ -> study.marginPanel.setSplit(0.20, false, drag = true); page.pxPerMm.also { page.zoomBy(0.62f, 0f, 0f) } }
             for ((share, name) in listOf(0.25 to "03g2-divider-narrow-margin", 0.45 to "03g3-divider-paper-trimmed", 0.62 to "03g4-divider-text-covered")) {
-                on(s) { _ -> for (i in 20..(share * 100).toInt()) study.setSplit(i / 100.0, false, drag = true) }
+                on(s) { _ -> for (i in 20..(share * 100).toInt()) study.marginPanel.setSplit(i / 100.0, false, drag = true) }
                 shot(name)
             }
-            on(s) { _ -> study.setSplit(0.20, false, drag = true); page.zoomBy(zoomBefore / page.pxPerMm, 0f, 0f) }
-            on(s) { _ -> study.setSplit(0.55, false) }
+            on(s) { _ -> study.marginPanel.setSplit(0.20, false, drag = true); page.zoomBy(zoomBefore / page.pxPerMm, 0f, 0f) }
+            on(s) { _ -> study.marginPanel.setSplit(0.55, false) }
             // SAFE-07, AC-36: undoing a section stroke while the margin is collapsed opens the margin.
-            on(s) { _ -> study.collapseMargin() }
+            on(s) { _ -> study.marginPanel.close() }
             assertTrue(on(s) { _ -> study.undo() })
-            assertTrue("the margin opened to show the undo", on(s) { _ -> !study.marginCollapsed })
+            assertTrue("the margin opened to show the undo", on(s) { _ -> !study.marginPanel.collapsed })
             assertTrue(on(s) { _ -> study.redo() })
 
             // Erasing in a section cuts only the section's ink.
@@ -654,7 +654,7 @@ class StudyScreenTest {
             assertEquals(inkBefore, on(s) { _ -> doc.inkIn(page.surface!!, MmRect(0.0, 0.0, 400.0, 2000.0)).size })
             assertEquals(focusBefore, on(s) { a -> a.study!!.notes.state })
             on(s) { a -> a.study!!.bag.openBag() }
-            on(s) { a -> val st = a.study!!; val hl = st.bag.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bibleBag).contents.quickSlots.first { it.stationery.tool == ToolType.HIGHLIGHTER } }; st.hand.pickFromBag(hl) }
+            on(s) { a -> val st = a.study!!; val hl = st.bag.openBagView!!.let { _ -> AppGraph.get(inst.targetContext).workshop(st.bible.bag).contents.quickSlots.first { it.stationery.tool == ToolType.HIGHLIGHTER } }; st.hand.pickFromBag(hl) }
             assertTrue("picking a tool closes the bag", on(s) { a -> a.study!!.bag.openBagView == null })
             // A tool in hand that is not in a quick slot hangs beside them, raised (owner, 2026-12-20),
             // and stands beside the open bag with its home spot faded.
@@ -681,7 +681,7 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.hand.selectPen() }
 
             // The bag's one history (NAV-04) may hold places from other tests' books: start clean.
-            on(s) { a -> a.study!!.nav.removeIf { true } }
+            on(s) { a -> a.study!!.journey.nav.removeIf { true } }
             on(s) { a -> a.study!!.jumpTo(1, 2) }
             tilesSettled(s)
             restingShot(s, "04-psalm-2")
@@ -699,30 +699,30 @@ class StudyScreenTest {
         Thread.sleep(2000)
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen again") { on(s) { it.study != null } }
-            assertEquals("reopens in Matthew", 2, on(s) { a -> a.study!!.bookIndex })
+            assertEquals("reopens in Matthew", 2, on(s) { a -> a.study!!.reading.bookIndex })
             tilesSettled(s)
             restingShot(s, "07-reopened")
 
             // AC-32: the navigation history survives relaunch (Genesis, then Psalms).
-            assertEquals(listOf(0, 1), on(s) { a -> a.study!!.nav.all().map { l -> a.study!!.scrollIndex(l.book) } })
+            assertEquals(listOf(0, 1), on(s) { a -> a.study!!.journey.nav.all().map { l -> a.study!!.reading.scrollIndex(l.book) } })
             // AC-26 / NAV-11 step 1: Back closes an overlay first and nothing else.
             on(s) { a -> a.study!!.bag.openBag() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.bag.openBagView == null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.bag.openBagView == null && a.study!!.reading.bookIndex == 2 })
             // NAV-11 step 4: Back leaves the bag workshop (the bench first), landing on the open bag
             // like Done (owner, 2026-12-20); Back again closes the bag.
             on(s) { a -> a.study!!.bag.openWorkshop() }
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.bag.workshop == null && a.study!!.bag.openBagView != null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.bag.workshop == null && a.study!!.bag.openBagView != null && a.study!!.reading.bookIndex == 2 })
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertTrue(on(s) { a -> a.study!!.bag.openBagView == null && a.study!!.bookIndex == 2 })
+            assertTrue(on(s) { a -> a.study!!.bag.openBagView == null && a.study!!.reading.bookIndex == 2 })
             // AC-30: Back retraces the history, then does nothing and never exits (NAV-03).
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertEquals(1, on(s) { a -> a.study!!.bookIndex })
+            assertEquals(1, on(s) { a -> a.study!!.reading.bookIndex })
             on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() }
-            assertEquals(0, on(s) { a -> a.study!!.bookIndex })
+            assertEquals(0, on(s) { a -> a.study!!.reading.bookIndex })
             repeat(3) { on(s) { a -> @Suppress("DEPRECATION") a.onBackPressed() } }
-            assertEquals(0, on(s) { a -> a.study!!.bookIndex })
+            assertEquals(0, on(s) { a -> a.study!!.reading.bookIndex })
             assertTrue("Back never exits", on(s) { a -> !a.isFinishing })
             tilesSettled(s)
             shot("08-back-at-root")
@@ -800,13 +800,13 @@ class StudyScreenTest {
             assertEquals("the sample has no Revelation", listOf(false, false, true), on(s) { a -> a.study!!.xrefs.slip!!.shownRows.map { it.missing } })
             Thread.sleep(500)
             shot("10-bible-letter-slip")
-            val pressedAt = on(s) { a -> a.study!!.referenceText to a.study!!.page.oy }
+            val pressedAt = on(s) { a -> a.study!!.topRow.referenceText to a.study!!.page.oy }
             tapSlip(on(s) { a -> a.study!!.xrefs.slip!!.rowBounds(1) })
-            assertEquals("Psalms 1", on(s) { a -> a.study!!.referenceText })
+            assertEquals("Psalms 1", on(s) { a -> a.study!!.topRow.referenceText })
             assertTrue("the slip closes", on(s) { a -> a.study!!.xrefs.slip == null })
             shot("10-bible-letter-opened")
             assertEquals(BackPriority.Action.RETURN_FROM_LINK, on(s) { a -> a.study!!.back() })
-            assertEquals(pressedAt.first, on(s) { a -> a.study!!.referenceText })
+            assertEquals(pressedAt.first, on(s) { a -> a.study!!.topRow.referenceText })
             assertEquals("back at the letter", pressedAt.second, on(s) { a -> a.study!!.page.oy }, 0.01)
             // Its clip button holds that passage; Back puts it away again.
             assertTrue(holdLetter())
@@ -818,21 +818,21 @@ class StudyScreenTest {
             assertTrue("put away", on(s) { a -> a.study!!.inHand.pendingReference == null })
             shot("10-second-bible")
             // BIBLE-03: bound by chapter, the reference names the chapter page.
-            assertTrue(on(s) { a -> a.study!!.referenceText.matches(Regex(".+ \\d+")) })
+            assertTrue(on(s) { a -> a.study!!.topRow.referenceText.matches(Regex(".+ \\d+")) })
             // The pills beside it turn chapter pages, on into the next book.
             on(s) { a ->
-                val st = a.study!!; val hops = st.nav.size; val start = st.bookIndex
-                st.openBook(st.scrollIndex("${st.bible.id}:GEN/4"), 0.0)
-                st.nextPill.performClick(); assertEquals("Psalms 1", st.referenceText)
-                st.prevPill.performClick(); assertEquals("Genesis 4", st.referenceText)
-                st.openBook(start, 0.0)
-                while (st.nav.size > hops) st.nav.pop()
+                val st = a.study!!; val hops = st.journey.nav.size; val start = st.reading.bookIndex
+                st.reading.openBook(st.reading.scrollIndex("${st.bible.id}:GEN/4"), 0.0)
+                st.topRow.next.performClick(); assertEquals("Psalms 1", st.topRow.referenceText)
+                st.topRow.prev.performClick(); assertEquals("Genesis 4", st.topRow.referenceText)
+                st.reading.openBook(start, 0.0)
+                while (st.journey.nav.size > hops) st.journey.nav.pop()
             }
             // BAG-02: both Bibles stand on the bag's book divider; picking the first goes back to it.
-            assertEquals(2, on(s) { a -> a.study!!.bag.bibleCovers().size })
+            assertEquals(2, on(s) { a -> a.study!!.covers.bibles().size })
             on(s) { a -> val st = a.study!!; st.bag.openBag(); val v = st.bag.openBagView!!; v.divider = st.bag.workshopContents().liveDividers.first().id; v.invalidate() }
             shot("10b-bag-books")
-            on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bag.bibleCovers().first { !it.open }.book) }
+            on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.covers.bibles().first { !it.open }.book) }
             assertTrue(on(s) { a -> a.study!!.bible.id != newBible })
             // XREF-06: with two Bibles a held passage names its source, and another can be chosen.
             on(s) { a -> a.study!!.inHand.holdPassage("GEN", 1, 1, 1, 3) }
@@ -856,19 +856,19 @@ class StudyScreenTest {
             // BAG-17: a name written on one cover tells the two Bibles apart on the shelf.
             val esv = listOf(floatArrayOf(6f, 5f, 6f, 15f), floatArrayOf(6f, 5f, 12f, 5f), floatArrayOf(6f, 10f, 11f, 10f), floatArrayOf(6f, 15f, 12f, 15f),
                 floatArrayOf(22f, 6f, 18f, 5f, 16f, 7f, 18f, 9.5f, 22f, 11f, 23f, 13.5f, 20f, 15.5f, 16f, 14.5f), floatArrayOf(26f, 5f, 30f, 15f, 34f, 5f))
-            on(s) { a -> val st = a.study!!; val w = st.bag.workshop!!; val book = st.bag.bibleCovers().first().book.id
+            on(s) { a -> val st = a.study!!; val w = st.bag.workshop!!; val book = st.covers.bibles().first().book.id
                 val pad = w.openLabelPad(book, BookArt.PLATE); esv.forEach { pad.write(*it) } }
             Thread.sleep(400)
             shot("11a-cover-name-pad")
             on(s) { a -> a.study!!.bag.workshop!!.labelPad!!.done() }
-            assertTrue(on(s) { a -> !a.study!!.bag.bibleCovers().first().label.isEmpty })
-            assertTrue(on(s) { a -> a.study!!.bag.bibleCovers().last().label.isEmpty })
+            assertTrue(on(s) { a -> !a.study!!.covers.bibles().first().label.isEmpty })
+            assertTrue(on(s) { a -> a.study!!.covers.bibles().last().label.isEmpty })
             Thread.sleep(300)
             shot("11-workshop-bibles")
             // CREATE-07: a bound Bible's cover can still change.
-            val coverBefore = on(s) { a -> a.study!!.bag.bibleCovers().first().coverArgb }
-            on(s) { a -> a.study!!.bag.workshop!!.nextCover(a.study!!.bag.bibleCovers().first()) }
-            assertTrue(on(s) { a -> a.study!!.bag.bibleCovers().first().coverArgb } != coverBefore)
+            val coverBefore = on(s) { a -> a.study!!.covers.bibles().first().coverArgb }
+            on(s) { a -> a.study!!.bag.workshop!!.nextCover(a.study!!.covers.bibles().first()) }
+            assertTrue(on(s) { a -> a.study!!.covers.bibles().first().coverArgb } != coverBefore)
             val first = on(s) { a -> a.study!!.bible }
             assertEquals(first.id, on(s) { a -> a.study!!.desk.defaultId() })
             val ask = on(s) { a -> a.study!!.bag.workshop!!.confirmTrashBible(first)!! }
@@ -878,7 +878,7 @@ class StudyScreenTest {
             on(s) { a -> a.study!!.desk.trash(first, newBible) }
             waitFor("lands on the remaining Bible") { on(s) { a -> a.study?.bible?.id == newBible } }
             assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
-            assertEquals(1, on(s) { a -> a.study!!.bag.bibleCovers().size })
+            assertEquals(1, on(s) { a -> a.study!!.covers.bibles().size })
             // BIBLE-08: the last Bible can't be deleted, and says why.
             val last = on(s) { a -> a.study!!.bible }
             assertTrue(on(s) { a -> !a.study!!.desk.canTrash(last) })
@@ -892,7 +892,7 @@ class StudyScreenTest {
             on(s) { _ -> only.dismiss() }
             // Restoring brings it back as a Bible, but not as the default (BIBLE-10).
             on(s) { a -> a.study!!.desk.restore(first.id) }
-            assertEquals(2, on(s) { a -> a.study!!.bag.bibleCovers().size })
+            assertEquals(2, on(s) { a -> a.study!!.covers.bibles().size })
             assertEquals(newBible, on(s) { a -> a.study!!.desk.defaultId() })
 
             // UX-10, UX-11: the chrome follows the system's dark setting; the paper never changes.
@@ -963,11 +963,11 @@ class StudyScreenTest {
             // ACC-01: chrome text follows the system font size; the page's scale does not.
             waitFor("light chrome") { on(s) { a -> !Ui.palette.dark && a.study != null } }
             tilesSettled(s)
-            val textBefore = on(s) { a -> chromeTextPx(a.window.decorView, a.study!!.referenceText) }
+            val textBefore = on(s) { a -> chromeTextPx(a.window.decorView, a.study!!.topRow.referenceText) }
             val scaleBefore = on(s) { a -> a.study!!.page.pxPerMm }
             shell("settings put system font_scale 1.3")
             try {
-                waitFor("larger chrome text") { on(s) { a -> a.study != null && chromeTextPx(a.window.decorView, a.study!!.referenceText) > textBefore * 1.2f } }
+                waitFor("larger chrome text") { on(s) { a -> a.study != null && chromeTextPx(a.window.decorView, a.study!!.topRow.referenceText) > textBefore * 1.2f } }
                 tilesSettled(s)
                 restingShot(s, "13-large-text")
                 assertEquals(scaleBefore.toDouble(), on(s) { a -> a.study!!.page.pxPerMm }.toDouble(), 0.01)
@@ -978,8 +978,8 @@ class StudyScreenTest {
             waitFor("normal text again") { on(s) { a -> a.study != null } }
             on(s) { a -> Ui.setLeftHanded(a, true); a.recreate() }
             try {
-                waitFor("left-handed study") { on(s) { a -> a.study?.leftHanded == true && a.study!!.width > 0 } }
-                on(s) { a -> a.study!!.openMargin() }
+                waitFor("left-handed study") { on(s) { a -> a.study?.table?.leftHanded == true && a.study!!.width > 0 } }
+                on(s) { a -> a.study!!.marginPanel.open() }
                 tilesSettled(s); Thread.sleep(600)
                 restingShot(s, "14-left-handed", withTop = true)
                 // CTRL-02: the page pans far enough to bring its right side clear of the satchel.
@@ -997,7 +997,7 @@ class StudyScreenTest {
                 }
             } finally {
                 on(s) { a -> Ui.setLeftHanded(a, false); a.recreate() }
-                waitFor("right-handed again") { on(s) { a -> a.study?.leftHanded == false } }
+                waitFor("right-handed again") { on(s) { a -> a.study?.table?.leftHanded == false } }
             }
         }
         assertEquals("no text under the satchel or buttons at rest", emptyList<String>(), covered)

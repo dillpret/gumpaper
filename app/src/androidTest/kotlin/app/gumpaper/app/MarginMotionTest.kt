@@ -38,7 +38,7 @@ class MarginMotionTest {
 
     @Test fun aTapOnTheDividerClosesAndOpensTheMarginAtTheSameShare() = launch { s ->
         fun touch(points: List<Float>) = on(s) { a ->
-            val d = a.study!!.marginHandle; val t = SystemClock.uptimeMillis(); val at = IntArray(2).also(d::getLocationOnScreen)
+            val d = a.study!!.marginPanel.divider; val t = SystemClock.uptimeMillis(); val at = IntArray(2).also(d::getLocationOnScreen)
             val from = at[0] + d.width / 2f
             points.forEachIndexed { i, dx ->
                 val action = if (i == 0) MotionEvent.ACTION_DOWN else if (i == points.lastIndex) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
@@ -47,22 +47,22 @@ class MarginMotionTest {
                 MotionEvent.obtain(t, t + i * 16L, action, from + dx, at[1] + d.height / 2f, 0).let { it.offsetLocation(-now[0].toFloat(), -now[1].toFloat()); d.dispatchTouchEvent(it); it.recycle() }
             }
         }
-        fun shown() = on(s) { a -> a.study!!.let { st -> st.width - st.page.width - st.marginHandle.width } }
+        fun shown() = on(s) { a -> a.study!!.let { st -> st.width - st.page.width - st.marginPanel.divider.width } }
         fun still(want: Int) = waitFor("the margin $want wide, not ${shown()}") { shown() == want && on(s) { a -> a.study!!.margin.translationX == 0f } }
-        on(s) { a -> a.study!!.setSplit(0.4, collapsed = false) }
+        on(s) { a -> a.study!!.marginPanel.setSplit(0.4, collapsed = false) }
         val open = shown(); assertTrue(open > 0)
-        touch(listOf(0f, 2f, 1f)); assertTrue(on(s) { a -> a.study!!.marginCollapsed }); still(0)
-        touch(listOf(0f, 1f, 0f)); assertTrue(on(s) { a -> !a.study!!.marginCollapsed }); still(open)
+        touch(listOf(0f, 2f, 1f)); assertTrue(on(s) { a -> a.study!!.marginPanel.collapsed }); still(0)
+        touch(listOf(0f, 1f, 0f)); assertTrue(on(s) { a -> !a.study!!.marginPanel.collapsed }); still(open)
         assertEquals(open, on(s) { a -> a.study!!.margin.width })
         // Dragged closed, it still opens where it was.
-        touch((0..20).map { open * it / 20f }); assertTrue(on(s) { a -> a.study!!.marginCollapsed }); still(0)
+        touch((0..20).map { open * it / 20f }); assertTrue(on(s) { a -> a.study!!.marginPanel.collapsed }); still(0)
         touch(listOf(0f, 1f, 0f)); still(open)
         // And after the app was closed.
-        on(s) { a -> a.study!!.collapseMargin() }; still(0)
+        on(s) { a -> a.study!!.marginPanel.close() }; still(0)
         s.recreate(); waitFor("study screen again") { on(s) { it.study != null && it.study!!.width > 0 } }
-        assertTrue(on(s) { a -> a.study!!.marginCollapsed })
-        on(s) { a -> a.study!!.openMargin() }; still(open)
-        on(s) { a -> a.study!!.setSplit(0.5, collapsed = true) }
+        assertTrue(on(s) { a -> a.study!!.marginPanel.collapsed })
+        on(s) { a -> a.study!!.marginPanel.open() }; still(open)
+        on(s) { a -> a.study!!.marginPanel.setSplit(0.5, collapsed = true) }
     }
 
     @Test fun aGrowingNoteAndTheNextOneMoveTogether() = launch { s ->

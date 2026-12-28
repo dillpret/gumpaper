@@ -7,7 +7,6 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.nav.NavLocation
-import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.KeepsakeUses
 import app.gumpaper.text.layout.VerseHit
 
@@ -15,7 +14,14 @@ import app.gumpaper.text.layout.VerseHit
  * Keepsake collections over the study screen (Section 11, WU-28): opening one, going to a use and
  * back, and the prints peeking from each pocket.
  */
-internal class KeepsakeCollections(study: StudyScreen) : StudyPart(study) {
+internal class KeepsakeCollections(table: StudyTable, private val reading: ReadingPlace, private val panel: MarginPanel, private val marginNotes: MarginKeeper, private val xrefs: CrossRefSlips, private val journey: Journey, private val covers: BookCovers, private val held: Held, private val travel: Travel, private val around: Around) : StudyPart(table) {
+    interface Around {
+        /** A use was picked: the bag and the workshop go before it is shown. */
+        fun putBagAway()
+        /** Other counts peek from the pockets now. */
+        fun printsChanged()
+    }
+
 
     /** The open collection, over everything else. */
     var collection: CollectionView? = null
@@ -31,30 +37,30 @@ internal class KeepsakeCollections(study: StudyScreen) : StudyPart(study) {
     fun openCollection(keepsake: Id, from: CollectionView.Place? = null) {
         val item = keepsake(keepsake.toString()) ?: return
         closeCollection(); collectionReturned = from != null
-        val v = CollectionView(context, graph, study.art, item.stationery, bagTools.contents.container(keepsake)?.container?.argb ?: KeepsakeArt.paperFor(item.stationery.style?.let { graph.reader.look(it) }),
-            study.bag.bookCovers(), from, onOpen = { openUse(it) }, onClose = { closeCollection() })
+        val v = CollectionView(context, graph, table.art, item.stationery, bagTools.contents.container(keepsake)?.container?.argb ?: KeepsakeArt.paperFor(item.stationery.style?.let { graph.reader.look(it) }),
+            covers.all(), from, onOpen = { openUse(it) }, onClose = { closeCollection() })
         collection = v
-        study.layOver(v, 42f)
+        table.layOver(v, 42f)
         v.requestApplyInsets()
     }
 
     fun closeCollection(): Boolean {
         val v = collection ?: return false
-        v.release(); study.removeView(v); collection = null
+        v.release(); screen.removeView(v); collection = null
         return true
     }
 
     /** TAG-12: goes to where the Keepsake was used; Back returns to the collection as it was (AC-27). */
     private fun openUse(r: KeepsakeUses.Result) {
         val v = collection ?: return
-        if (!collectionReturned) study.recordHop()
+        if (!collectionReturned) travel.recordHop()
         val at = v.place
-        study.nav.push(NavLocation("${v.keepsake}$COLLECTION${at.book ?: ""}/${at.scroll ?: ""}", at.rows, 0f, 0.0, link = true)); study.saveNav()
-        closeCollection(); study.bag.closeBag(); study.bag.closeWorkshop(); study.contentsReturn = false
+        journey.nav.push(NavLocation("${v.keepsake}${Journey.COLLECTION}${at.book ?: ""}/${at.scroll ?: ""}", at.rows, 0f, 0.0, link = true)); journey.save()
+        closeCollection(); around.putBagAway()
         // TAG-14: a cover opens its book where it was left.
-        if (r.book.kind == BookKind.NOTEBOOK) { study.openNotebook(r.book, record = false); if (r.paper != null) showUseOnPage(r) }
-        else if (r.book.id != bible.id) { study.inHand.settleHeld(); if (r.paper == null) study.onOpenBible?.invoke(r.book) else study.onOpenBibleThen?.invoke(r.book) { it.collections.showUseOnScroll(r) } }
-        else if (r.paper == null) study.closeNotebook()
+        if (r.book.kind == BookKind.NOTEBOOK) { travel.openNotebook(r.book, record = false); if (r.paper != null) showUseOnPage(r) }
+        else if (r.book.id != bible.id) { held.settle(); if (r.paper == null) travel.openBible(r.book) else travel.openBible(r.book) { it.atUse(r) } }
+        else if (r.paper == null) travel.closeNotebook()
         else showUseOnScroll(r)
     }
 
@@ -68,38 +74,37 @@ internal class KeepsakeCollections(study: StudyScreen) : StudyPart(study) {
         }
     }
 
-    private fun showUseOnScroll(r: KeepsakeUses.Result) {
-        val i = study.scrolls.indexOfFirst { it.key == r.scroll?.key }
+    fun showUseOnScroll(r: KeepsakeUses.Result) {
+        val i = reading.scrolls.indexOfFirst { it.key == r.scroll?.key }
         if (i < 0) return
-        study.closeNotebook()
-        if (i != study.bookIndex) study.notes.clear(NoteFocus.Reason.BOOK_CHANGED)
+        travel.closeNotebook()
         val note = r.note
         val top = if (note == null) r.box.minY else r.noteY
         // A third of the way down, with what comes before it still in view.
         val y = top - page.height / 3.0 / page.pxPerMm
-        if (i != study.bookIndex) study.openBook(i, y) else page.jumpTo(y)
+        reading.goTo(i, y)
         if (note == null) { lightUses(r); return }
-        study.openMargin() // shown, not taken up (ANNO-17)
+        panel.open() // shown, not taken up (ANNO-17)
         // The margin lays its notes out for the scroll first.
-        study.marginNotes.showInMargin(note, r.box.minY)
+        marginNotes.showInMargin(note, r.box.minY)
     }
 
     /** Lamplight falls on the uses for a moment, so the eye finds them. */
     private fun lightUses(r: KeepsakeUses.Result) =
-        study.xrefs.glow(r.uses.map { VerseHit.Box(it.box.minX, it.box.minY - 0.6, it.box.maxX, it.box.maxY + 0.6) })
+        xrefs.glow(r.uses.map { VerseHit.Box(it.box.minX, it.box.minY - 0.6, it.box.maxX, it.box.maxY + 0.6) })
 
     /** Back to a collection it left by one of its clippings: the same part of it, as far down. */
     fun returnToCollection(to: NavLocation) {
         val k = keepsake(to.book.substringBefore(':'))?.stationery?.keepsake ?: error("the Keepsake is gone")
-        val (book, scroll) = to.book.substringAfter(COLLECTION).split('/').let { it[0] to it.getOrElse(1) { "" } }
+        val (book, scroll) = to.book.substringAfter(Journey.COLLECTION).split('/').let { it[0] to it.getOrElse(1) { "" } }
         openCollection(k, CollectionView.Place(book.takeIf { it.isNotEmpty() }?.let(Id::parse), scroll.ifEmpty { null }, to.yMm))
     }
 
     /** NAV-08: a deleted Keepsake's collection leaves the history for good. */
     fun forgetCollections() {
-        val was = study.nav.size
-        study.nav.removeIf { it.book.contains(COLLECTION) && keepsake(it.book.substringBefore(':')) == null }
-        if (study.nav.size != was) study.saveNav()
+        val was = journey.nav.size
+        journey.nav.removeIf { it.book.contains(Journey.COLLECTION) && keepsake(it.book.substringBefore(':')) == null }
+        if (journey.nav.size != was) journey.save()
     }
 
     /** Counts what peeks out of each clipping pocket, from what is on the pages now. */
@@ -109,7 +114,7 @@ internal class KeepsakeCollections(study: StudyScreen) : StudyPart(study) {
         graph.saveHandler.post {
             graph.saves.flush()
             val found = runCatching { all.associateWith { KeepsakeUses.count(graph.reader, bible.bag, it, KeepsakeArt.PEEKING) } }.onFailure { Log.w("GumPaper", "the pockets were not counted", it) }.getOrNull() ?: return@post
-            study.post { if (found != prints) { prints.clear(); prints.putAll(found); satchel.invalidate(); study.bag.openBagView?.invalidate(); study.bag.workshop?.refreshPrints() } }
+            screen.post { if (found != prints) { prints.clear(); prints.putAll(found); satchel.invalidate(); around.printsChanged() } }
         }
     }
 
@@ -117,12 +122,10 @@ internal class KeepsakeCollections(study: StudyScreen) : StudyPart(study) {
     /** Writing with a Keepsake whose pocket is not full yet: its first prints appear as they are made. */
     fun peekPrints() {
         val k = input.pen?.keepsake ?: return
-        if ((prints[k] ?: 0) < KeepsakeArt.PEEKING) { study.removeCallbacks(countLater); study.postDelayed(countLater, PEEK_MS) }
+        if ((prints[k] ?: 0) < KeepsakeArt.PEEKING) { screen.removeCallbacks(countLater); screen.postDelayed(countLater, PEEK_MS) }
     }
 
-    companion object {
-        /** Between a Keepsake's id and what of its collection was shown, in a history place. */
-        const val COLLECTION = ":collection/"
+    private companion object {
         const val PEEK_MS = 500L
     }
 }

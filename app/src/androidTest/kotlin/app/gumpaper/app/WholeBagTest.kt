@@ -111,8 +111,8 @@ class WholeBagTest {
         }
         startedOn(graph) { s ->
             waitFor("the study screen") { on(s) { a -> a.study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
-            on(s) { a -> a.study!!.openMargin() }
-            waitFor("the margin") { on(s) { a -> !a.study!!.marginCollapsed && a.study!!.margin.sections.isNotEmpty() } }
+            on(s) { a -> a.study!!.marginPanel.open() }
+            waitFor("the margin") { on(s) { a -> !a.study!!.marginPanel.collapsed && a.study!!.margin.sections.isNotEmpty() } }
             Thread.sleep(1_000)
             keep("bible", on(s) { a -> BibleSheets.chapters(a.study!!.page, a.study!!.margin, 1..2, withNotes = true) })
             val bag = graph.reader.bags().single().id

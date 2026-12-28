@@ -17,7 +17,7 @@ import java.util.concurrent.FutureTask
  * Sharing as PDF or PNG (WU-30, EXPORT-01): the share card for a notebook, a Bible book or one
  * note.
  */
-internal class SharingCards(study: StudyScreen) : StudyPart(study) {
+internal class SharingCards(table: StudyTable, private val reading: ReadingPlace, private val picker: PickerCard, private val closePages: () -> Unit) : StudyPart(table) {
 
     /** The share card, when open. */
     var exportCard: ExportCard? = null
@@ -26,12 +26,12 @@ internal class SharingCards(study: StudyScreen) : StudyPart(study) {
     private fun showExport(card: ExportCard) {
         closeExport()
         exportCard = card
-        study.layOver(card, 44f)
+        table.layOver(card, 44f)
     }
 
     fun closeExport(): Boolean {
         val c = exportCard ?: return false
-        study.removeView(c); exportCard = null
+        screen.removeView(c); exportCard = null
         return true
     }
 
@@ -44,7 +44,7 @@ internal class SharingCards(study: StudyScreen) : StudyPart(study) {
      */
     fun openNotebookExport(pageIndex: Int? = null) {
         val n = notebook ?: return
-        study.closePageOverview()
+        closePages()
         val stored = n.stored.size
         val current = ((pageIndex ?: n.view.currentPage) + 1).coerceIn(1, stored.coerceAtLeast(1))
         val paged = n.binding.paged
@@ -64,18 +64,18 @@ internal class SharingCards(study: StudyScreen) : StudyPart(study) {
      * chapter on screen.
      */
     fun openBibleExport() {
-        study.closePicker()
+        picker.close()
         val layout = page.layout ?: return
-        val s = study.scrolls.getOrNull(study.bookIndex) ?: return
+        val s = reading.scroll ?: return
         val anchors = layout.chapters
         val count = anchors.size.coerceAtLeast(1)
-        val currentChapter = study.currentChapter()
+        val currentChapter = reading.currentChapter()
         val current = (anchors.indexOfFirst { it.chapter == currentChapter } + 1).coerceIn(1, count)
         // Counted for the whole book on screen: near enough to share out the memory photos take.
         fun photosIn(notes: Boolean) = photosOn(page.layer, s.surface.id) + if (notes) margin.sections.sumOf { photosOn(margin.layer, it.note.section) } else 0
         showExport(ExportCard(context, "Share ${s.name}", if (count > 1) count else 0, current,
             export = { range, format, notes, quality ->
-                val sheets = FutureTask { BibleSheets.chapters(page, margin, range, notes) }.also { study.post(it) }.get()
+                val sheets = FutureTask { BibleSheets.chapters(page, margin, range, notes) }.also { screen.post(it) }.get()
                 val first = anchors.getOrNull(range.first - 1)?.chapter ?: s.chapter
                 val last = anchors.getOrNull(range.last - 1)?.chapter ?: s.chapter
                 val words = when {

@@ -107,10 +107,10 @@ class ExportTest {
             val mode = on(s) { a -> a.study!!.notebook!! }
 
             // The share card from the page overview.
-            on(s) { a -> a.study!!.openPageOverview() }
+            on(s) { a -> a.study!!.notebookOver.openPages() }
             Thread.sleep(500)
             on(s) { a -> a.study!!.sharing.openNotebookExport(0) }
-            assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.sharing.exportCard != null })
+            assertTrue(on(s) { a -> a.study!!.notebookOver.pages == null && a.study!!.sharing.exportCard != null })
             shot("40-share-card")
             on(s) { a -> a.study!!.sharing.exportCard!!.choose(1, 2, ExportPlan.Format.PDF) }
             shot("40b-share-card-all-pages")

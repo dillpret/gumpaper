@@ -167,13 +167,13 @@ class NotebookTest {
             waitFor("page redone") { on(s) { a -> a.study!!.notebook!!.stored.size == 2 } }
 
             // The page overview (NOTE-05).
-            on(s) { a -> a.study!!.openPageOverview() }
+            on(s) { a -> a.study!!.notebookOver.openPages() }
             Thread.sleep(800)
             shot("24-page-overview")
             // Hold a page and drag it onto the next: it moves there, one undo step (NOTE-05).
             val order = on(s) { a -> a.study!!.notebook!!.stored.map { it.id } }
-            val c0 = on(s) { a -> a.study!!.pageOverview!!.cellCentre(0) }
-            val c1 = on(s) { a -> a.study!!.pageOverview!!.cellCentre(1) }
+            val c0 = on(s) { a -> a.study!!.notebookOver.pages!!.cellCentre(0) }
+            val c1 = on(s) { a -> a.study!!.notebookOver.pages!!.cellCentre(1) }
             Thread.sleep(400)
             press(s, c0[0], c0[1], 750, c1[0], c1[1])
             waitFor("page dragged later") { on(s) { a -> a.study!!.notebook!!.stored.map { it.id } == order.reversed() } }
@@ -182,12 +182,12 @@ class NotebookTest {
             Thread.sleep(500)
             // Hold and let go in place (with a wobble): the shared hold menu, with words.
             press(s, c0[0], c0[1], 750)
-            waitFor("page menu") { on(s) { a -> a.study!!.pageOverview!!.menuShown?.isShowing == true } }
+            waitFor("page menu") { on(s) { a -> a.study!!.notebookOver.pages!!.menuShown?.isShowing == true } }
             shot("24b-page-hold-menu")
-            on(s) { a -> a.study!!.pageOverview!!.menuShown!!.dismiss() }
+            on(s) { a -> a.study!!.notebookOver.pages!!.menuShown!!.dismiss() }
             assertEquals("holding moved nothing", order, on(s) { a -> a.study!!.notebook!!.stored.map { it.id } })
             on(s) { a -> a.study!!.back() }
-            assertTrue(on(s) { a -> a.study!!.pageOverview == null && a.study!!.notebook != null })
+            assertTrue(on(s) { a -> a.study!!.notebookOver.pages == null && a.study!!.notebook != null })
 
             // AC-19 (NOTE-06 to NOTE-09): headings drawn with the stencil in distant areas, titled in ink.
             val stencil = on(s) { a -> a.study!!.bag.workshopContents().items.firstOrNull { it.stationery.tool == ToolType.HEADING } }
@@ -226,23 +226,23 @@ class NotebookTest {
             Thread.sleep(400)
 
             // The contents (NOTE-08): page order, indented by level; a jump and Back returns in one press.
-            on(s) { a -> a.study!!.openContents() }
+            on(s) { a -> a.study!!.notebookOver.openContents() }
             Thread.sleep(900)
             shot("28-contents")
-            assertEquals(listOf(1, 2), on(s) { a -> a.study!!.contents!!.entries.map { it.level } })
-            assertEquals(listOf(0, 1), on(s) { a -> a.study!!.contents!!.entries.map { it.pageIndex } })
-            on(s) { a -> a.study!!.contents!!.pick(1) }
+            assertEquals(listOf(1, 2), on(s) { a -> a.study!!.notebookOver.contents!!.entries.map { it.level } })
+            assertEquals(listOf(0, 1), on(s) { a -> a.study!!.notebookOver.contents!!.entries.map { it.pageIndex } })
+            on(s) { a -> a.study!!.notebookOver.contents!!.pick(1) }
             Thread.sleep(600)
-            assertTrue(on(s) { a -> a.study!!.contents == null && a.study!!.notebook!!.view.currentPage == 1 })
+            assertTrue(on(s) { a -> a.study!!.notebookOver.contents == null && a.study!!.notebook!!.view.currentPage == 1 })
             on(s) { a -> a.study!!.back() }
-            assertTrue("Back returns to the contents", on(s) { a -> a.study!!.contents != null })
+            assertTrue("Back returns to the contents", on(s) { a -> a.study!!.notebookOver.contents != null })
             // Editing a heading updates its entry (NOTE-09) while the contents is open.
             on(s) { a -> val n = a.study!!.notebook!!; NotebookShelf.setHeading(n.doc, n.book.id, h1, h1.copy(level = 3), System.currentTimeMillis()) }
-            waitFor("entry follows the edit") { on(s) { a -> a.study!!.contents!!.entries.map { it.level } == listOf(3, 2) } }
+            waitFor("entry follows the edit") { on(s) { a -> a.study!!.notebookOver.contents!!.entries.map { it.level } == listOf(3, 2) } }
             Thread.sleep(600)
             shot("29-contents-after-edit")
             on(s) { a -> a.study!!.back() }
-            assertTrue(on(s) { a -> a.study!!.contents == null && a.study!!.notebook != null })
+            assertTrue(on(s) { a -> a.study!!.notebookOver.contents == null && a.study!!.notebook != null })
 
             // Back returns to the Bible.
             on(s) { a -> a.study!!.back() }
@@ -274,7 +274,7 @@ class NotebookTest {
             Thread.sleep(300)
             on(s) { a -> a.study!!.desk.trashNotebook(book) }
             assertTrue("the open notebook closes", on(s) { a -> a.study!!.notebook == null })
-            assertTrue(on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("${book.id}:") } })
+            assertTrue(on(s) { a -> a.study!!.journey.nav.all().none { it.book.startsWith("${book.id}:") } })
             assertTrue(NotebookShelf.notebooks(graph.reader, bible.bag).none { it.id == book.id })
             on(s) { a -> a.study!!.bag.openWorkshop() }
             on(s) { a -> a.study!!.bag.workshop!!.openWastebasket() }
@@ -284,7 +284,7 @@ class NotebookTest {
             on(s) { a -> a.study!!.desk.restore(book.id) }
             on(s) { a -> a.study!!.back(); a.study!!.bag.closeWorkshop() }
             assertTrue("restored", NotebookShelf.notebooks(graph.reader, bible.bag).any { it.id == book.id })
-            assertTrue(on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("${book.id}:") } })
+            assertTrue(on(s) { a -> a.study!!.journey.nav.all().none { it.book.startsWith("${book.id}:") } })
             // Leave the Bible showing: an open notebook reopens on the next launch (NAV-02), and the
             // other checks expect the Bible.
             on(s) { a -> a.study!!.closeNotebook() }

@@ -14,7 +14,7 @@ import app.gumpaper.store.NotebookShelf
  * The links between clippings and the passages they were cut from (CLIP-08, CLIP-11, LABEL-04),
  * followed either way.
  */
-internal class ClippingLinks(study: StudyScreen) : StudyPart(study) {
+internal class ClippingLinks(table: StudyTable, private val reading: ReadingPlace, private val panel: MarginPanel, private val marginNotes: MarginKeeper, private val held: Held, private val travel: Travel) : StudyPart(table) {
     /**
      * XREF-07: where a clipping's cross references come from: its own Bible, or the default one
      * (named in the slip) while its own is in the wastebasket or thrown away.
@@ -39,15 +39,13 @@ internal class ClippingLinks(study: StudyScreen) : StudyPart(study) {
         }
         if (c.sourceBook != bible.id) {
             // That Bible opens at the passage; Back returns to the clipping (NAV-11).
-            study.recordHop(link = true)
-            study.inHand.settleHeld()
-            study.onOpenBibleThen?.invoke(own) { it.links.landOnPassage(c) }
+            travel.recordHop(link = true)
+            held.settle()
+            travel.openBible(own) { it.atPassage(c) }
             return
         }
-        if (scrollOf(c.bookCode, c.fromChapter) >= 0) { study.recordHop(link = true); landOnPassage(c) }
+        if (reading.scrollOf(c.bookCode, c.fromChapter) >= 0) { travel.recordHop(link = true); landOnPassage(c) }
     }
-
-    private fun scrollOf(code: String, ch: Int) = study.scrolls.indexOfFirst { it.bookId == code && (it.chapter == null || it.chapter == ch) }
 
     /** Shows the passage [c] was cut from in this Bible. Where it was left from is already in the history. */
     fun landOnPassage(c: ScriptureClip) {
@@ -56,14 +54,14 @@ internal class ClippingLinks(study: StudyScreen) : StudyPart(study) {
 
     /** Shows [code] [ch]:[v] just below the top controls, closing a notebook lying over the Bible. False when this Bible has no such page. */
     fun landOnVerse(code: String, ch: Int, v: Int): Boolean {
-        val i = scrollOf(code, ch)
+        val i = reading.scrollOf(code, ch)
         if (i < 0) return false
-        val l = study.layoutOf(i)
-        study.closeNotebook()
+        val l = reading.layoutOf(i)
+        travel.closeNotebook()
         val k = page.pxPerMm
         val above = if (k > 0f) maxOf(8.0, page.chromeTopPx / k + 3.0) else 8.0
         val y = (l.verses.firstOrNull { it.chapter == ch && it.verse == v }?.top ?: l.chapterTop(ch) ?: 0.0) - above
-        if (i != study.bookIndex) { study.notes.clear(NoteFocus.Reason.BOOK_CHANGED); study.openBook(i, y) } else page.jumpTo(y)
+        reading.goTo(i, y)
         return true
     }
 
@@ -75,7 +73,7 @@ internal class ClippingLinks(study: StudyScreen) : StudyPart(study) {
      */
     fun refreshBacklinks() {
         val l = page.layout ?: run { page.backlinks = emptyList(); return }
-        val s = study.scrolls.getOrNull(study.bookIndex) ?: return
+        val s = reading.scroll ?: return
         val clips = doc.clipsFrom(bible.id).filter { it.bookCode == s.bookId && (s.chapter == null || s.chapter == it.fromChapter) }
         if (clips.isEmpty()) { page.backlinks = emptyList(); return }
         val books = graph.reader.books(bible.bag).associateBy { it.id }
@@ -96,24 +94,24 @@ internal class ClippingLinks(study: StudyScreen) : StudyPart(study) {
         val c = doc.clip(id) ?: graph.reader.clipById(id) ?: return
         if (c.book == bible.id) {
             // On this Bible's page or in one of its notes' margin sections.
-            if (c.parent == page.surface) { study.recordHop(link = true); page.glideTo(c.yMm, page.height / 3f); return }
+            if (c.parent == page.surface) { travel.recordHop(link = true); page.glideTo(c.yMm, page.height / 3f); return }
             var note = page.surface?.let { sc -> doc.annotations(sc) }?.firstOrNull { it.section == c.parent }
             if (note == null) {
                 // It lies in another of this Bible's books.
                 note = graph.reader.annotationOf(c.parent)
-                val at = study.scrolls.indexOfFirst { it.surface.id == (note?.scroll ?: c.parent) }
+                val at = reading.scrolls.indexOfFirst { it.surface.id == (note?.scroll ?: c.parent) }
                 if (at < 0) return
-                study.recordHop(link = true)
-                study.notes.clear(NoteFocus.Reason.BOOK_CHANGED)
+                travel.recordHop(link = true)
+                notes.clear(NoteFocus.Reason.BOOK_CHANGED)
                 val top = note?.let { graph.reader.noteTop(it.id, it.scroll) } ?: c.yMm
-                study.openBook(at, top - page.height / 3.0 / page.pxPerMm)
-            } else study.recordHop(link = true)
+                reading.openBook(at, top - page.height / 3.0 / page.pxPerMm)
+            } else travel.recordHop(link = true)
             // The note is shown, not taken up: arriving by a link never moves the focus (ANNO-17).
-            if (note != null) { study.openMargin(); study.marginNotes.showInMargin(note.id, c.yMm) }
+            if (note != null) { panel.open(); marginNotes.showInMargin(note.id, c.yMm) }
             return
         }
         val book = NotebookShelf.notebooks(graph.reader, bible.bag).firstOrNull { it.id == c.book } ?: return
-        study.recordHop(link = true); study.openNotebook(book, record = false)
+        travel.recordHop(link = true); travel.openNotebook(book, record = false)
         val n = notebook ?: return
         n.view.post {
             val i = n.view.indexOf(c.parent)

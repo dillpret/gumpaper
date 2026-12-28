@@ -79,7 +79,7 @@ class HeavyScrollTest {
 
             // Owner 2026-12-20: Psalm 119 with heavy ink still scrolled chunkily. Time the same
             // steady scroll there from an empty tile cache, and log where frame and tile time goes.
-            val psalms = on(s) { a -> a.study!!.bookIndex("PSA") }
+            val psalms = on(s) { a -> a.study!!.reading.scrollIndex("PSA") }
             on(s) { a -> a.study!!.let { st -> if (psalms >= 0) st.jumpTo(psalms, 119) else st.page.jumpTo(0.0); st.page.tiles.clear(); st.page.painter.dropSnaps(); st.page.invalidate() } }
             waitFor("tiles") { on(s) { a -> a.study!!.page.let { p -> p.tiles.busy == 0 && p.isFresh(p.visibleMm()) } } }
             shell("dumpsys gfxinfo ${inst.targetContext.packageName} reset")

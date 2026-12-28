@@ -124,7 +124,7 @@ class KeepsakeCollectionTest {
 
                 // Used on two pages of the Bible, and in a notebook.
                 val x = on(s) { a -> a.study!!.jumpTo(0, 1); a.study!!.hand.pickFromBag(a.study!!.bag.workshopContents().item(tool)!!); a.study!!.page.width * 0.4f }
-                assertEquals(keepsake, on(s) { a -> a.study!!.hand.held!!.keepsake })
+                assertEquals(keepsake, on(s) { a -> a.study!!.hand.pen!!.keepsake })
                 Thread.sleep(500)
                 val y = on(s) { a -> a.study!!.height * 0.45f }
                 draw(s, x, y)
@@ -148,7 +148,7 @@ class KeepsakeCollectionTest {
                 // TAG-12, AC-27: a clipping leads to its place, and one Back returns to the collection as it was.
                 on(s) { _ -> v.grid.cardAt(0).let { r -> tap(v.grid, r.centerX(), r.centerY()) } }
                 assertNull(on(s) { a -> a.study!!.collections.collection }); assertNull(on(s) { a -> a.study!!.notebook })
-                assertTrue(on(s) { a -> a.study!!.referenceText }.startsWith("Psalms"))
+                assertTrue(on(s) { a -> a.study!!.topRow.referenceText }.startsWith("Psalms"))
                 shot("106-collection-opened", 300)
                 assertEquals(BackPriority.Action.RETURN_FROM_LINK, on(s) { a -> a.study!!.back() })
                 settled(s)
@@ -165,10 +165,10 @@ class KeepsakeCollectionTest {
                 // NAV-08, SAFE-13: deleted, its collection leaves the history and its marks stay.
                 on(s) { a -> a.study!!.collections.openCollection(keepsake) }; settled(s)
                 on(s) { a -> a.study!!.collections.collection!!.grid.let { g -> g.cardAt(0).let { r -> tap(g, r.centerX(), r.centerY()) } } }
-                assertTrue(on(s) { a -> a.study!!.nav.all().any { it.book.startsWith("$keepsake:") } })
+                assertTrue(on(s) { a -> a.study!!.journey.nav.all().any { it.book.startsWith("$keepsake:") } })
                 val ink = on(s) { a -> graph.onSaveThread { graph.saves.flush() }; graph.reader.keepsakeInk(keepsake).size }
                 on(s) { a -> a.study!!.bag.openWorkshop().let { w -> w.workshop.trash(tool) }; a.study!!.bag.closeWorkshop() }
-                waitFor("history without it") { on(s) { a -> a.study!!.nav.all().none { it.book.startsWith("$keepsake:") } } }
+                waitFor("history without it") { on(s) { a -> a.study!!.journey.nav.all().none { it.book.startsWith("$keepsake:") } } }
                 assertEquals(3, ink); assertEquals(3, on(s) { _ -> graph.onSaveThread { graph.saves.flush() }; graph.reader.keepsakeInk(keepsake).size })
                 // SAFE-14: back together with its pocket.
                 on(s) { a -> a.study!!.bag.openWorkshop().let { w -> w.workshop.restore(keepsake) }; a.study!!.bag.closeWorkshop() }

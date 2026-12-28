@@ -30,7 +30,7 @@ import app.gumpaper.text.layout.VerseHit
  * Cross references and footnote markers (XREF-01 to XREF-10): what a finger held on a verse opens,
  * and the light on the verses it speaks of.
  */
-internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
+internal class CrossRefSlips(table: StudyTable, private val reading: ReadingPlace, private val inHand: ClippingInHand, private val links: ClippingLinks, private val travel: Travel) : StudyPart(table) {
 
     var xrefSlip: XrefSlip? = null
     /** The open slip, for tests. */
@@ -42,15 +42,15 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
         return VerseHit.at(l, mx, my, reachMm = (10f / page.pxPerMm.coerceAtLeast(1f)).toDouble().coerceAtMost(2.5))
     }
 
-    fun canHoldAt(x: Float, y: Float): Boolean = study.inHand.pending == null && (page.lyingAt(x, y).isNotEmpty() || verseAt(x, y) != null)
+    fun canHoldAt(x: Float, y: Float): Boolean = inHand.pending == null && (page.lyingAt(x, y).isNotEmpty() || verseAt(x, y) != null)
 
     /** A finger held on the Bible: a clipping's menu, a marker's slip, or the verse's cross references. */
     fun holdAt(x: Float, y: Float): Boolean {
-        if (study.inHand.pending != null) return false
+        if (inHand.pending != null) return false
         if (showMarker(x, y)) return true
         val (ch, v) = verseAt(x, y) ?: return false
         val l = page.layout ?: return false
-        val code = study.scrolls.getOrNull(study.bookIndex)?.bookId ?: return false
+        val code = reading.scroll?.bookId ?: return false
         page.lit = VerseHit.boxes(l, ch, v)
         val r = page.litBounds() ?: return false
         r.offset(page.left.toFloat(), page.top.toFloat())
@@ -66,7 +66,7 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
         val verse = Verse.of(code, ch, v) ?: return
         val source = clipArt.look(book).source
         val refs = source?.let { Xrefs.forSource(context, graph.reader, it) }
-        val name = study.scrolls.firstOrNull { it.bookId == code }?.name ?: code
+        val name = reading.nameOf(code)
         val note = when {
             source == null -> "This Bible's text is not available."
             refs == null -> Xrefs.failure ?: "Cross references are not available in this copy of GumPaper."
@@ -90,9 +90,9 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
         slip.elevation = Ui.dp(context, 30f)
         slip.topClear = page.top + page.chromeTopPx + Ui.dp(context, 6f)
         slip.onOpen = { row -> openReference(book, row) }
-        slip.onClip = { row -> closeXref(animated = true); study.inHand.startPending(book, row, refs) }
-        slip.onGone = { study.removeView(slip); if (xrefSlip === slip) xrefSlip = null; if (lightsPage) { page.lit = emptyList(); page.litLevel = 0f } }
-        study.addView(slip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        slip.onClip = { row -> closeXref(animated = true); inHand.startPending(book, row, refs) }
+        slip.onGone = { screen.removeView(slip); if (xrefSlip === slip) xrefSlip = null; if (lightsPage) { page.lit = emptyList(); page.litLevel = 0f } }
+        screen.addView(slip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         xrefSlip = slip
         fill(slip)
         if (lightsPage) animateLit(1f)
@@ -107,23 +107,25 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
         val own = if (book == bible.id) bible else graph.reader.books(bible.bag).firstOrNull { it.id == book && it.trashedAt == null } ?: return
         // It leaves with the page it was on: there is no verse left to slide back into.
         closeXref(animated = false)
-        study.recordHop(link = true)
+        travel.recordHop(link = true)
         if (own.id == bible.id) landOnVerses(row.first, row.last)
-        else { study.inHand.settleHeld(); study.onOpenBibleThen?.invoke(own) { it.xrefs.landOnVerses(row.first, row.last) } }
+        else { inHand.settle(); travel.openBible(own) { it.atVerses(row.first, row.last) } }
     }
 
     /** Shows [first] near the top of the Bible panel, with [first] to [last] softly lit for a moment. */
-    private fun landOnVerses(first: Verse, last: Verse) {
-        if (!study.links.landOnVerse(first.bookId, first.chapter, first.verse)) return
+    fun landOnVerses(first: Verse, last: Verse) {
+        if (!links.landOnVerse(first.bookId, first.chapter, first.verse)) return
         val l = page.layout ?: return
         // A chapter bound as its own page shows only its part of a longer range.
         fun order(ch: Int, v: Int) = ch * 1000 + v
         val range = order(first.chapter, first.verse)..order(last.chapter, last.verse)
-        glow(l.verses.filter { order(it.chapter, it.verse) in range }.distinctBy { order(it.chapter, it.verse) }.take(ClippingInHand.MAX_CLIP_VERSES)
+        glow(l.verses.filter { order(it.chapter, it.verse) in range }.distinctBy { order(it.chapter, it.verse) }.take(HeldPassage.MAX_VERSES)
             .flatMap { VerseHit.boxes(l, it.chapter, it.verse) })
     }
 
-    var litAnim: ValueAnimator? = null
+    private var litAnim: ValueAnimator? = null
+    /** A glow belongs to the page being left. */
+    fun putOut() { litAnim?.cancel(); page.lit = emptyList() }
     private fun animateLit(to: Float) {
         litAnim?.cancel()
         if (!ValueAnimator.areAnimatorsEnabled()) { page.litLevel = to; return }
@@ -132,15 +134,15 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
 
     fun closeXref(animated: Boolean): Boolean {
         val s = xrefSlip ?: return false
-        if (animated) { animateLit(0f); s.dismiss() } else { study.removeView(s); xrefSlip = null; page.lit = emptyList(); page.litLevel = 0f }
+        if (animated) { animateLit(0f); s.dismiss() } else { screen.removeView(s); xrefSlip = null; page.lit = emptyList(); page.litLevel = 0f }
         return true
     }
 
     /** XREF-01: a finger held on a margin clipping opens references for the verse under it. */
     fun holdOnMarginClipping(sec: MarginView.Section, scrollX: Double, scrollY: Double, vx: Float, vy: Float): Boolean {
-        if (study.inHand.pending != null) return false
+        if (inHand.pending != null) return false
         val l = page.layout ?: return false
-        val code = study.scrolls.getOrNull(study.bookIndex)?.bookId ?: return false
+        val code = reading.scroll?.bookId ?: return false
         val (ch, v) = VerseHit.at(l, scrollX, scrollY, 2.0) ?: return false
         val sx = vx + margin.left; val sy = vy + margin.top
         // The pressed line of the clipping, in screen terms.
@@ -163,7 +165,7 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
      */
     fun showMarker(x: Float, y: Float): Boolean {
         val layout = page.layout ?: return false
-        val scroll = study.scrolls.getOrNull(study.bookIndex) ?: return false
+        val scroll = reading.scroll ?: return false
         val source = bible.textSource ?: return false
         val (xMm, yMm) = page.toSurface(x, y)
         val run = Markers.at(layout, xMm, yMm, reachMm = 18.0 / page.pxPerMm.coerceAtLeast(1f) + 1.5) ?: return false
@@ -191,9 +193,9 @@ internal class CrossRefSlips(study: StudyScreen) : StudyPart(study) {
             elevation = Ui.dp(context, 8f)
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             val loc = IntArray(2); page.getLocationInWindow(loc)
-            val sx = (loc[0] + x - w / 2).toInt().coerceIn(pad, (study.width - w - pad).coerceAtLeast(pad))
+            val sx = (loc[0] + x - w / 2).toInt().coerceIn(pad, (screen.width - w - pad).coerceAtLeast(pad))
             val sy = (loc[1] + y + Ui.dp(context, 24f)).toInt()
-            showAtLocation(study, Gravity.TOP or Gravity.START, sx, sy)
+            showAtLocation(screen, Gravity.TOP or Gravity.START, sx, sy)
         }
         return true
     }

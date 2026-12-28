@@ -12,10 +12,12 @@ import app.gumpaper.app.bag.EraserSize
 import app.gumpaper.app.bag.RulerOut
 import app.gumpaper.app.bible.StudyInput
 import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.surface.LetterPen
 import app.gumpaper.app.surface.Pen
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.SHEET_TOOLS
 import app.gumpaper.core.model.Sheet
@@ -30,13 +32,25 @@ import kotlin.random.Random
  * What the pen does now: the ink tool, eraser, heading stencil, tweezers, tape or lettering picked
  * from the bag, and the small cards that set them.
  */
-internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
+internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, private val pictures: PicturesIn, private val held: Held, private val around: Around) : StudyPart(table) {
+    /** What a tool picked up does beyond the paper it is for. */
+    interface Around {
+        val bagOpen: Boolean
+        fun closeBag(): Boolean
+        /** A pen with a lettering style touched the paper. */
+        fun beginLetters(b: LetterPen.Begin)
+        /** A finger did. False when it only lets go of what was selected. */
+        fun fingerLetters(x: Float, y: Float, inMargin: Boolean): Boolean
+        /** Another ink tool is in hand. */
+        fun inkChosen()
+    }
+
     private var tools = emptyList<Pen>()
     private var current = 0
     /** The ink tool picked last, which the pen goes back to after an eraser, tape or lettering. */
     val ink: Pen? get() = tools.getOrNull(current)
     /** The ink tool in hand, for tests. */
-    val held: Pen? get() = input.pen
+    val pen: Pen? get() = input.pen
     private var toolItems = emptyList<Id>()
     /** Rebuilds the tray from the bag, keeping the chosen tool when it still exists. */
     fun loadTools() {
@@ -54,7 +68,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
         thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
             looks.forEach { Grain.warm(it); Flecks.warm(it) }
-            for ((tool, style) in things) if (!runCatching { study.art.tools.warm(tool, style?.let { graph.reader.look(it) }) }.onFailure { Log.w("GumPaper", "a tool was not drawn ahead", it) }.getOrDefault(true)) break
+            for ((tool, style) in things) if (!runCatching { table.art.tools.warm(tool, style?.let { graph.reader.look(it) }) }.onFailure { Log.w("GumPaper", "a tool was not drawn ahead", it) }.getOrDefault(true)) break
         }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
         // The pen in hand has just become a Keepsake: what it writes from now on is collected.
@@ -71,7 +85,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         overlay.rules = { tweezers == null && letterStyle == null && (stencil == null || notebook == null) }
         overlay.clearance = { x, _ ->
             val look = tapeRoll?.let(::rollOf) ?: if (input.tool == StudyInput.Tool.ERASER) null else ink?.style
-            val scale = notebook?.view?.pxPerMm ?: if (!study.marginCollapsed && x >= margin.left && x < margin.right) margin.pxPerMm else page.pxPerMm
+            val scale = notebook?.view?.pxPerMm ?: if (panel.isAt(x)) margin.pxPerMm else page.pxPerMm
             RulerOut.halfWidth(look, scale, input.eraserRadiusPx)
         }
     }
@@ -80,22 +94,22 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
     fun byRuler(paper: View.OnTouchListener) = View.OnTouchListener { v, e -> ruler.overlay.touch(v, e, paper) }
 
     /** CTRL-05: says once that writing needs a stylus; the drag itself still pans. */
-    fun hintStylus() { if (graph.stylusHint.fingerDragged()) study.say("Writing needs a stylus. A finger moves the page.") }
+    fun hintStylus() { if (graph.stylusHint.fingerDragged()) table.say("Writing needs a stylus. A finger moves the page.") }
 
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: BagContents.Item) {
-        if (item.stationery.tool == ToolType.RULER) { ruler.pick(item); study.bag.closeBag(); return }
+        if (item.stationery.tool == ToolType.RULER) { ruler.pick(item); around.closeBag(); return }
         graph.stylusHint.picked(item.stationery.tool)
-        if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); study.bag.closeBag(); return }
-        if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); study.bag.closeBag(); return }
-        if (item.stationery.tool == ToolType.TAPE) { pickTape(item.stationery.id); study.bag.closeBag(); return }
-        if (item.stationery.tool == ToolType.LETTERING) { pickLetters(item.stationery.id); study.bag.closeBag(); return }
-        if (item.stationery.tool in SHEET_TOOLS) { pickSheet(item); study.bag.closeBag(); return }
+        if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); around.closeBag(); return }
+        if (item.stationery.tool == ToolType.TWEEZERS) { pickTweezers(item.stationery.id); around.closeBag(); return }
+        if (item.stationery.tool == ToolType.TAPE) { pickTape(item.stationery.id); around.closeBag(); return }
+        if (item.stationery.tool == ToolType.LETTERING) { pickLetters(item.stationery.id); around.closeBag(); return }
+        if (item.stationery.tool in SHEET_TOOLS) { pickSheet(item); around.closeBag(); return }
         // BAG-11: picking the eraser again while it is in hand offers its sizes.
-        if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && study.bag.openBagView == null) { offerEraserSizes(); return }
+        if (item.stationery.tool == ToolType.ERASER && input.tool == StudyInput.Tool.ERASER && !around.bagOpen) { offerEraserSizes(); return }
         if (item.stationery.tool == ToolType.ERASER) choose(StudyInput.Tool.ERASER)
         else toolItems.indexOf(item.stationery.id).takeIf { it >= 0 }?.let { chooseInk(it) }
-        study.bag.closeBag()
+        around.closeBag()
     }
 
     /**
@@ -104,12 +118,12 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
      */
     private fun pickSheet(item: BagContents.Item) {
         val sheet = item.stationery.style?.let { graph.reader.look(it) } as? Sheet ?: return
-        study.inHand.settleHeld()
+        held.settle()
         // Every torn or deckled piece tears its own way.
         // Over the Bible a big piece is a smaller one of its kind, not a shrunken one, so the pen writes on it at its own width.
-        val k = if (notebook != null) 1.0 else minOf(1.0, study.pictures.bibleRoom() / maxOf(sheet.size.width, sheet.size.height)).coerceAtLeast(Sheet.MIN_MM / minOf(sheet.size.width, sheet.size.height))
+        val k = if (notebook != null) 1.0 else minOf(1.0, pictures.bibleRoom() / maxOf(sheet.size.width, sheet.size.height)).coerceAtLeast(Sheet.MIN_MM / minOf(sheet.size.width, sheet.size.height))
         val piece = if (k == 1.0) sheet else sheet.times(k)
-        study.pictures.holdNew(ObjectArt.kindOf(item.stationery.tool), piece.look.copy(seed = 1 + Random.nextInt(1_000_000)), piece.size, item.stationery.keepsake)
+        pictures.holdNew(ObjectArt.kindOf(item.stationery.tool), piece.look.copy(seed = 1 + Random.nextInt(1_000_000)), piece.size, item.stationery.keepsake)
     }
 
     var eraserPopup: PopupWindow? = null
@@ -133,7 +147,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
             Toast.makeText(context, "Headings go in notebooks. Open a notebook from the bag, then draw a heading box on a page.", Toast.LENGTH_LONG).show()
             return
         }
-        if (stencil == item.stationery.id && study.bag.openBagView == null) { offerHeadingLevels(); return }
+        if (stencil == item.stationery.id && !around.bagOpen) { offerHeadingLevels(); return }
         useTweezers(null); useTape(null); useLetters(null)
         stencil = item.stationery.id
         n.input.stencilLevel = headingLevel; n.input.erasing = false
@@ -148,7 +162,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         private set
 
     fun pickTweezers(id: Id) {
-        if (tweezers == id && study.bag.openBagView == null) { choose(input.tool); return }
+        if (tweezers == id && !around.bagOpen) { choose(input.tool); return }
         dropStencil(); useTape(null); useLetters(null); useTweezers(id)
         satchel.chosen = id
     }
@@ -169,10 +183,10 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
      * roll stays in hand for the next strip; picking it again, or any other tool, puts it back.
      */
     fun pickTape(id: Id) {
-        if (tapeRoll == id && study.bag.openBagView == null) { choose(input.tool); return }
+        if (tapeRoll == id && !around.bagOpen) { choose(input.tool); return }
         if (rollOf(id) == null) return
         // The pen's barrel button still rubs out.
-        choose(StudyInput.Tool.PEN); study.inHand.settleHeld()
+        choose(StudyInput.Tool.PEN); held.settle()
         useTape(id)
         satchel.chosen = id
     }
@@ -185,8 +199,8 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         for (t in listOfNotNull(input.tape, notebook?.input?.tape)) {
             t.roll = roll; t.keepsake = id?.let { bagTools.contents.item(it)?.stationery?.keepsake }
             t.ruled = { ruler.overlay.line != null }
-            t.onLaid = { study.refreshUndo() }
-            t.onTooShort = { study.say("Pull the pen across the paper to lay tape.") }
+            t.onLaid = { refreshUndo() }
+            t.onTooShort = { table.say("Pull the pen across the paper to lay tape.") }
         }
     }
 
@@ -196,9 +210,9 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
 
     /** Picks a lettering style from the type case; picking it again, or any other tool, puts it back. */
     fun pickLetters(id: Id) {
-        if (letterStyle == id && study.bag.openBagView == null) { choose(input.tool); return }
+        if (letterStyle == id && !around.bagOpen) { choose(input.tool); return }
         if (letterStyleOf(id) == null) return
-        choose(StudyInput.Tool.PEN); study.inHand.settleHeld()
+        choose(StudyInput.Tool.PEN); held.settle()
         useLetters(id)
         satchel.chosen = id
     }
@@ -208,9 +222,9 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
     fun useLetters(id: Id?) {
         letterStyle = id
         val st = id?.let(::letterStyleOf)
-        for (l in listOfNotNull(input.letters, notebook?.input?.letters)) { l.style = st; l.onBegin = study.lettering::beginLetters }
-        input.fingerLetters = if (st == null) null else { x, y, inMargin -> study.lettering.fingerLetters(x, y, inMargin) }
-        notebook?.input?.fingerLetters = if (st == null) null else { x, y, _ -> study.lettering.fingerLetters(x, y, false) }
+        for (l in listOfNotNull(input.letters, notebook?.input?.letters)) { l.style = st; l.onBegin = around::beginLetters }
+        input.fingerLetters = if (st == null) null else { x, y, inMargin -> around.fingerLetters(x, y, inMargin) }
+        notebook?.input?.fingerLetters = if (st == null) null else { x, y, _ -> around.fingerLetters(x, y, false) }
     }
 
     fun dropStencil() { stencil = null; notebook?.input?.stencilLevel = null }
@@ -236,9 +250,9 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         popup = PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
             val cx = stencil?.let { satchel.toolCentreX(it) } ?: 0f
-            val x = if (study.leftHanded) satchel.right - cx else satchel.left + cx
+            val x = if (leftHanded) satchel.right - cx else satchel.left + cx
             row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-            showAtLocation(study, Gravity.TOP or Gravity.START, (x - row.measuredWidth / 2f).toInt().coerceIn(0, (study.width - row.measuredWidth).coerceAtLeast(0)), satchel.bottom + Ui.dp(context, 6f).toInt())
+            showAtLocation(screen, Gravity.TOP or Gravity.START, (x - row.measuredWidth / 2f).toInt().coerceIn(0, (screen.width - row.measuredWidth).coerceAtLeast(0)), satchel.bottom + Ui.dp(context, 6f).toInt())
         }
         eraserPopup = popup
     }
@@ -250,7 +264,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
      */
     fun offerEraserSizes() {
         eraserPopup?.dismiss()
-        eraserPopup = eraserSize.offer(study, satchel, bagTools.contents.eraser?.stationery?.id, study.leftHanded)
+        eraserPopup = eraserSize.offer(screen, satchel, bagTools.contents.eraser?.stationery?.id, leftHanded)
     }
 
     /** The eraser's size on screen, the same on every page and on the bag. */
@@ -273,7 +287,7 @@ internal class ToolInHand(study: StudyScreen) : StudyPart(study) {
         input.pen = tools[i]
         notebook?.input?.pen = tools[i]
         choose(StudyInput.Tool.PEN)
-        study.refreshNotes()
+        around.inkChosen()
     }
 
     fun choose(t: StudyInput.Tool) {

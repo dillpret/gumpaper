@@ -94,35 +94,35 @@ class WalkthroughChecksTest {
             waitFor("study screen") { on(s) { it.study != null && it.study!!.page.width > 0 } }
             on(s) { a -> if (a.study!!.notebook != null) a.study!!.closeNotebook() }
             // Earlier tests may have left a Bible bound by chapter open: this is about whole books.
-            fun byChapter() = on(s) { a -> a.study!!.scrollIndex("${a.study!!.bible.id}:PSA/1") >= 0 }
+            fun byChapter() = on(s) { a -> a.study!!.reading.scrollIndex("${a.study!!.bible.id}:PSA/1") >= 0 }
             val opened = on(s) { a -> a.study!!.bible.id }
             if (byChapter()) {
-                on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.bag.bibleCovers().first { !it.open }.book) }
+                on(s) { a -> val st = a.study!!; st.onOpenBible!!.invoke(st.covers.bibles().first { !it.open }.book) }
                 waitFor("the other Bible") { on(s) { a -> a.study != null && a.study!!.bible.id != opened && a.study!!.page.width > 0 } }
             }
             assertTrue("a whole-book binding", !byChapter())
-            val psalms = on(s) { a -> a.study!!.bookIndex("PSA") }
+            val psalms = on(s) { a -> a.study!!.reading.scrollIndex("PSA") }
             on(s) { a -> a.study!!.jumpTo(psalms, 1) }
             Thread.sleep(500)
             fun names(pill: (StudyScreen) -> View) = (1..6).map {
-                on(s) { a -> pill(a.study!!).performClick(); a.study!!.referenceText }
+                on(s) { a -> pill(a.study!!).performClick(); a.study!!.topRow.referenceText }
             }
             val zoom = on(s) { a -> a.study!!.page.pxPerMm }
             // Zoomed far out the last chapters all fit on screen at once; zoomed in one line fills a lot of it.
             for (by in listOf(1f, 0.3f, 3f)) {
                 on(s) { a -> val p = a.study!!.page; p.zoomBy(zoom * by / p.pxPerMm, p.width / 2f, p.height / 3f); a.study!!.jumpTo(psalms, 1) }
-                assertTrue("faded at the first chapter", on(s) { a -> a.study!!.prevPill.alpha < 0.5f && a.study!!.nextPill.alpha == 1f })
-                assertEquals("forward at zoom $by", listOf(2, 3, 4, 5, 6, 6).map { "Psalms $it" }, names { it.nextPill })
-                assertTrue("faded at the last chapter", on(s) { a -> a.study!!.nextPill.alpha < 0.5f && a.study!!.prevPill.alpha == 1f })
-                assertEquals("back at zoom $by", listOf(5, 4, 3, 2, 1, 1).map { "Psalms $it" }, names { it.prevPill })
-                assertEquals(psalms, on(s) { a -> a.study!!.bookIndex })
+                assertTrue("faded at the first chapter", on(s) { a -> a.study!!.topRow.prev.alpha < 0.5f && a.study!!.topRow.next.alpha == 1f })
+                assertEquals("forward at zoom $by", listOf(2, 3, 4, 5, 6, 6).map { "Psalms $it" }, names { it.topRow.next })
+                assertTrue("faded at the last chapter", on(s) { a -> a.study!!.topRow.next.alpha < 0.5f && a.study!!.topRow.prev.alpha == 1f })
+                assertEquals("back at zoom $by", listOf(5, 4, 3, 2, 1, 1).map { "Psalms $it" }, names { it.topRow.prev })
+                assertEquals(psalms, on(s) { a -> a.study!!.reading.bookIndex })
             }
             // The chapter's first line lands clear of the controls along the top.
             on(s) { a -> val p = a.study!!.page; p.zoomBy(zoom / p.pxPerMm, p.width / 2f, p.height / 3f); a.study!!.jumpTo(psalms, 2) }
             on(s) { a -> val p = a.study!!.page; assertTrue((p.layout!!.chapterTop(2)!! - p.oy) * p.pxPerMm >= p.chromeTopPx) }
             // One step is one place in the history: Back returns to the chapter left.
-            on(s) { a -> a.study!!.nextPill.performClick(); assertTrue(a.study!!.goBack()); assertEquals("Psalms 2", a.study!!.referenceText) }
-            on(s) { a -> val st = a.study!!; if (st.bible.id != opened) st.onOpenBible!!.invoke(st.bag.bibleCovers().first { it.book.id == opened }.book) }
+            on(s) { a -> a.study!!.topRow.next.performClick(); assertTrue(a.study!!.journey.goBack()); assertEquals("Psalms 2", a.study!!.topRow.referenceText) }
+            on(s) { a -> val st = a.study!!; if (st.bible.id != opened) st.onOpenBible!!.invoke(st.covers.bibles().first { it.book.id == opened }.book) }
         }
     }
 
@@ -131,9 +131,9 @@ class WalkthroughChecksTest {
         if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
-            if (on(s) { a -> a.study!!.leftHanded }) {
+            if (on(s) { a -> a.study!!.table.leftHanded }) {
                 on(s) { a -> Ui.setLeftHanded(a, false); a.recreate() }
-                waitFor("right-handed study") { on(s) { a -> a.study?.leftHanded == false && a.study!!.width > 0 } }
+                waitFor("right-handed study") { on(s) { a -> a.study?.table?.leftHanded == false && a.study!!.width > 0 } }
             }
             on(s) { a -> a.study!!.jumpTo(0, 1) }
             val study = on(s) { a -> a.study!! }
@@ -165,12 +165,12 @@ class WalkthroughChecksTest {
 
             // A note to work with.
             val notesBefore = on(s) { _ -> doc.annotations(page.surface!!).count { it.trashedAt == null } }
-            on(s) { _ -> study.hand.selectInk(2); study.pressNewNote() }
+            on(s) { _ -> study.hand.selectInk(2); study.notes.newNotePressed() }
             fun underline(frac: Double, x0: Double = 40.0) = on(s) { _ -> val y = page.oy + page.height / page.pxPerMm * frac; (0 until 20).map { listOf(screen(x0 + it * 2.0, y)) } }
             gesture(s, underline(0.5), stylus = true)
             waitFor("note created") { on(s) { _ -> study.notes.focused != null } }
             val note = on(s) { _ -> study.notes.focused!! }
-            waitFor("margin shows it") { on(s) { _ -> !study.marginCollapsed && study.margin.sections.any { it.note.id == note } } }
+            waitFor("margin shows it") { on(s) { _ -> !study.marginPanel.collapsed && study.margin.sections.any { it.note.id == note } } }
             assertEquals(notesBefore + 1, on(s) { _ -> doc.annotations(page.surface!!).count { it.trashedAt == null } })
 
             // MARGIN-01: the note's section belongs to this Bible's own binding, not a separate notebook.
@@ -215,7 +215,7 @@ class WalkthroughChecksTest {
             // MARGIN-05: the margin pans sideways as a whole; the Bible doesn't move.
             val bibleOx = on(s) { _ -> page.ox }
             val panned = on(s) { _ -> val m = study.margin; val before = m.ox; m.panBy(-120f, 0f)
-                if (m.ox > before) "" else "ox $before -> ${m.ox}, k=${m.pxPerMm}, w=${m.width}, collapsed=${study.marginCollapsed}" }
+                if (m.ox > before) "" else "ox $before -> ${m.ox}, k=${m.pxPerMm}, w=${m.width}, collapsed=${study.marginPanel.collapsed}" }
             assertEquals("the margin pans sideways", "", panned)
             assertEquals(bibleOx, on(s) { _ -> page.ox }, 1e-6)
             on(s) { _ -> study.margin.panBy(120f, 0f) }
@@ -241,7 +241,7 @@ class WalkthroughChecksTest {
             assertTrue(on(s) { _ -> study.margin.sections.none { it.note.id == note } })
             // AC-31: focus and write in the new book; Back clears focus first, then follows history.
             Thread.sleep(400)
-            on(s) { _ -> study.hand.selectInk(2); study.pressNewNote() }
+            on(s) { _ -> study.hand.selectInk(2); study.notes.newNotePressed() }
             // Under the first verse's first words, wherever the camera landed.
             val firstVerse = on(s) { _ -> val r = page.layout!!.runs.first { it.verse >= 1 }; page.jumpTo(r.baseline - 30.0); r }
             Thread.sleep(300)
@@ -268,7 +268,7 @@ class WalkthroughChecksTest {
             assertEquals(pos.second.toDouble(), on(s) { _ -> st2.page.pxPerMm }.toDouble(), 1e-3)
 
             // AC-17, AC-18, BAG-10: opening the bag, handling its items and picking tools changes nothing in it.
-            val bag = graph.workshop(st2.bibleBag)
+            val bag = graph.workshop(st2.bible.bag)
             fun snapshot() = on(s) { _ -> bag.contents.items.map { "${it.stationery.id}@${it.place}" }.sorted() + bag.contents.quickSlotIds.map { it.toString() } }
             val before = snapshot()
             val depth = on(s) { _ -> bag.history.depth }

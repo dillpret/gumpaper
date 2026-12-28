@@ -268,7 +268,7 @@ class FailureScreenTest {
         full()
         val before = graph.onSaveThread { it.db.query("SELECT COUNT(*) FROM brush_style") { r -> r.long(0) }.single() }
         val (id, look) = on(s) { a ->
-            val w = a.study!!.bag.openWorkshop(); val tools = a.study!!.bagTools
+            val w = a.study!!.bag.openWorkshop(); val tools = a.study!!.table.bagTools
             val id = w.makeTool(ToolType.PEN)!!
             val pen = graph.reader.style(tools.contents.item(id)!!.stationery.style!!)!!
             repeat(2) { tools.setStyle(id, pen.copy(argb = 0xFF123456.toInt(), sizeMm = 0.77f)) }
@@ -280,12 +280,12 @@ class FailureScreenTest {
         waitFor("all of it saved") { graph.saves.status == SaveStatus.Saved }
         assertEquals(look, graph.onSaveThread { st -> st.stationery(bible().bag).single { it.id == id }.style })
         assertEquals("only one new look", before + 1, graph.onSaveThread { it.db.query("SELECT COUNT(*) FROM brush_style") { r -> r.long(0) }.single() })
-        on(s) { it.study!!.bagTools.run { trash(id); dispose(id) } }
+        on(s) { it.study!!.table.bagTools.run { trash(id); dispose(id) } }
     }
 
     @Test fun gumPaperOpensOnAFullTablet() {
         val bag = bible().bag; graph.onSaveThread { StarterBag.seedIfEmpty(it, bag, Id::new, 1) }; full()
-        inStudy { s -> waitFor("the bag") { on(s) { it.study!!.bagTools.contents.items.isNotEmpty() } } }
+        inStudy { s -> waitFor("the bag") { on(s) { it.study!!.table.bagTools.contents.items.isNotEmpty() } } }
     }
 
     @Test fun whatStopsItOpeningIsSaid() = inStudy { s ->
@@ -419,10 +419,10 @@ class FailureScreenTest {
         for (closed in listOf(false, true)) {
             val old = on(s) { a ->
                 graph.saveHandler.post { CountDownLatch(1).await(1, TimeUnit.SECONDS) } // a slow disk
-                a.study!!.setSplit(0.4, collapsed = closed); a.recreate(); a
+                a.study!!.marginPanel.setSplit(0.4, collapsed = closed); a.recreate(); a
             }
             waitFor("the new screen") { on(s) { it !== old && it.study != null } }
-            assertEquals(closed, on(s) { it.study!!.marginCollapsed })
+            assertEquals(closed, on(s) { it.study!!.marginPanel.collapsed })
         }
     }
 

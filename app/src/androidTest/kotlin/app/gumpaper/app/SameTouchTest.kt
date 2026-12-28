@@ -136,7 +136,7 @@ class SameTouchTest {
 
     /** CTRL-04 in the margin beside the Bible: a hand resting there while the pen is near pans nothing. */
     private fun marginLeavesPalmsAlone(s: ActivityScenario<MainActivity>) {
-        on(s) { a -> a.study!!.openMargin(); true }
+        on(s) { a -> a.study!!.marginPanel.open(); true }
         waitFor("the margin") { on(s) { a -> a.study!!.let { it.margin.width > 0 && it.input.marginLeft < it.width } } }
         Thread.sleep(500)
         val h = on(s) { a -> Hands(s, "margin", a.study!!.page, a.study!!.input) }
@@ -183,7 +183,7 @@ class SameTouchTest {
         // Nothing is left behind for the tests after this one: not the notebook, the open margin or the place in the Bible.
         graph.saves.flush()
         graph.onSaveThread { st ->
-            st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%' OR key LIKE 'study.split.%' OR key LIKE 'study.position.%' OR key LIKE 'study.nav.%'")
+            st.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%' OR key LIKE 'study.split.%' OR key LIKE 'study.position.%' OR key LIKE 'study.journey.nav.%'")
             st.disposeBook(book.id)
         }
     }
