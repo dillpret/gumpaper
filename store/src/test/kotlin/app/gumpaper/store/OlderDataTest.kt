@@ -3,6 +3,7 @@ package app.gumpaper.store
 // Spec: ENG-05, ENG-16, SAFE-03
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.bag.Kept
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.decor.Decor
 import java.io.File
@@ -158,12 +159,12 @@ class OlderDataTest {
         fun nameOf(db: Db): String {
             fun has(table: String) = db.queryOne("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", table) { true } == true
             fun first(table: String, column: String) = if (!has(table)) 0 else db.query("SELECT DISTINCT hex(substr($column, 1, 1)) FROM $table WHERE $column IS NOT NULL") { it.string(0).toInt(16) }.maxOrNull() ?: 0
-            // The label table holds ink, whose first byte is its format, and marked values with their format second (Decor).
-            val labels = if (!has("label")) emptyList() else db.query("SELECT DISTINCT hex(substr(ink, 1, 2)) FROM label") { it.string(0).chunked(2).map { b -> b.toInt(16) } }
+            // Ink on the bag starts with its format, and what lies there with a mark and then its format (Decor).
+            fun onBag(kind: Kept) = if (!has("on_bag")) emptyList() else db.query("SELECT DISTINCT hex(substr(data, 1, 2)) FROM on_bag WHERE kind = ?", kind.code) { it.string(0).chunked(2).map { b -> b.toInt(16) } }
             val layout = db.queryOne("SELECT MAX(format) FROM layout") { it.long(0) }
             return "v%02d-layout%d-edit%d-stroke%d-typed%d-label%d-decor%d.db.gz".format(
                 db.userVersion, layout, first("history", "data"), first("ink_portion", "points"), first("pasted_text", "content"),
-                labels.filter { it[0] < 0x40 }.maxOfOrNull { it[0] } ?: 0, labels.filter { it[0] >= 0x40 }.maxOfOrNull { it[1] } ?: 0)
+                onBag(Kept.INK).maxOfOrNull { it[0] } ?: 0, onBag(Kept.LAID).maxOfOrNull { it[1] } ?: 0)
         }
 
         private fun tables(db: Db) = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name") { it.string(0) }

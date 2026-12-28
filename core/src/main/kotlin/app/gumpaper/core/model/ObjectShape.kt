@@ -106,6 +106,9 @@ object ObjectShape {
         return a / 2
     }
 
+    /** Part of what makes each edge fall as it does: fixed for ever, or edges already cut would change. */
+    private val WAVE = mapOf(CutEdge.STRAIGHT to 0, CutEdge.TORN to 1, CutEdge.DECKLED to 2, CutEdge.SCALLOPED to 3, CutEdge.PINKED to 4)
+
     private fun edgeRing(ring: DoubleArray, edge: CutEdge, seed: Int, face: Boolean = false): DoubleArray {
         val n = ring.size / 2
         // Inwards is to the left of travel for a ring that runs clockwise on screen (positive area).
@@ -119,7 +122,7 @@ object ObjectShape {
         }
         val starts = corners.ifEmpty { listOf(0) }
         val perimeter = (0 until n).sumOf { hypot(x(it + 1) - x(it), y(it + 1) - y(it)) }
-        val rnd = Random(seed * 7919L + edge.ordinal)
+        val rnd = Random(seed * 7919L + WAVE.getValue(edge))
         val noise = Waves(rnd)
         val out = ArrayList<Double>()
         var walked = 0.0

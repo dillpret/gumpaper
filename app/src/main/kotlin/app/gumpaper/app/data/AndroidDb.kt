@@ -4,6 +4,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
+import android.util.Log
 import app.gumpaper.store.Db
 import app.gumpaper.store.Row
 import java.io.File
@@ -12,13 +13,19 @@ import java.io.File
  * [Db] over Android's framework SQLite. WAL mode with synchronous=NORMAL: a crash can lose the
  * last committed transactions but never corrupts the file (the trade measured in the proof,
  * SAVE-02 to SAVE-04).
+ *
+ * Left to itself, Android deletes a database it finds damaged. Here the file always stays: whatever
+ * met the damage fails, and [onDamage] hears of it, on that thread.
  */
-class AndroidDb(private val file: File) : Db {
+class AndroidDb(private val file: File, onDamage: () -> Unit = {}) : Db {
     private val db: SQLiteDatabase = SQLiteDatabase.openDatabase(
         file.path, null, SQLiteDatabase.CREATE_IF_NECESSARY or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
+        { Log.e("GumPaper", "${file.name} is damaged"); onDamage() },
     ).apply {
-        rawQuery("PRAGMA synchronous = NORMAL", null).use { it.moveToFirst() }
-        setForeignKeyConstraintsEnabled(true)
+        try {
+            rawQuery("PRAGMA synchronous = NORMAL", null).use { it.moveToFirst() }
+            setForeignKeyConstraintsEnabled(true)
+        } catch (e: Exception) { close(); throw e }
     }
 
     private fun bind(st: SQLiteProgram, args: Array<out Any?>) = args.forEachIndexed { i, a ->

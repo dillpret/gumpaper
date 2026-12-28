@@ -6,6 +6,8 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Annotation
@@ -68,16 +70,14 @@ class BibleDeleteTest {
 
         val b = BibleShelf.bind(s, bag, source, BibleBinding(), HalfEm, 4, Id::new)
         val c = BibleShelf.bind(s, bag, source, BibleBinding(), HalfEm, 5, Id::new)
-        s.setMeta(BibleShelf.LAST_KEY, a.id.toString())
-        s.setMeta("study.nav.${a.id}", "something")
+        s.setMeta(Settings.LAST_BIBLE, a.id.toString())
         // BIBLE-10: deleting the default asks for the next one; the choice sticks.
         assertTrue(BibleShelf.trash(s, a, c.id, 6))
         assertEquals(c.id, BibleShelf.defaultBible(s, bag)!!.id)
         assertEquals(listOf(b.id, c.id), BibleShelf.bibles(s, bag).map { it.id })
         assertEquals(listOf(a.id), BibleShelf.trashed(s, bag).map { it.id })
         // NAV-08: its history and last-open mark are gone.
-        assertEquals("", s.meta("study.nav.${a.id}"))
-        assertEquals("", s.meta(BibleShelf.LAST_KEY))
+        assertEquals("", s.meta(Settings.LAST_BIBLE))
         // A trashed Bible doesn't count (BIBLE-08): with b gone too, c is the last one.
         assertTrue(BibleShelf.trash(s, b, null, 7))
         assertFalse(BibleShelf.canTrash(s, c))
@@ -97,8 +97,8 @@ class BibleDeleteTest {
         val style = s.internStyle(BrushStyle(ToolType.PEN, 0xFF203040.toInt(), 0.5f), Id.new())
         annotate(s, keep, style); annotate(s, gone, style)
         // BAG-17: names written on the covers.
-        s.setLabel(bag, keep.id, byteArrayOf(1)); s.setLabel(bag, gone.id, byteArrayOf(2))
-        BagInk.ofBook(gone.id).drop(1).forEach { s.setLabel(bag, it, byteArrayOf(3)) }
+        s.setKept(bag, KeptOn(keep.id, Kept.INK), byteArrayOf(1))
+        for (part in BagInk.ofBook(gone.id)) for (what in listOf(Kept.INK, Kept.SPINE_OUT, Kept.PLACE)) s.setKept(bag, KeptOn(part, what), byteArrayOf(3))
         assertEquals(2L, count(s, "SELECT COUNT(*) FROM annotation"))
         assertEquals(4L, count(s, "SELECT COUNT(*) FROM mark"))
 
@@ -120,7 +120,7 @@ class BibleDeleteTest {
         assertEquals(count(s, "SELECT COUNT(*) FROM ink_portion"), count(s, "SELECT COUNT(*) FROM ink_portion_box"))
         assertEquals(1L, count(s, "SELECT COUNT(*) FROM history WHERE workspace_id = ?", keep.id.toBytes()))
         assertEquals(listOf(keep), BibleShelf.bibles(s, bag))
-        assertEquals(setOf(keep.id), s.labels(bag).keys, "the cover name goes with its Bible")
+        assertEquals(setOf(KeptOn(keep.id, Kept.INK)), s.kept(bag).keys, "the cover name goes with its Bible")
     }
 
     /** SAFE-09, MARGIN-14: a deleted note waits in the wastebasket, comes back linked, or goes for good. */

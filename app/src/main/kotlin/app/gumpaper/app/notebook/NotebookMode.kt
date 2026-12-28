@@ -21,6 +21,7 @@ import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.NotebookBinding
 
 /**
@@ -30,7 +31,7 @@ import app.gumpaper.text.layout.NotebookBinding
  */
 class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView, val clipArt: ClipArt) {
     val binding: NotebookBinding = NotebookShelf.binding(graph.reader, book.id) ?: NotebookBinding()
-    val history = Edits.loadHistory(graph.reader, book.id, HISTORY_DEPTH)
+    val history = Edits.loadHistory(graph.reader, book.id, HISTORY_DEPTH, graph::noUndo)
     val doc = Document(graph.reader, graph.saves, history)
     val view = NotebookView(context, graph.budget, graph.meshes, graph.reader, doc, binding, graph.standIns)
     val input = NotebookInput(view, ipv, doc, book.id)
@@ -89,7 +90,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         input.onHeadingMenu = { h, x, y -> headingMenu(h, x, y) }
         refreshPages()
         refreshHeadings()
-        view.restore(graph.reader.meta(NotebookShelf.placeKey(book.id))?.split(',')?.let { p ->
+        view.restore(graph.reader.meta(Settings.notebookPlace(book.id))?.split(',')?.let { p ->
             val x = p.getOrNull(0)?.toDoubleOrNull(); val y = p.getOrNull(1)?.toDoubleOrNull(); val z = p.getOrNull(2)?.toFloatOrNull()
             if (x != null && y != null && z != null) Triple(x, y, z) else null
         })
@@ -184,7 +185,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     fun remember() {
         if (view.pxPerMm <= 0f) return
         val value = "${view.ox},${view.oy},${view.pxPerMm}"
-        graph.saves.submit(PendingWrite("notebook position") { it.setMeta(NotebookShelf.placeKey(book.id), value) })
+        graph.saves.submit(PendingWrite("notebook position") { it.setMeta(Settings.notebookPlace(book.id), value) })
     }
 
     fun release() {

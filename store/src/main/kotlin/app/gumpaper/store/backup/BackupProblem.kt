@@ -8,8 +8,12 @@ enum class Problem {
     PLACE,
     /** The tablet has no room for the working copy. */
     TABLET_FULL,
-    /** Work on the tablet is not saved, or the saved data fails its own check. */
+    /** Work on the tablet is not saved. */
     UNSAVED,
+    /** The bag on the tablet is itself damaged: the older backup must stay as it is. */
+    BAG_DAMAGED,
+    /** The daily file holds a different bag from the one in use, and may be all that is left of it. */
+    OTHER_BAG,
     /** The file is not a GumPaper backup, or not all of one. */
     DAMAGED,
     /** The backup was made by a newer GumPaper (ENG-05). */

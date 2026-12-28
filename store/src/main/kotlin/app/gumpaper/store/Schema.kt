@@ -1,5 +1,10 @@
 package app.gumpaper.store
 
+import app.gumpaper.core.Id
+import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.model.PictureUse
+
 /**
  * The GumPaper database schema. Version 1 is the Phase 1 foundation (WU-06).
  *
@@ -29,6 +34,8 @@ object Schema {
         Migration(16, "Scripture clippings show their reference") { db -> V16.forEach { db.exec(it) } },
         Migration(17, "Clippings are shaped, then finished") { db -> V17.forEach { db.exec(it) } },
         Migration(18, "Notebook pages in the wastebasket") { db -> V18.forEach { db.exec(it) } },
+        Migration(19, "Clippings keep their printed lines, apart from which verses they are") { db -> V19.forEach { db.exec(it) } },
+        Migration(20, "What is kept on the bag says what it is", ::nameWhatIsOnTheBag),
     )
 
     val migrator = Migrator(migrations)
@@ -253,4 +260,52 @@ object Schema {
         """ALTER TABLE surface ADD COLUMN trashed_at INTEGER""",
         """CREATE INDEX surface_trashed ON surface(trashed_at) WHERE trashed_at IS NOT NULL""",
     )
+
+    private val V19 = listOf(
+        // ENG-01, ENG-16: a finished scripture clipping's lines (FrozenLayout), never changed.
+        """CREATE TABLE printed_clip(id BLOB PRIMARY KEY, book_id BLOB NOT NULL REFERENCES book(id), layout BLOB NOT NULL)""",
+        """CREATE INDEX printed_clip_book ON printed_clip(book_id)""",
+        // How any clipping lies and looks. It shows either pasted text or a passage, never both.
+        """CREATE TABLE clipping(
+            surface_id BLOB PRIMARY KEY REFERENCES surface(id), parent_id BLOB NOT NULL,
+            x_mm REAL NOT NULL, y_mm REAL NOT NULL, rot_deg REAL NOT NULL, scale REAL NOT NULL, trashed_at INTEGER,
+            taped INTEGER NOT NULL, look TEXT, unfinished INTEGER NOT NULL,
+            pasted_id BLOB REFERENCES pasted_text(id))""",
+        """CREATE INDEX clipping_parent ON clipping(parent_id)""",
+        // CLIP-01: which verses of which Bible a scripture clipping shows.
+        """CREATE TABLE passage(
+            clipping_id BLOB PRIMARY KEY REFERENCES clipping(surface_id) ON DELETE CASCADE, source_book_id BLOB NOT NULL,
+            book_code TEXT NOT NULL, from_chapter INTEGER NOT NULL, from_verse INTEGER NOT NULL,
+            to_chapter INTEGER NOT NULL, to_verse INTEGER NOT NULL, printed_id BLOB REFERENCES printed_clip(id))""",
+        """CREATE INDEX passage_source ON passage(source_book_id)""",
+        """INSERT INTO clipping SELECT surface_id, parent_id, x_mm, y_mm, rot_deg, scale, trashed_at, taped, look, unfinished, pasted_id FROM scripture_clip""",
+        """INSERT INTO passage SELECT surface_id, source_book_id, book_code, from_chapter, from_verse, to_chapter, to_verse, NULL FROM scripture_clip WHERE pasted_id IS NULL""",
+        """DROP TABLE scripture_clip""",
+    )
+
+    private val V20 = listOf(
+        // What each part of the bag wears (Kept): wearer_id is a book's cover, a divider's tab, a tool, a
+        // holder, the bag's flap, or the face or spine that BagInk names.
+        """CREATE TABLE on_bag(
+            wearer_id BLOB NOT NULL, kind TEXT NOT NULL, bag_id BLOB NOT NULL REFERENCES bag(id), data BLOB NOT NULL,
+            PRIMARY KEY(wearer_id, kind))""",
+        """CREATE INDEX on_bag_bag ON on_bag(bag_id)""",
+    )
+
+    /** Until version 20 the kind was hidden in the key, whose first half was mixed with a number of its own for each. */
+    private fun nameWhatIsOnTheBag(db: Db) {
+        V20.forEach { db.exec(it) }
+        val salts = mapOf(Kept.INK to 0L, Kept.LAID to 0x1E77_E400_0000_0000L, Kept.TAKEN_OFF to 0x0B17_5A00_0000_0000L, Kept.SPINE_OUT to 0x57A7_D000_0000_0000L, Kept.PLACE to 0x7A1A_CE00_0000_0000L)
+        fun ids(table: String) = db.query("SELECT id FROM $table") { Id.fromBytes(it.bytes(0)) }
+        val wearers = ids("bag") + ids("stationery") + ids("container") + ids("divider").flatMap(BagInk::ofDivider) + ids("book").flatMap(BagInk::ofBook)
+        for (w in wearers) for ((kind, salt) in salts) {
+            val old = Id.of(w.hi xor salt, w.lo).toBytes()
+            db.exec("INSERT INTO on_bag(wearer_id, kind, bag_id, data) SELECT ?, ?, bag_id, ink FROM label WHERE owner_id = ?", w.toBytes(), kind.code, old)
+            val use = if (kind == Kept.TAKEN_OFF) PictureUse.WASTEBASKET else PictureUse.DECORATION
+            db.exec("UPDATE picture_use SET user_id = ?, kind = ? WHERE kind = ? AND user_id = ?", w.toBytes(), use.code, PictureUse.DECORATION.code, old)
+        }
+        db.exec("DROP TABLE label")
+        // The bag's undo steps speak of the old keys (ADR 0030).
+        Store(db).let { s -> ids("bag").forEach(s::forgetHistory) }
+    }
 }

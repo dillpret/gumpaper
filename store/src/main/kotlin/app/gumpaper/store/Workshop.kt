@@ -4,6 +4,8 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.BookPlace
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.TabInk
 import app.gumpaper.core.bag.TabRow
@@ -225,7 +227,7 @@ class Workshop(
         // Its tab picture is starter ink, erasable like anything written on the bag (owner, 2026-12-19).
         // A ruler left without a divider, when the last one was deleted, is on the new one.
         val live = contents.liveDividers.mapTo(HashSet()) { it.id }
-        perform(Op.AddDivider(d), *rulerOut({ it.divider !in live }) { it.copy(divider = d.id, container = null) }, Op.SetLabel(bag, d.id, null, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
+        perform(Op.AddDivider(d), *rulerOut({ it.divider !in live }) { it.copy(divider = d.id, container = null) }, Op.SetKept(bag, KeptOn(d.id, Kept.INK), null, TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
         return d.id
     }
 
@@ -234,7 +236,7 @@ class Workshop(
         val to = d.copy(argb = argb, icon = icon, tabX = tabX.coerceIn(0f, 1f))
         if (to == d) return
         // Choosing a picture redraws the tab's ink as that picture, in the same undo step.
-        if (icon != d.icon) perform(Op.SetDivider(d, to), Op.SetLabel(bag, id, contents.labelBytes(id), TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
+        if (icon != d.icon) perform(Op.SetDivider(d, to), Op.SetKept(bag, KeptOn(id, Kept.INK), contents.labelBytes(id), TabInk.starter(icon, TabInk.TAB_W, TabInk.TAB_H).encode()))
         else perform(Op.SetDivider(d, to))
     }
 
@@ -380,7 +382,7 @@ class Workshop(
             }
         }
         if (t is BagContents.Trashed.Panel) { gone += BagInk.ofDivider(t.divider.id) }
-        for (g in gone) contents.labelBytes(g)?.let { ops += Op.SetLabel(bag, g, it, null) }
+        for (g in gone) for (what in Kept.entries) contents.kept(g, what)?.let { ops += Op.SetKept(bag, KeptOn(g, what), it, null) }
         val slots = contents.quickSlotIds
         if (slots.any { it in gone }) ops.add(0, Op.SetQuickSlots(bag, slots, slots - gone))
         permanently(ops)
@@ -393,7 +395,7 @@ class Workshop(
      * Writes or wipes the drawn label on [owner] (TOOL-05, BAG-02, BAG-17) as one undo step.
      * An empty label is no label.
      */
-    fun setLabel(owner: Id, ink: LabelInk) { change(owner, if (ink.isEmpty) null else ink.encode())?.let { perform(it) } }
+    fun setLabel(owner: Id, ink: LabelInk) { change(owner, Kept.INK, if (ink.isEmpty) null else ink.encode())?.let { perform(it) } }
 
     /**
      * Lays [decor] on [wearer] as one undo step (BAG-14, BAG-17, LETTER-01), together with the ink
@@ -403,14 +405,14 @@ class Workshop(
      */
     fun setDecor(wearer: Id, decor: Decor, ink: LabelInk? = null) {
         val ops = listOfNotNull(
-            ink?.let { change(wearer, if (it.isEmpty) null else it.encode()) },
-            change(BagInk.decorOf(wearer), decor.encode()),
-            change(BagInk.binOf(wearer), binAfter(wearer, decor).encode()),
+            ink?.let { change(wearer, Kept.INK, if (it.isEmpty) null else it.encode()) },
+            change(wearer, Kept.LAID, decor.encode()),
+            change(wearer, Kept.TAKEN_OFF, binAfter(wearer, decor).encode()),
         )
         if (ops.isNotEmpty()) perform(*ops.toTypedArray())
     }
 
-    private fun bin(wearer: Id) = DecorBin.decode(contents.labelBytes(BagInk.binOf(wearer)), wearer)
+    private fun bin(wearer: Id) = DecorBin.decode(contents.kept(wearer, Kept.TAKEN_OFF), wearer)
 
     private fun binAfter(wearer: Id, decor: Decor): DecorBin {
         val there = decor.pieces.mapTo(HashSet()) { it.id }
@@ -437,12 +439,12 @@ class Workshop(
 
     /** Throws [things] away for good (SAFE-12; the caller confirms first); the bag's undo history goes with them, as in [dispose]. */
     fun disposeTakenOff(things: List<TakenOff>) {
-        val ops = things.groupBy { it.wearer }.mapNotNull { (w, l) -> change(BagInk.binOf(w), bin(w).without(l.mapTo(HashSet()) { it.piece.id }).encode()) }
+        val ops = things.groupBy { it.wearer }.mapNotNull { (w, l) -> change(w, Kept.TAKEN_OFF, bin(w).without(l.mapTo(HashSet()) { it.piece.id }).encode()) }
         if (ops.isNotEmpty()) permanently(ops)
     }
 
     /** Stands [book] spine out or front out on the book divider (BAG-03). */
-    fun standSpineOut(book: Id, out: Boolean) { change(BagInk.standOf(book), if (out) byteArrayOf(1) else null)?.let { perform(it) } }
+    fun standSpineOut(book: Id, out: Boolean) { change(book, Kept.SPINE_OUT, if (out) byteArrayOf(1) else null)?.let { perform(it) } }
 
     /**
      * Puts [book] at [to] on top of the other books, standing [spineOut] if that changes too, as
@@ -452,16 +454,16 @@ class Workshop(
     fun placeBook(book: Id, to: Place, others: List<Pair<Id, Place>>, spineOut: Boolean? = null) {
         val all = others.filter { it.first != book }.distinctBy { it.first }
         val top = all.maxOfOrNull { contents.bookPlace(it.first)?.order ?: 0 } ?: 0
-        val ops = all.filter { contents.bookPlace(it.first)?.place != it.second }.mapNotNull { (id, p) -> change(BagInk.placeOf(id), BookPlace(p, 0).encode()) } +
-            listOfNotNull(change(BagInk.placeOf(book), BookPlace(to, top + 1).encode()),
-                spineOut?.let { change(BagInk.standOf(book), if (it) byteArrayOf(1) else null) })
+        val ops = all.filter { contents.bookPlace(it.first)?.place != it.second }.mapNotNull { (id, p) -> change(id, Kept.PLACE, BookPlace(p, 0).encode()) } +
+            listOfNotNull(change(book, Kept.PLACE, BookPlace(to, top + 1).encode()),
+                spineOut?.let { change(book, Kept.SPINE_OUT, if (it) byteArrayOf(1) else null) })
         if (ops.isNotEmpty()) perform(*ops.toTypedArray())
     }
 
-    /** Keeping [to] under [key], or null when that is what is kept already. */
-    private fun change(key: Id, to: ByteArray?): Op.SetLabel? {
-        val from = contents.labelBytes(key)
-        return if (from == null && to == null || from != null && to != null && from.contentEquals(to)) null else Op.SetLabel(bag, key, from, to)
+    /** Keeping [to] as [what] of [wearer], or null when that is what is kept already. */
+    private fun change(wearer: Id, what: Kept, to: ByteArray?): Op.SetKept? {
+        val from = contents.kept(wearer, what)
+        return if (from == null && to == null || from != null && to != null && from.contentEquals(to)) null else Op.SetKept(bag, KeptOn(wearer, what), from, to)
     }
 
     fun undo(): Boolean = step(history.undo())
@@ -498,9 +500,9 @@ class Workshop(
                 store.swatches(bag),
                 store.quickSlots(bag),
                 store.containers(bag).mapNotNull { c -> store.place(c.id)?.let { c to it } },
-                store.labels(bag),
+                store.kept(bag),
             )
-            return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH), saves, intern)
+            return Workshop(contents, Edits.loadHistory(store, bag, HISTORY_DEPTH) { saves.onTrouble("older undo steps can't be read", it) }, saves, intern)
         }
     }
 }

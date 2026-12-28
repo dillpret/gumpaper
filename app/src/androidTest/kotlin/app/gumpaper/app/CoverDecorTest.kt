@@ -16,10 +16,13 @@ import app.gumpaper.app.bag.DecorBoard
 import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.store.kept
 import app.gumpaper.text.decor.Decor
 import java.io.File
 import java.io.FileOutputStream
@@ -143,8 +146,8 @@ class CoverDecorTest {
                 assertNull("the flap is not decorated", w { decorBoard }); w { setDecorating(false) }
 
                 // Saved, and the picture stays while a cover shows it.
-                val saved = graph.onSaveThread { graph.saves.flush(); it.labels(bible.bag) }
-                for (o in listOf(bible.id, spine, face)) assertEquals(things(o).map { it.id }, Decor.decode(saved[BagInk.decorOf(o)], o).pieces.map { it.id })
+                val saved = graph.onSaveThread { graph.saves.flush(); it.kept(bible.bag) }
+                for (o in listOf(bible.id, spine, face)) assertEquals(things(o).map { it.id }, Decor.decode(saved[KeptOn(o, Kept.LAID)], o).pieces.map { it.id })
                 assertNotNull(graph.pictures.size(bible.bag, picture.hash))
 
                 // The whole cover is one clipping in the Keepsake's collection.

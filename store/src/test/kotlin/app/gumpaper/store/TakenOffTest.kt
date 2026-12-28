@@ -7,6 +7,8 @@ import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.History
@@ -168,6 +170,6 @@ class TakenOffTest {
         next.putBack(back); next.putBack(back)
         assertEquals(listOf(photo.id), Decor.decode(next.contents.decorOn(book.id), book.id).pieces.map { it.id }); assertEquals(listOf(spine), next.takenOff(listOf(book.id)).map { it.wearer })
         next.disposeTakenOff(next.takenOff(listOf(book.id))); sched.runAll()
-        assertTrue(next.takenOff(listOf(book.id)).isEmpty()); assertFalse(next.history.canUndo); assertNull(writer.labels(bag)[BagInk.binOf(spine)])
+        assertTrue(next.takenOff(listOf(book.id)).isEmpty()); assertFalse(next.history.canUndo); assertNull(writer.kept(bag)[KeptOn(spine, Kept.TAKEN_OFF)])
     }
 }

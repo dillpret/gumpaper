@@ -24,7 +24,5 @@ data class SatchelLook(val material: Material = Material.LEATHER, val argb: Int 
             val c = parts.getOrNull(1)?.toLongOrNull(16)?.toInt() ?: return SatchelLook(m)
             return SatchelLook(m, c or 0xFF000000.toInt())
         }
-
-        fun key(bag: String) = "bag.satchel.$bag"
     }
 }

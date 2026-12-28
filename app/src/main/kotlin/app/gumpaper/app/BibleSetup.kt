@@ -7,6 +7,7 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.store.BibleImport
 import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.Settings
 import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.NotABiblePackageException
 import app.gumpaper.text.PackageException
@@ -68,7 +69,7 @@ object BibleSetup {
     fun firstBible(graph: AppGraph): Book? {
         val bag = graph.reader.bags().firstOrNull() ?: return null
         val all = BibleShelf.bibles(graph.reader, bag.id)
-        val last = graph.reader.meta(LAST_KEY)
+        val last = graph.reader.meta(Settings.LAST_BIBLE)
         return all.firstOrNull { it.id.toString() == last } ?: BibleShelf.defaultBible(graph.reader, bag.id)
     }
 
@@ -83,5 +84,4 @@ object BibleSetup {
         BibleShelf.newDraft(store, from.bag, from.textSource!!, BibleShelf.binding(store, from.id) ?: BibleBinding(), System.currentTimeMillis(), Id::new)
     }
 
-    const val LAST_KEY = BibleShelf.LAST_KEY
 }

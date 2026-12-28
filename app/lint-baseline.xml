@@ -1,0 +1,829 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.1)" variant="all" version="9.5.1">
+
+    <issue
+        id="SuspiciousImport"
+        message="Don&apos;t include `android.R` here; use a fully qualified name for each usage instead"
+        errorLine1="import android.R"
+        errorLine2="~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/surface/HoldMenu.kt"
+            line="3"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="SuspiciousImport"
+        message="Don&apos;t include `android.R` here; use a fully qualified name for each usage instead"
+        errorLine1="import android.R"
+        errorLine2="~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/letters/LetterBox.kt"
+            line="3"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="SuspiciousImport"
+        message="Don&apos;t include `android.R` here; use a fully qualified name for each usage instead"
+        errorLine1="import android.R"
+        errorLine2="~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/PasteBox.kt"
+            line="3"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="GestureBackNavigation"
+        message="`onBackPressed` is no longer called for back gestures; migrate to AndroidX&apos;s backward compatible `OnBackPressedDispatcher`"
+        errorLine1="    override fun onBackPressed() {"
+        errorLine2="                 ~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/MainActivity.kt"
+            line="214"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ExifInterface"
+        message="Avoid using `android.media.ExifInterface`; use `androidx.exifinterface.media.ExifInterface` instead"
+        errorLine1="import android.media.ExifInterface"
+        errorLine2="       ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/pictures/PictureStore.kt"
+            line="11"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="ExifInterface"
+        message="Avoid using `android.media.ExifInterface`; use `androidx.exifinterface.media.ExifInterface` instead"
+        errorLine1="        ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1).let { it == 0 || it == 1 }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/pictures/PictureStore.kt"
+            line="111"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 29): `android.view.MotionEvent#FLAG_CANCELED`"
+        errorLine1="        val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL || (e.flags and MotionEvent.FLAG_CANCELED) != 0"
+        errorLine2="                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/surface/PenWriter.kt"
+            line="232"
+            column="84"/>
+    </issue>
+
+    <issue
+        id="WrongConstant"
+        message="Must be one of: LineBreaker.BREAK_STRATEGY_SIMPLE, LineBreaker.BREAK_STRATEGY_HIGH_QUALITY, LineBreaker.BREAK_STRATEGY_BALANCED"
+        errorLine1="        breakStrategy = Layout.BREAK_STRATEGY_SIMPLE; hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/letters/LetterBox.kt"
+            line="113"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="WrongConstant"
+        message="Must be one of: LineBreaker.BREAK_STRATEGY_SIMPLE, LineBreaker.BREAK_STRATEGY_HIGH_QUALITY, LineBreaker.BREAK_STRATEGY_BALANCED"
+        errorLine1="        breakStrategy = Layout.BREAK_STRATEGY_SIMPLE; hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/PasteBox.kt"
+            line="129"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            KeepsakeArt.draw(canvas, RectF(0f, 0f, w, h), pocketArgb, tool.tool, minOf(all.size, KeepsakeArt.PEEKING),"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/keepsake/CollectionView.kt"
+            line="158"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                canvas.drawBitmap(b, null, RectF(0f, 0f, b.width.toFloat().coerceAtMost(width.toFloat()), height.toFloat()), bmpPaint)"
+        errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/ContentsPage.kt"
+            line="145"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                val bmp = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/ContentsPage.kt"
+            line="154"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                PageDrawing.draw(Canvas(bmp), renderer, MmRect(0.0, 0.0, h.widthMm, h.heightMm), k, content)"
+        errorLine2="                                 ~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/ContentsPage.kt"
+            line="155"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                PageDrawing.draw(Canvas(bmp), renderer, MmRect(0.0, 0.0, h.widthMm, h.heightMm), k, content)"
+        errorLine2="                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/ContentsPage.kt"
+            line="155"
+            column="57"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            on.draw(canvas, seen.k, resting(riding.mapTo(HashSet()) { it.id }.apply { typing?.let(::add); held?.let { add(it.id) } }))"
+        errorLine2="                                                         ~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/DecorBoard.kt"
+            line="268"
+            column="58"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val b = drawn?.takeIf { it.first == draft &amp;&amp; it.second == k }?.third ?: EraserArt.picture(draft, k).also { drawn = Triple(draft, k, it) }"
+        errorLine2="                                                                                                                               ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/EraserBench.kt"
+            line="114"
+            column="128"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val b = drawn?.takeIf { it.first == st &amp;&amp; it.second == k }?.third ?: EraserArt.picture(st, k).also { drawn = Triple(st, k, it) }"
+        errorLine2="                                                                                                                         ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/EraserBench.kt"
+            line="141"
+            column="122"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            fun place(mark: String) = info?.marks?.get(mark)?.let { m -> RectF(m.left * width, m.top * height, m.right * width, m.bottom * height) }"
+        errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/guide/GuideView.kt"
+            line="290"
+            column="74"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            if (n > 0) LabelArt.stroke(canvas, LabelInk.Stroke(inkArgb, PEN_MM, xs.copyOf(n)))"
+        errorLine2="                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/LabelPad.kt"
+            line="106"
+            column="48"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            if (traced) paint.pathEffect = DashPathEffect(floatArrayOf(2f, 1.6f), 0f)"
+        errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/pictures/LookCard.kt"
+            line="255"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            if (traced) paint.pathEffect = DashPathEffect(floatArrayOf(2f, 1.6f), 0f)"
+        errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/pictures/LookCard.kt"
+            line="255"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val key = Triple(l, k, width to height)"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/pictures/LookCard.kt"
+            line="292"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val visible = MmRect(max(0.0, lox), max(0.0, loy), lox + width / pxPerMm, minOf(depth, end - s.originY, loy + height / pxPerMm))"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/MarginView.kt"
+            line="475"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                painter.draw(canvas, sid, MmRect(0.0, 0.0, visible.maxX, depth), visible, level, pxPerMm, lox, loy, dirY, frame)"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/MarginView.kt"
+            line="479"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        val view = MmRect(ox, oy, ox + width / k, oy + height / k)"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/NotebookView.kt"
+            line="666"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        val coveredOn = HashMap&lt;Int, List&lt;Pair&lt;MmRect, Long>>>()"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/NotebookView.kt"
+            line="676"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val vis = MmRect(max(r.minX, view.minX), max(r.minY, view.minY), min(r.maxX, view.maxX), min(r.maxY, view.maxY))"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/NotebookView.kt"
+            line="679"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val local = MmRect(max(reach.minX, here.minX), max(reach.minY, here.minY), min(reach.maxX, here.maxX), min(reach.maxY, here.maxY))"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/NotebookView.kt"
+            line="685"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                    path?.let { MmRect(it.minX - px, it.minY - py, it.maxX - px, it.maxY - py) })"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/NotebookView.kt"
+            line="689"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                coveredOn[i] = ArrayList(frame.covered)"
+        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/NotebookView.kt"
+            line="691"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val r = RectF(left, top, left + s.width.toFloat() * scale, top + s.height.toFloat() * scale)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/create/NotebookWorkshop.kt"
+            line="306"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            paper.draw(canvas, r.width().toInt() + 1, r.height().toInt() + 1, listOf(b, scale)) { it.scale(scale, scale); NotebookArt(b).drawPaper(it, MmRect(0.0, 0.0, s.width, s.height), scale.toDouble()) }"
+        errorLine2="                                                                                                                          ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/create/NotebookWorkshop.kt"
+            line="314"
+            column="123"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            paper.draw(canvas, r.width().toInt() + 1, r.height().toInt() + 1, listOf(b, scale)) { it.scale(scale, scale); NotebookArt(b).drawPaper(it, MmRect(0.0, 0.0, s.width, s.height), scale.toDouble()) }"
+        errorLine2="                                                                                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/create/NotebookWorkshop.kt"
+            line="314"
+            column="152"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            if (b != null) canvas.drawBitmap(b, null, RectF(0f, 0f, width - 3f, height - 4f), bmpPaint)"
+        errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/PageOverview.kt"
+            line="279"
+            column="55"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val b = drawn?.takeIf { it.first == st &amp;&amp; it.second == k }?.third ?: RulerArt.picture(st, k).also { drawn = Triple(st, k, it) }"
+        errorLine2="                                                                                                                        ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/RulerBench.kt"
+            line="137"
+            column="121"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            c.save(); c.clipRect(RectF(m, m, width - m, foot)); c.drawBitmap(b, m * 4, m + (foot - m) * 0.24f, blit); c.restore()"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/RulerBench.kt"
+            line="138"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            gleam.draw(canvas, sh, b, MmRect(0.0, 0.0, l.toDouble(), RulerArt.W.toDouble()), pk, l / 2.0, 0.0, light)"
+        errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/surface/RulerOverlay.kt"
+            line="250"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        if (t >= 1f) for ((r, it) in drawn) slotRects += RectF(fx + r.left * k, fy + (hinge + r.top) * k, fx + r.right * k, fy + (hinge + r.bottom) * k) to it"
+        errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/Satchel.kt"
+            line="371"
+            column="58"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                SatchelLook.Material.FELT -> { p.color = 0x40FFFFFF; val rnd = Random(3); repeat(60) { val x = w * (0.16f + rnd.nextFloat() * 0.68f); val y = h * (0.32f + rnd.nextFloat() * 0.52f); canvas.drawLine(x, y, x + w * 0.03f, y + w * 0.02f, p) } }"
+        errorLine2="                                                                               ~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/SatchelPicker.kt"
+            line="75"
+            column="80"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                    p.color = 0x88F3E3C8.toInt(); p.pathEffect = DashPathEffect(floatArrayOf(w * 0.04f, w * 0.03f), 0f)"
+        errorLine2="                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/SatchelPicker.kt"
+            line="77"
+            column="66"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                    p.color = 0x88F3E3C8.toInt(); p.pathEffect = DashPathEffect(floatArrayOf(w * 0.04f, w * 0.03f), 0f)"
+        errorLine2="                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/SatchelPicker.kt"
+            line="77"
+            column="66"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        paint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(clear or 0xE6000000.toInt(), clear or 0xD0000000.toInt(), clear), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/StatusBarInk.kt"
+            line="94"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        paint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(clear or 0xE6000000.toInt(), clear or 0xD0000000.toInt(), clear), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/StatusBarInk.kt"
+            line="94"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        val page = RectF(((0 - ox) * k).toFloat(), ((0 - oy) * k).toFloat(), ((l.widthMm - ox) * k).toFloat(), ((l.heightMm - oy) * k).toFloat())"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            line="465"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        val paper = MmRect(0.0, 0.0, l.widthMm, l.heightMm)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            line="479"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        val visible = MmRect(max(reach.minX, ox), max(reach.minY, oy), min(reach.maxX, ox + width / k), min(reach.maxY, oy + height / k))"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            line="482"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="        val cell = Triple(s, l, floor((visible.minY + visible.maxY) / 2 / TileGrid.mmSize(TilePlan.FLOOR_LEVEL)))"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyView.kt"
+            line="492"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                        KeepsakeArt.draw(canvas, RectF(r), t.holder.container.argb, kept.tool, 2, write = { c -> DecorArt.kit?.ink?.draw(c, workshop.contents.label(t.holder.container.id), 4f) }) { ToolArt.draw(canvas, kept.tool, kept.style?.let(styleOf)); KeepsakeArt.ribbon(canvas, kept.tool) }"
+        errorLine2="                                                 ~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/WastebasketView.kt"
+            line="276"
+            column="50"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `AppGraph` which has field `app` pointing to `Context`); this is a memory leak"
+        errorLine1="        @Volatile private var instance: AppGraph? = null"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/AppGraph.kt"
+            line="152"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UsableSpace"
+        message="Consider also using `StorageManager#getAllocatableBytes` and `allocateBytes` which will consider clearable cached data"
+        errorLine1="            if (this@Backups.app.filesDir.usableSpace &lt; graph.dbFile.length() * 2 + SPARE) throw BackupException(Problem.TABLET_FULL, &quot;no room for the copy&quot;)"
+        errorLine2="                                          ~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/backup/Backups.kt"
+            line="146"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="UsableSpace"
+        message="Consider also using `StorageManager#getAllocatableBytes` and `allocateBytes` which will consider clearable cached data"
+        errorLine1="        override fun room() = this@Backups.app.filesDir.usableSpace"
+        errorLine2="                                                        ~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/backup/Backups.kt"
+            line="155"
+            column="57"/>
+    </issue>
+
+    <issue
+        id="MonochromeLauncherIcon"
+        message="The application adaptive icon is missing a monochrome tag"
+        errorLine1="&lt;adaptive-icon xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;>"
+        errorLine2="^">
+        <location
+            file="src/main/res/mipmap-anydpi/ic_launcher.xml"
+            line="5"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="MonochromeLauncherIcon"
+        message="The application adaptive roundIcon is missing a monochrome tag"
+        errorLine1="&lt;adaptive-icon xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;>"
+        errorLine2="^">
+        <location
+            file="src/main/res/mipmap-anydpi/ic_launcher_round.xml"
+            line="5"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `SwatchGrid` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/BenchView.kt"
+            line="293"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `Preview` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="        override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                     ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/create/BindingWorkshop.kt"
+            line="730"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `Board` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="            override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                         ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/create/BindingWorkshop.kt"
+            line="866"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `CropGrid` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/keepsake/CropGrid.kt"
+            line="127"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `Face` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="        override fun onTouchEvent(e: MotionEvent) = touched(e)"
+        errorLine2="                     ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/DecorBoard.kt"
+            line="284"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `Strip` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="        override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                     ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/LabelPad.kt"
+            line="110"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`NotebookInput#onTouch` should call `View#performClick` when a click is detected"
+        errorLine1="    override fun onTouch(v: View, e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/notebook/NotebookInput.kt"
+            line="116"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `Preview` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="        override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                     ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/create/NotebookWorkshop.kt"
+            line="330"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view ``ScratchSheet`` has `setOnTouchListener` called on it but does not override `performClick`"
+        errorLine1="        scratch.setOnTouchListener { v, e -> ruler.touch(v, e) { p, at -> p.onTouchEvent(at) } }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/RulerBench.kt"
+            line="57"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        scratch.setOnTouchListener { v, e -> ruler.touch(v, e) { p, at -> p.onTouchEvent(at) } }"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/RulerBench.kt"
+            line="57"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        scratch.setOnTouchListener { v, e -> ruler.touch(v, e) { p, at -> p.onTouchEvent(at) } }"
+        errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/RulerBench.kt"
+            line="57"
+            column="64"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `SatchelView` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/Satchel.kt"
+            line="176"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `OpenBagView` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/Satchel.kt"
+            line="393"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `SaveWarning` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(event: MotionEvent?) = false"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/SaveWarning.kt"
+            line="52"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `ScratchSheet` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/ScratchSheet.kt"
+            line="338"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`StudyInput#onTouch` should call `View#performClick` when a click is detected"
+        errorLine1="    override fun onTouch(v: View, e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyInput.kt"
+            line="157"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view ``InProgressStrokesView`` has `setOnTouchListener` called on it but does not override `performClick`"
+        errorLine1="        ipv.setOnTouchListener(hand.byRuler(input))"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyScreen.kt"
+            line="212"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view ``InProgressStrokesView`` has `setOnTouchListener` called on it but does not override `performClick`"
+        errorLine1="        ipv.setOnTouchListener(hand.byRuler(n.input))"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyScreen.kt"
+            line="665"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view ``InProgressStrokesView`` has `setOnTouchListener` called on it but does not override `performClick`"
+        errorLine1="        ipv.setOnTouchListener(hand.byRuler(input))"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/StudyScreen.kt"
+            line="685"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="    fun byRuler(paper: View.OnTouchListener) = View.OnTouchListener { v, e -> ruler.overlay.touch(v, e, paper) }"
+        errorLine2="                                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/ToolInHand.kt"
+            line="81"
+            column="69"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `TableView` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="        override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                     ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/bag/WorkshopView.kt"
+            line="1044"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `XrefSlip` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(e: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/gumpaper/app/study/XrefSlip.kt"
+            line="258"
+            column="18"/>
+    </issue>
+
+</issues>

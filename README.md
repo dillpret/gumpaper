@@ -18,6 +18,7 @@ ESV text is never committed to this repository (TEXT-04).
 ## Building
 
 - Plain-Kotlin tests anywhere: `./gradlew -Pgumpaper.jvmOnly=true test` (needs only Maven Central).
+- Code quality: `python3 tools/quality/quality.py` fails when a change adds a problem main does not have (`tools/quality/README.md`). Run it before opening a pull request.
 - Android: CI builds everything. `preview` builds install as the separate app **GumPaper Preview**
   (`app.gumpaper.preview`) with their own data. The everyday app (`app.gumpaper`) is built and
   published only from `main`, signed with the release key (see `signing/README.md`).

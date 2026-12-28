@@ -38,6 +38,7 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.ink.text.PaintMeasurer
 import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.Settings
 import app.gumpaper.store.StarterBag
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BundledFonts
@@ -78,7 +79,7 @@ class BindingWorkshop(
      */
     internal var marginShare: Double = run {
         val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        val saved = runCatching { graph.reader.meta("study.split." + if (portrait) "portrait" else "landscape") }.getOrNull()?.split(',')?.getOrNull(0)?.toDoubleOrNull()
+        val saved = runCatching { graph.reader.meta(Settings.split(portrait)) }.getOrNull()?.split(',')?.getOrNull(0)?.toDoubleOrNull()
         (saved ?: if (portrait) 0.5 else 2.0 / 3).coerceIn(MIN_SHARE, MAX_SHARE)
     }
         set(v) { field = v.coerceIn(MIN_SHARE, MAX_SHARE); preview.invalidate(); tryOut?.board?.invalidate() }
@@ -513,7 +514,7 @@ class BindingWorkshop(
                 val book = BibleShelf.bindDraft(graph.writer, draft.id, PaintMeasurer(graph.fonts), System.currentTimeMillis(), Id::new) { done, total ->
                     post { status.text = "Setting the type: book $done of $total" }
                 }
-                if (graph.writer.meta("bible.default.${book.bag}").isNullOrEmpty()) BibleShelf.setDefaultBible(graph.writer, book.bag, (before ?: book).id)
+                if (graph.writer.meta(Settings.defaultBible(book.bag)).isNullOrEmpty()) BibleShelf.setDefaultBible(graph.writer, book.bag, (before ?: book).id)
                 // First launch: the starter pens suit the chosen look (owner, 2026-12-19).
                 if (firstLaunch) StarterBag.seedIfEmpty(graph.writer, book.bag, Id::new, System.currentTimeMillis(), night = b.night)
                 book

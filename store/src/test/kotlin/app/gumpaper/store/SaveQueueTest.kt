@@ -91,6 +91,66 @@ class SaveQueueTest {
         assertEquals(0L, bagCount(db), "the batch rolled back as a whole")
     }
 
+    @Test fun oneWriteThatNeverWorksHoldsNothingElseBack() {
+        val (db, sched, q) = setup()
+        repeat(10) { q.submit(bagWrite()) }
+        q.submit(PendingWrite("bad") { error("cannot be written") })
+        var told = 0
+        repeat(10) { q.submit(PendingWrite("bag", { told++ }) { it.insertBag(Bag(Id.new(), 1)) }) }
+        sched.runNext(); sched.runNext()
+        assertIs<SaveStatus.Failing>(q.status); assertEquals(0L, bagCount(db)); assertEquals(21, q.unsaved)
+        sched.runNext()
+        assertEquals(20L, bagCount(db)); assertEquals(10, told); assertEquals(0, q.unsaved)
+        assertEquals(SaveStatus.Lost(1, "cannot be written"), q.status)
+        // Saving goes on as before, and the loss is not forgotten.
+        q.submit(bagWrite()); assertEquals(150L, sched.runNext())
+        assertEquals(21L, bagCount(db)); assertIs<SaveStatus.Lost>(q.status)
+    }
+
+    @Test fun troubleWithTheStorageGivesNothingUp() {
+        val (db, sched, q) = setup()
+        repeat(3) { q.submit(bagWrite()) }
+        for (why in listOf("[SQLITE_IOERR] disk I/O error", "[SQLITE_FULL] database or disk is full", "[SQLITE_BUSY] locked")) {
+            db.failWith = SQLException(why)
+            repeat(4) { sched.runNext() }
+            assertEquals(3, assertIs<SaveStatus.Failing>(q.status).count)
+        }
+        db.failWith = null; sched.runNext()
+        assertEquals(3L, bagCount(db)); assertEquals(SaveStatus.Saved, q.status)
+    }
+
+    @Test fun storageFailingHalfwayKeepsTheRestInOrder() {
+        val (db, sched, q) = setup()
+        var full = true
+        q.submit(bagWrite())
+        q.submit(PendingWrite("bad") { error("cannot be written") })
+        q.submit(PendingWrite("late") { s -> if (full) throw SQLException("[SQLITE_FULL] full"); s.insertBag(Bag(Id.new(), 2)) })
+        repeat(3) { sched.runNext() }
+        assertEquals(1L, bagCount(db)); assertEquals(1, q.unsaved); assertTrue(q.refuseImports)
+        full = false; sched.runNext()
+        assertEquals(2L, bagCount(db)); assertEquals(1, assertIs<SaveStatus.Lost>(q.status).count)
+    }
+
+    @Test fun whatIsSavedIsNeverWrittenTwice() {
+        val (db, sched, q) = setup()
+        q.submit(PendingWrite("bag", { error("nobody listens") }) { it.insertBag(Bag(Id.new(), 1)) })
+        sched.runNext()
+        assertEquals(1L, bagCount(db)); assertEquals(0, q.unsaved); assertEquals(SaveStatus.Saved, q.status)
+    }
+
+    @Test fun aSettingThatCannotBeSavedWaitsWithTheRest() {
+        val raw = JdbcDb(File(dir, "m.db").path).also { Schema.migrator.migrate(it) { error("fresh") } }
+        var full = true
+        val db = object : Db by raw {
+            override fun exec(sql: String, vararg args: Any?) { if (full) throw SQLException("[SQLITE_FULL] full"); raw.exec(sql, *args) }
+        }
+        val store = Store(db); val sched = ManualScheduler(); val q = SaveQueue(store, sched)
+        q.setting("hand", "left"); q.setting("hand", "right")
+        sched.runNext(); assertTrue(q.refuseImports)
+        full = false; q.setting("hand", "both"); sched.runNext()
+        assertEquals("both", store.meta("hand"), "an older value never comes back"); assertEquals(SaveStatus.Saved, q.status)
+    }
+
     @Test fun retryDelaysAreCapped() {
         assertEquals(500L, SaveQueue.retryDelay(1))
         assertEquals(30_000L, SaveQueue.retryDelay(50))

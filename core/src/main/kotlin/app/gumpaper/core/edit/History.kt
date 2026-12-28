@@ -8,9 +8,10 @@ import app.gumpaper.core.Id
  * so history on disk always matches the document on disk.
  *
  * Entries are numbered by a sequence that only grows. [maxDepth] bounds how many done steps are
- * kept (SAFE-05; the value comes from device testing, GATE-04).
+ * kept (SAFE-05; the value comes from device testing, GATE-04). [lastSeq] is the highest number
+ * used so far, where that is higher than any in [entries].
  */
-class History(val workspace: Id, val maxDepth: Int, entries: List<Entry> = emptyList()) {
+class History(val workspace: Id, val maxDepth: Int, entries: List<Entry> = emptyList(), lastSeq: Long = 0) {
 
     class Entry(val seq: Long, val edit: Edit, val done: Boolean)
 
@@ -33,7 +34,7 @@ class History(val workspace: Id, val maxDepth: Int, entries: List<Entry> = empty
         require(firstUndone < 0 || sorted.drop(firstUndone).none { it.done }) { "history out of order" }
         sorted.filter { it.done }.forEach { done.addLast(it) }
         sorted.filter { !it.done }.asReversed().forEach { undone.addLast(it) }
-        nextSeq = (sorted.lastOrNull()?.seq ?: 0L) + 1
+        nextSeq = maxOf(sorted.lastOrNull()?.seq ?: 0L, lastSeq) + 1
     }
 
     /** Forgets every step, for after an irreversible disposal (SAFE-12): nothing can undo into it. */

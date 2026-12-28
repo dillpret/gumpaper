@@ -3,6 +3,8 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.bag.Kept
+import app.gumpaper.core.bag.KeptOn
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.PlacedObject
@@ -27,14 +29,13 @@ object WholeBag {
         db.query("SELECT id FROM brush_style ORDER BY id") { Id.fromBytes(it.bytes(0)) }.forEach { checkNotNull(s.look(it)) }
         for (bag in s.bags()) {
             appendLine("bag ${s.stationery(bag.id)} ${s.stationery(bag.id).map { s.place(it.id) }} ${s.dividers(bag.id)} ${s.containers(bag.id)} ${s.swatches(bag.id)} ${s.quickSlots(bag.id)} ${s.pictures(bag.id)}")
-            for ((owner, bytes) in s.labels(bag.id).toSortedMap()) appendLine("label $owner ${bytes.sum()}")
-            // The label table holds four kinds of value, told apart by whose key they are under (BagInk).
-            val labels = s.labels(bag.id)
+            for ((on, bytes) in s.kept(bag.id).toSortedMap(compareBy({ it.wearer }, { it.what }))) appendLine("on the bag $on ${bytes.sum()}")
+            val kept = s.kept(bag.id)
             val wearers = listOf(bag.id) + s.dividers(bag.id).flatMap { listOf(it.id, BagInk.faceOf(it.id)) } + s.stationery(bag.id).map { it.id } + s.books(bag.id).flatMap { listOf(it.id, BagInk.spineOf(it.id)) }
             for (w in wearers) {
-                LabelInk.decode(labels[w])
-                Decor.decode(labels[BagInk.decorOf(w)], w)
-                DecorBin.decode(labels[BagInk.binOf(w)], w)
+                LabelInk.decode(kept[KeptOn(w, Kept.INK)])
+                Decor.decode(kept[KeptOn(w, Kept.LAID)], w)
+                DecorBin.decode(kept[KeptOn(w, Kept.TAKEN_OFF)], w)
             }
             for (k in s.stationery(bag.id).mapNotNull { it.keepsake }) appendLine("keepsake $k ${KeepsakeUses.results(s, bag.id, k).size}")
             appendLine("bin ${s.trashedThings(bag.id)} ${s.trashedPages(bag.id)} ${BibleShelf.trashedNotes(s, bag.id).map { it.id }} ${NotebookShelf.binnedPages(s, bag.id).size} ${s.wastebasketBytes(bag.id) >= 0}")

@@ -17,6 +17,7 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ScriptureClip
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.NotebookBinding
 import java.io.File
 import java.io.FileOutputStream
@@ -91,7 +92,7 @@ class SeveralBiblesTest {
         val second: Book = graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
         val book = graph.onSaveThread { st ->
             // The second is the one open, the first the default.
-            st.setMeta(BibleSetup.LAST_KEY, second.id.toString()); BibleShelf.setDefaultBible(st, first.bag, first.id)
+            st.setMeta(Settings.LAST_BIBLE, second.id.toString()); BibleShelf.setDefaultBible(st, first.bag, first.id)
             NotebookShelf.newDraft(st, first.bag, NotebookBinding(), now, Id::new).also { NotebookShelf.bind(st, it.id, now, Id::new) }
         }
         val number = BibleShelf.bibles(graph.reader, first.bag).indexOfFirst { it.id == second.id } + 1
@@ -117,7 +118,7 @@ class SeveralBiblesTest {
                 assertEquals(second.id, graph.reader.clipById(chosen.id)!!.sourceBook)
 
                 // AC-35: from the first Bible, the second goes to the wastebasket.
-                graph.onSaveThread { it.setMeta(BibleSetup.LAST_KEY, first.id.toString()) }
+                graph.onSaveThread { it.setMeta(Settings.LAST_BIBLE, first.id.toString()) }
                 on(s) { a -> a.openStudy(first) }
                 waitFor("the first Bible") { on(s) { a -> a.study!!.let { it.bible.id == first.id && it.page.pxPerMm > 0f } } }
                 assertEquals("the delete warning counts it", 1, BibleShelf.clippingsElsewhere(graph.reader, second.id))
@@ -153,7 +154,7 @@ class SeveralBiblesTest {
             graph.onSaveThread { st ->
                 graph.saves.flush()
                 st.db.exec("DELETE FROM meta WHERE key LIKE 'study.position.%' OR key LIKE 'study.notebook.%' OR key LIKE 'bible.ghost.%' OR key LIKE 'bible.default.%'")
-                st.setMeta(BibleSetup.LAST_KEY, first.id.toString())
+                st.setMeta(Settings.LAST_BIBLE, first.id.toString())
                 st.disposeBook(book.id)
                 if (st.books(first.bag).any { it.id == second.id }) st.disposeBook(second.id)
             }

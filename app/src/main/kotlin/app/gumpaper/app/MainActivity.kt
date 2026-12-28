@@ -26,6 +26,7 @@ import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.NewerSchemaException
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.SaveStatus
+import app.gumpaper.store.Settings
 import app.gumpaper.text.layout.NotebookBinding
 
 /** Opens the default Bible, or the first-launch import when there is none yet. */
@@ -65,20 +66,38 @@ class MainActivity : Activity() {
         }
         graph.addSaveListener(saveListener)
         graph.backups.plan()
+        if (graph.partlyDamaged) showDamaged() else openFirst()
+        graph.backups.sayRestored(this)
+    }
+
+    private fun openFirst() {
         val bible = BibleSetup.firstBible(graph)
         val draft = if (bible == null) BibleSetup.pendingDraft(graph) else null
         when {
             bible != null -> openStudy(bible)
             draft != null -> showBinding(draft, firstLaunch = true)
-            else -> showSetup(null)
+            else -> showSetup(if (graph.damaged.any) SET_ASIDE else null)
         }
-        graph.backups.sayRestored(this)
+    }
+
+    /** Part of the bag is damaged: said before a damaged page can stop the app, and nothing changes until the owner chooses. */
+    internal fun showDamaged() {
+        show(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(Ui.DESK)
+            val gap = Ui.dp(context, 16f).toInt()
+            setPadding(gap * 3, gap, gap * 3, gap)
+            fun below(v: View, wide: Boolean) = addView(v, LinearLayout.LayoutParams(if (wide) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+            addView(Ui.title(context, "Part of your bag is damaged", 28f))
+            below(Ui.title(context, "Nothing has been deleted. Restoring your last backup is safest: what is here now is kept for 14 days. You can also open the bag as it is, but some pages may not open and new writing may not be saved.", 18f), wide = true)
+            below(Ui.pill(context, "Restore a backup") { showBackups(); backupView?.pickRestore() }, wide = false)
+            below(Ui.pill(context, "Open it as it is") { graph.goOnDamaged(); openFirst() }, wide = false)
+        })
     }
 
     internal fun openStudy(bible: Book) {
         binding?.release(); binding = null
         study?.release()
-        graph.saveMeta(BibleSetup.LAST_KEY, bible.id.toString())
+        graph.saveMeta(Settings.LAST_BIBLE, bible.id.toString())
         study = StudyScreen(this, graph, bible).also { s ->
             s.onNewBible = { showBinding(BibleSetup.draftLike(graph, s.bible), firstLaunch = false) }
             s.onNewNotebook = { showNotebookBinding(s.bible) }
@@ -272,5 +291,10 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private companion object { const val REQUEST_PACKAGE = 1; const val REQUEST_PICTURE = 2 }
+    internal companion object {
+        private const val REQUEST_PACKAGE = 1
+        private const val REQUEST_PICTURE = 2
+        /** The welcome of someone whose bag could not be opened any more. */
+        const val SET_ASIDE = "Your bag was damaged and could not be opened. It is set aside on this tablet, not deleted. Restore your last backup to get your work back."
+    }
 }

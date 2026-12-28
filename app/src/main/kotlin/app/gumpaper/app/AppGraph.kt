@@ -2,6 +2,7 @@ package app.gumpaper.app
 
 import android.app.ActivityManager
 import android.content.Context
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -20,6 +21,7 @@ import app.gumpaper.core.input.StylusHint
 import app.gumpaper.core.nav.NavHistory
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.text.AndroidFonts
+import app.gumpaper.store.DamagedBag
 import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
 import app.gumpaper.store.Schema
@@ -27,6 +29,7 @@ import app.gumpaper.store.StarterBag
 import app.gumpaper.store.Store
 import app.gumpaper.store.Workshop
 import app.gumpaper.store.backup.DataSwap
+import app.gumpaper.store.pastedText
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,16 +56,37 @@ class AppGraph(context: Context) {
         }
     }, settings = { AppChoices.apply(app, it) })
 
+    private fun stamp() = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
+
     /** Safety snapshot before upgrading (ADR 0009): no spaces, timestamped (EXPORT-02). */
-    private fun snapshot(from: Int): String {
-        val stamp = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
-        return File(File(app.filesDir, "snapshots").apply { mkdirs() }, "gumpaper-before-v$from-$stamp.db").path
+    private fun snapshot(from: Int): String =
+        File(File(app.filesDir, "snapshots").apply { mkdirs() }, "gumpaper-before-v$from-${stamp()}.db").path
+
+    /** A database that is damaged is kept, whatever happens. */
+    val damaged = DamagedBag(app.filesDir)
+
+    /** One more connection to the bag in use. */
+    fun connect() = AndroidDb(dbFile) { damaged.found() }
+
+    private fun openBag(): Store = connect().let { db ->
+        try { Schema.migrator.migrate(db) { from -> snapshot(from) }; Store(db) } catch (e: Exception) { db.close(); throw e }
     }
 
-    val writer: Store = Store(AndroidDb(dbFile).also { db ->
-        Schema.migrator.migrate(db) { from -> snapshot(from) }
-    })
-    val reader: Store = Store(AndroidDb(dbFile))
+    val writer: Store = try { openBag() } catch (e: SQLiteDatabaseCorruptException) {
+        Log.e("GumPaper", "the bag does not open; set aside in ${damaged.setAside(stamp()).name}", e)
+        openBag()
+    }
+    val reader: Store = Store(connect())
+
+    /**
+     * Part of the bag is damaged, though it opens: the owner is asked what to do before anything
+     * else. The whole file is only checked when damage was met before, as that takes a while.
+     */
+    var partlyDamaged: Boolean = damaged.suspected && restored != DataSwap.Outcome.Restored &&
+        runCatching { reader.db.query("PRAGMA quick_check(1)") { it.string(0) }.firstOrNull() == "ok" }.onFailure { Log.w("GumPaper", "the damaged bag was not checked", it) }.getOrDefault(false).not()
+        private set
+    /** The owner goes on with the bag as it is, until damage is met again. */
+    fun goOnDamaged() { partlyDamaged = false; damaged.cleared() }
 
     private val saveThread = HandlerThread("gumpaper-save").apply { start() }
     val saveHandler = Handler(saveThread.looper)
@@ -74,7 +98,8 @@ class AppGraph(context: Context) {
     fun removeSaveListener(l: (SaveStatus) -> Unit) { saveListeners -= l }
 
     val saves = SaveQueue(writer, { delayMs, task -> saveHandler.postDelayed(task, delayMs) },
-        onStatus = { s -> main.post { saveListeners.forEach { it(s) } } })
+        onStatus = { s -> main.post { saveListeners.forEach { it(s) } } },
+        onTrouble = { what, why -> Log.w("GumPaper", what, why) })
 
     /** One byte budget for every cache (PERF-13): a quarter of the app's heap allowance. */
     val budget = CacheBudget(
@@ -94,12 +119,13 @@ class AppGraph(context: Context) {
     val backups: Backups = Backups(app, this)
 
     init {
+        if (!partlyDamaged) damaged.cleared()
         // The safety copy of a restore goes after two weeks, and with it the pictures only it had.
         saveHandler.post {
             runCatching {
                 val now = System.currentTimeMillis()
                 if (swap.safetyMadeAt.let { it == null || now - it > Backups.SAFETY_MS }) swap.dropSafety()
-                swap.sweep(File(app.filesDir, "pictures"), writer.bags().flatMap { b -> writer.pictures(b.id).map { "${b.id}" to it.hash } }.toSet(), now)
+                if (!damaged.any) swap.sweep(File(app.filesDir, "pictures"), writer.bags().flatMap { b -> writer.pictures(b.id).map { "${b.id}" to it.hash } }.toSet(), now)
             }.onFailure { Log.w("GumPaper", "old pictures were not cleared", it) }
         }
     }
@@ -121,16 +147,16 @@ class AppGraph(context: Context) {
     }
 
     /** Saves a small setting behind, on the save thread. */
-    fun saveMeta(key: String, value: String) { saveHandler.post { writer.setMeta(key, value) } }
+    fun saveMeta(key: String, value: String) { saveHandler.post { saves.setting(key, value) } }
 
     private val navs = HashMap<Id, NavHistory>()
 
     /**
      * The bag's one shared history (NAV-04), kept in memory so a Bible switch reads the same
-     * entries before the save thread has written them. [legacy] supplies older saved entries.
+     * entries before the save thread has written them.
      */
-    fun nav(bag: Id, key: String, legacy: () -> String?): NavHistory =
-        navs.getOrPut(bag) { NavHistory.decode(reader.meta(key) ?: legacy()) }
+    fun nav(bag: Id, key: String): NavHistory =
+        navs.getOrPut(bag) { NavHistory.decode(reader.meta(key)) }
 
     @Volatile private var workshopCache: Workshop? = null
 
@@ -147,6 +173,9 @@ class AppGraph(context: Context) {
             ToolArt.letters = { c, style, box, paper -> letters.drawSample(c, letters.sample(style, "Aa"), box.left, box.top, box.right, box.bottom, paper) }
         }
     }
+
+    /** Some undo steps could not be read, and are gone; the paper itself is as it was. */
+    fun noUndo(why: Throwable) { Log.w("GumPaper", "older undo steps can't be read", why) }
 
     companion object {
         @Volatile private var instance: AppGraph? = null
