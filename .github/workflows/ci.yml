@@ -60,9 +60,10 @@ jobs:
           restore-keys: quality-tools-
       - run: python3 -m unittest discover -s tools/quality -v
       # A pull request is checked out merged into main, so main is its first parent.
+      # `before` is main before a push to it; on a pull request it would be the last push, not main.
       - name: Nothing new or worse than on main
         env:
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: |
           base=HEAD^1
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base=$BEFORE; fi
