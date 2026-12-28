@@ -51,7 +51,7 @@ internal class BagTaping(private val mode: Decorating, e: MotionEvent, at: Point
         cancel()
     }
 
-    override fun cancel() { tape.cancel(); table.written.release() }
+    override fun cancel() { tape.cancel(); table.still.release() }
 
     /** Lays the strip [o] on top of what lies on [a], as one step, with a firm tick when it holds something down (OBJECT-11). */
     private fun lay(a: TableSpots.Across, o: PlacedObject) {
@@ -63,7 +63,7 @@ internal class BagTaping(private val mode: Decorating, e: MotionEvent, at: Point
     }
 
     /** The bag as it was, under the strip. */
-    override val scene get() = table.written.takeIf { tape.strip != null }
+    override val scene get() = table.still.takeIf { tape.strip != null }
 
     override fun draw(canvas: Canvas) {
         val a = across ?: return; val o = tape.strip ?: return

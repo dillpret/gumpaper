@@ -60,7 +60,13 @@ class StillScene(name: String = "still",
  * place and order there: beneath a cover's stickers, above its ink. Each frame draws only this
  * again, and everything over and under it stays as recorded. On a software canvas it is simply drawn.
  */
-class MovingPart(name: String = "moving") {
+class MovingPart(name: String = "moving",
+    /**
+     * Kept as one ready picture: for a part that seldom changes and is much to draw, such as a page
+     * of writing beside the line. What is only recorded is drawn anew by the GPU each frame.
+     */
+    private val picture: Boolean = false,
+) {
     private val node = RenderNode(name).apply { setClipToBounds(false) }
     private val at = Matrix()
     private val back = Matrix()
@@ -77,6 +83,7 @@ class MovingPart(name: String = "moving") {
         // As large as the scene: ink that mixes with what is under it (highlighter, wax) is drawn in a
         // layer the size of the canvas, and on a canvas without a size it went missing altogether.
         node.setPosition(0, 0, canvas.width, canvas.height)
+        if (picture) node.setUseCompositingLayer(true, null)
         again()
         canvas.save(); canvas.concat(back); canvas.drawRenderNode(node); canvas.restore()
     }

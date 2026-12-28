@@ -73,7 +73,7 @@ class BagFace(private val styleOf: (Id) -> ToolLook?, private val inkArt: BagInk
 
     /** Starts showing a working copy of [owner]'s ink; [line] is the one being drawn, if any. */
     fun setWorking(owner: Id?, base: LabelInk?, line: LiveLine?, decor: Decor? = null) {
-        liveOwner = owner; liveBase = base; liveDecor = decor; live = line.takeIf { owner != null }
+        liveOwner = owner; liveBase = base; liveDecor = decor; live = line.takeIf { owner != null }; if (owner == null) { moving.release(); inkArt?.release() }
     }
 
     /** Ink written on the bag, at 1:1 in the canvas's millimetres (owner, 2026-12-19). */

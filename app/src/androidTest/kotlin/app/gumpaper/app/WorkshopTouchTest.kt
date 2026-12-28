@@ -18,6 +18,7 @@ import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Place
 import app.gumpaper.core.model.ToolType
 import org.junit.Assert.assertEquals
@@ -191,8 +192,12 @@ class WorkshopTouchTest {
         val face = w { BagInk.faceOf(divider!!) }; val was = w { workshop.contents.label(face) }
         val a = 60f to 146f; val b = 124f to 146f
         try {
-            w { workshop.setLabel(face, LabelInk.BLANK); setDecorating(true) }
-            // Each over the ones before it, so its place among them counts too.
+            // Among much that is there already, by each tool in turn, and each over the ones before it.
+            w {
+                val inks = workshop.contents.items.filter { it.stationery.tool in BrushStyle.INK_TOOLS && it.stationery.trashedAt == null }.distinctBy { it.stationery.tool }.map { it.stationery }
+                workshop.setLabel(face, LabelInk(List(160) { i -> val x = 62f + i % 40 * 1.4f; val y = 143f + i / 40 * 1.4f
+                    LabelInk.Stroke(0xFF1F2A44.toInt(), 0.5f, floatArrayOf(x, y, x + 1f, y + 0.6f, x + 2f, y), inks[i % inks.size].style) }, LabelInk.Space.OBJECT)); setDecorating(true)
+            }
             for (tool in listOf(ToolType.WAX, ToolType.PEN, ToolType.HIGHLIGHTER, ToolType.PENCIL, ToolType.WAX)) {
                 w { hold(workshop.contents.items.first { it.stationery.tool == tool && it.stationery.trashedAt == null }.stationery.id) }; settle()
                 val box = RectF(64f, 142.5f, 116f, 149f); val before = seen(box)

@@ -2,6 +2,7 @@ package app.gumpaper.app.bag
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import app.gumpaper.app.surface.MovingPart
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.StrokeCodec
@@ -50,29 +51,43 @@ class BagInkArt(private val meshes: Strokes.MeshCache, private val styleOf: (Id)
     /**
      * Draws [ink] with [line] where a line in [style] dries among it, in the renderer's own order:
      * highlighters, then wax by how far it builds up, then everything else. So [ink] can stay as it
-     * is drawn while the line, drawn by [drawLine], goes on.
+     * is drawn while the line, drawn by [drawLine], goes on, until [release].
      */
     fun drawAround(canvas: Canvas, ink: LabelInk, pxPerMm: Float, style: BrushStyle, line: (Canvas) -> Unit) {
-        val styled = plainFirst(canvas, ink)
-        if (!style.isTint) { render(canvas, styled, pxPerMm); line(canvas); return }
+        val styled = plainFirst(canvas, ink); inUse = 0
+        if (!style.isTint) { keep(canvas, styled, pxPerMm); line(canvas); return }
         val (highlights, over) = styled.partition { it.second.tool == ToolType.HIGHLIGHTER }
-        render(canvas, highlights, pxPerMm)
-        if (style.tool != ToolType.WAX) { line(canvas); render(canvas, over, pxPerMm); return }
+        keep(canvas, highlights, pxPerMm)
+        if (style.tool != ToolType.WAX) { line(canvas); keep(canvas, over, pxPerMm); return }
         val (wax, rest) = over.partition { it.second.tool == ToolType.WAX }
         val byCap = wax.groupBy { it.second.saturationCap }
-        for ((cap, passes) in byCap) if (cap == style.saturationCap) waxLayer(canvas, passes, pxPerMm, cap, line) else render(canvas, passes, pxPerMm)
+        for ((cap, passes) in byCap) if (cap == style.saturationCap) waxLayer(canvas, passes, pxPerMm, cap, line) else keep(canvas, passes, pxPerMm)
         if (style.saturationCap !in byCap) waxLayer(canvas, emptyList(), pxPerMm, style.saturationCap, line)
-        render(canvas, rest, pxPerMm)
+        keep(canvas, rest, pxPerMm)
     }
 
     /** Every pass builds up in one layer, the line's too, and the layer goes on at the cap (W2). */
     private fun waxLayer(canvas: Canvas, passes: List<Pair<InkPortion, BrushStyle>>, pxPerMm: Float, cap: Float, line: (Canvas) -> Unit) {
         canvas.saveWholeLayer(layer.apply { alpha = (255 * cap).toInt() })
-        render(canvas, passes.map { (p, s) -> p to s.copy(saturationCap = 1f) }, pxPerMm)
+        keep(canvas, passes.map { (p, s) -> p to s.copy(saturationCap = 1f) }, pxPerMm)
         line(canvas)
         canvas.restore()
     }
     private val layer = Paint()
+
+    /** Draws [styled], which stays while the line goes on: as a ready picture once it is more than a few strokes. */
+    private fun keep(canvas: Canvas, styled: List<Pair<InkPortion, BrushStyle>>, pxPerMm: Float) {
+        if (styled.size < WORTH_KEEPING) { render(canvas, styled, pxPerMm); return }
+        if (inUse == kept.size) kept += MovingPart("ink beside the line", picture = true)
+        kept[inUse++].place(canvas) { c -> render(c, styled, pxPerMm) }
+    }
+    private val kept = ArrayList<MovingPart>()
+    private var inUse = 0
+
+    /** The pen is up: frees what was kept beside the line. */
+    fun release() { kept.forEach { it.release() }; kept.clear() }
+
+    private companion object { const val WORTH_KEEPING = 24 }
 
     /** Draws the line under the pen, on its own, at its place in [drawAround]. */
     fun drawLine(canvas: Canvas, line: LiveLine, pxPerMm: Float) {

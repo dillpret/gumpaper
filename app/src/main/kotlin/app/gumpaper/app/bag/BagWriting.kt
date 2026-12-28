@@ -45,7 +45,7 @@ internal class BagWriting(private val mode: Decorating, private val on: DecorBoa
 
     override fun cancel() { mode.writer.cancel(); end() }
 
-    private fun end() { face.setWorking(null, null, null); table.written.release(); face.moving.release(); table.invalidate() }
+    private fun end() { face.setWorking(null, null, null); table.written.release(); table.invalidate() }
 
     private inner class Target(pen: Pen?) : BagInkTarget(mode.shop.workshop, on.owner, on.base, mode.live, pen, cover = table.books.any { it.id == on.owner }) {
         override val pxPerMm get() = table.camera.k
