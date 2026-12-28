@@ -257,7 +257,8 @@ class ClipGestures(val host: Host) {
                 // Fingers wobble while holding: only a real move drags it (UX-15). The grip moves at once.
                 val reach = (if (mode == Mode.RESIZE || mode == Mode.TURN || byPen) TouchRule.SLOP_DP else HOLD_DRIFT_DP) * density
                 if (!dragStarted && hypot(cx - downX, cy - downY) > reach) { dragStarted = true; onDragStart?.invoke() }
-                if (!dragStarted && fingers.count < 2) return true
+                // Until then its way counts from where it landed, so what is carried ends up right under it.
+                if (!dragStarted && fingers.count < 2) { fingers.startAt(lastCx, lastCy); return true }
                 if (!dragStarted) { dragStarted = true; onDragStart?.invoke() }
                 var next = c
                 if (mode == Mode.TURN) next = turned(from!!, cx, cy)

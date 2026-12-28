@@ -1,17 +1,24 @@
 package app.gumpaper.app
 
-// Spec: CTRL-03, CTRL-04, XREF-01, NOTE-07, UX-15
+// Spec: OBJECT-09, CTRL-03, CTRL-04, XREF-01, NOTE-07, UX-15
 
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.surface.ClipGestures
 import app.gumpaper.app.surface.PaperTouch
 import app.gumpaper.app.surface.PaperView
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.Placed
+import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Surface
+import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
 import org.junit.Assert.assertEquals
@@ -171,6 +178,35 @@ class SameTouchTest {
             check(h, { on(s) { a -> a.study!!.notebook!!.view.held != null } })
             on(s) { a -> a.study!!.closeNotebook(); true }
         }
+    }
+
+    /**
+     * What is carried ends up right under the finger, however small its steps are: the
+     * first ones don't drag yet (UX-15), and their way must not be lost.
+     */
+    @Test fun carryingLosesNoneOfTheWay() = inst.runOnMainSync {
+        val on = Id.new()
+        val clip = ScriptureClip(Surface(Id.new(), Id.new(), SurfaceKind.SCRIPTURE_CLIPPING, parent = on, orderKey = "a", size = MmSize(60.0, 30.0), createdAt = 1, modifiedAt = 1, division = "bible:PSA"), Id.new(), "PSA", 1, 1, 1, 2, 20.0, 20.0)
+        val host = object : ClipGestures.Host {
+            override val view = View(inst.targetContext)
+            override val pxPerMm = 10f
+            override var held: Placed? = null
+            override var selected: Id? = null
+            override fun clipAt(x: Float, y: Float) = clip
+            override fun clipById(id: Id) = clip
+            override fun fixed(c: Placed) = false
+            override fun toParent(c: Placed, x: Float, y: Float) = x / 10.0 to y / 10.0
+            override fun toView(c: Placed, xMm: Double, yMm: Double) = (xMm * 10).toFloat() to (yMm * 10).toFloat()
+        }
+        val hands = ClipGestures(host)
+        val dp = host.view.resources.displayMetrics.density
+        var laid: Placed? = null
+        hands.onDropped = { _, to -> laid = to }
+        fun send(action: Int, y: Float) = MotionEvent.obtain(0, 1_000, action, 300f, y, 0).let { hands.touch(it); it.recycle() }
+        hands.hold(300f, 300f)
+        for (i in 1..20) send(MotionEvent.ACTION_MOVE, 300f + i * 3 * dp)
+        send(MotionEvent.ACTION_UP, 300f + 60 * dp)
+        assertEquals("as far as the finger went", clip.yMm + 60 * dp / 10, laid!!.yMm, 0.01)
     }
 
     private companion object {
