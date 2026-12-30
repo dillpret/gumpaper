@@ -44,12 +44,16 @@ object DebugMode {
 
     fun fileName(at: LocalDateTime = LocalDateTime.now()): String = "gumpaper-log-" + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.ROOT)) + ".txt"
 
+    /** Named by the second; a later one while the log before it still has that name. */
+    private fun freeName(dir: File): String = generateSequence(LocalDateTime.now()) { it.plusSeconds(1) }.map { fileName(it) }
+        .first { !File(dir, it).exists() && !File(dir, it + OPEN).exists() }
+
     /** The app's process has started: a log that was still being written goes on. */
     fun carryOn(context: Context) { files(context, open = true).lastOrNull()?.let { begin(context, it, again = true) } }
 
     fun start(context: Context) {
         if (on) return
-        begin(context, File(dir(context), fileName() + OPEN), again = false)
+        begin(context, File(dir(context), freeName(dir(context)) + OPEN), again = false)
         front.get()?.let { session?.window(it.window) }
         onChange?.invoke(null)
     }

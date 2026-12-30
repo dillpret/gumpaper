@@ -112,7 +112,6 @@ class DebugModeTest {
     @Test fun startedAgainAtOnceItIsNotEndedWithTheOldLog() {
         inst.runOnMainSync { DebugMode.start(tablet) }
         val first = logs.listFiles().orEmpty().single().name
-        Thread.sleep(1_100) // Logs are named by the second.
         var old: DebugMode.Saved? = null
         inst.runOnMainSync { DebugMode.stop(tablet) { old = it }; assertNull(Watch.notes); DebugMode.start(tablet) }
         waitFor("the first log to end") { old != null }
