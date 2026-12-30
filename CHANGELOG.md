@@ -4,6 +4,15 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.4.0
+
+- Shaky lines are calmed as you write, with the ink still reaching the tip of the pen. Slow lines are
+  calmed most; quick writing and small letters keep their shape.
+- A sudden jump your hand didn't make, such as a glitch from the pen or the tablet, is dropped instead
+  of drawn as a stray line across the page.
+- Every pen, pencil, highlighter and wax pencil has a Smoothing slider on its bench. It starts at 25%,
+  and 0% leaves your lines exactly as the pen reports them.
+
 ## 0.3.5
 
 - Nothing new to use: how the app is put together inside was tidied up, so new features have a clear

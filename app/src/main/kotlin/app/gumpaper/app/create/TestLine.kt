@@ -6,6 +6,7 @@ import android.graphics.Path
 import android.view.MotionEvent
 import android.view.View
 import app.gumpaper.app.surface.PenAhead
+import app.gumpaper.core.model.BrushStyle
 
 /** The line a pen is trying out on a workshop's sample page (CREATE-04), kept up with the pen. */
 class TestLine(private val view: View) {
@@ -23,16 +24,15 @@ class TestLine(private val view: View) {
     fun down(e: MotionEvent, toPage: (Float, Float) -> Pair<Float, Float>) {
         val (x, y) = toPage(e.x, e.y)
         path = Path().apply { moveTo(x, y) }; endX = x; endY = y
-        tip.rewind(); ahead.down(e); view.invalidate()
+        tip.rewind(); ahead.down(e, BrushStyle.LIGHT_SMOOTHING); view.invalidate()
     }
 
     fun move(e: MotionEvent, toPage: (Float, Float) -> Pair<Float, Float>) {
         val p = path ?: return
         fun to(x: Float, y: Float) { val (a, b) = toPage(x, y); p.lineTo(a, b); endX = a; endY = b }
-        for (i in 0 until e.historySize) to(e.getHistoricalX(i), e.getHistoricalY(i))
-        to(e.x, e.y)
-        tip.rewind(); tip.moveTo(endX, endY)
-        ahead.ahead(e) { x, y, _, _ -> val (a, b) = toPage(x, y); tip.lineTo(a, b) }
+        ahead.move(e, line = { x, y, _, _ -> to(x, y); tip.rewind(); tip.moveTo(endX, endY) }) { x, y, _, _ ->
+            val (a, b) = toPage(x, y); tip.lineTo(a, b)
+        }
         view.invalidate()
     }
 

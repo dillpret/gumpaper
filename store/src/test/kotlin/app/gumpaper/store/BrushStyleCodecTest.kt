@@ -27,6 +27,14 @@ class BrushStyleCodecTest {
         assertTrue("body=pop" in BrushStyleCodec.encode(soft.copy(body = Body.POP)))
     }
 
+    /** TOOL-10: a look saved before smoothing smooths lightly. */
+    @Test fun smoothingRoundTripsAndDefaultsToLight() {
+        val pen = BrushStyle(ToolType.PEN, 0xFF2B3A67.toInt(), 0.5f)
+        assertFalse("smoothing" in BrushStyleCodec.encode(pen))
+        assertEquals(BrushStyle.LIGHT_SMOOTHING, BrushStyleCodec.decode(BrushStyleCodec.encode(pen)).smoothing)
+        for (v in listOf(0f, 0.6f, 1f)) assertEquals(v, BrushStyleCodec.decode(BrushStyleCodec.encode(pen.copy(smoothing = v))).smoothing)
+    }
+
     /** ENG-12: every style snapshot carries a finish (matte in Phase 1); later finishes need no migration. */
     @Test fun finishIsCarriedAndDefaultsToMatte() {
         val pen = BrushStyle(ToolType.PEN, 0xFF2B3A67.toInt(), 0.5f)

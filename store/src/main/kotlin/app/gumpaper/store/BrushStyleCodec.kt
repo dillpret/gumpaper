@@ -35,6 +35,7 @@ object BrushStyleCodec {
         // Written only when not the default, so styles saved before body looks keep their hash.
         if (s.body != Body.SOFT) put("body", s.body.code)
         if (s.texture != InkTexture.TOOTH) put("texture", s.texture.code)
+        if (s.smoothing != BrushStyle.LIGHT_SMOOTHING) put("smoothing", s.smoothing.toString())
     }.entries.joinToString(";") { "${it.key}=${it.value}" }
 
     fun decode(text: String): BrushStyle {
@@ -54,6 +55,7 @@ object BrushStyleCodec {
             finish = m["finish"]?.let { codeOf<Finish>(it) } ?: Finish.MATTE,
             body = m["body"]?.let { codeOf<Body>(it) } ?: Body.SOFT,
             texture = m["texture"]?.let { codeOf<InkTexture>(it) } ?: InkTexture.TOOTH,
+            smoothing = f("smoothing", BrushStyle.LIGHT_SMOOTHING),
         )
     }
 

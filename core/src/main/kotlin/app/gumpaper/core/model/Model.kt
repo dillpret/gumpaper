@@ -196,11 +196,13 @@ data class BrushStyle(
     val body: Body = Body.SOFT,
     /** Pens and highlighters: how their [grain] looks at the edges. */
     val texture: InkTexture = InkTexture.TOOTH,
+    /** How much the tool calms a trembling line while it is written, 0 (none) to 1 (strong); see PenSteady (TOOL-10). */
+    val smoothing: Float = LIGHT_SMOOTHING,
 ) : ToolLook {
     init {
         require(tool in INK_TOOLS) { "${tool.code} does not leave ink" }
         require(sizeMm > 0) { "size must be positive" }
-        require(opacity in 0f..1f && hardness in 0f..1f && grain in 0f..1f && saturationCap in 0f..1f)
+        require(opacity in 0f..1f && hardness in 0f..1f && grain in 0f..1f && saturationCap in 0f..1f && smoothing in 0f..1f)
         require(finish == Finish.MATTE || tool == ToolType.PEN) { "only pens take a finish (FINISH-01)" }
     }
 
@@ -212,6 +214,8 @@ data class BrushStyle(
 
     companion object {
         val INK_TOOLS = setOf(ToolType.PEN, ToolType.PENCIL, ToolType.HIGHLIGHTER, ToolType.WAX)
+        /** What every new tool smooths by. */
+        const val LIGHT_SMOOTHING = 0.25f
     }
 }
 
