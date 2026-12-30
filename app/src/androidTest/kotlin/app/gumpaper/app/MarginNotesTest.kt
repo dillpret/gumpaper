@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CTRL-01, ANNO-08, MARGIN-10, MARGIN-14, OBJECT-16
+// Spec: CTRL-01, ANNO-08, MARGIN-10, MARGIN-14, OBJECT-09, OBJECT-16, AC-65, AC-66, AC-67
 
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Edit
@@ -159,14 +160,19 @@ class MarginNotesTest {
         repeat(2) { st { undo() } }; waitFor("both taken back") { laid(note).isEmpty() }
     }
 
-    @Test fun theDividerLeavesTheControlsWhereTheyAre() = launch {
+    @Test fun theDividerLeavesTheControlsWhereTheyAre() = try {
+        for (left in listOf(false, true)) { Ui.setLeftHanded(inst.targetContext, left); launch { controlsStay(left) } }
+    } finally { Ui.setLeftHanded(inst.targetContext, false) }
+
+    private fun controlsStay(left: Boolean) {
+        assertEquals(left, st { table.leftHanded })
         fun at(v: View) = listOf(v.left + v.translationX, v.top + v.translationY, v.width.toFloat())
         fun places() = st { listOf(at(satchel), at(topRow.nav), at(topRow.buttons), listOf(page.chromeTopPx)) }
         st { marginPanel.setSplit(0.5, collapsed = true) }; inst.waitForIdleSync(); val closed = places()
         for (share in listOf(0.2, 0.5, 0.67, 0.85)) for (dragging in listOf(true, false)) {
             st { marginPanel.setSplit(share, collapsed = false, drag = dragging) }; inst.waitForIdleSync()
-            assertEquals("margin share $share, dragging $dragging", closed, places())
-            if (share == 0.67 && !dragging) shot("89-controls-over-the-margin")
+            assertEquals("margin share $share, dragging $dragging, left hand $left", closed, places())
+            if (share == 0.67 && !dragging) shot(if (left) "89a-controls-left-handed" else "89-controls-over-the-margin")
         }
     }
 }
