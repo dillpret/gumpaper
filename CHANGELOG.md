@@ -12,6 +12,12 @@ app. The everyday build is published with these words. How to pick the next numb
 - While it is on, a small Debug badge sits in the bottom corner. Tap it to mark the moment something felt
   slow, or to stop.
 
+## 0.4.1
+
+- Papers taped to each other move together even when a tiny gap between them, or tape sticking out a
+  hair past them, touches the page. Up to about a millimetre and a half is taken as an accident; tape
+  that reaches further onto the page still holds everything down.
+
 ## 0.4.0
 
 - Torn edges look like torn paper: a rough, uneven line with a little of the paper's paler inside
