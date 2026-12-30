@@ -78,12 +78,18 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         }
         c.save()
         c.clipPath(path)
-        drawFace(c, o, bag, k, region, renderer, cutOut != null, outline, path, beneath, pageArgb)
-        if (cutOut == null) drawWear(c, look, size, outline.bounds, path, region, k)
+        drawTorn(c, look, size, path, k, cutOut != null) { drawFace(c, o, bag, k, region, renderer, cutOut != null, outline, path, beneath, pageArgb) }
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink, paperArgb = if (look.shownPicture == null) look.paperArgb else null))
         c.restore()
         // A tear has no clean cut to show.
         if (cutOut == null && (look.edge != CutEdge.TORN || !look.opaque)) CutArt.drawCut(c, path, k)
+    }
+
+    /** Draws [face], with the core of its paper beside it where it is torn. */
+    private fun drawTorn(c: Canvas, look: ObjectLook, size: MmSize, path: Path, k: Double, cutOut: Boolean, face: () -> Unit) {
+        // A film or vellum has no core of another shade, and a picture's own shape was never torn.
+        if (cutOut || !look.opaque) face()
+        else TornEdge.draw(c, path, size, look, k, if (look.borderMm > 0 || look.shownPicture != null) ObjectLook.WHITE else look.paperArgb, face)
     }
 
     /** What [o] is made of, without its ink: its paper or film, frame and picture, and its finish. [c] is clipped to its shape [path]. */
@@ -104,13 +110,8 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         if (apart) { c.restore(); c.restore() }
         if (edged) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
-    }
-
-    /** What has happened to the piece since it was made: creases across its frame too, and its paper's core along a tear. */
-    private fun drawWear(c: Canvas, look: ObjectLook, size: MmSize, b: MmRect, path: Path, region: MmRect, k: Double) {
-        if (look.edged) Crinkle.draw(c, look, b, region, k)
-        // A film or vellum has no core of another shade.
-        if (look.opaque) TornEdge.draw(c, path, size, look, k, if (look.borderMm > 0 || look.shownPicture != null) ObjectLook.WHITE else look.paperArgb)
+        // Creases run across a frame too.
+        if (edged) Crinkle.draw(c, look, outline.bounds, region, k)
     }
 
     private val ObjectLook.framed get() = frame != FrameStyle.NONE && frameMm > 0

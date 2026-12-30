@@ -22,21 +22,27 @@ import kotlin.math.max
  * In the piece's own millimetres; nothing is kept between calls, so tile threads can share it.
  */
 object TornEdge {
-    /** Draws the core, if [look] is torn, over the face already on [c], which must be clipped to the piece's shape [shape]. [paperArgb]: its paper, where it has no frame. */
-    fun draw(c: Canvas, shape: Path, size: MmSize, look: ObjectLook, k: Double, paperArgb: Int) {
-        if (look.edge != CutEdge.TORN && look.edge != CutEdge.NOTEBOOK) return
-        drawCore(c, shape, ObjectShape.tornFace(size, look), k, if (look.frame != FrameStyle.NONE && look.frameMm > 0) look.frameArgb else paperArgb)
+    /**
+     * Lets [face] draw the piece, and where [look] is torn draws the core beside it. [c] must be
+     * clipped to the piece's shape [shape]. [paperArgb]: its paper, where it has no frame.
+     */
+    fun draw(c: Canvas, shape: Path, size: MmSize, look: ObjectLook, k: Double, paperArgb: Int, face: () -> Unit) {
+        if (look.edge != CutEdge.TORN && look.edge != CutEdge.NOTEBOOK) { face(); return }
+        val ring = ObjectShape.tornFace(size, look); val inside = ring.toPath()
+        val argb = if (look.frame != FrameStyle.NONE && look.frameMm > 0) look.frameArgb else paperArgb
+        val dark = SheetArt.luma(argb) < 0.35f
+        // The core goes under the face: drawn over it, a hairline of the face's colour would show along the outer edge.
+        c.drawColor(SheetArt.blend(argb, CORE, if (dark) 0.3f else 0.62f))
+        SheetArt.pulp(c, shape, k)
+        c.save(); c.clipPath(inside); face(); c.restore()
+        drawRip(c, ring, inside, k, dark)
     }
 
-    private fun drawCore(c: Canvas, shape: Path, ring: Outline, k: Double, paperArgb: Int) {
-        val face = ring.toPath()
-        val dark = SheetArt.luma(paperArgb) < 0.35f
+    /** The shade the face throws on the core beside it, and loose fibres where it gave way. */
+    private fun drawRip(c: Canvas, ring: Outline, face: Path, k: Double, dark: Boolean) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         c.save()
         c.clipOutPath(face)
-        p.color = SheetArt.blend(paperArgb, CORE, if (dark) 0.3f else 0.62f)
-        c.drawPath(shape, p)
-        SheetArt.pulp(c, shape, k)
         if (k > 2.5) {
             // The face stands a hair above the core and shades it; the light comes from the top, as for every shadow.
             p.color = if (dark) 0x70000000 else 0x4A3A2A1A

@@ -227,9 +227,9 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         // A scrap metres long is drawn only where [c] shows it.
         if (f.height > TALL_MM && c.getClipBounds(clip)) region = MmRect(region.minX, maxOf(region.minY, clip.top - 2.0), region.maxX, maxOf(clip.top - 1.0, minOf(region.maxY, clip.bottom + 2.0)))
         val window = if (framed) ObjectShape.window(size, cut).toPath() else null
-        drawPaper(c, art, cut, window, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble(), dark)
+        val paper = { drawPaper(c, art, cut, window, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble(), dark) }
         // OBJECT-18: only the paper is torn, never the words on it.
-        outline?.let { TornEdge.draw(c, it, size, cut, k.toDouble(), look.paperArgb) }
+        if (outline == null) paper() else TornEdge.draw(c, outline, size, cut, k.toDouble(), look.paperArgb, paper)
         val (tints, inks) = if (renderer == null) emptyList<Pair<InkPortion, BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, tints, paperArgb = look.paperArgb))
         c.save(); window?.let(c::clipPath)
