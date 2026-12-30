@@ -36,7 +36,7 @@ internal class Arranging(private val table: Worktable) {
         spots.itemInOpen(at.x, at.y)?.let { item ->
             // A Keepsake takes its whole pocket along.
             shop.workshop.pocketOf(item.stationery.id)?.let { return CarriedHolder.of(table, it, open = true, keepsake = item.stationery.id) }
-            val (x, y) = face.slotOf(contents, face.holderOf(contents, item)!!, item.stationery.id)!!
+            val (x, y) = face.slotOf(contents, face.holderOf(contents, item)!!, item.stationery.id, shop.openContainer)!!
             return CarriedTool(table, item, x, y)
         }
         // What is opened lies over the rest.

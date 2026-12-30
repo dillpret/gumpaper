@@ -59,6 +59,8 @@ class ClipGestures(val host: Host) {
         fun toParent(c: Placed, x: Float, y: Float): Pair<Double, Double>
         /** [c]'s parent's millimetres to view pixels. */
         fun toView(c: Placed, xMm: Double, yMm: Double): Pair<Float, Float>
+        /** Where [c] shows while it is moved, and lands: a slight pull into line, if there is one here. */
+        fun pulled(c: Placed): Placed = c
         /** A finger rests on [c] and may be about to lift it: whatever it needs is made ready. */
         fun ready(c: Placed) = Unit
         /** The clipping being carried (drawn raised at its moving place) or null. */
@@ -240,6 +242,9 @@ class ClipGestures(val host: Host) {
         onHeld?.invoke(c, downX, downY)
     }
 
+    /** Where [c] shows and lands: only what is moved is pulled into line, not what is turned or made wider. */
+    private fun shown(c: Placed, by: Mode): Placed = if (by == Mode.LIFT) host.pulled(c) else c
+
     /** Finger events while [carrying], in the host view's pixels. */
     fun touch(e: MotionEvent): Boolean {
         val c = now ?: run { mode = Mode.NONE; return true }
@@ -307,17 +312,17 @@ class ClipGestures(val host: Host) {
                         )
                     }
                 }
-                now = next; host.held = next
+                now = next; host.held = shown(next, mode)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val f = from!!
-                val wasHold = mode == Mode.LIFT || mode == Mode.PRESS
+                val was = mode; val wasHold = was == Mode.LIFT || was == Mode.PRESS
                 val tapped = byPen && e.eventTime - e.downTime < TAP_MS
                 now = null; from = null
                 mode = Mode.NONE
                 // Laid down first, then no longer drawn held: both land in the same frame, so it
                 // never shows back at its old place for a frame (owner 2026-12-21: it flickered).
-                if (dragStarted && e.actionMasked == MotionEvent.ACTION_UP) onDropped?.invoke(f, gentleSnap(c))
+                if (dragStarted && e.actionMasked == MotionEvent.ACTION_UP) onDropped?.invoke(f, shown(gentleSnap(c), was))
                 host.held = null
                 // The tweezers keep hold: the handles stay for the next move.
                 if (byPen && dragStarted && host.clipById(f.id)?.let(host::fixed) != true) host.selected = f.id

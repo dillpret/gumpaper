@@ -106,6 +106,9 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         /** Pockets: where the front panel starts below the tools' tops, and how tall it is. */
         const val POCKET_LIP = 34f
         const val POCKET_H = 102f
+        /** How far a pocket's tools come up at a tap, and how far apart they then stand. */
+        const val POCKET_RAISE = 14f
+        private const val POCKET_SPREAD = 23f
         /** An open pouch: where its front lip starts below its top. */
         const val POUCH_LIP = 66f
         /** A loop: its band's top and bottom below the held tool's top, and its width. */
@@ -189,8 +192,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         // small is lost under a book; the open container lies over everything (owner, 2026-12-23).
         for (b in books) if (b.id != skip) b.draw(canvas, this)
         val holders = contents.containersOn(divider)
-        // Pockets and loops never close: they are drawn with the tools they hold.
-        for (h in holders) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, h.container.kind.alwaysOpen, skip)
+        for (h in holders) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, false, skip)
         for (it in contents.itemsOn(divider)) {
             if (it.stationery.id == skip) continue
             faded(canvas, it.stationery.id) {
@@ -199,7 +201,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         }
         holders.firstOrNull { it.container.id == open && it.container.id != skip && it.container.id != animating }?.let {
             drawContainer(canvas, contents, it, true, skip)
-            if (editPills && !it.container.kind.alwaysOpen) drawEditPill(canvas, contents, it)
+            if (editPills && it.container.kind.opens) drawEditPill(canvas, contents, it)
         }
         holders.firstOrNull { it.container.id == animating && it.container.id != skip }?.let { drawOpening(canvas, contents, it, openness, skip) }
     }
@@ -221,6 +223,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         bounds(contents, h, false, from); bounds(contents, h, true, to)
         val e = 1f - (1f - t) * (1f - t) * (1f - t)
         mid.set(from.left + (to.left - from.left) * e, from.top + (to.top - from.top) * e, from.right + (to.right - from.right) * e, from.bottom + (to.bottom - from.bottom) * e)
+        if (h.container.kind == ContainerKind.POCKET) { drawContainer(canvas, contents, h, true, skip, RectF(mid), e); return }
         canvas.save(); canvas.clipRect(mid.left - 1f, mid.top - 1f, mid.right + 2f, mid.bottom + 2f)
         canvas.saveLayerAlpha(null, (255 * (t * 1.5f).coerceAtMost(1f)).toInt())
         drawContainer(canvas, contents, h, true, skip)
@@ -236,18 +239,22 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         ContainerKind.TAPE_RING -> RING_W to RING_H
         ContainerKind.KEEPSAKE -> KeepsakeArt.size(keepsakeTool(contents, h.container.id))
         ContainerKind.TYPE_CASE -> CASE_W to CASE_H
-        // Pockets and loops look the same open or closed; a pocket widens with what it holds.
-        ContainerKind.POCKET -> (16f + maxOf(contents.itemsIn(h.container.id).size, 2) * POUCH_PITCH) to POCKET_H
+        // A pocket widens with what it holds.
+        ContainerKind.POCKET -> pocketWidth(contents.itemsIn(h.container.id).size, POUCH_PITCH) to POCKET_H
         // A loop is as wide as the tool it holds, plus a little to wrap round it (owner, 2026-12-20).
         ContainerKind.LOOP -> (contents.itemsIn(h.container.id).firstOrNull()?.let { ToolSize.of(it.stationery.tool).widthMm + 6f } ?: LOOP_W).coerceAtLeast(14f) to 100f
     }
+
+    /** A pocket's width with its [n] tools [pitch] apart, closer when there are too many for the face. */
+    private fun pocketWidth(n: Int, pitch: Float) = (16f + maxOf(n, 2) * pitch).coerceAtMost(FACE_W.toFloat() - 2 * EDGE)
 
     private fun openSize(contents: BagContents, h: BagContents.Holder): Pair<Float, Float> {
         val n = contents.itemsIn(h.container.id).size
         return when (h.container.kind) {
             ContainerKind.PEN_ROLL -> (16f + maxOf(n, 3) * ROLL_PITCH) to 112f
             ContainerKind.POUCH -> maxOf(closedSize(contents, h).first, 16f + maxOf(n, 3) * POUCH_PITCH) to 112f
-            ContainerKind.POCKET, ContainerKind.LOOP, ContainerKind.KEEPSAKE -> closedSize(contents, h)
+            ContainerKind.LOOP, ContainerKind.KEEPSAKE -> closedSize(contents, h)
+            ContainerKind.POCKET -> pocketWidth(n, POCKET_SPREAD) to POCKET_H + POCKET_RAISE
             ContainerKind.STICKER_BOOK -> SPREAD_W to SPREAD_H
             ContainerKind.TYPE_CASE -> { val cols = caseCols(n); (2 * CASE_RIM + cols * caseCell(cols)) to (2 * CASE_RIM + maxOf(1, (n + cols - 1) / cols) * CASE_ROW) }
             ContainerKind.TAPE_RING -> { val cols = ringCols(n); (14f + cols * rollCell(cols)) to (13f + maxOf(1, (n + cols - 1) / cols) * ROLL_ROW) }
@@ -272,8 +279,10 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         val (cw, ch) = closedSize(contents, h)
         val cx = h.place.xMm.toFloat().coerceIn(EDGE, FACE_W.toFloat() - EDGE - cw)
         val cy = h.place.yMm.toFloat().coerceIn(EDGE, FACE_H.toFloat() - EDGE - ch)
-        if (!open || h.container.kind.alwaysOpen) return out.apply { set(cx, cy, cx + cw, cy + ch) }
+        if (!open || !h.container.kind.opens) return out.apply { set(cx, cy, cx + cw, cy + ch) }
         val (ow, oh) = openSize(contents, h)
+        // A pocket is sewn on: only its tools move, up and out to both sides as far as there is room.
+        if (h.container.kind == ContainerKind.POCKET) return out.apply { left = (cx + (cw - ow) / 2).coerceIn(EDGE, FACE_W.toFloat() - EDGE - ow); set(left, maxOf(EDGE, cy - POCKET_RAISE), left + ow, cy + ch) }
         var x = if (cx + ow <= FACE_W - EDGE) cx else cx + cw - ow
         var y = if (cy + oh <= FACE_H - EDGE) cy else cy + ch - oh
         x = x.coerceIn(EDGE, (FACE_W.toFloat() - EDGE - ow).coerceAtLeast(EDGE))
@@ -286,11 +295,12 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
      * ([left], [top]): it keeps the edge it grew from, so it opens again exactly there.
      */
     fun placeForOpenAt(contents: BagContents, h: BagContents.Holder, left: Float, top: Float): Pair<Double, Double> {
-        if (h.container.kind.alwaysOpen) return left.toDouble() to top.toDouble()
+        if (!h.container.kind.opens) return left.toDouble() to top.toDouble()
         val (cw, ch) = closedSize(contents, h); val (ow, oh) = openSize(contents, h)
         val l = left.coerceIn(EDGE, (FACE_W.toFloat() - EDGE - ow).coerceAtLeast(EDGE))
         val t = top.coerceIn(EDGE, (FACE_H.toFloat() - EDGE - oh).coerceAtLeast(EDGE))
         val now = bounds(contents, h, true, RectF()); val closed = bounds(contents, h, false, RectF())
+        if (h.container.kind == ContainerKind.POCKET) return (left + closed.left - now.left).toDouble() to (top + closed.top - now.top).toDouble()
         // Grown back from the right (or bottom) edge: keep the closed one under that edge.
         val x = if (now.left < closed.left - 0.5f) l + ow - cw else l
         val y = if (now.top < closed.top - 0.5f) t + oh - ch else t
@@ -337,10 +347,12 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             return (b.left + CASE_RIM + cell * (i % cols + 0.5f)) to (b.top + CASE_RIM + (i / cols) * CASE_ROW + (CASE_ROW - ToolSize.of(ToolType.LETTERING).lengthMm) / 2)
         }
         if (h.container.kind == ContainerKind.LOOP) return b.centerX() to b.top
-        if (h.container.kind == ContainerKind.POCKET) return (b.left + 8f + POUCH_PITCH * i + POUCH_PITCH / 2) to (b.top + 1f)
+        if (h.container.kind == ContainerKind.POCKET) return (b.left + 8f + pocketPitch(b, ringHolds) * (i + 0.5f)) to (b.top + 1f)
         val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
         return (b.left + 8f + pitch * i + pitch / 2) to (b.top + 5f)
     }
+
+    private fun pocketPitch(b: RectF, n: Int) = (b.width() - 16f) / maxOf(n, 2)
 
     /** Which pair of pages each sticker book lies open at (BAG-16: leafed through), for as long as the bag is shown. */
     private val spreads = HashMap<Id, Int>()
@@ -507,8 +519,8 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
                 canvas.restore()
             }
         }
-        if (now < all - 1) curl(canvas, b.right - 2.2f, b.bottom - 2.2f, -1f)
-        if (now > 0) curl(canvas, b.left + 2.2f, b.bottom - 2.2f, 1f)
+        if (now < all - 1) corner.draw(canvas, b.right - 2.2f, b.bottom - 2.2f, -1f)
+        if (now > 0) corner.draw(canvas, b.left + 2.2f, b.bottom - 2.2f, 1f)
     }
 
     /** Dotted places waiting for stickers, on the first page of an empty book. */
@@ -517,24 +529,14 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         for (i in 0 until 4) { val cw = (b.width() / 2 - 14f) / BOOK_COLS; val x = b.left + 7f + cw * (i % BOOK_COLS + 0.5f); val y = b.top + 8f + (i / BOOK_COLS) * STICKER_ROW; r.set(x - 8f, y, x + 8f, y + 18f); canvas.drawRoundRect(r, 3f, 3f, stitchDark) }
     }
 
-    /** A page corner turned up at ([x], [y]): tapping it leafs on. */
-    private fun curl(canvas: Canvas, x: Float, y: Float, dir: Float) {
-        val s = LEAF_MM * 0.72f
-        leafPath.reset(); leafPath.moveTo(x, y); leafPath.lineTo(x + dir * s, y); leafPath.lineTo(x, y - s); leafPath.close()
-        page.color = 0xFFDCCFB4.toInt(); canvas.drawPath(leafPath, page)
-        leafPath.reset(); leafPath.moveTo(x + dir * s, y); leafPath.quadTo(x + dir * s * 0.9f, y - s * 0.75f, x + dir * s * 0.82f, y - s * 0.82f); leafPath.quadTo(x + dir * s * 0.7f, y - s * 0.9f, x, y - s); leafPath.close()
-        page.color = 0x30000000; canvas.save(); canvas.translate(dir * 0.5f, -0.5f); canvas.drawPath(leafPath, page); canvas.restore()
-        page.color = 0xFFFFFDF6.toInt(); canvas.drawPath(leafPath, page)
-    }
-
     private val page = Paint(Paint.ANTI_ALIAS_FLAG)
     private val leafPath = Path()
+    private val corner = PageCorner()
 
     private val cb = RectF()
     private val darker = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    private fun drawContainer(canvas: Canvas, contents: BagContents, h: BagContents.Holder, open: Boolean, skip: Id?) {
-        val b = bounds(contents, h, open, cb)
+    private fun drawContainer(canvas: Canvas, contents: BagContents, h: BagContents.Holder, open: Boolean, skip: Id?, b: RectF = bounds(contents, h, open, cb), out: Float = if (open) 1f else 0f) {
         val c = h.container
         val inside = contents.itemsIn(c.id)
         bagPaint.color = c.argb
@@ -576,17 +578,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
                 var x = b.left + 8f
                 while (x <= b.right - 8f) { canvas.drawLine(x, b.top + 58f, x, b.top + 76f, stitch); x += ROLL_PITCH }
             }
-            ContainerKind.POCKET -> {
-                // A patch pocket: the tools stand in it, the front panel over their lower parts.
-                r.set(b.left, b.top + POCKET_LIP, b.right, b.bottom); canvas.drawRoundRect(r.apply { offset(0.8f, 1.2f) }, 6f, 6f, shadow)
-                drawInside(canvas, h, b, inside, skip)
-                r.set(b.left, b.top + POCKET_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 6f, 6f, bagPaint)
-                // A folded hem along the open top, and stitching round the sewn sides.
-                r.set(b.left, b.top + POCKET_LIP, b.right, b.top + POCKET_LIP + 6f); canvas.drawRoundRect(r, 3f, 3f, darker)
-                r.set(b.left + 2.5f, b.top + POCKET_LIP + 8f, b.right - 2.5f, b.bottom - 2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
-                canvas.drawLine(b.left + 3f, b.top + POCKET_LIP + 3f, b.right - 3f, b.top + POCKET_LIP + 3f, stitch)
-                writtenFront(canvas, contents, h, open)
-            }
+            ContainerKind.POCKET -> drawPocket(canvas, contents, h, b, out, inside, skip)
             ContainerKind.LOOP -> {
                 // One elastic loop: the tool passes through it, the band across its barrel.
                 drawInside(canvas, h, b, inside, skip)
@@ -599,28 +591,54 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
                 canvas.drawLine(b.left + 4.5f, b.top + LOOP_BAND_TOP + 2f, b.right - 4.5f, b.top + LOOP_BAND_TOP + 2f, stitch)
                 canvas.drawLine(b.left + 4.5f, b.top + LOOP_BAND_BOTTOM - 2f, b.right - 4.5f, b.top + LOOP_BAND_BOTTOM - 2f, stitch)
             }
-            ContainerKind.POUCH -> if (!open) {
-                canvas.drawRoundRect(b, 7f, 7f, bagPaint)
-                canvas.drawLine(b.left + 6f, b.top + 7f, b.right - 6f, b.top + 7f, zip)
-                r.set(b.right - 14f, b.top + 4f, b.right - 9f, b.top + 14f); canvas.drawRoundRect(r, 1.5f, 1.5f, darker)
-                r.set(b.left + 3f, b.top + 11f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
-                writtenFront(canvas, contents, h, false)
-            } else {
-                // Unzipped: the back panel with the tools standing in it, the front lip over their lower ends.
-                darker.color = Shade.mix(c.argb, 0xFF000000.toInt(), 0.35f)
-                canvas.drawRoundRect(b, 7f, 7f, darker)
-                drawInside(canvas, h, b, inside, skip)
-                if (c.material != "mesh") {
-                    r.set(b.left, b.top + POUCH_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, bagPaint)
-                    canvas.drawLine(b.left + 6f, b.top + 68f, b.right - 6f, b.top + 68f, zip)
-                    r.set(b.left + 3f, b.top + 72f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
-                } else {
-                    meshPaint.color = (c.argb and 0x00FFFFFF) or 0x66000000
-                    r.set(b.left, b.top + POUCH_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, meshPaint)
-                }
-                writtenFront(canvas, contents, h, true)
-            }
+            ContainerKind.POUCH -> drawPouch(canvas, contents, h, b, open, inside, skip)
         }
+    }
+
+    /** A zipped pouch, or unzipped with its tools lying in it. */
+    private fun drawPouch(canvas: Canvas, contents: BagContents, h: BagContents.Holder, b: RectF, open: Boolean, inside: List<BagContents.Item>, skip: Id?) {
+        val c = h.container
+        if (!open) {
+        canvas.drawRoundRect(b, 7f, 7f, bagPaint)
+        canvas.drawLine(b.left + 6f, b.top + 7f, b.right - 6f, b.top + 7f, zip)
+        r.set(b.right - 14f, b.top + 4f, b.right - 9f, b.top + 14f); canvas.drawRoundRect(r, 1.5f, 1.5f, darker)
+        r.set(b.left + 3f, b.top + 11f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
+        writtenFront(canvas, contents, h, false)
+    } else {
+        // Unzipped: the tools lie over the front lip, so their tips show too (owner, 2026-12-30).
+        darker.color = Shade.mix(c.argb, 0xFF000000.toInt(), 0.35f)
+        canvas.drawRoundRect(b, 7f, 7f, darker)
+        if (c.material != "mesh") {
+            r.set(b.left, b.top + POUCH_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, bagPaint)
+            canvas.drawLine(b.left + 6f, b.top + 68f, b.right - 6f, b.top + 68f, zip)
+            r.set(b.left + 3f, b.top + 72f, b.right - 3f, b.bottom - 3f); canvas.drawRoundRect(r, 5f, 5f, stitch)
+        } else {
+            meshPaint.color = (c.argb and 0x00FFFFFF) or 0x66000000
+            r.set(b.left, b.top + POUCH_LIP, b.right, b.bottom); canvas.drawRoundRect(r, 7f, 7f, meshPaint)
+        }
+        writtenFront(canvas, contents, h, true)
+        drawInside(canvas, h, b, inside, skip, lying = true)
+        }
+    }
+
+    /**
+     * A patch pocket: the tools stand in it, the front panel over their lower parts. [out] is how far they
+     * have come up out of it: then they lie spread in front of the panel, tips and all, within [b].
+     */
+    private fun drawPocket(canvas: Canvas, contents: BagContents, h: BagContents.Holder, b: RectF, out: Float, inside: List<BagContents.Item>, skip: Id?) {
+        val p = bounds(contents, h, false, RectF()).apply { top += POCKET_LIP }
+        r.set(p); canvas.drawRoundRect(r.apply { offset(0.8f, 1.2f) }, 6f, 6f, shadow)
+        if (out < 1f) drawInside(canvas, h, b, inside, skip)
+        canvas.drawRoundRect(p, 6f, 6f, bagPaint)
+        // A folded hem along the open top, and stitching round the sewn sides.
+        r.set(p.left, p.top, p.right, p.top + 6f); canvas.drawRoundRect(r, 3f, 3f, darker)
+        r.set(p.left + 2.5f, p.top + 8f, p.right - 2.5f, p.bottom - 2.5f); canvas.drawRoundRect(r, 4f, 4f, stitch)
+        canvas.drawLine(p.left + 3f, p.top + 3f, p.right - 3f, p.top + 3f, stitch)
+        writtenFront(canvas, contents, h, false)
+        if (out <= 0f) return
+        if (out < 1f) canvas.saveLayerAlpha(null, (255 * out).toInt())
+        drawInside(canvas, h, b, inside, skip, lying = true)
+        if (out < 1f) canvas.restore()
     }
 
     /**
@@ -629,7 +647,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
      * writing shows on its lip while it is open. Null for the rest.
      */
     fun front(contents: BagContents, h: BagContents.Holder, open: Boolean): RectF? {
-        val b = bounds(contents, h, open)
+        val b = bounds(contents, h, open && h.container.kind != ContainerKind.POCKET)
         return when (h.container.kind) {
             ContainerKind.KEEPSAKE -> KeepsakeArt.front(b)
             ContainerKind.POCKET -> b.apply { top += POCKET_LIP }
@@ -660,7 +678,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
     /** Whether ([mx], [my]) is on the open holder's edit pill (with a little slack for a finger). */
     fun onEditPill(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): Boolean {
         if (!editPills) return false
-        val h = contents.containersOn(divider ?: return false).firstOrNull { it.container.id == open && !it.container.kind.alwaysOpen } ?: return false
+        val h = contents.containersOn(divider ?: return false).firstOrNull { it.container.id == open && it.container.kind.opens } ?: return false
         val p = editPillRect(contents, h, RectF())
         return mx in p.left - 2f..p.right + 2f && my in p.top - 2f..p.bottom + 2f
     }
@@ -692,13 +710,16 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
 
     private var labelOf: ((Id) -> LabelInk)? = null
 
-    private fun drawInside(canvas: Canvas, h: BagContents.Holder, b: RectF, inside: List<BagContents.Item>, skip: Id?) {
+    private fun drawInside(canvas: Canvas, h: BagContents.Holder, b: RectF, inside: List<BagContents.Item>, skip: Id?, lying: Boolean = false) {
+        ringHolds = inside.size
         inside.forEachIndexed { i, it ->
             if (it.stationery.id == skip) return@forEachIndexed
             val (x, y) = slot(h, b, i)
             faded(canvas, it.stationery.id) {
                 canvas.save(); canvas.translate(x, y)
-                tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(styleOf))
+                val st = it.stationery.style?.let(styleOf)
+                if (lying) tools.drawShadow(canvas, it.stationery.tool, st, 0.8f, 1.2f)
+                tools.draw(canvas, it.stationery.tool, st)
                 labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
                 canvas.restore()
             }
@@ -735,7 +756,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         val hs = contents.containersOn(divider ?: return null).filter { showsContents(it, open) }
         // The open one lies over everything; otherwise the last drawn is on top.
         for (h in hs.sortedBy { if (it.container.id == open) 1 else 0 }.asReversed()) {
-            val b = bounds(contents, h, true, cb)
+            val b = bounds(contents, h, h.container.id == open, cb)
             if (!b.contains(mx, my)) continue
             val inside = contents.itemsIn(h.container.id)
             if (h.container.kind == ContainerKind.LOOP) return inside.firstOrNull()
@@ -768,23 +789,28 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             }
             val pitch = if (h.container.kind == ContainerKind.PEN_ROLL) ROLL_PITCH else POUCH_PITCH
             if (mx < b.left + 8f) continue
-            // In a pocket only the tops above the lip are the tools; the panel is the pocket.
-            if (h.container.kind == ContainerKind.POCKET && my > b.top + POCKET_LIP + 4f) continue
+            if (h.container.kind == ContainerKind.POCKET) { inPocket(b, inside, h.container.id == open, mx, my)?.let { return it }; continue }
             inside.getOrNull(((mx - b.left - 8f) / pitch).toInt())?.let { return it }
         }
         return null
     }
 
+    /** The tool of a pocket there: only its top above the lip, or all of it once it has come up. The rest is the pocket. */
+    private fun inPocket(b: RectF, inside: List<BagContents.Item>, up: Boolean, mx: Float, my: Float): BagContents.Item? {
+        val it = inside.getOrNull(((mx - b.left - 8f) / pocketPitch(b, inside.size)).toInt()) ?: return null
+        return it.takeIf { _ -> my <= b.top + if (up) ToolSize.of(it.stationery.tool).lengthMm + 3f else POCKET_LIP + 4f }
+    }
+
     /** The holder [item] is in, if it is in one. */
     fun holderOf(contents: BagContents, item: BagContents.Item): BagContents.Holder? = item.place.container?.let(contents::container)
 
-    /** Where the item stands when its container is open, for dragging it out. */
-    fun slotOf(contents: BagContents, h: BagContents.Holder, item: Id): Pair<Float, Float>? {
+    /** Where the item stands in its holder, which shows it, for dragging it out; [open] is the holder that is open. */
+    fun slotOf(contents: BagContents, h: BagContents.Holder, item: Id, open: Id?): Pair<Float, Float>? {
         val i = contents.itemsIn(h.container.id).indexOfFirst { it.stationery.id == item }
         if (i < 0) return null
         ringHolds = contents.itemsIn(h.container.id).size
         if (h.container.kind == ContainerKind.KEEPSAKE) return KeepsakeArt.toolAt(bounds(contents, h, true, cb), contents.itemsIn(h.container.id)[i].stationery.tool)
-        return slot(h, bounds(contents, h, true, cb), i)
+        return slot(h, bounds(contents, h, h.container.id == open, cb), i)
     }
 
     fun drawItem(canvas: Canvas, tool: ToolType, style: Id?, x: Float, y: Float, rot: Float, lifted: Boolean, label: LabelInk = LabelInk.EMPTY, owner: Id? = null) {
@@ -801,35 +827,10 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         canvas.restore()
     }
 
-    /**
-     * A tool's name tape in its own millimetres (tip at the top): written straight on with real
-     * ink, and shaded across the barrel after the ink so tape and writing both wrap round it
-     * (owner, 2026-12-19: the flat label looked stuck on the picture, not on the pen).
-     */
     private fun nameTape(canvas: Canvas, tool: ToolType, owner: Id?, stored: LabelInk) {
         val label = shown(owner, stored)
-        val s = ToolSize.of(tool)
-        if (label.space != LabelInk.Space.OBJECT) { LabelArt.nameTape(canvas, label, s.widthMm, s.lengthMm); return }
-        val t = s.nameTape(tape)
-        val curve = t.width() * 0.12f
-        tapePath.reset()
-        tapePath.moveTo(t.left, t.top); tapePath.quadTo(t.centerX(), t.top + curve, t.right, t.top)
-        tapePath.lineTo(t.right, t.bottom); tapePath.quadTo(t.centerX(), t.bottom + curve, t.left, t.bottom); tapePath.close()
-        tapePaint.shader = null; tapePaint.color = 0x30000000
-        canvas.save(); canvas.translate(0.25f, 0.4f); canvas.drawPath(tapePath, tapePaint); canvas.restore()
-        tapePaint.color = LabelArt.TAPE; canvas.drawPath(tapePath, tapePaint)
-        canvas.save(); canvas.clipPath(tapePath)
-        if (owner != null) drawInk(canvas, owner, label) else label.strokes.forEach { LabelArt.stroke(canvas, it) }
-        // Light from the upper left: a bright band, then the barrel turning away into shade.
-        tapePaint.shader = LinearGradient(t.left, 0f, t.right, 0f,
-            intArrayOf(0x40000000, 0x00000000, 0x30FFFFFF, 0x00000000, 0x48000000), floatArrayOf(0f, 0.18f, 0.32f, 0.62f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawPath(tapePath, tapePaint); tapePaint.shader = null
-        canvas.restore()
+        NameTape.draw(canvas, tool, label) { if (owner != null) drawInk(canvas, owner, label) else label.strokes.forEach { LabelArt.stroke(canvas, it) } }
     }
-
-    private val tape = RectF()
-    private val tapePath = Path()
-    private val tapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private fun tab(canvas: Canvas, tabX: Float, argb: Int, icon: String, front: Boolean, stored: LabelInk, owner: Id? = null) {
         val label = shown(owner, stored)
