@@ -4,6 +4,10 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.8.1
+
+- The help guide's pictures show the buttons where they are now.
+
 ## 0.8.0
 
 - The bag's quick slots, the book and chapter buttons, and the buttons for a new note, a passage and a
