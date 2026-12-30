@@ -132,6 +132,38 @@ class TapeTest {
         assertTrue(Fastening(listOf(a, b, t)).grip(a.id).fixed)
     }
 
+    /** Owner, 2026-12-30: a gap or overhang so small that it is clearly an accident is ignored. */
+    @Test fun aSliverOfPaperBetweenTwoPhotosDoesNotHoldThem() {
+        // Square on, turned and scaled; the gap runs straight across the strip or aslant.
+        for (turn in listOf(0f, 33f, 90f)) for (scale in listOf(1f, 2f)) for (slant in listOf(0.0, 8.0)) for (gap in listOf(0.3, 0.7, 1.0, 1.3, 1.8, 2.2, 3.0)) {
+            val a = photo(20.0, 20.0); val b = photo(60.0 + gap, 20.0); val t = tape(45.0, 35.0 - slant, 75.0, 35.0 + slant)
+            val base = photo(0.0, 0.0); val to = base.placedAt(60.0, 40.0, turn, scale)
+            // Scaled up, the same gap is wider on the paper.
+            val all = listOf(a, b, t).map { Fastening.carried(it, base, to) }
+            val g = Fastening(all).grip(a.id)
+            assertEquals(gap * scale > 1.5, g.fixed, "gap $gap, turned $turn, scale $scale, slant $slant")
+            assertEquals(setOf(a.id, b.id, t.id), g.with.ids())
+        }
+    }
+
+    @Test fun tapeStickingOutASliverPastAPhotoDoesNotHoldIt() {
+        for (past in listOf(0.4, 1.0, 1.3, 1.8, 2.5, 6.0)) {
+            val p = photo(20.0, 20.0)
+            // Past its end, and along its whole side.
+            fun strip(x: Double, y: Double, w: Double) = thing(SurfaceKind.TAPE, x, y, w, 12.0)
+            for (t in listOf(strip(40.0, 30.0, 20.0 + past), strip(25.0, 38.0 + past, 30.0))) {
+                val f = Fastening(listOf(p, t))
+                assertEquals(past > 1.5, f.grip(p.id).fixed, "$past past")
+                assertEquals(if (past > 1.5) setOf(p.id) else emptySet(), f.held)
+            }
+        }
+    }
+
+    @Test fun narrowTapeStillHolds() {
+        val p = photo(20.0, 20.0)
+        for (w in listOf(1.0, 2.0, 3.0)) assertTrue(Fastening(listOf(p, thing(SurfaceKind.TAPE, 50.0, 30.0, 20.0, w))).grip(p.id).fixed, "$w wide")
+    }
+
     @Test fun aJoinedPairSetDownOnAnotherPhotoDoesNotStickToIt() {
         val c = photo(0.0, 0.0, 150.0, 120.0)
         val a = photo(20.0, 20.0); val b = photo(58.0, 20.0); val t = tape(50.0, 35.0, 70.0, 35.0)
