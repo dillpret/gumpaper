@@ -552,7 +552,7 @@ class PhotoTest {
             assertEquals(BackPriority.Action.RESTORE_DRAWING_TOOL, on(s) { _ -> study.back() })
             on(s) { _ -> assertTrue(study.hand.tweezers == null) }
 
-            // A note for the margin, then a sticky note tapped over into it, still in the hand, and laid.
+            // A note for the margin. A sticky note starts in it, goes over to the Bible and back by a tap, still in the hand, and is laid.
             on(s) { _ -> study.notes.newNotePressed() }
             val y = page.height * 0.3f
             stroke(s, (0..30).map { i -> floatArrayOf(page.left + page.width * 0.4f + i * 5f, y) }); steps++
@@ -560,6 +560,9 @@ class PhotoTest {
             Thread.sleep(900)
             on(s) { _ -> study.hand.pickFromBag(study.bag.workshopContents().items.first { it.stationery.tool == ToolType.STICKY_NOTE && it.stationery.trashedAt == null }) }
             waitFor("note held") { held() != null }
+            on(s) { _ -> assertNotNull("it starts in the note in hand", margin.layer.pending) }
+            press(s, page.left + page.width * 0.5f, page.height * 0.55f, 50)
+            waitFor("over on the Bible") { on(s) { _ -> page.layer.pending != null && margin.layer.pending == null } }
             shot("85-note-over-bible")
             val spot = on(s) { _ -> val sec = margin.sections.first { it.note.id == study.notes.focused }; floatArrayOf(margin.left + margin.width * 0.5f, margin.top + margin.screenY(sec.originY + 4.0)) }
             press(s, spot[0], spot[1], 50)

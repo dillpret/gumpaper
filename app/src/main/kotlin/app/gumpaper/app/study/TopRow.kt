@@ -38,7 +38,7 @@ internal class TopRow(table: StudyTable, private val press: Press) : StudyPart(t
     val prev = Ui.pill(context, "‹") { press.step(-1) }
     val next = Ui.pill(context, "›") { press.step(1) }
     private val gap = Ui.dp(context, 8f).toInt()
-    /** The reference pill with its previous and next pills, kept centred over the Bible panel. */
+    /** The reference pill with its previous and next pills, between the satchel and the buttons. */
     val nav = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
         listOf(prev, reference, next).forEach { addView(it, wrapped(gap / 2, gap / 2)) }
@@ -59,8 +59,8 @@ internal class TopRow(table: StudyTable, private val press: Press) : StudyPart(t
     /** SCOPE-12: the help guide, always in reach at the end of the row. */
     private val help = Ui.iconPill(context, IconDrawable.Icon.HELP, "Help guide") { press.help() }
 
-    // CTRL-01: New note, Undo and Redo in one row along the top, on the writing-hand side of
-    // the Bible panel (owner, 2026-12-20). The focused note's swatch sits on the inner end, so
+    // CTRL-01: New note, Undo and Redo in one row along the top, in the writing-hand corner
+    // (owner, 2026-12-20). The focused note's swatch sits on the inner end, so
     // the buttons never move when it comes and goes.
     val buttons = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -141,23 +141,21 @@ internal class TopRow(table: StudyTable, private val press: Press) : StudyPart(t
     }
 
     /**
-     * All the chrome is along the top edge (owner, 2026-12-20), so the Bible panel keeps its whole
-     * width: the satchel on the non-writing-hand side, New note, Undo and Redo at the panel's
-     * writing-hand edge, and the reference pills between them. When the panel is too narrow for
-     * one row, they drop to rows below the satchel, so nothing ever covers a button
-     * ([TopChrome]). The book's first line rests clear of all of it.
-     * An open notebook covers the whole screen, so its controls spread over the whole width.
+     * All the chrome is along the top edge (owner, 2026-12-20), so the papers keep their whole
+     * width: the satchel in the non-writing-hand corner, New note, Undo and Redo in the other, and
+     * the reference pills between them. They float over the Bible and its margin alike, in the same
+     * place wherever the divider is (owner, 2026-12-30). When the screen is too narrow for one row,
+     * they drop to rows below the satchel, so nothing ever covers a button ([TopChrome]). The
+     * book's first line rests clear of all of it.
      */
     fun place() {
         val w = screen.width
         if (w == 0) return
         page.chromeLeftPx = 0f; page.chromeRightPx = 0f
         val open = notebook
-        val (panelStart, panelEnd) = panelSpan(w)
         val clusterW = (buttons.width + hiddenSwatch()).toFloat()
         val p = TopChrome.place(
-            screenWidth = w.toFloat(), panelLeft = panelStart, panelRight = panelEnd,
-            satchelRight = satchelEnd(w),
+            screenWidth = w.toFloat(), satchelRight = satchelEnd(w),
             satchelBottom = satchel.bottom.toFloat(),
             clusterWidth = clusterW, clusterHeight = buttons.height.toFloat(),
             navWidth = nav.width.toFloat(), navHeight = nav.height.toFloat(),
@@ -170,12 +168,6 @@ internal class TopRow(table: StudyTable, private val press: Press) : StudyPart(t
         nav.translationX = (if (leftHanded) w - p.navLeft - nav.width else p.navLeft) - nav.left
         nav.translationY = p.navTop - nav.top
         if (open != null) open.view.chromeTopPx = p.bottom.coerceAtLeast(Ui.dp(context, 72f)) else page.chromeTopPx = p.bottom
-    }
-
-    /** From where to where the open book's panel runs, seen from the side the satchel hangs on. */
-    private fun panelSpan(w: Int): Pair<Float, Float> {
-        val (start, end) = if (notebook != null) 0 to w else if (leftHanded) w - page.right to w - page.left else page.left to page.right
-        return start.toFloat() to end.toFloat()
     }
 
     private fun satchelEnd(w: Int): Float = if (satchel.width == 0) 0f else (if (leftHanded) w - satchel.left else satchel.right).toFloat()

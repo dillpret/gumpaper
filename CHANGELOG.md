@@ -4,7 +4,7 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.8.0
+## 0.9.0
 
 - "Try it full screen" opens your sample in the real reader, so turning chapter pages, zooming, the
   magic margin, your pens and the bag all work as they will once it is bound. Nothing you do there is kept.
@@ -14,6 +14,16 @@ app. The everyday build is published with these words. How to pick the next numb
   own colour and now its own texture too.
 - Binding a notebook has the same tools as binding a Bible: a sample that shrinks to fit, actual size,
   pinch to zoom, pages to move about in, wiping the test writing, and trying it full screen.
+
+## 0.8.0
+
+- The bag's quick slots, the book and chapter buttons, and the buttons for a new note, a passage and a
+  picture stay in one place, whatever you do with the divider. They float over the Bible and the magic
+  margin alike.
+- Pictures, stickers and sticky notes go into a note easily now. While you are writing in a note, a new
+  one starts in that note. You can also drag it over the divider, either way, until you place it.
+- A note with nothing left in it, on the Bible or in the margin, goes by itself once you leave it. Undo
+  brings it back.
 
 ## 0.7.2
 
