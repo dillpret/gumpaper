@@ -209,6 +209,7 @@ internal class DecorBoard(
     // ---- The view of it ----
 
     private val face = Face()
+    private val middle = CentrePull(face, on.kind, on.area)
     internal val gestures = ClipGestures(face)
     private var typing: Id? = null
 
@@ -224,7 +225,7 @@ internal class DecorBoard(
                 val was = field; field = v
                 // All it is joined to comes up with it (OBJECT-13).
                 if (v != null && was?.id != v.id) { from = pieces.firstOrNull { it.id == v.id }; riding = fastening.grip(v.id).with.map { it as PlacedObject } }
-                if (v == null) { from = null; riding = emptyList() }
+                if (v == null) { from = null; riding = emptyList(); middle.release() }
                 invalidate()
             }
         private var from: PlacedObject? = null
@@ -243,6 +244,7 @@ internal class DecorBoard(
                 else o.holds(at.x, at.y, if (min(o.visible.width, o.visible.height) * o.scale < SMALL_MM) slop / o.scale else 0.0)
             }.sortedBy { o -> if (o.letters != null || o.placement.toLocal(mx, my).let { o.holds(it.x, it.y) }) 0 else 1 }
         }
+        override fun pulled(c: Placed) = middle.pulled(c, seen.k)
         override fun fixed(c: Placed) = fastening.grip(c.id).fixed
         override fun toParent(c: Placed, x: Float, y: Float) = seen.toMm(x, y)
         override fun toView(c: Placed, xMm: Double, yMm: Double) = seen.toView(xMm, yMm)
@@ -269,6 +271,7 @@ internal class DecorBoard(
                 else riding.forEachIndexed { i, m -> float(canvas, if (m.id == h.id) h else Fastening.carried(m, f, h) as PlacedObject, i == 0) }
             }
             strip.strip?.let { float(canvas, it, true) }
+            middle.draw(canvas)
             canvas.restore()
             if (typing != null) return
             val s = held ?: selected?.let(::clipById)?.takeIf { !fixed(it) } ?: return
@@ -330,7 +333,7 @@ internal class DecorBoard(
         }
         val o = Decor.item(Id.new(), on.id, kind, look, size, 0.0, 0.0, 0f, scale * fit, keepsake, topKey())
         val c = o.centre
-        add(Decor.Piece(kept(o.placedAt(xMm = x - c.x, yMm = y - c.y))))
+        add(Decor.Piece(kept(middle.pulled(o.placedAt(xMm = x - c.x, yMm = y - c.y), seen.k) as PlacedObject))); middle.release()
         face.selected = o.id
         tellHeld(o.id)
     }
@@ -633,7 +636,7 @@ internal class DecorBoard(
 
     /** Let go at [to]: it lies on top there with all it is joined to, in one step (OBJECT-09, OBJECT-13). */
     private fun dropped(from: PlacedObject, to: PlacedObject) {
-        val end = kept(settled(to))
+        val end = kept(to)
         val all = fastening.grip(from.id).with.ifEmpty { listOf(from) }
         change(Fastening.restacked(all.map { if (it.id == from.id) end else Fastening.carried(it, from, end) }, top()).map { piece(it as PlacedObject) })
         tellHeld(from.id)
@@ -698,7 +701,7 @@ internal class DecorBoard(
         }
         open(TypedText.EMPTY, LetterSetting(style), spot, ::added)
     }
-    private fun added(t: LetterEditor.Typed?) { if (t != null) add(placed(Id.new(), t.lettering, t.xMm, t.yMm, t.rotDeg, 1f).let { it.with(item = settled(it.item)) }) }
+    private fun added(t: LetterEditor.Typed?) { if (t != null) add(placed(Id.new(), t.lettering, t.xMm, t.yMm, t.rotDeg, 1f).let { it.with(item = middle.settled(it.item)) }) }
 
     private fun typeIn(o: PlacedObject): Boolean {
         val was = words(o)
@@ -706,16 +709,9 @@ internal class DecorBoard(
         val room = if (on.kind == Kind.SPINE) on.area.height().toDouble() else on.area.width().toDouble()
         open(was.text, was.setting, LetterEditor.Spot(o.xMm, o.yMm, o.rotDeg, o.scale, roomMm = maxOf(room / o.scale, was.widthMm))) { t ->
             if (t == null) remove(setOf(o.id))
-            else if (t.lettering.text != was.text || t.lettering.setting != was.setting) change(listOf(placed(o.id, t.lettering, t.xMm, t.yMm, t.rotDeg, o.scale).let { it.with(item = settled(it.item).withSurface(it.item.surface.copy(orderKey = o.surface.orderKey))) }))
+            else if (t.lettering.text != was.text || t.lettering.setting != was.setting) change(listOf(placed(o.id, t.lettering, t.xMm, t.yMm, t.rotDeg, o.scale).let { it.with(item = middle.settled(it.item).withSurface(it.item.surface.copy(orderKey = o.surface.orderKey))) }))
         }
         return true
-    }
-
-    /** Words close to the middle of a cover or spine stand in the middle. */
-    private fun settled(o: PlacedObject): PlacedObject {
-        if (o.letters == null || on.kind != Kind.COVER && on.kind != Kind.SPINE) return o
-        val off = on.area.centerX() - o.centre.x
-        return if (abs(off) < (if (on.kind == Kind.SPINE) 3.0 else 1.6)) o.placedAt(xMm = o.xMm + off) else o
     }
 
     private fun open(text: TypedText, setting: LetterSetting, spot: LetterEditor.Spot, done: (LetterEditor.Typed?) -> Unit) {

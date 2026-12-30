@@ -70,7 +70,7 @@ internal class Decorating(val table: Worktable) {
     fun tapActs(at: PointF): Boolean {
         (spots.tabAt(at.x, at.y, addTab = false) as? Divider)?.let { return it.id != shop.divider }
         spots.toolAt(at.x, at.y)?.let { return it.stationery.id != shop.heldTool()?.stationery?.id }
-        return spots.holderAt(at.x, at.y)?.container?.kind?.alwaysOpen == false
+        return spots.holderAt(at.x, at.y)?.container?.kind?.opens == true
     }
 
     /** A tap: turns to another divider, takes a tool in hand (owner, 2026-12-20), lays what is in hand, or opens or closes a holder. */
@@ -80,7 +80,7 @@ internal class Decorating(val table: Worktable) {
         spots.toolAt(at.x, at.y)?.let { shop.takeUp(it); return }
         if (e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER && reach(at)) return
         if (layAt(at)) return
-        spots.holderAt(at.x, at.y)?.takeIf { !it.container.kind.alwaysOpen }?.let { h -> shop.openContainer = h.container.id.takeIf { it != shop.openContainer } }
+        spots.holderAt(at.x, at.y)?.takeIf { it.container.kind.opens }?.let { h -> shop.openContainer = h.container.id.takeIf { it != shop.openContainer } }
     }
 
     /** Something laid on the bag at a face point, brought up close with its handles out: true when there was something. */
@@ -134,7 +134,7 @@ private class TapDown(private val mode: Decorating, e: MotionEvent) : TableGestu
     override fun up(e: MotionEvent) { if (mode.tapped(e, downX, downY)) mode.tap(e) }
 }
 
-/** Off all that can be written on: a tool where the finger lifts is taken in hand. */
+/** Off all that can be written on: a tool where the finger lifts is taken in hand, or is there already. */
 private class ToolTap(private val mode: Decorating) : TableGesture() {
-    override fun up(e: MotionEvent) { mode.table.run { camera.toMm(e.x, e.y).let { spots.toolAt(it.x, it.y) } }?.let(mode.shop::takeUp) }
+    override fun up(e: MotionEvent) { mode.table.run { camera.toMm(e.x, e.y).let { spots.toolAt(it.x, it.y) ?: shop.heldTool()?.takeIf { _ -> onInHand(it.x, it.y) } } }?.let(mode.shop::takeUp) }
 }
