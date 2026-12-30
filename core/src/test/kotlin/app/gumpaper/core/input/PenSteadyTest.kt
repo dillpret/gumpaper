@@ -135,6 +135,14 @@ class PenSteadyTest {
         }
     }
 
+    /** As recorded: nearly at rest, then a dead straight run of a few reports, a millimetre each, with the pressure unchanged, and a lift. */
+    @Test fun aDashMadeUpAsThePenLiftsIsDropped() {
+        for (hand in listOf(Hand { 10.0 to 20.0 }, straight(10.0), straight(50.0))) for (long in 2..5) for (first in listOf(1f, 2f)) {
+            val r = write(hand, light, noise = 0.01) { i, s -> (i - 360 + long).let { k -> if (k >= 0) PenSample(s.x - first - 0.8f * k, s.y - 0.7f * (first + 0.8f * k), s.pressure, s.timeMs) else s } }
+            assertTrue(farthest(r.out, hand) < 1.3, "$long reports, $first mm at first, leave ${farthest(r.out, hand)}")
+        }
+    }
+
     @Test fun aPenThatPressesLessButWritesOnLosesNothing() {
         val r = write(straight(60.0), light) { i, s -> PenSample(s.x, s.y, if (i >= 100) 0.1f else 0.6f, s.timeMs) }
         assertEquals(0, r.dropped); assertEquals(r.raw.size, r.out.size)
@@ -149,12 +157,12 @@ class PenSteadyTest {
         }
     }
 
-    @Test fun aRealFlickIsBelievedAtItsNextPoint() {
+    @Test fun aRealFlickIsBelievedOnceItLasts() {
         // The pen rests, then shoots off at 1.5 metres a second.
         val hand = Hand { t -> (if (t < 500) 10.0 else 10 + (t - 500) * 1.5) to 20.0 }
-        val r = write(hand, light, ms = 560)
+        val r = write(hand, light, ms = 580)
         assertEquals(0, r.dropped); assertEquals(r.raw.size, r.out.size)
-        assertTrue(r.longestWait <= 5, "waited ${r.longestWait} ms")
+        assertTrue(r.longestWait <= 30, "waited ${r.longestWait} ms")
     }
 
     @Test fun aPenThatReallyIsElsewhereIsFollowed() {
