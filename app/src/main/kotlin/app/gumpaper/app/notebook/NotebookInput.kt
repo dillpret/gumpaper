@@ -83,9 +83,9 @@ class NotebookInput(
         return MmRect(minOf(x, stencilX), minOf(y, stencilY), maxOf(x, stencilX), maxOf(y, stencilY))
     }
 
-    /** Keeps an area on its page (a continuous canvas has no edges to keep to where it is endless). */
+    /** Keeps an area on its page. */
     private fun clampToPage(i: Int, r: MmRect): MmRect {
-        val size = view.pages.getOrNull(i)?.size ?: return r
+        val size = view.areaOf(i)
         val w = minOf(r.width, size.width); val h = minOf(r.height, size.height)
         val x = r.minX.coerceIn(0.0, size.width - w); val y = r.minY.coerceIn(0.0, size.height - h)
         return MmRect(x, y, x + w, y + h)
@@ -160,9 +160,7 @@ class NotebookInput(
         override fun viewToSurface() = view.screenToPage(index)
         override fun stack(erasing: Boolean): SurfaceStack {
             if (!view.paged) {
-                val b = view.binding
-                val r = MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9)
-                return SurfaceStack(view.layer.stack(surface, erasing = erasing) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(r))))
+                return SurfaceStack(view.layer.stack(surface, erasing = erasing) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(paper))))
             }
             // This page and its neighbours, placed relative to this page (its millimetres are the stroke's).
             val y0 = view.pageY(index)
@@ -184,15 +182,14 @@ class NotebookInput(
                 .filter { i -> i == index || materialize(view.pages[i].id).isEmpty() || waiting }
         }
         // The pages and what hangs off them: ink over the desk is not kept, so it never shows wet either.
-        override fun wetArea(): Path? {
-            if (view.binding.widthMm == null && view.binding.heightMm == null) return null
+        override fun wetArea(): Path {
             val near = if (view.paged) near() else listOf(index)
             return Path().apply {
                 for (i in near) addRect(view.pageBox(i), Path.Direction.CW)
                 for (i in near) view.layer.addHanging(this, view.pages[i].id, view.pxPerMm)
             }
         }
-        override val paper get() = view.binding.let { b -> MmRect(if (b.widthMm == null) -1e9 else 0.0, if (b.heightMm == null) -1e9 else 0.0, b.widthMm ?: 1e9, b.heightMm ?: 1e9) }
+        override val paper get() = view.binding.paperArea
         override fun before() = materialize(surface)
         override fun newMark(action: Id, pen: Pen): Pair<Mark, List<Op>> = Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to materialize(surface)
 

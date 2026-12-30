@@ -26,6 +26,7 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Finish
+import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Placed
@@ -316,12 +317,14 @@ class TapeOnPaperTest {
         override val opaque = true
     }
 
-    private fun strip(m: Material, argb: Int): Bitmap {
+    private fun strip(m: Material, argb: Int): Bitmap =
+        // Without texture or shine, so a colour is a colour.
+        strip(ObjectLook(paperArgb = argb, tapeEnd = TapeEnd.SQUARE, finish = Finish.MATTE).madeOf(m).copy(texture = 0f), SurfaceKind.TAPE)
+
+    private fun strip(look: ObjectLook, kind: SurfaceKind): Bitmap {
         val k = 8.0; val area = MmRect(0.0, 0.0, 70.0, 20.0)
         val graph = AppGraph.get(inst.targetContext); val bag = Id.new()
-        val f = Surface(Id.new(), bag, SurfaceKind.TAPE, parent = bag, orderKey = "a", size = MmSize(60.0, 10.0), createdAt = 0, modifiedAt = 0)
-        // Without texture or shine, so a colour is a colour.
-        val look = ObjectLook(paperArgb = argb, tapeEnd = TapeEnd.SQUARE, finish = Finish.MATTE).madeOf(m).copy(texture = 0f)
+        val f = Surface(Id.new(), bag, kind, parent = bag, orderKey = "a", size = MmSize(60.0, 10.0), createdAt = 0, modifiedAt = 0)
         val o = PlacedObject(f, look, 5.0, 5.0).looking(look)
         val lying = object : LyingArt {
             override val seeThrough = !look.opaque
@@ -361,6 +364,19 @@ class TapeOnPaperTest {
         }
         save(sheet, "113-tape-materials")
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** OBJECT-22 (owner, 2026-12-30: a sticker was see-through on the bench and solid on the page): a border or frame hides only what is under itself. */
+    @Test fun aBorderedStickerShowsThePageThroughIt() {
+        for (m in listOf(Material.CLEAR, Material.FROSTED)) {
+            val plain = ObjectLook().madeOf(m).copy(texture = 0f); val without = strip(plain, SurfaceKind.STICKER)
+            for (look in listOf(plain.copy(borderMm = 1.5), plain.copy(frame = FrameStyle.PRINT, frameMm = 1.5))) {
+                val b = strip(look, SurfaceKind.STICKER)
+                save(b, "115-bordered-sticker-$m-${look.frame}")
+                // Highlighter and a bold printed mark, well inside it.
+                for (x in intArrayOf(25 * 8, (40.6 * 8).toInt())) assertTrue("$m at $x: ${Integer.toHexString(b.getPixel(x, 80))}, without a border ${Integer.toHexString(without.getPixel(x, 80))}", far(b.getPixel(x, 80), without.getPixel(x, 80)) <= 6)
+            }
+        }
     }
 
     /** WU-04's rule with see-through tape everywhere: forty pages, a dozen strips on each. */

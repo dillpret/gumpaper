@@ -1,5 +1,6 @@
 package app.gumpaper.text.layout
 
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.finiteDouble
 import kotlinx.serialization.json.Json
@@ -23,7 +24,7 @@ enum class PageSize(val code: String, val widthMm: Double, val heightMm: Double,
  * structure and ruling freeze at binding; cover and edges stay decoratable (CREATE-07).
  *
  * Paged: every page is [widthMm] x [heightMm]. Continuous: one canvas that is [widthMm] wide
- * and [heightMm] tall, where a null is infinite in that direction.
+ * and [heightMm] tall, where a null is endless to the right or downwards: every page has a top and a left edge.
  */
 data class NotebookBinding(
     val paged: Boolean = true,
@@ -49,6 +50,9 @@ data class NotebookBinding(
     /** The stored page size: null where a continuous canvas is infinite (Surface.size is all or nothing). */
     val surfaceSize: MmSize? get() = if (widthMm != null && heightMm != null) MmSize(widthMm, heightMm) else null
 
+    /** A page's paper in its own millimetres; an endless side runs further than anyone can write. */
+    val paperArea: MmRect get() = MmRect(0.0, 0.0, widthMm ?: ENDLESS_MM, heightMm ?: ENDLESS_MM)
+
     /** Paper dark enough to need light ink. */
     val night: Boolean get() = BibleBinding.dark(paperArgb)
 
@@ -69,6 +73,8 @@ data class NotebookBinding(
     }
 
     companion object {
+        private const val ENDLESS_MM = 1e7
+
         /** The dark look: grey paper with soft light ruling (CREATE-09). */
         fun dark() = NotebookBinding(paperArgb = 0xFF2A2D35.toInt(), rulingArgb = 0x55A9C2E0, marginLineArgb = 0x66E08C86)
     }

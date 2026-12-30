@@ -102,8 +102,15 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         val apart = cutOut && look.coated
         if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), null)
         val framed = look.framed; val edged = look.edged
-        if (framed) c.drawColor(look.frameArgb or OPAQUE) else if (edged) c.drawColor(ObjectLook.WHITE)
-        if (edged) { c.save(); c.clipPath(ObjectShape.window(size, look).toPath()) }
+        if (edged) {
+            val window = ObjectShape.window(size, look).toPath()
+            c.save()
+            // What lies beneath is read from the picture this is drawn into: a border must not be painted over what shows through.
+            if (!look.opaque) c.clipOutPath(window)
+            c.drawColor(if (framed) look.frameArgb or OPAQUE else ObjectLook.WHITE)
+            c.restore()
+            c.save(); c.clipPath(window)
+        }
         drawSheet(c, o, bag, k, region, renderer, outline, path, beneath, pageArgb)
         if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), ATOP)
         drawFinish(c, look, outline.bounds, region, k)

@@ -57,12 +57,11 @@ internal class NotebookPasting(table: StudyTable, private val things: PaperThing
         val p = held.passage ?: return false
         val (i, lx, ly) = n.view.pageAt(x, y) ?: return false
         val pageSurface = n.view.pages.getOrNull(i) ?: return false
-        val pageW = n.binding.widthMm
         val w = notebookClipWidth(n)
         val layout = clipArt.typeset(p.book, p.code, p.fc, p.fv, p.tc, p.tv, w) ?: return false
         // The finger marks the clipping's top centre; it stays on the page.
         var px = lx - w / 2; var py = ly
-        if (pageW != null) px = px.coerceIn(2.0, (pageW - w - 2.0).coerceAtLeast(2.0))
+        px = px.coerceIn(2.0, (n.binding.paperArea.width - w - 2.0).coerceAtLeast(2.0))
         n.binding.heightMm?.let { h -> if (n.binding.paged) py = py.coerceIn(2.0, (h - layout.heightMm - 2.0).coerceAtLeast(2.0)) }
         layInNotebook(n, pageSurface, layout, px, py, p.cut)
         return true
