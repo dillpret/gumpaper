@@ -255,7 +255,8 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
     PEN_ROLL("penroll"),
     /**
      * A patch pocket sewn onto the face, open at the top: tools stand in it with their upper ends
-     * showing (owner, 2026-12-20: holders so pens look properly held). Never opens or closes.
+     * showing (owner, 2026-12-20: holders so pens look properly held). A tap brings them up and
+     * spreads them out in front of it, so their tips can be seen (owner, 2026-12-30).
      */
     POCKET("pocket", alwaysOpen = true),
     /** One elastic loop stitched to the face, holding a single tool upright (owner, 2026-12-20). */
@@ -273,6 +274,9 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
     /** A printer's tray of lettering styles (LETTER-02, BAG-16). It holds nothing else. */
     TYPE_CASE("typecase"),
     ;
+
+    /** Whether a tap opens and closes it. A pocket shows its tools either way. */
+    val opens: Boolean get() = !alwaysOpen || this == POCKET
 
     /** Whether [tool] fits in here: stickers go in books, tape on rings, and pads are too wide for pen holders. */
     fun holds(tool: ToolType): Boolean = when (this) {
