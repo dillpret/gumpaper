@@ -125,7 +125,9 @@ class DebugModeTest {
             end()
             on(s) { a -> DebugMode.start(a, pen = true) }; stroke()
             waitFor("the pen") { Regex("PEN \\d+ taken-away 720").containsMatchIn(text()) }
-            assertTrue(text(), Regex("PEN \\d+ lands 700\\.00 .*\nPEN \\d+ moves 712\\.50 ").containsMatchIn(text()))
+            // Only the pen's own lines: on a slow machine a SLOW line can come between two of them.
+            val pen = text().lines().filter { it.startsWith("PEN ") }.joinToString("\n")
+            assertTrue(text(), Regex("PEN \\d+ lands 700\\.00 .*\nPEN \\d+ moves 712\\.50 ").containsMatchIn(pen))
             assertTrue(DebugSession.recordsPen(logs.listFiles().orEmpty().single()))
         }
     }
