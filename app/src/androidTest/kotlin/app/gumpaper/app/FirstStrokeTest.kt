@@ -58,4 +58,29 @@ class FirstStrokeTest {
             }
         }
     }
+
+    /** What opening a pen's bench costs: the call itself, and the slowest frames of the half second after it. The first time counts most. */
+    @Test fun aBenchOpens() {
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        val total = Collections.synchronizedList(ArrayList<Double>())
+        val desk = Handler(HandlerThread("bench").apply { start() }.looper)
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            val end = SystemClock.uptimeMillis() + 60_000
+            while (SystemClock.uptimeMillis() < end && !on(s) { it.study != null && it.study!!.page.pxPerMm > 0f }) Thread.sleep(100)
+            Thread.sleep(4000)
+            on(s) { a -> a.study!!.bag.openWorkshop(); true }; Thread.sleep(2500)
+            on(s) { it.window.addOnFrameMetricsAvailableListener(Window.OnFrameMetricsAvailableListener { _, m, _ -> total += m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6 }, desk); true }
+            repeat(3) { n ->
+                total.clear()
+                val call = on(s) { a ->
+                    val w = a.study!!.bag.workshop!!; val pen = w.workshop.contents.items.first { it.stationery.tool == ToolType.PEN && it.stationery.keepsake == null }.stationery.id
+                    val t = SystemClock.elapsedRealtimeNanos(); w.openBench(pen); (SystemClock.elapsedRealtimeNanos() - t) / 1e6
+                }
+                Thread.sleep(1200)
+                Log.i("GumPaperTest", "FIRST bench opened ${n + 1}: call %.1f, slowest frames %s".format(call, total.toList().sortedDescending().take(4).joinToString { "%.1f".format(it) }))
+                on(s) { a -> a.study!!.bag.workshop!!.closeBench(); true }; Thread.sleep(500)
+            }
+            on(s) { a -> a.study!!.bag.closeWorkshop(); true }
+        }
+    }
 }
