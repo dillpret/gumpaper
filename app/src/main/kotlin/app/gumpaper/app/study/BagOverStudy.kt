@@ -16,6 +16,8 @@ import app.gumpaper.app.ui.IconDrawable
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.nav.back
@@ -40,7 +42,7 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
         private set
 
     /** Opens the bag workshop over study; study keeps its place, focus and tool. */
-    fun openWorkshop(): WorkshopView = workshop ?: WorkshopView(
+    fun openWorkshop(): WorkshopView = workshop ?: Watch.time(What.OPEN, text = "the bag workshop") { WorkshopView(
         context, bagTools, table.art, { backToBag() },
         onNewBible = { closeWorkshop(); around.newBible() },
         onNewNotebook = { closeWorkshop(); around.newNotebook() },
@@ -53,7 +55,7 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
         pictures = pictures.pictureDesk,
         onCollection = { collections.openCollection(it) }, prints = { collections.prints[it] ?: 0 }, onHelp = { around.openGuide("workshop") },
         eraser = hand.eraserSize, fingersWrite = { !graph.stylusHint.stylusUsed },
-    ).also { w ->
+    ) }.also { w ->
         workshop = w
         collections.countPrints()
         // Above every study control (they are elevated too).

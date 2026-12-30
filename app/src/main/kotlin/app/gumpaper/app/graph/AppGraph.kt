@@ -20,6 +20,8 @@ import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.PictureStore
 import app.gumpaper.core.Id
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.input.StylusHint
 import app.gumpaper.core.model.ToolLook
 import app.gumpaper.core.nav.NavHistory
@@ -143,7 +145,7 @@ class AppGraph(context: Context) : Backups.Data {
         var result: Result<T>? = null
         val done = CountDownLatch(1)
         saveHandler.post { result = runCatching { block(writer) }; done.countDown() }
-        done.await()
+        Watch.time(What.SAVE_WAITED_FOR) { done.await() }
         return result!!.getOrThrow()
     }
 
@@ -239,6 +241,16 @@ class AppGraph(context: Context) : Backups.Data {
 
     /** Some undo steps could not be read, and are gone; the paper itself is as it was. */
     fun noUndo(why: Throwable) { Log.w("GumPaper", "older undo steps can't be read", why) }
+
+    /** For debug mode's log: how full the caches are and what is not saved yet. Any thread. */
+    fun state() = "caches ${budget.usedBytes shr 20} of ${budget.maxBytes shr 20} MB, stand-ins ${standIns.usedBytes shr 20} MB, unsaved ${saves.unsaved}"
+
+    /** For debug mode's log: how much the bag holds, in numbers only. Not for the UI thread. */
+    fun contents(): String {
+        fun rows(table: String) = reader.db.query("SELECT count(*) FROM $table") { it.long(0) }.first()
+        return "The bag: ${dbFile.length() shr 20} MB, " + reader.db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '%sqlite%' AND name NOT LIKE '%_node' ORDER BY name") { it.string(0) }
+            .joinToString { "$it ${rows(it)}" }
+    }
 
     /** Nothing new is started while what was written before can't be saved. */
     private class ChangeRefused(s: SaveStatus.Failing) : Exception("saving fails: ${s.reason}")

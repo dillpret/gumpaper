@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
 import android.util.Log
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.store.Db
 import app.gumpaper.store.Row
 import java.io.File
@@ -46,13 +48,13 @@ class AndroidDb(private val file: File, onDamage: () -> Unit = {}) : Db {
         if (args.isEmpty()) db.execSQL(sql) else db.compileStatement(sql).use { bind(it, args); it.execute() }
     }
 
-    override fun <T> query(sql: String, vararg args: Any?, read: (Row) -> T): List<T> {
+    override fun <T> query(sql: String, vararg args: Any?, read: (Row) -> T): List<T> = Watch.time(What.DB_READ, text = sql) {
         // rawQueryWithFactory binds through a statement so blobs and doubles keep their types.
         val cursor = db.rawQueryWithFactory({ _, driver, table, q ->
             bind(q, args)
             SQLiteCursor(driver, table, q)
         }, sql, null, "")
-        return cursor.use { c -> val row = CursorRow(c); buildList { while (c.moveToNext()) add(read(row)) } }
+        cursor.use { c -> val row = CursorRow(c); buildList { while (c.moveToNext()) add(read(row)) } }
     }
 
     /**

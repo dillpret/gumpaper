@@ -10,6 +10,7 @@ import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import app.gumpaper.app.bible.Xrefs
+import app.gumpaper.app.debug.DebugMode
 import app.gumpaper.app.graph.BagStorage
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.app.ui.WrapRow
@@ -58,10 +59,14 @@ class SettingsCard(
             "Cross references from OpenBible.info (CC BY), snapshot of ${Xrefs.SNAPSHOT_LABEL}, bundled with the app: " +
             "looking one up never uses the internet. Verse text always comes from your own Bible.")
         // UX-17: what is only for finding faults sits together, below everything used day to day.
+        fun tool(label: String, act: () -> Unit) = Ui.pill(context, label) { act() }.also { addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() }) }
+        section("Debug mode", DebugCard.WORDS)
+        lateinit var debug: TextView
+        fun debugLabel() = if (DebugMode.on) "Stop debug mode" else "Start debug mode"
+        debug = tool(debugLabel()) { if (DebugMode.on) DebugCard.stop(context) else DebugMode.start(context); debug.text = debugLabel() }
         section("Crash logs and testing", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share." +
             (if (onTestBible == null) "" else " The test copy is a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.") +
             if (WipeData.offered) " Wiping all data empties the app, to try the first launch again." else "")
-        fun tool(label: String, act: () -> Unit) = addView(Ui.pill(context, label) { act() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
         tool("Open crash logs") { onCrashLogs() }
         onTestBible?.let { make -> tool("Make a test copy with heavy data") { make() } }
         if (WipeData.offered) tool("Wipe all data") { WipeData.confirm(context) }

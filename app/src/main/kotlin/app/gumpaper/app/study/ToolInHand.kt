@@ -17,6 +17,8 @@ import app.gumpaper.app.surface.Pen
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.LetterStyle
 import app.gumpaper.core.model.SHEET_TOOLS
@@ -98,6 +100,7 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
 
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: BagContents.Item) {
+        Watch.mark(What.SCREEN, "picked up ${item.stationery.tool}")
         if (item.stationery.tool == ToolType.RULER) { ruler.pick(item); around.closeBag(); return }
         graph.stylusHint.picked(item.stationery.tool)
         if (item.stationery.tool == ToolType.HEADING) { pickStencil(item); around.closeBag(); return }
