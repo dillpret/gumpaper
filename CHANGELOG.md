@@ -7,9 +7,9 @@ app. The everyday build is published with these words. How to pick the next numb
 ## 0.7.3
 
 - The first line of a glitter or metallic pen no longer stops for a moment while its flecks are made.
-- Wax, pencils and highlighters are made ready as you pick them up, to take away short pauses in the
-  first lines you draw with them.
-- The stationery bench opens faster.
+- Wax, pencils and highlighters are made ready as you pick them up, which should shorten the pauses in
+  the first lines you draw with them.
+- The stationery bench opens faster the first time.
 
 ## 0.7.2
 
