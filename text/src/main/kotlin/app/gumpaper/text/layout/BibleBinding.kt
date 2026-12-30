@@ -59,6 +59,9 @@ data class BibleBinding(
     val marginPaperArgb: Int = 0xFFFDFBF5.toInt(),
     /** Magic margin ruling: "blank", "dots" or "lines" (MARGIN-15). */
     val marginRuling: String = "lines",
+    val marginTexture: String = "smooth",
+    /** The magic margin takes the page's colour and texture, whatever they become (CREATE-08). */
+    val marginLikePage: Boolean = false,
 ) {
     enum class VerseNumbers { SUPERSCRIPT, MARGIN }
 
@@ -85,13 +88,17 @@ data class BibleBinding(
     fun withLook(night: Boolean): BibleBinding {
         val d = if (night) NIGHT else BibleBinding()
         return copy(paperArgb = d.paperArgb, marginPaperArgb = d.marginPaperArgb, bodyArgb = d.bodyArgb, verseNumberArgb = d.verseNumberArgb,
-            headingArgb = d.headingArgb, christArgb = d.christArgb, chapterNumberArgb = d.chapterNumberArgb)
+            headingArgb = d.headingArgb, christArgb = d.christArgb, chapterNumberArgb = d.chapterNumberArgb).matched()
     }
+
+    /** With the magic margin's paper brought in line with the page's, when it is to be the same. */
+    fun matched(): BibleBinding = if (marginLikePage) copy(marginPaperArgb = paperArgb, marginTexture = paperTexture) else this
 
     /** The same binding with only what the typesetter uses, for comparing layouts. */
     fun layoutOnly() = copy(
         paperArgb = 0, paperTexture = "", bodyArgb = 0, verseNumberArgb = 0, headingArgb = 0, christArgb = 0, chapterNumberArgb = 0,
         coverArgb = 0, coverMaterial = "", pageEdges = "", edgeArgb = 0, marginPaperArgb = 0, marginRuling = "",
+        marginTexture = "", marginLikePage = false,
     )
 
     /** Page width: the Bible's own margins plus the text column (not the magic margin). */
@@ -120,19 +127,21 @@ object BibleBindingJson {
         p("headingArgb", b.headingArgb); p("christArgb", b.christArgb); p("chapterNumberArgb", b.chapterNumberArgb)
         p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("pageEdges", b.pageEdges); p("edgeArgb", b.edgeArgb)
         p("marginPaperArgb", b.marginPaperArgb); p("marginRuling", b.marginRuling)
+        p("marginTexture", b.marginTexture); p("marginLikePage", b.marginLikePage)
     }.toString()
 
     fun decode(s: String): BibleBinding {
         val o = json.parseToJsonElement(s) as JsonObject
         val d = BibleBinding()
         fun str(k: String) = (o[k] as? JsonPrimitive)?.content
+        fun str(k: String, def: String) = str(k) ?: def
         fun dbl(k: String, def: Double) = str(k)?.finiteDouble() ?: def
         fun bool(k: String, def: Boolean) = str(k)?.toBooleanStrictOrNull() ?: def
         fun int(k: String, def: Int) = str(k)?.toLongOrNull()?.toInt() ?: def
         return BibleBinding(
             columnWidthMm = dbl("columnWidthMm", d.columnWidthMm), marginLeftMm = dbl("marginLeftMm", d.marginLeftMm),
             marginRightMm = dbl("marginRightMm", d.marginRightMm), topMm = dbl("topMm", d.topMm),
-            bodyFamily = str("bodyFamily") ?: d.bodyFamily, headingFamily = str("headingFamily") ?: d.headingFamily,
+            bodyFamily = str("bodyFamily", d.bodyFamily), headingFamily = str("headingFamily", d.headingFamily),
             bodySizeMm = dbl("bodySizeMm", d.bodySizeMm.toDouble()).toFloat(), lineSpacing = dbl("lineSpacing", d.lineSpacing),
             justify = bool("justify", d.justify), hyphenate = bool("hyphenate", d.hyphenate),
             paragraphIndent = bool("paragraphIndent", d.paragraphIndent), indentMm = dbl("indentMm", d.indentMm),
@@ -145,13 +154,14 @@ object BibleBindingJson {
             footnoteMarkers = bool("footnoteMarkers", d.footnoteMarkers), xrefLetters = bool("xrefLetters", d.xrefLetters),
             poetryIndentMm = dbl("poetryIndentMm", d.poetryIndentMm), chapterGapMm = dbl("chapterGapMm", d.chapterGapMm),
             bottomMm = dbl("bottomMm", d.bottomMm), chapterPages = bool("chapterPages", d.chapterPages),
-            paperArgb = int("paperArgb", d.paperArgb), paperTexture = str("paperTexture") ?: d.paperTexture,
+            paperArgb = int("paperArgb", d.paperArgb), paperTexture = str("paperTexture", d.paperTexture),
             bodyArgb = int("bodyArgb", d.bodyArgb), verseNumberArgb = int("verseNumberArgb", d.verseNumberArgb),
             headingArgb = int("headingArgb", d.headingArgb), christArgb = int("christArgb", d.christArgb),
             chapterNumberArgb = int("chapterNumberArgb", d.chapterNumberArgb), coverArgb = int("coverArgb", d.coverArgb),
-            coverMaterial = str("coverMaterial") ?: d.coverMaterial, pageEdges = str("pageEdges") ?: d.pageEdges,
+            coverMaterial = str("coverMaterial", d.coverMaterial), pageEdges = str("pageEdges", d.pageEdges),
             edgeArgb = int("edgeArgb", d.edgeArgb), marginPaperArgb = int("marginPaperArgb", d.marginPaperArgb),
-            marginRuling = str("marginRuling") ?: d.marginRuling,
+            marginRuling = str("marginRuling", d.marginRuling), marginTexture = str("marginTexture", d.marginTexture),
+            marginLikePage = bool("marginLikePage", d.marginLikePage),
         )
     }
 }

@@ -26,6 +26,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -48,6 +49,14 @@ class PictureStore(context: Context, private val budget: CacheBudget) {
     private val sizes = ConcurrentHashMap<Pair<Id, String>, Pair<Int, Int>>()
 
     fun file(bag: Id, hash: String) = File(files, "pictures/$bag/$hash")
+
+    /** Shows [original], another store's picture, as one of [bag]'s, without a copy. Throwing it away here leaves the original. */
+    fun lend(bag: Id, original: File) {
+        if (!original.exists()) return
+        val here = file(bag, original.name)
+        here.parentFile!!.mkdirs()
+        Files.createSymbolicLink(here.toPath(), original.toPath())
+    }
 
     /** [noRoom]: nothing is wrong with the picture, the tablet is full. */
     class ImportFailed(message: String, cause: Throwable? = null, val noRoom: Boolean = false) : Exception(message, cause)

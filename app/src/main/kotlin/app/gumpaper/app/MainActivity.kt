@@ -21,11 +21,13 @@ import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.graph.TrialDesk
 import app.gumpaper.app.data.refusal
 import app.gumpaper.app.debug.DebugMode
 import app.gumpaper.app.settings.CrashLog
 import app.gumpaper.app.settings.DebugCard
 import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.app.study.TryOutScreen
 import app.gumpaper.app.ui.StatusBarInk
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
@@ -126,7 +128,7 @@ class MainActivity : Activity() {
             s.onNewBible = { BibleSetup.draftLike(graph, s.bible)?.let { showBinding(it, firstLaunch = false) } }
             s.onBackups = ::showBackups
             s.onNewNotebook = { showNotebookBinding(s.bible) }
-            s.pictures.onPickPicture = { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE) }
+            s.pictures.onPickPicture = ::pickPicture
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
             // A place in another Bible (a history place, a clipping of a Keepsake) is gone to after any notebook it reopens.
             s.onOpenBibleThen = { b, go -> openStudy(b); study?.let { n -> n.post { go(n) } } }
@@ -155,7 +157,7 @@ class MainActivity : Activity() {
     internal fun showBinding(draft: Book, firstLaunch: Boolean) {
         study?.remember(); study?.release(); study = null
         binding?.release()
-        binding = BindingWorkshop(this, graph, draft, firstLaunch,
+        binding = BindingWorkshop(this, graph, draft, ::tryOut, firstLaunch,
             onBound = { if (isDestroyed) carryOn() else { openStudy(it); study?.bag?.finishCover(it) } },
             onLater = { BibleSetup.firstBible(graph)?.let(::openStudy) },
         ).also { show(it); it.requestApplyInsets() }
@@ -174,11 +176,29 @@ class MainActivity : Activity() {
                 ?: NotebookShelf.newDraft(store, over.bag, NotebookBinding(), System.currentTimeMillis(), Id::new)
         } ?: return
         study?.remember(); study?.release(); study = null
-        notebookBinding = NotebookWorkshop(this, graph, draft,
-            onBound = { nb -> notebookBinding = null; openStudy(over); study?.run { openNotebook(nb); bag.finishCover(nb) } },
-            onLater = { notebookBinding = null; openStudy(over) },
+        notebookBinding = NotebookWorkshop(this, graph, draft, ::tryOut,
+            onBound = { nb -> endNotebookBinding(); openStudy(over); study?.run { openNotebook(nb); bag.finishCover(nb) } },
+            onLater = { endNotebookBinding(); openStudy(over) },
         ).also { show(it); it.requestApplyInsets() }
     }
+
+    private fun endNotebookBinding() { notebookBinding?.release(); notebookBinding = null }
+
+    /** A binding workshop's sample in the real reader (CREATE-04), over the whole screen. */
+    internal var trying: TryOutScreen? = null
+        private set
+
+    private fun tryOut(what: TrialDesk.Trying, closed: (Double?) -> Unit) = TryOutScreen(this, graph, what, ::pickPicture) { share ->
+        trying?.let { (it.parent as? ViewGroup)?.removeView(it) }; trying = null
+        StatusBarInk.icons(this, dark = !Ui.palette.dark)
+        closed(share)
+    }.also {
+        trying = it
+        addContentView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        it.requestApplyInsets()
+    }
+
+    private fun pickPicture() = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQUEST_PICTURE)
 
     /** What the first screen is doing or why a file was refused, under the sentence that always stays (TEXT-06). */
     internal var setupNotice: TextView? = null
@@ -218,7 +238,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
         if (requestCode in BackupView.REQUESTS) { if (resultCode == RESULT_OK && uri != null) { showBackups(); backupView?.picked(requestCode, uri) }; return }
-        if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) study?.pictures?.takePicture(uri); return }
+        if (requestCode == REQUEST_PICTURE) { if (resultCode == RESULT_OK && uri != null) trying?.takePicture(uri) ?: study?.pictures?.takePicture(uri); return }
         if (requestCode != REQUEST_PACKAGE || resultCode != RESULT_OK || uri == null) return
         importBible(uri)
     }
@@ -332,6 +352,7 @@ class MainActivity : Activity() {
         if (::graph.isInitialized) { graph.removeSaveListener(saveListener); if (latest.get() === this) { graph.onRefused = null; DebugMode.onChange = null } }
         study?.release(); study = null
         binding?.release(); binding = null
+        endNotebookBinding()
         closeBackups()
         super.onDestroy()
     }

@@ -118,7 +118,7 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
             onPick = { hand.pickFromBag(it) },
             onDivider = { d -> bagDivider = d; graph.saveMeta(Settings.openDivider(bible.bag), d.toString()) },
             onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
-            onWorkshop = { closeBag(); openWorkshop() },
+            onWorkshop = ::editBag,
             onDismiss = { closeBag() },
             // The bag opens out of the satchel: its flap is the same flap, quick slots and all.
             from = if (!animate || satchel.width == 0) null else OpenBagView.SatchelOrigin(
@@ -137,6 +137,10 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
         }
     }
 
+    private fun editBag() {
+        if (graph.trial) table.say("Your bag is edited from your own books, not while trying a binding.") else { closeBag(); openWorkshop() }
+    }
+
     private var bagChrome: LinearLayout? = null
     var bagSettings: PopupWindow? = null
         private set
@@ -144,9 +148,10 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
     /**
      * Two plain controls on the open bag (owner, 2026-12-19): "Edit bag" opens the bag workshop
      * (BAG-15; the stitched tag alone wasn't obvious) and the cog opens the settings card. Neither
-     * creates anything, so the study bag stays safe to tap (BAG-13).
+     * creates anything, so the study bag stays safe to tap (BAG-13). A binding being tried has neither.
      */
     private fun addBagChrome() {
+        if (graph.trial) return
         val gap = Ui.dp(context, 10f).toInt()
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; elevation = Ui.dp(context, 32f) }
         lateinit var cog: View

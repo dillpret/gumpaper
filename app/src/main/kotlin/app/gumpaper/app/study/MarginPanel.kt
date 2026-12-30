@@ -30,7 +30,8 @@ internal class MarginPanel(table: StudyTable, private val onPlaced: () -> Unit) 
     }
     private var split = 1.0 / 3
     /** The margin's share when it was last left open: a drag nearly closed does not forget it (MARGIN-02). */
-    private var openSplit = 1.0 / 3
+    var openSplit = 1.0 / 3
+        private set
     var collapsed = true
         private set
 

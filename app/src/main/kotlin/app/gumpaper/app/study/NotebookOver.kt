@@ -61,7 +61,8 @@ internal class NotebookOver(
         graph.saveMeta(openKey, book.id.toString())
         graph.saveMeta(Settings.lastNotebook(bible.id), book.id.toString())
         refreshUndo(); refreshPills()
-        pasting.takeShared()
+        // What another app shared goes in a book that is kept.
+        if (!graph.trial) pasting.takeShared()
     }
 
     /** Back to the Bible from a notebook. */

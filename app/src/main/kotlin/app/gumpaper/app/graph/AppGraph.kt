@@ -49,8 +49,11 @@ import java.util.concurrent.CountDownLatch
  * save thread (and for start-up migration before that thread does anything), one read
  * connection for tiles and screens (WAL lets them overlap).
  */
-class AppGraph(context: Context) : Backups.Data {
+class AppGraph(context: Context, private val lender: AppGraph? = null) : Backups.Data {
     private val app = context.applicationContext
+    /** A copied bag to try a binding in ([TrialDesk]). It borrows its caches and fonts from the app's own. */
+    val trial get() = lender != null
+
     override val dbFile = File(app.filesDir, "gumpaper.db")
 
     /** Restoring a backup trades the bag for another here, before anything opens it (BACKUP-07, ADR 0033). */
@@ -109,13 +112,13 @@ class AppGraph(context: Context) : Backups.Data {
         onTrouble = { what, why -> Log.w("GumPaper", what, why) })
 
     /** One byte budget for every cache (PERF-13): a quarter of the app's heap allowance. */
-    val budget = CacheBudget(
+    val budget: CacheBudget = lender?.budget ?: CacheBudget(
         (app.getSystemService(ActivityManager::class.java).largeMemoryClass.toLong() shl 20) / 4,
     )
     /** The coarse stand-ins kept ready round the screen, so a hard fling never shows bare paper: about a hundred pages. */
-    val standIns = CacheBudget(16L shl 20)
-    val meshes = Strokes.MeshCache(budget)
-    val fonts = AndroidFonts(app.assets)
+    val standIns: CacheBudget = lender?.standIns ?: CacheBudget(16L shl 20)
+    val meshes: Strokes.MeshCache = lender?.meshes ?: Strokes.MeshCache(budget)
+    val fonts: AndroidFonts = lender?.fonts ?: AndroidFonts(app.assets)
     /** The bags' picture files and their display copies (IMPORT-01 to IMPORT-03). */
     override val pictures = PictureStore(app, budget)
     /** Lettering, drawn from its stored layouts (Section 9.4). */
@@ -131,7 +134,8 @@ class AppGraph(context: Context) : Backups.Data {
     init {
         if (!partlyDamaged) damaged.cleared()
         // The safety copy of a restore goes after two weeks, and with it the pictures only it had.
-        saveHandler.post {
+        if (!trial) saveHandler.post {
+            TrialDesk.clear(app)
             runCatching {
                 val now = System.currentTimeMillis()
                 if (swap.safetyMadeAt.let { it == null || now - it > Backups.SAFETY_MS }) swap.dropSafety()
@@ -185,7 +189,7 @@ class AppGraph(context: Context) : Backups.Data {
 
     init {
         // PERF-13: other apps need the room. What is on screen was used last, so it goes last.
-        app.registerComponentCallbacks(object : ComponentCallbacks2 {
+        if (!trial) app.registerComponentCallbacks(object : ComponentCallbacks2 {
             override fun onConfigurationChanged(c: Configuration) {}
             @Deprecated("Deprecated in Java") override fun onLowMemory() = trim(0.0)
             @Suppress("DEPRECATION")
@@ -202,7 +206,7 @@ class AppGraph(context: Context) : Backups.Data {
     private fun trim(share: Double) { budget.trimTo(share); standIns.trimTo(share) }
 
     /** CTRL-05: the one-time word that writing needs a stylus. Kept for the tablet, not in a bag. */
-    val stylusHint: StylusHint = app.getSharedPreferences("hints", Context.MODE_PRIVATE).let { p ->
+    val stylusHint: StylusHint = lender?.stylusHint ?: app.getSharedPreferences("hints", Context.MODE_PRIVATE).let { p ->
         StylusHint(p.getBoolean("stylus.used", false), p.getBoolean("stylus.hint.shown", false)) { used, shown ->
             p.edit().putBoolean("stylus.used", used).putBoolean("stylus.hint.shown", shown).apply()
         }
@@ -238,6 +242,14 @@ class AppGraph(context: Context) : Backups.Data {
 
     /** What [bag]'s things are drawn with, kept as long as it is the bag in use. Call on the UI thread. */
     fun art(bag: Id): BagArt = artCache?.takeIf { it.bag == bag } ?: BagArt(bag, letters, objectArt, meshes, budget, reader::look).also { artCache = it }
+
+    /** Closes a trial's bag for good, then does [after]. What was still to be saved in it is dropped. */
+    internal fun closeTrial(after: () -> Unit) {
+        check(trial) { "the owner's own bag stays open" }
+        saveHandler.post {
+            try { reader.db.close(); writer.db.close() } finally { saveThread.quit(); after() }
+        }
+    }
 
     /** Some undo steps could not be read, and are gone; the paper itself is as it was. */
     fun noUndo(why: Throwable) { Log.w("GumPaper", "older undo steps can't be read", why) }

@@ -86,20 +86,22 @@ object BibleShelf {
      * Bind (CREATE-05, ENG-01): typesets every book of the draft's text with its options and
      * freezes the result, all in one transaction; [progress] gets (books done, total). [also] is
      * what belongs to binding it, done in that transaction: a book that is bound can't be bound
-     * again, so nothing may be left to go wrong afterwards.
+     * again, so nothing may be left to go wrong afterwards. [only] binds just these chapters of these
+     * books, for a sample ([TrialBag]).
      */
-    fun bindDraft(store: Store, bookId: Id, measurer: TextMeasurer, now: Long, newId: () -> Id, progress: (Int, Int) -> Unit = { _, _ -> }, also: (Book) -> Unit = {}): Book {
+    fun bindDraft(store: Store, bookId: Id, measurer: TextMeasurer, now: Long, newId: () -> Id, progress: (Int, Int) -> Unit = { _, _ -> },
+        only: Map<String, List<Int>>? = null, also: (Book) -> Unit = {}): Book {
         val book = store.books(store.db.queryOne("SELECT bag_id FROM book WHERE id = ?", bookId.toBytes()) { Id.fromBytes(it.bytes(0)) }!!)
             .first { it.id == bookId }
         val (json, boundAt) = store.binding(bookId)!!
         require(boundAt == null) { "already bound" }
         val binding = BibleBindingJson.decode(json)
         val source = book.textSource!!
-        val books = BibleImport.books(store, source)
+        val books = BibleImport.books(store, source).filter { only == null || it.first in only }
         val typesetter = { BibleTypesetter(binding, measurer, fontHashes = BundledFonts.identities(binding.bodyFamily, binding.headingFamily)) }
         // One page per book, or per chapter (BIBLE-03): (division, layout) in canonical order.
         val pages = books.flatMapIndexed { i, (id, _) ->
-            val chs = chapters(store, source, id)
+            val chs = chapters(store, source, id, only?.get(id))
             (if (binding.chapterPages) chs.map { c -> DivisionPath.bible(id, c.number) to typesetter().typeset(listOf(c)) }
             else listOf(DivisionPath.bible(id) to typesetter().typeset(chs))).also { progress(i + 1, books.size) }
         }
@@ -119,7 +121,7 @@ object BibleShelf {
     }
 
     /** The parsed chapters of one Bible book, for typesetting. */
-    fun chapters(store: Store, source: Id, book: String): List<BibleTypesetter.Chapter> = chapterNumbers(store, source, book).map { n ->
+    fun chapters(store: Store, source: Id, book: String, only: List<Int>? = null): List<BibleTypesetter.Chapter> = (only ?: chapterNumbers(store, source, book)).map { n ->
         BibleTypesetter.Chapter(n, ScriptureItem.parseChapter(BibleImport.chapterItems(store, source, book, n)!!))
     }
 

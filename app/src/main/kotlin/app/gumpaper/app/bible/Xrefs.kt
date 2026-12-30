@@ -57,6 +57,10 @@ object Xrefs {
 
     private val perSource = HashMap<Id, CrossReferences>()
 
+    /** The bag [source]'s text was read from is about to close: it is read afresh from whichever is open next. */
+    @Synchronized
+    fun forget(source: Id?) { perSource.remove(source) }
+
     /** References whose text comes from Bible text source [source] (XREF-06). */
     @Synchronized
     fun forSource(context: Context, reader: Store, source: Id): CrossReferences? {

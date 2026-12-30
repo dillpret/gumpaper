@@ -32,6 +32,7 @@ import app.gumpaper.ink.SurfaceArt
 import app.gumpaper.ink.TileContent
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.ink.text.BibleArt
+import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.ink.text.PrintedText
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.KeepsakeUses
@@ -89,7 +90,7 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
                 heads = db.headings(r.book.id).filter { it.page == s.id && it.trashedAt == null })
         }
         val b = BibleShelf.binding(db, r.book.id) ?: BibleBinding()
-        if (s.kind == SurfaceKind.MARGIN_SECTION) return Paper(MarginPaper(b.marginPaperArgb or OPAQUE, b.marginRuling), b.marginPaperArgb or OPAQUE, null, lying)
+        if (s.kind == SurfaceKind.MARGIN_SECTION) return Paper(MarginPaper(b.marginPaperArgb or OPAQUE, b.marginRuling, b.marginTexture), b.marginPaperArgb or OPAQUE, null, lying)
         val l = synchronized(layouts) { layouts.getOrPut(s.id) { BibleShelf.layout(db, s) ?: error("a Bible scroll has no layout") } }
         return Paper(BibleArt(PrintedText(l, graph.fonts, b.textColours()), b.paperArgb or OPAQUE, b.paperTexture), b.paperArgb or OPAQUE, l.widthMm to l.heightMm, lying, layout = l)
     }
@@ -200,13 +201,15 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
     }
 
     /** The magic margin's own paper and ruling, as its sections show them (MARGIN-15). */
-    private class MarginPaper(private val argb: Int, private val ruling: String) : SurfaceArt {
+    private class MarginPaper(private val argb: Int, private val ruling: String, texture: String) : SurfaceArt {
+        private val grain = PaperTexture.paint(texture)
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 0.15f }
         private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
         override val opaque get() = true
         override val paperArgb get() = argb
         override fun drawPaper(canvas: Canvas, local: MmRect, pxPerMm: Double) {
             canvas.drawColor(argb)
+            grain?.let { canvas.drawRect(local.minX.toFloat(), local.minY.toFloat(), local.maxX.toFloat(), local.maxY.toFloat(), it) }
             if (ruling == "blank") return
             var y = (floor(local.minY / MarginView.RULING_PITCH_MM).coerceAtLeast(0.0) + 1) * MarginView.RULING_PITCH_MM
             while (y < local.maxY) {
