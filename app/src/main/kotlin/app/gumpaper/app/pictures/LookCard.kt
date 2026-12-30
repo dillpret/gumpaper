@@ -127,14 +127,17 @@ class LookCard(
         slider("Corners", 1.0, 20.0, 0.5, { it.shape == CutShape.ROUNDED && (it.frame == FrameStyle.NONE || it.frame == FrameStyle.PRINT) }, { it.cornerMm }) { l, v -> l.copy(cornerMm = v) }
         cells("Edge", CutEdge.entries.map { it to EDGE_NAMES.getValue(it) }, { it.edge }, { e -> ObjectLook(edge = e, seed = 3) }) { e ->
             // Each torn or deckled piece gets an edge of its own, the same every time it is drawn.
-            change { it.copy(edge = e, seed = if (it.seed == 0) 1 + Random.nextInt(1_000_000) else it.seed) }
+            change { it.copy(edge = e, seed = seeded(it)) }
         }
         cells("Frame", FrameStyle.entries.map { it to FRAME_NAMES.getValue(it) }, { it.frame }, { f -> framed(ObjectLook(), f, 0.36) }) { f -> change { framed(it, f, 1.0 / scale) } }
         slider("Frame width", 1.0, 25.0, 0.5, { it.frame != FrameStyle.NONE }, { it.frameMm }) { l, v -> l.copy(frameMm = v) }
         colours("Mat colour", (MATS + swatches.map { it or OPAQUE }).distinct()) { it.frame == FrameStyle.MAT }
+        cells("Paper", CRINKLES, { it.crinkled }, { v -> ObjectLook(crinkled = v) }) { v -> change { it.copy(crinkled = v, seed = seeded(it)) } }
         if (finishes.isNotEmpty()) cells("Print", finishes.map { it to FINISH_NAMES.getValue(it) }, { it.finish }, { f -> ObjectLook(finish = f) }) { f -> change { it.copy(finish = f) } }
         refresh()
     }
+
+    private fun seeded(l: ObjectLook) = if (l.seed == 0) 1 + Random.nextInt(1_000_000) else l.seed
 
     private fun framed(l: ObjectLook, f: FrameStyle, k: Double): ObjectLook = if (f == l.frame) l else l.copy(
         frame = f,
@@ -180,7 +183,7 @@ class LookCard(
     /** Choices shown as little cards cut that way, each with its name. */
     private fun <T> cells(name: String, values: List<Pair<T, String>>, get: (ObjectLook) -> T, sample: (T) -> ObjectLook, pick: (T) -> Unit) {
         heading(name)
-        val per = maxOf(4, values.size)
+        val per = if (values.size > 5) 3 else maxOf(4, values.size)
         values.chunked(per).forEach { some ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (i in 0 until per) {
@@ -226,7 +229,7 @@ class LookCard(
         private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.5f, resources.displayMetrics); textAlign = Paint.Align.CENTER }
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val outer: Path; private val window: Path?; private val box: MmRect; private val frame = sample.frameArgb
-        private val glossy = sample.finish == Finish.GLOSSY
+        private val glossy = sample.finish == Finish.GLOSSY; private val crinkled = sample.crinkled
         init {
             val sheet = MmSize(26.0, 19.0)
             val o = if (traced) Outline(listOf(DoubleArray(80) { i -> val t = i / 2 * Math.PI * 2 / 40; val r = 1 + 0.09 * Math.sin(3 * t + 0.6) + 0.05 * Math.cos(2 * t); if (i % 2 == 0) 13 + 11.0 * r * Math.cos(t) else 9.5 + 8.2 * r * Math.sin(t) }))
@@ -251,6 +254,7 @@ class LookCard(
             paint.color = if (window == null) SAMPLE else frame; canvas.drawPath(outer, paint)
             if (window != null) { paint.color = SAMPLE; canvas.drawPath(window, paint) }
             if (glossy) SheetArt.gloss(canvas, box)
+            if (crinkled) Crinkle.draw(canvas, CREASED, box, box, k.toDouble())
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.5f; paint.color = (Ui.INK and 0xFFFFFF) or 0x66000000
             if (traced) paint.pathEffect = DashPathEffect(floatArrayOf(2f, 1.6f), 0f)
             canvas.drawPath(outer, paint); paint.pathEffect = null
@@ -403,7 +407,9 @@ class LookCard(
         private const val MIN_CROP_MM = 5.0
         private const val SAMPLE = 0xFF8FA9BF.toInt()
         internal val SHAPE_NAMES = mapOf(CutShape.RECT to "Rectangle", CutShape.ROUNDED to "Rounded", CutShape.OVAL to "Oval", CutShape.FREE to "Traced")
-        internal val EDGE_NAMES = mapOf(CutEdge.STRAIGHT to "Straight", CutEdge.TORN to "Torn", CutEdge.DECKLED to "Deckled", CutEdge.SCALLOPED to "Scalloped", CutEdge.PINKED to "Pinked")
+        internal val EDGE_NAMES = mapOf(CutEdge.STRAIGHT to "Straight", CutEdge.TORN to "Torn", CutEdge.DECKLED to "Deckled", CutEdge.SCALLOPED to "Scalloped", CutEdge.PINKED to "Pinked", CutEdge.NOTEBOOK to "Notebook")
+        private val CREASED = ObjectLook(crinkled = true)
+        internal val CRINKLES = listOf(false to "Smooth", true to "Crinkled")
         internal val FRAME_NAMES = mapOf(FrameStyle.NONE to "None", FrameStyle.PRINT to "White border", FrameStyle.POLAROID to "Polaroid", FrameStyle.MAT to "Mat")
         private val FINISH_NAMES = mapOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy", Finish.METALLIC to "Metallic", Finish.GLITTER to "Glitter")
         /** Mat board colours: cream, black, and muted card colours. */

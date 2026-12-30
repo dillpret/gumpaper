@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: OBJECT-18
+// Spec: OBJECT-18, OBJECT-31
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -28,7 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A torn edge is thinner paper and never a colour of its own (owner, 2026-12-27: it looked like a white border). */
+/** A torn edge shows its own paper's core, in a thin uneven strip that never reads as a border, and crinkled paper stays readable (owner, 2026-12-30). */
 @RunWith(AndroidJUnit4::class)
 class TornEdgeTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
@@ -57,39 +57,57 @@ class TornEdgeTest {
 
     private fun parts(argb: Int) = listOf(Color.red(argb), Color.green(argb), Color.blue(argb))
 
-    @Test fun aTornPhotoFadesIntoWhatIsBeneathIt() {
+    private fun Bitmap.at(xMm: Double, yMm: Double) = getPixel(((3 + xMm) * k).toInt(), ((3 + yMm) * k).toInt())
+    private fun bright(argb: Int) = parts(argb).sum()
+
+    /** The paler core shows along a tear, unevenly, and the rest of the piece is as it was; the same in a PDF. */
+    @Test fun aTornPieceShowsItsPapersCore() {
         val bag = Id.new(); val hash = picture(bag)
-        val screen = TileRenderer(Strokes.MeshCache(CacheBudget(1L shl 20))); val pdf = TileRenderer(Strokes.MeshCache(CacheBudget(1L shl 20)), vectorInk = true)
-        val straight = piece(SurfaceKind.PHOTO, ObjectLook(picture = hash))
-        val torn = piece(SurfaceKind.PHOTO, ObjectLook(picture = hash, edge = CutEdge.TORN, seed = 5))
-        for ((name, page) in listOf("dark" to 0xFF1F2A3A.toInt(), "coloured" to 0xFF6B8F71.toInt())) for ((how, r) in listOf("screen" to screen, "pdf" to pdf)) {
-            val ink = drawn(straight, bag, page, r, "72-straight-$name-$how", shadow = false).getPixel((25 * k).toInt(), (18 * k).toInt())
-            val b = drawn(torn, bag, page, r, "72-torn-$name-$how", shadow = false)
-            assertEquals("the middle is as it was", ink, b.getPixel((25 * k).toInt(), (18 * k).toInt()))
-            // Every pixel is a mix of the photo and the page: nothing lighter than both, nor darker.
-            val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
-            val ends = parts(ink).zip(parts(page)).map { (x, y) -> minOf(x, y) - 3..maxOf(x, y) + 3 }
-            val stray = px.count { p -> parts(p).zip(ends).any { (v, range) -> v !in range } }
-            assertEquals("$name page, $how: pixels of another colour", 0, stray)
-            val mixed = px.count { p -> kotlin.math.abs(Color.green(p) - Color.green(ink)) > 6 && kotlin.math.abs(Color.green(p) - Color.green(page)) > 6 }
-            assertTrue("$name page, $how: it fades, $mixed pixels", mixed > 4_000)
+        val paper = 0xFFC39A68.toInt(); val page = 0xFF1F2A3A.toInt()
+        for ((name, kind, look) in listOf(Triple("photo", SurfaceKind.PHOTO, ObjectLook(picture = hash)), Triple("paper", SurfaceKind.SCRAP, ObjectLook(paperArgb = paper)))) for ((how, r) in renderers()) {
+            val straight = drawn(piece(kind, look), bag, page, r, "72-straight-$name-$how", shadow = false)
+            val face = straight.at(22.0, 15.0)
+            val b = drawn(piece(kind, look.copy(edge = CutEdge.TORN, seed = 5)), bag, page, r, "72-torn-$name-$how", shadow = false)
+            for (x in 5..39) for (y in 5..25) assertEquals("$name, $how: the middle is as it was", face, b.at(x.toDouble(), y.toDouble()))
+            // How much core stands above each half millimetre of the top edge.
+            val wide = (8..80).map { i -> (0 until (4 * k).toInt()).count { y -> bright(b.at(i / 2.0, y / k)) > bright(face) + 40 } / k }
+            assertTrue("$name, $how: a core to see, at most ${wide.max()} mm", wide.max() > 0.5)
+            assertTrue("$name, $how: a thin uneven strip and no border, ${wide.average()} mm", wide.average() < 1.2 && wide.min() < wide.max() * 0.5)
         }
     }
 
-    /** The same for paper, and pictures of all of them for a person to look at. */
+    /** OBJECT-31: creases are light and shade only, faint enough to read by, and never leave the piece. */
+    @Test fun crinkledPaperKeepsItsColourAndItsWords() {
+        val bag = Id.new()
+        for (paper in listOf(0xFFFDFCF8.toInt(), 0xFFC98F92.toInt(), 0xFF2B3445.toInt())) for ((how, r) in renderers()) {
+            val b = drawn(piece(SurfaceKind.SCRAP, ObjectLook(paperArgb = paper, crinkled = true, seed = 4)), bag, 0xFF6B8F71.toInt(), r, "74-crinkled-${Integer.toHexString(paper)}-$how", shadow = false)
+            val shades = (2..86).flatMap { x -> (2..58).map { y -> bright(b.at(x / 2.0, y / 2.0)) - bright(paper) } }
+            assertTrue("$how: creases to see, ${shades.min()} to ${shades.max()}", shades.max() - shades.min() > 24)
+            assertTrue("$how: faint, ${shades.min()} to ${shades.max()}", shades.min() > -150 && shades.max() < 150)
+            assertEquals("the page beside it", 0xFF6B8F71.toInt(), b.at(-2.0, 15.0))
+        }
+    }
+
+    @Test fun thePageShowsThroughPunchedHoles() {
+        val bag = Id.new(); val page = 0xFF1F2A3A.toInt()
+        for ((how, r) in renderers()) {
+            val b = drawn(piece(SurfaceKind.SCRAP, ObjectLook(edge = CutEdge.NOTEBOOK, seed = 3)), bag, page, r, "75-holes-$how", shadow = false)
+            val seen = (0..299).map { b.at(3.0, it / 10.0) == page }
+            assertEquals("$how: holes down the side", 5, seen.zipWithNext().count { (x, y) -> y && !x })
+        }
+    }
+
+    private fun renderers() = listOf("screen" to TileRenderer(Strokes.MeshCache(CacheBudget(1L shl 20))), "pdf" to TileRenderer(Strokes.MeshCache(CacheBudget(1L shl 20)), vectorInk = true))
+
+    /** Pictures of all of them for a person to look at. */
     @Test fun everyTornThingLooksTorn() {
-        val bag = Id.new(); val hash = picture(bag)
-        val r = TileRenderer(Strokes.MeshCache(CacheBudget(1L shl 20)))
-        val paper = ObjectLook(paperArgb = 0xFFD9A441.toInt(), edge = CutEdge.TORN, seed = 3)
-        val page = 0xFF6B8F71.toInt()
-        val b = drawn(piece(SurfaceKind.SCRAP, paper), bag, page, r, "73-torn-paper", shadow = false)
-        val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
-        assertTrue("no white in coloured paper", px.none { Color.blue(it) > 0x71 + 6 })
-        for ((name, sheet) in listOf("cream" to 0xFFFBF7EC.toInt(), "night" to 0xFF1F2A3A.toInt())) {
-            drawn(piece(SurfaceKind.PHOTO, ObjectLook(picture = hash, edge = CutEdge.TORN, seed = 5)), bag, sheet, r, "73-torn-photo-$name")
-            drawn(piece(SurfaceKind.SCRAP, paper), bag, sheet, r, "73-torn-paper-$name")
+        val bag = Id.new(); val hash = picture(bag); val r = renderers()[0].second
+        for ((name, sheet) in listOf("cream" to 0xFFFBF7EC.toInt(), "night" to 0xFF1F2A3A.toInt())) for (edge in listOf(CutEdge.TORN, CutEdge.NOTEBOOK)) {
+            val photo = ObjectLook(picture = hash, edge = edge, seed = 5)
+            drawn(piece(SurfaceKind.PHOTO, photo), bag, sheet, r, "73-${edge.code}-photo-$name")
+            drawn(piece(SurfaceKind.SCRAP, ObjectLook(paperArgb = 0xFFD9A441.toInt(), edge = edge, seed = 3, crinkled = true)), bag, sheet, r, "73-${edge.code}-paper-$name")
             // A frame someone chose is theirs, and it tears like anything else.
-            drawn(piece(SurfaceKind.PHOTO, ObjectLook(picture = hash, edge = CutEdge.TORN, seed = 5, frame = FrameStyle.PRINT, frameMm = 4.0)), bag, sheet, r, "73-torn-print-$name")
+            drawn(piece(SurfaceKind.PHOTO, photo.copy(frame = FrameStyle.PRINT, frameMm = 4.0)), bag, sheet, r, "73-${edge.code}-print-$name")
         }
     }
 }

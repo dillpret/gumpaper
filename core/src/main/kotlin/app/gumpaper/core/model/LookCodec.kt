@@ -23,7 +23,7 @@ object LookCodec {
         l.cut?.let { m["cut"] = Base64.getEncoder().withoutPadding().encodeToString(it.encode()) }
         put("edge", l.edge.code, PLAIN.edge.code)
         put("frame", l.frame.code, PLAIN.frame.code); put("frameMm", l.frameMm, PLAIN.frameMm); colour("frameArgb", l.frameArgb, PLAIN.frameArgb)
-        colour("paper", l.paperArgb, PLAIN.paperArgb); put("texture", l.texture, PLAIN.texture)
+        colour("paper", l.paperArgb, PLAIN.paperArgb); put("texture", l.texture, PLAIN.texture); put("crinkled", l.crinkled, PLAIN.crinkled)
         put("ruling", l.ruling.code, PLAIN.ruling.code); put("rulingMm", l.rulingMm, PLAIN.rulingMm)
         put("pattern", l.pattern.code, PLAIN.pattern.code); colour("patternArgb", l.patternArgb, PLAIN.patternArgb); put("patternMm", l.patternMm, PLAIN.patternMm)
         // The three see-through values are always written with a material: retuning a preset must
@@ -61,7 +61,7 @@ object LookCodec {
             cut = m["cut"]?.let { Outline.decode(Base64.getDecoder().decode(it)) },
             edge = m["edge"]?.let { codeOf<CutEdge>(it) } ?: PLAIN.edge,
             frame = m["frame"]?.let { codeOf<FrameStyle>(it) } ?: PLAIN.frame, frameMm = d("frameMm", PLAIN.frameMm), frameArgb = colour("frameArgb", PLAIN.frameArgb),
-            paperArgb = colour("paper", PLAIN.paperArgb), texture = f("texture", PLAIN.texture),
+            paperArgb = colour("paper", PLAIN.paperArgb), texture = f("texture", PLAIN.texture), crinkled = m["crinkled"] == "true",
             ruling = m["ruling"]?.let { codeOf<SheetRuling>(it) } ?: PLAIN.ruling, rulingMm = d("rulingMm", PLAIN.rulingMm),
             pattern = m["pattern"]?.let { codeOf<SheetPattern>(it) } ?: PLAIN.pattern, patternArgb = colour("patternArgb", PLAIN.patternArgb), patternMm = d("patternMm", PLAIN.patternMm),
             material = material, seeThrough = f("see", material.seeThrough), cloud = f("cloud", material.cloud), cutOff = f("cutOff", material.cutOff),
