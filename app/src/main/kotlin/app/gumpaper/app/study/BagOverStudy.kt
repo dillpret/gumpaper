@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import app.gumpaper.app.bag.BagPlace
 import app.gumpaper.app.bag.CoverFlap
 import app.gumpaper.app.bag.OpenBagView
 import app.gumpaper.app.bag.WorkshopView
@@ -37,7 +38,14 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
 
     var openBagView: OpenBagView? = null
         private set
-    private var bagDivider: Id? = null
+    /** Where the bag was last left open (BAG-05), once it is known. */
+    private var left: BagPlace? = null
+    private fun place(): BagPlace = (left ?: BagPlace(saved(Settings.openDivider(bible.bag)), saved(Settings.openContainer(bible.bag)))).within(bagTools.contents)
+    private fun saved(key: String): Id? = graph.reader.meta(key)?.takeIf { it.isNotEmpty() }?.let(Id::parse)
+    private fun leaveAt(p: BagPlace) {
+        left = p
+        graph.saveMeta(Settings.openDivider(bible.bag), p.divider?.toString() ?: ""); graph.saveMeta(Settings.openContainer(bible.bag), p.holder?.toString() ?: "")
+    }
     var workshop: WorkshopView? = null
         private set
 
@@ -54,7 +62,7 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
         onSatchelLook = { l -> satchel.look = l; graph.saveMeta(Settings.satchel(bible.bag), l.encode()) },
         pictures = pictures.pictureDesk,
         onCollection = { collections.openCollection(it) }, prints = { collections.prints[it] ?: 0 }, onHelp = { around.openGuide("workshop") },
-        eraser = hand.eraserSize, fingersWrite = { !graph.stylusHint.stylusUsed },
+        eraser = hand.eraserSize, fingersWrite = { !graph.stylusHint.stylusUsed }, start = place(),
     ) }.also { w ->
         workshop = w
         collections.countPrints()
@@ -85,13 +93,12 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
     }
 
     /**
-     * Done in the workshop: back to the open bag it was reached from, on the divider the
-     * workshop was showing (owner, 2026-12-20: not jarringly back to the page).
+     * Done in the workshop: back to the open bag it was reached from, as the workshop
+     * left it (owner, 2026-12-20: not jarringly back to the page).
      */
     fun backToBag() {
-        val d = workshop?.divider
+        workshop?.let { leaveAt(it.place) }
         closeWorkshop()
-        if (d != null) { bagDivider = d; graph.saveMeta(Settings.openDivider(bible.bag), d.toString()) }
         openBag(animate = false)
     }
 
@@ -101,12 +108,8 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
      * off (coming back from the workshop, where the bag was already open).
      */
     fun openBag(animate: Boolean = true): OpenBagView = openBagView ?: run {
-        val c = bagTools.contents
-        if (bagDivider == null) bagDivider = graph.reader.meta(Settings.openDivider(bible.bag))?.let { k -> c.liveDividers.firstOrNull { it.id.toString() == k }?.id }
-        if (c.liveDividers.none { it.id == bagDivider }) bagDivider = c.liveDividers.getOrNull(2)?.id ?: c.liveDividers.firstOrNull()?.id
-        val openKey = Settings.openContainer(bible.bag)
-        val open = graph.reader.meta(openKey)?.let { k -> c.containers.firstOrNull { it.container.id.toString() == k && it.place.divider == bagDivider }?.container?.id }
-        OpenBagView(context, { bagTools.contents }, table.art, bagDivider, open,
+        val at = place().also { left = it }
+        OpenBagView(context, { bagTools.contents }, table.art, at.divider, at.holder,
             bibles = { covers.all() },
             onBible = { b ->
                 closeBag()
@@ -116,8 +119,8 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
                 else if (b.id != bible.id) { held.settle(); travel.recordHop(); travel.openBible(b) }
             },
             onPick = { hand.pickFromBag(it) },
-            onDivider = { d -> bagDivider = d; graph.saveMeta(Settings.openDivider(bible.bag), d.toString()) },
-            onContainer = { id -> graph.saveMeta(openKey, id?.toString() ?: "") },
+            onDivider = { d -> leaveAt(BagPlace(d)) },
+            onContainer = { id -> leaveAt(BagPlace(place().divider, id)) },
             onWorkshop = { closeBag(); openWorkshop() },
             onDismiss = { closeBag() },
             // The bag opens out of the satchel: its flap is the same flap, quick slots and all.

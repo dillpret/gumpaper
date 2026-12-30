@@ -26,15 +26,21 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
         val art: BagArt,
         val look: () -> SatchelLook,
         val leftHanded: Boolean,
-        /** The divider the bag opens at first. */
-        val divider: () -> Id?,
+        /** Where the bag lies open under it: it opens there the first time, and after that where it was last left (BAG-05). */
+        start: () -> BagPlace,
         val books: () -> List<BookCover>,
         val eraser: EraserSize,
         val prints: (Id) -> Int,
         val onCollection: (Id) -> Unit,
         /** Whether a finger draws too: only until a stylus has been used. */
         val fingersWrite: () -> Boolean,
-    )
+    ) {
+        private var left: BagPlace? = null
+        private val first by lazy(start)
+        internal var place: BagPlace
+            get() = left ?: first
+            set(v) { left = v }
+    }
 
     private val context: Context get() = over.context
     /** A ruler out of the bag, over what is decorated or drawn. */
@@ -52,8 +58,6 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     /** The open bag (test hook), or null. */
     var openBag: OpenBagView? = null
         private set
-    private var divider: Id? = null
-    private var holder: Id? = null
     private var sizes: PopupWindow? = null
 
     /** Lays the ruler over [paper], which fills this, held by what [look] says is in hand at [pxPerMm] (null: nothing that draws). */
@@ -79,10 +83,9 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     /** Opens the whole bag out of the satchel, to pick from. */
     fun open(): OpenBagView = openBag ?: run {
         sizes?.dismiss()
-        val c = bag.contents()
-        if (c.liveDividers.none { it.id == divider }) divider = bag.divider() ?: c.liveDividers.firstOrNull()?.id
-        OpenBagView(context, bag.contents, bag.art, divider, holder?.takeIf { h -> c.containers.any { it.container.id == h && it.place.divider == divider } },
-            onPick = { close(); onPick(it) }, onDivider = { divider = it }, onContainer = { holder = it }, onWorkshop = {}, onDismiss = ::close,
+        val place = bag.place.within(bag.contents()).also { bag.place = it }
+        OpenBagView(context, bag.contents, bag.art, place.divider, place.holder,
+            onPick = { close(); onPick(it) }, onDivider = { bag.place = BagPlace(it) }, onContainer = { bag.place = BagPlace(bag.place.divider, it) }, onWorkshop = {}, onDismiss = ::close,
             bibles = bag.books,
             from = if (satchel.width == 0) null else OpenBagView.SatchelOrigin(
                 if (bag.leftHanded) satchel.right - satchel.flapLeft - CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,

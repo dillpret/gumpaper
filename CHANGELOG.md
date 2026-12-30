@@ -4,11 +4,22 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.6.2
+## 0.7.1
 
 - Clear and frosted stickers with a white border, as every sticker you draw has, now show the page through them once they are laid down, as they do on the bench. Frames on see-through paper do too, and nothing see-through shows its own grey shadow while you hold it.
 - After a restore, GumPaper comes up in the light or dark you had chosen.
 - An endless notebook has a top and a left edge. It goes on downwards and to the right, never above the first line.
+
+## 0.7.0
+
+- Tap a pocket in the bag and the tools in it come up and spread out, so you can see their tips. In an
+  open pouch the tips show too.
+- Edit bag, Decorate and going back all keep the bag open where it was, with the same pocket, pouch or
+  roll open.
+- While decorating the bag, tap the eraser again to change its size, as when you study.
+- A name tape on a pen now shows in the quick slots as well.
+- Words, stickers and other pieces on a cover or spine are drawn slightly to its middle as you move
+  them, with a faint line to show it.
 
 ## 0.6.1
 

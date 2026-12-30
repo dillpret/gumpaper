@@ -21,6 +21,20 @@ import app.gumpaper.core.Id
 class EraserSize(val px: () -> Float, private val set: (Float) -> Unit, private val keep: () -> Unit) {
     /** A small popup with a slider under [eraser] on the [satchel] over [over], opened by tapping the eraser again while it is in hand. */
     fun offer(over: View, satchel: SatchelView, eraser: Id?, leftHanded: Boolean): PopupWindow {
+        // Just under the eraser on the satchel (critique 2026-12-19: a shadowed name sent it to
+        // the middle of the screen, far from the eraser it belongs to).
+        val ex = eraser?.let { satchel.toolCentreX(it) } ?: 0f
+        return offer(over, if (leftHanded) satchel.right - ex else satchel.left + ex, satchel.bottom.toFloat())
+    }
+
+    /** The same slider under the eraser in quick slot [slot] of the open bag on the [table]. */
+    internal fun offer(over: View, table: Worktable, slot: Int): PopupWindow {
+        val at = table.toView(CoverFlap.slotX(slot), WorkshopView.HINGE + CoverFlap.POKE)
+        return offer(over, table.left + at[0], table.top + at[1])
+    }
+
+    /** The same slider hung from the point ([x], [y]) of [over]. */
+    fun offer(over: View, x: Float, y: Float): PopupWindow {
         val context = over.context
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -55,12 +69,8 @@ class EraserSize(val px: () -> Float, private val set: (Float) -> Unit, private 
         return PopupWindow(row, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
             elevation = Ui.dp(context, 6f); isOutsideTouchable = true
             setOnDismissListener { keep() }
-            // Just under the eraser on the satchel (critique 2026-12-19: a shadowed name sent it to
-            // the middle of the screen, far from the eraser it belongs to).
-            val ex = eraser?.let { satchel.toolCentreX(it) } ?: 0f
-            val x = if (leftHanded) satchel.right - ex else satchel.left + ex
             row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-            showAtLocation(over, Gravity.TOP or Gravity.START, (x - row.measuredWidth / 2f).toInt().coerceIn(0, (over.width - row.measuredWidth).coerceAtLeast(0)), satchel.bottom + Ui.dp(context, 6f).toInt())
+            showAtLocation(over, Gravity.TOP or Gravity.START, (x - row.measuredWidth / 2f).toInt().coerceIn(0, (over.width - row.measuredWidth).coerceAtLeast(0)), (y + Ui.dp(context, 6f)).toInt())
         }
     }
 
