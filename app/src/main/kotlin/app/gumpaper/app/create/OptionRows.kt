@@ -64,7 +64,7 @@ internal class OptionRows<B>(private val context: Context, private val now: () -
         val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val helpText = quiet(help).apply { visibility = View.GONE }
         val square = Ui.dp(context, 48f).toInt()
-        row.addView(words(name, 15.5f), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = gap / 2 })
+        row.addView(words(name, 15.5f))
         row.addView(HelpDot(context, name) { helpText.visibility = if (helpText.visibility == View.VISIBLE) View.GONE else View.VISIBLE }, LinearLayout.LayoutParams(square, square))
         if (value != null) row.addView(value)
         if (end != null) { row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)); row.addView(end, LinearLayout.LayoutParams(WRAP_CONTENT, square)) }
