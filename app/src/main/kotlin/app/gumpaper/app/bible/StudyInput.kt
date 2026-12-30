@@ -64,7 +64,8 @@ class StudyInput(
 
     /** The margin, when it lies under ink-view point [x]. */
     private fun marginAt(x: Float): MarginView? = margin?.takeIf { x >= marginLeft && x < marginRight }
-    override fun sideAt(x: Float): Side = marginAt(x)?.let { Side(it.clipGestures, it.layer, marginLeft, inMargin = true) } ?: super.sideAt(x)
+    override fun sideAt(x: Float): Side = marginAt(x)?.let(::marginSide) ?: super.sideAt(x)
+    private fun marginSide(m: MarginView) = Side(m.clipGestures, m.layer, marginLeft, inMargin = true)
     override val pending: Boolean get() = super.pending || margin?.layer?.pending != null
 
     /** The gesture under way began in the margin. */
@@ -74,12 +75,34 @@ class StudyInput(
     override fun fingers(e: MotionEvent) {
         // A palm on the margin moves nothing either (CTRL-04): [finger] leaves its whole gesture out.
         if (e.actionMasked == MotionEvent.ACTION_DOWN) fingersOn = if (isPalm(e)) null else marginAt(e.x)
+        else crossed(fingersOn?.let(::marginSide) ?: super.sideAt(e.x), e, pen = false)?.let { fingersOn = if (it.inMargin) margin else null }
         val m = fingersOn
         // The Bible panel sits right of the margin for left-handed use (CTRL-02): fingers work in its coordinates.
         val left = if (m != null) marginLeft else view.left.toFloat()
         if (left == 0f && m == null) { finger(e); return }
         e.offsetLocation(-left, 0f)
         try { if (m != null) marginFinger(m, e) else finger(e) } finally { e.offsetLocation(left, 0f) }
+    }
+
+    /**
+     * Something still being placed is carried over the divider: lays it in the hand on the other
+     * side, given the finger's place on the side it leaves and on the one it comes to. False when
+     * there is nowhere for it there.
+     */
+    var onCross: ((fromX: Float, toX: Float, y: Float, inMargin: Boolean) -> Boolean)? = null
+
+    override fun crossed(from: Side, e: MotionEvent, pen: Boolean): Side? {
+        if (e.actionMasked != MotionEvent.ACTION_MOVE || e.pointerCount != 1 || passes(e)) return null
+        if (from.layer.pending == null || !from.gestures.carrying) return null
+        val to = sideAt(e.x)
+        if (to.inMargin == from.inMargin) return null
+        // It follows this far first, so it is held on the other side just where it was held on this one.
+        e.offsetLocation(-from.left, 0f); from.gestures.touch(e); e.offsetLocation(from.left, 0f)
+        if (onCross?.invoke(e.x - from.left, e.x - to.left, e.y, to.inMargin) != true) return null
+        if (from.inMargin) from.gestures.cancel() else cancelLift()
+        to.gestures.carryOn(to.layer.pending ?: return null, e.x - to.left, e.y, pen)
+        if (!pen && !to.inMargin) carriedHere()
+        return to
     }
 
     override fun cancelHold() { super.cancelHold(); margin?.cancelHold() }

@@ -113,6 +113,8 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
         val fragments: Map<Id, List<Clipping.Fragment>>, val keys: Map<Id, String>,
         val ink: Map<Id, List<Pair<InkPortion, BrushStyle>>>,
         val onPage: List<Placed>, val inMargin: Map<Id, List<Placed>>,
+        /** Notes with no marks left and nothing in their section. */
+        val blank: Set<Id>,
     )
 
     private fun marginAsk(): MarginAsk? {
@@ -132,9 +134,10 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
         val frags = HashMap<Id, List<Clipping.Fragment>>()
         val keys = HashMap<Id, String>()
         val ink = HashMap<Id, List<Pair<InkPortion, BrushStyle>>>()
+        val blank = HashSet<Id>()
         for (n in all) {
             val boxes = bounds[n.id].orEmpty().map { Clipping.Box(it.minX, it.minY, it.maxX, it.maxY) }
-            // ANNO-08: a note whose marks are all erased keeps its last clipping and label.
+            // ANNO-08: a note whose marks are all erased keeps its last clipping and label, as long as it is kept itself (dropBlank).
             val f = if (boxes.isEmpty()) from.fragments[n.id].orEmpty() else Clipping.plan(from.layout, boxes)
             frags[n.id] = f
             // MARGIN-11: a focused note keeps the place its first mark gave it; it re-sorts once it loses focus.
@@ -148,10 +151,11 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
             ink[n.id] = written
             // XREF-05, MARGIN-09: what is laid in the section counts as its content too.
             val laid = inMargin[n.section].orEmpty()
+            if (boxes.isEmpty() && written.isEmpty() && laid.isEmpty()) blank += n.id
             val bottom = max(written.maxOfOrNull { it.first.bounds.maxY } ?: 0.0, laid.maxOfOrNull { c -> c.corners.maxOf { it.y } } ?: 0.0)
             inputs += MarginLayout.Input(n.id, key ?: n.start, n.createdAt, MarginView.clipHeight(f), bottom, from.stacked)
         }
-        return MarginGathered(all, inputs, frags, keys, ink, onPage, inMargin)
+        return MarginGathered(all, inputs, frags, keys, ink, onPage, inMargin, blank)
     }
 
     /** Shows what was gathered. [settled]: it holds every stroke, so sections end where their content does. */
@@ -165,6 +169,21 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
         sectionInk = g.ink
         if (settled) liveDepth.clear()
         placeSections()
+        if (settled) dropBlank(g)
+    }
+
+    /**
+     * MARGIN-14 (owner, 2026-12-30): a note with nothing left of it, neither its marks on the Bible
+     * nor anything in its section, goes once it is not the one being written in. One undo step
+     * brings it back, and while there are steps to redo nothing goes, or they would be lost.
+     */
+    private fun dropBlank(g: MarginGathered) {
+        val waiting = margin.layer.pending?.parent
+        val blank = g.notes.filter { it.id in g.blank && it.id != notes.focused && it.section != waiting }
+        if (blank.isEmpty() || table.history.canRedo) return
+        val now = System.currentTimeMillis()
+        doc.perform(Edit(Id.new(now), bible.id, blank.map { Op.TrashAnnotation(it.id, null, now) }))
+        refreshUndo()
     }
 
     private var lastNotes: List<Annotation> = emptyList()

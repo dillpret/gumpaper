@@ -149,6 +149,14 @@ class BibleDeleteTest {
         assertTrue(BibleShelf.trashedNotes(s, bag).isEmpty())
         assertEquals(marks, s.marksOf(note.id))
 
+        // A note with nothing left in it has nothing to put back, so it isn't listed (MARGIN-14).
+        val section = Surface(Id.new(), bible.id, SurfaceKind.MARGIN_SECTION, parent = note.scroll, orderKey = "", size = null, createdAt = 40, modifiedAt = 40)
+        val blank = Annotation(Id.new(), bible.id, note.scroll, section.id, null, 0xFFFFD000.toInt(), 40)
+        s.insertAnnotation(blank, section)
+        Edits.apply(s, Edit(Id.new(), bible.id, listOf(Op.TrashAnnotation(blank.id, null, 55))))
+        assertTrue(BibleShelf.trashedNotes(s, bag).isEmpty())
+        s.disposeNote(blank.id)
+
         // Delete again, then throw away: the section and its writing go, the Bible marks stay plain.
         Edits.apply(s, Edit(Id.new(), bible.id, listOf(Op.TrashAnnotation(note.id, null, 60)) + marks.map { Op.SetMarkAnnotation(it, note.id, null) }))
         // SAFE-10: the wastebasket shows what it holds; throwing away frees it.

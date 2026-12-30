@@ -191,13 +191,20 @@ object BibleShelf {
     fun trashedNotes(store: Store, bag: Id): List<TrashedNote> {
         val names = HashMap<Id, Map<String, String>>()
         val books = store.books(bag).associateBy { it.id }
-        return store.trashedNotes(bag).map { r ->
+        // One that went because it was empty has nothing to put back (MARGIN-14).
+        return store.trashedNotes(bag).filter { noteLinks(store, it.id).isNotEmpty() || holdsAnything(store, it.id) }.map { r ->
             val src = books[r.book]?.textSource
             val map = src?.let { s -> names.getOrPut(s) { BibleImport.books(store, s).toMap() } } ?: emptyMap()
             val code = r.division?.let { DivisionPath.decode(it).parts[0] }
             TrashedNote(r.id, r.book, code?.let { map[it] ?: it } ?: "", r.argb, r.at)
         }
     }
+
+    /** Whether [note]'s margin section has ink, or anything lying in it or taken off it. */
+    private fun holdsAnything(store: Store, note: Id): Boolean = store.db.queryOne(
+        """SELECT EXISTS (SELECT 1 FROM ink_portion WHERE surface_seq = s.seq) OR EXISTS (SELECT 1 FROM surface t WHERE t.parent_id = s.id)
+           FROM annotation a JOIN surface s ON s.id = a.section_id WHERE a.id = ?""", note.toBytes(),
+    ) { it.long(0) } == 1L
 
     /** Keeps the marks a deleted note was linked to, so a restore can link them again. */
     fun saveNoteLinks(store: Store, note: Id, marks: List<Id>) = store.setMeta(Settings.noteLinks(note), marks.joinToString(","))
