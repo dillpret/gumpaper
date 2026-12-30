@@ -83,7 +83,7 @@ class EraseSession(
             val now = w.pieces.values.mapTo(HashSet()) { it.id }; val before = w.shown.mapTo(HashSet()) { it.id }
             dropped += w.shown.filter { it.id !in now }; added += w.pieces.values.filter { it.id !in before }
             w.shown = w.pieces.values.toList()
-            areas.merge(w.ink.surface, w.area, MmRect::union); w.area = MmRect.EMPTY
+            areas.merge(w.ink.surface, w.takeArea(), MmRect::union)
         }
         dirty.clear()
         return Change(removed, dropped, added, areas)
@@ -130,8 +130,9 @@ class EraseSession(
         var pieces: Map<Pair<Int, Int>, InkPortion> = emptyMap()
             private set
         private var stale = false
-        /** What looks different since [changes] was asked, and the pieces it told of then. */
-        var area = MmRect.EMPTY
+        /** The edges of what looks different since [changes] was asked. Numbers, not a rectangle, as each point rubbed out adds to them. */
+        private var minX = 0.0; private var minY = 0.0; private var maxX = 0.0; private var maxY = 0.0
+        /** The pieces it told of then. */
         var shown: List<InkPortion> = emptyList()
         var told = false
 
@@ -156,23 +157,27 @@ class EraseSession(
             }
         }
 
-        fun take(i: Int) {
-            gone[i] = true; stale = true
-            spread(i, -1); spread(i, 1)
-        }
+        init { forget() }
+        private fun forget() { minX = Double.MAX_VALUE; minY = Double.MAX_VALUE; maxX = -Double.MAX_VALUE; maxY = -Double.MAX_VALUE }
+
+        /** What looks different since this was last asked. */
+        fun takeArea(): MmRect = (if (minX > maxX) MmRect.EMPTY else MmRect(minX, minY, maxX, maxY).outset(half + EDGE_MM)).also { forget() }
+
+        private fun mark(i: Int) { minX = min(minX, xs[i]); minY = min(minY, ys[i]); maxX = max(maxX, xs[i]); maxY = max(maxY, ys[i]) }
+
+        fun take(i: Int) { gone[i] = true; stale = true; mark(i) }
 
         /**
-         * Adds to [area] what looks different on one side of point [i], [way] along: as far as its line
-         * reached, and a little further, since ink is smoothed over a few of the pen's points and so
-         * takes a slightly other shape beside a new end.
+         * Marks what looks different beside a cut, from the new end [i] on, [way] along: ink is smoothed over
+         * a few of the pen's points and so takes a slightly other shape there.
          */
-        private fun spread(i: Int, way: Int) {
-            var j = i; var points = 0
-            do {
-                area = area.union(MmRect(xs[j], ys[j], xs[j], ys[j]).outset(half + EDGE_MM))
+        private fun markFrom(i: Int, way: Int) {
+            val cut = i - way; var j = i; var points = 0
+            while (j in own.indices && !gone[j] && points <= SMOOTHED_POINTS && hypot(xs[j] - xs[cut], ys[j] - ys[cut]) <= SMOOTHED_MM) {
+                mark(j)
+                if (own[j]) points++
                 j += way
-                if (j in own.indices && own[j]) points++
-            } while (j in own.indices && (j == i + way || points <= SMOOTHED_POINTS && hypot(xs[j] - xs[i], ys[j] - ys[i]) <= SMOOTHED_MM))
+            }
         }
 
         /** Works out [pieces]. A crumb too short to see goes too. */
@@ -197,6 +202,8 @@ class EraseSession(
 
         /** Points [from] until [to]: the stroke's own ones and the two ends, so cutting adds nothing in between. */
         private fun piece(from: Int, to: Int): InkPortion {
+            if (from > 0) markFrom(from, 1)
+            if (to < gone.size) markFrom(to - 1, -1)
             val at = (from until to).filter { own[it] || it == from || it == to - 1 }
             val origin = MmPoint(floor(xs[from]), floor(ys[from]))
             val bytes = StrokeCodec.encode(StrokePoints(
