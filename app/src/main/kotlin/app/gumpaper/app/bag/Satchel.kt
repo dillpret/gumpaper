@@ -153,10 +153,10 @@ class SatchelView(
         canvas.save()
         canvas.translate(pad, flapBottom); canvas.scale(k, k)
         val c = contents()
-        val items = slots()
-        CoverFlap.draw(canvas, items, look, art, visibleTop = -flapBottom / k, chosen = chosen, out = out, showEmpty = false)
-        active()?.let { a -> CoverFlap.drawActive(canvas, a, art, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
-        ruler()?.let { (r, x) -> CoverFlap.drawActive(canvas, r, art, x, CoverFlap.POKE + CoverFlap.RAISE) }
+        val items = slots(); val names = NameTape.Names(c::label, k, mirrored = scaleX < 0)
+        CoverFlap.draw(canvas, items, look, art, names, visibleTop = -flapBottom / k, chosen = chosen, out = out, showEmpty = false)
+        active()?.let { a -> CoverFlap.drawActive(canvas, a, art, names, CoverFlap.activeX(items.size, a), CoverFlap.POKE + CoverFlap.RAISE) }
+        ruler()?.let { (r, x) -> CoverFlap.drawActive(canvas, r, art, names, x, CoverFlap.POKE + CoverFlap.RAISE) }
         canvas.restore()
         drawPocket(canvas, c)
     }
@@ -368,14 +368,15 @@ class OpenBagView(
         if (cos >= 0f) { canvas.translate(0f, hinge + CoverFlap.H * cos); canvas.scale(1f, cos.coerceAtLeast(0.02f)) }
         else { canvas.translate(0f, hinge); canvas.scale(1f, (-cos).coerceAtLeast(0.02f)) }
         slotRects.clear()
-        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, art, chosen = chosen, out = out)
+        val names = NameTape.Names(c::label, sc)
+        val drawn = CoverFlap.draw(canvas, c.quickSlots, look, art, names, chosen = chosen, out = out)
         canvas.restore()
         if (t >= 1f) for ((r, it) in drawn) slotRects += RectF(fx + r.left * k, fy + (hinge + r.top) * k, fx + r.right * k, fy + (hinge + r.bottom) * k) to it
         // The tool in hand stands beside the bag, full length, where it hangs on the closed satchel.
         if (act != null) {
             val w = ToolSize.of(act.stationery.tool).widthMm
             val x = if (activeLeft) -6f - w / 2 else BagFace.FACE_W.toFloat() + 6f + w / 2
-            CoverFlap.drawActive(canvas, act, art, x, hinge - CoverFlap.H + ToolSize.of(act.stationery.tool).lengthMm)
+            CoverFlap.drawActive(canvas, act, art, names, x, hinge - CoverFlap.H + ToolSize.of(act.stationery.tool).lengthMm)
         }
         canvas.restore()
     }
@@ -409,8 +410,8 @@ class OpenBagView(
         face.containerAt(c, divider, openContainer, mx, my)?.let { h ->
             // The tool in its pocket was tried first, so this is the envelope: its clippings come out (TAG-06).
             if (h.container.kind == ContainerKind.KEEPSAKE) { onCollection(h.container.id); return true }
-            // Tapping an open container's body closes it; a closed one opens in place. Pockets and loops stay as they are.
-            if (!h.container.kind.alwaysOpen) setOpen(if (h.container.id == openContainer) null else h.container.id)
+            // Tapping an open container's body closes it; a closed one opens in place. Loops stay as they are.
+            if (h.container.kind.opens) setOpen(if (h.container.id == openContainer) null else h.container.id)
             return true
         }
         face.itemAt(c, divider, mx, my)?.let { onPick(it); return true }

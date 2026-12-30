@@ -75,7 +75,7 @@ object CoverFlap {
      * a tool is being dragged over. Returns each filled slot's cell with its item.
      */
     fun draw(
-        canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, art: BagArt,
+        canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, art: BagArt, names: NameTape.Names,
         visibleTop: Float = -H, chosen: Id? = null, out: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true,
     ): List<Pair<RectF, BagContents.Item>> {
@@ -105,8 +105,7 @@ object CoverFlap {
                 val s = ToolSize.of(it.stationery.tool)
                 val fit = ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
                 if (fit < 1f) canvas.scale(fit, fit, 0f, s.lengthMm)
-                art.tools.draw(canvas, it.stationery.tool, it.stationery.style?.let(art.styleOf))
-                if (it.stationery.keepsake != null) KeepsakeArt.ribbon(canvas, it.stationery.tool, KeepsakeArt.FLAP_RIBBON_AT)
+                names.draw(canvas, it, art)
                 canvas.restore()
                 if (faded) canvas.restore()
             }
@@ -215,13 +214,11 @@ object CoverFlap {
      * like a slotted one (owner, 2026-12-20: there was no sign of what was in use). [x] is its
      * centre; [tipY] where its tip ends.
      */
-    fun drawActive(canvas: Canvas, item: BagContents.Item, art: BagArt, x: Float, tipY: Float) {
+    fun drawActive(canvas: Canvas, item: BagContents.Item, art: BagArt, names: NameTape.Names, x: Float, tipY: Float) {
         val s = ToolSize.of(item.stationery.tool)
-        val st = item.stationery.style?.let(art.styleOf)
         canvas.save(); canvas.translate(x, tipY - s.lengthMm)
-        art.tools.drawShadow(canvas, item.stationery.tool, st, 1.2f, 1.6f)
-        art.tools.draw(canvas, item.stationery.tool, st)
-        if (item.stationery.keepsake != null) KeepsakeArt.ribbon(canvas, item.stationery.tool, KeepsakeArt.FLAP_RIBBON_AT)
+        art.tools.drawShadow(canvas, item.stationery.tool, item.stationery.style?.let(art.styleOf), 1.2f, 1.6f)
+        names.draw(canvas, item, art)
         canvas.restore()
     }
 
