@@ -6,6 +6,8 @@ app. The everyday build is published with these words. How to pick the next numb
 
 ## 0.8.1
 
+- On dark paper, the verse under a note's clipping is easy to read, and the strip beside the divider
+  takes the Bible's paper colour instead of staying cream.
 - The help guide's pictures show the buttons where they are now.
 
 ## 0.8.0
