@@ -4,6 +4,12 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.6.1
+
+- The small hook or tail that some tablets add to a letter as the pen lifts is no longer drawn. It comes
+  from the pen being reported a millimetre or so away just as it lets go of the glass.
+- Smaller jumps in the middle of a line are dropped too, from about half a millimetre.
+
 ## 0.6.0
 
 - Shaky lines are calmed as you write, with the ink still reaching the tip of the pen. Slow lines are

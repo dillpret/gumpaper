@@ -19,6 +19,10 @@ class PenSample(val x: Float, val y: Float, val pressure: Float, val timeMs: Lon
  * Jumps: a point far from where the pen was heading waits for the next one. If the pen is back on
  * its way the point is dropped; if it went on from there, both are kept. Only such points wait.
  *
+ * Lifting: as a pen leaves the glass its pressure collapses, and some tablets then report it a
+ * millimetre or so away, which leaves a hook at the end of a letter. So a small slip off the way
+ * waits one report too, and is dropped if the pen turns out to be letting go.
+ *
  * With an [amount] of 0 every point passes untouched.
  */
 class PenSteady(amount: Float) {
@@ -31,7 +35,11 @@ class PenSteady(amount: Float) {
     // The line's end.
     private var x = 0f; private var y = 0f
     private val waiting = ArrayList<PenSample>()
-    private var impossible = false
+    private var kind = Jump.POSSIBLE
+    private var pressure = 0f
+
+    /** Why a point waits. A [SLIP] is small, and believed at the next report unless the pen is letting go. */
+    private enum class Jump { SLIP, POSSIBLE, IMPOSSIBLE }
 
     /** From the line's end to where the pen is, without its trembling. */
     var leadX = 0f; private set
@@ -43,49 +51,68 @@ class PenSteady(amount: Float) {
     fun down(s: PenSample): PenSample {
         rawX = s.x; rawY = s.y; rawT = s.timeMs; x = s.x; y = s.y
         vx = 0f; vy = 0f; leadX = 0f; leadY = 0f
-        waiting.clear(); dropped = 0
+        waiting.clear(); dropped = 0; pressure = s.pressure
         return s
     }
 
     /** Takes the pen's next point and hands [out] those now known to be the line's: none, one, or some that waited. */
     fun move(s: PenSample, out: (PenSample) -> Unit) {
         if (!on) { out(s); return }
+        val jump = jump(s)
         if (waiting.isEmpty()) {
-            if (strays(s)) { waiting += s; impossible = tooFast(s) } else out(smooth(s))
+            if (jump != null) { waiting += s; kind = jump } else out(smooth(s))
             return
         }
-        if (!strays(s)) { drop(); out(smooth(s)); return }
-        // Still away from the line: a quick but possible movement is believed at its second point,
-        // one no hand can make only when it lasts.
-        val believed = if (impossible) s.timeMs - waiting[0].timeMs >= PATIENCE_MS else near(s, waiting.last())
-        if (believed) release(out)
-        else if (!impossible) { dropped += waiting.size; waiting.clear() }
-        if (believed) out(smooth(s)) else waiting += s
+        if (jump == null) { if (onTheWay(s)) release(out) else drop(); out(smooth(s)); return }
+        if (believed(s)) { release(out); out(smooth(s)); return }
+        if (kind == Jump.POSSIBLE) drop()
+        // A slip that turns out to be the start of something bigger waits as that.
+        if (kind == Jump.SLIP && !lettingGo(s)) { drop(); kind = jump }
+        waiting += s
+    }
+
+    /**
+     * Whether the pen, still away from the line at [s], really went there: a slip or a quick but
+     * possible movement is believed at its second point, one no hand can make only when it lasts.
+     */
+    private fun believed(s: PenSample) = when (kind) {
+        Jump.SLIP -> !(lettingGo(s) && waiting.size == 1) && (jump(s) == Jump.SLIP || near(s, waiting.last()))
+        Jump.POSSIBLE -> near(s, waiting.last())
+        Jump.IMPOSSIBLE -> s.timeMs - waiting[0].timeMs >= PATIENCE_MS
     }
 
     /** The pen lifts at [s]: hands [out] what is left of the line, ending where the pen did. */
     fun up(s: PenSample, out: (PenSample) -> Unit) {
         if (!on) { out(s); return }
-        val stray = strays(s)
-        if (stray && waiting.isNotEmpty() && !impossible && near(s, waiting.last())) { release(out); out(s) }
-        else if (stray) { drop(); dropped++; out(PenSample(x + leadX, y + leadY, s.pressure, s.timeMs)) }
+        val stray = jump(s) != null
+        if (stray && waiting.isNotEmpty() && kind != Jump.IMPOSSIBLE && !lettingGo(s) && near(s, waiting.last())) { release(out); out(s) }
+        else if (stray || waiting.isNotEmpty() && lettingGo(s)) { drop(); dropped++; out(PenSample(x + leadX, y + leadY, s.pressure, s.timeMs)) }
         else { drop(); out(s) }
         leadX = 0f; leadY = 0f
     }
+
+    /** Whether the slip that waits turns out to lie between the line and [s], as in a sudden start. */
+    private fun onTheWay(s: PenSample) = kind == Jump.SLIP && waiting[0].let { hypot(it.x - rawX, it.y - rawY) + hypot(s.x - it.x, s.y - it.y) < hypot(s.x - rawX, s.y - rawY) * DETOUR }
 
     private fun drop() { dropped += waiting.size; waiting.clear() }
     private fun release(out: (PenSample) -> Unit) { waiting.forEach { out(smooth(it)) }; waiting.clear() }
 
     private fun since(s: PenSample) = (s.timeMs - rawT).coerceIn(1L, LONGEST_MS)
 
-    /** Whether [s] is far from where the pen was heading, more than a turn or a sudden start explains. */
-    private fun strays(s: PenSample): Boolean {
-        val dt = since(s)
+    /** Whether the pen presses so much less at [s] than before that it is leaving the glass. */
+    private fun lettingGo(s: PenSample) = s.pressure < pressure * LETTING_GO
+
+    /** What kind of jump [s] is from where the pen was heading, or null if it is on its way, or a turn or a sudden start. */
+    private fun jump(s: PenSample): Jump? {
+        val dt = since(s); val way = hypot(vx, vy) * dt
         val off = hypot(s.x - rawX - vx * dt, s.y - rawY - vy * dt)
-        return off > JUMP_MM + hypot(vx, vy) * dt * TURN && speedTo(s) > QUICK
+        return when {
+            off > JUMP_MM + way * TURN && speedTo(s) > QUICK -> if (speedTo(s) > IMPOSSIBLE) Jump.IMPOSSIBLE else Jump.POSSIBLE
+            off > (if (lettingGo(s)) LIFT_MM else SLIP_MM) + way * SLIP_TURN && speedTo(s) > SLIP_QUICK -> Jump.SLIP
+            else -> null
+        }
     }
 
-    private fun tooFast(s: PenSample) = speedTo(s) > IMPOSSIBLE
     private fun speedTo(s: PenSample) = hypot(s.x - rawX, s.y - rawY) / (s.timeMs - rawT).coerceAtLeast(1L)
 
     /** Whether the pen could have gone on from [from] to [s]. */
@@ -96,7 +123,7 @@ class PenSteady(amount: Float) {
         val dt = since(s).toFloat()
         val quick = share(SPEED_TAU_MS, dt)
         vx += quick * ((s.x - rawX) / dt - vx); vy += quick * ((s.y - rawY) / dt - vy)
-        rawX = s.x; rawY = s.y; rawT = s.timeMs
+        rawX = s.x; rawY = s.y; rawT = s.timeMs; pressure = s.pressure
         // How long the line lags so that at this speed it trails by trailMm; at rest, REST_TAU_MS.
         val speed = hypot(vx, vy)
         val tau = trailMm / (speed + trailMm / REST_TAU_MS)
@@ -132,6 +159,17 @@ class PenSteady(amount: Float) {
         private const val TURN = 1.5f
         /** ... and at least this quick, in mm a ms (metres a second). */
         private const val QUICK = 0.6f
+        /** A slip is at least this far off the way, in millimetres, and this much of the way it would have gone ... */
+        private const val SLIP_MM = 0.4f
+        private const val SLIP_TURN = 0.75f
+        /** ... and at least this quick, so that a pen that reports slowly isn't always suspected, in mm a ms. */
+        private const val SLIP_QUICK = 0.05f
+        /** A slip is on the way when going by it is at most this much longer. */
+        private const val DETOUR = 1.1f
+        /** A pen that is letting go is suspected sooner, in millimetres off the way. */
+        private const val LIFT_MM = 0.2f
+        /** Pressing less than this share of what it did a report ago, the pen is letting go. */
+        private const val LETTING_GO = 0.65f
         /** No hand writes this fast, in mm a ms. */
         private const val IMPOSSIBLE = 3f
         /** How long a jump no hand can make must last to be believed. */
