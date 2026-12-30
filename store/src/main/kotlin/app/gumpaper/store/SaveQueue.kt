@@ -1,5 +1,8 @@
 package app.gumpaper.store
 
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
+
 /** Runs tasks later on the single save thread. */
 fun interface Scheduler {
     fun schedule(delayMs: Long, task: () -> Unit)
@@ -82,7 +85,7 @@ class SaveQueue(
             ArrayList(pending)
         }
         try {
-            store.db.transaction { batch.forEach { it.apply(store) } }
+            Watch.time(What.SAVE, batch.size.toLong()) { store.db.transaction { batch.forEach { it.apply(store) } } }
         } catch (t: Throwable) {
             if (failures + 1 < PATIENCE || isStorageTrouble(t)) failed(t) else oneByOne(batch)
             return

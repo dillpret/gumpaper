@@ -18,6 +18,8 @@ import android.widget.OverScroller
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.ink.Strokes
 import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.KeepsakeUses
@@ -201,6 +203,7 @@ class CropGrid(
             workers.execute {
                 val t0 = System.nanoTime()
                 val made = runCatching { crops.caption(res) to crops.draw(res, w, h, renderers.get()!!) }
+                Watch.took(What.CLIPPING_DRAWN, System.nanoTime() - t0)
                 timings += (System.nanoTime() - t0) / 1e6
                 post {
                     drawing -= res.key

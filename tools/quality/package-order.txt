@@ -1,6 +1,7 @@
 # The packages of the app (app/src/main/kotlin/app/gumpaper/app), from the bottom up.
 # Each may use only the ones listed before it, so they can never form a circle.
 data        reading and writing the database on Android, and why something could not be saved
+debug       debug mode: noting how long things take, and writing the log
 ui          the app's own look: buttons, icons, help, menus, and controls any screen can use
 pictures    photos and other pictures: kept, read back and cut out
 backup      the backup file and its screens
@@ -15,6 +16,6 @@ notebook    notebooks
 create      making and binding a new book
 guide       the help guide
 keepsake    keepsakes and collections
-settings    the settings card, wiping the data, and what is kept of a crash
+settings    the settings card, wiping the data, what is kept of a crash, and debug mode's switch
 study       the study screen, where the books, the bag and the tools come together
 (top)       the app and its activities

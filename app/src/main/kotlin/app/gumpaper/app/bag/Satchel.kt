@@ -19,6 +19,8 @@ import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.bag.Laid
 import app.gumpaper.core.bag.SatchelLook
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.ContainerKind
 import app.gumpaper.core.model.Divider
@@ -326,7 +328,9 @@ class OpenBagView(
         out + BagWords.face(c, face, divider, openContainer, books, art.styleOf, chosen, addTab = false, ::view)
     }
 
-    override fun onDraw(canvas: Canvas) {
+    override fun onDraw(canvas: Canvas) = Watch.time(What.DRAW_BAG) { drawAll(canvas) }
+
+    private fun drawAll(canvas: Canvas) {
         spoken.drawn()
         layoutFace()
         val t = openness

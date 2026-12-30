@@ -28,6 +28,8 @@ import app.gumpaper.app.ui.PressRipple
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.Annotation
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
@@ -442,8 +444,9 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** Each draw, for what follows the picture on screen (screen readers). */
     var onDrawn: (() -> Unit)? = null
 
-    override fun onDraw(canvas: Canvas) {
-        onDrawn?.invoke()
+    override fun onDraw(canvas: Canvas) = Watch.time(What.DRAW_MARGIN) { onDrawn?.invoke(); drawAll(canvas) }
+
+    private fun drawAll(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
         if (sections.isEmpty()) drawEmptyHint(canvas)
         if (!ready()) return
@@ -588,7 +591,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val asked = clipChanges
             clipBusy = true
             clipWorker.execute {
-                val bmp = runCatching { job.draw(workerRenderer).let { b -> b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b } }.onFailure { Log.w("GumPaper", "margin clipping failed", it) }.getOrNull()
+                val bmp = runCatching { Watch.time(What.CLIPPING_DRAWN) { job.draw(workerRenderer) }.let { b -> b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b } }.onFailure { Log.w("GumPaper", "margin clipping failed", it) }.getOrNull()
                 post { clipBusy = false; if (bmp != null) clipDrawn(job, bmp, asked) }
             }
             return
