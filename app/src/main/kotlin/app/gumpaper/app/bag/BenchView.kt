@@ -26,6 +26,8 @@ import app.gumpaper.core.model.Nib
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.EdgeTexture
 import app.gumpaper.ink.FinishInk
+import app.gumpaper.ink.Flecks
+import app.gumpaper.ink.Grain
 import app.gumpaper.ink.Strokes
 import app.gumpaper.store.Workshop
 import kotlin.math.atan2
@@ -192,14 +194,14 @@ class BenchView(
 
     /** A short real stroke in a texture, drawn by the same code as ink on paper (TOOL-09). */
     private fun textureSample(c: Canvas, w: Float, h: Float, t: InkTexture) {
-        val k = h / 7f // the cell is 7 mm tall
+        val k = h / CELL_MM
         val n = 24; val wMm = w / k
         val pts = StrokePoints(
             FloatArray(n) { 1.2f + (wMm - 2.4f) * it / (n - 1) },
             FloatArray(n) { 3.5f + 1.2f * sin(it / (n - 1f) * 6.28f).toFloat() },
             FloatArray(n) { 0.7f }, IntArray(n) { it * 8 },
         )
-        val st = BrushStyle(ToolType.PEN, Ui.INK or 0xFF000000.toInt(), 1.4f, grain = maxOf(0.6f, draft.grain), texture = t)
+        val st = BrushStyle(ToolType.PEN, Ui.INK or 0xFF000000.toInt(), 1.4f, grain = maxOf(SAMPLE_GRAIN, draft.grain), texture = t)
         val stroke = Strokes.build(st, pts)
         c.save(); c.scale(k, k)
         sampleEdges.draw(c, stroke, st, pts, 0f, 0f) { k2 -> sampleInk.draw(c, k2, c.matrix) }
@@ -210,7 +212,7 @@ class BenchView(
 
     /** A stroke of the pen's own ink in finish [f], drawn as on paper, with light caught on it as it would be there. */
     private fun finishSample(c: Canvas, w: Float, h: Float, f: Finish) {
-        val k = h / 7f; val wMm = w / k; val n = 40
+        val k = h / CELL_MM; val wMm = w / k; val n = 40
         val pts = StrokePoints(FloatArray(n) { 1.6f + (wMm - 3.2f) * it / (n - 1) }, FloatArray(n) { 3.5f + 1.3f * sin(it / (n - 1f) * 9.42f) }, FloatArray(n) { 0.7f }, IntArray(n) { it * 8 })
         val st = BrushStyle(ToolType.PEN, draft.argb or 0xFF000000.toInt(), 1.8f, finish = f)
         val stroke = Strokes.build(st, pts)
@@ -258,9 +260,21 @@ class BenchView(
                 setOnClickListener { cells.forEachIndexed { j, c -> rows.mark(c, j == i) }; pick(i); cells.forEach { it.invalidate() } }
             }
             rows.mark(cell, i == chosen); cells += cell
-            row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 64f).toInt(), Ui.dp(context, 48f).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
+            row.addView(cell, LinearLayout.LayoutParams(Ui.dp(context, 64f).toInt(), Ui.dp(context, CELL_DP).toInt()).apply { rightMargin = Ui.dp(context, 8f).toInt() })
         }
         target.addView(HorizontalScrollView(context).apply { addView(row) })
     }
+    companion object {
+        private const val CELL_DP = 48f
+        /** The height of a cell in the millimetres its sample is drawn in. */
+        private const val CELL_MM = 7f
 
+        /** Makes what the samples are drawn with, off the UI thread: opening a bench waited a tenth of a second for its glitter. */
+        fun warm(context: Context) {
+            val k = Ui.dp(context, CELL_DP).toInt() / CELL_MM.toDouble()
+            for (f in Finish.entries) FinishInk.fieldOf(f)?.let { Flecks.look(it, k) }
+            for (t in InkTexture.entries) Grain.warm(BrushStyle(ToolType.PEN, 0xFF000000.toInt(), 1.4f, grain = SAMPLE_GRAIN, texture = t))
+        }
+        private const val SAMPLE_GRAIN = 0.6f
+    }
 }

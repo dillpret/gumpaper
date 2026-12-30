@@ -51,17 +51,19 @@ object Flecks {
     /** How far a texture goes before it repeats. */
     private const val PERIOD_MM = 25.6f
     private const val BRUSH_MM = 38.4f
-    /** Below how many pixels a millimetre a texture is how large. */
-    private val SIZES = listOf(7.0 to N / 4, 13.0 to N / 2, Double.MAX_VALUE to N)
+    private const val SMALL = N / 4
+    private const val MIDDLE = N / 2
 
     private val made = HashMap<Any, BitmapShader>()
     private inline fun cached(key: Any, make: () -> BitmapShader) = synchronized(made) { made.getOrPut(key, make) }
 
+    /** How many textures there are so far, for tests. */
+    val ready: Int get() = synchronized(made) { made.size }
+
     /** The flecks of [f] for drawing at [pxPerMm], no finer than can be seen so they never shimmer. */
-    fun look(f: Field, pxPerMm: Double): Shader {
-        val n = SIZES.first { pxPerMm < it.first }.second
-        return cached(f to n) { texture(f, n, facing = false) }
-    }
+    fun look(f: Field, pxPerMm: Double): Shader = sized(f, when { pxPerMm < 7 -> SMALL; pxPerMm < 13 -> MIDDLE; else -> N })
+
+    private fun sized(f: Field, n: Int): Shader = cached(f to n) { texture(f, n, facing = false) }
 
     /** Which way each fleck of [f] faces, in the blue channel; black between them. */
     internal fun facing(f: Field): Shader = cached(f) { texture(f, N / 2, facing = true) }
@@ -116,7 +118,8 @@ object Flecks {
     fun warm(s: BrushStyle) {
         val f = FinishInk.fieldOf(s.finish) ?: return
         // Every size: tiles are drawn at several, and the pen's own frame waits for one that is still being made.
-        for ((below, _) in SIZES) look(f, below - 1); facing(f)
+        for (n in intArrayOf(SMALL, MIDDLE, N)) sized(f, n)
+        facing(f)
     }
 
     /**

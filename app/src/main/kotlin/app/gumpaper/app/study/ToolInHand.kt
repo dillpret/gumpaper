@@ -8,6 +8,7 @@ import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.Toast
+import app.gumpaper.app.bag.BenchView
 import app.gumpaper.app.bag.EraserSize
 import app.gumpaper.app.bag.RulerOut
 import app.gumpaper.app.bible.StudyInput
@@ -70,6 +71,7 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
         val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
         thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
             looks.forEach { Grain.warm(it); Flecks.warm(it) }
+            BenchView.warm(context)
             for ((tool, style) in things) if (!runCatching { table.art.tools.warm(tool, style?.let { graph.reader.look(it) }) }.onFailure { Log.w("GumPaper", "a tool was not drawn ahead", it) }.getOrDefault(true)) break
         }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
