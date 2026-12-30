@@ -14,6 +14,10 @@ app. The everyday build is published with these words. How to pick the next numb
 - A note with nothing left in it, on the Bible or in the margin, goes by itself once you leave it. Undo
   brings it back.
 
+## 0.7.1
+
+- Rubbing out is as light again as it was before 0.6.0, on a page or a bag full of ink too.
+
 ## 0.7.0
 
 - Tap a pocket in the bag and the tools in it come up and spread out, so you can see their tips. In an
