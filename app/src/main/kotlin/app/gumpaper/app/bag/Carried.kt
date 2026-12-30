@@ -128,15 +128,15 @@ internal class CarriedHolder private constructor(table: Worktable, id: Id, x: Fl
     override fun draw(canvas: Canvas, x: Float, y: Float, rot: Float) { now()?.let { face.drawLifted(canvas, contents, it, open, x, y) } }
 
     /**
-     * A tap opens or closes a pouch or roll in place (its menu is on the edit pill, owner 2026-12-20);
-     * pockets and loops never close, so a tap gives their menu, or that of the Keepsake tapped in one.
+     * A tap opens or closes a pouch, roll or pocket in place (its menu is on the edit pill, owner 2026-12-20);
+     * loops never close, so a tap gives their menu, or that of the Keepsake tapped in one.
      */
     override fun tap(x: Float, y: Float) {
         val h = now() ?: return
         val at = table.camera.toMm(x, y)
         when {
             keepsake != null -> table.menus.item(keepsake, x, y)
-            h.container.kind.alwaysOpen -> table.menus.holder(id, x, y)
+            !h.container.kind.opens -> table.menus.holder(id, x, y)
             open && face.leafAt(contents, shop.divider, id, at.x, at.y) -> table.refresh()
             else -> shop.openContainer = if (open) null else id
         }

@@ -4,7 +4,7 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.7.0
+## 0.8.0
 
 - "Try it full screen" opens your sample in the real reader, so turning chapter pages, zooming, the
   magic margin, your pens and the bag all work as they will once it is bound. Nothing you do there is kept.
@@ -14,6 +14,21 @@ app. The everyday build is published with these words. How to pick the next numb
   own colour and now its own texture too.
 - Binding a notebook has the same tools as binding a Bible: a sample that shrinks to fit, actual size,
   pinch to zoom, pages to move about in, wiping the test writing, and trying it full screen.
+
+## 0.7.1
+
+- Rubbing out is as light again as it was before 0.6.0, on a page or a bag full of ink too.
+
+## 0.7.0
+
+- Tap a pocket in the bag and the tools in it come up and spread out, so you can see their tips. In an
+  open pouch the tips show too.
+- Edit bag, Decorate and going back all keep the bag open where it was, with the same pocket, pouch or
+  roll open.
+- While decorating the bag, tap the eraser again to change its size, as when you study.
+- A name tape on a pen now shows in the quick slots as well.
+- Words, stickers and other pieces on a cover or spine are drawn slightly to its middle as you move
+  them, with a faint line to show it.
 
 ## 0.6.1
 

@@ -46,7 +46,7 @@ internal class TableMenus(private val table: Worktable) {
         val kind = h.container.kind; val kept = kind == ContainerKind.KEEPSAKE; val material = h.container.material
         val items = ArrayList<HoldMenu.Item>()
         if (kept) items += entry(Icon.KEEPSAKE, "See its clippings") { shop.onCollection(id) }
-        if (!kind.alwaysOpen) items += entry(Icon.CLOSE, "Close it") { shop.openContainer = null }
+        if (shop.openContainer == id) items += entry(Icon.CLOSE, "Close it") { shop.openContainer = null }
         items += entry(Icon.COLOUR, "Colour") { pickStyle(x, y, colours(kind), h.container.argb) { c -> contents.container(id)?.let { workshop.restyleContainer(id, it.container.material, c) } } }
         if (kind == ContainerKind.POUCH) items += entry(Icon.FINISH, if (material == "mesh") "Make it canvas" else "Make it clear mesh") {
             workshop.restyleContainer(id, if (material == "mesh") "canvas" else "mesh", h.container.argb)

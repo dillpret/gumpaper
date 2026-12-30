@@ -15,6 +15,7 @@ import app.gumpaper.core.model.RulerMaterial
 import app.gumpaper.core.model.RulerStyle
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.ToolLook
+import app.gumpaper.core.model.ToolType
 import java.util.Locale
 
 /**
@@ -22,6 +23,10 @@ import java.util.Locale
  * (UX-06), so each thing is said the way it looks: its kind, colour and size.
  */
 object BagWords {
+    /** The hint while decorating with [held] in hand. */
+    fun decorating(held: ToolType?) = if (held == ToolType.ERASER) "Rub out what is written on the bag. Tap the eraser again for its size."
+        else "Tap a tool, then write, tape or stick on the bag, its pockets, tabs and covers, as on a page. Nothing moves until you tap Decorate again."
+
     fun tool(item: BagContents.Item, look: ToolLook?): String {
         val t = item.stationery.tool
         val name = (if (item.stationery.keepsake != null) t.keepsakeTitle() else t.title()).replaceFirstChar { it.lowercase() }
@@ -93,9 +98,9 @@ object BagWords {
         val inOpen = { x: Float, y: Float -> face.itemInOpen(c, on, open, x, y)?.stationery?.id }
         for (h in c.containersOn(on)) {
             val shown = face.showsContents(h, open)
-            val b = RectF(face.bounds(c, h, shown))
+            val b = RectF(face.bounds(c, h, h.container.id == open))
             val inside = c.itemsIn(h.container.id)
-            if (shown) items(inside, { face.slotOf(c, h, it.stationery.id) }, inOpen)
+            if (shown) items(inside, { face.slotOf(c, h, it.stationery.id, open) }, inOpen)
             val n = inside.size
             val label = when (h.container.kind) {
                 ContainerKind.KEEPSAKE -> "Clippings made with the " + (inside.firstOrNull()?.stationery?.tool?.keepsakeTitle() ?: "Keepsake").replaceFirstChar { it.lowercase() }
@@ -104,7 +109,7 @@ object BagWords {
             val m = 2.5f
             val spot = listOf(b.centerX() to b.centerY(), b.left + m to b.top + m, b.right - m to b.top + m, b.right - m to b.bottom - m, b.left + m to b.bottom - m, b.centerX() to b.bottom - m)
                 .firstOrNull { (x, y) -> inOpen(x, y) == null && face.containerAt(c, on, open, x, y)?.container?.id == h.container.id && !(h.container.kind == ContainerKind.STICKER_BOOK && shown && y > b.bottom - BagFace.LEAF_MM) }
-            if (spot != null) add(h.container.id, label, b, spot, pressLabel = if (h.container.kind.alwaysOpen) null else if (shown) "Close" else "Open")
+            if (spot != null) add(h.container.id, label, b, spot, pressLabel = if (!h.container.kind.opens) null else if (h.container.id == open) "Close" else "Open")
             if (h.container.kind == ContainerKind.STICKER_BOOK && h.container.id == open) {
                 val l = BagFace.LEAF_MM; val page = face.spreadOf(c, h.container.id)
                 if (page > 0) add("back" to h.container.id, "Previous pages", RectF(b.left, b.bottom - l, b.left + l, b.bottom))

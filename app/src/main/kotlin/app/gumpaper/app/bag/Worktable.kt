@@ -103,9 +103,18 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
             drawFlap(canvas, skip, inHand)
             if (inHand != null) {
                 val s = ToolSize.of(inHand.stationery.tool)
-                CoverFlap.drawActive(canvas, inHand, shop.art, BagFace.FACE_W.toFloat() + 6f + s.widthMm / 2, WorkshopView.HINGE - CoverFlap.H + s.lengthMm)
+                CoverFlap.drawActive(canvas, inHand, shop.art, names, BESIDE_X + s.widthMm / 2, WorkshopView.HINGE - CoverFlap.H + s.lengthMm)
             }
         }
+    }
+
+    /** What is written on the tools on the flap and in hand. */
+    private val names get() = NameTape.Names(shop.contents::label, camera.k)
+
+    /** The tool in hand while decorating is there, beside the bag. */
+    fun onInHand(mx: Float, my: Float): Boolean {
+        val s = ToolSize.of(shop.heldTool()?.takeIf { shop.decorating }?.stationery?.tool ?: return false)
+        return mx in BESIDE_X - 2f..BESIDE_X + s.widthMm + 3f && my - (WorkshopView.HINGE - CoverFlap.H) in -2f..s.lengthMm + 2f
     }
 
     /**
@@ -116,7 +125,7 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
     private fun drawFlap(canvas: Canvas, skip: Id?, inHand: BagContents.Item?) {
         canvas.save(); canvas.translate(0f, WorkshopView.HINGE)
         slotRects.clear()
-        slotRects += CoverFlap.draw(canvas, shop.contents.quickSlots, shop.satchelLook(), shop.art, ghost = inHand?.stationery?.id, out = shop.ruler.id,
+        slotRects += CoverFlap.draw(canvas, shop.contents.quickSlots, shop.satchelLook(), shop.art, names, ghost = inHand?.stationery?.id, out = shop.ruler.id,
             skip = skip, dropAt = -1)
         canvas.restore()
     }
@@ -125,4 +134,9 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
 
     @SuppressLint("ClickableViewAccessibility") // [spoken] gives screen readers each thing to press.
     override fun onTouchEvent(e: MotionEvent): Boolean { touch.onTouch(e); return true }
+
+    private companion object {
+        /** The left edge of the tool in hand, just past the bag's right one. */
+        const val BESIDE_X = BagFace.FACE_W.toFloat() + 6f
+    }
 }

@@ -91,14 +91,21 @@ class WorkshopView(
     internal val eraser: EraserSize,
     /** Whether a finger draws like the pen up close: only until a stylus has been used. */
     private val fingersWrite: () -> Boolean = { true },
+    /** Where the bag lay open when this was entered: it goes on there (owner, 2026-12-30). */
+    start: BagPlace = BagPlace(null),
 ) : FrameLayout(context) {
     private val meshes get() = art.meshes
     private val styleOf get() = art.styleOf
     internal val contents: BagContents get() = workshop.contents
     /** What the benches' scratch sheets are made of; the one picked stays from bench to bench. */
     private val testPapers by lazy { TestPapers(desk?.papers().orEmpty()) }
-    var divider: Id? = contents.liveDividers.getOrNull(2)?.id ?: contents.liveDividers.firstOrNull()?.id
+    private val start = start.within(contents)
+    var divider: Id? = this.start.divider
         private set
+    /** Where the bag lies open now. */
+    val place get() = BagPlace(divider, openContainer ?: shutFor)
+    /** The holder shut while the divider is decorated up close, open again after. */
+    private var shutFor: Id? = null
     /** The divider that was showing when a new one was added, to go back to if that is undone. */
     private var before: Id? = null
     var bench: BenchView? = null
@@ -122,7 +129,7 @@ class WorkshopView(
     private val onBench: View? get() = cutting ?: stickerDesk ?: padBench ?: letterBench ?: rulerBench ?: eraserBench ?: bench
 
     /** The pouch or pen roll lying open in place on this divider (BAG-16), if any. */
-    var openContainer: Id? = null
+    var openContainer: Id? = this.start.holder
         set(v) {
             val was = field; field = v
             if (v != was) { if (v != null) table.face.animate(table, v, true) else if (was != null) table.face.animate(table, was, false) }
@@ -133,7 +140,7 @@ class WorkshopView(
     private lateinit var settingsPill: View
     private lateinit var makePill: View
     private lateinit var decoratePill: TextView
-    private lateinit var decorateHint: View
+    private lateinit var decorateHint: TextView
 
     /** Decorate mode: touches draw on the bag with the tool in hand instead of moving things. */
     var decorating = false
@@ -144,7 +151,7 @@ class WorkshopView(
 
     fun setDecorating(on: Boolean) {
         decorating = on
-        Ui.selected(decoratePill, on)
+        Ui.selected(decoratePill, on); tellHow()
         decorateHint.visibility = if (on) VISIBLE else GONE
         makePill.isEnabled = !on; makePill.alpha = if (on) 0.5f else 1f
         if (!on) ruler.putAway()
@@ -163,10 +170,21 @@ class WorkshopView(
     fun heldTool(): BagContents.Item? = held?.let { h -> contents.items.firstOrNull { it.stationery.id == h } }
         ?: contents.quickSlots.firstOrNull { it.stationery.tool == ToolType.PEN } ?: contents.quickSlots.firstOrNull()
 
-    fun hold(id: Id) { held = id; table.invalidate() }
+    fun hold(id: Id) { held = id; tellHow(); table.invalidate() }
 
-    /** Tapped while decorating: a ruler comes out over the bag or goes back, anything else is taken in hand. */
-    internal fun takeUp(item: BagContents.Item) = if (item.stationery.tool == ToolType.RULER) ruler.pick(item) else hold(item.stationery.id)
+    /** Tapped while decorating: a ruler comes out over the bag or goes back, the eraser in hand offers its sizes (BAG-11), anything else is taken in hand. */
+    internal fun takeUp(item: BagContents.Item) = when {
+        item.stationery.tool == ToolType.RULER -> ruler.pick(item)
+        item.stationery.tool == ToolType.ERASER && item.stationery.id == heldTool()?.stationery?.id -> offerEraserSizes()
+        else -> hold(item.stationery.id)
+    }
+
+    /** The open eraser size slider, if any (test hook). */
+    internal var eraserSizes: PopupWindow? = null
+        private set
+    private fun offerEraserSizes() { eraserSizes?.dismiss(); eraserSizes = eraser.offer(this, table, contents.quickSlots.indexOfFirst { it.stationery.tool == ToolType.ERASER }) }
+
+    private fun tellHow() { decorateHint.text = BagWords.decorating(heldTool()?.stationery?.tool) }
 
     /** A ruler out over the bag while decorating (RULER-03): writing and tape run along it there too. */
     internal val ruler = RulerOut(context, { contents }, styleOf) { table.invalidate() }.apply {
@@ -174,23 +192,6 @@ class WorkshopView(
         overlay.rules = { decorating && heldTool()?.stationery?.tool.let { it == ToolType.ERASER || it == ToolType.TAPE || it in BrushStyle.INK_TOOLS } }
         overlay.clearance = { _, _ -> RulerOut.halfWidth(look(), table.camera.k, eraser.px()) }
         overlay.fingersDraw = fingersWrite
-    }
-
-    private fun boardFor(b: BookCover, spine: Boolean): DecorBoard.Wearer {
-        val h = BookArt.H; val face = BagFace(art)
-        // As it is now: its colour or ink may have changed since it was drawn.
-        // Written on up close, its ink changes while it is shown.
-        val id = if (spine) BagInk.spineOf(b.book.id) else b.book.id
-        fun label(): LabelInk = contents.label(id)
-        var working = false
-        val local = { x: Float, y: Float -> floatArrayOf(x, y) }
-        val ink = DecorBoard.Ink(meshes, { _, _ -> DecorBoard.Spot(id, if (spine) label().toObject(1f, 1f, 2f, 2f) else BookArt.inkOn(label()), local) }) { owner, base, line, decor -> working = owner != null; face.setWorking(owner, base, line, decor) }
-        return if (spine) DecorBoard.Wearer(id, DecorBoard.Kind.SPINE, BookArt.SPINE_W, h, RectF(0f, 14f, BookArt.SPINE_W, h - 14f), b.coverArgb, ink = ink) { c, k, d ->
-                face.pxPerMm = k; BookArt.spine(c, b.wearing(b.label, b.decor, label(), contents.decorOn(id)), 0f, 0f, art.decor, face, if (working) null else d)
-            }
-            else DecorBoard.Wearer(id, DecorBoard.Kind.COVER, BookArt.W, h, RectF(6.5f, 3f, BookArt.W - 1.5f, h - 3f), b.coverArgb, ink = ink) { c, k, d ->
-                face.pxPerMm = k; BookArt.front(c, b.wearing(label(), contents.decorOn(id)), 0f, 0f, art.decor, face, if (working) null else d)
-            }
     }
 
     internal fun decorateBook(b: BookCover, spine: Boolean) = openDecorBoard(boardFor(b, spine))
@@ -236,8 +237,10 @@ class WorkshopView(
 
     internal fun decorateDivider(d: Divider): DecorBoard {
         val face = BagFace(art).also { it.prints = prints }; val books = booksOn(d.id)
+        closeDecorBoard()
+        val was = openContainer.takeIf { divider == d.id }
         if (divider != d.id) divider = d.id
-        openContainer = null
+        openContainer = null; shutFor = was
         var on: Id? = null
         return openDecorBoard(DecorBoard.Wearer(BagInk.faceOf(d.id), DecorBoard.Kind.FACE, FACE_W.toFloat(), FACE_H.toFloat(), RectF(4f, 4f, FACE_W.toFloat() - 4f, FACE_H.toFloat() - 4f), d.argb, TAB_H.toFloat(),
             covered = { x, y -> face.itemAt(contents, d.id, x, y) != null || face.containerAt(contents, d.id, null, x, y) != null || books.any { it.contains(x, y) } },
@@ -249,7 +252,7 @@ class WorkshopView(
 
     /** The satchel and the whole bag, over whatever is decorated up close or drawn. */
     private val bagAtHand by lazy {
-        BagAtHand.Bag({ contents }, art, satchelLook, leftHanded, { divider },
+        BagAtHand.Bag({ contents }, art, satchelLook, leftHanded, { place },
             { desk?.let { it.covers() + it.notebooks() }.orEmpty() }, eraser, prints, onCollection, fingersWrite)
     }
 
@@ -271,7 +274,7 @@ class WorkshopView(
             // The tool in hand up close stays in hand on the open bag.
             if (decorating && contents.item(b.inHand.stationery.id) != null) hold(b.inHand.stationery.id)
         }
-        decorBoard = null; table.refresh(); afterBoard?.let { afterBoard = null; it() }
+        decorBoard = null; shutFor?.let { shutFor = null; openContainer = it }; table.refresh(); afterBoard?.let { afterBoard = null; it() }
     }
 
     /** A short note over the worktable, for a drop that can't happen (a full loop, the eraser's slot). */
@@ -323,7 +326,6 @@ class WorkshopView(
         // tool picked in the quick-slot strip and nothing moves; off, the workshop arranges as before.
         decorateHint = TextView(context).apply {
             typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
-            text = "Tap a tool, then write, tape or stick on the bag, its pockets, tabs and covers, as on a page. Nothing moves until you tap Decorate again."
             background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
             val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
         }
@@ -431,7 +433,7 @@ class WorkshopView(
         satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook)
     }
 
-    fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
+    fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); eraserSizes?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
     /** The open label writing pad (TOOL-05, BAG-02, BAG-17), if any. */
     var labelPad: LabelPad? = null

@@ -80,7 +80,7 @@ internal class TableSpots(private val table: Worktable) {
         val id = item.stationery.id; val tool = item.stationery.tool
         val label = contents.label(id)
         if (label.space != LabelInk.Space.OBJECT && label.isEmpty) return null
-        val local = if (held != null) face.slotOf(contents, face.holderOf(contents, held)!!, id)!!.let { (x, y) -> turnedBack(x, y, 0f) }
+        val local = if (held != null) face.slotOf(contents, face.holderOf(contents, held)!!, id, shop.openContainer)!!.let { (x, y) -> turnedBack(x, y, 0f) }
             else turnedBack(item.place.xMm.toFloat(), item.place.yMm.toFloat(), item.place.rotDeg)
         val p = local(mx, my)
         val s = ToolSize.of(tool)

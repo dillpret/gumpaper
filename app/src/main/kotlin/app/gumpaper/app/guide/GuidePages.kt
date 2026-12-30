@@ -119,7 +119,7 @@ object GuidePages {
                 Word("Quick slots", Drawn(Icon.SATCHEL), "The loops on the bag's flap. Tools in them can be reached without opening the bag."),
                 Word("Divider", Drawn(Icon.LABEL), "One of the stiff pages inside your bag. Each has a tab at the top."),
                 Word("Loop", Thing(MakeIcon.Loop), "An elastic band on a divider that holds one tool."),
-                Word("Pocket", Thing(MakeIcon.Pocket), "A flat place on a divider to slip a few things into."),
+                Word("Pocket", Thing(MakeIcon.Pocket), "A flat place on a divider to slip a few things into. Tap it to raise them and see their tips."),
                 Word("Pouch", Thing(MakeIcon.Pouch), "A small bag inside your bag. Tap it to open it."),
                 Word("Pen roll", Thing(MakeIcon.PenRoll), "A wrap that holds a set of pens. Tap it to unroll it."),
                 Word("Type case", Thing(MakeIcon.TypeCase), "Keeps your lettering styles, for typing words onto a page or a cover."),
