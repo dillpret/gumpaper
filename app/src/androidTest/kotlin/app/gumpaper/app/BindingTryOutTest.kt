@@ -12,6 +12,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.NotebookShelf
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -30,6 +33,12 @@ class BindingTryOutTest {
         val end = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < end) { if (cond()) return; Thread.sleep(50) }
         throw AssertionError("timed out waiting for $what")
+    }
+
+    /** An unbound book is kept for the next time a workshop opens: the tests after this one start without one. */
+    @After fun noBookLeftUnbound() = graph.onSaveThread { s ->
+        graph.saves.flush()
+        s.bags().forEach { bag -> (BibleShelf.drafts(s, bag.id) + NotebookShelf.drafts(s, bag.id)).forEach { s.disposeBook(it.id) } }
     }
 
     private fun open(): ActivityScenario<MainActivity> {
