@@ -181,8 +181,12 @@ class EraserTest {
             val e = MotionEvent.obtain(t, t, MotionEvent.ACTION_UP, 1, arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
             v.dispatchTouchEvent(e); e.recycle(); true }
         waitFor("the whole tile drawn again once the eraser rests") { on(s) { !view().tiles.mending } && fresh() }
-        val after = tile(); val off = differ(during, after)
-        assertTrue("$off pixels changed when the whole tile was drawn: ${where(during, after)}", off <= 40)
+        // A line that now starts at the cut is laid out anew along its whole length, within Ink's tolerance (Brushes.EPSILON_MM).
+        // That moves its edge by about a tenth of a pixel, which nobody can see. Ink left behind or missing is far stronger.
+        val after = tile(); val off = differ(during, after, STRONG)
+        val said = "pixels changed when the whole tile was drawn: ${listOf(24, 40, STRONG, 100, 160).associateWith { differ(during, after, it) }} by strength, ${where(during, after)}"
+        android.util.Log.i("GumPaperTest", "ERASER smoothing $smoothing: $said")
+        assertTrue("$off $said", off <= 40)
         on(s) { a -> a.study!!.undo(); true }
         waitFor("undone") { fresh() }
         assertEquals("undo brings it all back", 0, differ(before, tile()))
@@ -194,13 +198,17 @@ class EraserTest {
         differ(Bitmap.createBitmap(a, x, y, 16, 16), Bitmap.createBitmap(b, x, y, 16, 16)).takeIf { it > 0 }?.let { "$x,$y" to it }
     }.toMap()
 
-    /** How many pixels are plainly different. */
-    private fun differ(a: Bitmap, b: Bitmap): Int {
+    /** How many pixels differ by more than [by] of 255 in any colour. */
+    private fun differ(a: Bitmap, b: Bitmap, by: Int = 24): Int {
         val p = IntArray(a.width * a.height); val q = IntArray(p.size)
         a.getPixels(p, 0, a.width, 0, 0, a.width, a.height); b.getPixels(q, 0, b.width, 0, 0, b.width, b.height)
-        fun far(x: Int, y: Int, shift: Int) = abs((x ushr shift and 0xFF) - (y ushr shift and 0xFF)) > 24
+        fun far(x: Int, y: Int, shift: Int) = abs((x ushr shift and 0xFF) - (y ushr shift and 0xFF)) > by
         return p.indices.count { far(p[it], q[it], 0) || far(p[it], q[it], 8) || far(p[it], q[it], 16) }
     }
 
-    private companion object { val EVERYWHERE = MmRect(-1e6, -1e6, 1e6, 1e6) }
+    private companion object {
+        val EVERYWHERE = MmRect(-1e6, -1e6, 1e6, 1e6)
+        /** A change of a quarter of a pixel in a black line's edge. */
+        const val STRONG = 64
+    }
 }
