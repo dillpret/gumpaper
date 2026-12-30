@@ -22,6 +22,8 @@ import app.gumpaper.app.surface.LetterPen
 import app.gumpaper.app.ui.StatusBarInk
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.bag.SatchelLook
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.finiteFloat
 import app.gumpaper.core.model.Book
@@ -398,7 +400,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         }
     }
 
-    override fun onViewAdded(child: View) { super.onViewAdded(child); refreshHandleGuard(); post { quiet() } }
+    override fun onViewAdded(child: View) { super.onViewAdded(child); Watch.mark(What.SCREEN, child.javaClass.simpleName); refreshHandleGuard(); post { quiet() } }
     override fun onViewRemoved(child: View) { super.onViewRemoved(child); refreshHandleGuard(); post { quiet() } }
 
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener { things.placeLooseBar(); true }

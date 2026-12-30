@@ -4,7 +4,7 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.5.0
+## 0.6.0
 
 - Shaky lines are calmed as you write, with the ink still reaching the tip of the pen. Slow lines are
   calmed most; quick writing and small letters keep their shape.
@@ -12,6 +12,16 @@ app. The everyday build is published with these words. How to pick the next numb
   of drawn as a stray line across the page.
 - Every pen, pencil, highlighter and wax pencil has a Smoothing slider on its bench. It starts at 25%,
   and 0% leaves your lines exactly as the pen reports them.
+- Debug mode can also record the pen: exactly what the tablet says it does, to find out where shaky or
+  stray lines come from. It has a button of its own, because what you write can be read from such a log.
+
+## 0.5.0
+
+- Debug mode, at the bottom of the settings card: it writes a log of how long everything takes and what
+  held the app up, for finding out why something is slow or goes wrong. Each start makes a new log, and
+  stopping puts it in your Downloads folder, ready to share.
+- While it is on, a small Debug badge sits in the bottom corner. Tap it to mark the moment something felt
+  slow, or to stop.
 
 ## 0.4.1
 

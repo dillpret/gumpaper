@@ -12,6 +12,8 @@ import app.gumpaper.app.ui.SpokenParts
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 
 /**
  * The worktable: the open bag's current divider face, its tabs, the tools and books on it, the cover flap
@@ -75,7 +77,9 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
         out
     }
 
-    override fun onDraw(canvas: Canvas) {
+    override fun onDraw(canvas: Canvas) = Watch.time(What.DRAW_WORKSHOP) { drawAll(canvas) }
+
+    private fun drawAll(canvas: Canvas) {
         spoken.drawn()
         layoutTable()
         face.pxPerMm = camera.k

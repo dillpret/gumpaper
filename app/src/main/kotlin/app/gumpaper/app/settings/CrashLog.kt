@@ -3,6 +3,7 @@ package app.gumpaper.app.settings
 import android.content.Context
 import android.os.Build
 import app.gumpaper.BuildConfig
+import app.gumpaper.app.debug.DebugMode
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -23,6 +24,8 @@ object CrashLog {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { write(app, thread, error) }
+            // expected: the crash itself is what matters now, and it is written down already.
+            runCatching { DebugMode.crashed(error) }
             previous?.uncaughtException(thread, error)
         }
     }

@@ -22,11 +22,15 @@ import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.data.refusal
+import app.gumpaper.app.debug.DebugMode
 import app.gumpaper.app.settings.CrashLog
+import app.gumpaper.app.settings.DebugCard
 import app.gumpaper.app.study.StudyScreen
 import app.gumpaper.app.ui.StatusBarInk
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.NewerSchemaException
@@ -79,6 +83,8 @@ class MainActivity : Activity() {
             return
         }
         latest = WeakReference(this)
+        DebugMode.onChange = { said -> debugBadge(); said?.let(saveWarning::say) }
+        DebugMode.describe(graph::state, graph::contents)
         graph.addSaveListener(saveListener)
         graph.onRefused = { saveWarning.say(it) }
         graph.backups.plan()
@@ -116,7 +122,7 @@ class MainActivity : Activity() {
         binding?.release(); binding = null
         study?.release()
         graph.saveMeta(Settings.LAST_BIBLE, bible.id.toString())
-        study = StudyScreen(this, graph, bible).also { s ->
+        study = Watch.time(What.OPEN, text = "the study screen") { StudyScreen(this, graph, bible) }.also { s ->
             s.onNewBible = { BibleSetup.draftLike(graph, s.bible)?.let { showBinding(it, firstLaunch = false) } }
             s.onBackups = ::showBackups
             s.onNewNotebook = { showNotebookBinding(s.bible) }
@@ -130,13 +136,15 @@ class MainActivity : Activity() {
     }
 
     // CTRL-05: a stylus touching or hovering anywhere in the app means the hint is never needed.
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); return super.dispatchTouchEvent(e) }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); return DebugMode.touch(e) { super.dispatchTouchEvent(e) } }
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); return super.dispatchGenericMotionEvent(e) }
 
     private fun noteStylus(e: MotionEvent) {
         if (!::graph.isInitialized || graph.stylusHint.stylusUsed) return
         if (e.getToolType(0).let { it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER }) graph.stylusHint.usedStylus()
     }
+
+    override fun onStart() { super.onStart(); DebugMode.shown(this) }
 
     override fun onResume() {
         super.onResume()
@@ -245,6 +253,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        DebugMode.hidden(this)
         // Words still being typed are laid down, in case Android ends the app in the background.
         study?.lettering?.finishLetters()
         study?.bag?.workshop?.decorBoard?.finishTyping()
@@ -300,6 +309,7 @@ class MainActivity : Activity() {
 
     /** Shows [v] with the save notice floating above it. */
     private fun show(v: View) {
+        Watch.mark(What.SCREEN, v.javaClass.simpleName)
         // The study screen matches its paper from the first frame; every other screen has the theme's colours.
         StatusBarInk.icons(this, dark = !Ui.palette.dark)
         setContentView(v)
@@ -307,10 +317,19 @@ class MainActivity : Activity() {
         addContentView(saveWarning, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(this@MainActivity, 36f).toInt() })
         saveWarning.show(graph.saves.status)
+        debugBadge()
+    }
+
+    private var badge: View? = null
+    /** ENG-17: debug mode shows that it is on, above everything else here. */
+    private fun debugBadge() {
+        badge?.let { (it.parent as? ViewGroup)?.removeView(it) }; badge = null
+        if (!DebugMode.on) return
+        badge = DebugCard.badge(this).also { addContentView(it, it.layoutParams); it.requestApplyInsets() }
     }
 
     override fun onDestroy() {
-        if (::graph.isInitialized) { graph.removeSaveListener(saveListener); if (latest.get() === this) graph.onRefused = null }
+        if (::graph.isInitialized) { graph.removeSaveListener(saveListener); if (latest.get() === this) { graph.onRefused = null; DebugMode.onChange = null } }
         study?.release(); study = null
         binding?.release(); binding = null
         closeBackups()

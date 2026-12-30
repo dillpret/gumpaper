@@ -9,6 +9,8 @@ import android.view.View
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.DarkPaper
 import app.gumpaper.core.model.InkPortion
@@ -124,7 +126,7 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         if (ink.isEmpty() || painter == null || meshWorker.isShutdown) { ready(); return }
         val paper = paperArgb
         meshWorker.execute {
-            for ((p, st) in ink) if (st.tool != ToolType.PENCIL && st.tool != ToolType.WAX) {
+            for ((p, st) in ink) if (st.tool != ToolType.PENCIL && st.tool != ToolType.WAX) Watch.time(What.MESH) {
                 val shown = DarkPaper.on(paper, st)
                 meshes.get(p.id, Brushes.argb(shown)) { Strokes.build(shown, StrokeCodec.decode(p.points)) }
             }

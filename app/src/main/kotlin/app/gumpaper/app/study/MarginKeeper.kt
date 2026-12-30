@@ -10,6 +10,8 @@ import app.gumpaper.app.ui.IconDrawable
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.Annotation
@@ -68,7 +70,7 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
         val editsThen = edits; val arrangedThen = arranged
         gathering = from
         marginWorker.execute {
-            val g = runCatching { gatherMargin(from) }
+            val g = runCatching { Watch.time(What.MARGIN_GATHERED) { gatherMargin(from) } }
             screen.post {
                 gathering = null
                 if (marginWorker.isShutdown) return@post
@@ -95,7 +97,7 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
         // Anything still being gathered is older than this: it is dropped, and what it was to read again is read here.
         arranged++; gathering?.let { staleSections += it.stale }
         val from = marginAsk() ?: return
-        showMargin(from, gatherMargin(from), settled = !input.penBusy)
+        showMargin(from, Watch.time(What.MARGIN_GATHERED) { gatherMargin(from) }, settled = !input.penBusy)
     }
 
     /** What [gatherMargin] starts from, taken on the UI thread. */
@@ -186,7 +188,9 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
     }
 
     /** Stacks the sections from the last gathered content (cheap: no database reads). */
-    private fun placeSections() {
+    private fun placeSections() = Watch.time(What.MARGIN_SHOWN) { stackSections() }
+
+    private fun stackSections() {
         val layout = page.layout ?: return
         val inputs = lastInputs.map { i -> liveDepth[i.note]?.let { d -> if (d > i.contentBottom) MarginLayout.Input(i.note, i.startKey, i.createdAt, i.clippingHeight, d, i.stacked) else i } ?: i }
         val frags = lastFrags

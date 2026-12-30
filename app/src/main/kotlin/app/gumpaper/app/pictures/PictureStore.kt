@@ -15,6 +15,8 @@ import android.util.Log
 import app.gumpaper.core.Id
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.Contour
 import app.gumpaper.core.model.Picture
 import app.gumpaper.core.model.PictureSizes
@@ -156,7 +158,7 @@ class PictureStore(context: Context, private val budget: CacheBudget) {
         // One decode at a time per copy: neighbouring tiles all want the same one.
         synchronized(locks.getOrPut(key) { Any() }) {
             cache[key]?.let { return it }
-            val bmp = decode(key) ?: return null
+            val bmp = Watch.time(What.PICTURE_READ) { decode(key) } ?: return null
             cache.put(key, bmp)
             return bmp
         }

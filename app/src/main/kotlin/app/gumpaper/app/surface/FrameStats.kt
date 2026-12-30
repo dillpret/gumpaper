@@ -2,6 +2,8 @@ package app.gumpaper.app.surface
 
 import android.os.Build
 import android.view.FrameMetrics
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 
 /**
  * Rolling numbers for the debug overlay: draw time, frames that showed a stand-in tile
@@ -21,6 +23,7 @@ class FrameStats {
     private val gaps = DoubleArray(120)
 
     fun frame(drawMs: Double, missing: Int, blank: Int) {
+        Watch.took(What.DRAW_PAPER, (drawMs * 1e6).toLong(), missing.toLong(), blank.toLong())
         val now = System.nanoTime()
         if (lastFrameAt != 0L) gaps[(frames % gaps.size).toInt()] = (now - lastFrameAt) / 1e6
         lastFrameAt = now

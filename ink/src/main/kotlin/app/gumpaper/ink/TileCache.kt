@@ -13,6 +13,8 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
 import app.gumpaper.core.tiles.TilePlan
@@ -456,14 +458,21 @@ class TileCache(
 
 }
 
-/** Rolling tile render timings, written by tile threads and read for the debug overlay. */
+/** Rolling tile render timings, written by tile threads and read for the debug overlay; debug mode notes them too. */
 class RenderTiming {
     private val n = 64
     private val read = LongArray(n); private val draw = LongArray(n); private val upload = LongArray(n)
     private val inks = IntArray(n); private val levels = IntArray(n)
     private var count = 0L
 
-    @Synchronized fun add(level: Int, ink: Int, readNs: Long, drawNs: Long, uploadNs: Long) {
+    fun add(level: Int, ink: Int, readNs: Long, drawNs: Long, uploadNs: Long) {
+        Watch.took(What.TILE_READ, readNs, ink.toLong(), level.toLong())
+        Watch.took(What.TILE_DRAWN, drawNs, ink.toLong(), level.toLong())
+        Watch.took(What.TILE_UPLOADED, uploadNs, ink.toLong(), level.toLong())
+        keep(level, ink, readNs, drawNs, uploadNs)
+    }
+
+    @Synchronized private fun keep(level: Int, ink: Int, readNs: Long, drawNs: Long, uploadNs: Long) {
         val i = (count % n).toInt()
         read[i] = readNs; draw[i] = drawNs; upload[i] = uploadNs; inks[i] = ink; levels[i] = level
         count++

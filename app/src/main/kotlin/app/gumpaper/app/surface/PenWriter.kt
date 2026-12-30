@@ -12,6 +12,8 @@ import androidx.ink.strokes.Stroke
 import androidx.input.motionprediction.MotionEventPredictor
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.debug.Watch
+import app.gumpaper.core.debug.What
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 import app.gumpaper.core.ink.EraseSession
@@ -292,6 +294,7 @@ class PenWriter(
         val t0 = System.nanoTime()
         session.sweep(lastEx, lastEy, x, y)
         lastEx = x; lastEy = y
+        Watch.took(What.ERASE_SWEEP, System.nanoTime() - t0)
         lastSweepMs = (System.nanoTime() - t0) / 1e6; maxSweepMs = maxOf(maxSweepMs, lastSweepMs)
         t.eraserCursor(Triple(vx, vy, eraserPx))
     }
@@ -387,6 +390,7 @@ class PenWriter(
         val keeper = t.own
         if (keeper != null) {
             keeper.commitStroke(input, live.pen)
+            Watch.took(What.STROKE_KEPT, System.nanoTime() - t0)
             lastCommitMs = (System.nanoTime() - t0) / 1e6
             t.edited(); done(); return
         }
@@ -395,10 +399,12 @@ class PenWriter(
         val portions = StrokeSplitter.split(t.stack(), input, mark.id, Brushes.reachMm(live.pen.style), Id::new)
         if (portions.isEmpty()) { done(); return }
         doc!!.perform(Edit(action, workspace!!, before + Op.AddMark(mark, portions)))
+        Watch.took(What.STROKE_KEPT, System.nanoTime() - t0)
         lastCommitMs = (System.nanoTime() - t0) / 1e6
         t.edited()
         t.live.addFresh(t.freshOn(portions).map { it to live.pen.style }) {
             done()
+            Watch.took(What.STROKE_DRIED, System.nanoTime() - t0)
             lastHandOffMs = (System.nanoTime() - t0) / 1e6
         }
     }
