@@ -51,13 +51,15 @@ object Flecks {
     /** How far a texture goes before it repeats. */
     private const val PERIOD_MM = 25.6f
     private const val BRUSH_MM = 38.4f
+    /** Below how many pixels a millimetre a texture is how large. */
+    private val SIZES = listOf(7.0 to N / 4, 13.0 to N / 2, Double.MAX_VALUE to N)
 
     private val made = HashMap<Any, BitmapShader>()
     private inline fun cached(key: Any, make: () -> BitmapShader) = synchronized(made) { made.getOrPut(key, make) }
 
     /** The flecks of [f] for drawing at [pxPerMm], no finer than can be seen so they never shimmer. */
     fun look(f: Field, pxPerMm: Double): Shader {
-        val n = when { pxPerMm < 7 -> N / 4; pxPerMm < 13 -> N / 2; else -> N }
+        val n = SIZES.first { pxPerMm < it.first }.second
         return cached(f to n) { texture(f, n, facing = false) }
     }
 
@@ -113,7 +115,8 @@ object Flecks {
     /** Makes what ink in [s] needs, off the UI thread. */
     fun warm(s: BrushStyle) {
         val f = FinishInk.fieldOf(s.finish) ?: return
-        look(f, 10.0); look(f, 16.0); facing(f)
+        // Every size: tiles are drawn at several, and the pen's own frame waits for one that is still being made.
+        for ((below, _) in SIZES) look(f, below - 1); facing(f)
     }
 
     /**

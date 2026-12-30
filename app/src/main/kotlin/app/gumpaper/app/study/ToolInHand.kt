@@ -80,6 +80,7 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
         letterStyle?.let { if (letterStyleOf(it) != null) useLetters(it) else choose(input.tool) }
         ruler.refresh()
         satchel.requestLayout(); satchel.invalidate()
+        expectInk()
     }
 
     /** The ruler, out over the page or in the bag (RULER-01). The tool in hand stays in hand and is held to it. */
@@ -291,7 +292,11 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
         notebook?.input?.pen = tools[i]
         choose(StudyInput.Tool.PEN)
         around.inkChosen()
+        expectInk()
     }
+
+    /** Makes the ink in hand ready, once what is on the screen now has been drawn. */
+    private fun expectInk() { screen.post { ink?.let { (notebook?.view ?: page).expect(it.style) } } }
 
     fun choose(t: StudyInput.Tool) {
         dropStencil(); useTweezers(null); useTape(null); useLetters(null)
