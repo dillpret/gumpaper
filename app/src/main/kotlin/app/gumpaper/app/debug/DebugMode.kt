@@ -32,6 +32,8 @@ object DebugMode {
     @Volatile private var session: DebugSession? = null
     private var front = WeakReference<Activity>(null)
     private var app: () -> String = { "" }
+    /** What the bag holds, once there is one. */
+    private var bag: (() -> String)? = null
 
     val on: Boolean get() = session != null
     /** Told when debug mode starts or stops, and with what is to be said when it stopped by itself. */
@@ -56,7 +58,7 @@ object DebugMode {
         val tablet = context.applicationContext
         session = try { DebugSession(file, Tablet(tablet)) { main.post { full(tablet) } } } catch (e: IOException) {
             Log.w("GumPaper", "no debug log", e); null
-        }?.also { it.appState(app); it.start(again) }
+        }?.also { it.appState(app); it.start(again); bag?.let(it::tell) }
     }
 
     private fun full(context: Context) = stop(context) { r ->
@@ -117,7 +119,7 @@ object DebugMode {
     // ---- What the app tells it ----
 
     /** How the app is doing, asked now and then on the log's thread; and [once], what is in the bag. */
-    fun describe(state: () -> String, once: () -> String) { app = state; session?.run { appState(state); tell(once) } }
+    fun describe(state: () -> String, once: () -> String) { app = state; bag = once; session?.run { appState(state); tell(once) } }
 
     /** [a] is on the screen now. */
     fun shown(a: Activity) { front = WeakReference(a); session?.window(a.window); Watch.mark(What.SCREEN, "GumPaper in front") }
