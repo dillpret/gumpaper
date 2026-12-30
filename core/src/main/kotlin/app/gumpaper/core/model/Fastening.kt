@@ -1,8 +1,12 @@
 package app.gumpaper.core.model
 
 import app.gumpaper.core.Id
+import app.gumpaper.core.MmPoint
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -11,7 +15,8 @@ import kotlin.math.sqrt
  * undoing a move or a strip undoes what it held.
  *
  * A strip that touches a photo and the paper beside it holds the photo down; one that lies wholly
- * on the photo is decoration and goes along with it; one across two photos joins them. A sticky
+ * on the photo is decoration and goes along with it; one across two photos joins them. A sliver of
+ * paper too narrow to be meant, in a gap or past an edge, doesn't count ([reachesPaper]). A sticky
  * note sticks along its top to the one thing under it and joins nothing.
  *
  * [stack] is everything lying on the paper, lowest first ([Placed.STACK]).
@@ -96,22 +101,47 @@ class Fastening(private val stack: List<Placed>) {
         val b = f.visible
         val under = (index - 1 downTo 0).filter { areas[it].intersects(areas[index]) }.map { stack[it] }
         if (under.isEmpty()) return setOf(null)
-        val step = (min(b.width, b.height) / 6).coerceIn(0.4, 2.0).coerceAtLeast(sqrt(b.width * b.height / MAX_SAMPLES))
+        // Finer than [SLIP_MM], so that no strip of paper that counts falls between the points.
+        val step = (min(b.width, b.height) / 6).coerceIn(0.4, 1.0).coerceAtLeast(sqrt(b.width * b.height / MAX_SAMPLES))
         val nx = ceil(b.width / step).toInt().coerceAtLeast(1); val ny = ceil(b.height / step).toInt().coerceAtLeast(1)
         val found = HashMap<Id?, Int>(); var all = 0
+        val bare = ArrayList<MmPoint>()
         for (i in 0 until nx) for (j in 0 until ny) {
             val x = b.minX + b.width * (i + 0.5) / nx; val y = b.minY + b.height * (j + 0.5) / ny
             if (!f.holds(x, y)) continue
             all++
-            val v = f.placement.toView(x, y)
-            val on = under.firstOrNull { u -> u.placement.toLocal(v.x, v.y).let { u.holds(it.x, it.y) } }?.id
+            val on = topOf(under, f, x, y)
+            if (on == null) bare += MmPoint(x, y)
             found[on] = (found[on] ?: 0) + 1
         }
         if (all == 0) return setOf(null)
         // A corner just brushing something does not hold it.
         val each = b.width / nx * b.height / ny * f.scale * f.scale
         val least = min(STICK_MM2, all * each * STICK_SHARE)
-        return found.filterValues { it * each >= least }.keys.ifEmpty { setOf(found.maxByOrNull { it.value }!!.key) }
+        val stuck = found.filterValues { it * each >= least }.keys.ifEmpty { setOf(found.maxByOrNull { it.value }!!.key) }
+        if (null !in stuck || stuck.size == 1 || reachesPaper(f, bare) { x, y -> f.holds(x, y) && topOf(under, f, x, y) == null }) return stuck
+        return stuck - null
+    }
+
+    /** The topmost of [under] beneath [f]'s own point ([x], [y]), or null for the paper. */
+    private fun topOf(under: List<Placed>, f: Placed, x: Double, y: Double): Id? {
+        val v = f.placement.toView(x, y)
+        return under.firstOrNull { u -> u.placement.toLocal(v.x, v.y).let { u.holds(it.x, it.y) } }?.id
+    }
+
+    /**
+     * Whether [f] lies on the paper somewhere wider than a slip of the hand (OBJECT-10): a round spot
+     * [SLIP_MM] across fits where [onPaper] is true. [bare] are the points of [f] found on the paper.
+     * Tape that is properly on the paper answers at one of the first points.
+     */
+    private fun reachesPaper(f: Placed, bare: List<MmPoint>, onPaper: (Double, Double) -> Boolean): Boolean {
+        // In the strip's own millimetres; a very narrow strip is judged by its own width.
+        val r = min(SLIP_MM / f.scale, min(f.visible.width, f.visible.height) / 2) / 2
+        fun fits(x: Double, y: Double) = onPaper(x, y) && RIM.all { onPaper(x + it.x * r, y + it.y * r) }
+        if (bare.any { fits(it.x, it.y) }) return true
+        // Between the points: a spot that fits has its middle within its own half-width of one.
+        val near = (-NEAR..NEAR).map { it * r / NEAR }
+        return bare.any { p -> near.any { dx -> near.any { dy -> fits(p.x + dx, p.y + dy) } } }
     }
 
     /** What the gummed strip along the top of note [n] is on. */
@@ -126,6 +156,11 @@ class Fastening(private val stack: List<Placed>) {
         /** Touching this much, or this share of a small sticker, is enough to stick. */
         private const val STICK_MM2 = 6.0
         private const val STICK_SHARE = 0.06
+        /** Paper showing between two things, or past the edge of one, no wider than this is an accident. */
+        private const val SLIP_MM = 1.5
+        private const val NEAR = 4
+        /** The edge of a round spot, a hair inside it so that rounding never decides. */
+        private val RIM = List(12) { val a = it * PI / 6; MmPoint(cos(a) * 0.999, sin(a) * 0.999) }
 
         /** Tape and stickers hold things (OBJECT-15); nothing else does. */
         val Placed.isFastener: Boolean get() = surface.kind == SurfaceKind.TAPE || surface.kind == SurfaceKind.STICKER

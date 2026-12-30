@@ -4,6 +4,12 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.3.6
+
+- Papers taped to each other move together even when a tiny gap between them, or tape sticking out a
+  hair past them, touches the page. Up to about a millimetre and a half is taken as an accident; tape
+  that reaches further onto the page still holds everything down.
+
 ## 0.3.5
 
 - Nothing new to use: how the app is put together inside was tidied up, so new features have a clear
