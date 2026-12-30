@@ -72,12 +72,13 @@ object DebugMode {
     fun stop(context: Context, done: (Saved) -> Unit) {
         val s = session ?: return
         session = null
-        s.window(null)
+        s.letGo()
         onChange?.invoke(null)
         val tablet = context.applicationContext
         Thread({
             s.stop()
-            files(tablet, open = true).forEach { it.renameTo(File(it.path.removeSuffix(OPEN))) }
+            // Not a newer one: debug mode may have been started again by now.
+            files(tablet, open = true).filter { it.name <= s.file.name }.forEach { it.renameTo(File(it.path.removeSuffix(OPEN))) }
             val r = handOver(tablet)
             main.post { done(r) }
         }, "gumpaper-log-end").start()

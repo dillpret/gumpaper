@@ -109,6 +109,19 @@ class DebugModeTest {
         }
     }
 
+    @Test fun startedAgainAtOnceItIsNotEndedWithTheOldLog() {
+        inst.runOnMainSync { DebugMode.start(tablet) }
+        val first = logs.listFiles().orEmpty().single().name
+        Thread.sleep(1_100) // Logs are named by the second.
+        var old: DebugMode.Saved? = null
+        inst.runOnMainSync { DebugMode.stop(tablet) { old = it }; assertNull(Watch.notes); DebugMode.start(tablet) }
+        waitFor("the first log to end") { old != null }
+        old?.uri?.let { tablet.contentResolver.delete(it, null, null) }
+        assertEquals(first.removeSuffix(".open"), old?.name)
+        assertTrue(DebugMode.on); assertNotNull("the new one still notes", Watch.notes)
+        assertEquals(1, logs.listFiles().orEmpty().count { it.name.endsWith(".open") && it.name != first })
+    }
+
     @Test fun itGoesOnAfterTheAppWasClosed() {
         // As a crash or a restart leaves it: a log not yet ended.
         logs.mkdirs(); File(logs, "gumpaper-log-2026-01-01-000000.txt.open").writeText("before\n")

@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
  * ([Watch]); this session's own thread, of low priority, takes them out once a second, and every
  * word and every byte of the log is made there.
  */
-class DebugSession(private val file: File, private val about: Tablet, private val onFull: () -> Unit) {
+class DebugSession(val file: File, private val about: Tablet, private val onFull: () -> Unit) {
     private val clock = WallClock()
     private val thread = HandlerThread("gumpaper-log", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
     private val desk = Handler(thread.looper)
@@ -71,9 +71,11 @@ class DebugSession(private val file: File, private val about: Tablet, private va
         out.append(Log.getStackTraceString(error)).append('\n')
     }
 
-    /** Ends the log, after [window] was let go of. It is whole once this returns, so not for the UI thread. */
+    /** Nothing more is noted. On the UI thread, so that it can't switch off a session started after this one. */
+    fun letGo() { window(null); Watch.notes = null }
+
+    /** Ends the log, after [letGo]. It is whole once this returns, so not for the UI thread. */
     fun stop() {
-        Watch.notes = null
         stalls.stop(); android.stop()
         lastWords { sumsAt = 0; write(); book.summary(System.nanoTime()) }
         desk.post { closed = true; desk.removeCallbacks(beat); guarded { out.close() }; thread.quitSafely() }
