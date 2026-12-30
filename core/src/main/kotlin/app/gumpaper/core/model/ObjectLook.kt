@@ -14,6 +14,8 @@ enum class CutShape(override val code: String) : Coded {
 /** How the edge is cut, chosen apart from the shape (OBJECT-18). */
 enum class CutEdge(override val code: String) : Coded {
     STRAIGHT("straight"), TORN("torn"), DECKLED("deckled"), SCALLOPED("scalloped"), PINKED("pinked"),
+    /** Pulled out of a ring-bound notebook: ripped punch holes down the left side ([NotebookEdge]). */
+    NOTEBOOK("notebook"),
 }
 
 /** What surrounds the picture (OBJECT-19). A frame belongs to its object and takes its ink. */
@@ -84,6 +86,8 @@ data class ObjectLook(
     val paperArgb: Int = WHITE,
     /** Paper texture strength, 0 (smooth) to 1. */
     val texture: Float = 0f,
+    /** Crumpled once and smoothed out again: soft creases over the whole piece (OBJECT-31). */
+    val crinkled: Boolean = false,
     val ruling: SheetRuling = SheetRuling.BLANK,
     val rulingMm: Double = 7.0,
     val pattern: SheetPattern = SheetPattern.PLAIN,
@@ -114,7 +118,7 @@ data class ObjectLook(
     }
 
     /** The same cut and frame on the paper [p] is made of (PASTE-02). */
-    fun onPaper(p: ObjectLook) = copy(paperArgb = p.paperArgb, texture = p.texture, ruling = p.ruling, rulingMm = p.rulingMm,
+    fun onPaper(p: ObjectLook) = copy(paperArgb = p.paperArgb, texture = p.texture, crinkled = p.crinkled, ruling = p.ruling, rulingMm = p.rulingMm,
         pattern = p.pattern, patternArgb = p.patternArgb, patternMm = p.patternMm, seed = p.seed)
 
     /**
@@ -127,7 +131,11 @@ data class ObjectLook(
         CutEdge.PINKED -> 0.8
         CutEdge.SCALLOPED -> 1.2
         CutEdge.TORN -> 1.8
+        CutEdge.NOTEBOOK -> 3.6
     })
+
+    /** Whether [borderMm] is room for a notebook edge's holes beside words, so it is on that side only. */
+    internal val holesBesideWords: Boolean get() = edge == CutEdge.NOTEBOOK && borderMm > 0 && shape != CutShape.FREE && picture == null && art == null
 
     val opaque: Boolean get() = seeThrough <= 0.004f
 

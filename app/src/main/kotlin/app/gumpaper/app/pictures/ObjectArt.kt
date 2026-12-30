@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.CutEdge
@@ -77,13 +78,18 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         }
         c.save()
         c.clipPath(path)
-        val paint = { on: Canvas -> drawFace(on, o, bag, k, region, renderer, cutOut != null, outline, path, beneath, pageArgb) }
-        val torn = look.edge == CutEdge.TORN && look.opaque
-        if (torn) TornEdge.draw(c, outline, size, look, k, if (renderer.vectorInk) renderer.photos?.let { it.pxPerMm * o.scale } ?: k else null, paint) else paint(c)
+        drawTorn(c, look, size, path, k, cutOut != null) { drawFace(c, o, bag, k, region, renderer, cutOut != null, outline, path, beneath, pageArgb) }
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink, paperArgb = if (look.shownPicture == null) look.paperArgb else null))
         c.restore()
         // A tear has no clean cut to show.
-        if (cutOut == null && !torn) CutArt.drawCut(c, path, k)
+        if (cutOut == null && (look.edge != CutEdge.TORN || !look.opaque)) CutArt.drawCut(c, path, k)
+    }
+
+    /** Draws [face], with the core of its paper beside it where it is torn. */
+    private fun drawTorn(c: Canvas, look: ObjectLook, size: MmSize, path: Path, k: Double, cutOut: Boolean, face: () -> Unit) {
+        // A film or vellum has no core of another shade, and a picture's own shape was never torn.
+        if (cutOut || !look.opaque) face()
+        else TornEdge.draw(c, path, size, look, k, if (look.borderMm > 0 || look.shownPicture != null) ObjectLook.WHITE else look.paperArgb, face)
     }
 
     /** What [o] is made of, without its ink: its paper or film, frame and picture, and its finish. [c] is clipped to its shape [path]. */
@@ -93,9 +99,9 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
     ) {
         val look = o.look; val size = o.surface.size!!
         // A picture that is clear in places is finished only where there is something of it.
-        val apart = cutOut && look.finish != Finish.MATTE
+        val apart = cutOut && look.coated
         if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), null)
-        val framed = look.framed; val edged = framed || look.borderMm > 0
+        val framed = look.framed; val edged = look.edged
         if (framed) c.drawColor(look.frameArgb or OPAQUE) else if (edged) c.drawColor(ObjectLook.WHITE)
         if (edged) { c.save(); c.clipPath(ObjectShape.window(size, look).toPath()) }
         drawSheet(c, o, bag, k, region, renderer, outline, path, beneath, pageArgb)
@@ -104,9 +110,14 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         if (apart) { c.restore(); c.restore() }
         if (edged) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
+        // Creases run across a frame too.
+        if (edged) Crinkle.draw(c, look, outline.bounds, region, k)
     }
 
     private val ObjectLook.framed get() = frame != FrameStyle.NONE && frameMm > 0
+    /** Has a frame or a sticker's border round its face. */
+    private val ObjectLook.edged get() = framed || borderMm > 0
+    private val ObjectLook.coated get() = finish != Finish.MATTE || crinkled
 
     /** The paper, film or picture itself. */
     private fun drawSheet(
@@ -126,6 +137,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
     private fun drawFinish(c: Canvas, look: ObjectLook, b: MmRect, region: MmRect, k: Double) {
         if (look.finish == Finish.GLOSSY) { if (look.tapeEnd != null) SheetArt.tapeGloss(c, b, region) else SheetArt.gloss(c, b) }
         else if (look.finish != Finish.MATTE) Flecks.surface(c, RectF(b.minX.toFloat(), b.minY.toFloat(), b.maxX.toFloat(), b.maxY.toFloat()), look.finish, k)
+        if (!look.edged) Crinkle.draw(c, look, b, region, k)
     }
 
     /** A small copy of [o]'s picture when parts of it are clear and nothing lies behind it, so its own shape is what one sees; else null. */

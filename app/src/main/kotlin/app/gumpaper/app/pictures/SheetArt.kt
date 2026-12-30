@@ -50,6 +50,16 @@ object SheetArt {
         c.drawRect(r.minX.toFloat(), r.minY.toFloat(), r.maxX.toFloat(), r.maxY.toFloat(), p)
     }
 
+    /** The rough inside of paper, laid bare within [shape] where it was torn (OBJECT-18). */
+    internal fun pulp(c: Canvas, shape: Path, k: Double) {
+        if (k < 3) return
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        val s = GRAIN_MM / GRAIN_PX * 0.6f
+        p.shader = BitmapShader(PULP.value, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply { setLocalMatrix(Matrix().apply { setScale(s, s) }) }
+        p.alpha = 150
+        c.drawPath(shape, p)
+    }
+
     private const val GRAIN_PX = 256
     private const val GRAIN_MM = 16f
 
@@ -83,6 +93,8 @@ object SheetArt {
 
     /** Handmade paper: thicker and thinner clouds of pulp. */
     private val WASHI_GRAIN = run { val a = noise(11, 14, 14); val b = noise(12, 46, 46); grainTile { x, y -> a(x, y) * 0.34f + b(x, y) * 0.3f } }
+    /** Torn paper: short clumps of fibre. */
+    private val PULP = run { val a = noise(41, 26, 26); val b = noise(42, 80, 80); grainTile { x, y -> a(x, y) * 0.45f + b(x, y) * 0.5f } }
     /** Creped paper: fine wrinkles across the strip. */
     private val CREPE = run { val a = noise(21, 52, 7); val b = noise(22, 90, 24); grainTile { x, y -> a(x, y) * 0.42f + b(x, y) * 0.26f } }
     /** Woven cloth: threads over and under, none quite like the next. */

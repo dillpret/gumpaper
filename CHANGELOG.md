@@ -4,11 +4,21 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.3.6
+## 0.4.1
 
 - Papers taped to each other move together even when a tiny gap between them, or tape sticking out a
   hair past them, touches the page. Up to about a millimetre and a half is taken as an accident; tape
   that reaches further onto the page still holds everything down.
+
+## 0.4.0
+
+- Torn edges look like torn paper: a rough, uneven line with a little of the paper's paler inside
+  showing, instead of a soft fade. Papers you have already torn keep their old outline until you
+  change their edge.
+- A new edge, Notebook: a page pulled out of a ring-bound notebook, with ripped punch holes down its
+  left side. It is there for papers, photos, stickers, scripture clippings and pasted text.
+- Papers, notes, photos and clippings can be crinkled: soft creases, as if crumpled once and smoothed
+  out again. Turn it on under Shape and frame, or on the bench of a paper pad or sticky notes.
 
 ## 0.3.5
 
