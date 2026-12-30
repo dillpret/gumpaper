@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import app.gumpaper.app.pictures.Crinkle
 import app.gumpaper.app.pictures.CutArt
 import app.gumpaper.app.pictures.SheetArt
 import app.gumpaper.app.pictures.TornEdge
@@ -205,7 +206,7 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         val pad = padOf(cut)
         val size = MmSize(layout.widthMm, layout.heightMm)
         // What is printed on its paper leaves its cut alone.
-        val plain = cut.copy(paperArgb = PLAIN.paperArgb, texture = 0f, ruling = PLAIN.ruling, rulingMm = PLAIN.rulingMm, pattern = PLAIN.pattern, patternArgb = PLAIN.patternArgb, patternMm = PLAIN.patternMm, seed = 0) == PLAIN
+        val plain = cut.copy(paperArgb = PLAIN.paperArgb, texture = 0f, crinkled = false, ruling = PLAIN.ruling, rulingMm = PLAIN.rulingMm, pattern = PLAIN.pattern, patternArgb = PLAIN.patternArgb, patternMm = PLAIN.patternMm, seed = 0) == PLAIN
         val framed = cut.frame != FrameStyle.NONE && cut.frameMm > 0
         // A plain scrap keeps its uneven scissor cut; a chosen shape, edge or frame is drawn as chosen, in millimetres.
         val shape = if (plain) null else ObjectShape.outline(size, cut) ?: Outline.rect(size.width, size.height)
@@ -226,10 +227,9 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         // A scrap metres long is drawn only where [c] shows it.
         if (f.height > TALL_MM && c.getClipBounds(clip)) region = MmRect(region.minX, maxOf(region.minY, clip.top - 2.0), region.maxX, maxOf(clip.top - 1.0, minOf(region.maxY, clip.bottom + 2.0)))
         val window = if (framed) ObjectShape.window(size, cut).toPath() else null
-        val paper = { on: Canvas -> drawPaper(on, art, cut, window, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble(), dark) }
-        // OBJECT-18: only the paper is worn thin at a tear, never the words on it.
-        val torn = cut.edge == CutEdge.TORN
-        if (torn) TornEdge.draw(c, shape!!, size, cut, k.toDouble(), k.toDouble().takeIf { renderer?.vectorInk == true }, paper) else paper(c)
+        val paper = { drawPaper(c, art, cut, window, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble(), dark) }
+        // OBJECT-18: only the paper is torn, never the words on it.
+        if (outline == null) paper() else TornEdge.draw(c, outline, size, cut, k.toDouble(), look.paperArgb, paper)
         val (tints, inks) = if (renderer == null) emptyList<Pair<InkPortion, BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, tints, paperArgb = look.paperArgb))
         c.save(); window?.let(c::clipPath)
@@ -238,7 +238,7 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
         // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
         if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, inks))
-        if (outline != null) { c.restore(); if (!torn) CutArt.drawCut(c, outline, k.toDouble()) }
+        if (outline != null) { c.restore(); if (cut.edge != CutEdge.TORN) CutArt.drawCut(c, outline, k.toDouble()) }
         c.restore()
         if (outline == null) ClipFade.drawEdge(c, f, k, look.paperArgb)
     }
@@ -254,6 +254,7 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         // Printed on one of the bag's papers: its pattern, ruling and fibres lie under the words (PASTE-01).
         SheetArt.draw(c, cut, whole, region, k) { _, _ -> null }
         c.restore()
+        Crinkle.draw(c, cut.copy(paperArgb = art.paperArgb), whole, region, k)
     }
 
     /**

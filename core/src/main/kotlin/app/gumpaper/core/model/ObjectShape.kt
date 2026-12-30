@@ -33,15 +33,21 @@ object ObjectShape {
         val plain = look.crop == null && look.shape == CutShape.RECT && look.edge == CutEdge.STRAIGHT &&
             (look.frame == FrameStyle.NONE || look.frameMm == 0.0) && look.borderMm == 0.0
         if (plain) return null
+        val outer = uncut(size, look)
+        return if (look.edge == CutEdge.STRAIGHT) outer else edged(outer, look.edge, look.seed)
+    }
+
+    /** The whole object with its frame or border, before its edge is cut. */
+    private fun uncut(size: MmSize, look: ObjectLook): Outline {
         val r = content(size, look)
         val w = look.frameMm
-        val outer = when (look.frame) {
-            FrameStyle.NONE -> shaped(r, look, look.borderMm)
+        return when (look.frame) {
+            // Words need room beside the holes only.
+            FrameStyle.NONE -> if (look.holesBesideWords) shaped(MmRect(r.minX - look.borderMm, r.minY, r.maxX, r.maxY), look, 0.0) else shaped(r, look, look.borderMm)
             FrameStyle.PRINT -> shaped(r, look, w)
             FrameStyle.POLAROID -> rounded(MmRect(r.minX - w, r.minY - w, r.maxX + w, r.maxY + w * ObjectLook.POLAROID_FOOT), 0.8)
             FrameStyle.MAT -> Outline.rect(r.outset(w))
         }
-        return if (look.edge == CutEdge.STRAIGHT) outer else edged(outer, look.edge, look.seed)
     }
 
     /** [r] grown by [grow] all round, in the look's shape. */
@@ -89,16 +95,15 @@ object ObjectShape {
         if (edge == CutEdge.STRAIGHT) return o
         // Holes inside a traced cut keep their clean edge: only the outside is torn or punched.
         val outer = o.rings.indices.maxByOrNull { abs(area(o.rings[it])) } ?: return o
-        return Outline(o.rings.mapIndexed { i, r -> if (i == outer) edgeRing(r, edge, seed) else r })
+        return Outline(o.rings.mapIndexed { i, r -> if (i == outer) cutRing(r, edge, seed) else r })
     }
 
     /**
      * Where the printed face of a torn piece ends, a little inside its [outline]: between the two
-     * the paper is worn thinnest, wide here and narrow there as real tears leave it (OBJECT-18).
+     * the paper's own pale core shows, wide here and hardly at all there, as real tears leave it (OBJECT-18).
      */
-    fun tornFace(size: MmSize, look: ObjectLook): Outline = outline(size, look.copy(edge = CutEdge.STRAIGHT))
-        .let { it ?: Outline.rect(size.width, size.height) }
-        .let { o -> Outline(o.rings.mapIndexed { i, r -> if (i == o.rings.indices.maxByOrNull { k -> abs(area(o.rings[k])) }) edgeRing(r, CutEdge.TORN, look.seed, face = true) else r }) }
+    fun tornFace(size: MmSize, look: ObjectLook): Outline = uncut(size, look)
+        .let { o -> Outline(o.rings.mapIndexed { i, r -> if (i == o.rings.indices.maxByOrNull { k -> abs(area(o.rings[k])) }) cutRing(r, look.edge, look.seed, face = true) else r }) }
 
     private fun area(r: DoubleArray): Double {
         var a = 0.0; val n = r.size / 2
@@ -107,9 +112,13 @@ object ObjectShape {
     }
 
     /** Part of what makes each edge fall as it does: fixed for ever, or edges already cut would change. */
-    private val WAVE = mapOf(CutEdge.STRAIGHT to 0, CutEdge.TORN to 1, CutEdge.DECKLED to 2, CutEdge.SCALLOPED to 3, CutEdge.PINKED to 4)
+    private val WAVE = mapOf(CutEdge.STRAIGHT to 0, CutEdge.TORN to 1, CutEdge.DECKLED to 2, CutEdge.SCALLOPED to 3, CutEdge.PINKED to 4, CutEdge.NOTEBOOK to 5)
 
-    private fun edgeRing(ring: DoubleArray, edge: CutEdge, seed: Int, face: Boolean = false): DoubleArray {
+    /** [face]: where the printed face ends, on an edge that tears ([tornFace]). */
+    private fun cutRing(ring: DoubleArray, edge: CutEdge, seed: Int, face: Boolean = false): DoubleArray =
+        if (edge == CutEdge.NOTEBOOK) NotebookEdge.ring(ring, if (area(ring) > 0) 1.0 else -1.0, seed, face) else edgeRing(ring, edge, seed, face)
+
+    private fun edgeRing(ring: DoubleArray, edge: CutEdge, seed: Int, face: Boolean): DoubleArray {
         val n = ring.size / 2
         // Inwards is to the left of travel for a ring that runs clockwise on screen (positive area).
         val inward = if (area(ring) > 0) 1.0 else -1.0
@@ -163,20 +172,30 @@ object ObjectShape {
                     }
                     if (corners.isNotEmpty()) put(len - m, deep)
                 }
-                CutEdge.DECKLED, CutEdge.TORN -> {
-                    val step = maxOf(if (edge == CutEdge.TORN) 0.5 else 0.8, perimeter / MAX_POINTS)
-                    val m = from(if (face) 1.9 else if (edge == CutEdge.TORN) 1.1 else 0.6); val run = len - 2 * m
-                    val steps = ceil(run / step).toInt().coerceAtLeast(2)
-                    for (i in 0 until steps + (if (corners.isEmpty()) 0 else 1)) {
-                        val d = m + run * i / steps; val w = walked + d
-                        put(d, (if (edge == CutEdge.TORN) noise.torn(w, perimeter) else noise.deckle(w, perimeter)) + (if (face) noise.core(w, perimeter) else 0.0))
-                    }
-                }
-                CutEdge.STRAIGHT -> Unit
+                CutEdge.DECKLED -> along(len, from(0.6), maxOf(0.8, perimeter / MAX_POINTS), corners.isNotEmpty()) { d -> put(d, noise.deckle(walked + d, perimeter)) }
+                CutEdge.TORN -> torn(noise, face, len, walked, perimeter, corners.isNotEmpty(), ::put)
+                CutEdge.STRAIGHT, CutEdge.NOTEBOOK -> Unit
             }
             walked += len
         }
         return if (out.size >= 6) out.toDoubleArray() else ring
+    }
+
+    /** The points of one side, [len] mm long, about [step] mm apart and starting [m] mm from its corners when it has them. */
+    private inline fun along(len: Double, m: Double, step: Double, cornered: Boolean, point: (Double) -> Unit) {
+        val run = len - 2 * m; val steps = ceil(run / step).toInt().coerceAtLeast(2)
+        for (i in 0 until steps + (if (cornered) 1 else 0)) point(m + run * i / steps)
+    }
+
+    /** One side torn, [walked] mm round the edge. */
+    private fun torn(noise: Waves, face: Boolean, len: Double, walked: Double, perimeter: Double, cornered: Boolean, put: (Double, Double) -> Unit) {
+        val m = if (cornered) min(if (face) 2.0 else 1.6, len / 4) else 0.0
+        along(len, m, maxOf(0.35, perimeter / MAX_POINTS), cornered) { d ->
+            val w = walked + d; val deep = noise.torn(w, perimeter) + if (face) noise.core(w, perimeter) else 0.0
+            // Drawn towards the corner's meeting point, or a shallow stretch there would leave a horn.
+            val near = if (cornered) (min(d - m, len - m - d) / 2.2).coerceIn(0.0, 1.0) else 1.0
+            put(d, m + (deep - m) * near * (2 - near))
+        }
     }
 
     private fun teeth(len: Double, pitch: Double, perimeter: Double, pointsEach: Int): Int {
@@ -202,12 +221,15 @@ object ObjectShape {
         }
         /** The feathered, wavering edge of handmade paper. */
         fun deckle(d: Double, around: Double) = 0.75 * at(d, around, 6.5, 1) + 0.35 * at(d, around, 2.2, 2)
-        /** A tear: slow wander, short bites and fibres. */
+        /** A tear: slow wander, short bites and a ragged, fibrous line. */
         fun torn(d: Double, around: Double): Double {
             val bite = at(d, around, 3.4, 4)
-            return 1.3 * at(d, around, 11.0, 3) + 0.9 * bite * bite + 0.35 * at(d, around, 1.1, 5)
+            return 1.2 * at(d, around, 12.0, 3) + 0.7 * bite * bite + 0.35 * at(d, around, 1.3, 5) + 0.4 * at(d, around, 0.6, 8)
         }
-        /** How wide a tear's pale core shows. */
-        fun core(d: Double, around: Double): Double { val a = at(d, around, 7.0, 6); return 0.25 + 1.5 * a * a + 0.3 * at(d, around, 0.9, 7) }
+        /** How wide a tear's pale core shows: a broad shelf in some stretches, a mere thread in others. */
+        fun core(d: Double, around: Double): Double {
+            val shelf = at(d, around, 19.0, 6); val nibble = at(d, around, 2.6, 7)
+            return 0.04 + 1.3 * shelf * shelf * shelf + 0.75 * nibble * nibble * (0.25 + shelf) + 0.2 * at(d, around, 0.7, 9)
+        }
     }
 }

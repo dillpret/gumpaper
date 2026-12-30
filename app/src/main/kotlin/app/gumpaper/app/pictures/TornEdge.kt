@@ -1,98 +1,83 @@
 package app.gumpaper.app.pictures
 
-import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
-import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.CutEdge
+import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.Outline
-import app.gumpaper.ink.saveWholeLayer
 import app.gumpaper.ink.toPath
-import kotlin.math.ceil
 import kotlin.math.hypot
-import kotlin.math.sqrt
+import kotlin.math.max
 
 /**
- * A torn edge (OBJECT-18), the same on photos, scraps and clippings: toward the tear the piece is
- * worn thin, unevenly and with loose fibres, and what lies beneath shows through. It never adds a
- * colour of its own (owner, 2026-12-27: a pale core looked like a white border).
+ * A torn edge (OBJECT-18), the same on photos, scraps and clippings: the printed face gives way
+ * before the paper does, so a rough, paler strip of the paper's own core shows beside it, broad in
+ * some stretches and gone in others (owner, 2026-12-30, after his reference picture; the soft fade
+ * of version 0.3.1 looked airbrushed).
  * In the piece's own millimetres; nothing is kept between calls, so tile threads can share it.
  */
 object TornEdge {
     /**
-     * Lets [face] draw a piece of [size] and [look], worn thin along its torn edge [outline]. The
-     * piece's shape must already clip [c]. [picturePxPerMm]: how finely to draw it as a picture first,
-     * for a PDF, which can't thin what is already on its page.
+     * Lets [face] draw the piece, and where [look] is torn draws the core beside it. [c] must be
+     * clipped to the piece's shape [shape]. [paperArgb]: its paper, where it has no frame.
      */
-    fun draw(c: Canvas, outline: Outline, size: MmSize, look: ObjectLook, k: Double, picturePxPerMm: Double?, face: (Canvas) -> Unit) {
-        val whole = ObjectShape.tornFace(size, look).toPath()
-        if (picturePxPerMm == null) {
-            c.saveWholeLayer(null)
-            face(c); wear(c, outline, whole, k)
-            c.restore()
-            return
-        }
-        val b = outline.bounds
-        val px = picturePxPerMm * minOf(1.0, sqrt(MAX_PX / (b.width * b.height * picturePxPerMm * picturePxPerMm)))
-        val bmp = Bitmap.createBitmap(ceil(b.width * px).toInt().coerceAtLeast(1), ceil(b.height * px).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val into = Canvas(bmp)
-        into.scale((bmp.width / b.width).toFloat(), (bmp.height / b.height).toFloat()); into.translate(-b.minX.toFloat(), -b.minY.toFloat())
-        face(into); wear(into, outline, whole, px)
-        // Not recycled: a PDF page may read its pixels until the page is finished.
-        c.drawBitmap(bmp, null, b.toRectF(), Paint(Paint.FILTER_BITMAP_FLAG))
+    fun draw(c: Canvas, shape: Path, size: MmSize, look: ObjectLook, k: Double, paperArgb: Int, face: () -> Unit) {
+        if (look.edge != CutEdge.TORN && look.edge != CutEdge.NOTEBOOK) { face(); return }
+        val ring = ObjectShape.tornFace(size, look); val inside = ring.toPath()
+        val argb = if (look.frame != FrameStyle.NONE && look.frameMm > 0) look.frameArgb else paperArgb
+        val dark = SheetArt.luma(argb) < 0.35f
+        // The core goes under the face: drawn over it, a hairline of the face's colour would show along the outer edge.
+        c.drawColor(SheetArt.blend(argb, CORE, if (dark) 0.3f else 0.62f))
+        SheetArt.pulp(c, shape, k)
+        c.save(); c.clipPath(inside); face(); c.restore()
+        drawRip(c, ring, inside, k, dark)
     }
 
-    private fun MmRect.toRectF() = RectF(minX.toFloat(), minY.toFloat(), maxX.toFloat(), maxY.toFloat())
-
-    /** Takes the edge of what is drawn on [c] away: softly from where [face] ends, and more and more toward the tear itself. */
-    private fun wear(c: Canvas, outline: Outline, face: Path, k: Double) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
-        val b = outline.bounds
-        // Everything outside a line, so nothing beyond it is ever thicker than what is just inside it.
-        fun beyond(line: Path, argb: Int, mm: Float) {
-            p.color = argb; p.maskFilter = BlurMaskFilter(maxOf(mm, (0.5 / k).toFloat()), BlurMaskFilter.Blur.NORMAL)
-            c.drawPath(Path(line).apply {
-                fillType = Path.FillType.EVEN_ODD
-                addRect(b.minX.toFloat() - ROOM, b.minY.toFloat() - ROOM, b.maxX.toFloat() + ROOM, b.maxY.toFloat() + ROOM, Path.Direction.CW)
-            }, p)
+    /** The shade the face throws on the core beside it, and loose fibres where it gave way. */
+    private fun drawRip(c: Canvas, ring: Outline, face: Path, k: Double, dark: Boolean) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        c.save()
+        c.clipOutPath(face)
+        if (k > 2.5) {
+            // The face stands a hair above the core and shades it; the light comes from the top, as for every shadow.
+            p.color = if (dark) 0x70000000 else 0x4A3A2A1A
+            p.maskFilter = BlurMaskFilter(max(0.22f, (0.6 / k).toFloat()), BlurMaskFilter.Blur.NORMAL)
+            c.save(); c.translate(0.05f, 0.14f); c.drawPath(face, p); c.restore()
+            p.maskFilter = null
         }
-        beyond(face, STRIP, 0.8f)
-        beyond(outline.toPath(), RIM, 0.6f)
-        if (k < 3) return
-        p.maskFilter = null; p.style = Paint.Style.STROKE; p.strokeWidth = 0.06f; p.color = FIBRE
-        c.drawLines(fibres(outline), p)
+        c.restore()
+        if (k < 4) return
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 0.05f
+        val threads = fibres(ring)
+        p.color = if (dark) 0x20FFFFFF else 0x48FFFFFF; c.drawLines(threads, 0, threads.size / 2 / 4 * 4, p)
+        p.color = if (dark) 0x30000000 else 0x14402E1C; c.drawLines(threads, threads.size / 2 / 4 * 4, threads.size - threads.size / 2 / 4 * 4, p)
     }
 
-    /** Short slanted lines across [outline] where fibres came away with the other half. Seeded by the edge itself, so every tile agrees. */
+    /** Short loose fibres lying across the line where the face gave way. Seeded by the edge itself, so every tile agrees. */
     private fun fibres(outline: Outline): FloatArray {
         val ring = outline.rings.maxBy { it.size }; val n = ring.size / 2
         val out = FloatArray(n * 4)
         var seed = n * 7919L + 17
         fun next(): Double { seed = (seed * 0x5DEECE66DL + 0xB) and ((1L shl 48) - 1); return (seed ushr 22) / (1L shl 26).toDouble() }
-        for (i in 0 until n) {
+        for (m in 0 until n) {
+            // Every other one first, so the pale and the dark threads are mixed all the way round.
+            val i = if (m < (n + 1) / 2) m * 2 else (m - (n + 1) / 2) * 2 + 1
             val x = ring[2 * i]; val y = ring[2 * i + 1]; val j = (i + 1) % n
             val dx = ring[2 * j] - x; val dy = ring[2 * j + 1] - y; val l = hypot(dx, dy).coerceAtLeast(1e-6)
-            // The part outside the piece is clipped away.
-            val long = 0.2 + 0.5 * next(); val lean = (next() - 0.5) * 2.2; val from = next()
+            // A long clean side has no rip to have fibres, and elsewhere they come in tufts.
+            val tuft = next(); val long = if (l > 1.2 || tuft < 0.55) 0.0 else 0.08 + 0.4 * next() * next(); val lean = (next() - 0.5) * 3
             val vx = (-dy / l + dx / l * lean) * long; val vy = (dx / l + dy / l * lean) * long
-            out[4 * i] = (x + dx * from - vx).toFloat(); out[4 * i + 1] = (y + dy * from - vy).toFloat()
-            out[4 * i + 2] = (x + dx * from + vx).toFloat(); out[4 * i + 3] = (y + dy * from + vy).toFloat()
+            out[4 * m] = (x - vx).toFloat(); out[4 * m + 1] = (y - vy).toFloat()
+            out[4 * m + 2] = (x + vx).toFloat(); out[4 * m + 3] = (y + vy).toFloat()
         }
         return out
     }
 
-    private const val STRIP = 0x78000000
-    private const val RIM = 0xD0000000.toInt()
-    private const val FIBRE = 0x48000000
-    /** How far beyond the piece its surroundings are taken away, more than any blur reaches. */
-    private const val ROOM = 5f
-    /** The largest picture made for a PDF. */
-    private const val MAX_PX = 12e6
+    /** What paper is made of under its colour. */
+    private const val CORE = 0xFFFBF8F1.toInt()
 }
