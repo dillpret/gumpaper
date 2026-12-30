@@ -9,6 +9,8 @@ enum class What(val words: String, val slowMs: Double, val a: String = "", val b
     SCREEN("screen", ALWAYS),
     TOUCH("touch", ALWAYS, "reports", "longest wait ms"),
     MARK("MARKED BY THE OWNER", ALWAYS),
+    /** One report of the pen, packed by [PenTrace]; only while the pen is recorded too. */
+    PEN("PEN", ALWAYS),
 
     // Between the pen and the screen.
     TOUCH_WAITED("touch waited for the app", 24.0),

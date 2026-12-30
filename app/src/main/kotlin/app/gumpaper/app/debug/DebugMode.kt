@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import android.view.MotionEvent
+import app.gumpaper.core.debug.PenTrace
 import app.gumpaper.core.debug.Watch
 import app.gumpaper.core.debug.What
 import java.io.File
@@ -49,10 +50,12 @@ object DebugMode {
         .first { !File(dir, it).exists() && !File(dir, it + OPEN).exists() }
 
     /** The app's process has started: a log that was still being written goes on. */
-    fun carryOn(context: Context) { files(context, open = true).lastOrNull()?.let { begin(context, it, again = true) } }
+    fun carryOn(context: Context) { files(context, open = true).lastOrNull()?.let { PenTrace.on = DebugSession.recordsPen(it); begin(context, it, again = true) } }
 
-    fun start(context: Context) {
+    /** Starts a log. With [pen] it also holds everything the pen does, so what is written can be read from it (PRIV-01). */
+    fun start(context: Context, pen: Boolean = false) {
         if (on) return
+        PenTrace.on = pen
         begin(context, File(dir(context), freeName(dir(context)) + OPEN), again = false)
         front.get()?.let { session?.window(it.window) }
         onChange?.invoke(null)
@@ -76,6 +79,7 @@ object DebugMode {
     fun stop(context: Context, done: (Saved) -> Unit) {
         val s = session ?: return
         session = null
+        PenTrace.on = false
         s.letGo()
         onChange?.invoke(null)
         val tablet = context.applicationContext
@@ -138,6 +142,9 @@ object DebugMode {
         touches.before(e)
         return try { act() } finally { touches.after(e) }
     }
+
+    /** [e] was not a touch: the pen near the glass. */
+    fun hovers(e: MotionEvent) { if (PenTrace.on) touches.trace(e) }
 
     const val NOT_SAVED = "It could not be put in your Downloads folder. Free some space on the tablet and try again; the log is kept until then."
 }

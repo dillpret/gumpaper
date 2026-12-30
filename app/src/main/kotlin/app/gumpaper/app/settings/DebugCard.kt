@@ -10,11 +10,12 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import app.gumpaper.app.debug.DebugMode
 import app.gumpaper.app.ui.Ui
+import app.gumpaper.core.debug.PenTrace
 
 /** What the owner sees of debug mode (ENG-17): how it stops, and the log it leaves. */
 object DebugCard {
     const val WORDS = "Writes a log of how long everything takes, to find out why something is slow or goes wrong. Each start makes a new log, and stopping puts it in your Downloads folder. " +
-        "It holds no verses, writing or pictures."
+        "It holds no verses, writing or pictures. If your lines shake or jump, record the pen too: that log also holds every movement of the pen, so what you write while it is on can be read from it."
 
     /** Ends debug mode, then says where the log is and offers to share it. */
     fun stop(context: Context): AlertDialog? {
@@ -48,10 +49,10 @@ object DebugCard {
      * The small badge in the bottom corner while debug mode is on, so it is never left on unnoticed.
      * It never moves or changes, so it costs no frame anything.
      */
-    fun badge(context: Context): View = Ui.pill(context, "Debug") { offer(context) }.apply {
+    fun badge(context: Context): View = Ui.pill(context, if (PenTrace.on) "Debug, pen recorded" else "Debug") { offer(context) }.apply {
         (background as? GradientDrawable)?.setStroke(Ui.dp(context, 2f).toInt(), Ui.palette.danger)
         textSize = 13f; elevation = Ui.dp(context, 60f)
-        contentDescription = "Debug mode is on. Mark this moment, or stop"
+        contentDescription = "Debug mode is on${if (PenTrace.on) " and the pen is recorded" else ""}. Mark this moment, or stop"
         // Clear of Android's bar, and of the bag's own controls, which are in the other corner.
         val gap = Ui.dp(context, 12f).toInt()
         val at = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { marginStart = gap; bottomMargin = gap }

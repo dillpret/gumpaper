@@ -61,9 +61,11 @@ class SettingsCard(
         // UX-17: what is only for finding faults sits together, below everything used day to day.
         fun tool(label: String, act: () -> Unit) = Ui.pill(context, label) { act() }.also { addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() }) }
         section("Debug mode", DebugCard.WORDS)
-        lateinit var debug: TextView
-        fun debugLabel() = if (DebugMode.on) "Stop debug mode" else "Start debug mode"
-        debug = tool(debugLabel()) { if (DebugMode.on) DebugCard.stop(context) else DebugMode.start(context); debug.text = debugLabel() }
+        lateinit var debug: TextView; lateinit var withPen: TextView
+        fun labels() { debug.text = if (DebugMode.on) "Stop debug mode" else "Start debug mode"; withPen.visibility = if (DebugMode.on) GONE else VISIBLE }
+        debug = tool("Start debug mode") { if (DebugMode.on) DebugCard.stop(context) else DebugMode.start(context); labels() }
+        withPen = tool("Start and record the pen") { DebugMode.start(context, pen = true); labels() }
+        labels()
         section("Crash logs and testing", "If GumPaper ever closes unexpectedly, it writes a log here that you can read or share." +
             (if (onTestBible == null) "" else " The test copy is a separate copy of the open Bible full of made-up notes and marks, to test speed with years of use. Your own Bibles are not changed.") +
             if (WipeData.offered) " Wiping all data empties the app, to try the first launch again." else "")

@@ -56,6 +56,7 @@ class LogBook(private val out: Appendable, private val uiThread: String = "main"
 
     fun note(n: Notes.Note) {
         val w = n.what
+        if (w == What.PEN) { out.append(PenTrace.line(n)).append('\n'); return }
         if (w.slowMs < 0) { line(n.fromNs, did(n)); return }
         val key = Key(w, n.thread == uiThread)
         now.of(key).add(n.ms); all.of(key).add(n.ms)

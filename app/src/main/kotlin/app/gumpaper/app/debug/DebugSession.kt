@@ -8,11 +8,13 @@ import android.util.Log
 import android.view.Window
 import app.gumpaper.core.debug.LogBook
 import app.gumpaper.core.debug.Notes
+import app.gumpaper.core.debug.PenTrace
 import app.gumpaper.core.debug.Watch
 import app.gumpaper.core.debug.What
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -43,7 +45,7 @@ class DebugSession(val file: File, private val about: Tablet, private val onFull
         desk.post {
             guarded {
                 val now = System.nanoTime()
-                if (again) book.line(now, "GumPaper started again, and debug mode goes on") else about.header().forEach { out.append(it).append('\n') }
+                if (again) book.line(now, "GumPaper started again, and debug mode goes on") else about.header(PenTrace.on).forEach { out.append(it).append('\n') }
                 book.line(now, "One note costs ${costNs()} ns of the thread that makes it")
                 about.state() // From here on it is counted.
             }
@@ -110,6 +112,15 @@ class DebugSession(val file: File, private val about: Tablet, private val onFull
     }
 
     companion object {
+        /** Says at the top of a log that the pen is recorded in it. */
+        const val PEN_TOO = "THE PEN IS RECORDED"
+        private const val TOP = 4096
+
+        /** Whether the log in [file] was begun with the pen recorded. */
+        fun recordsPen(file: File): Boolean = try {
+            file.inputStream().use { i -> ByteArray(TOP).let { b -> PEN_TOO in String(b, 0, i.read(b).coerceAtLeast(0)) } }
+        } catch (e: IOException) { Log.w("GumPaper", "a debug log can't be read", e); false }
+
         private const val WRITE_MS = 1_000L
         private const val SUMS_NS = 10_000_000_000L
         private const val PATIENCE_MS = 3_000L

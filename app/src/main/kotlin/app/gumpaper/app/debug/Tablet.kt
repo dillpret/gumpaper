@@ -16,7 +16,8 @@ import java.util.Locale
 class Tablet(private val context: Context) {
     @Volatile var app: () -> String = { "" }
 
-    fun header(): List<String> {
+    /** The top of a log; [pen]: it holds what the pen does too. */
+    fun header(pen: Boolean): List<String> {
         val m = context.resources.displayMetrics
         return listOf(
             "GumPaper ${BuildConfig.VERSION_NAME} (${BuildConfig.COMMIT}) ${BuildConfig.APPLICATION_ID} ${BuildConfig.BUILD_TYPE}",
@@ -24,7 +25,8 @@ class Tablet(private val context: Context) {
             "Device ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Runtime.getRuntime().availableProcessors()} cores, " +
                 "screen ${m.widthPixels}x${m.heightPixels} at ${m.densityDpi} dpi, app heap up to ${Runtime.getRuntime().maxMemory() shr 20} MB",
             "Times are the tablet's own. SLOW: one thing took long. FRAME: a picture came late, in ms by part. STUCK: what the UI thread was doing, innermost first. " +
-                "SUMS: everything since the last sums. It holds no verses, writing or pictures.", "",
+                "SUMS: everything since the last sums. It holds no verses${if (pen) "" else ", writing"} or pictures.",
+            if (pen) "${DebugSession.PEN_TOO}: PEN, time in ms, what it did, x and y in pixels, pressure, before any smoothing. ${m.xdpi} by ${m.ydpi} pixels to the inch. What was written can be read from it." else "", "",
         )
     }
 
