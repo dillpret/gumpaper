@@ -4,12 +4,22 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.7.3
+## 0.8.1
 
 - The first line of a glitter or metallic pen no longer stops for a moment while its flecks are made.
 - Wax, pencils and highlighters are made ready as you pick them up, which should shorten the pauses in
   the first lines you draw with them.
 - The stationery bench opens faster the first time.
+
+## 0.8.0
+
+- The bag's quick slots, the book and chapter buttons, and the buttons for a new note, a passage and a
+  picture stay in one place, whatever you do with the divider. They float over the Bible and the magic
+  margin alike.
+- Pictures, stickers and sticky notes go into a note easily now. While you are writing in a note, a new
+  one starts in that note. You can also drag it over the divider, either way, until you place it.
+- A note with nothing left in it, on the Bible or in the margin, goes by itself once you leave it. Undo
+  brings it back.
 
 ## 0.7.2
 

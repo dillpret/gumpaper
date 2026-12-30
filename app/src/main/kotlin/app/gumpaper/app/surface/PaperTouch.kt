@@ -76,6 +76,10 @@ abstract class PaperTouch(
 
     /** The paper at ink-view point [x]. */
     protected open fun sideAt(x: Float) = Side(clipGestures, paper.layer, paper.left.toFloat(), inMargin = false)
+    /** The paper beside [from] that [e] has just carried something over to, which goes on carrying it; null when it stays on its side. */
+    protected open fun crossed(from: Side, e: MotionEvent, pen: Boolean): Side? = null
+    /** A finger goes on carrying what came over to this book's own paper. */
+    protected fun carriedHere() { mode = Mode.CARRY }
     /** Something new is still being placed. */
     protected open val pending: Boolean get() = paper.layer.pending != null
     /** Where a stroke begun by [e] goes, or null where nothing can be written. [laying]: it is tape or lettering, not ink. */
@@ -137,8 +141,9 @@ abstract class PaperTouch(
 
     private fun tweeze(e: MotionEvent) {
         val down = e.actionMasked == MotionEvent.ACTION_DOWN
-        if (down) { penLanded(); tweezed = sideAt(e.x) }
         lastPenAt = SystemClock.uptimeMillis()
+        if (down) { penLanded(); tweezed = sideAt(e.x) }
+        else tweezed?.let { from -> crossed(from, e, pen = true)?.let { tweezed = it } }
         val side = tweezed ?: return
         e.offsetLocation(-side.left, 0f)
         try {
