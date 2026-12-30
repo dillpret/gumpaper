@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.notebook.NotebookView
+import app.gumpaper.app.surface.Pen
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.BrushStyle
@@ -150,9 +151,13 @@ class EraserTest {
     }
 
     /** While the eraser is down only the part it touched is drawn again, and the page looks as if all of it had been. */
-    @Test fun rubbingOutShowsWhileThePenIsDown() = inNotebook { s, view ->
+    @Test fun rubbingOutShowsWhileThePenIsDown() = rubbingOutShows(BrushStyle.LIGHT_SMOOTHING)
+    @Test fun rubbingOutUnsmoothedInkShowsToo() = rubbingOutShows(0f)
+
+    private fun rubbingOutShows(smoothing: Float) = inNotebook { s, view ->
         val (w, h) = on(s) { view().width.toFloat() to view().height.toFloat() }
-        on(s) { a -> a.study!!.hand.selectPen(); a.study!!.input.eraserRadiusPx = 12f; true }
+        on(s) { a -> a.study!!.hand.selectPen(); a.study!!.input.eraserRadiusPx = 12f
+            val hand = a.study!!.notebook!!.input; hand.pen = hand.pen!!.let { Pen(it.style.copy(smoothing = smoothing), it.styleId, it.keepsake) }; true }
         for (r in 0 until 6) pen(s, (0..120).map { w * (0.3f + 0.4f * it / 120) to h * (0.4f + 0.03f * r) + 10f * sin(it / 3f) })
         waitFor("lines kept") { on(s) { a -> a.study!!.notebook!!.let { n -> n.doc.inkIn(n.pages.all[0].id, EVERYWHERE).size == 6 } } }
         Thread.sleep(300)
@@ -176,20 +181,34 @@ class EraserTest {
             val e = MotionEvent.obtain(t, t, MotionEvent.ACTION_UP, 1, arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
             v.dispatchTouchEvent(e); e.recycle(); true }
         waitFor("the whole tile drawn again once the eraser rests") { on(s) { !view().tiles.mending } && fresh() }
-        val off = differ(during, tile())
-        assertTrue("$off pixels changed when the whole tile was drawn", off <= 40)
+        // A line that now starts at the cut is laid out anew along its whole length, within Ink's tolerance (Brushes.EPSILON_MM).
+        // That moves its edge by about a tenth of a pixel, which nobody can see. Ink left behind or missing is far stronger.
+        val after = tile(); val off = differ(during, after, STRONG)
+        val said = "pixels changed when the whole tile was drawn: ${listOf(24, 40, STRONG, 100, 160).associateWith { differ(during, after, it) }} by strength, ${where(during, after)}"
+        android.util.Log.i("GumPaperTest", "ERASER smoothing $smoothing: $said")
+        assertTrue("$off $said", off <= 40)
         on(s) { a -> a.study!!.undo(); true }
         waitFor("undone") { fresh() }
         assertEquals("undo brings it all back", 0, differ(before, tile()))
     }
 
-    /** How many pixels are plainly different. */
-    private fun differ(a: Bitmap, b: Bitmap): Int {
+    /** Where they are, counted in squares of 16 pixels, to find out why. */
+    private fun where(a: Bitmap, b: Bitmap): Map<String, Int> = (0 until a.width / 16 * (a.height / 16)).mapNotNull { i ->
+        val x = i % (a.width / 16) * 16; val y = i / (a.width / 16) * 16
+        differ(Bitmap.createBitmap(a, x, y, 16, 16), Bitmap.createBitmap(b, x, y, 16, 16)).takeIf { it > 0 }?.let { "$x,$y" to it }
+    }.toMap()
+
+    /** How many pixels differ by more than [by] of 255 in any colour. */
+    private fun differ(a: Bitmap, b: Bitmap, by: Int = 24): Int {
         val p = IntArray(a.width * a.height); val q = IntArray(p.size)
         a.getPixels(p, 0, a.width, 0, 0, a.width, a.height); b.getPixels(q, 0, b.width, 0, 0, b.width, b.height)
-        fun far(x: Int, y: Int, shift: Int) = abs((x ushr shift and 0xFF) - (y ushr shift and 0xFF)) > 24
+        fun far(x: Int, y: Int, shift: Int) = abs((x ushr shift and 0xFF) - (y ushr shift and 0xFF)) > by
         return p.indices.count { far(p[it], q[it], 0) || far(p[it], q[it], 8) || far(p[it], q[it], 16) }
     }
 
-    private companion object { val EVERYWHERE = MmRect(-1e6, -1e6, 1e6, 1e6) }
+    private companion object {
+        val EVERYWHERE = MmRect(-1e6, -1e6, 1e6, 1e6)
+        /** A change of a quarter of a pixel in a black line's edge. */
+        const val STRONG = 64
+    }
 }

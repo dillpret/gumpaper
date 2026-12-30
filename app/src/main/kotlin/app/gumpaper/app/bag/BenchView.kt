@@ -125,6 +125,7 @@ class BenchView(
                 }
                 else -> Unit
             }
+            smoothing(s)
         }
         if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) {
             // TOOL-09: the sides and ends can break up, from smooth to scrungly, splotchy or dry.
@@ -142,6 +143,10 @@ class BenchView(
             }
         }
     }
+
+    /** TOOL-10: how much the tool calms a shaky line. */
+    private fun smoothing(s: BrushStyle) = rows.slider(I.SMOOTH, "Smoothing", 0f, 1f, s.smoothing, "%.0f%%", 100f,
+        help = "Calms a shaky line as you write and drops sudden jumps your hand didn't make. At 0% the ink goes exactly where the pen says it is.") { v, done -> update(draft.copy(smoothing = v), done) }
 
     /**
      * Body looks (TOOL-06): the tool itself drawn lying down in each look, no words. Soft

@@ -17,7 +17,7 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
     enum class Icon {
         UNDO, REDO, NOTE, CLOSE, DONE, THEME_SYSTEM, THEME_LIGHT, THEME_DARK, RESTORE, THROW_AWAY, EMPTY_BIN, SPONGE, DELETE_NOTE,
         // Stationery bench control groups (UX-13): what each row changes, drawn instead of named.
-        COLOUR, SIZE, OPACITY, NIB, PRESSURE, FINISH, BODY, HARDNESS, GRAIN, STRENGTH, MIX,
+        COLOUR, SIZE, OPACITY, NIB, PRESSURE, FINISH, BODY, HARDNESS, GRAIN, STRENGTH, MIX, SMOOTH,
         // The crash logbook (ENG-09).
         LOGBOOK,
         // The writing hand (CTRL-01): a mitten-like hand holding a pen, palm facing the screen.
@@ -365,16 +365,7 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 path.moveTo(9.5f, 17f); path.cubicTo(10f, 19f, 11f, 21.5f, 12f, 21.5f); path.cubicTo(13f, 21.5f, 14f, 19f, 14.5f, 17f); canvas.drawPath(path, stroke)
                 stroke.strokeWidth = 1.6f; canvas.drawLine(16.5f, 4f, 16.5f, 11f, stroke)
             }
-            Icon.HARDNESS -> {
-                // Pencil marks from faint to dark.
-                for (i in 0 until 4) { stroke.color = (ink and 0xFFFFFF) or ((0x40 + i * 0x3F) shl 24); stroke.strokeWidth = 1.6f + i * 0.5f; canvas.drawLine(5f + i * 4.5f, 18f, 7f + i * 4.5f, 6f, stroke) }
-            }
-            Icon.GRAIN -> { solid.color = ink; for (i in 0 until 22) { val x = 4f + (i * 7 % 17); val y = 5f + (i * 11 % 15); canvas.drawCircle(x, y, 0.6f + (i % 3) * 0.35f, solid) } }
-            Icon.STRENGTH -> {
-                // A wax tint that stops at its cap: a filled bar with an empty end.
-                r.set(3.5f, 8f, 20.5f, 16f); stroke.strokeWidth = 1.6f; canvas.drawRoundRect(r, 3f, 3f, stroke)
-                solid.color = ink; r.set(3.5f, 8f, 15f, 16f); canvas.drawRoundRect(r, 3f, 3f, solid)
-            }
+            Icon.HARDNESS, Icon.SMOOTH, Icon.GRAIN, Icon.STRENGTH -> marks(canvas)
             Icon.MIX -> {
                 // A colour wheel with a plus.
                 val cols = intArrayOf(0xFFE58FA8.toInt(), 0xFFF2CC5B.toInt(), 0xFF9BD28A.toInt(), 0xFF8FB8E5.toInt(), 0xFFB7A6E0.toInt(), 0xFFF0A070.toInt())
@@ -418,6 +409,31 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
             }
         }
         canvas.restore()
+    }
+
+    /** What a tool's marks are like: how dark, calm, grainy or strong. */
+    private fun marks(canvas: Canvas) {
+        when (icon) {
+            Icon.HARDNESS -> {
+                // Pencil marks from faint to dark.
+                for (i in 0 until 4) { stroke.color = (ink and 0xFFFFFF) or ((0x40 + i * 0x3F) shl 24); stroke.strokeWidth = 1.6f + i * 0.5f; canvas.drawLine(5f + i * 4.5f, 18f, 7f + i * 4.5f, 6f, stroke) }
+            }
+            // A shaky line above a calm one.
+            Icon.SMOOTH -> {
+                path.rewind(); path.moveTo(4f, 8f)
+                for (i in 1..8) path.lineTo(4f + i * 2f, 8f + (if (i % 2 == 0) 1.8f else -1.8f))
+                canvas.drawPath(path, stroke)
+                path.rewind(); path.moveTo(4f, 17f); path.cubicTo(9f, 13.5f, 15f, 20.5f, 20f, 17f)
+                canvas.drawPath(path, stroke)
+            }
+            Icon.GRAIN -> { solid.color = ink; for (i in 0 until 22) { val x = 4f + (i * 7 % 17); val y = 5f + (i * 11 % 15); canvas.drawCircle(x, y, 0.6f + (i % 3) * 0.35f, solid) } }
+            Icon.STRENGTH -> {
+                // A wax tint that stops at its cap: a filled bar with an empty end.
+                r.set(3.5f, 8f, 20.5f, 16f); stroke.strokeWidth = 1.6f; canvas.drawRoundRect(r, 3f, 3f, stroke)
+                solid.color = ink; r.set(3.5f, 8f, 15f, 16f); canvas.drawRoundRect(r, 3f, 3f, solid)
+            }
+            else -> Unit
+        }
     }
 
     private fun sparkleAt(canvas: Canvas, cx: Float, cy: Float, rr: Float) {

@@ -13,6 +13,7 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.PenAhead
+import app.gumpaper.app.surface.PenPoint
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
@@ -369,16 +370,15 @@ class ScratchSheet(
             }
             return true
         }
+        fun onLine(l: MutableList<FloatArray>): PenPoint = { ax, ay, p, t -> l += floatArrayOf(mmX(ax), mmY(ay), p, (t - liveT0).toFloat()) }
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; tail.clear(); ahead.down(e); parent?.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; tail.clear(); ahead.down(e, styleNow().smoothing); parent?.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_MOVE -> live?.let { l ->
-                for (h in 0 until e.historySize) l += floatArrayOf(mmX(e.getHistoricalX(h)), mmY(e.getHistoricalY(h)), e.getHistoricalPressure(h), (e.getHistoricalEventTime(h) - liveT0).toFloat())
-                l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
-                tail.clear(); ahead.ahead(e) { ax, ay, p, t -> tail += floatArrayOf(mmX(ax), mmY(ay), p, (t - liveT0).toFloat()) }
+                tail.clear(); ahead.move(e, onLine(l), onLine(tail))
                 stale = true; invalidate()
             }
             MotionEvent.ACTION_UP -> live?.let { l ->
-                l += floatArrayOf(x, y, e.pressure, (e.eventTime - liveT0).toFloat())
+                ahead.up(e, onLine(l))
                 tail.clear(); rebuildLive()
                 val done = livePortion
                 livePortion = null; live = null

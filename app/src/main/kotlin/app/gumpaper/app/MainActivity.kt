@@ -137,7 +137,7 @@ class MainActivity : Activity() {
 
     // CTRL-05: a stylus touching or hovering anywhere in the app means the hint is never needed.
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); return DebugMode.touch(e) { super.dispatchTouchEvent(e) } }
-    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); return super.dispatchGenericMotionEvent(e) }
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean { noteStylus(e); if (::graph.isInitialized) graph.backups.touched(); DebugMode.hovers(e); return super.dispatchGenericMotionEvent(e) }
 
     private fun noteStylus(e: MotionEvent) {
         if (!::graph.isInitialized || graph.stylusHint.stylusUsed) return

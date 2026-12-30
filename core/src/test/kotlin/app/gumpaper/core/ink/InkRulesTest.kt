@@ -113,7 +113,7 @@ class InkRulesTest {
         session.sweep(40.0, 190.0, 40.0, 210.0)
         val first = session.changes()!!
         assertEquals(listOf(p.id), first.removed.map { it.id }); assertEquals(2, first.added.size); assertTrue(first.dropped.isEmpty())
-        first.areas.getValue(paper).let { assertTrue(it.minX > 35 && it.maxX < 45, "only round the cut: $it") }
+        first.areas.getValue(paper).let { assertTrue(it.minX > 34 && it.maxX < 46, "only round the cut: $it") }
         assertNull(session.changes(), "told once")
         val left = first.added.minBy { it.origin.x }; val right = first.added.maxBy { it.origin.x }
         session.sweep(120.0, 190.0, 120.0, 210.0)

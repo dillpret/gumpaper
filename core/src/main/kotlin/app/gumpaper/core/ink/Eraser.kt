@@ -158,8 +158,21 @@ class EraseSession(
 
         fun take(i: Int) {
             gone[i] = true; stale = true
-            // As far as its line reached on either side.
-            for (j in max(0, i - 1)..min(xs.size - 1, i + 1)) area = area.union(MmRect(xs[j], ys[j], xs[j], ys[j]).outset(half + EDGE_MM))
+            spread(i, -1); spread(i, 1)
+        }
+
+        /**
+         * Adds to [area] what looks different on one side of point [i], [way] along: as far as its line
+         * reached, and a little further, since ink is smoothed over a few of the pen's points and so
+         * takes a slightly other shape beside a new end.
+         */
+        private fun spread(i: Int, way: Int) {
+            var j = i; var points = 0
+            do {
+                area = area.union(MmRect(xs[j], ys[j], xs[j], ys[j]).outset(half + EDGE_MM))
+                j += way
+                if (j in own.indices && own[j]) points++
+            } while (j in own.indices && (j == i + way || points <= SMOOTHED_POINTS && hypot(xs[j] - xs[i], ys[j] - ys[i]) <= SMOOTHED_MM))
         }
 
         /** Works out [pieces]. A crumb too short to see goes too. */
@@ -205,6 +218,9 @@ class EraseSession(
         const val MAX_STEP_MM = 0.25
         /** Room round what is rubbed out for a line's rough edge and the new end it leaves. */
         const val EDGE_MM = 1.0
+        /** How far beside a cut the shape of the ink can change: this many of the pen's points, and at most this far, in millimetres. */
+        private const val SMOOTHED_POINTS = 4
+        private const val SMOOTHED_MM = 2.5
 
         fun distToSegment(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
             val dx = bx - ax; val dy = by - ay

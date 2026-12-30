@@ -129,6 +129,8 @@ class PenWriter(
     private val strokes = HashMap<InProgressStrokeId, Live>()
     // Where there is no ink view (the bag) it is made for the view the pen first touches.
     private var predictor = ipv?.let { MotionEventPredictor.newInstance(it) }
+    /** Calms the line under the pen (TOOL-10); the eraser goes exactly where the pen does. */
+    private val steady = SteadyPen()
     private var pointer = -1
     private var stroke: InProgressStrokeId? = null
     private var target: WriteTarget? = null
@@ -176,6 +178,7 @@ class PenWriter(
             return true
         }
         val p = pen ?: return false
+        steady.down(v, e, p.style.smoothing)
         if (!t.wetLayer || ipv == null) {
             // The surface draws the whole stroke itself and it is committed from those points.
             selfDrawn = Live(t, p)
@@ -212,16 +215,22 @@ class PenWriter(
             else if (!rubWaiting) { rubWaiting = true; rubView?.postOnAnimation(showRubbed) }
             return
         }
+        steady.move(e, pointer) { write(t, it) }
+    }
+
+    /** Takes the line on to where [e], calmed, has the pen. */
+    private fun write(t: WriteTarget, e: MotionEvent) {
+        val idx = e.findPointerIndex(pointer).coerceAtLeast(0)
         if (selfDrawn != null) {
             wetTo(t, e)
             predictor?.record(e)
-            predictor?.predict()?.let { p -> try { aheadTo(t, p) } finally { p.recycle() } }
+            ahead()?.let { p -> try { aheadTo(t, p) } finally { p.recycle() } }
             t.moved(e.getX(idx), e.getY(idx))
             return
         }
         val id = stroke ?: return
         predictor?.record(e)
-        val pred = predictor?.predict()
+        val pred = ahead()
         try {
             ipv!!.addToStroke(e, pointer, id, pred)
             if (t.live.wet != null) { wetTo(t, e); if (pred != null) aheadTo(t, pred) }
@@ -229,43 +238,52 @@ class PenWriter(
         t.moved(e.getX(idx), e.getY(idx))
     }
 
+    /** Where the pen is expected to be when the frame shows, reaching the nib and not only the calmed line's end. */
+    private fun ahead(): MotionEvent? = predictor?.predict()?.also { it.offsetLocation(steady.leadX, steady.leadY) }
+
     fun up(e: MotionEvent) {
         val t = target
         val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL || (e.flags and MotionEvent.FLAG_CANCELED) != 0
+        if (writing && t != null && !canceled) steady.up(e, pointer, { write(t, it) }, { lift(it, canceled = false) }) else lift(e, canceled)
+    }
+
+    private fun lift(e: MotionEvent, canceled: Boolean) {
+        val t = target
         val session = erase
-        if (session != null && t != null) {
-            // The lift's own position is the end of the sweep (the last stretch was left unerased).
-            if (!canceled) e.findPointerIndex(pointer).coerceAtLeast(0).let { sweep(e.getX(it), e.getY(it)) }
-            showErase()
-            val op = session.finish()
-            endErase()
-            t.eraserCursor(null)
-            val keeper = t.own
-            if (keeper != null) { keeper.commitErase(op?.takeIf { !canceled }); if (op != null && !canceled) t.edited() }
-            else if (op != null && !canceled) {
-                doc!!.keepRubbed(Edit(Id.new(), workspace!!, listOf(op)))
-                t.edited()
-            } else doc!!.dropRubbed()
-        }
-        selfDrawn?.let { o ->
-            selfDrawn = null
-            if (canceled) o.target.live.endWet()
-            else {
-                wetTo(o.target, e)
-                val w = o.target.live.releaseWet()
-                if (w != null && !w.isEmpty) commit(o, w.input(), w)
-                else o.target.live.dropWet(w)
-            }
-        }
+        if (session != null && t != null) liftEraser(session, t, e, canceled)
+        selfDrawn?.let { selfDrawn = null; liftSelfDrawn(it, e, canceled) }
         val id = stroke
-        if (id != null && t != null) {
-            if (canceled) { ipv!!.cancelStroke(id, e); strokes.remove(id); t.live.endWet() }
-            else {
-                if (t.live.wet != null) { wetTo(t, e); strokes[id]?.wet = t.live.releaseWet() }
-                ipv!!.finishStroke(e, pointer, id)
-            }
-        }
+        if (id != null && t != null) liftInk(id, t, e, canceled)
         pointer = -1; stroke = null; target = null
+    }
+
+    private fun liftEraser(session: EraseSession, t: WriteTarget, e: MotionEvent, canceled: Boolean) {
+        // The lift's own position is the end of the sweep (the last stretch was left unerased).
+        if (!canceled) e.findPointerIndex(pointer).coerceAtLeast(0).let { sweep(e.getX(it), e.getY(it)) }
+        showErase()
+        val op = session.finish()
+        endErase()
+        t.eraserCursor(null)
+        val keeper = t.own
+        if (keeper != null) { keeper.commitErase(op?.takeIf { !canceled }); if (op != null && !canceled) t.edited() }
+        else if (op != null && !canceled) {
+            doc!!.keepRubbed(Edit(Id.new(), workspace!!, listOf(op)))
+            t.edited()
+        } else doc!!.dropRubbed()
+    }
+
+    private fun liftSelfDrawn(o: Live, e: MotionEvent, canceled: Boolean) {
+        if (canceled) { o.target.live.endWet(); return }
+        wetTo(o.target, e)
+        val w = o.target.live.releaseWet()
+        if (w != null && !w.isEmpty) commit(o, w.input(), w)
+        else o.target.live.dropWet(w)
+    }
+
+    private fun liftInk(id: InProgressStrokeId, t: WriteTarget, e: MotionEvent, canceled: Boolean) {
+        if (canceled) { ipv!!.cancelStroke(id, e); strokes.remove(id); t.live.endWet(); return }
+        if (t.live.wet != null) { wetTo(t, e); strokes[id]?.wet = t.live.releaseWet() }
+        ipv!!.finishStroke(e, pointer, id)
     }
 
     /** Erases as the pen moves: the surface shows the result during the stroke, not after it ([showErase]). */

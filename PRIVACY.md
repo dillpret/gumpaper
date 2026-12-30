@@ -6,7 +6,9 @@ GumPaper is a personal app that is installed by hand, not from a store. Everythi
 - **No telemetry.** GumPaper sends no usage data, crash reports or advertising data to anyone. Crash
   logs stay on the tablet until you share one yourself.
 - **Debug mode** writes a log only while you have it switched on. The log holds times, the names of
-  screens and tools, and how many things the bag holds, and no verses, writing or pictures. It is put in
+  screens and tools, and how many things the bag holds, and no verses, writing or pictures. Only if you
+  start it with the pen recorded does it also hold every movement of the pen, from which what you wrote
+  can be read. It is put in
   your Downloads folder when you stop, and goes nowhere else unless you share it.
 - **No internet access.** GumPaper does not ask Android for it, has no server and no accounts.
 - **Backups are files you place yourself.** A backup is one zip file with everything in your bag,

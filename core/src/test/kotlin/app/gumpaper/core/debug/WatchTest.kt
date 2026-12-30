@@ -82,4 +82,12 @@ class WatchTest {
         val log = out.toString()
         assertTrue(log.lines().size < 200); assertTrue("850 more slow ones" in log, log); assertTrue(Regex("1000 x").containsMatchIn(log))
     }
+
+    @Test fun `the pen's reports are written as they came`() {
+        val n = Notes(8); Watch.notes = n
+        PenTrace.note(PenTrace.Did.LANDS, 1234.56f, 0.25f, 0.5f, 90_000_123); PenTrace.note(PenTrace.Did.MOVES, -3f, 789.01f, 1f, 90_000_127)
+        val out = StringBuilder(); val book = LogBook(out) { "T" }
+        n.take(book::note)
+        assertEquals("PEN 90000123 lands 1234.56 0.25 0.500\nPEN 90000127 moves -3.00 789.01 1.000\n", out.toString())
+    }
 }

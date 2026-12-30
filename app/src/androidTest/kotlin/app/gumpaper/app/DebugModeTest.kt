@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.debug.DebugMode
+import app.gumpaper.app.debug.DebugSession
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.debug.Watch
 import java.io.File
@@ -64,8 +65,8 @@ class DebugModeTest {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
-    private fun touch(a: MainActivity, action: Int, from: Long, x: Float) {
-        val p = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+    private fun touch(a: MainActivity, action: Int, from: Long, x: Float, tool: Int = MotionEvent.TOOL_TYPE_FINGER) {
+        val p = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = tool })
         val c = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; y = a.window.decorView.height * 0.6f; pressure = 0.5f; size = 0.01f })
         val e = MotionEvent.obtain(from, SystemClock.uptimeMillis(), action, 1, p, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
         a.dispatchTouchEvent(e); e.recycle()
@@ -106,6 +107,26 @@ class DebugModeTest {
             for (l in listOf("GumPaper ", "The bag: ", "touch: finger", "reports 3", "STUCK", "SUMS ", "frames ", "SUMMARY", "Where the UI thread was")) assertTrue("no '$l' in\n$log", l in log)
             val cost = Regex("One note costs (\\d+) ns").find(log)!!.groupValues[1].toInt()
             assertTrue("a note costs $cost ns", cost < 50_000)
+        }
+    }
+
+    /** The pen is recorded only when that was asked for, also after a restart. */
+    @Test fun thePenIsRecordedOnlyWhenAsked() {
+        AppGraph.get(tablet).let { g -> if (BibleSetup.firstBible(g) == null) g.onSaveThread { BibleSetup.importAndBind(g, SamplePackage.files) { _, _ -> } } }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            waitFor("the study screen") { on(s) { a -> a.study != null && a.study!!.page.pxPerMm > 0f } }
+            fun stroke() = on(s) { a ->
+                val t = SystemClock.uptimeMillis(); val pen = MotionEvent.TOOL_TYPE_STYLUS
+                touch(a, MotionEvent.ACTION_DOWN, t, 700f, pen); touch(a, MotionEvent.ACTION_MOVE, t, 712.5f, pen); touch(a, MotionEvent.ACTION_CANCEL, t, 720f, pen)
+            }
+            on(s) { a -> DebugMode.start(a) }; stroke()
+            waitFor("the stroke") { "touch: pen" in text() }
+            assertFalse("not unless asked", "\nPEN " in text())
+            end()
+            on(s) { a -> DebugMode.start(a, pen = true) }; stroke()
+            waitFor("the pen") { Regex("PEN \\d+ taken-away 720").containsMatchIn(text()) }
+            assertTrue(text(), Regex("PEN \\d+ lands 700\\.00 .*\nPEN \\d+ moves 712\\.50 ").containsMatchIn(text()))
+            assertTrue(DebugSession.recordsPen(logs.listFiles().orEmpty().single()))
         }
     }
 
