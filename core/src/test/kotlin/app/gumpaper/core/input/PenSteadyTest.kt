@@ -25,23 +25,23 @@ class PenSteadyTest {
         10 + 10 * t / 1000 + high / 2 * sin(a) to 20 + high / 2 * cos(a)
     }
 
-    private class Run(val raw: List<PenSample>, val out: List<PenSample>, val tips: List<Pair<Double, Double>>, val dropped: Int, val longestWait: Long)
+    private class Run(val raw: List<PenSample>, val out: List<PenSample>, val tips: List<Pair<Double, Double>>, val dropped: Int, val longestWait: Long, val held: Int)
 
     /** Writes for [ms] with a pen that reports every [every] ms, trembles by [noise] mm, and is changed by [glitch]. */
     private fun write(hand: Hand, amount: Float, ms: Int = 1500, every: Double = 1000 / 240.0, noise: Double = 0.0, glitch: (Int, PenSample) -> PenSample = { _, s -> s }): Run {
         val r = Random(7); val steady = PenSteady(amount)
         val raw = ArrayList<PenSample>(); val out = ArrayList<PenSample>(); val tips = ArrayList<Pair<Double, Double>>()
-        var wait = 0L
+        var wait = 0L; var held = 0
         val n = (ms / every).toInt()
         for (i in 0..n) {
             val (x, y) = hand.at((i * every).toLong().toDouble())
             val s = glitch(i, PenSample((x + r.nextGaussian() * noise).toFloat(), (y + r.nextGaussian() * noise).toFloat(), 0.5f, (i * every).toLong()))
             raw += s
             when (i) { 0 -> out += steady.down(s); n -> steady.up(s) { out += it; wait = maxOf(wait, s.timeMs - it.timeMs) }
-                else -> steady.move(s) { out += it; wait = maxOf(wait, s.timeMs - it.timeMs) } }
+                else -> steady.move(s) { out += it; wait = maxOf(wait, s.timeMs - it.timeMs); if (it.timeMs < s.timeMs) held++ } }
             tips += out.last().x.toDouble() + steady.leadX to out.last().y.toDouble() + steady.leadY
         }
-        return Run(raw, out, tips, steady.dropped, wait)
+        return Run(raw, out, tips, steady.dropped, wait, held)
     }
 
     private fun rms(v: List<Double>) = sqrt(v.sumOf { it * it } / v.size)
@@ -94,7 +94,7 @@ class PenSteadyTest {
         // A trembling pen that starts, stops and turns suddenly.
         val hand = Hand { t -> val k = (t / 150).toInt(); 10 + abs(t / 150 % 2 - 1) * 20 to 20.0 + k }
         for (amount in listOf(light, 1f)) {
-            val r = write(hand, amount, noise = 0.05)
+            val r = write(hand, amount, ms = 1450, noise = 0.05)
             assertEquals(r.raw.size, r.out.size)
             for (i in r.raw.indices) assertTrue(hypot(r.raw[i].x - r.out[i].x, r.raw[i].y - r.out[i].y) <= PenSteady.STRONG_MM * amount * PenSteady.LEASH + 0.001f)
         }
@@ -119,19 +119,50 @@ class PenSteadyTest {
         assertTrue(farthest(r.out, hand) < 0.6)
     }
 
-    @Test fun ordinaryWritingIsNeverHeldBackOrLost() {
-        for (every in listOf(1000 / 360.0, 1000 / 240.0, 1000 / 120.0)) for (hand in listOf(straight(30.0), straight(500.0), loops(2.0), loops(8.0), loops(15.0, 6.0))) {
-            val r = write(hand, light, every = every, noise = 0.05)
-            assertEquals(0, r.dropped); assertEquals(0L, r.longestWait); assertEquals(r.raw.size, r.out.size)
+    /** As Dillon's tablet does: a millimetre or so off, with or before the report whose pressure collapses, and the lift in the same place. */
+    @Test fun theHookATabletAddsAsThePenLiftsIsDropped() {
+        for (hand in listOf(straight(10.0), straight(60.0), loops(3.0, 3.0))) for (early in 0..1) for (far in listOf(0.7f, 1.2f)) for (way in 0..3) {
+            val a = way * PI / 2; val dx = (far * cos(a)).toFloat(); val dy = (far * sin(a)).toFloat()
+            var held: PenSample? = null
+            val r = write(hand, light) { i, s -> when {
+                i == 359 -> PenSample(s.x + dx, s.y + dy, 0.2f, s.timeMs).also { held = it }
+                i == 360 -> held!!.let { PenSample(it.x, it.y, it.pressure, s.timeMs) }
+                i == 358 && early == 1 -> PenSample(s.x + dx, s.y + dy, 0.47f, s.timeMs)
+                else -> s
+            } }
+            val off = r.out.takeLast(4).maxOf { p -> (1300..1540).minOf { t -> val (x, y) = hand.at(t.toDouble()); hypot(x - p.x, y - p.y) } }
+            assertTrue(off < 0.15, "$far mm off, $early early, way $way leaves $off")
         }
     }
 
-    @Test fun aRealFlickIsBelievedAtItsNextPoint() {
+    /** As recorded: nearly at rest, then a dead straight run of a few reports, a millimetre each, with the pressure unchanged, and a lift. */
+    @Test fun aDashMadeUpAsThePenLiftsIsDropped() {
+        for (hand in listOf(Hand { 10.0 to 20.0 }, straight(10.0), straight(50.0))) for (long in 2..5) for (first in listOf(1f, 2f)) {
+            val r = write(hand, light, noise = 0.01) { i, s -> (i - 360 + long).let { k -> if (k >= 0) PenSample(s.x - first - 0.8f * k, s.y - 0.7f * (first + 0.8f * k), s.pressure, s.timeMs) else s } }
+            assertTrue(farthest(r.out, hand) < 1.3, "$long reports, $first mm at first, leave ${farthest(r.out, hand)}")
+        }
+    }
+
+    @Test fun aPenThatPressesLessButWritesOnLosesNothing() {
+        val r = write(straight(60.0), light) { i, s -> PenSample(s.x, s.y, if (i >= 100) 0.1f else 0.6f, s.timeMs) }
+        assertEquals(0, r.dropped); assertEquals(r.raw.size, r.out.size)
+        assertEquals(r.raw.last().x, r.out.last().x)
+    }
+
+    @Test fun ordinaryWritingIsNeverLostAndHardlyEverHeldBack() {
+        for (every in listOf(1000 / 360.0, 1000 / 240.0, 1000 / 120.0)) for (hand in listOf(straight(30.0), straight(500.0), loops(2.0), loops(8.0), loops(15.0, 6.0))) {
+            val r = write(hand, light, every = every, noise = 0.05)
+            val which = "every $every ms, ${hand.at(100.0)}"
+            assertEquals(0, r.dropped, which); assertTrue(r.held <= 3 && r.longestWait <= every + 1, "$which: ${r.held} waited, ${r.longestWait} ms"); assertEquals(r.raw.size, r.out.size)
+        }
+    }
+
+    @Test fun aRealFlickIsBelievedOnceItLasts() {
         // The pen rests, then shoots off at 1.5 metres a second.
         val hand = Hand { t -> (if (t < 500) 10.0 else 10 + (t - 500) * 1.5) to 20.0 }
-        val r = write(hand, light, ms = 560)
+        val r = write(hand, light, ms = 580)
         assertEquals(0, r.dropped); assertEquals(r.raw.size, r.out.size)
-        assertTrue(r.longestWait <= 5, "waited ${r.longestWait} ms")
+        assertTrue(r.longestWait <= 30, "waited ${r.longestWait} ms")
     }
 
     @Test fun aPenThatReallyIsElsewhereIsFollowed() {
