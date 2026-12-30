@@ -70,14 +70,15 @@ object ExportPlan {
     /**
      * The sheets an endless or very large canvas exports as: the written area (the union of
      * [ink], padded), cut into pieces no taller or wider than [MAX_SHEET_MM]. A canvas with a
-     * fixed size in a direction uses that size ([widthMm], [heightMm]); with no writing at all
+     * fixed size in a direction uses that size ([widthMm], [heightMm]), and one endless side
+     * never reaches past the paper's top or left edge; with no writing at all
      * an endless canvas exports one A5-sized sheet of empty paper from its origin.
      */
     fun canvasSheets(ink: MmRect, widthMm: Double?, heightMm: Double?): List<MmRect> {
         val padded = if (ink.isEmpty) MmRect.EMPTY else ink.outset(ENDLESS_PAD_MM)
-        val x0 = if (widthMm != null) 0.0 else if (padded.isEmpty) 0.0 else floor(padded.minX)
+        val x0 = if (widthMm != null) 0.0 else if (padded.isEmpty) 0.0 else max(0.0, floor(padded.minX))
         val x1 = widthMm ?: if (padded.isEmpty) A5_W else ceil(padded.maxX)
-        val y0 = if (heightMm != null) 0.0 else if (padded.isEmpty) 0.0 else floor(padded.minY)
+        val y0 = if (heightMm != null) 0.0 else if (padded.isEmpty) 0.0 else max(0.0, floor(padded.minY))
         val y1 = heightMm ?: if (padded.isEmpty) A5_H else ceil(padded.maxY)
         val out = ArrayList<MmRect>()
         var y = y0

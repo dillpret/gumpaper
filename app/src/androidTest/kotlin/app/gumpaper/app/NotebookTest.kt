@@ -27,6 +27,8 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -258,6 +260,15 @@ class NotebookTest {
             stylus(s, wave(s, 0.4f))
             waitFor("canvas strokes") { on(s) { a -> a.study!!.notebook!!.history.canUndo } }
             shot("26-endless-canvas")
+            // Endless to the right and downwards only (owner, 2026-12-30): it has a top and a left edge, and nothing is written past them.
+            on(s) { a -> a.study!!.notebook!!.view.panBy(20_000f, 20_000f) }
+            Thread.sleep(300); shot("26b-endless-canvas-top")
+            on(s) { a ->
+                val v = a.study!!.notebook!!.view; val (x, y) = v.pageScreen(0, 0.0, 0.0)
+                assertTrue("its top left corner is in view: $x, $y", x > 0f && y > 0f && x < v.width && y < v.height)
+                assertNull(v.pageAt(x + 40f, y - 5f)); assertNull(v.pageAt(x - 5f, y + 40f)); assertNotNull(v.pageAt(x + 40f, y + 40f))
+                v.panBy(-20_000f, -20_000f); assertNotNull("and no foot or right side", v.pageAt(v.width - 1f, v.height - 1f))
+            }
 
             // NAV-04: one history across notebooks. From the canvas, open the first notebook through
             // the bag; Back returns to the canvas, then to the Bible.

@@ -19,6 +19,7 @@ import app.gumpaper.app.backup.BackupView
 import app.gumpaper.app.backup.Backups
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.store.Store
 import app.gumpaper.store.backup.DataSwap
@@ -142,6 +143,29 @@ class BackupScreenTest {
             dir.deleteRecursively()
             here.onSaveThread { it.deletePicture(bag, photo.hash) }; here.pictures.delete(bag, photo.hash)
         }
+    }
+
+    /** Owner, 2026-12-30: restored with light controls chosen, the app came up dark until the setting was changed. */
+    @Test fun aRestoreComesUpInItsOwnColours() {
+        val was = Ui.themeChoice(tablet)
+        try {
+            Ui.setThemeChoice(tablet, Ui.ThemeChoice.LIGHT)
+            val old = graphWithBible()
+            assertTrue(old.backups.save(Uri.fromFile(file))); old.backups.rest(); assertNull(old.backups.problem)
+            Ui.setThemeChoice(tablet, Ui.ThemeChoice.DARK)
+            var ready = false; var failed: Problem? = null; var found: Manifest? = null
+            assertTrue(old.backups.read(Uri.fromFile(file)) { m, p -> found = m; failed = p })
+            waitFor("the backup to be read") { found != null || failed != null }; old.backups.rest()
+            assertTrue(old.backups.restore({ failed = it }) { ready = true })
+            waitFor("the restore") { ready || failed != null }; assertNull(failed)
+            closed(old); AppGraph.forget()
+            ActivityScenario.launch(MainActivity::class.java).use { s ->
+                waitFor("the study screen") { on(s) { it.study != null } }
+                assertEquals(DataSwap.Outcome.Restored, AppGraph.get(tablet).restored)
+                assertEquals(Ui.ThemeChoice.LIGHT, Ui.themeChoice(tablet))
+                assertFalse("light controls", on(s) { Ui.palette.dark }); shot("restored-light")
+            }
+        } finally { Ui.setThemeChoice(tablet, was) }
     }
 
     /** Another tablet with a small bag of its own, and pages enough that some lie far from the start of the file. */
