@@ -19,6 +19,7 @@ import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ToolType
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,7 +45,7 @@ class SmoothingTest {
 
     /** Where the pen reports to be at each of its [POINTS] points, [k] pixels to the millimetre: level, trembling, and once far away. */
     private fun report(i: Int, x0: Float, y0: Float, k: Float): Pair<Float, Float> {
-        val tremble = if (i == 0 || i == POINTS - 1) 0f else if (i % 2 == 0) 0.12f else -0.12f
+        val tremble = if (i == 0 || i == POINTS - 1) 0f else if (i % 2 == 0) TREMBLE else -TREMBLE
         val jump = if (i == POINTS / 2) 25f else 0f
         return x0 + (i * 0.2f + jump) * k to y0 + (tremble + jump) * k
     }
@@ -90,9 +91,10 @@ class SmoothingTest {
                         p.xs.indices.map { i -> (p.xs[i] + ink.origin.x - left) * scale to (p.ys[i] + ink.origin.y - top) * scale } } }
                     val far = line.maxOf { abs(it.second) }
                     if (smoothing == 0f) { assertTrue("$tool as the pen says, jump and all: $far", far > 20); continue }
-                    assertTrue("$tool drops the jump: $far", far < 0.13)
-                    val calm = line.drop(10).dropLast(2).maxOf { abs(it.second) }
-                    assertTrue("$tool calms the trembling: $calm", calm < 0.08)
+                    assertTrue("$tool drops the jump: $far", far < TREMBLE + 0.01)
+                    // Beside the dropped point two like shakes follow each other, so one point alone may stray more.
+                    val calm = sqrt(line.drop(10).dropLast(2).map { it.second * it.second }.average())
+                    assertTrue("$tool calms the trembling of $TREMBLE mm: $calm", calm < TREMBLE * 0.5)
                     val end = line.maxByOrNull { it.first }!!
                     assertEquals("$tool ends where the pen lifts", 0.0, hypot(end.first - (POINTS - 1) * 0.2, end.second), 0.05)
                 }
@@ -100,5 +102,5 @@ class SmoothingTest {
         }
     }
 
-    private companion object { const val POINTS = 81 }
+    private companion object { const val POINTS = 81; const val TREMBLE = 0.12f }
 }

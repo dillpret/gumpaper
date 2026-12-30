@@ -144,4 +144,13 @@ class PenSteadyTest {
         val r = write(Hand { 10.0 to 20.0 }, light, noise = 0.05)
         assertTrue(rms(r.out.drop(20).dropLast(1).map { it.x - 10.0 }) < 0.025)
     }
+
+    @Test fun aQuickBackAndForthTremorIsHalvedAtLeast() {
+        // As the emulator's SmoothingTest writes it: 50 mm/s, every other point 0.12 mm up or down, one far away.
+        val r = write(Hand { t -> 10 + t * 0.05 to 20.0 }, light, ms = 320, every = 4.0) { i, s ->
+            val shake = if (i % 2 == 0) 0.12f else -0.12f
+            if (i == 40) PenSample(s.x + 25, s.y + 25, s.pressure, s.timeMs) else PenSample(s.x, s.y + shake, s.pressure, s.timeMs) }
+        val off = r.out.drop(10).dropLast(2).map { it.y - 20.0 }
+        assertTrue(rms(off) < 0.06 && off.maxOf(::abs) < 0.13, "shakes by ${rms(off)}, at most ${off.maxOf(::abs)}")
+    }
 }
