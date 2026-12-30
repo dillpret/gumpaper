@@ -175,11 +175,15 @@ class ClipGestures(val host: Host) {
      * Takes [p] straight into the fingers at ([x], [y]) with no long press: something still being
      * placed follows, pinches and twists from the first touch (OBJECT-09, NAV-11). Follow with [touch].
      */
-    fun grab(p: Placed, x: Float, y: Float) {
+    fun grab(p: Placed, x: Float, y: Float, pen: Boolean = byPen) {
+        byPen = pen
         from = p; now = p; dragStarted = false; mode = Mode.LIFT
         downX = x; downY = y; fingers.startAt(x, y)
         host.held = p
     }
+
+    /** Goes on carrying [p], which came over from the paper beside this one with the finger or pen still down at ([x], [y]). */
+    fun carryOn(p: Placed, x: Float, y: Float, pen: Boolean) { grab(p, x, y, pen); dragStarted = true }
 
     /**
      * A finger landed at ([x], [y]) on [p], something still being placed: it moves at once, with

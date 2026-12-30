@@ -46,7 +46,7 @@ object GuidePages {
                     Point("reference", "Where you are", "Tap it to go to another book or chapter. The arrows beside it go one chapter back or on."),
                     Point("new-note", "New note", "Starts a note about the words you mark next. The dot is the colour the note will have."),
                     Point("passage", "Place a passage", "Lays verses from another part of your Bible on the page, as a clipping."),
-                    Point("picture", "Add a picture", "Lays a photo or picture from your tablet on the page."),
+                    Point("picture", "Add a picture", "Lays a photo or picture from your tablet on the page, or in the note you are writing."),
                     Point("undo", "Undo and redo", "Takes back the last thing you did, or brings it back."),
                     Point("help", "This guide", "It is always here, and in the bag workshop too."),
                     Point("margin", "The margin's handle", "Tap it, or drag it across the page, to open the magic margin. Your notes are in there."),
