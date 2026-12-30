@@ -14,6 +14,12 @@ app. The everyday build is published with these words. How to pick the next numb
 - A note with nothing left in it, on the Bible or in the margin, goes by itself once you leave it. Undo
   brings it back.
 
+## 0.7.2
+
+- Clear and frosted stickers with a white border, as every sticker you draw has, now show the page through them once they are laid down, as they do on the bench. Frames on see-through paper do too, and nothing see-through shows its own grey shadow while you hold it.
+- After a restore, GumPaper comes up in the light or dark you had chosen.
+- An endless notebook has a top and a left edge. It goes on downwards and to the right, never above the first line.
+
 ## 0.7.1
 
 - Rubbing out is as light again as it was before 0.6.0, on a page or a bag full of ink too.

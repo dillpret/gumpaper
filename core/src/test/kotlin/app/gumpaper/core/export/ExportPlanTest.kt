@@ -57,8 +57,9 @@ class ExportPlanTest {
     }
 
     @Test fun endlessCanvasExportsItsWritingPadded() {
-        val sheets = ExportPlan.canvasSheets(MmRect(-20.0, 30.0, 80.0, 90.0), null, null)
-        assertEquals(listOf(MmRect(-30.0, 20.0, 90.0, 100.0)), sheets)
+        assertEquals(listOf(MmRect(10.0, 20.0, 90.0, 100.0)), ExportPlan.canvasSheets(MmRect(20.0, 30.0, 80.0, 90.0), null, null))
+        // Its paper has a top and a left edge: no sheet reaches past them.
+        assertEquals(listOf(MmRect(0.0, 0.0, 90.0, 100.0)), ExportPlan.canvasSheets(MmRect(4.0, 6.0, 80.0, 90.0), null, null))
     }
 
     @Test fun fixedSidesKeepTheirSizeAndEmptyEndlessIsOneSheet() {
@@ -70,7 +71,7 @@ class ExportPlanTest {
         val sheets = ExportPlan.canvasSheets(MmRect(0.0, 0.0, 100.0, 12_000.0), 210.0, null)
         assertEquals(3, sheets.size)
         assertTrue(sheets.all { it.height <= ExportPlan.MAX_SHEET_MM })
-        assertEquals(-10.0, sheets.first().minY, 0.0)
+        assertEquals(0.0, sheets.first().minY, 0.0)
         assertEquals(12_010.0, sheets.last().maxY, 0.0)
     }
 

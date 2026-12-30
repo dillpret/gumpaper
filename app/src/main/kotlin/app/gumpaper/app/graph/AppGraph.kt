@@ -257,6 +257,8 @@ class AppGraph(context: Context) : Backups.Data {
 
     companion object {
         @Volatile private var instance: AppGraph? = null
+        /** The next [get] starts afresh, as a new process does (test hook). */
+        internal fun forget() { instance = null }
         fun get(context: Context): AppGraph = instance ?: synchronized(this) {
             instance ?: AppGraph(context).also { instance = it }
         }

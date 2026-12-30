@@ -41,7 +41,7 @@ internal class LetteringOnPaper(table: StudyTable, private val hand: ToolInHand,
         if (n != null) {
             val (i, px, py) = n.view.pageAt(x, y) ?: return false
             val id = n.view.pages.getOrNull(i)?.id ?: return false
-            return begin(n.view.layer, id, MmRect(if (n.binding.widthMm == null) -1e9 else 0.0, if (n.binding.heightMm == null) -1e9 else 0.0, n.binding.widthMm ?: 1e9, n.binding.heightMm ?: 1e9), px, py, n.input.materialize(id))
+            return begin(n.view.layer, id, n.binding.paperArea, px, py, n.input.materialize(id))
         }
         if (inMargin) {
             val s = margin.writableAt(x, y) ?: return false; val (px, py) = margin.toSection(s, x, y)
