@@ -43,8 +43,8 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
     override fun remark(): String? {
         val b = binding()
         return when {
-            b.widthMm == null && b.heightMm == null -> "The canvas carries on sideways and downwards."
-            b.widthMm == null -> "The canvas carries on sideways."
+            b.widthMm == null && b.heightMm == null -> "The canvas carries on to the right and downwards."
+            b.widthMm == null -> "The canvas carries on to the right."
             b.heightMm == null -> "The canvas carries on downwards."
             else -> null
         }

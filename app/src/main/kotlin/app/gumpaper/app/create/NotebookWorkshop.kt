@@ -100,7 +100,7 @@ class NotebookWorkshop(
     }
 
     private fun canvasEnds() {
-        rows.choice("endless", "Canvas width", "A canvas can stop at the page width or go on sideways for ever.",
+        rows.choice("endless", "Canvas width", "A canvas can stop at the page width or go on to the right for ever.",
             listOf("wide finite" to "Page width", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }, enabled = { !it.paged }, hides = true) { b, v ->
             b.copy(widthMm = if (v == "wide infinite") null else sized(b).widthMm)
         }
@@ -166,8 +166,8 @@ class NotebookWorkshop(
         val b = binding
         val w = b.widthMm?.roundToInt(); val h = b.heightMm?.roundToInt()
         val what = if (b.paged) "$w by $h mm pages" else when {
-            w == null && h == null -> "one endless canvas"
-            w == null -> "one canvas $h mm tall and endless sideways"
+            w == null && h == null -> "one canvas endless to the right and downwards"
+            w == null -> "one canvas $h mm tall and endless to the right"
             h == null -> "one canvas $w mm wide and endless downwards"
             else -> "one $w by $h mm canvas"
         }
