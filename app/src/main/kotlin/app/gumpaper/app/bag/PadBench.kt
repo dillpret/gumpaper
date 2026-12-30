@@ -97,7 +97,7 @@ class PadBench(
         if (l.picture == null || l.pattern == SheetPattern.PICTURE) colour("Colour", { draft.look.paperArgb }) { c, done -> slide(done, draft.copy(look = draft.look.copy(paperArgb = c))) }
         size(s)
         when (tool) {
-            ToolType.STICKY_NOTE -> { ruling(); finish() }
+            ToolType.STICKY_NOTE -> { ruling(); finish(); rows.group("Paper") { crinkle() } }
             ToolType.SCRAP -> { material(listOf(Material.PAPER to "Paper", Material.VELLUM to "Vellum")); pattern(); paper(); ruling(); cut() }
             ToolType.TAPE -> { material(TAPES); pattern(); if (!l.material.plastic) paper(); ends(); finish() }
             else -> { material(listOf(Material.PAPER to "Paper", Material.CLEAR to "Clear", Material.FROSTED to "Frosted")); border(); finish() }
@@ -125,7 +125,7 @@ class PadBench(
 
     /** The look of a sample: this paper, uncut and unframed, with nothing of a picture or a drawing on it. */
     private fun plain(l: ObjectLook) = ObjectLook(
-        paperArgb = l.paperArgb, texture = l.texture, pattern = l.pattern, patternArgb = l.patternArgb, patternMm = l.patternMm.coerceAtMost(7.0),
+        paperArgb = l.paperArgb, texture = l.texture, crinkled = l.crinkled, pattern = l.pattern, patternArgb = l.patternArgb, patternMm = l.patternMm.coerceAtMost(7.0),
         picture = l.picture.takeIf { l.pattern == SheetPattern.PICTURE }, material = l.material, seeThrough = l.seeThrough, cloud = l.cloud, cutOff = l.cutOff, seed = 3, tapeEnd = l.tapeEnd)
 
     /** The same on solid paper, for choices that are about something else than what shows through. */
@@ -212,8 +212,11 @@ class PadBench(
     private fun paper() {
         rows.group(if (tool == ToolType.TAPE) "Surface" else "Paper") {
             rows.slider(I.GRAIN, "Texture", 0f, 1f, draft.look.texture, "%.0f%%", 100f) { v, done -> slide(done, draft.copy(look = draft.look.copy(texture = v))); if (done) touch() }
+            if (tool == ToolType.SCRAP) crinkle()
         }
     }
+
+    private fun crinkle() = choices(LookCard.CRINKLES, 4, { draft.look.crinkled }, { l, v -> l.copy(crinkled = v) }) { v -> look { it.copy(crinkled = v) } }
 
     /** The shape, edge and frame a new piece starts with; each piece can change its own after (OBJECT-17). */
     private fun cut() {

@@ -310,7 +310,7 @@ class PastePreview(
     /** A pad's paper with words on it: it keeps its paper and edge, but no shape or frame that would cut into them. */
     private fun printable(look: ObjectLook) = ObjectLook(
         shape = if (look.shape == CutShape.ROUNDED) CutShape.ROUNDED else CutShape.RECT, cornerMm = look.cornerMm, edge = look.edge,
-        paperArgb = look.paperArgb, texture = look.texture, ruling = look.ruling, rulingMm = look.rulingMm,
+        paperArgb = look.paperArgb, texture = look.texture, crinkled = look.crinkled, ruling = look.ruling, rulingMm = look.rulingMm,
         pattern = look.pattern, patternArgb = look.patternArgb, patternMm = look.patternMm, seed = 1 + Random.nextInt(1_000_000),
     )
 

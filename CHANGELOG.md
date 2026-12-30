@@ -4,7 +4,7 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.4.0
+## 0.5.0
 
 - Shaky lines are calmed as you write, with the ink still reaching the tip of the pen. Slow lines are
   calmed most; quick writing and small letters keep their shape.
@@ -12,6 +12,16 @@ app. The everyday build is published with these words. How to pick the next numb
   of drawn as a stray line across the page.
 - Every pen, pencil, highlighter and wax pencil has a Smoothing slider on its bench. It starts at 25%,
   and 0% leaves your lines exactly as the pen reports them.
+
+## 0.4.0
+
+- Torn edges look like torn paper: a rough, uneven line with a little of the paper's paler inside
+  showing, instead of a soft fade. Papers you have already torn keep their old outline until you
+  change their edge.
+- A new edge, Notebook: a page pulled out of a ring-bound notebook, with ripped punch holes down its
+  left side. It is there for papers, photos, stickers, scripture clippings and pasted text.
+- Papers, notes, photos and clippings can be crinkled: soft creases, as if crumpled once and smoothed
+  out again. Turn it on under Shape and frame, or on the bench of a paper pad or sticky notes.
 
 ## 0.3.5
 
