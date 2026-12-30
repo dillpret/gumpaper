@@ -38,6 +38,7 @@ import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.SaveQueue
 import app.gumpaper.store.SaveStatus
 import app.gumpaper.store.Settings
+import app.gumpaper.store.backup.DataSwap
 import app.gumpaper.text.layout.NotebookBinding
 import java.lang.ref.WeakReference
 
@@ -52,12 +53,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // UX-10: chrome follows the system light/dark setting (a change recreates the activity).
-        Ui.applyTheme(this)
-        window.decorView // makes the window's insets controller available
-        @Suppress("DEPRECATION")
-        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
-            if (Ui.palette.dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        applyTheme()
         // Edge to edge on every Android version: the window is the whole screen and never
         // resizes when system bars or the taskbar appear. Jetpack Ink rebuilds its front buffer
         // when the ink view changes size, and a resize during a stroke can crash its render
@@ -82,6 +78,8 @@ class MainActivity : Activity() {
             showNotOpening(e)
             return
         }
+        // A restore finishes as the bag opens and brings its own choice of light or dark (BACKUP-07).
+        if (graph.restored != DataSwap.Outcome.None) applyTheme()
         latest = WeakReference(this)
         DebugMode.onChange = { said -> debugBadge(); said?.let(saveWarning::say) }
         DebugMode.describe(graph::state, graph::contents)
@@ -90,6 +88,15 @@ class MainActivity : Activity() {
         graph.backups.plan()
         if (graph.partlyDamaged) showDamaged() else openFirst()
         graph.backups.sayRestored(this)
+    }
+
+    private fun applyTheme() {
+        Ui.applyTheme(this)
+        window.decorView // makes the window's insets controller available
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.setSystemBarsAppearance(
+            if (Ui.palette.dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
     }
 
     private fun openFirst() {

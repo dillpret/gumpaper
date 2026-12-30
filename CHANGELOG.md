@@ -4,6 +4,12 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.6.1
+
+- Clear and frosted stickers with a white border, as every sticker you draw has, now show the page through them once they are laid down, as they do on the bench. Frames on see-through paper do too, and nothing see-through shows its own grey shadow while you hold it.
+- After a restore, GumPaper comes up in the light or dark you had chosen.
+- An endless notebook has a top and a left edge. It goes on downwards and to the right, never above the first line.
+
 ## 0.6.0
 
 - Shaky lines are calmed as you write, with the ink still reaching the tip of the pen. Slow lines are

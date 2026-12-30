@@ -118,7 +118,7 @@ class NotebookWorkshop(
                 enabled = { it.sizeCode == PageSize.CUSTOM.code && it.widthMm != null }) { b, v -> b.copy(widthMm = v) }
             slider("Custom height", "Any height in millimetres.", 50.0, 900.0, 5.0, { it.heightMm ?: 0.0 }, { "${it.roundToInt()} mm" },
                 enabled = { it.sizeCode == PageSize.CUSTOM.code && it.heightMm != null }) { b, v -> b.copy(heightMm = v) }
-            choice("Canvas width", "A canvas can stop at the page width or go on sideways for ever.",
+            choice("Canvas width", "A canvas can stop at the page width or go on to the right for ever.",
                 listOf("finite" to "Page width", "infinite" to "Endless"), { if (it.widthMm == null) "infinite" else "finite" }, enabled = { !it.paged }) { b, v ->
                 b.copy(widthMm = if (v == "infinite") null else sized(b).widthMm)
             }
@@ -264,8 +264,8 @@ class NotebookWorkshop(
         val b = binding
         val w = b.widthMm?.roundToInt(); val h = b.heightMm?.roundToInt()
         val what = if (b.paged) "$w by $h mm pages" else when {
-            w == null && h == null -> "one endless canvas"
-            w == null -> "one canvas $h mm tall and endless sideways"
+            w == null && h == null -> "one canvas endless to the right and downwards"
+            w == null -> "one canvas $h mm tall and endless to the right"
             h == null -> "one canvas $w mm wide and endless downwards"
             else -> "one $w by $h mm canvas"
         }
@@ -340,7 +340,7 @@ class NotebookWorkshop(
             note.color = Ui.INK; note.alpha = 160; note.textSize = Ui.dp(context, 13f)
             val caption = buildString {
                 append(if (scale >= actual - 0.01f) "Actual size" else "Shown at ${(scale / actual * 100).roundToInt()}%")
-                if (!b.paged && (b.widthMm == null || b.heightMm == null)) append(". The canvas carries on ${if (b.widthMm == null && b.heightMm == null) "in every direction" else if (b.widthMm == null) "sideways" else "downwards"}")
+                if (!b.paged && (b.widthMm == null || b.heightMm == null)) append(". The canvas carries on ${if (b.widthMm == null && b.heightMm == null) "to the right and downwards" else if (b.widthMm == null) "to the right" else "downwards"}")
                 append(". Try a pen on it.")
             }
             canvas.drawText(caption, width / 2f, r.bottom + gap * 2.4f, note)

@@ -115,7 +115,7 @@ class NotebookView(
      */
     fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: Outline? = null, lifted: Set<Id> = layer.lifted, behindArgb: Int = Ui.DESK): TileContent {
         val heads = headingsOn(page).filter { it.id != skip }
-        return pageContent(page, art, binding, region, heads, layer.art(page, region, preview, lifted), layer.reach(page, region), outline, paperOf?.let { PaperEdge(it, behindArgb) }) { id, r ->
+        return pageContent(page, art, binding, region, heads, layer.art(page, region, preview, lifted), layer.reach(page, region), outline, PaperEdge(paperOf, behindArgb)) { id, r ->
             doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) }
         }
     }
@@ -166,7 +166,7 @@ class NotebookView(
         invalidate()
     }
 
-    override fun paperOn(surface: Id): MmRect? = paperOf
+    override fun paperOn(surface: Id): MmRect = paperOf
     override fun standInArea(surface: Id): MmRect? = if (paged) super.standInArea(surface) else null
 
     private val frame = TilePainter.Frame()
@@ -250,7 +250,7 @@ class NotebookView(
      */
     fun restingPlace(p: Placed): Pair<Int, Placed>? {
         val i0 = indexOf(p.parent).takeIf { it >= 0 } ?: return null
-        val paper = paperOf ?: return i0 to p
+        val paper = paperOf
         if (!paged) return Overhang.settled(p, paper)?.let { i0 to it }
         fun on(i: Int): Placed = if (i == i0) p else p.withSurface(p.surface.copy(parent = pages[i].id)).placedAt(yMm = p.yMm + pageY(i0) - pageY(i))
         val near = pageIndexAt(pageY(i0) + p.centre.y)
@@ -276,11 +276,8 @@ class NotebookView(
     private val pageW: Double get() = binding.widthMm ?: 0.0
     private val pageH: Double get() = binding.heightMm ?: 0.0
 
-    /** A page's paper in its own millimetres, or null when it has no edges. */
-    private val paperOf: MmRect? = binding.let { b ->
-        if (b.widthMm == null && b.heightMm == null) null
-        else MmRect(if (b.widthMm == null) -INF else 0.0, if (b.heightMm == null) -INF else 0.0, b.widthMm ?: INF, b.heightMm ?: INF)
-    }
+    /** A page's paper in its own millimetres. */
+    private val paperOf: MmRect = binding.paperArea
 
     /** Spread x of every page's left edge (pages are one column). */
     val pageX: Double get() = 0.0
@@ -309,15 +306,10 @@ class NotebookView(
     fun pageAt(sx: Float, sy: Float): Triple<Int, Double, Double>? {
         val x = ox + sx / pxPerMm; val y = oy + sy / pxPerMm
         if (pages.isEmpty()) return null
-        if (!paged) return if (inCanvas(x, y)) Triple(0, x, y) else null
+        if (!paged) return if (paperOf.contains(x, y)) Triple(0, x, y) else null
         val i = pageIndexAt(y)
         val lx = x - pageX; val ly = y - pageY(i)
         return if (lx in 0.0..pageW && ly in 0.0..pageH) Triple(i, lx, ly) else null
-    }
-
-    private fun inCanvas(x: Double, y: Double): Boolean {
-        val w = binding.widthMm; val h = binding.heightMm
-        return (w == null || x in 0.0..w) && (h == null || y in 0.0..h)
     }
 
     /** All of page [i], in its own millimetres (an endless side reaches as far as a page can). */
@@ -347,9 +339,8 @@ class NotebookView(
     /** The page a reader is mostly looking at: the one under the middle of the screen. */
     val currentPage: Int get() = if (pxPerMm <= 0f) 0 else pageIndexAt(oy + (chromeTopPx + (height - chromeTopPx) / 2) / pxPerMm)
 
-    /** A page's area in spread mm (a page of a continuous notebook: its finite extent or a huge one). */
-    private fun pageRect(i: Int): MmRect = if (paged) MmRect(pageX, pageY(i), pageX + pageW, pageY(i) + pageH)
-        else MmRect(if (binding.widthMm == null) -INF else 0.0, if (binding.heightMm == null) -INF else 0.0, binding.widthMm ?: INF, binding.heightMm ?: INF)
+    /** A page's area in spread mm. */
+    private fun pageRect(i: Int): MmRect = paperOf.offset(pageX, pageY(i))
 
     // ---- Camera ----
 
@@ -392,13 +383,11 @@ class NotebookView(
         moved()
     }
 
-    private fun contentHeight(): Double? = when {
-        paged -> if (pages.isEmpty()) pageH else pageY(pages.lastIndex) + pageH
-        else -> binding.heightMm
-    }
+    private fun contentHeight(): Double = (if (paged && pages.isNotEmpty()) pageY(pages.lastIndex) else 0.0) + paperOf.height
 
     /** How far the view may go sideways: over the pages, and as far as what hangs off them near the screen reaches (OBJECT-27). */
-    private fun sideways(w: Double, viewW: Double): Pair<Double, Double> {
+    private fun sideways(viewW: Double): Pair<Double, Double> {
+        val w = paperOf.width
         // A page narrower than the screen stays centred; a wider one pans edge to edge.
         val fits = w + 2 * SIDE_MM <= viewW
         val lo = if (fits) (w - viewW) / 2 else -SIDE_MM; val hi = if (fits) lo else w + SIDE_MM - viewW
@@ -419,27 +408,20 @@ class NotebookView(
     override fun clamp(was: Double?) {
         if (pxPerMm <= 0f || width <= 0) return
         val viewW = width / pxPerMm.toDouble(); val viewH = height / pxPerMm.toDouble()
-        val w = if (paged) pageW else binding.widthMm
-        if (w != null) {
-            val (lo, hi) = sideways(w, viewW)
-            ox = ox.coerceIn(min(lo, was ?: lo), max(hi, was ?: hi))
-        }
-        val h = contentHeight()
-        if (h != null) {
-            val top = -(chromeTopPx / pxPerMm + viewH * 0.3)
-            oy = oy.coerceIn(min(top, h - viewH * 0.5), max(top, h - viewH * 0.5))
-        }
+        val (lo, hi) = sideways(viewW)
+        ox = ox.coerceIn(min(lo, was ?: lo), max(hi, was ?: hi))
+        val h = contentHeight(); val top = -(chromeTopPx / pxPerMm + viewH * 0.3)
+        oy = oy.coerceIn(min(top, h - viewH * 0.5), max(top, h - viewH * 0.5))
     }
 
     override fun flingRange(): FlingRange {
         val s = pxPerMm
-        val w = if (paged) pageW else binding.widthMm
-        val across = if (w == null) ENDLESS else sideways(w, width / s.toDouble()).let { (a, b) ->
+        val across = sideways(width / s.toDouble()).let { (a, b) ->
             val lo = min(a, ox); val hi = max(b, ox)
-            if (hi > lo) (lo * s).toInt()..(hi * s).toInt().coerceAtLeast((lo * s).toInt()) else null
+            if (hi > lo) (lo * s).toInt()..(hi * s).coerceAtMost(FAR_PX).toInt().coerceAtLeast((lo * s).toInt()) else null
         }
         val top = (-(chromeTopPx + height * 0.3)).toInt()
-        return FlingRange(across, contentHeight()?.let { h -> top..(h * s - height * 0.5).toInt().coerceAtLeast(top) } ?: ENDLESS)
+        return FlingRange(across, top..(contentHeight() * s - height * 0.5).coerceAtMost(FAR_PX).toInt().coerceAtLeast(top))
     }
 
     private var aheadOf: Any? = null
@@ -559,11 +541,9 @@ class NotebookView(
             if (vis.isEmpty) { canvas.save(); canvas.clipRect(0, 0, 0, 0); drawTiles(); canvas.restore(); continue }
             page.set(((max(r.minX, view.minX - 1) - ox) * k).toFloat(), ((max(r.minY, view.minY - 1) - oy) * k).toFloat(),
                 ((min(r.maxX, view.maxX + 1) - ox) * k).toFloat(), ((min(r.maxY, view.maxY + 1) - oy) * k).toFloat())
-            if (paged || binding.widthMm != null || binding.heightMm != null) {
-                // A sheet of paper on the desk, with a soft shadow, and the cover and page edges peeking out as a Bible's do.
-                canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
-                CoverPeek.draw(canvas, page, k, binding.coverArgb or 0xFF000000.toInt(), edgeArgb, coverPaint)
-            }
+            // A sheet of paper on the desk, with a soft shadow, and the cover and page edges peeking out as a Bible's do.
+            canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
+            CoverPeek.draw(canvas, page, k, binding.coverArgb or 0xFF000000.toInt(), edgeArgb, coverPaint)
             canvas.drawRect(page, paperPaint)
             canvas.save()
             canvas.clipRect(page)
@@ -657,7 +637,7 @@ class NotebookView(
         /** Paper kept in view under a clipping that just lay down, to write on. */
         const val ROOM_MM = 25.0
         private const val INF = 1e7
-        /** A fling along a side with no end. */
-        private val ENDLESS = Int.MIN_VALUE / 2..Int.MAX_VALUE / 2
+        /** As far as a fling along an endless side is ever asked to go, in pixels. */
+        private const val FAR_PX = Int.MAX_VALUE / 2.0
     }
 }

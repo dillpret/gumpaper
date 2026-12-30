@@ -113,7 +113,12 @@ class Floating(private val art: ObjectArt, private val bag: Id, meshes: Strokes.
         val bmp = Bitmap.createBitmap(ceil(area.width * px).toInt().coerceAtLeast(1), ceil(area.height * px).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale(px, px); c.translate(-area.minX.toFloat(), -area.minY.toFloat())
-        if (!tape) { c.save(); c.translate(0.6f / o.scale, 1.7f / o.scale); art.drawLift(c, o, bag, 0x46000000, 1.5f / o.scale); c.restore() }
+        if (!tape) {
+            c.save()
+            // Its own shadow must not show through it.
+            if (!o.look.opaque) c.clipOutPath((o.surface.outline ?: Outline.rect(o.widthMm, o.heightMm)).toPath())
+            c.translate(0.6f / o.scale, 1.7f / o.scale); art.drawLift(c, o, bag, 0x46000000, 1.5f / o.scale); c.restore()
+        }
         art.draw(c, piece, bag, px.toDouble(), area, written, renderer, dark, shadow = false, pageArgb = if (letters) paperArgb else o.look.paperArgb)
         return Drawn(bmp, area, piece.surface.size!!, o.look, px)
     }
