@@ -4,13 +4,23 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.4.0
+## 0.5.0
 
 - Debug mode, at the bottom of the settings card: it writes a log of how long everything takes and what
   held the app up, for finding out why something is slow or goes wrong. Each start makes a new log, and
   stopping puts it in your Downloads folder, ready to share.
 - While it is on, a small Debug badge sits in the bottom corner. Tap it to mark the moment something felt
   slow, or to stop.
+
+## 0.4.0
+
+- Torn edges look like torn paper: a rough, uneven line with a little of the paper's paler inside
+  showing, instead of a soft fade. Papers you have already torn keep their old outline until you
+  change their edge.
+- A new edge, Notebook: a page pulled out of a ring-bound notebook, with ripped punch holes down its
+  left side. It is there for papers, photos, stickers, scripture clippings and pasted text.
+- Papers, notes, photos and clippings can be crinkled: soft creases, as if crumpled once and smoothed
+  out again. Turn it on under Shape and frame, or on the bench of a paper pad or sticky notes.
 
 ## 0.3.5
 

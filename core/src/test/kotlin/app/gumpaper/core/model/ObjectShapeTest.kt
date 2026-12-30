@@ -40,9 +40,36 @@ class ObjectShapeTest {
     }
 
     @Test fun `edges already cut never change`() {
-        // The third point of each edge as version 0.1 cut it. If this fails, everybody's torn paper has moved.
+        // The third point of each edge: torn and notebook as version 0.4 cut them, the others as 0.1 did. If this fails, everybody's torn paper has moved.
         fun third(e: CutEdge) = ObjectShape.outline(size, ObjectLook(edge = e, seed = 5))!!.rings[0].let { r -> "%.3f %.3f".format(java.util.Locale.ROOT, r[4], r[5]) }
-        assertEquals("TORN 2.098 0.350, DECKLED 2.200 0.657, SCALLOPED 2.878 0.371, PINKED 3.728 1.300", (CutEdge.entries - CutEdge.STRAIGHT).joinToString { "$it ${third(it)}" })
+        assertEquals("TORN 2.300 1.020, DECKLED 2.200 0.657, SCALLOPED 2.878 0.371, PINKED 3.728 1.300, NOTEBOOK 0.359 59.328", (CutEdge.entries - CutEdge.STRAIGHT).joinToString { "$it ${third(it)}" })
+    }
+
+    @Test fun `a notebook edge has ripped holes down its left side only`() {
+        val o = ObjectShape.outline(size, ObjectLook(edge = CutEdge.NOTEBOOK, seed = 5))!!
+        val holes = (1..599).map { o.contains(3.0, it / 10.0) }.zipWithNext().count { (a, b) -> a && !b }
+        assertEquals(10, holes, "one about every 6 mm of 60")
+        assertTrue((1..599).all { o.contains(89.9, it / 10.0) && o.contains(5.0, it / 10.0) }, "the rest of the sheet is whole")
+        assertTrue((60..890).all { o.contains(it / 10.0, 0.1) && o.contains(it / 10.0, 59.9) }, "top and foot are clean")
+        // Each hole is ripped open to the edge, so nothing of it is left standing as a ring of its own.
+        assertEquals(1, o.rings.size)
+    }
+
+    @Test fun `a notebook edge beside words leaves them room on that side only`() {
+        val b = ObjectShape.outline(size, ObjectLook(edge = CutEdge.NOTEBOOK, seed = 5).roundWords())!!
+        assertTrue(b.bounds.minX < -3.0); assertEquals(90.0, b.bounds.maxX, 1e-9); assertEquals(0.0, b.bounds.minY, 1e-9); assertEquals(60.0, b.bounds.maxY, 1e-9)
+        assertTrue((1..599).all { b.contains(1.0, it / 10.0) }, "no hole reaches the words")
+        val f = ObjectShape.tornFace(size, ObjectLook(edge = CutEdge.NOTEBOOK, seed = 5).roundWords())
+        assertTrue(area(b.rings[0]) - area(f.rings[0]) in 1.0..60.0, "only the ripped ends show the paper's core")
+    }
+
+    @Test fun `a torn face lies inside the tear and never crosses it`() {
+        for (shape in listOf(CutShape.RECT, CutShape.ROUNDED, CutShape.OVAL)) for (seed in 1..20) {
+            val look = ObjectLook(shape = shape, edge = CutEdge.TORN, seed = seed); val o = ObjectShape.outline(size, look)!!; val f = ObjectShape.tornFace(size, look)
+            val r = f.rings[0]; val out = (r.indices step 2).count { !o.contains(r[it], r[it + 1]) }
+            assertTrue(out < r.size / 2 * 0.03, "$shape $seed: $out of ${r.size / 2} points stand past the tear")
+            assertTrue(area(o.rings[0]) - area(r) < 0.05 * area(o.rings[0]), "the core is a thin strip, not a border")
+        }
     }
 
     @Test fun `a frame takes ink and a Polaroid has room for a caption at its foot`() {
@@ -91,7 +118,7 @@ class ObjectShapeTest {
         val look = ObjectLook(
             picture = "ab".repeat(32), crop = MmRect(1.0, 2.0, 30.0, 40.5), shape = CutShape.FREE, cut = Outline.rect(MmRect(3.0, 3.0, 20.0, 20.0)), edge = CutEdge.TORN,
             frame = FrameStyle.PRINT, frameMm = 3.0, frameArgb = 0xFF102030.toInt(), paperArgb = 0x80FFEEDD.toInt(), ruling = SheetRuling.GRID, rulingMm = 5.0,
-            pattern = SheetPattern.GINGHAM, material = Material.VELLUM, seeThrough = 0.6f, finish = Finish.GLOSSY, borderMm = 2.0, seed = 9,
+            pattern = SheetPattern.GINGHAM, material = Material.VELLUM, seeThrough = 0.6f, finish = Finish.GLOSSY, crinkled = true, borderMm = 2.0, seed = 9,
         )
         assertEquals(look, LookCodec.decode(LookCodec.encode(look)))
         assertEquals("", LookCodec.encode(ObjectLook())); assertEquals(ObjectLook(), LookCodec.decode(""))

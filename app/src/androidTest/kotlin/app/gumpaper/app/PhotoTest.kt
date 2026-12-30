@@ -298,6 +298,12 @@ class PhotoTest {
             waitFor("shape and frame card") { on(s) { a -> a.study!!.things.lookCard != null } }
             clickDesc(s, { it.study!!.things.lookCard }, "Polaroid")
             shot("65b-photo-shape-card")
+            // OBJECT-18, OBJECT-31: the notebook edge and crinkled paper are choices on the card like any other.
+            val asItWas = on(s) { a -> a.study!!.things.lookCard!!.look }
+            clickDesc(s, { it.study!!.things.lookCard }, "Notebook"); clickDesc(s, { it.study!!.things.lookCard }, "Crinkled")
+            on(s) { a -> a.study!!.things.lookCard!!.look.let { assertEquals(CutEdge.NOTEBOOK, it.edge); assertTrue(it.crinkled) } }
+            shot("65b2-photo-notebook-crinkled")
+            on(s) { a -> a.study!!.things.lookCard!!.change { asItWas } }
             clickDesc(s, { it.study!!.things.lookCard }, "Crop")
             on(s) { a -> a.study!!.things.lookCard!!.change { it.copy(crop = MmRect(10.0, 5.0, 80.0, 60.0)) } }
             shot("65c-photo-crop")
@@ -424,6 +430,8 @@ class PhotoTest {
             on(s) { a -> a.study!!.bag.workshop!!.padBench!!.let { b -> b.commit(b.made.copy(look = b.made.look.copy(edge = CutEdge.TORN, seeThrough = 0.85f), size = MmSize(80.0, 50.0))) } }
             clickDesc(s, { it.study!!.bag.workshop!!.padBench }, "Undo")
             assertEquals("one undo takes the last change back", CutEdge.STRAIGHT, on(s) { a -> a.study!!.bag.workshop!!.padBench!!.made.look.edge })
+            clickDesc(s, { it.study!!.bag.workshop!!.padBench }, "Paper"); clickDesc(s, { it.study!!.bag.workshop!!.padBench }, "Notebook"); clickDesc(s, { it.study!!.bag.workshop!!.padBench }, "Crinkled")
+            on(s) { a -> a.study!!.bag.workshop!!.padBench!!.made.look.let { assertEquals(CutEdge.NOTEBOOK, it.edge); assertTrue(it.crinkled) } }
             on(s) { a -> a.study!!.bag.workshop!!.padBench!!.let { b -> b.scrollControls(0.7f) } }
             shot("75-paper-bench-more")
             on(s) { a -> a.study!!.bag.workshop!!.closeBench() }
