@@ -111,7 +111,7 @@ class BindingTryOutTest {
         on(s) { a -> a.showNotebookBinding(a.study!!.bible) }
         waitFor("the sample") { on(s) { it.notebookBinding!!.preview.pxPerMm > 0f } }
         val upright = on(s) { it.notebookBinding!!.preview.pxPerMm }
-        on(s) { a -> a.notebookBinding!!.change { it.copy(paged = true, sizeCode = "custom", widthMm = 400.0, heightMm = 300.0) } }
+        on(s) { a -> a.notebookBinding!!.change { it.copy(sizeCode = "custom", widthMm = 400.0, heightMm = 300.0) } }
         waitFor("the bigger page shrunk to fit") { on(s) { it.notebookBinding!!.preview.pxPerMm } < upright }
         on(s) { a -> spread(a.notebookBinding!!.preview) }
         assertTrue("zoomed", on(s) { !it.notebookBinding!!.preview.wholeShown })

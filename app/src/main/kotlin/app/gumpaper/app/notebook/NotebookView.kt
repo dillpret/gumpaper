@@ -304,11 +304,12 @@ class NotebookView(
     /** Sets the pages shown; keeps the camera on the same spread point, and on the same page when they are [turned]. */
     fun setPages(list: List<Surface>) {
         val removed = pages.map { it.id }.toSet() - list.map { it.id }.toSet()
-        val was = pages.getOrNull(at)?.id
+        // On the blank page after the last one the reader stays where a page comes back by Redo, instead of moving on with the blank one.
+        val was = pages.getOrNull(at)?.id?.takeIf { at < pages.lastIndex || list.size <= pages.size }
         pages = list
         known = list.mapTo(HashSet()) { it.id }
         layPages()
-        val now = if (was == null) 0 else indexOf(was)
+        val now = if (was == null) at else indexOf(was)
         at = (if (now >= 0) now else at).coerceIn(0, max(0, list.lastIndex))
         // The page turned to is gone: the one in its place, from its top.
         if (now < 0 && turned && pxPerMm > 0f) toTop()

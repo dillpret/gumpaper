@@ -149,14 +149,14 @@ class ExportTest {
             val uri = Exporter.uri(inst.targetContext, pngs[0])
             inst.targetContext.contentResolver.openInputStream(uri)!!.use { assertTrue(it.readBytes().size.toLong() == pngs[0].length()) }
 
-            // A continuous canvas shares its written area.
-            val canvas = notebook(graph, bible.bag, NotebookBinding(paged = false, widthMm = null, heightMm = null, ruling = "grid"))
+            // An endless page shares its written area.
+            val canvas = notebook(graph, bible.bag, NotebookBinding(widthMm = null, heightMm = null, ruling = "grid"))
             on(s) { a -> a.study!!.openNotebook(canvas) }
             waitFor("canvas tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             stylus(s, wave(s, 0.5f))
             waitFor("canvas stroke") { on(s) { a -> a.study!!.notebook!!.history.canUndo } }
             Thread.sleep(400)
-            val canvasSheets = NotebookSheets.canvas(on(s) { a -> a.study!!.notebook!! })
+            val canvasSheets = NotebookSheets.pages(on(s) { a -> a.study!!.notebook!! }, 1..1)
             assertEquals(1, canvasSheets.size)
             assertTrue("canvas sheet hugs the writing", canvasSheets[0].widthMm < 200.0 && canvasSheets[0].heightMm < 80.0)
             val cpdf = Exporter.write(inst.targetContext, graph.meshes, canvasSheets, ExportPlan.Format.PDF, listOf("notebook"), "canvas").single()

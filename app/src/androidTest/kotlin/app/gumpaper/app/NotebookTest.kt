@@ -34,8 +34,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Extra notebooks end to end (WU-21): the creation workshop, a paged notebook full screen with
- * writing, the waiting blank page, the page overview, an endless canvas, and Back to the Bible.
+ * Extra notebooks end to end (WU-21): the creation workshop, a notebook full screen with
+ * writing, the waiting blank page, the page overview, endless pages, and Back to the Bible.
  * Screenshots go to screenshots/ like the study screen's.
  */
 @RunWith(AndroidJUnit4::class)
@@ -251,8 +251,8 @@ class NotebookTest {
             assertTrue(on(s) { a -> a.study!!.notebook == null })
             shot("25-back-to-bible")
 
-            // An endless canvas (NOTE-03) at landscape A4 width.
-            val canvas = notebook(graph, bible.bag, NotebookBinding(paged = false, widthMm = null, heightMm = null, ruling = "grid").withSize(PageSize.A4).copy(widthMm = null, heightMm = null))
+            // Endless pages (NOTE-12).
+            val canvas = notebook(graph, bible.bag, NotebookBinding(widthMm = null, heightMm = null, ruling = "grid").withSize(PageSize.A4).copy(widthMm = null, heightMm = null))
             on(s) { a -> a.study!!.openNotebook(canvas) }
             waitFor("canvas tiles") { on(s) { a -> a.study!!.notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
             stylus(s, wave(s, 0.5f))

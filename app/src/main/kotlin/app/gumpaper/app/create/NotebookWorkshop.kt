@@ -47,7 +47,7 @@ class NotebookWorkshop(
     init {
         lay(Words(
             title = "Bind a notebook",
-            about = "The sample shows every change. Size, pages and ruling are fixed once it is bound; the cover can be changed later.",
+            about = "The sample shows every change. Size and ruling are fixed once it is bound; the cover can be changed later.",
             look = "Cream paper with dark ruling, or grey paper with light ruling for light inks. Every colour below can still be changed.",
             bind = "Bind notebook",
         ), later = onLater)
@@ -78,6 +78,9 @@ class NotebookWorkshop(
     override fun options() { pageOptions(); paperOptions(); coverOptions() }
 
     private fun pageOptions() = rows.group("Pages") {
+        endlessSides()
+        rows.choice("structure", "Going through the pages", "One long scroll puts the pages one under another. One page at a time shows a single page, turned with the arrows at the top. You can switch at any time.",
+            listOf("scroll" to "One long scroll", "single" to "One page at a time"), { if (it.onePage) "single" else "scroll" }, enabled = { it.heightMm != null }, hides = true) { b, v -> b.copy(onePage = v == "single") }
         rows.choice("size", "Page size", "Paper sizes as in a stationery shop. Screen matches this tablet held sideways.",
             PageSize.entries.map { it.code to it.label }, { it.sizeCode }, enabled = { it.widthMm != null || it.heightMm != null }) { b, v ->
             resized(b) { it.withSize(PageSize.entries.first { s -> s.code == v }, screenMm) }
@@ -87,9 +90,6 @@ class NotebookWorkshop(
             resized(b) { it.withLandscape(v == "landscape") }
         }
         sizeInMm()
-        endlessSides()
-        rows.choice("structure", "Going through the pages", "One long scroll puts the pages one under another. One page at a time shows a single page, turned with the arrows at the top. You can switch at any time.",
-            listOf("scroll" to "One long scroll", "single" to "One page at a time"), { if (it.onePage) "single" else "scroll" }, enabled = { it.heightMm != null }, hides = true) { b, v -> b.copy(onePage = v == "single") }
         rows.toggle("Page numbers", "Small numbers at the foot of each page.", { it.pageNumbers }, enabled = { it.heightMm != null }, hides = true) { b, v -> b.copy(pageNumbers = v) }
     }
 
@@ -101,13 +101,13 @@ class NotebookWorkshop(
     }
 
     private fun endlessSides() {
-        rows.choice("endless", "Page width", "Every page can stop at the width of its size or go on to the right for ever.",
-            listOf("wide finite" to "As its size", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }) { b, v ->
-            b.copy(widthMm = if (v == "wide infinite") null else sized(b).widthMm)
-        }
-        rows.choice("endless", "Page height", "Every page can stop at the height of its size or go on downwards for ever, so that nothing you write runs out of room. Endless pages are shown one at a time and turned with the arrows at the top.",
-            listOf("tall finite" to "As its size", "tall infinite" to "Endless"), { if (it.heightMm == null) "tall infinite" else "tall finite" }) { b, v ->
+        rows.choice("endless", "Page height", "Every page can end at a set height or go on downwards for ever, so that nothing you write runs out of room. Endless pages are shown one at a time and turned with the arrows at the top.",
+            listOf("tall finite" to "Fixed", "tall infinite" to "Endless"), { if (it.heightMm == null) "tall infinite" else "tall finite" }) { b, v ->
             b.copy(heightMm = if (v == "tall infinite") null else sized(b).heightMm)
+        }
+        rows.choice("endless", "Page width", "Every page can end at a set width or go on to the right for ever.",
+            listOf("wide finite" to "Fixed", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }) { b, v ->
+            b.copy(widthMm = if (v == "wide infinite") null else sized(b).widthMm)
         }
     }
 

@@ -58,7 +58,7 @@ class CanvasScrollTest {
         var strokes = 0
         val canvas: Book = graph.onSaveThread { store ->
             val now = System.currentTimeMillis()
-            val b = NotebookBinding(paged = false, widthMm = null, heightMm = null, ruling = "lines").withSize(PageSize.A4).copy(widthMm = null, heightMm = null)
+            val b = NotebookBinding(widthMm = null, heightMm = null, ruling = "lines").withSize(PageSize.A4).copy(widthMm = null, heightMm = null)
             val d = NotebookShelf.newDraft(store, bible.bag, b, now, Id::new)
             val surface = NotebookShelf.bind(store, d.id, now, Id::new)
             strokes = HeavyDataset.populateCanvas(store, surface, lengthMm = 3000.0)
