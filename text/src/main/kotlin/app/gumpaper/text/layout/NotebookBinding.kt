@@ -3,6 +3,7 @@ package app.gumpaper.text.layout
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.finiteDouble
+import app.gumpaper.core.model.InkOnPaper
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -45,6 +46,8 @@ data class NotebookBinding(
     val pageNumbers: Boolean = true,
     val coverArgb: Int = 0xFF3A4E6B.toInt(),
     val coverMaterial: String = "cloth",
+    /** Writing that would be lost on the paper is shown darker or lighter (CREATE-14): offered when a bound book gets another paper. */
+    val inkReads: Boolean = false,
 ) {
     /** Pages are turned one at a time: by choice, or because an endless one has no foot for the next to follow (NOTE-12). */
     val turned: Boolean get() = onePage || heightMm == null
@@ -57,6 +60,9 @@ data class NotebookBinding(
 
     /** Paper dark enough to need light ink. */
     val night: Boolean get() = BibleBinding.dark(paperArgb)
+
+    /** How writing on the pages shows. */
+    val ink: InkOnPaper get() = InkOnPaper(paperArgb, inkReads)
 
     /** The same binding with page size [s] (portrait or landscape kept); [screen] is the tablet's landscape screen in mm. */
     fun withSize(s: PageSize, screen: MmSize? = null): NotebookBinding = when (s) {
@@ -94,7 +100,7 @@ object NotebookBindingJson {
         p("onePage", b.onePage); p("sizeCode", b.sizeCode); p("landscape", b.landscape); p("widthMm", b.widthMm); p("heightMm", b.heightMm)
         p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("ruling", b.ruling); p("rulingSpacingMm", b.rulingSpacingMm)
         p("rulingArgb", b.rulingArgb); p("marginLine", b.marginLine); p("marginLineArgb", b.marginLineArgb); p("pageNumbers", b.pageNumbers)
-        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial)
+        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("inkReads", b.inkReads)
     }.toString()
 
     fun decode(s: String): NotebookBinding {
@@ -116,6 +122,7 @@ object NotebookBindingJson {
             rulingArgb = int("rulingArgb", d.rulingArgb), marginLine = bool("marginLine", d.marginLine),
             marginLineArgb = int("marginLineArgb", d.marginLineArgb), pageNumbers = bool("pageNumbers", d.pageNumbers),
             coverArgb = int("coverArgb", d.coverArgb), coverMaterial = str("coverMaterial") ?: d.coverMaterial,
+            inkReads = bool("inkReads", d.inkReads),
         )
     }
 }

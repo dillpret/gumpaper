@@ -2,6 +2,7 @@ package app.gumpaper.text.layout
 
 import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.DarkPaper
+import app.gumpaper.core.model.InkOnPaper
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -59,6 +60,8 @@ data class BibleBinding(
     val marginTexture: String = "smooth",
     /** The magic margin takes the page's colour and texture, whatever they become (CREATE-08). */
     val marginLikePage: Boolean = false,
+    /** Writing that would be lost on the page or the margin is shown darker or lighter (CREATE-14): offered when a bound Bible gets another paper. */
+    val inkReads: Boolean = false,
 ) {
     enum class VerseNumbers { SUPERSCRIPT, MARGIN }
 
@@ -95,8 +98,12 @@ data class BibleBinding(
     fun layoutOnly() = copy(
         paperArgb = 0, paperTexture = "", bodyArgb = 0, verseNumberArgb = 0, headingArgb = 0, christArgb = 0, chapterNumberArgb = 0,
         coverArgb = 0, coverMaterial = "", marginPaperArgb = 0, marginRuling = "",
-        marginTexture = "", marginLikePage = false,
+        marginTexture = "", marginLikePage = false, inkReads = false,
     )
+
+    /** How writing on the pages shows, and in the magic margin. */
+    val ink: InkOnPaper get() = InkOnPaper(paperArgb, inkReads)
+    val marginInk: InkOnPaper get() = InkOnPaper(marginPaperArgb, inkReads)
 
     /** Page width: the Bible's own margins plus the text column (not the magic margin). */
     val pageWidthMm get() = marginLeftMm + columnWidthMm + marginRightMm
@@ -124,7 +131,7 @@ object BibleBindingJson {
         p("headingArgb", b.headingArgb); p("christArgb", b.christArgb); p("chapterNumberArgb", b.chapterNumberArgb)
         p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial)
         p("marginPaperArgb", b.marginPaperArgb); p("marginRuling", b.marginRuling)
-        p("marginTexture", b.marginTexture); p("marginLikePage", b.marginLikePage)
+        p("marginTexture", b.marginTexture); p("marginLikePage", b.marginLikePage); p("inkReads", b.inkReads)
     }.toString()
 
     fun decode(s: String): BibleBinding {
@@ -157,7 +164,7 @@ object BibleBindingJson {
             chapterNumberArgb = int("chapterNumberArgb", d.chapterNumberArgb), coverArgb = int("coverArgb", d.coverArgb),
             coverMaterial = str("coverMaterial", d.coverMaterial), marginPaperArgb = int("marginPaperArgb", d.marginPaperArgb),
             marginRuling = str("marginRuling", d.marginRuling), marginTexture = str("marginTexture", d.marginTexture),
-            marginLikePage = bool("marginLikePage", d.marginLikePage),
+            marginLikePage = bool("marginLikePage", d.marginLikePage), inkReads = bool("inkReads", d.inkReads),
         )
     }
 }

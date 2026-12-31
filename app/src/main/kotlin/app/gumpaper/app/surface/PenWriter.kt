@@ -71,6 +71,11 @@ abstract class WriteTarget {
      */
     open fun freshOn(portions: List<InkPortion>): List<InkPortion> = portions
 
+    /** Ink in [s] as it shows on [on], the paper or something lying there (CREATE-14). */
+    open fun shown(on: Id, s: BrushStyle): BrushStyle = s
+    /** What takes the ink at ink-view point ([vx], [vy]): the paper or the topmost thing on it. */
+    open fun under(vx: Float, vy: Float): Id = surface
+
     /** The paper itself, in its own millimetres: a strip of tape ends at its edge. */
     open val paper: MmRect get() = MmRect(-1e9, -1e9, 1e9, 1e9)
 
@@ -124,7 +129,7 @@ class PenWriter(
     private val styleOf: (Id) -> BrushStyle,
 ) : InProgressStrokesFinishedListener {
 
-    private class Live(val target: WriteTarget, val pen: Pen) { var wet: WetInk? = null }
+    private class Live(val target: WriteTarget, val pen: Pen, val shown: BrushStyle) { var wet: WetInk? = null }
 
     private val strokes = HashMap<InProgressStrokeId, Live>()
     // Where there is no ink view (the bag) it is made for the view the pen first touches.
@@ -179,10 +184,11 @@ class PenWriter(
         }
         val p = pen ?: return false
         steady.down(v, e, p.style.smoothing)
+        val shown = t.shown(t.under(e.x, e.y), p.style)
         if (!t.wetLayer || ipv == null) {
             // The surface draws the whole stroke itself and it is committed from those points.
-            selfDrawn = Live(t, p)
-            t.live.startWet(t.surface, p.style); wetTo(t, e)
+            selfDrawn = Live(t, p, shown)
+            t.live.startWet(t.surface, shown); wetTo(t, e)
             (predictor ?: MotionEventPredictor.newInstance(v).also { predictor = it }).record(e)
             return true
         }
@@ -197,11 +203,11 @@ class PenWriter(
                 addPath(a)
             }
         }
-        val id = ipv.startStroke(e, pointer, if (byPage) Brushes.invisible(p.style) else Brushes.brush(p.style), t.viewToSurface(), Matrix())
+        val id = ipv.startStroke(e, pointer, if (byPage) Brushes.invisible(p.style) else Brushes.brush(shown), t.viewToSurface(), Matrix())
         stroke = id
-        val live = Live(t, p)
+        val live = Live(t, p, shown)
         strokes[id] = live
-        if (byPage) { t.live.startWet(t.surface, p.style); wetTo(t, e) }
+        if (byPage) { t.live.startWet(t.surface, shown); wetTo(t, e) }
         return true
     }
 
@@ -307,7 +313,7 @@ class PenWriter(
         val change = session.changes() ?: return
         val keeper = t.own
         if (keeper != null) { keeper.previewErase(session.removedSoFar, session.addedSoFar); return }
-        t.live.rub((change.removed + change.dropped).mapTo(HashSet()) { it.id }, t.freshOn(change.added).map { it to styleOf(markStyles.getValue(it.mark)) })
+        t.live.rub((change.removed + change.dropped).mapTo(HashSet()) { it.id }, t.freshOn(change.added).map { it to t.shown(it.surface, styleOf(markStyles.getValue(it.mark))) })
         doc!!.rub(change) { markStyles.getValue(it.mark) }
     }
 
@@ -360,7 +366,7 @@ class PenWriter(
         for ((_, s, live) in mine) {
             val t = live.target
             val input = Strokes.committedInput(s.inputs) { x, y -> x.toDouble() to y.toDouble() }
-            val wet = live.wet ?: WetInk.finished(t.surface, live.pen.style, input, s).also { w ->
+            val wet = live.wet ?: WetInk.finished(t.surface, live.shown, input, s).also { w ->
                 w.clip = t.wetArea()?.apply { transform(t.viewToSurface()) }
                 t.live.holdWet(w)
             }
@@ -402,7 +408,7 @@ class PenWriter(
         Watch.took(What.STROKE_KEPT, System.nanoTime() - t0)
         lastCommitMs = (System.nanoTime() - t0) / 1e6
         t.edited()
-        t.live.addFresh(t.freshOn(portions).map { it to live.pen.style }) {
+        t.live.addFresh(t.freshOn(portions).map { it to t.shown(it.surface, live.pen.style) }) {
             done()
             Watch.took(What.STROKE_DRIED, System.nanoTime() - t0)
             lastHandOffMs = (System.nanoTime() - t0) / 1e6

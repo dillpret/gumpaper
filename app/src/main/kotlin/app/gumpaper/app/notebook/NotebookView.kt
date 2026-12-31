@@ -75,6 +75,9 @@ class NotebookView(
     @Volatile private var known: Set<Id> = emptySet()
     override fun content(key: TileKey, region: MmRect): TileContent? = if (key.surface in known) pageContent(key.surface, region) else null
 
+    private val ink = binding.ink
+    override fun inkOn(surface: Id) = ink.takeIf { surface in known || surface in headingById }
+
     // ---- Headings (NOTE-06, NOTE-07) ----
 
     /** Each page's heading areas. Read by tile threads. */
@@ -118,13 +121,13 @@ class NotebookView(
     fun pageContent(page: Id, region: MmRect, preview: Boolean = true, skip: Id? = held?.id, outline: Outline? = null, lifted: Set<Id> = layer.lifted, behindArgb: Int = Ui.DESK): TileContent {
         val heads = headingsOn(page).filter { it.id != skip }
         return pageContent(page, art, binding, region, heads, layer.art(page, region, preview, lifted), layer.reach(page, region), outline, PaperEdge(paperOf, behindArgb)) { id, r ->
-            doc.inkIn(id, r, withPreview = preview).map { it.portion to style(it.style) }
+            doc.inkIn(id, r, withPreview = preview).map { it.portion to styleOn(id, it.style) }
         }
     }
 
     /** [h]'s title ink, in its own millimetres (floating, and contents miniatures). */
     fun headingInk(h: Heading, preview: Boolean = true): List<Pair<InkPortion, BrushStyle>> =
-        doc.inkIn(h.id, NotebookShelf.EVERYWHERE, withPreview = preview).map { it.portion to style(it.style) }
+        doc.inkIn(h.id, NotebookShelf.EVERYWHERE, withPreview = preview).map { it.portion to styleOn(h.id, it.style) }
 
     /** Just [h]'s frame and title, in its own millimetres (contents miniatures). */
     fun headingContent(h: Heading, preview: Boolean = true): TileContent {

@@ -84,6 +84,7 @@ internal class StudyBookDesk(table: StudyTable, private val marginNotes: MarginK
         around.booksChanged(); links.refreshBacklinks(); page.invalidate()
     }
     override fun restyleNotebookCover(book: Id, coverArgb: Int) { graph.change { NotebookShelf.restyleCover(it, book, coverArgb = coverArgb) } }
+    override fun change(book: Book) { if (graph.trial) return; around.closeWorkshop(); travel.changeBook(book) }
     override fun clippingsFrom(book: Id): Int { graph.onSaveThread { graph.saves.flush() }; return BibleShelf.clippingsElsewhere(graph.reader, book) }
 
     override fun wastebasketBytes(): Long = graph.reader.wastebasketBytes(bible.bag)

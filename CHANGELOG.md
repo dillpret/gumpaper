@@ -4,6 +4,13 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 1.3.0
+
+- You can change how a Bible or notebook looks after it is bound: its paper colour and texture, the colours of its text, lines and margins, its magic margin, and its cover. Hold a finger on the book in your bag and tap Change this Bible or Change this notebook, or tap Change above a notebook's pages.
+- Your own page shows every choice before you use it. Nothing you wrote or placed moves, and Undo takes the whole change back.
+- Going from light to dark paper, or back, can keep your writing readable. Ink that would be lost is shown lighter or darker in the same hue, and is itself again on its old paper. You can turn that off.
+- Lines in a dark magic margin can be seen.
+
 ## 1.2.0
 
 - Bibles and notebooks no longer have page edges, neither gilt, coloured nor plain. They are gone from the bag, from the open book and from the binding workshops. Books you have already bound simply show without them. A closed sticker book has lost its strip of pages too.

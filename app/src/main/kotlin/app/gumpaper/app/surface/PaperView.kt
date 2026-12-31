@@ -12,6 +12,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
+import app.gumpaper.core.model.InkOnPaper
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.tiles.TileGrid
 import app.gumpaper.core.tiles.TileKey
@@ -67,6 +68,12 @@ abstract class PaperView(
 
     private val styles = ConcurrentHashMap<Id, BrushStyle>()
     fun style(id: Id): BrushStyle = styles.getOrPut(id) { reader.style(id) ?: error("missing brush style $id") }
+    /** How ink straight on [surface] shows when that is this book's own paper (CREATE-14), or null when it is not. */
+    protected abstract fun inkOn(surface: Id): InkOnPaper?
+    /** Ink in [s] as it shows on [surface], the paper itself or something lying on it. */
+    fun shown(surface: Id, s: BrushStyle, things: LyingLayer = layer): BrushStyle = inkOn(surface)?.of(s) ?: things.shown(surface, s)
+    /** Ink kept in look [id] as it shows straight on the paper [surface]. */
+    fun styleOn(surface: Id, id: Id): BrushStyle = style(id).let { s -> inkOn(surface)?.of(s) ?: s }
 
     val tiles: TileCache = TileCache(budget, TileSource { key, region -> content(key, region) }, meshes, standIns = standIns, extent = { standInArea(it) }) { tileReady(it) }
     /** Draws tiles the same way for every paper (shared stand-ins, fade-in, last frame). */

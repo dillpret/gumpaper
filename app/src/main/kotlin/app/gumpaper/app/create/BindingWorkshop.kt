@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -12,12 +11,9 @@ import android.widget.TextView
 import app.gumpaper.app.bag.swatchBox
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.graph.TrialDesk
-import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.Book
-import app.gumpaper.core.model.Legible
-import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.PendingWrite
 import app.gumpaper.store.Settings
@@ -84,23 +80,7 @@ class BindingWorkshop(
         if (Ui.palette.dark != night) graph.saveHandler.post { post { (context as? Activity)?.recreate() } }
     }
 
-    /** Paper, a few lines of print, a margin strip. */
-    override fun drawLook(c: Canvas, night: Boolean, w: Float, h: Float) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val look = BibleBinding().withLook(night)
-        val u = w / 44f
-        p.color = look.paperArgb; c.drawRoundRect(0f, 0f, w * 0.66f, h, 3 * u, 3 * u, p)
-        p.color = look.marginPaperArgb; c.drawRoundRect(w * 0.7f, 0f, w, h, 3 * u, 3 * u, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f * u; p.color = Ui.palette.line
-        c.drawRoundRect(0f, 0f, w * 0.66f, h, 3 * u, 3 * u, p); c.drawRoundRect(w * 0.7f, 0f, w, h, 3 * u, 3 * u, p)
-        p.strokeWidth = 2f * u; p.strokeCap = Paint.Cap.ROUND
-        for (i in 0 until 4) {
-            p.color = if (i == 0) look.headingArgb else look.bodyArgb
-            c.drawLine(5 * u, (8 + i * 7) * u, (if (i == 3) 18 else 25) * u, (8 + i * 7) * u, p)
-        }
-        p.color = if (night) 0xFFF7F4EC.toInt() else 0xFF1F2A44.toInt(); p.strokeWidth = 1.2f * u
-        c.drawLine(34 * u, 12 * u, 40 * u, 11 * u, p); c.drawLine(34 * u, 19 * u, 39 * u, 19 * u, p)
-    }
+    override fun drawLook(c: Canvas, night: Boolean, w: Float, h: Float) = LookScrap.bible(c, night, w, h)
 
     // ---- Options (CREATE-08) ----
 
@@ -109,17 +89,8 @@ class BindingWorkshop(
     // Owner rule (2026-12-18): words where a choice is permanent and not obvious; each option
     // has a text heading, a faint "?" that explains it, and samples or swatches to pick from.
     private fun bookOptions() {
-        rows.group("Cover") {
-            rows.swatches("Cover colour", "The colour of the book in your bag, and the thin edge of cover that peeks out behind the pages while you read. Covers can still be decorated after binding.", CoverPeek.COLOURS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
-            rows.choice("material", "Cover material", "What the cover is made of. It changes the cover's grain in your bag and behind the pages.",
-                listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
-        }
-
-        rows.group("Paper") {
-            rows.swatches("Paper colour", "The colour of every page. Picking a dark paper switches the print to light ink so it stays readable.", PAPER_COLOURS, { it.paperArgb }) { b, c -> nightOrDay(b.copy(paperArgb = c)) }
-            rows.choice("texture", "Paper texture", "A faint grain in the paper, like real paper stock. Smooth has none.",
-                PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
-        }
+        rows.bibleCover()
+        rows.biblePaper(BibleBinding())
 
         rows.group("Type") {
             rows.choice("family", "Body typeface", "The typeface for the Bible text. Atkinson Hyperlegible and Lexend are designed to be easy to read, including with dyslexia.",
@@ -164,51 +135,14 @@ class BindingWorkshop(
             rows.toggle("Cross-reference letters", "Small raised letters, as in a printed reference Bible, marking words where related verses are listed. Press and hold one with your finger to see its list; try it on the sample page.", { it.xrefLetters }) { b, v -> b.copy(xrefLetters = v) }
         }
 
-        rows.group("Ink colours") {
-            rows.swatches("Text", "The colour of the Bible text.", TEXT_COLOURS, { it.bodyArgb }) { b, c -> b.copy(bodyArgb = c) }
-            rows.swatches("Verse numbers", "The colour of verse numbers.", ACCENT_COLOURS, { it.verseNumberArgb }) { b, c -> b.copy(verseNumberArgb = c) }
-            rows.swatches("Headings", "The colour of section headings and Psalm titles.", TEXT_COLOURS + ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
-            rows.swatches("Words of Christ", "The colour used when words of Christ are printed in red.", RED_COLOURS, { it.christArgb }, enabled = { it.redLetters }) { b, c -> b.copy(christArgb = c) }
-            rows.swatches("Chapter numbers", "The colour of chapter numbers.", ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
-        }
-
-        rows.group("Magic margin") {
-            rows.explain("The magic margin is the strip of note paper beside your Bible where notes are written; each note shows a clipping of the verses it is about.")
-            // As a billing address can be "same as delivery" (Dillon, 2026-12-30).
-            rows.toggle("Same as Bible paper", "The magic margin's paper has the colour and texture of the Bible's pages, and follows them when you change those.", { it.marginLikePage }) { b, v -> b.copy(marginLikePage = v) }
-            rows.swatches("Margin paper", "The colour of the magic margin's paper.", PAPER_COLOURS + listOf(0xFFF7EFD9.toInt()), { it.marginPaperArgb }, enabled = { !it.marginLikePage }, hides = true) { b, c -> b.copy(marginPaperArgb = c) }
-            rows.choice("texture", "Margin texture", "A faint grain in the magic margin's paper. Smooth has none.",
-                PaperTexture.KINDS, { it.marginTexture }, enabled = { !it.marginLikePage }, hides = true) { b, v -> b.copy(marginTexture = v) }
-            rows.choice("ruling", "Margin ruling", "Blank, dotted or lined note paper in the magic margin.", listOf("blank" to "Blank", "dots" to "Dots", "lines" to "Lines"), { it.marginRuling }) { b, v -> b.copy(marginRuling = v) }
-        }
+        rows.printColours()
+        rows.magicMargin()
     }
 
-    /**
-     * Dark paper wants light print (owner, 2026-12-18: dark-mode people write light inks on greys
-     * and dark blues). Switching between light and dark paper swaps any text colour that would no
-     * longer read for its counterpart; colours that still read are left alone.
-     */
-    internal fun nightOrDay(b: BibleBinding): BibleBinding {
-        val dark = isDark(b.paperArgb)
-        fun fix(c: Int, light: Int, deep: Int) = if (isDark(c) == dark) (if (dark) light else deep) else c
-        return b.copy(
-            bodyArgb = fix(b.bodyArgb, 0xFFECE6DA.toInt(), 0xFF262320.toInt()),
-            headingArgb = fix(b.headingArgb, 0xFFDCE3EE.toInt(), 0xFF2F3A48.toInt()),
-            verseNumberArgb = fix(b.verseNumberArgb, 0xFFC9B48E.toInt(), 0xFF8A7A62.toInt()),
-            chapterNumberArgb = fix(b.chapterNumberArgb, 0xFFE2C28A.toInt(), 0xFF7A3B2E.toInt()),
-            christArgb = fix(b.christArgb, 0xFFF0938A.toInt(), 0xFF9E2B22.toInt()),
-            marginPaperArgb = if (isDark(b.marginPaperArgb) != dark) b.paperArgb else b.marginPaperArgb,
-        )
-    }
+    internal fun nightOrDay(b: BibleBinding) = b.readableOnPaper()
 
     override fun paperOf(b: BibleBinding) = b.paperArgb
-    override fun printed(b: BibleBinding) = listOfNotNull(
-        Printed("text", Legible.WORDS, { it.bodyArgb }) { x, c -> x.copy(bodyArgb = c) },
-        Printed("verse numbers", Legible.MARKS, { it.verseNumberArgb }) { x, c -> x.copy(verseNumberArgb = c) },
-        Printed<BibleBinding>("headings", Legible.MARKS, { it.headingArgb }) { x, c -> x.copy(headingArgb = c) }.takeIf { b.showHeadings },
-        Printed<BibleBinding>("words of Christ", Legible.WORDS, { it.christArgb }) { x, c -> x.copy(christArgb = c) }.takeIf { b.redLetters },
-        Printed("chapter numbers", Legible.MARKS, { it.chapterNumberArgb }) { x, c -> x.copy(chapterNumberArgb = c) },
-    )
+    override fun printed(b: BibleBinding) = printedOn(b)
 
     // ---- The sample ----
 
@@ -242,7 +176,7 @@ class BindingWorkshop(
     override fun confirmBind() {
         if (firstLaunch && !changed) { bind(); return }
         AlertDialog.Builder(context)
-            .setMessage("Binding fixes this Bible's paper and layout for good. Covers can still be decorated later. Bind it now?")
+            .setMessage("Binding fixes this Bible's text and page layout for good. Its colours and cover can still be changed later. Bind it now?")
             .setPositiveButton("Bind") { _, _ -> bind() }.setNegativeButton("Not yet", null).show()
     }
 

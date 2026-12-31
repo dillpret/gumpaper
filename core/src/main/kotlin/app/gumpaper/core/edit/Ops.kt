@@ -245,6 +245,15 @@ sealed interface Op {
     class SetSurfaceOrder(val surface: Id, val from: String, val to: String) : Op {
         override fun inverse() = SetSurfaceOrder(surface, to, from)
     }
+
+    /**
+     * A bound book is made up otherwise (CREATE-12): only the choices that change, by name, each as
+     * it is written among the book's options (JSON), or null where there was none. The pages of a
+     * notebook take its size.
+     */
+    class SetBinding(val book: Id, val from: Map<String, String?>, val to: Map<String, String?>) : Op {
+        override fun inverse() = SetBinding(book, to, from)
+    }
 }
 
 /**
@@ -280,6 +289,9 @@ class Edit(val action: Id, val workspace: Id, val ops: List<Op>) {
             else -> Unit
         }
     }
+
+    /** Whether it changes how a book is made up, so that everything showing the book has to be made anew. */
+    val rebinds: Boolean get() = ops.any { it is Op.SetBinding }
 
     /** Whether it places, changes or writes on any of [things]: with one of them gone for good it can't be undone or redone (SAFE-12). */
     fun touches(things: Set<Id>): Boolean = ops.any { op ->

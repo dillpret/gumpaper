@@ -54,6 +54,8 @@ interface BibleDesk {
     fun throwAway(things: List<Kept>) {}
     /** CREATE-07: a bound Bible's cover can still change colour and material. */
     fun restyleCover(book: Id, coverArgb: Int? = null, coverMaterial: String? = null) {}
+    /** CREATE-12: opens the workshop where the paper and colours of the bound [book] are changed. */
+    fun change(book: Book) {}
     /** About how many bytes the bag's wastebasket holds (SAFE-10). */
     fun wastebasketBytes(): Long = 0
     /**

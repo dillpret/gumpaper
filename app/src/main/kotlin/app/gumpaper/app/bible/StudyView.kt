@@ -18,6 +18,7 @@ import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.model.InkOnPaper
 import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Placed
@@ -76,7 +77,7 @@ class StudyView(
         val art = arts[key.surface]
         if (art == null && key.surface !in inkOnly) return null
         val seen = otherLayers.fold(layer.reach(key.surface, region)) { r, l -> if (r === region) l.reach(key.surface, region) else r }
-        val ink = doc.inkIn(key.surface, seen).map { it.portion to style(it.style) }
+        val ink = doc.inkIn(key.surface, seen).map { it.portion to styleOn(key.surface, it.style) }
         return TileContent(art, ink, lying = layer.art(key.surface, region) + otherLayers.flatMap { it.art(key.surface, region) }, paperArgb = if (art == null) marginPaperArgb else art.paperArgb, edge = paperOn(key.surface)?.let { PaperEdge(it, Ui.DESK) })
     }
     /** The page itself, whose edge things may hang off (OBJECT-27); a margin section has none. */
@@ -96,6 +97,11 @@ class StudyView(
 
     /** The paper [inkOnly] surfaces lie on. */
     @Volatile var marginPaperArgb: Int? = null
+
+    /** How writing shows on the pages, and on [inkOnly] surfaces. */
+    @Volatile var pageInk: InkOnPaper? = null
+    @Volatile var marginInk: InkOnPaper? = null
+    override fun inkOn(surface: Id) = if (arts.containsKey(surface)) pageInk else if (surface in inkOnly) marginInk else null
 
     /** What lies on paper that other views draw from [tiles] (the margin's sections). */
     val otherLayers = CopyOnWriteArrayList<LyingLayer>()
@@ -121,7 +127,7 @@ class StudyView(
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
 
     /** Ink of [surface] in [region] with its brush styles, for drawing outside the tiles (margin clippings). */
-    fun inkFor(surface: Id, region: MmRect) = doc.inkIn(surface, region).map { it.portion to style(it.style) }
+    fun inkFor(surface: Id, region: MmRect) = doc.inkIn(surface, region).map { it.portion to styleOn(surface, it.style) }
 
     /** Shows [surface] with [art], at [yMm] from the top (or the saved camera when given). */
     fun show(surface: Id, layout: FrozenLayout, art: SurfaceArt, yMm: Double, zoom: Float = 0f) {

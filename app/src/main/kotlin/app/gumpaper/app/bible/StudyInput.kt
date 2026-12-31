@@ -17,6 +17,7 @@ import app.gumpaper.core.ink.Region
 import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
@@ -158,6 +159,8 @@ class StudyInput(
         override val surface = view.surface!!
         /** The stroke starts on something lying there: it is that thing's own ink, not a note's (OBJECT-01). */
         private val onClip = view.toSurface(downX - view.left, downY).let { (x, y) -> view.layer.covers(surface, x, y) }
+        override fun shown(on: Id, s: BrushStyle) = view.shown(on, s)
+        override fun under(vx: Float, vy: Float) = toSurface(vx, vy).let { (x, y) -> view.layer.topAt(surface, x, y) } ?: surface
         override val live get() = view.live
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }
@@ -201,6 +204,8 @@ class StudyInput(
         override val live get() = m.live
         override val pxPerMm get() = m.pxPerMm
         override fun viewToSurface() = m.viewToSection(sec, marginLeft)
+        override fun shown(on: Id, s: BrushStyle) = view.shown(on, s, m.layer)
+        override fun under(vx: Float, vy: Float) = toSurface(vx, vy).let { (x, y) -> m.layer.topAt(surface, x, y) } ?: surface
         override val paper get() = MmRect(0.0, 0.0, m.widthFrom(sec, 0.0), 1e9)
         // Nothing crosses the ruled line or the vertical rule: the writable area starts at the origin.
         override fun stack(erasing: Boolean) = SurfaceStack(m.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(MmRect(0.0, 0.0, 100_000.0, 100_000.0)))))

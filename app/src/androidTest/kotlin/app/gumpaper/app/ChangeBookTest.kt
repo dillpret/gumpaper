@@ -1,0 +1,175 @@
+package app.gumpaper.app
+
+// Spec: CREATE-12, CREATE-14, SAFE-07
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.create.BibleChange
+import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.create.NotebookChange
+import app.gumpaper.app.create.onPaper
+import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.core.Id
+import app.gumpaper.core.MmRect
+import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.Legible
+import app.gumpaper.store.BibleShelf
+import app.gumpaper.store.NotebookShelf
+import app.gumpaper.text.layout.NotebookBinding
+import java.io.File
+import java.io.FileOutputStream
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** A bound book gets another paper and cover: its writing stays, can still be read, and Undo takes it all back. */
+@RunWith(AndroidJUnit4::class)
+class ChangeBookTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val graph get() = AppGraph.get(inst.targetContext)
+    private lateinit var s: ActivityScenario<MainActivity>
+    private var made: Book? = null
+
+    private fun <T> on(f: MainActivity.() -> T): T { var r: T? = null; s.onActivity { r = it.f() }; @Suppress("UNCHECKED_CAST") return r as T }
+    private fun <T> st(f: StudyScreen.() -> T): T = on { study!!.f() }
+    private fun waitFor(what: String, f: () -> Boolean) { val end = SystemClock.uptimeMillis() + 30_000; while (!f()) { check(SystemClock.uptimeMillis() < end) { "timed out waiting for $what" }; Thread.sleep(50) } }
+    private fun find(v: View, named: String): View? =
+        if (v.contentDescription == named || (v as? android.widget.TextView)?.text?.toString() == named) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it), named) } }
+    private fun tap(named: String) = on { find(window.decorView, named).let { assertNotNull("no \"$named\" to tap", it); it!!.performClick() } }
+
+    private fun shot(name: String) {
+        inst.waitForIdleSync(); Thread.sleep(700)
+        val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = File(inst.targetContext.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
+    @After fun leaveNothing(): Unit = graph.onSaveThread { s ->
+        s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'")
+        made?.let { s.setBookTrashed(it.id, 1L); s.disposeBook(it.id) }; Unit
+    }
+
+    private fun launch(f: () -> Unit) {
+        if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
+        graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
+        ActivityScenario.launch(MainActivity::class.java).use { a -> s = a; ready(); st { hand.selectPen() }; f() }
+    }
+    private fun ready() = waitFor("study screen") { on { study?.let { it.width > 0 && it.page.pxPerMm > 0f && it.page.tiles.busy == 0 } == true } }
+
+    /** Words by pen from ([x], [y]) of the screen. */
+    private fun write(words: String, x: Float, y: Float, tall: Float) = Handwriting.strokes(words, x, y, tall).forEach { pts ->
+        st {
+            val t0 = SystemClock.uptimeMillis()
+            val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
+            pts.forEachIndexed { i, p ->
+                val at = arrayOf(MotionEvent.PointerCoords().apply { this.x = p[0]; this.y = p[1]; pressure = 0.6f; size = 0.01f })
+                val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; pts.lastIndex -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, at, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0).let { ipv.dispatchTouchEvent(it); it.recycle() }
+            }
+        }
+    }
+
+    @Test fun aWrittenNotebookGoesOntoDarkPaperAndBack() = launch {
+        val book = graph.onSaveThread { st -> NotebookShelf.newDraft(st, BibleSetup.firstBible(graph)!!.bag, NotebookBinding(), 1L, Id::new).also { NotebookShelf.bind(st, it.id, 1L, Id::new) } }
+        made = book
+        st { openNotebook(book) }
+        waitFor("the notebook") { st { notebook!!.view.pxPerMm > 0f } }
+        val (x, y) = st { ipv.width * 0.3f to ipv.height * 0.35f }
+        write("notes on the psalm", x, y, 24f)
+        waitFor("the writing kept") { graph.saves.unsaved == 0 && st { notebook!!.stored.isNotEmpty() } }
+        val page = st { notebook!!.pages.all[0].id }
+        val ink = inkOf(page)
+        assertTrue(ink.isNotEmpty())
+
+        st { notebookOver.openPages() }; tap("Change this notebook")
+        waitFor("the workshop") { on { (change as? NotebookChange)?.preview?.settled == true } }
+        shot("90-change-notebook-light")
+        // Trying changes nothing, and leaving keeps the book as it was.
+        on { (change as NotebookChange).let { c -> c.change { it.onPaper(DARK, it) } } }
+        waitFor("the dark page") { on { (change as NotebookChange).preview.settled } }
+        assertNull("the writing follows the paper", on { (change as NotebookChange).hard.takeIf { it.visibility == View.VISIBLE } })
+        shot("91-change-notebook-dark")
+        // Without that, the workshop says what can't be read, and puts it right with one tap.
+        on { (change as NotebookChange).let { c -> c.change { it.copy(inkReads = false) } } }
+        waitFor("the warning") { on { (change as NotebookChange).hard.visibility == View.VISIBLE } }
+        shot("92-change-notebook-warning")
+        tap("Fix the colours"); assertTrue(on { (change as NotebookChange).binding.inkReads })
+        assertEquals(NotebookBinding(), NotebookShelf.binding(graph.reader, book.id))
+        tap("Not now"); ready()
+        waitFor("the notebook again") { st { notebook?.book?.id == book.id } }
+        assertEquals(NotebookBinding(), NotebookShelf.binding(graph.reader, book.id))
+
+        st { desk.change(book) }
+        waitFor("the workshop again") { on { (change as? NotebookChange)?.preview?.settled == true } }
+        on { (change as NotebookChange).let { c -> c.change { it.onPaper(DARK, it).copy(coverArgb = 0xFF2F4A3D.toInt()) } } }
+        tap("Use this"); ready()
+        waitFor("the dark notebook") { st { notebook?.view?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
+        assertEquals(DARK, st { notebook!!.binding.paperArgb })
+        assertEquals("what is kept is the ink as written", ink, inkOf(page))
+        val style = graph.reader.style(ink[0].third)!!
+        val shown = st { notebook!!.binding.ink.of(style).argb }
+        assertTrue(Legible.contrast(shown, DARK) >= Legible.MARKS && Legible.contrast(style.argb, DARK) < Legible.MARKS)
+        write("and on dark", x, y + 120f, 24f)
+        shot("93-notebook-on-dark-paper")
+
+        // Undo takes the new writing off, then the whole change; Redo gives it back.
+        st { while (notebook!!.binding.paperArgb == DARK && undo()) if (notebook!!.doc.lastStep?.rebinds == true) break }
+        waitFor("the light notebook") { on { study?.notebook?.let { it.binding == NotebookBinding() && it.view.pxPerMm > 0f } == true } }
+        shot("94-notebook-undone")
+        st { redo() }
+        waitFor("dark once more") { on { study?.notebook?.binding?.paperArgb == DARK } }
+    }
+
+    @Test fun aBibleAndItsMarginChangeTheirLook() = launch {
+        val bible = st { bible }; val was = BibleShelf.binding(graph.reader, bible.id)!!
+        st { jumpTo(0, 1); marginPanel.setSplit(0.6, collapsed = false) }
+        val had = st { notes.newNotePressed(); margin.sections.map { it.note.id } }
+        val (x, y) = st { page.left + page.width * 0.35f to page.height * 0.35f }
+        write("here", x, y, 22f)
+        waitFor("a note") { st { notes.focused?.let { f -> f !in had && margin.sections.any { it.note.id == f } } == true } }
+        Thread.sleep(700)
+        val at = st { val sec = margin.sections.first { it.note.id == notes.focused }; margin.left + 60f to margin.screenY(sec.originY + 9.0) }
+        write("a new day", at.first, at.second, 20f)
+        waitFor("saved") { graph.saves.unsaved == 0 }
+        shot("95a-bible-as-it-was")
+
+        st { desk.change(bible) }
+        waitFor("the workshop") { on { (change as? BibleChange)?.preview?.settled == true } }
+        shot("95-change-bible-light")
+        val dark = on { (change as BibleChange).let { c -> c.change { it.onPaper(DARK, it) }; c.binding } }
+        waitFor("the dark page") { on { (change as BibleChange).preview.settled } }
+        assertTrue(dark.night && dark.inkReads)
+        shot("96-change-bible-dark")
+        tap("Use this"); ready()
+        val now = BibleShelf.binding(graph.reader, bible.id)!!
+        assertEquals(DARK, now.paperArgb); assertEquals("the words stay where they are", was.layoutOnly(), now.layoutOnly())
+        waitFor("the note in the margin") { st { margin.sections.any { it.ink.isNotEmpty() } } }
+        repeat(5) { st { margin.invalidate() }; Thread.sleep(300) }
+        waitFor("the margin drawn") { st { page.tiles.busy == 0 } }
+        shot("97-bible-on-dark-paper")
+        st { assertTrue(undo()) }
+        waitFor("the light Bible") { BibleShelf.binding(graph.reader, bible.id) == was && on { study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
+        assertFalse(BibleShelf.binding(graph.reader, bible.id)!!.night)
+        // Leaves the Bible as other tests expect it.
+        st { while (undo()) Unit }
+    }
+
+    private fun inkOf(page: Id) = graph.reader.inkIn(page, everywhere).map { (p, style) -> Triple(p.id, p.bounds, style) }.sortedBy { it.first.toString() }
+    private companion object {
+        val DARK = 0xFF1E1F24.toInt()
+        val everywhere = MmRect(-1e5, -1e5, 1e5, 1e5)
+    }
+}

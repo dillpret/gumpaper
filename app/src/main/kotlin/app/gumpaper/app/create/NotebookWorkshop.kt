@@ -3,16 +3,13 @@ package app.gumpaper.app.create
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Paint
 import app.gumpaper.app.bag.swatchBox
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.graph.TrialDesk
-import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Legible
-import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.PendingWrite
@@ -47,7 +44,7 @@ class NotebookWorkshop(
     init {
         lay(Words(
             title = "Bind a notebook",
-            about = "The sample shows every change. Size and ruling are fixed once it is bound; the cover can be changed later.",
+            about = "The sample shows every change. Size and ruling are fixed once it is bound; every colour can be changed later.",
             look = "Cream paper with dark ruling, or grey paper with light ruling for light inks. Every colour below can still be changed.",
             bind = "Bind notebook",
         ), later = onLater)
@@ -56,31 +53,16 @@ class NotebookWorkshop(
     // ---- Light or dark ----
 
     override fun isNight(b: NotebookBinding) = b.night
-    override fun withLook(night: Boolean) = look(night).let { binding.copy(paperArgb = it.paperArgb, rulingArgb = it.rulingArgb, marginLineArgb = it.marginLineArgb) }
-    private fun look(night: Boolean) = if (night) NotebookBinding.dark() else NotebookBinding()
-
-    /** A few ruled lines with some writing on them. */
-    override fun drawLook(c: Canvas, night: Boolean, w: Float, h: Float) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val look = look(night)
-        val u = w / 44f
-        p.color = look.paperArgb; c.drawRoundRect(6 * u, 0f, 38 * u, h, 3 * u, 3 * u, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f * u; p.color = Ui.palette.line
-        c.drawRoundRect(6 * u, 0f, 38 * u, h, 3 * u, 3 * u, p)
-        p.color = look.rulingArgb; p.strokeWidth = u
-        for (i in 1..4) c.drawLine(7 * u, i * 7 * u, 37 * u, i * 7 * u, p)
-        p.color = if (night) 0xFFF7F4EC.toInt() else 0xFF1F2A44.toInt(); p.strokeWidth = 1.4f * u; p.strokeCap = Paint.Cap.ROUND
-        c.drawLine(11 * u, 12.5f * u, 32 * u, 12 * u, p); c.drawLine(11 * u, 19.5f * u, 25 * u, 19.5f * u, p)
-    }
+    override fun withLook(night: Boolean) = notebookLook(night).let { binding.copy(paperArgb = it.paperArgb, rulingArgb = it.rulingArgb, marginLineArgb = it.marginLineArgb) }
+    override fun drawLook(c: Canvas, night: Boolean, w: Float, h: Float) = LookScrap.notebook(c, night, w, h)
 
     // ---- Options (CREATE-08) ----
 
-    override fun options() { pageOptions(); paperOptions(); coverOptions() }
+    override fun options() { pageOptions(); rows.notebookPaper(NotebookBinding()); rows.notebookCover() }
 
     private fun pageOptions() = rows.group("Pages") {
         endlessSides()
-        rows.choice("structure", "Going through the pages", "One long scroll puts the pages one under another. One page at a time shows a single page, turned with the arrows at the top. You can switch at any time.",
-            listOf("scroll" to "One long scroll", "single" to "One page at a time"), { if (it.onePage) "single" else "scroll" }, enabled = { it.heightMm != null }, hides = true) { b, v -> b.copy(onePage = v == "single") }
+        rows.goingThrough()
         rows.choice("size", "Page size", "Paper sizes as in a stationery shop. Screen matches this tablet held sideways.",
             PageSize.entries.map { it.code to it.label }, { it.sizeCode }, enabled = { it.widthMm != null || it.heightMm != null }) { b, v ->
             resized(b) { it.withSize(PageSize.entries.first { s -> s.code == v }, screenMm) }
@@ -90,7 +72,7 @@ class NotebookWorkshop(
             resized(b) { it.withLandscape(v == "landscape") }
         }
         sizeInMm()
-        rows.toggle("Page numbers", "Small numbers at the foot of each page.", { it.pageNumbers }, enabled = { it.heightMm != null }, hides = true) { b, v -> b.copy(pageNumbers = v) }
+        rows.pageNumbers()
     }
 
     private fun sizeInMm() {
@@ -109,23 +91,6 @@ class NotebookWorkshop(
             listOf("wide finite" to "Fixed", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }) { b, v ->
             b.copy(widthMm = if (v == "wide infinite") null else sized(b).widthMm)
         }
-    }
-
-    private fun paperOptions() = rows.group("Paper") {
-        rows.swatches("Paper colour", "The colour of every page.", PAPERS, { it.paperArgb }) { b, c -> b.copy(paperArgb = c) }
-        rows.choice("texture", "Paper texture", "A faint grain fixed to the paper.", PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
-        rows.choice("ruling", "Ruling", "Blank, lined, squared or dotted paper. No other templates.",
-            listOf("blank" to "Blank", "lines" to "Lines", "grid" to "Grid", "dots" to "Dots"), { it.ruling }) { b, v -> b.copy(ruling = v) }
-        rows.slider("Ruling spacing", "Distance between lines, squares or dots.", OptionRows.Range(4.0, 12.0, 0.5) { "%.1f mm".format(it) }, { it.rulingSpacingMm },
-            enabled = { it.ruling != "blank" }) { b, v -> b.copy(rulingSpacingMm = v) }
-        rows.swatches("Ruling colour", "The colour of the lines, squares or dots.", RULINGS, { it.rulingArgb }, enabled = { it.ruling != "blank" }) { b, c -> b.copy(rulingArgb = soft(c)) }
-        rows.toggle("Margin line", "A coloured line down the left of each page.", { it.marginLine }) { b, v -> b.copy(marginLine = v) }
-    }
-
-    private fun coverOptions() = rows.group("Cover") {
-        rows.swatches("Cover colour", "Shows in the bag and peeks out behind the pages. Can be changed after binding.", COVERS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
-        rows.choice("material", "Cover material", "Leather, cloth, linen or kraft card.",
-            listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
     }
 
     /** [b] with [to] done to its size; a side that is endless stays so. */
@@ -179,7 +144,7 @@ class NotebookWorkshop(
             else -> "$w by $h mm pages"
         }
         AlertDialog.Builder(context).setTitle("Bind this notebook?")
-            .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${b.ruling} ruling"}. These can't be changed once it is bound. The cover can.")
+            .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${b.ruling} ruling"}. These can't be changed once it is bound. Its colours and cover can.")
             .setPositiveButton("Bind") { _, _ -> bind() }.setNegativeButton("Not yet", null).show()
     }
 

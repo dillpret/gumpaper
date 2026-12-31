@@ -4,11 +4,20 @@ import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
 
 /** Undo and Redo, which show what they changed (WU-14, SAFE-07). */
-internal class UndoReveal(table: StudyTable, private val reading: ReadingPlace, private val panel: MarginPanel, private val marginNotes: MarginKeeper, private val things: PaperThings) : StudyPart(table) {
-    fun undo(): Boolean = notebook?.let { n -> n.undo().also { refreshUndo(); if (it) things.revealLoose(n.doc.lastStep) } } ?: doc.undo().also { if (it) { afterStep(); things.revealLoose(doc.lastStep) } }
-    fun redo(): Boolean = notebook?.let { n -> n.redo().also { refreshUndo() } } ?: doc.redo().also { if (it) afterStep() }
+internal class UndoReveal(table: StudyTable, private val reading: ReadingPlace, private val panel: MarginPanel, private val marginNotes: MarginKeeper, private val things: PaperThings, private val travel: Travel) : StudyPart(table) {
+    fun undo(): Boolean = notebook?.let { n -> n.undo().also { refreshUndo(); if (it) { things.revealLoose(n.doc.lastStep); again(n.doc.lastStep) } } }
+        ?: doc.undo().also { if (it) { afterStep(); things.revealLoose(doc.lastStep) } }
+    fun redo(): Boolean = notebook?.let { n -> n.redo().also { refreshUndo(); if (it) again(n.doc.lastStep) } } ?: doc.redo().also { if (it) afterStep() }
 
-    private fun afterStep() { page.live.clearFresh(); margin.clearFresh(); refreshUndo(); reveal(doc.lastStep) }
+    private fun afterStep() { page.live.clearFresh(); margin.clearFresh(); refreshUndo(); if (!again(doc.lastStep)) reveal(doc.lastStep) }
+
+    /** A step that changed the book itself shows on every page (CREATE-12): once the press is over, all is drawn anew. */
+    private fun again(step: Edit?): Boolean {
+        if (step?.rebinds != true) return false
+        screen.post { travel.openAgain() }
+        return true
+    }
+
 
     /**
      * SAFE-07: if a step changed something off screen, in another book or in a collapsed margin,

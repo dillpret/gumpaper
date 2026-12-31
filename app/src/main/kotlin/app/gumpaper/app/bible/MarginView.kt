@@ -212,14 +212,14 @@ class MarginView(context: Context, private val page: StudyView, private val doc:
      * (EXPORT-01), so a shared note looks as it does in the margin.
      */
     class SectionChrome(context: Context) {
-        private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22000000; strokeWidth = 1f }
-        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
+        private val faint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1f }
+        private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
         private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
         private val tint = Paint()
         private val skip = Paint(Paint.ANTI_ALIAS_FLAG)
         private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context) }
-        /** The margin's paper: the reference lines and skip marks are light on a dark one. */
-        fun on(paper: Int) = apply { val dark = BibleBinding.dark(paper); refPaint.color = if (dark) 0xCCE6E1D6.toInt() else 0x995C5F77.toInt(); skip.color = if (dark) 0x66FFFFFF else 0x66000000 }
+        /** The margin's paper: the reference lines, skip marks and ruling are light on a dark one. */
+        fun on(paper: Int) = apply { val dark = BibleBinding.dark(paper); refPaint.color = if (dark) 0xCCE6E1D6.toInt() else 0x995C5F77.toInt(); skip.color = if (dark) 0x66FFFFFF else 0x66000000; faint.color = MarginPaper.line(paper); dot.color = MarginPaper.dot(paper) }
         private val dst = RectF()
         private val into = RectF()
 
