@@ -243,6 +243,9 @@ class LiveInk(private val host: View, private val meshes: Strokes.MeshCache, pri
         canvas.restore()
     }
 
+    /** Draws [w] at the top left of [canvas] as it would draw under the pen ([Rehearsal]). */
+    fun rehearse(canvas: Canvas, w: WetInk, k: Float) { canvas.scale(k, k); drawWet(canvas, w, k, WetGrain.Grid.of(k, 0.0, 0.0)) }
+
     private fun wets(surface: Id): List<WetInk> {
         val w = wet
         val out = handing.filter { it.surface == surface }

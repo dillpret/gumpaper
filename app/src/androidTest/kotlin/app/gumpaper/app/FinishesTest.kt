@@ -15,6 +15,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,6 +40,8 @@ import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.ink.FinishInk
+import app.gumpaper.ink.Flecks
 import app.gumpaper.store.HeavyDataset
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.text.layout.NotebookBinding
@@ -117,6 +120,16 @@ class FinishesTest {
         n.doc.perform(Edit(Id.new(), n.book.id, listOf(Op.AddObject(PlacedObject(at, look, x, y).looking(look)))))
     }
 
+    /** Dillon's log of 2026-12-30: the first glitter stroke stopped for a tenth of a second while flecks of a size nobody had made ahead were made. */
+    @Test fun flecksOfEverySizeAreReadyBeforeThePen() {
+        for (f in listOf(Finish.GLITTER, Finish.METALLIC)) {
+            Flecks.warm(BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f, finish = f))
+            val ready = Flecks.ready
+            for (k in 1..60) Flecks.look(FinishInk.fieldOf(f)!!, k.toDouble())
+            assertEquals("made only when drawn, $f", ready, Flecks.ready)
+        }
+    }
+
     @Test fun areChosenOnTheBenchesAndKeptByWhatWasMade() {
         val graph = AppGraph.get(inst.targetContext); val bible = bible(graph)
         val book = graph.onSaveThread { store -> NotebookShelf.newDraft(store, bible.bag, NotebookBinding(), System.currentTimeMillis(), Id::new).also { NotebookShelf.bind(store, it.id, System.currentTimeMillis(), Id::new) } }
@@ -130,6 +143,11 @@ class FinishesTest {
             try {
                 val pen = w { makeTool(ToolType.PEN)!! }.also { made += it }
                 w { bench!!.commit((look(pen) as BrushStyle).copy(argb = 0xFFB8862B.toInt(), sizeMm = 1.4f)) }
+                // The colour mixer is built when it is asked for, straight under its button.
+                fun mixer() = w { find(this) { it.contentDescription?.toString() == "Hue" } }
+                assertEquals(null, mixer())
+                w { find(this) { (it as? TextView)?.text?.toString() == "Mix a colour" }!!.performClick() }
+                assertTrue("the mixer opens", mixer() != null)
                 w { closeBench() }; st { bag.closeWorkshop(); openNotebook(book) }
                 waitFor("notebook") { st { notebook!!.view.let { it.tiles.busy == 0 && it.pxPerMm > 0f } } }
                 val page = st { notebook!!.pages.all[0].id }; val (x, y) = st { width * 0.3f to height * 0.35f }

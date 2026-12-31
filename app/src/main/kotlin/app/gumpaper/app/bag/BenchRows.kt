@@ -22,7 +22,7 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
     var target: LinearLayout = controls
         private set
 
-    private val inTurn = BuildInTurn(controls, atOnce = 2)
+    private val inTurn = BuildInTurn(controls, atOnce = 1)
     private var opened = false
 
     /** Empties the bench for new controls. The first time they appear in turn, top first; a rebuild is all at once. */
@@ -104,14 +104,28 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
         return show
     }
 
-    /** A precise colour mixer (UX-14): hue, strength and lightness; a mixed colour joins the swatch box. */
+    /**
+     * A precise colour mixer (UX-14): hue, strength and lightness; a mixed colour joins the swatch
+     * box. It is built when it is first asked for: most visits to a bench never open it.
+     */
     fun mixer(now: () -> Int, preview: (Int) -> Unit, keep: (Int) -> Unit) {
+        val place = target; val at = target.childCount + 1
+        var box: View? = null
+        val open = Ui.iconTextPill(context, IconDrawable.Icon.MIX, "Mix a colour") {
+            val b = box
+            if (b == null) place.addView(mixerBox(now, preview, keep).also { box = it }, at)
+            else b.visibility = if (b.visibility == VISIBLE) GONE else VISIBLE
+        }.apply { elevation = 0f; textSize = 14f }
+        place.addView(open, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
+    }
+
+    private fun mixerBox(now: () -> Int, preview: (Int) -> Unit, keep: (Int) -> Unit): View {
         val hsv = FloatArray(3); Color.colorToHSV(now(), hsv)
         val sample = View(context)
         fun paint() { sample.setBackgroundColor(Color.HSVToColor(hsv)) }
         paint()
         val sliders = listOf("Hue" to 360f, "Strength" to 1f, "Lightness" to 1f)
-        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = GONE }
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         sliders.forEachIndexed { i, (n, max) ->
             // Each slider's track shows what it changes: the rainbow, grey to colour, dark to light.
             val track = when (i) {
@@ -138,8 +152,6 @@ class BenchRows(private val context: Context, private val controls: LinearLayout
                 keep(Color.HSVToColor(hsv))
             }).apply { elevation = 0f })
         })
-        target.addView((Ui.iconTextPill(context, IconDrawable.Icon.MIX, "Mix a colour") { box.visibility = if (box.visibility == VISIBLE) GONE else VISIBLE }).apply { elevation = 0f; textSize = 14f },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6f).toInt() })
-        target.addView(box)
+        return box
     }
 }

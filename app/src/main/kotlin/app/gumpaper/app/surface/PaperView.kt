@@ -73,6 +73,9 @@ abstract class PaperView(
     val painter = TilePainter(tiles, budget)
     /** Wet and fresh ink. */
     val live = LiveInk(this, meshes, painter)
+    private val rehearsal = Rehearsal(live)
+    /** An ink in [style] is in hand: it is made ready before the pen comes down. */
+    fun expect(style: BrushStyle) = rehearsal.play(style, pxPerMm)
     /** Clippings, photos, stickers, notes and scraps lying on the paper (OBJECT-09). */
     val layer: LyingLayer = LyingLayer(this, tiles, painter, live, doc, { style(it) }, { paper, x, y -> onScreen(paper, x, y) }, { paperOn(it) })
 
@@ -249,7 +252,7 @@ abstract class PaperView(
 
     open fun release() {
         doc.removeListener(inkListener)
-        glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release()
+        glide?.cancel(); painter.dropSnaps(); tiles.shutdown(); live.release(); rehearsal.release()
     }
 
     protected companion object {
