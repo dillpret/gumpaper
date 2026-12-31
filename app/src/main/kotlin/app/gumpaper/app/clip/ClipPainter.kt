@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import app.gumpaper.app.ui.Ui
@@ -25,9 +27,9 @@ import java.util.concurrent.Executors
 /**
  * Draws placed clippings (scripture and pasted text) for one view (the Bible page, the margin, a notebook), the
  * same way in all. Text is typeset on a worker the first time a clipping shows at a width; the
- * scrap bitmap (with the clipping's own ink, CLIP-07) is drawn at the view's zoom and kept, a few
- * re-rendered per frame after a zoom or an ink change, the stale one shown meanwhile, so a zoom
- * or a scroll never stalls a frame (as margin clippings do). A clipping is drawn turned and
+ * scrap bitmap (with the clipping's own ink, CLIP-07) is drawn at the view's zoom and kept; after
+ * a zoom, a new width or an ink change the worker draws it again, the old one shown meanwhile, so
+ * nothing done with a clipping in the fingers stalls a frame (as margin clippings do). A clipping is drawn turned and
  * scaled about its top-left (OBJECT-09), with tape across its top corners when taped (CLIP-05).
  */
 class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.MeshCache) {
@@ -43,7 +45,6 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
     private val latest = ConcurrentHashMap<Id, FrozenLayout>()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val dst = RectF()
-    private var renders = 0
     private val renderer = TileRenderer(meshes)
 
     /** The clipping's own ink in a region of it, or null where clippings take no ink. */
@@ -55,7 +56,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
     var behind = false
         private set
 
-    fun beginFrame() { renders = RENDERS_PER_FRAME; behind = false }
+    fun beginFrame() { behind = false }
 
     /** The clipping's layout at its width if typeset, else null (and typesetting starts). */
     fun layout(c: ScriptureClip): FrozenLayout? {
@@ -81,7 +82,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
     fun seed(c: ScriptureClip, l: FrozenLayout) { val key = Setting(c.id, c.words, c.widthMm); layouts[key] = l; asked += key; latest[c.id] = l }
 
     /** [clip]'s ink changed: redraw its bitmap soon (the stale one shows until then). */
-    fun inkChanged(clip: Id) { bitmaps[clip]?.stale = true }
+    fun inkChanged(clip: Id) { bitmaps[clip]?.stale = true; if (clip in drawing) dirtied += clip }
 
     /** The tile epoch [c]'s bitmap was drawn at, or -1 when it has none. */
     fun epochOf(c: Id): Long = (bitmaps[c]?.epoch ?: -1L).let { e -> bands[c]?.let { minOf(e, it.epoch) } ?: e }
@@ -91,27 +92,20 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
      * on paper [behindArgb] (for the shadow). [lifted] draws it raised off the paper (held).
      */
     fun draw(canvas: Canvas, c: ScriptureClip, x: Float, y: Float, k: Float, behindArgb: Int, lifted: Boolean = false) {
-        // While a new width is typeset (the grip being dragged), the last layout shows: it never vanishes.
-        val l = layout(c) ?: latest[c.id]?.also { behind = true } ?: run { behind = true; return }
         val zoom = k * c.scale
-        val have = bitmaps[c.id]
-        val usable = have != null && have.layout === l && have.look == c.look
-        // A long paste is as sharp as one bitmap gets; the part on screen is drawn sharper over it.
+        // While a new width is typeset (the grip being dragged), the last layout shows: it never vanishes.
+        val set = layout(c) ?: latest[c.id]?.also { behind = true }
+        val shown = current(c, set, zoom, behindArgb, lifted) ?: run { behind = true; return }
+        val l = shown.layout; val bmp = shown.bmp
         val sharp = minOf(zoom, art.sharpest(l, c.look))
-        val bmp = if (usable && ((have!!.zoom == sharp && !have.stale) || renders <= 0)) { if (have.zoom != sharp || have.stale) behind = true; have.bmp } else {
-            renders--
-            val epoch = epochNow()
-            val ink = inkOf?.invoke(c.id, c.visible).orEmpty()
-            art.render(l, art.binding(c), sharp, behindArgb, ink, renderer, c.look, art.referenceLine(c)).also { have?.bmp?.recycle(); bitmaps[c.id] = Cached(it, sharp, l, c.look, epoch) }
-        }
         canvas.save()
         canvas.translate(x, y)
         if (c.rotDeg != 0f) canvas.rotate(c.rotDeg)
         if (lifted) {
             // Held up off the page: a deeper, offset shadow and a hair larger (OBJECT-09).
             liftShadow.maskFilter = liftBlur(k)
-            val v = c.visible
-            canvas.drawRect((v.minX * zoom).toFloat() + 0.6f * k, (v.minY * zoom).toFloat() + 1.6f * k, (v.maxX * zoom).toFloat() + 0.6f * k, (v.maxY * zoom).toFloat() + 1.6f * k, liftShadow)
+            val v = c.visible; val right = v.maxX + l.widthMm - c.widthMm
+            canvas.drawRect((v.minX * zoom).toFloat() + 0.6f * k, (v.minY * zoom).toFloat() + 1.6f * k, (right * zoom).toFloat() + 0.6f * k, (v.maxY * zoom).toFloat() + 1.6f * k, liftShadow)
         }
         val pad = (art.padOf(c.look) * zoom).toFloat()
         dst.set(-pad, -pad, (l.widthMm * zoom).toFloat() + pad, (l.heightMm * zoom).toFloat() + pad)
@@ -119,6 +113,57 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
         if (sharp < zoom && (l.widthMm + 2 * art.padOf(c.look)) * zoom <= 4096) drawBand(canvas, c, l, zoom, pad, behindArgb)
         if (c.taped) drawTape(canvas, (l.widthMm * zoom).toFloat(), zoom)
         canvas.restore()
+    }
+
+    /**
+     * The picture of [c] to show now. Only one never drawn before is drawn here; one that is out
+     * of date ([set] anew, another size, new ink) shows while [worker] draws the next, because
+     * drawing it takes about two frames' time and a drag or a pinch asks for it at every one.
+     */
+    private fun current(c: ScriptureClip, set: FrozenLayout?, zoom: Float, behindArgb: Int, lifted: Boolean): Cached? {
+        val have = bitmaps[c.id]
+        if (set == null) return have
+        val sharp = minOf(zoom, art.sharpest(set, c.look))
+        if (have == null) return Cached(art.render(set, art.binding(c), sharp, behindArgb, inkOf?.invoke(c.id, c.visible).orEmpty(), renderer, c.look, art.referenceLine(c)), sharp, set, c.look, epochNow()).also { bitmaps[c.id] = it }
+        // Held, it is only stretched a little until it is put down.
+        val near = have.zoom == sharp || lifted && sharp < have.zoom * STRETCH && sharp > have.zoom / STRETCH
+        if (near && !have.stale && have.layout === set && have.look == c.look) return have
+        behind = true
+        ask(c, set, sharp, behindArgb)
+        return have
+    }
+
+    /** The clippings whose picture is being drawn on the worker. */
+    private val drawing = HashSet<Id>()
+    /** Those of them written on since it was begun. */
+    private val dirtied = HashSet<Id>()
+
+    /** Has the picture of [c] drawn on the worker, one at a time: sizes passed on the way are skipped. */
+    private fun ask(c: ScriptureClip, set: FrozenLayout, sharp: Float, behindArgb: Int) {
+        if (!drawing.add(c.id)) return
+        val had = bitmaps[c.id]
+        val epoch = epochNow(); val ink = inkOf?.invoke(c.id, c.visible).orEmpty()
+        val look = art.binding(c); val reference = art.referenceLine(c)
+        worker.execute {
+            val b = runCatching { art.render(set, look, sharp, behindArgb, ink, workerRenderer, c.look, reference).let { b -> b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b } }
+                .onFailure { Log.w("GumPaper", "a clipping was not drawn", it) }.getOrNull()
+            MAIN.post {
+                drawing -= c.id; val again = dirtied.remove(c.id)
+                val old = bitmaps[c.id]
+                // Taken away meanwhile: its picture goes too.
+                if (b == null || released || (had != null && old == null)) { b?.recycle(); return@post }
+                bitmaps[c.id] = Cached(b, sharp, set, c.look, epoch, stale = again)
+                old?.bmp?.recycle()
+                view.invalidate()
+            }
+        }
+    }
+
+    /** A finger rests on [c] and may be about to lift it: its picture is drawn ahead. */
+    fun prepare(c: ScriptureClip, k: Float, behindArgb: Int) {
+        if (bitmaps[c.id] != null) return
+        val set = layout(c) ?: return
+        ask(c, set, minOf(k * c.scale, art.sharpest(set, c.look)), behindArgb)
     }
 
     /** The sharp part of a clipping too long for one bitmap: [top] to [bottom] mm from its padded top. */
@@ -153,7 +198,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
         val ink = inkOf?.invoke(c.id, MmRect(c.visible.minX, from - art.padOf(c.look), c.visible.maxX, to)).orEmpty()
         val look = art.binding(c); val reference = art.referenceLine(c)
         worker.execute {
-            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, bandRenderer, c.look, reference) }
+            val b = runCatching { art.renderBand(l, look, zoom, behindArgb, from, to, ink, workerRenderer, c.look, reference) }
                 .onFailure { Log.w("GumPaper", "part of a clipping was not drawn", it) }.getOrNull()
             view.post {
                 banding -= c.id
@@ -161,7 +206,7 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
             }
         }
     }
-    private val bandRenderer = TileRenderer(meshes)
+    private val workerRenderer = TileRenderer(meshes)
     private var released = false
 
     private val liftShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
@@ -183,7 +228,9 @@ class ClipPainter(private val view: View, val art: ClipArt, meshes: Strokes.Mesh
     fun release() { bitmaps.values.forEach { it.bmp.recycle() }; bitmaps.clear(); bands.values.forEach { it.bmp.recycle() }; bands.clear(); released = true }
 
     companion object {
-        const val RENDERS_PER_FRAME = 2
+        /** How far a held clipping's picture is stretched or shrunk before it is drawn again. */
+        private const val STRETCH = 1.6f
+        private val MAIN = Handler(Looper.getMainLooper())
         const val TAPE_LEN_MM = 13.0
         const val TAPE_W_MM = 4.6
 

@@ -11,6 +11,11 @@ app. The everyday build is published with these words. How to pick the next numb
 - Pages with a fixed height scroll one under another as before, or are shown one at a time. You can switch that whenever you like at the top of the page overview.
 - A notebook made earlier as one endless canvas opens with that canvas as its first page, and can now have more pages.
 
+## 1.0.1
+
+- Resizing, pinching or dragging a clipping in a notebook is smoother.
+- Going to another book of the Bible no longer waits for its margin notes. They follow a moment later, and their clippings fade in.
+
 ## 1.0.0
 
 - The first version for real notes. From here on, every update keeps everything you have saved.
