@@ -112,7 +112,7 @@ internal abstract class OwnPages<B : Any>(context: Context, protected val graph:
     /** What shows round the page, in millimetres. */
     protected abstract fun behind(c: Canvas, w: Float, h: Float)
 
-    override fun release() { turn++; worker.shutdownNow() }
+    override fun release() { turn++; worker.shutdownNow(); drawn = null }
 
     protected companion object {
         /** The longest side of a picture, in pixels. */
