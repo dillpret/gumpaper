@@ -4,10 +4,16 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
-## 0.11.0
+## 1.1.0
 
 - Bibles and notebooks no longer have page edges, neither gilt, coloured nor plain. They are gone from the bag, from the open book and from the binding workshops. Books you have already bound simply show without them.
 - The thin strip of cover behind an open page stays.
+
+## 1.0.0
+
+- The first version for real notes. From here on, every update keeps everything you have saved.
+- Installing it over an earlier everyday version keeps your bag as it is.
+- It is otherwise the same app as 0.10.0.
 
 ## 0.10.0
 

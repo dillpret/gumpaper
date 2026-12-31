@@ -67,8 +67,8 @@ import java.security.MessageDigest
  * Fills a new database with a little of everything the app can save, through the same code the app
  * saves with: bound Bibles with marks and notes, the bag with every kind of tool and holder, a
  * notebook and an endless scrapbook with every kind of thing in every look, the wastebasket, and
- * undo and redo steps for each. It is the full bag that is backed up, restored and updated before
- * 1.0 (WU-35); `./gradlew :store:saveSampleData` keeps it as saved data for later builds to open
+ * undo and redo steps for each. It is the full bag that is backed up, restored and updated
+ * (WU-35); `./gradlew :store:saveSampleData` keeps it as saved data for later builds to open
  * (see OlderDataTest). When the app learns to save something new, add it here: SampleDataTest names
  * the kinds that are missing.
  *
@@ -91,7 +91,7 @@ object SampleData {
 
     /** A pen, pencil or tint in every look that ink can have. */
     val INKS: List<BrushStyle> = listOf(
-        BrushStyle(ToolType.PEN, 0xFFE8D9B5.toInt(), 0.8f, nib = Nib.CHISEL, nibAngleDeg = 40f, finish = Finish.GLOSSY, body = Body.ACADEMIA),
+        BrushStyle(ToolType.PEN, 0xFFE8D9B5.toInt(), 0.8f, nib = Nib.CHISEL, nibAngleDeg = 40f, finish = Finish.GLOSSY, body = Body.ACADEMIA, smoothing = 0.6f),
         BrushStyle(ToolType.PEN, 0xFFC9A24B.toInt(), 1.2f, pressureWidth = true, finish = Finish.METALLIC, body = Body.POP),
         BrushStyle(ToolType.PEN, 0xFFE79AB0.toInt(), 1.4f, finish = Finish.GLITTER),
         BrushStyle(ToolType.PEN, 0xFFA9CDBE.toInt(), 1f, grain = 0.7f, texture = InkTexture.SPLOTCHY),
@@ -105,7 +105,7 @@ object SampleData {
         val triangle = Outline(listOf(doubleArrayOf(2.0, 2.0, 43.0, 6.0, 20.0, 33.0)))
         CutShape.entries.map { SurfaceKind.PHOTO to ObjectLook(shape = it, cut = if (it == CutShape.FREE) triangle else null, crop = MmRect(3.0, 2.0, 40.0, 33.0)) } +
             FrameStyle.entries.map { SurfaceKind.PHOTO to ObjectLook(frame = it, frameMm = if (it == FrameStyle.NONE) 0.0 else 4.0, finish = Finish.GLOSSY) } +
-            CutEdge.entries.mapIndexed { i, e -> SurfaceKind.SCRAP to ObjectLook(edge = e, seed = i + 3, paperArgb = 0xFFE8D9B5.toInt(), texture = 0.5f) } +
+            CutEdge.entries.mapIndexed { i, e -> SurfaceKind.SCRAP to ObjectLook(edge = e, seed = i + 3, paperArgb = 0xFFE8D9B5.toInt(), texture = 0.5f, crinkled = i % 2 == 1) } +
             SheetPattern.entries.map { SurfaceKind.SCRAP to ObjectLook(pattern = it, patternMm = 6.0) } +
             SheetRuling.entries.map { SurfaceKind.STICKY_NOTE to ObjectLook(ruling = it, rulingMm = 5.0, paperArgb = 0xFFFBE58A.toInt()) } +
             Finish.entries.map { SurfaceKind.STICKER to ObjectLook(finish = it, paperArgb = 0xFFE0607E.toInt(), borderMm = 1.0) } +
@@ -192,8 +192,8 @@ object SampleData {
 
         fun bibles() {
             val source = BibleImport.import(store, BiblePackage.read { files[it]?.toByteArray() }, Id.new(), now)
-            bible = BibleShelf.bind(store, bag, source, BibleBinding(footnoteMarkers = true), measurer, now, Id::new)
-            chapters = BibleShelf.bind(store, bag, source, BibleBinding(chapterPages = true, justify = false), measurer, now + 1, Id::new)
+            bible = BibleShelf.bind(store, bag, source, BibleBinding(footnoteMarkers = true, marginTexture = "linen"), measurer, now, Id::new)
+            chapters = BibleShelf.bind(store, bag, source, BibleBinding(chapterPages = true, justify = false, marginLikePage = true), measurer, now + 1, Id::new)
             bibleDoc = docOf(bible)
             val scrolls = BibleShelf.scrolls(store, bible)
             val page = scrolls[0].surface

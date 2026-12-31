@@ -14,7 +14,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import org.junit.Ignore
 
 /**
  * Opens data saved by earlier builds with this one (ADR 0009). `src/test/resources/older` holds one
@@ -22,16 +21,19 @@ import org.junit.Ignore
  * written by the code of that time. Each is upgraded as at launch, compared with what it held, read
  * back in full, and every undo step in it is taken and redone.
  *
- * Once this is on, a build that changes what is saved has to add its own (see [thisBuildsOwnDataIsKept]).
+ * What 1.0 or later saved must come through an upgrade unchanged, value for value. Data from before it
+ * has to open, read back and undo, but its values are not compared: two steps started the bag's undo
+ * history over on purpose (ADR 0035).
+ *
+ * A build that changes what is saved has to add its own (see [thisBuildsOwnDataIsKept]).
  */
-@Ignore("Off until 1.0: nothing saved before then has to be kept. See the README.")
 class OlderDataTest {
     private val dir = Files.createTempDirectory("gp-older").toFile()
 
     /** Runs [check] on every kept database and names all that fail, not only the first. */
     private fun each(check: (name: String, file: File) -> Unit) {
         val kept = kept()
-        assertTrue(kept.size >= 19, "the saved data is missing: ${kept.map { it.name }}")
+        assertTrue(kept.size >= 20, "the saved data is missing: ${kept.map { it.name }}")
         val failed = kept.mapNotNull { f ->
             val copy = File(dir, f.name.removeSuffix(".gz"))
             GZIPInputStream(f.inputStream()).use { i -> copy.outputStream().use(i::copyTo) }
@@ -59,7 +61,7 @@ class OlderDataTest {
                 assertEquals("ok", db.queryOne("PRAGMA integrity_check") { it.string(0) })
                 assertEquals(emptyList(), db.query("PRAGMA foreign_key_check") { it.string(0) }, "rows that point at nothing")
                 assertEquals(fresh, shape(db))
-                for ((table, own) in columns) {
+                if (from >= VERSION_ONE) for ((table, own) in columns) {
                     val rewritten = REWRITTEN.filter { from < it.step && it.table == table }.map { it.column }
                     val still = own - rewritten.toSet()
                     fun List<List<String>>.kept() = map { r -> r.filterIndexed { i, _ -> own[i] in still } }
@@ -111,9 +113,11 @@ class OlderDataTest {
         opened(file) { db ->
             val store = Store(db)
             for (bag in store.bags()) {
-                val had = store.stationery(bag.id).filter { it.trashedAt == null }.map { it.id }
+                // What is in the open bag: a tool in a holder that was thrown away waits with it.
+                fun open() = Workshop.load(store, bag.id, SaveQueue(store, { _, _ -> }), { store.internStyle(it, Id.new()) }).contents
+                val had = open().items.map { it.stationery.id }
                 StarterBag.seedIfEmpty(store, bag.id, Id::new, 1)
-                val now = Workshop.load(store, bag.id, SaveQueue(store, { _, _ -> }), { store.internStyle(it, Id.new()) }).contents
+                val now = open()
                 assertTrue(now.items.map { it.stationery.id }.containsAll(had))
                 assertNotNull(now.items.firstOrNull { it.stationery.tool == ToolType.LETTERING })
             }
@@ -129,7 +133,8 @@ class OlderDataTest {
     @Test fun thisBuildsOwnDataIsKept() {
         val name = sample { nameOf(it) }
         assertTrue(kept().any { it.name == name }, "$name is not kept: run ./gradlew -Pgumpaper.jvmOnly=true :store:saveSampleData and commit it")
-        each { n, file -> assertEquals("$n.gz", JdbcDb(file.path).use(::nameOf), "a kept file is named after what is in it") }
+        // Before 1.0 the bag's writing was kept in tables that are gone, which the names still speak of.
+        each { n, file -> JdbcDb(file.path).use { if (it.userVersion >= VERSION_ONE) assertEquals("$n.gz", nameOf(it), "a kept file is named after what is in it") } }
     }
 
     /** A table or column that is always empty in the sample would never be tried on a later build. */
@@ -144,8 +149,11 @@ class OlderDataTest {
     private class Rewrite(val step: Int, val table: String, val column: String)
 
     companion object {
-        /** Each needs a test of its own for the new values: step 16 has one in MigratorTest. */
-        private val REWRITTEN = listOf(Rewrite(16, "surface", "height_mm"))
+        /** The schema 1.0 saves in: from it on, no update may lose or change anything. */
+        private const val VERSION_ONE = 21
+
+        /** Each needs a test of its own for the new values, like step 16's in MigratorTest. */
+        private val REWRITTEN = emptyList<Rewrite>()
 
         /** What this build has columns for but never saves. */
         private val NEVER_FILLED = setOf("annotation.start", "heading.trashed_at")
