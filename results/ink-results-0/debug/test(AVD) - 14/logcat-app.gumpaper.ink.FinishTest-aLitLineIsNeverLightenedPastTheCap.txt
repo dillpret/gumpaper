@@ -1,0 +1,25 @@
+12-31 15:30:07.433  2508  2525 I TestRunner: started: aLitLineIsNeverLightenedPastTheCap(app.gumpaper.ink.FinishTest)
+12-31 15:30:07.442  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:07.457  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:07.781   838   864 I PermissionControllerServiceImpl: Updating user sensitive for user 0
+12-31 15:30:08.253  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:08.573  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:08.933  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:09.220  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:09.440  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:09.688  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:09.915  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:10.138  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:10.364  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:10.475  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:10.792  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:11.015  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:11.388  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:11.647  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:11.860  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:12.073  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:12.287  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:12.510  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:12.729  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:12.991  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:13.232  2508  2525 I TestRunner: finished: aLitLineIsNeverLightenedPastTheCap(app.gumpaper.ink.FinishTest)

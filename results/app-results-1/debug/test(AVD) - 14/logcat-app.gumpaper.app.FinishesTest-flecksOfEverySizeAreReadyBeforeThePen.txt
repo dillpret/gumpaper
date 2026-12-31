@@ -1,0 +1,2 @@
+12-31 15:41:02.266  2538  2558 I TestRunner: started: flecksOfEverySizeAreReadyBeforeThePen(app.gumpaper.app.FinishesTest)
+12-31 15:41:02.567  2538  2558 I TestRunner: finished: flecksOfEverySizeAreReadyBeforeThePen(app.gumpaper.app.FinishesTest)

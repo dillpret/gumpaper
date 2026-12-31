@@ -1,0 +1,10 @@
+12-31 15:37:03.395  2690  2710 I TestRunner: started: everyPictureIsThereInLightAndDark(app.gumpaper.app.HelpGuideTest)
+12-31 15:37:03.432   517  2274 W InputManager-JNI: Input channel object '203a12b app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:37:03.566   837   889 D EGL_emulation: app_time_stats: avg=506.98ms min=43.71ms max=970.26ms count=2
+12-31 15:37:03.748   517  1684 I ImeTracker: com.android.launcher3:4a2c32bd: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:37:03.749   517  1684 I ImeTracker: com.android.launcher3:4a2c32bd: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:37:03.755   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 6544(475KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 12MB/24MB, paused 27us,31us total 185.152ms
+12-31 15:37:03.848  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@af5082d
+12-31 15:37:03.855   517  2274 W InputManager-JNI: Input channel object 'bec2673 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:37:04.007  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 37191(1767KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 18MB/37MB, paused 22us,14us total 154.263ms
+12-31 15:37:04.240  2690  2710 I TestRunner: finished: everyPictureIsThereInLightAndDark(app.gumpaper.app.HelpGuideTest)

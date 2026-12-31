@@ -1,0 +1,2 @@
+12-31 15:30:13.608  2508  2525 I TestRunner: started: atAnotherZoomNothingOldIsLeftToShow(app.gumpaper.ink.TileCacheTest)
+12-31 15:30:13.654  2508  2525 I TestRunner: finished: atAnotherZoomNothingOldIsLeftToShow(app.gumpaper.ink.TileCacheTest)

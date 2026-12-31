@@ -1,0 +1,194 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="45" failures="0" errors="0" skipped="2" time="0.000" timestamp="2026-12-31T15:53:50" hostname="localhost">
+  <testsuite name="app.gumpaper.app.BackupScreenTest" tests="4" failures="0" errors="0" skipped="0" time="23.787" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aDamagedBagIsSaidBeforeItIsOpened" classname="app.gumpaper.app.BackupScreenTest" time="13.581" />
+    <testcase name="aRestoreComesUpInItsOwnColours" classname="app.gumpaper.app.BackupScreenTest" time="8.858" />
+    <testcase name="theDailyFileOfAnotherBagIsNotWrittenOver" classname="app.gumpaper.app.BackupScreenTest" time="0.937" />
+    <testcase name="aBagThatOpensNoMoreIsSetAsideNotDeleted" classname="app.gumpaper.app.BackupScreenTest" time="0.411" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.BagPlaceTest" tests="1" failures="0" errors="0" skipped="0" time="8.331" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="theEraserHasItsSizeWhileDecorating" classname="app.gumpaper.app.BagPlaceTest" time="8.331" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.BooksInBagTest" tests="1" failures="0" errors="0" skipped="0" time="9.899" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="booksMoveTurnAndChangeDividers" classname="app.gumpaper.app.BooksInBagTest" time="9.899" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.ChangeBookTest" tests="1" failures="0" errors="0" skipped="0" time="35.331" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aWrittenNotebookGoesOntoDarkPaperAndBack" classname="app.gumpaper.app.ChangeBookTest" time="35.331" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.ClippingTest" tests="1" failures="0" errors="0" skipped="0" time="94.184" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="cutPlaceFollowMoveTapeAndWrite" classname="app.gumpaper.app.ClippingTest" time="94.184" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.DebugModeTest" tests="2" failures="0" errors="0" skipped="0" time="15.881" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aLogIsWrittenFromStartToStop" classname="app.gumpaper.app.DebugModeTest" time="9.694" />
+    <testcase name="thePenIsRecordedOnlyWhenAsked" classname="app.gumpaper.app.DebugModeTest" time="6.187" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.EverydaySlipsTest" tests="2" failures="0" errors="0" skipped="0" time="15.634" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="booksStayInSightAndEachOnItsOwnDivider" classname="app.gumpaper.app.EverydaySlipsTest" time="6.893" />
+    <testcase name="screenReadersFindTheToolsTheBagAndTheWords" classname="app.gumpaper.app.EverydaySlipsTest" time="8.741" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.FailureScreenTest" tests="4" failures="0" errors="0" skipped="0" time="71.653" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="halfAnExportIsNeverShared" classname="app.gumpaper.app.FailureScreenTest" time="0.077" />
+    <testcase name="writingGoesOnAndIsSavedOnceThereIsRoom" classname="app.gumpaper.app.FailureScreenTest" time="13.522" />
+    <testcase name="aBibleThatCannotBeBoundIsBoundLater" classname="app.gumpaper.app.FailureScreenTest" time="12.594" />
+    <testcase name="aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash" classname="app.gumpaper.app.FailureScreenTest" time="45.460" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.FirstStrokeTest" tests="1" failures="0" errors="0" skipped="0" time="17.485" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aBenchOpens" classname="app.gumpaper.app.FirstStrokeTest" time="17.485" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.GuidePicturesTest" tests="1" failures="0" errors="0" skipped="1" time="0.001" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="takeThem" classname="app.gumpaper.app.GuidePicturesTest" time="0.001">
+      <skipped>org.junit.AssumptionViolatedException: only for ./gradlew :app:refreshGuidePictures
+	at org.junit.Assume.assumeTrue(Assume.java:68)
+	at app.gumpaper.app.GuidePicturesTest.takeThem(GuidePicturesTest.kt:178)
+</skipped>
+    </testcase>
+  </testsuite>
+  <testsuite name="app.gumpaper.app.HeavyScrollTest" tests="1" failures="0" errors="0" skipped="0" time="95.853" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="heavyBibleScrollsWithoutBarePaper" classname="app.gumpaper.app.HeavyScrollTest" time="95.853" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.HelpGuideTest" tests="2" failures="0" errors="0" skipped="0" time="17.157" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="opensFromStudyAndGoesBackToTheSamePlace" classname="app.gumpaper.app.HelpGuideTest" time="16.313" />
+    <testcase name="everyPictureIsThereInLightAndDark" classname="app.gumpaper.app.HelpGuideTest" time="0.844" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.InkDryingTest" tests="1" failures="0" errors="0" skipped="0" time="0.003" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="dryingInkKeepsInsideTheWritingArea" classname="app.gumpaper.app.InkDryingTest" time="0.003" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.KeepsUpTest" tests="2" failures="0" errors="0" skipped="0" time="391.626" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="inksInANotebook" classname="app.gumpaper.app.KeepsUpTest" time="224.017" />
+    <testcase name="inABible" classname="app.gumpaper.app.KeepsUpTest" time="167.609" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.KeepsakeCollectionTest" tests="1" failures="0" errors="0" skipped="0" time="23.685" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="twoThousandUsesFling" classname="app.gumpaper.app.KeepsakeCollectionTest" time="23.685" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.KeepsakeWritingTest" tests="1" failures="0" errors="0" skipped="0" time="9.047" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aClippingShowsWhatWasTagged" classname="app.gumpaper.app.KeepsakeWritingTest" time="9.047" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.MarginNotesTest" tests="4" failures="0" errors="0" skipped="0" time="57.948" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="theBibleDoesNotWaitForAnotherBooksNotes" classname="app.gumpaper.app.MarginNotesTest" time="13.354" />
+    <testcase name="theDividerTakesThePapersColour" classname="app.gumpaper.app.MarginNotesTest" time="0.007" />
+    <testcase name="theDividerLeavesTheControlsWhereTheyAre" classname="app.gumpaper.app.MarginNotesTest" time="17.071" />
+    <testcase name="aPictureGoesIntoTheNoteInHandAndOverTheDivider" classname="app.gumpaper.app.MarginNotesTest" time="27.516" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.NotebookTest" tests="1" failures="0" errors="0" skipped="0" time="32.366" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="emptiedPagesGoOnceTheyAreOutOfSight" classname="app.gumpaper.app.NotebookTest" time="32.366" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.PhotoTest" tests="2" failures="0" errors="0" skipped="0" time="88.330" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="onTheBibleAndInItsMargin" classname="app.gumpaper.app.PhotoTest" time="40.000" />
+    <testcase name="notesPapersAndStickersFromTheBag" classname="app.gumpaper.app.PhotoTest" time="48.330" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.RulerTest" tests="2" failures="0" errors="0" skipped="0" time="56.984" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="isChangedAndUsedInTheBag" classname="app.gumpaper.app.RulerTest" time="22.819" />
+    <testcase name="rulesTapeAndTheEraserInANotebook" classname="app.gumpaper.app.RulerTest" time="34.165" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.SameTouchTest" tests="1" failures="0" errors="0" skipped="0" time="0.004" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="carryingLosesNoneOfTheWay" classname="app.gumpaper.app.SameTouchTest" time="0.004" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.StudyScreenTest" tests="1" failures="0" errors="0" skipped="0" time="249.813" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="bindReadWriteUndoJumpZoom" classname="app.gumpaper.app.StudyScreenTest" time="249.813" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.TapeOnPaperTest" tests="2" failures="0" errors="0" skipped="0" time="57.307" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aBorderedStickerShowsThePageThroughIt" classname="app.gumpaper.app.TapeOnPaperTest" time="0.410" />
+    <testcase name="tapeJoinsHoldsAndLetsGo" classname="app.gumpaper.app.TapeOnPaperTest" time="56.897" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.TornEdgeTest" tests="2" failures="0" errors="0" skipped="0" time="0.390" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aTornPieceShowsItsPapersCore" classname="app.gumpaper.app.TornEdgeTest" time="0.158" />
+    <testcase name="everyTornThingLooksTorn" classname="app.gumpaper.app.TornEdgeTest" time="0.232" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.WetInkTest" tests="1" failures="0" errors="0" skipped="0" time="0.128" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aWetHighlightIsTheStrokeItDriesTo" classname="app.gumpaper.app.WetInkTest" time="0.128" />
+  </testsuite>
+  <testsuite name="app.gumpaper.app.WholeBagTest" tests="1" failures="0" errors="0" skipped="1" time="0.007" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="beforeTheUpdate" classname="app.gumpaper.app.WholeBagTest" time="0.007">
+      <skipped>org.junit.AssumptionViolatedException: got: &lt;false&gt;, expected: is &lt;true&gt;
+	at org.junit.Assume.assumeThat(Assume.java:106)
+	at org.junit.Assume.assumeTrue(Assume.java:50)
+	at app.gumpaper.app.WholeBagTest.beforeTheUpdate(WholeBagTest.kt:202)
+</skipped>
+    </testcase>
+  </testsuite>
+  <testsuite name="app.gumpaper.app.WorkshopTouchTest" tests="2" failures="0" errors="0" skipped="0" time="37.662" timestamp="2026-12-31T15:53:50" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="aLineOrRubOutShowsUnderThePenAsItStays" classname="app.gumpaper.app.WorkshopTouchTest" time="25.469" />
+    <testcase name="carriesTurnsAndPutsBack" classname="app.gumpaper.app.WorkshopTouchTest" time="12.193" />
+  </testsuite>
+</testsuites>

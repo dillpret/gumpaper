@@ -1,0 +1,135 @@
+12-31 15:41:01.389  2538  2558 I TestRunner: started: aBackupPlaceThatIsNotAllowedAnyMoreIsSaid(app.gumpaper.app.FailureScreenTest)
+12-31 15:41:01.419  2538  2558 W GumPaper: the backup file is not ours to keep
+12-31 15:41:01.419  2538  2558 W GumPaper: java.lang.SecurityException: No persistable permission grants found for UID 10141 and Uri content://nobody.at.all/...
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3057)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.createException(Parcel.java:3041)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.readException(Parcel.java:3024)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.readException(Parcel.java:2966)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.app.IUriGrantsManager$Stub$Proxy.takePersistableUriPermission(IUriGrantsManager.java:249)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.content.ContentResolver.takePersistableUriPermission(ContentResolver.java:2952)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.keep(BackupPlace.kt:27)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at app.gumpaper.app.backup.Backups.keepDaily(Backups.kt:148)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aBackupPlaceThatIsNotAllowedAnyMoreIsSaid(FailureScreenTest.kt:451)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-31 15:41:01.419  2538  2558 W GumPaper: Caused by: android.os.RemoteException: Remote stack trace:
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at com.android.server.uri.UriGrantsManagerService.takePersistableUriPermission(UriGrantsManagerService.java:376)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.app.IUriGrantsManager$Stub.onTransact(IUriGrantsManager.java:139)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Binder.execTransactInternal(Binder.java:1339)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Binder.execTransact(Binder.java:1275)
+12-31 15:41:01.419  2538  2558 W GumPaper: 
+12-31 15:41:01.555   837   889 D EGL_emulation: app_time_stats: avg=1304.68ms min=1304.68ms max=1304.68ms count=1
+12-31 15:41:01.644   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@a72bc19
+12-31 15:41:01.646   517  1684 W InputManager-JNI: Input channel object '170a9dc Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:41:01.740  2538  2566 D SharedPreferencesImpl: Time required to fsync /data/user/0/app.gumpaper.debug/shared_prefs/backup.xml: [<1: 0, <2: 1, <4: 0, <8: 0, <16: 0, <32: 0, <64: 0, <128: 0, <256: 0, <512: 1, <1024: 0, <2048: 0, <4096: 0, <8192: 0, <16384: 0, >=16384: 0]
+12-31 15:41:01.748   517  1684 I ImeTracker: com.android.launcher3:84a704f: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:41:01.749   517  1684 I ImeTracker: com.android.launcher3:84a704f: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:41:01.766  2538  3138 W GumPaper: the backup did not finish
+12-31 15:41:01.766  2538  3138 W GumPaper: app.gumpaper.store.backup.BackupException: the daily file can't be reached
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.writeDaily(Backups.kt:233)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.backUpDaily$lambda$1(Backups.kt:225)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:41:01.977  2634  2634 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@405683a
+12-31 15:41:01.995   517  1639 W InputManager-JNI: Input channel object '6ea87e0 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:41:02.155  2538  3138 W DocumentsContract: Failed to delete document
+12-31 15:41:02.155  2538  3138 W DocumentsContract: java.lang.IllegalArgumentException: Unknown authority nobody.at.all
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at android.content.ContentResolver.call(ContentResolver.java:2463)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at android.provider.DocumentsContract.deleteDocument(DocumentsContract.java:1469)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.BackupPlace.delete(BackupPlace.kt:80)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.Backups.save$lambda$0(Backups.kt:211)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda10.invoke(D8$$SyntheticClass:0)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:41:02.155  2538  3138 W DocumentsContract: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:41:02.160  2538  3138 W GumPaper: the backup did not finish
+12-31 15:41:02.160  2538  3138 W GumPaper: app.gumpaper.store.backup.BackupException: the file was not written
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.write(BackupPlace.kt:63)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.save$lambda$0(Backups.kt:206)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda10.invoke(D8$$SyntheticClass:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:41:02.160  2538  3138 W GumPaper: Caused by: java.io.IOException: cannot open the file to write
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.openToWrite(BackupPlace.kt:77)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.write(BackupPlace.kt:55)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	... 10 more
+12-31 15:41:02.160  2538  3138 W GumPaper: Caused by: java.io.FileNotFoundException: No content provider: content://nobody.at.all/document/1
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at android.content.ContentResolver.openAssetFileDescriptor(ContentResolver.java:1862)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at android.content.ContentResolver.openFileDescriptor(ContentResolver.java:1689)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at android.content.ContentResolver.openFileDescriptor(ContentResolver.java:1635)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.openToWrite(BackupPlace.kt:76)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	... 11 more
+12-31 15:41:02.210  2538  2538 W GumPaper: the backup was not read
+12-31 15:41:02.210  2538  2538 W GumPaper: app.gumpaper.store.backup.BackupException: the file cannot be opened
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.store.backup.RestoreFile.fetch(RestoreFile.kt:50)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.store.backup.RestoreFile.read(RestoreFile.kt:39)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.read$lambda$0(Backups.kt:261)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda17.invoke(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:41:02.210  2538  2538 W GumPaper: Caused by: java.io.FileNotFoundException: No content provider: content://nobody.at.all/document/1
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at android.content.ContentResolver.openTypedAssetFileDescriptor(ContentResolver.java:2029)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at android.content.ContentResolver.openAssetFileDescriptor(ContentResolver.java:1858)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at android.content.ContentResolver.openInputStream(ContentResolver.java:1528)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.open(BackupPlace.kt:49)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.read$lambda$0$0$0(Backups.kt:261)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$PTbdYB0MdHoL1V_bKj9og4yHskw(Unknown Source:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	... 12 more
+12-31 15:41:02.264  2538  2558 I TestRunner: finished: aBackupPlaceThatIsNotAllowedAnyMoreIsSaid(app.gumpaper.app.FailureScreenTest)

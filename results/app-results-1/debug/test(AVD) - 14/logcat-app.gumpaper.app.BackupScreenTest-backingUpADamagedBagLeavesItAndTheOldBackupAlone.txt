@@ -1,0 +1,33 @@
+12-31 15:31:01.350  2538  2558 I TestRunner: started: backingUpADamagedBagLeavesItAndTheOldBackupAlone(app.gumpaper.app.BackupScreenTest)
+12-31 15:31:01.507   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:02.112  2538  2565 E SQLiteLog: (11) database corruption at line 68773 of [698edb7753]
+12-31 15:31:02.112  2538  2565 E SQLiteLog: (11) database corruption at line 68923 of [698edb7753]
+12-31 15:31:02.112  2538  2565 E SQLiteLog: (11) statement aborts at 9: [INSERT INTO vacuum_db.'filler' SELECT*FROM"main".'filler'] database disk image is malformed
+12-31 15:31:02.112  2538  2565 E SQLiteLog: (11) statement aborts at 2: [VACUUM INTO ?] database disk image is malformed
+12-31 15:31:02.112  2538  2565 E GumPaper: gumpaper.db is damaged
+12-31 15:31:02.115  2538  2565 W GumPaper: the backup did not finish
+12-31 15:31:02.115  2538  2565 W GumPaper: app.gumpaper.store.backup.BackupException: the bag is damaged
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$host$1.copyDatabase(Backups.kt:177)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.store.backup.BackupFile.make(BackupFile.kt:58)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.writeDaily(Backups.kt:238)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.backUpDaily$lambda$1(Backups.kt:225)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:31:02.115  2538  2565 W GumPaper: Caused by: android.database.sqlite.SQLiteDatabaseCorruptException: database disk image is malformed (code 11 SQLITE_CORRUPT)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$host$1.copyDatabase(Backups.kt:176)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	... 12 more
+12-31 15:31:02.160  2538  2558 E SQLiteLog: (11) database corruption at line 68773 of [698edb7753]
+12-31 15:31:02.160  2538  2558 E SQLiteLog: (11) database corruption at line 68923 of [698edb7753]
+12-31 15:31:02.214  2538  2558 I TestRunner: finished: backingUpADamagedBagLeavesItAndTheOldBackupAlone(app.gumpaper.app.BackupScreenTest)

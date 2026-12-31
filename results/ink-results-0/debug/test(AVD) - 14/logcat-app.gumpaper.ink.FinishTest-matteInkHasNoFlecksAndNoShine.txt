@@ -1,0 +1,2 @@
+12-31 15:29:41.558  2508  2525 I TestRunner: started: matteInkHasNoFlecksAndNoShine(app.gumpaper.ink.FinishTest)
+12-31 15:29:41.604  2508  2525 I TestRunner: finished: matteInkHasNoFlecksAndNoShine(app.gumpaper.ink.FinishTest)

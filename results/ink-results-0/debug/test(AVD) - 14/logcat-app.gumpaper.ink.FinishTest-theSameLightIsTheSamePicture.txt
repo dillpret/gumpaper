@@ -1,0 +1,6 @@
+12-31 15:30:06.582  2508  2525 I TestRunner: started: theSameLightIsTheSamePicture(app.gumpaper.ink.FinishTest)
+12-31 15:30:06.889  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:06.916  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:07.027  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:07.371  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:07.425  2508  2525 I TestRunner: finished: theSameLightIsTheSamePicture(app.gumpaper.ink.FinishTest)

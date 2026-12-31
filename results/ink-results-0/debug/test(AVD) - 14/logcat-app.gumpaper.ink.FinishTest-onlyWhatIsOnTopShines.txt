@@ -1,0 +1,2 @@
+12-31 15:30:06.552  2508  2525 I TestRunner: started: onlyWhatIsOnTopShines(app.gumpaper.ink.FinishTest)
+12-31 15:30:06.581  2508  2525 I TestRunner: finished: onlyWhatIsOnTopShines(app.gumpaper.ink.FinishTest)

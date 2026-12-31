@@ -1,0 +1,200 @@
+12-31 15:50:37.134  2540  2560 I TestRunner: started: twoThousandWordsLieOnACanvasAndScroll(app.gumpaper.app.PasteTest)
+12-31 15:50:37.142  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:50:37.149   837   878 D SplashScreenView: Build android.window.SplashScreenView{3eb6d94 V.E...... ......ID 0,0-0,0}
+12-31 15:50:37.149   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:50:37.149   837   878 D SplashScreenView: Branding: view: android.view.View{b18f03d G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:50:37.151  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:50:37.151  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:50:37.152  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:50:37.157  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@bb39095 in: PRE_ON_CREATE
+12-31 15:50:37.158  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:50:37.160   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:50:37.242  1270  1600 D EGL_emulation: app_time_stats: avg=939.48ms min=499.05ms max=1379.91ms count=2
+12-31 15:50:37.344  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@bb39095 in: CREATED
+12-31 15:50:37.345  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@bb39095
+12-31 15:50:37.349  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@bb39095 in: STARTED
+12-31 15:50:37.349  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@bb39095
+12-31 15:50:37.350  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@bb39095 in: RESUMED
+12-31 15:50:37.351  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@bb39095
+12-31 15:50:37.396  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:50:37.684   837   889 D EGL_emulation: app_time_stats: avg=1086.89ms min=57.33ms max=2116.45ms count=2
+12-31 15:50:37.854   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:50:37.854   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +708ms
+12-31 15:50:37.884   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ddbcf00
+12-31 15:50:37.890   517   582 W InputManager-JNI: Input channel object '54c7b5d Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:50:37.891  1270  1297 I ImeTracker: com.android.launcher3:99fb16ea: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:50:37.895   517   905 I ImeTracker: com.android.launcher3:99fb16ea: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:50:38.085   517   582 I ImeTracker: app.gumpaper.debug:38399ebc: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:50:38.088   517   582 I ImeTracker: app.gumpaper.debug:38399ebc: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:50:38.297  2540  2821 I OpenGLRenderer: Davey! duration=712ms; Flags=0, FrameTimelineVsyncId=110477, IntendedVsync=1251908442799, Vsync=1252375109447, InputEventId=0, HandleInputStart=1252389166765, AnimationStart=1252389170041, PerformTraversalsStart=1252389255261, DrawStart=1252390639336, FrameDeadline=1252408442779, FrameInterval=1252388938849, FrameStartTime=16666666, SyncQueued=1252391398034, SyncStart=1252395394319, IssueDrawCommandsStart=1252401012284, SwapBuffers=1252452817205, FrameCompleted=1252625305942, DequeueBufferDuration=4019339, QueueBufferDuration=156973, GpuCompleted=1252625305942, SwapBuffersCompleted=1252614863311, DisplayPresentTime=-72057589759737856, CommandSubmissionCompleted=1252452817205, 
+12-31 15:50:39.090  2540  2575 D EGL_emulation: app_time_stats: avg=206.55ms min=149.00ms max=349.13ms count=6
+12-31 15:50:40.116  2540  2575 D EGL_emulation: app_time_stats: avg=203.77ms min=144.36ms max=274.31ms count=5
+12-31 15:50:41.176  2540  2575 D EGL_emulation: app_time_stats: avg=207.60ms min=167.79ms max=266.98ms count=5
+12-31 15:50:42.199  2540  2575 D EGL_emulation: app_time_stats: avg=168.19ms min=87.29ms max=231.87ms count=6
+12-31 15:50:43.352  2540  2575 D EGL_emulation: app_time_stats: avg=162.58ms min=105.20ms max=195.15ms count=7
+12-31 15:50:43.520  2540  2560 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:50:43.718   837   889 D EGL_emulation: app_time_stats: avg=990.05ms min=8.76ms max=5283.01ms count=6
+12-31 15:50:43.917  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 87973(3091KB) AllocSpace objects, 12(356KB) LOS objects, 50% free, 23MB/46MB, paused 24us,11us total 194.646ms
+12-31 15:50:44.012   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:50:44.400  2540  2575 D EGL_emulation: app_time_stats: avg=170.69ms min=119.57ms max=204.53ms count=6
+12-31 15:50:45.556  2540  2575 D EGL_emulation: app_time_stats: avg=164.52ms min=156.32ms max=175.71ms count=7
+12-31 15:50:46.569  2540  2575 D EGL_emulation: app_time_stats: avg=163.19ms min=143.43ms max=179.97ms count=6
+12-31 15:50:47.613  2540  2575 D EGL_emulation: app_time_stats: avg=168.46ms min=119.69ms max=242.30ms count=6
+12-31 15:50:48.619  2540  2575 D EGL_emulation: app_time_stats: avg=162.92ms min=108.25ms max=193.85ms count=6
+12-31 15:50:49.667  2540  2575 D EGL_emulation: app_time_stats: avg=173.36ms min=126.87ms max=208.68ms count=6
+12-31 15:50:50.039  2540  2540 D AutofillManager: Fill dialog is enabled:false, hints=[]
+12-31 15:50:50.346  2540  2540 D AutofillManager: notifyViewEnteredForFillDialog:1073741824
+12-31 15:50:50.347  2540  2540 D AutofillManager: notifyViewEnteredForFillDialog:1073741825
+12-31 15:50:50.919  2540  2575 D EGL_emulation: app_time_stats: avg=625.92ms min=167.73ms max=1084.10ms count=2
+12-31 15:50:50.945  2540  2553 I OpenGLRenderer: Davey! duration=818ms; Flags=0, FrameTimelineVsyncId=111766, IntendedVsync=1264641775623, Vsync=1264641775623, InputEventId=0, HandleInputStart=1264644129834, AnimationStart=1264644136035, PerformTraversalsStart=1264644171632, DrawStart=1264885402570, FrameDeadline=1264658442289, FrameInterval=1264644114554, FrameStartTime=16666666, SyncQueued=1264945878760, SyncStart=1264945954653, IssueDrawCommandsStart=1264946344772, SwapBuffers=1265412110138, FrameCompleted=1265460352458, DequeueBufferDuration=3637, QueueBufferDuration=161381, GpuCompleted=1265460352458, SwapBuffersCompleted=1265451007826, DisplayPresentTime=-72057589759737856, CommandSubmissionCompleted=1265412110138, 
+12-31 15:50:51.960  2540  2575 D EGL_emulation: app_time_stats: avg=205.58ms min=69.54ms max=306.52ms count=5
+12-31 15:50:52.117  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:50:52.117  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:50:52.117  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:50:52.117  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:50:52.117  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:50:53.327  2540  2575 D EGL_emulation: app_time_stats: avg=339.87ms min=142.12ms max=740.28ms count=4
+12-31 15:50:53.996   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:50:54.341  2540  2575 D EGL_emulation: app_time_stats: avg=337.86ms min=99.16ms max=766.29ms count=3
+12-31 15:50:55.275   396   411 D audioserver: FGS Logger Transaction failed
+12-31 15:50:55.275   396   411 D audioserver: -129
+12-31 15:50:55.286  2540  2540 I ImeTracker: app.gumpaper.debug:8338467: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:50:55.286   517  1723 I ImeTracker: app.gumpaper.debug:8338467: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:50:55.322   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:50:55.435   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:50:55.435   396   492 D audioserver: -129
+12-31 15:50:55.488  2540  2575 D EGL_emulation: app_time_stats: avg=280.69ms min=131.88ms max=706.09ms count=4
+12-31 15:50:56.543  2540  2575 D EGL_emulation: app_time_stats: avg=210.41ms min=149.58ms max=260.48ms count=5
+12-31 15:50:57.620  2540  2575 D EGL_emulation: app_time_stats: avg=173.40ms min=139.80ms max=216.27ms count=6
+12-31 15:50:58.315   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 4112640
+12-31 15:50:58.761  2540  2575 D EGL_emulation: app_time_stats: avg=160.17ms min=91.01ms max=189.41ms count=7
+12-31 15:51:00.015   837   889 D EGL_emulation: app_time_stats: avg=5429.94ms min=140.41ms max=15956.34ms count=3
+12-31 15:51:00.181  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:51:00.181  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:51:00.181  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:51:00.181  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:51:00.181  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:51:00.181  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:51:00.181  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:51:00.181  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:51:00.181  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:51:00.181  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:51:00.181  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:51:00.181  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:51:00.181  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:51:00.181  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:51:00.181  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:51:01.644  2540  2575 D EGL_emulation: app_time_stats: avg=473.74ms min=118.73ms max=2069.98ms count=6
+12-31 15:51:02.671  2540  2575 D EGL_emulation: app_time_stats: avg=139.47ms min=76.38ms max=161.45ms count=7
+12-31 15:51:03.059   837   889 D EGL_emulation: app_time_stats: avg=3043.69ms min=3043.69ms max=3043.69ms count=1
+12-31 15:51:03.764  2540  2575 D EGL_emulation: app_time_stats: avg=174.18ms min=154.51ms max=189.97ms count=6
+12-31 15:51:04.015   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:51:04.826  2540  2575 D EGL_emulation: app_time_stats: avg=175.06ms min=112.58ms max=215.36ms count=6
+12-31 15:51:05.965  2540  2575 D EGL_emulation: app_time_stats: avg=160.00ms min=85.55ms max=191.98ms count=7
+12-31 15:51:07.124  2540  2575 D EGL_emulation: app_time_stats: avg=161.81ms min=146.73ms max=181.24ms count=7
+12-31 15:51:08.257  2540  2575 D EGL_emulation: app_time_stats: avg=186.90ms min=170.18ms max=199.30ms count=6
+12-31 15:51:09.341  2540  2575 D EGL_emulation: app_time_stats: avg=150.91ms min=100.84ms max=175.24ms count=7
+12-31 15:51:10.538  2540  2575 D EGL_emulation: app_time_stats: avg=168.39ms min=123.02ms max=200.63ms count=7
+12-31 15:51:11.656  2540  2575 D EGL_emulation: app_time_stats: avg=153.87ms min=105.76ms max=211.98ms count=7
+12-31 15:51:12.675  2540  2575 D EGL_emulation: app_time_stats: avg=165.92ms min=115.89ms max=229.85ms count=6
+12-31 15:51:13.721  2540  2575 D EGL_emulation: app_time_stats: avg=171.91ms min=86.31ms max=226.58ms count=6
+12-31 15:51:14.033   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:51:14.131   837   889 D EGL_emulation: app_time_stats: avg=5465.07ms min=3.56ms max=10926.58ms count=2
+12-31 15:51:14.767  2540  2575 D EGL_emulation: app_time_stats: avg=172.10ms min=115.46ms max=231.62ms count=6
+12-31 15:51:15.920  2540  2575 D EGL_emulation: app_time_stats: avg=161.98ms min=120.56ms max=180.70ms count=7
+12-31 15:51:16.989  2540  2575 D EGL_emulation: app_time_stats: avg=177.34ms min=163.25ms max=188.00ms count=6
+12-31 15:51:18.152  2540  2575 D EGL_emulation: app_time_stats: avg=160.92ms min=96.30ms max=215.06ms count=7
+12-31 15:51:19.251  2540  2575 D EGL_emulation: app_time_stats: avg=154.61ms min=119.26ms max=188.12ms count=7
+12-31 15:51:20.256  2540  2575 D EGL_emulation: app_time_stats: avg=162.81ms min=149.00ms max=190.42ms count=6
+12-31 15:51:21.299  2540  2575 D EGL_emulation: app_time_stats: avg=169.05ms min=131.50ms max=207.30ms count=6
+12-31 15:51:22.382  2540  2575 D EGL_emulation: app_time_stats: avg=153.77ms min=115.18ms max=182.43ms count=7
+12-31 15:51:23.531  2540  2575 D EGL_emulation: app_time_stats: avg=159.44ms min=103.71ms max=203.02ms count=7
+12-31 15:51:24.002   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:51:24.670  2540  2575 D EGL_emulation: app_time_stats: avg=160.68ms min=95.23ms max=222.58ms count=7
+12-31 15:51:25.217  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 204733(5779KB) AllocSpace objects, 2(68KB) LOS objects, 49% free, 23MB/47MB, paused 22us,14us total 161.065ms
+12-31 15:51:25.744  2540  2575 D EGL_emulation: app_time_stats: avg=175.84ms min=111.70ms max=220.56ms count=6
+12-31 15:51:26.756  2540  2575 D EGL_emulation: app_time_stats: avg=164.46ms min=123.80ms max=209.35ms count=6
+12-31 15:51:27.872  2540  2575 D EGL_emulation: app_time_stats: avg=155.83ms min=99.16ms max=201.01ms count=7
+12-31 15:51:28.936  2540  2575 D EGL_emulation: app_time_stats: avg=175.11ms min=99.57ms max=203.52ms count=6
+12-31 15:51:30.067  2540  2575 D EGL_emulation: app_time_stats: avg=159.93ms min=92.21ms max=191.17ms count=7
+12-31 15:51:31.239  2540  2575 D EGL_emulation: app_time_stats: avg=166.97ms min=106.81ms max=192.46ms count=7
+12-31 15:51:32.334  2540  2575 D EGL_emulation: app_time_stats: avg=154.60ms min=94.15ms max=196.94ms count=7
+12-31 15:51:33.374  2540  2575 D EGL_emulation: app_time_stats: avg=171.26ms min=139.46ms max=208.30ms count=6
+12-31 15:51:33.521   517   905 D WifiNl80211Manager: Scan result ready event
+12-31 15:51:33.522   517   905 D WifiNative: Scan result ready event
+12-31 15:51:34.006   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:51:34.550  2540  2575 D EGL_emulation: app_time_stats: avg=168.03ms min=101.99ms max=195.62ms count=7
+12-31 15:51:36.984  2540  2575 D EGL_emulation: app_time_stats: avg=485.74ms min=100.10ms max=1665.29ms count=5
+12-31 15:51:38.010  2540  2575 D EGL_emulation: app_time_stats: avg=204.13ms min=113.47ms max=254.72ms count=5
+12-31 15:51:39.118  2540  2575 D EGL_emulation: app_time_stats: avg=181.25ms min=150.66ms max=225.43ms count=6
+12-31 15:51:40.227  2540  2575 D EGL_emulation: app_time_stats: avg=184.36ms min=127.78ms max=237.35ms count=6
+12-31 15:51:41.394  2540  2575 D EGL_emulation: app_time_stats: avg=164.87ms min=149.82ms max=192.45ms count=7
+12-31 15:51:42.507  2540  2575 D EGL_emulation: app_time_stats: avg=153.73ms min=98.38ms max=186.69ms count=7
+12-31 15:51:43.533  2540  2575 D EGL_emulation: app_time_stats: avg=165.75ms min=117.87ms max=210.11ms count=6
+12-31 15:51:44.012   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:51:44.589  2540  2575 D EGL_emulation: app_time_stats: avg=171.02ms min=132.00ms max=193.79ms count=6
+12-31 15:51:45.610  2540  2575 D EGL_emulation: app_time_stats: avg=169.73ms min=145.33ms max=214.82ms count=6
+12-31 15:51:46.683  2540  2575 D EGL_emulation: app_time_stats: avg=148.88ms min=95.02ms max=198.32ms count=7
+12-31 15:51:47.744  2540  2575 D EGL_emulation: app_time_stats: avg=172.97ms min=125.50ms max=185.25ms count=6
+12-31 15:51:48.760  2540  2575 D EGL_emulation: app_time_stats: avg=166.22ms min=121.38ms max=195.93ms count=6
+12-31 15:51:49.852  2540  2575 D EGL_emulation: app_time_stats: avg=178.66ms min=136.33ms max=216.90ms count=6
+12-31 15:51:50.982  2540  2575 D EGL_emulation: app_time_stats: avg=156.15ms min=120.50ms max=189.41ms count=7
+12-31 15:51:52.019  2540  2575 D EGL_emulation: app_time_stats: avg=169.93ms min=146.40ms max=194.29ms count=6
+12-31 15:51:53.208  2540  2575 D EGL_emulation: app_time_stats: avg=166.32ms min=126.79ms max=211.07ms count=7
+12-31 15:51:54.008   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:51:54.326  2540  2575 D EGL_emulation: app_time_stats: avg=158.08ms min=102.71ms max=194.82ms count=7
+12-31 15:51:55.364  2540  2575 D EGL_emulation: app_time_stats: avg=168.11ms min=95.51ms max=220.87ms count=6
+12-31 15:51:56.431  2540  2575 D EGL_emulation: app_time_stats: avg=177.76ms min=155.00ms max=193.65ms count=6
+12-31 15:51:57.534  2540  2575 D EGL_emulation: app_time_stats: avg=153.74ms min=99.02ms max=188.53ms count=7
+12-31 15:51:58.544  2540  2575 D EGL_emulation: app_time_stats: avg=165.99ms min=114.00ms max=192.69ms count=6
+12-31 15:51:59.636  2540  2575 D EGL_emulation: app_time_stats: avg=173.53ms min=135.81ms max=224.56ms count=6
+12-31 15:52:00.042   837   889 D EGL_emulation: app_time_stats: avg=45910.61ms min=45910.61ms max=45910.61ms count=1
+12-31 15:52:00.053  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 255556(6827KB) AllocSpace objects, 1(20KB) LOS objects, 50% free, 23MB/47MB, paused 21us,16us total 214.407ms
+12-31 15:52:00.697  2540  2575 D EGL_emulation: app_time_stats: avg=176.09ms min=135.70ms max=203.31ms count=6
+12-31 15:52:01.863  2540  2575 D EGL_emulation: app_time_stats: avg=161.91ms min=110.42ms max=199.84ms count=7
+12-31 15:52:02.872  2540  2575 D EGL_emulation: app_time_stats: avg=164.64ms min=122.98ms max=215.35ms count=6
+12-31 15:52:03.901  2540  2575 D EGL_emulation: app_time_stats: avg=168.94ms min=103.66ms max=197.85ms count=6
+12-31 15:52:04.005   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:52:04.985  2540  2575 D EGL_emulation: app_time_stats: avg=149.57ms min=83.42ms max=188.20ms count=7
+12-31 15:52:06.042  2540  2575 D EGL_emulation: app_time_stats: avg=175.21ms min=146.05ms max=197.13ms count=6
+12-31 15:52:07.196  2540  2575 D EGL_emulation: app_time_stats: avg=160.98ms min=91.23ms max=209.52ms count=7
+12-31 15:52:08.234  2540  2575 D EGL_emulation: app_time_stats: avg=169.70ms min=145.20ms max=186.17ms count=6
+12-31 15:52:08.989  2540  2560 I GumPaperTest: PASTE-04 scroll: frames=392 ms=67437 slowestStep=2116; draw p95 6.8 ms  frame gap p95 217 ms;frames 452  blurry 170  blank 3;tiles rendering 0  cache 0 MB  level 0  12.6 px/mm;stroke commit 0.0 ms  hand-off 0 ms;erase sweep last 0.0 ms  max 0.0 ms
+12-31 15:52:09.734  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:09.734  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:09.734  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:09.734  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:09.734  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:09.734  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:09.734  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:09.734  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:09.734  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:09.734  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:11.237   837   878 D SplashScreenView: Build android.window.SplashScreenView{e84f468 V.E...... ......ID 0,0-0,0}
+12-31 15:52:11.237   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:52:11.237   837   878 D SplashScreenView: Branding: view: android.view.View{183f081 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:52:11.240  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@bb39095 in: PAUSED
+12-31 15:52:11.240  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@bb39095
+12-31 15:52:11.281   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:52:11.449  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@bb39095 in: STOPPED
+12-31 15:52:11.449  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@bb39095
+12-31 15:52:11.495  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@bb39095 in: DESTROYED
+12-31 15:52:11.496  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:52:11.498  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@40be103
+12-31 15:52:11.510   517  1805 W InputManager-JNI: Input channel object '1cb6fb8 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:52:11.546  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:52:11.791   517   526 I system_server: NativeAlloc concurrent copying GC freed 56549(2664KB) AllocSpace objects, 22(440KB) LOS objects, 49% free, 17MB/34MB, paused 41us,45us total 388.223ms
+12-31 15:52:11.896   517   536 W ziparchive: Unable to open '/data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/base.dm': No such file or directory
+12-31 15:52:11.898   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +662ms
+12-31 15:52:11.915  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:52:11.915  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:52:11.916  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:52:11.919   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:52:11.928   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ce8ef14
+12-31 15:52:11.933   517   582 W InputManager-JNI: Input channel object 'e73d7c7 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:52:12.161   837   889 D EGL_emulation: app_time_stats: avg=12118.25ms min=12118.25ms max=12118.25ms count=1
+12-31 15:52:12.229   517  1805 I ImeTracker: com.android.launcher3:ae9ec5dc: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:52:12.230   517  1805 I ImeTracker: com.android.launcher3:ae9ec5dc: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:52:12.260  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@353bb8b
+12-31 15:52:12.305   517   905 W InputManager-JNI: Input channel object '8e42bb6 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:52:13.328  2540  2560 I TestRunner: finished: twoThousandWordsLieOnACanvasAndScroll(app.gumpaper.app.PasteTest)

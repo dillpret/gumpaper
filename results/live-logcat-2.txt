@@ -1,0 +1,442 @@
+--------- beginning of main
+12-31 15:30:43.294 I/TestRunner( 2540): run started: 68 tests
+12-31 15:30:43.299 I/TestRunner( 2540): started: aBackupComesBackWholeOnAnotherTablet(app.gumpaper.app.BackupScreenTest)
+12-31 15:30:44.295 I/TestRunner( 2540): finished: aBackupComesBackWholeOnAnotherTablet(app.gumpaper.app.BackupScreenTest)
+12-31 15:30:44.296 I/TestRunner( 2540): started: theCardSaysHowThingsStand(app.gumpaper.app.BackupScreenTest)
+12-31 15:30:45.671 I/GumPaper( 2540): cross references loaded in 135 ms
+12-31 15:30:45.788 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:31:03.069 W/GumPaper( 2540): the backup was not read
+12-31 15:31:03.069 W/GumPaper( 2540): app.gumpaper.store.backup.BackupException: the file does not open as a backup
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.store.backup.RestoreFile.read(RestoreFile.kt:40)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.read$lambda$0(Backups.kt:261)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda17.invoke(D8$$SyntheticClass:0)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:31:03.069 W/GumPaper( 2540): Caused by: java.util.zip.ZipException: error in opening zip file
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.util.zip.ZipFile.open(Native Method)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.util.zip.ZipFile.<init>(ZipFile.java:293)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.util.zip.ZipFile.<init>(ZipFile.java:252)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.util.zip.ZipFile.<init>(ZipFile.java:198)
+12-31 15:31:03.069 W/GumPaper( 2540): 	at java.util.zip.ZipFile.<init>(ZipFile.java:212)
+12-31 15:31:03.069 W/GumPaper( 2540): 	... 11 more
+12-31 15:31:04.966 W/GumPaper( 2540): the backup did not finish
+12-31 15:31:04.966 W/GumPaper( 2540): app.gumpaper.store.backup.BackupException: the daily file can't be reached
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.writeDaily(Backups.kt:233)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.backUpDaily$lambda$1(Backups.kt:225)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:31:04.966 W/GumPaper( 2540): 	at java.lang.Thread.run(Thread.java:1012)
+--------- beginning of system
+12-31 15:31:08.437 W/ActivityManager(  517): Slow operation: 51ms so far, now at startProcess: done updating battery stats
+12-31 15:31:08.438 W/ActivityManager(  517): Slow operation: 51ms so far, now at startProcess: building log message
+12-31 15:31:08.438 W/ActivityManager(  517): Slow operation: 51ms so far, now at startProcess: starting to update pids map
+12-31 15:31:08.438 W/ActivityManager(  517): Slow operation: 52ms so far, now at startProcess: done updating pids map
+12-31 15:31:09.173 I/TestRunner( 2540): finished: theCardSaysHowThingsStand(app.gumpaper.app.BackupScreenTest)
+12-31 15:31:09.175 I/TestRunner( 2540): started: drawsAStickerWithTheWholeBagAtHand(app.gumpaper.app.BagNotebookTest)
+12-31 15:31:09.869 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:31:43.493 I/TestRunner( 2540): finished: drawsAStickerWithTheWholeBagAtHand(app.gumpaper.app.BagNotebookTest)
+12-31 15:31:43.502 I/TestRunner( 2540): started: toolsComeUpOutOfAPocket(app.gumpaper.app.BagPlaceTest)
+12-31 15:31:44.090 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:31:53.631 I/TestRunner( 2540): finished: toolsComeUpOutOfAPocket(app.gumpaper.app.BagPlaceTest)
+12-31 15:31:53.633 I/TestRunner( 2540): started: theBagStaysOpenWhereItWas(app.gumpaper.app.BagPlaceTest)
+12-31 15:31:54.299 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:32:04.551 I/TestRunner( 2540): finished: theBagStaysOpenWhereItWas(app.gumpaper.app.BagPlaceTest)
+12-31 15:32:04.578 I/TestRunner( 2540): started: thingsAreDrawnToTheMiddleOfACover(app.gumpaper.app.BagPlaceTest)
+12-31 15:32:05.155 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:32:21.675 I/TestRunner( 2540): finished: thingsAreDrawnToTheMiddleOfACover(app.gumpaper.app.BagPlaceTest)
+12-31 15:32:21.680 I/TestRunner( 2540): started: whatIsOpenedLiesOverTheBooks(app.gumpaper.app.BooksInBagTest)
+12-31 15:32:22.259 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:32:35.511 I/TestRunner( 2540): finished: whatIsOpenedLiesOverTheBooks(app.gumpaper.app.BooksInBagTest)
+12-31 15:32:35.522 I/TestRunner( 2540): started: aBiblesMarginsNarrowToTheWriting(app.gumpaper.app.ChangeBookTest)
+12-31 15:32:35.976 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:32:45.821 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:32:55.971 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:33:03.116 I/TestRunner( 2540): finished: aBiblesMarginsNarrowToTheWriting(app.gumpaper.app.ChangeBookTest)
+12-31 15:33:03.126 I/TestRunner( 2540): started: aBibleAndItsMarginChangeTheirLook(app.gumpaper.app.ChangeBookTest)
+12-31 15:33:03.702 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:33:21.449 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:33:27.830 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:33:33.639 I/TestRunner( 2540): finished: aBibleAndItsMarginChangeTheirLook(app.gumpaper.app.ChangeBookTest)
+12-31 15:33:33.645 I/TestRunner( 2540): started: aNotebooksPagesGrowAndShrinkAroundTheWriting(app.gumpaper.app.ChangeBookTest)
+12-31 15:33:34.263 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:33:52.074 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:33:56.808 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:34:01.114 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:34:05.564 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:34:11.290 I/TestRunner( 2540): finished: aNotebooksPagesGrowAndShrinkAroundTheWriting(app.gumpaper.app.ChangeBookTest)
+12-31 15:34:11.299 I/TestRunner( 2540): started: thingsInTheBagTakeAMixedColour(app.gumpaper.app.CustomColoursTest)
+12-31 15:34:12.078 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:34:25.332 I/TestRunner( 2540): finished: thingsInTheBagTakeAMixedColour(app.gumpaper.app.CustomColoursTest)
+12-31 15:34:25.335 I/TestRunner( 2540): started: paperOfAnyColourWarnsWhenItCantBeRead(app.gumpaper.app.CustomColoursTest)
+12-31 15:34:25.857 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:34:35.192 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:34:39.158 I/TestRunner( 2540): finished: paperOfAnyColourWarnsWhenItCantBeRead(app.gumpaper.app.CustomColoursTest)
+12-31 15:34:39.159 I/TestRunner( 2540): started: itGoesOnAfterTheAppWasClosed(app.gumpaper.app.DebugModeTest)
+12-31 15:34:39.840 I/TestRunner( 2540): finished: itGoesOnAfterTheAppWasClosed(app.gumpaper.app.DebugModeTest)
+12-31 15:34:39.842 I/TestRunner( 2540): started: startedAgainAtOnceItIsNotEndedWithTheOldLog(app.gumpaper.app.DebugModeTest)
+12-31 15:34:40.106 I/TestRunner( 2540): finished: startedAgainAtOnceItIsNotEndedWithTheOldLog(app.gumpaper.app.DebugModeTest)
+12-31 15:34:40.107 I/TestRunner( 2540): started: aFingerPastTheEdgeTurnsThePage(app.gumpaper.app.EndlessPagesTest)
+12-31 15:34:40.498 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:35:17.749 I/TestRunner( 2540): finished: aFingerPastTheEdgeTurnsThePage(app.gumpaper.app.EndlessPagesTest)
+12-31 15:35:17.750 I/TestRunner( 2540): started: endlessToTheRightStillScrolls(app.gumpaper.app.EndlessPagesTest)
+12-31 15:35:18.453 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:35:40.234 I/TestRunner( 2540): finished: endlessToTheRightStillScrolls(app.gumpaper.app.EndlessPagesTest)
+12-31 15:35:40.247 I/TestRunner( 2540): started: everySermonOnAnEndlessPageOfItsOwn(app.gumpaper.app.EndlessPagesTest)
+12-31 15:35:41.052 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:36:27.195 I/TestRunner( 2540): finished: everySermonOnAnEndlessPageOfItsOwn(app.gumpaper.app.EndlessPagesTest)
+12-31 15:36:27.199 I/TestRunner( 2540): started: pagesOfASetSizeReadEitherWay(app.gumpaper.app.EndlessPagesTest)
+12-31 15:36:27.800 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:36:49.481 I/TestRunner( 2540): finished: pagesOfASetSizeReadEitherWay(app.gumpaper.app.EndlessPagesTest)
+12-31 15:36:49.484 I/TestRunner( 2540): started: rubbingOutUnsmoothedInkShowsToo(app.gumpaper.app.EraserTest)
+12-31 15:36:50.258 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:37:04.948 I/GumPaperTest( 2540): ERASER smoothing 0.0: pixels changed when the whole tile was drawn: {24=7, 40=0, 64=0, 100=0, 160=0} by strength, {64,400=5, 80,400=2}
+12-31 15:37:08.929 I/TestRunner( 2540): finished: rubbingOutUnsmoothedInkShowsToo(app.gumpaper.app.EraserTest)
+12-31 15:37:08.930 I/TestRunner( 2540): started: rubbingOutShowsWhileThePenIsDown(app.gumpaper.app.EraserTest)
+12-31 15:37:09.564 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:37:23.790 I/GumPaperTest( 2540): ERASER smoothing 0.25: pixels changed when the whole tile was drawn: {24=58, 40=18, 64=0, 100=0, 160=0} by strength, {480,400=4, 496,400=4, 432,432=1, 320,448=3, 336,448=1, 352,448=4, 384,448=5, 432,448=11, 480,448=9, 320,464=4, 352,464=3, 320,496=4, 352,496=5}
+12-31 15:37:26.840 I/TestRunner( 2540): finished: rubbingOutShowsWhileThePenIsDown(app.gumpaper.app.EraserTest)
+12-31 15:37:26.842 I/TestRunner( 2540): started: theClockTakesItsColourFromThePaper(app.gumpaper.app.EverydaySlipsTest)
+12-31 15:37:27.307 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:37:36.992 I/TestRunner( 2540): finished: theClockTakesItsColourFromThePaper(app.gumpaper.app.EverydaySlipsTest)
+12-31 15:37:37.008 I/TestRunner( 2540): started: aHeldPassageNeverGoesUnsaid(app.gumpaper.app.EverydaySlipsTest)
+12-31 15:37:37.513 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:37:57.566 I/TestRunner( 2540): finished: aHeldPassageNeverGoesUnsaid(app.gumpaper.app.EverydaySlipsTest)
+12-31 15:37:57.574 I/TestRunner( 2540): started: shareNotebookPagesAsPdfAndPng(app.gumpaper.app.ExportTest)
+12-31 15:37:58.063 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:38:23.626 I/GumPaperTest( 2540): EXPORT notebook pages=2 meanDiff=[3.17, 3.18] darkPdf=[185, 147] darkPng=[184, 170] size=38092
+12-31 15:38:35.680 I/GumPaperTest( 2540): EXPORT canvas pages=1 meanDiff=[3.41] darkPdf=[188] darkPng=[198] size=26735
+12-31 15:38:36.894 I/TestRunner( 2540): finished: shareNotebookPagesAsPdfAndPng(app.gumpaper.app.ExportTest)
+12-31 15:38:36.902 I/TestRunner( 2540): started: aToolMadeOnAFullTabletIsKept(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:37.783 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:38:44.251 W/GumPaper( 2540): a look is not saved yet
+12-31 15:38:44.251 W/GumPaper( 2540): android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at app.gumpaper.store.Store.internStyle(Store.kt:677)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph.keepLook$lambda$0(AppGraph.kt:184)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda23.invoke(D8$$SyntheticClass:0)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:44.251 W/GumPaper( 2540): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:46.272 I/TestRunner( 2540): finished: aToolMadeOnAFullTabletIsKept(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:46.273 I/TestRunner( 2540): started: aScreenMadeAnewShowsWhatWasJustDone(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:47.045 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:38:54.052 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:38:57.880 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:04.238 I/TestRunner( 2540): finished: aScreenMadeAnewShowsWhatWasJustDone(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:04.242 I/TestRunner( 2540): started: aFullDatabaseIsKnownForWhatItIsAndLosesNothing(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:04.439 I/TestRunner( 2540): finished: aFullDatabaseIsKnownForWhatItIsAndLosesNothing(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:04.442 I/TestRunner( 2540): started: whatStopsItOpeningIsSaid(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:04.974 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:11.927 I/TestRunner( 2540): finished: whatStopsItOpeningIsSaid(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:11.931 I/TestRunner( 2540): started: aBibleTextFileOnAFullTabletIsRefusedForTheRightReason(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:12.482 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:19.173 W/GumPaper( 2540): Bible text file refused
+12-31 15:39:19.173 W/GumPaper( 2540): android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.store.Store.insertBook(Store.kt:55)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.store.BibleShelf.newDraft$lambda$0(BibleShelf.kt:58)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.store.BibleShelf$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.store.BibleShelf.newDraft(BibleShelf.kt:58)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.app.create.BibleSetup.importAndDraft(BibleSetup.kt:89)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity.importBible$lambda$0(MainActivity.kt:285)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda29.run(D8$$SyntheticClass:0)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:19.173 W/GumPaper( 2540): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:19.313 W/GumPaper( 2540): Bible text file refused
+12-31 15:39:19.313 W/GumPaper( 2540): java.io.EOFException: Unexpected end of ZLIB input stream
+12-31 15:39:19.313 W/GumPaper( 2540): 	at java.util.zip.InflaterInputStream.fill(InflaterInputStream.java:265)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at java.util.zip.InflaterInputStream.read(InflaterInputStream.java:178)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at java.util.zip.ZipInputStream.read(ZipInputStream.java:219)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at java.io.FilterInputStream.read(FilterInputStream.java:107)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at app.gumpaper.app.create.BibleSetup.readUpTo(BibleSetup.kt:53)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at app.gumpaper.app.create.BibleSetup.readZip(BibleSetup.kt:42)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity.importBible$lambda$0(MainActivity.kt:284)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda29.run(D8$$SyntheticClass:0)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:19.313 W/GumPaper( 2540): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:19.419 W/GumPaper( 2540): Bible text file refused
+12-31 15:39:19.419 W/GumPaper( 2540): java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/cache/failures/text.zip: open failed: ENOENT (No such file or directory)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at java.io.FileInputStream.<init>(FileInputStream.java:160)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at java.io.FileInputStream.<init>(FileInputStream.java:115)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at android.content.ContentResolver.openInputStream(ContentResolver.java:1526)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at app.gumpaper.app.create.BibleSetup.readZip(BibleSetup.kt:37)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity.importBible$lambda$0(MainActivity.kt:284)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda29.run(D8$$SyntheticClass:0)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:19.419 W/GumPaper( 2540): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at libcore.io.Linux.open(Native Method)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at android.app.ActivityThread$AndroidOs.open(ActivityThread.java:8063)
+12-31 15:39:19.419 W/GumPaper( 2540): 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-31 15:39:19.419 W/GumPaper( 2540): 	... 11 more
+12-31 15:39:20.065 I/TestRunner( 2540): finished: aBibleTextFileOnAFullTabletIsRefusedForTheRightReason(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:20.071 I/TestRunner( 2540): started: aNotebookThatCannotBeBoundKeepsItsChoices(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:20.627 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:27.099 W/GumPaper( 2540): saving failed
+12-31 15:39:27.099 W/GumPaper( 2540): android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.store.Store.putBinding(Store.kt:838)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.store.NotebookShelf.saveDraft(NotebookShelf.kt:49)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.create.NotebookWorkshop.keep$lambda$0(NotebookWorkshop.kt:81)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.create.NotebookWorkshop$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:174)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:27.099 W/GumPaper( 2540): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:27.104 W/GumPaper( 2540): not done
+12-31 15:39:27.104 W/GumPaper( 2540): app.gumpaper.app.graph.AppGraph$ChangeRefused: saving fails: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:175)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:27.104 W/GumPaper( 2540): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:27.389 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:33.464 I/TestRunner( 2540): finished: aNotebookThatCannotBeBoundKeepsItsChoices(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:33.468 I/TestRunner( 2540): started: aScreenMadeAnewDuringLongWorkLosesNoneOfIt(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:34.417 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:40.340 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:45.049 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:39:51.739 I/TestRunner( 2540): finished: aScreenMadeAnewDuringLongWorkLosesNoneOfIt(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:51.754 I/TestRunner( 2540): started: areChosenOnTheBenchesAndKeptByWhatWasMade(app.gumpaper.app.FinishesTest)
+12-31 15:39:52.661 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:40:30.442 I/TestRunner( 2540): finished: areChosenOnTheBenchesAndKeptByWhatWasMade(app.gumpaper.app.FinishesTest)
+12-31 15:40:30.452 I/TestRunner( 2540): started: opensFromTheBagWorkshopAndGoesBackThere(app.gumpaper.app.HelpGuideTest)
+12-31 15:40:31.043 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:40:41.477 I/TestRunner( 2540): finished: opensFromTheBagWorkshopAndGoesBackThere(app.gumpaper.app.HelpGuideTest)
+12-31 15:40:41.479 I/TestRunner( 2540): started: aHolderOpensInTheBag(app.gumpaper.app.HolderSlotsTest)
+12-31 15:40:42.235 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:40:52.244 I/TestRunner( 2540): finished: aHolderOpensInTheBag(app.gumpaper.app.HolderSlotsTest)
+12-31 15:40:52.250 I/TestRunner( 2540): started: aHolderIsDraggedInAndOut(app.gumpaper.app.HolderSlotsTest)
+12-31 15:40:53.056 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:41:04.884 I/TestRunner( 2540): finished: aHolderIsDraggedInAndOut(app.gumpaper.app.HolderSlotsTest)
+12-31 15:41:04.888 I/TestRunner( 2540): started: drawSheet(app.gumpaper.app.InkTextureSheetTest)
+12-31 15:41:05.881 I/TestRunner( 2540): finished: drawSheet(app.gumpaper.app.InkTextureSheetTest)
+12-31 15:41:05.883 I/TestRunner( 2540): started: toolsAndObjectsInANotebook(app.gumpaper.app.KeepsUpTest)
+12-31 15:41:06.668 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:41:31.389 I/GumPaperTest( 2540): KEEPS (something to rub out)                        1.85 >  1.80 ms a frame, all  1.83, a move 0.28, frames 50, tiles 60 ms, collections 0, 8 KB a frame
+12-31 15:41:42.505 I/GumPaperTest( 2540): KEEPS eraser, nearly empty page                     4.31 >  2.74 ms a frame, all  2.62, a move 0.18, frames 45, tiles 500 ms, collections 0, 45 KB a frame
+12-31 15:42:01.996 I/GumPaperTest( 2540): KEEPS eraser, full page                             2.64 >  2.74 ms a frame, all  2.89, a move 0.21, frames 45, tiles 600 ms, collections 1, 92 KB a frame
+12-31 15:42:11.839 I/GumPaperTest( 2540): KEEPS eraser, full page                             2.79 >  2.24 ms a frame, all  2.72, a move 0.17, frames 47, tiles 610 ms, collections 1, 88 KB a frame
+12-31 15:42:22.203 I/GumPaperTest( 2540): KEEPS tape, empty page                              2.95 >  3.04 ms a frame, all  2.96, a move 0.31, frames 45, tiles 220 ms, collections 0, 54 KB a frame
+12-31 15:42:34.128 I/GumPaperTest( 2540): KEEPS tape, full page                               2.92 >  3.10 ms a frame, all  3.32, a move 0.31, frames 45, tiles 290 ms, collections 1, 60 KB a frame
+12-31 15:42:52.361 I/GumPaperTest( 2540): KEEPS carrying a note, empty page                   1.51 >  2.36 ms a frame, all  2.17, a move 0.12, frames 45, tiles 310 ms, collections 0, 19 KB a frame
+12-31 15:43:13.984 I/GumPaperTest( 2540): KEEPS carrying a note, full page                    1.24 >  2.53 ms a frame, all  2.39, a move 0.12, frames 45, tiles 290 ms, collections 0, 36 KB a frame
+12-31 15:43:34.729 I/GumPaperTest( 2540): KEEPS carrying a clipping, empty page               1.63 >  2.17 ms a frame, all  2.08, a move 0.12, frames 45, tiles 80 ms, collections 0, 18 KB a frame
+12-31 15:43:54.238 I/GumPaperTest( 2540): KEEPS carrying a clipping, full page                2.63 >  2.24 ms a frame, all  2.63, a move 0.12, frames 45, tiles 300 ms, collections 0, 34 KB a frame
+12-31 15:44:10.151 I/GumPaperTest( 2540): KEEPS scrolling, empty pages                        1.67 >  2.43 ms a frame, all  2.42, a move 0.23, frames 45, tiles 140 ms, collections 0, 25 KB a frame
+12-31 15:44:19.976 I/GumPaperTest( 2540): KEEPS scrolling, full pages                         1.89 >  2.37 ms a frame, all  2.37, a move 0.25, frames 45, tiles 220 ms, collections 0, 27 KB a frame
+12-31 15:44:35.890 I/GumPaperTest( 2540): KEEPS carrying a page among 300                     1.59 >  2.23 ms a frame, all  1.93, a move 0.32, frames 45, tiles 120 ms, collections 0, 4 KB a frame
+12-31 15:44:43.682 I/TestRunner( 2540): finished: toolsAndObjectsInANotebook(app.gumpaper.app.KeepsUpTest)
+12-31 15:44:43.683 I/TestRunner( 2540): started: aKeepsakeCollectsItsUses(app.gumpaper.app.KeepsakeCollectionTest)
+12-31 15:44:44.340 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:45:35.157 I/TestRunner( 2540): finished: aKeepsakeCollectsItsUses(app.gumpaper.app.KeepsakeCollectionTest)
+12-31 15:45:35.159 I/TestRunner( 2540): started: titlesOnBooksAndDividers(app.gumpaper.app.LetteringTest)
+12-31 15:45:35.763 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:46:00.383 I/TestRunner( 2540): finished: titlesOnBooksAndDividers(app.gumpaper.app.LetteringTest)
+12-31 15:46:00.396 I/TestRunner( 2540): started: lettersOnAPage(app.gumpaper.app.LetteringTest)
+12-31 15:46:00.833 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:47:06.305 I/TestRunner( 2540): finished: lettersOnAPage(app.gumpaper.app.LetteringTest)
+12-31 15:47:06.328 I/TestRunner( 2540): started: anEmptiedNoteGoesOnceItIsLeft(app.gumpaper.app.MarginNotesTest)
+12-31 15:47:06.944 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:47:28.541 I/TestRunner( 2540): finished: anEmptiedNoteGoesOnceItIsLeft(app.gumpaper.app.MarginNotesTest)
+12-31 15:47:28.593 I/TestRunner( 2540): started: inkThatIsMixedInALayerShowsWhileThePenIsDown(app.gumpaper.app.MovingPartTest)
+12-31 15:47:29.345 I/TestRunner( 2540): finished: inkThatIsMixedInALayerShowsWhileThePenIsDown(app.gumpaper.app.MovingPartTest)
+12-31 15:47:29.348 I/TestRunner( 2540): started: createWriteTurnPagesAndGoBack(app.gumpaper.app.NotebookTest)
+12-31 15:47:29.748 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:47:38.733 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:49:29.684 I/TestRunner( 2540): finished: createWriteTurnPagesAndGoBack(app.gumpaper.app.NotebookTest)
+12-31 15:49:29.691 I/TestRunner( 2540): started: opensDataFromBeforeLayoutFormat2(app.gumpaper.app.OlderDataStartTest)
+12-31 15:49:31.106 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:49:42.911 I/TestRunner( 2540): finished: opensDataFromBeforeLayoutFormat2(app.gumpaper.app.OlderDataStartTest)
+12-31 15:49:42.938 I/TestRunner( 2540): started: opensTheOldestData(app.gumpaper.app.OlderDataStartTest)
+12-31 15:49:44.039 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:49:48.713 I/TestRunner( 2540): finished: opensTheOldestData(app.gumpaper.app.OlderDataStartTest)
+12-31 15:49:48.723 I/TestRunner( 2540): started: opensWhatVersionOneSaved(app.gumpaper.app.OlderDataStartTest)
+12-31 15:49:49.756 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:50:21.536 I/TestRunner( 2540): finished: opensWhatVersionOneSaved(app.gumpaper.app.OlderDataStartTest)
+12-31 15:50:21.541 I/TestRunner( 2540): started: textSharedFromAnotherAppOpensThePreviewInTheNotebook(app.gumpaper.app.PasteTest)
+12-31 15:50:21.922 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:50:37.132 I/TestRunner( 2540): finished: textSharedFromAnotherAppOpensThePreviewInTheNotebook(app.gumpaper.app.PasteTest)
+12-31 15:50:37.134 I/TestRunner( 2540): started: twoThousandWordsLieOnACanvasAndScroll(app.gumpaper.app.PasteTest)
+12-31 15:50:37.396 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:52:08.989 I/GumPaperTest( 2540): PASTE-04 scroll: frames=392 ms=67437 slowestStep=2116; draw p95 6.8 ms  frame gap p95 217 ms;frames 452  blurry 170  blank 3;tiles rendering 0  cache 0 MB  level 0  12.6 px/mm;stroke commit 0.0 ms  hand-off 0 ms;erase sweep last 0.0 ms  max 0.0 ms
+12-31 15:52:13.328 I/TestRunner( 2540): finished: twoThousandWordsLieOnACanvasAndScroll(app.gumpaper.app.PasteTest)
+12-31 15:52:13.330 I/TestRunner( 2540): started: eachSideHasItsOwnEdge(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.543 I/TestRunner( 2540): finished: eachSideHasItsOwnEdge(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.544 I/TestRunner( 2540): started: everyStartingShapeFitsItsCard(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.547 I/TestRunner( 2540): finished: everyStartingShapeFitsItsCard(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.548 I/TestRunner( 2540): started: newPiecesStartAsChosen(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.554 I/TestRunner( 2540): finished: newPiecesStartAsChosen(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.555 I/TestRunner( 2540): started: rulesEveryToolOnThePage(app.gumpaper.app.RulerTest)
+12-31 15:52:14.017 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:53:43.363 I/TestRunner( 2540): finished: rulesEveryToolOnThePage(app.gumpaper.app.RulerTest)
+12-31 15:53:43.364 I/TestRunner( 2540): started: smallControlsSayWhatTheyDo(app.gumpaper.app.ScreenWordsTest)
+12-31 15:53:43.757 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:53:54.027 I/TestRunner( 2540): finished: smallControlsSayWhatTheyDo(app.gumpaper.app.ScreenWordsTest)
+12-31 15:53:54.029 I/TestRunner( 2540): started: refusingAFileKeepsTheAskInView(app.gumpaper.app.SetupScreenTest)
+12-31 15:53:54.901 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:54:01.979 W/GumPaper( 2540): Bible text file refused
+12-31 15:54:01.979 W/GumPaper( 2540): app.gumpaper.text.NotABiblePackageException: manifest.json is missing
+12-31 15:54:01.979 W/GumPaper( 2540): 	at app.gumpaper.text.BiblePackage$Companion.read(BiblePackage.kt:46)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at app.gumpaper.app.create.BibleSetup.importAndDraft(BibleSetup.kt:84)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity.importBible$lambda$0(MainActivity.kt:285)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda29.run(D8$$SyntheticClass:0)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:54:01.979 W/GumPaper( 2540): 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:54:03.297 I/TestRunner( 2540): finished: refusingAFileKeepsTheAskInView(app.gumpaper.app.SetupScreenTest)
+12-31 15:54:03.303 I/TestRunner( 2540): started: aPassageKeepsTheBibleItCameFrom(app.gumpaper.app.SeveralBiblesTest)
+12-31 15:54:04.408 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:54:26.821 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:54:38.436 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:54:46.981 I/TestRunner( 2540): finished: aPassageKeepsTheBibleItCameFrom(app.gumpaper.app.SeveralBiblesTest)
+12-31 15:54:46.983 I/TestRunner( 2540): started: everyToolCalmsTheLineAndDropsTheJump(app.gumpaper.app.SmoothingTest)
+12-31 15:54:47.329 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:55:08.513 I/TestRunner( 2540): finished: everyToolCalmsTheLineAndDropsTheJump(app.gumpaper.app.SmoothingTest)
+12-31 15:55:08.530 I/TestRunner( 2540): started: everyMaterialLooksLikeItself(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:55:08.601 I/GumPaperTest( 2540): OBJECT-22 CLEAR ffe8838a, fff07c51, ff3c2021
+12-31 15:55:08.621 I/GumPaperTest( 2540): OBJECT-22 FROSTED ffe9848b, fff07d59, ff7d4549
+12-31 15:55:08.656 I/GumPaperTest( 2540): OBJECT-22 WASHI fff08a98, fff08a98, ff835357
+12-31 15:55:08.670 I/GumPaperTest( 2540): OBJECT-22 MASKING fff08a98, fff08a98, ff9d6066
+12-31 15:55:08.672 I/GumPaperTest( 2540): OBJECT-22 FABRIC fff08a98, fff08a98, fff08a98
+12-31 15:55:08.676 I/GumPaperTest( 2540): OBJECT-22 VINYL fff08a98, fff08a98, fff08a98
+12-31 15:55:08.767 I/TestRunner( 2540): finished: everyMaterialLooksLikeItself(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:55:08.769 I/TestRunner( 2540): started: rollsInTheBag(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:55:09.393 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:55:22.628 I/TestRunner( 2540): finished: rollsInTheBag(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:55:22.631 I/TestRunner( 2540): started: aNotebookFullOfWashiScrolls(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:55:23.439 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:57:31.900 I/GumPaperTest( 2540): OBJECT-26 steady: frames=448 blurry=141 blank=0; tiles: tiles 178: read 6.0/35.2 draw 222.8/502.1 upload 110.5/378.1 ms (median/p95), ink 0/tile
+12-31 15:57:38.280 I/TestRunner( 2540): finished: aNotebookFullOfWashiScrolls(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:57:38.284 I/TestRunner( 2540): started: thePageShowsThroughPunchedHoles(app.gumpaper.app.TornEdgeTest)
+12-31 15:57:38.563 I/TestRunner( 2540): finished: thePageShowsThroughPunchedHoles(app.gumpaper.app.TornEdgeTest)
+12-31 15:57:38.566 I/TestRunner( 2540): started: inputRolesMarginFocusBackAndPickingOnlyBag(app.gumpaper.app.WalkthroughChecksTest)
+12-31 15:57:39.475 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:58:31.570 I/TestRunner( 2540): finished: inputRolesMarginFocusBackAndPickingOnlyBag(app.gumpaper.app.WalkthroughChecksTest)
+12-31 15:58:31.592 I/TestRunner( 2540): started: chapterPillsStayInTheBook(app.gumpaper.app.WalkthroughChecksTest)
+12-31 15:58:32.455 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:59:09.873 I/TestRunner( 2540): finished: chapterPillsStayInTheBook(app.gumpaper.app.WalkthroughChecksTest)
+12-31 15:59:09.875 I/TestRunner( 2540): started: wetFlecksAreTheOnesItDriesWith(app.gumpaper.app.WetInkTest)
+12-31 15:59:12.245 I/TestRunner( 2540): finished: wetFlecksAreTheOnesItDriesWith(app.gumpaper.app.WetInkTest)
+12-31 15:59:12.247 I/TestRunner( 2540): started: aLongStrokeInPiecesLooksLikeTheWholeOfIt(app.gumpaper.app.WetInkTest)
+12-31 15:59:12.609 I/GumPaperTest( 2540): highlighter in pieces: 0 of 48673 pixels differ
+12-31 15:59:12.966 I/GumPaperTest( 2540): square highlighter in pieces: 0 of 43056 pixels differ
+12-31 15:59:13.289 I/GumPaperTest( 2540): glitter in pieces: 105 of 17936 pixels differ
+12-31 15:59:13.773 I/GumPaperTest( 2540): toothy pen in pieces: 197 of 19507 pixels differ
+12-31 15:59:14.255 I/GumPaperTest( 2540): splotchy pen in pieces: 176 of 18516 pixels differ
+12-31 15:59:14.903 I/GumPaperTest( 2540): see-through glitter in pieces: 0 of 17936 pixels differ
+12-31 15:59:14.903 I/TestRunner( 2540): finished: aLongStrokeInPiecesLooksLikeTheWholeOfIt(app.gumpaper.app.WetInkTest)
+12-31 15:59:14.905 I/TestRunner( 2540): started: longShadingLooksTheSameKeptOrDrawnAfresh(app.gumpaper.app.WetInkTest)
+12-31 15:59:20.397 I/TestRunner( 2540): finished: longShadingLooksTheSameKeptOrDrawnAfresh(app.gumpaper.app.WetInkTest)
+12-31 15:59:20.398 I/TestRunner( 2540): started: aPageTheStrokeHasNotReachedDoesNotDrawIt(app.gumpaper.app.WetInkTest)
+12-31 15:59:20.407 I/TestRunner( 2540): finished: aPageTheStrokeHasNotReachedDoesNotDrawIt(app.gumpaper.app.WetInkTest)
+12-31 15:59:20.409 I/TestRunner( 2540): started: afterTheUpdate(app.gumpaper.app.WholeBagTest)
+12-31 15:59:20.413 E/TestRunner( 2540): assumption failed: afterTheUpdate(app.gumpaper.app.WholeBagTest)
+12-31 15:59:20.414 E/TestRunner( 2540): ----- begin exception -----
+12-31 15:59:20.414 E/TestRunner( 2540): org.junit.AssumptionViolatedException: got: <false>, expected: is <true>
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.Assume.assumeThat(Assume.java:106)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.Assume.assumeTrue(Assume.java:50)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at app.gumpaper.app.WholeBagTest.afterTheUpdate(WholeBagTest.kt:215)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-31 15:59:20.414 E/TestRunner( 2540): 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-31 15:59:20.415 E/TestRunner( 2540): ----- end exception -----
+12-31 15:59:20.418 I/TestRunner( 2540): finished: afterTheUpdate(app.gumpaper.app.WholeBagTest)
+12-31 15:59:20.420 I/TestRunner( 2540): started: aLineOrStripCalledOffLeavesNothing(app.gumpaper.app.WorkshopTouchTest)
+12-31 15:59:20.778 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:59:34.236 I/TestRunner( 2540): finished: aLineOrStripCalledOffLeavesNothing(app.gumpaper.app.WorkshopTouchTest)
+12-31 15:59:34.243 I/TestRunner( 2540): started: holdAVerseSeeReferencesLayAClipping(app.gumpaper.app.XrefTest)
+12-31 15:59:35.093 I/GumPaper( 2540): ink view size 0x0 -> 2560x1600
+12-31 15:59:59.163 I/GumPaperTest( 2540): bible clip press at 614.06885,1264.5536 k=30.72237 left=0 top=0 on=true
+12-31 16:00:19.658 I/TestRunner( 2540): finished: holdAVerseSeeReferencesLayAClipping(app.gumpaper.app.XrefTest)
+12-31 16:00:19.660 I/TestRunner( 2540): run finished: 68 tests, 0 failed, 0 ignored
+12-31 16:00:19.833 E/ActivityManager(  517): Unable to freeze binder for 2540: -11
+12-31 16:00:20.176 W/ActivityManager(  517): setHasOverlayUi called on unknown pid: 2540

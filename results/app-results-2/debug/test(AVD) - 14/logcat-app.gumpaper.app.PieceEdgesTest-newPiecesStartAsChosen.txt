@@ -1,0 +1,2 @@
+12-31 15:52:13.548  2540  2560 I TestRunner: started: newPiecesStartAsChosen(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.554  2540  2560 I TestRunner: finished: newPiecesStartAsChosen(app.gumpaper.app.PieceEdgesTest)

@@ -1,0 +1,65 @@
+12-31 15:40:41.479  2540  2560 I TestRunner: started: aHolderOpensInTheBag(app.gumpaper.app.HolderSlotsTest)
+12-31 15:40:41.506  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:40:41.506  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@42c18db
+12-31 15:40:41.612   517  2274 W InputManager-JNI: Input channel object '2b731fc app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:40:41.643   837   878 D SplashScreenView: Build android.window.SplashScreenView{1890ee5 V.E...... ......ID 0,0-0,0}
+12-31 15:40:41.643   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:40:41.643   837   878 D SplashScreenView: Branding: view: android.view.View{4034dba G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:40:41.806   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 3380416
+12-31 15:40:41.810  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:40:41.816  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:40:41.816  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:40:41.937   837   889 D EGL_emulation: app_time_stats: avg=677.77ms min=5.92ms max=1349.62ms count=2
+12-31 15:40:41.937  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@947ec6c in: PRE_ON_CREATE
+12-31 15:40:41.938  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:40:42.106  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@947ec6c in: CREATED
+12-31 15:40:42.107  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@947ec6c
+12-31 15:40:42.109  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@947ec6c in: STARTED
+12-31 15:40:42.113  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@947ec6c
+12-31 15:40:42.119  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@947ec6c in: RESUMED
+12-31 15:40:42.120  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@947ec6c
+12-31 15:40:42.235  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:40:42.262  1270  1297 I ImeTracker: com.android.launcher3:84284529: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:40:42.262  1270  1297 I ImeTracker: com.android.launcher3:84284529: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 15:40:42.319  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@fefd68f
+12-31 15:40:42.336   517   905 W InputManager-JNI: Input channel object '5911d19 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:40:42.600   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:40:42.607   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +968ms
+12-31 15:40:42.632   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e40b461
+12-31 15:40:42.644   517  2274 W InputManager-JNI: Input channel object 'e8f4ac6 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:40:42.866   517  2274 I ImeTracker: app.gumpaper.debug:53c80ca0: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:40:42.866   517  2274 I ImeTracker: app.gumpaper.debug:53c80ca0: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:40:43.107   837   889 D EGL_emulation: app_time_stats: avg=182.92ms min=40.86ms max=439.00ms count=6
+12-31 15:40:43.801  2540  2575 D EGL_emulation: app_time_stats: avg=202.84ms min=147.03ms max=307.72ms count=6
+12-31 15:40:43.930   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:44.837  2540  2575 D EGL_emulation: app_time_stats: avg=171.47ms min=144.50ms max=188.91ms count=6
+12-31 15:40:45.970  2540  2575 D EGL_emulation: app_time_stats: avg=158.84ms min=123.64ms max=191.49ms count=7
+12-31 15:40:47.114  2540  2575 D EGL_emulation: app_time_stats: avg=159.72ms min=113.33ms max=204.62ms count=7
+12-31 15:40:47.753  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 88834(3147KB) AllocSpace objects, 2(36KB) LOS objects, 49% free, 19MB/38MB, paused 21us,16us total 199.968ms
+12-31 15:40:48.212  2540  2575 D EGL_emulation: app_time_stats: avg=154.61ms min=106.73ms max=175.15ms count=7
+12-31 15:40:49.220  2540  2575 D EGL_emulation: app_time_stats: avg=251.96ms min=97.83ms max=405.71ms count=4
+12-31 15:40:50.178  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:40:50.178  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:40:50.178  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:40:50.178  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:40:50.178  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:40:50.178  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:40:50.178  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:40:50.178  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:40:50.178  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:40:50.178  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:40:51.113  2540  2575 D EGL_emulation: app_time_stats: avg=1892.31ms min=1892.31ms max=1892.31ms count=1
+12-31 15:40:51.823   837   878 D SplashScreenView: Build android.window.SplashScreenView{99fc67d V.E...... ......ID 0,0-0,0}
+12-31 15:40:51.823   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:40:51.823   837   878 D SplashScreenView: Branding: view: android.view.View{92fc972 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:40:51.908  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@947ec6c in: PAUSED
+12-31 15:40:51.909  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@947ec6c
+12-31 15:40:51.997   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:40:52.215  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@947ec6c in: STOPPED
+12-31 15:40:52.215  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@947ec6c
+12-31 15:40:52.220  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@947ec6c in: DESTROYED
+12-31 15:40:52.220  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:40:52.220  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@44517a3
+12-31 15:40:52.223  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:40:52.237   517  1670 W InputManager-JNI: Input channel object 'e591be4 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:40:52.244  2540  2560 I TestRunner: finished: aHolderOpensInTheBag(app.gumpaper.app.HolderSlotsTest)

@@ -1,0 +1,2 @@
+12-31 15:53:11.611  2690  2710 I TestRunner: started: aTornPieceShowsItsPapersCore(app.gumpaper.app.TornEdgeTest)
+12-31 15:53:11.769  2690  2710 I TestRunner: finished: aTornPieceShowsItsPapersCore(app.gumpaper.app.TornEdgeTest)

@@ -1,0 +1,2 @@
+12-31 15:53:12.007  2690  2710 I TestRunner: started: aWetHighlightIsTheStrokeItDriesTo(app.gumpaper.app.WetInkTest)
+12-31 15:53:12.135  2690  2710 I TestRunner: finished: aWetHighlightIsTheStrokeItDriesTo(app.gumpaper.app.WetInkTest)

@@ -1,0 +1,11 @@
+12-31 15:52:28.033  2538  2558 I TestRunner: started: ruledLinesKeepTheirWidthWhileOtherTilesAreDrawn(app.gumpaper.app.InkDryingTest)
+12-31 15:52:28.035  2634  2634 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@8748675
+12-31 15:52:28.076  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e267586
+12-31 15:52:28.122   517  3100 W InputManager-JNI: Input channel object '719cbd0 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:52:28.153   517  2232 W InputManager-JNI: Input channel object '9266b42 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:52:28.175   517   826 W InputManager-JNI: Input channel object '49a9ebf Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:52:28.195   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e33d6f3
+12-31 15:52:28.705   517   526 I system_server: NativeAlloc concurrent copying GC freed 48178(2131KB) AllocSpace objects, 11(220KB) LOS objects, 50% free, 16MB/33MB, paused 47us,42us total 180.154ms
+12-31 15:52:28.730  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 119213(4196KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 18MB/37MB, paused 27us,11us total 209.825ms
+12-31 15:52:29.068  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 87313(2318KB) AllocSpace objects, 0(0B) LOS objects, 50% free, 18MB/36MB, paused 29us,9us total 109.219ms
+12-31 15:52:29.310  2538  2558 I TestRunner: finished: ruledLinesKeepTheirWidthWhileOtherTilesAreDrawn(app.gumpaper.app.InkDryingTest)

@@ -1,0 +1,465 @@
+12-31 15:57:44.615  2538  2558 I TestRunner: started: aThousandWordsStayQuickToTypeIn(app.gumpaper.app.LetteringTest)
+12-31 15:57:44.779   517  1135 W InputManager-JNI: Input channel object '21433b1 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:57:44.796  2634  2895 I OpenGLRenderer: Davey! duration=856ms; Flags=1, FrameTimelineVsyncId=102101, IntendedVsync=1659341759835, Vsync=1659658426489, InputEventId=0, HandleInputStart=1659669823244, AnimationStart=1659669828374, PerformTraversalsStart=1659669830868, DrawStart=1659892696853, FrameDeadline=1659358426501, FrameInterval=1659669562127, FrameStartTime=16666666, SyncQueued=1659893692530, SyncStart=1659987703538, IssueDrawCommandsStart=1659988019448, SwapBuffers=1660109026566, FrameCompleted=1660292141767, DequeueBufferDuration=2856, QueueBufferDuration=296292, GpuCompleted=1660292090561, SwapBuffersCompleted=1660292141767, DisplayPresentTime=0, CommandSubmissionCompleted=1660109026566, 
+12-31 15:57:44.823  2538  2558 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:57:44.870   837   878 D SplashScreenView: Build android.window.SplashScreenView{2f688f0 V.E...... ......ID 0,0-0,0}
+12-31 15:57:44.870   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:57:44.870   837   878 D SplashScreenView: Branding: view: android.view.View{a519e69 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:57:44.965  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:57:44.965  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:57:44.966  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:57:45.108   517  1135 W system_server: Long monitor contention with owner binder:517_2 (531) at void com.android.server.wm.ActivityClientController.activityPaused(android.os.IBinder)(ActivityClientController.java:219) waiters=0 in int com.android.server.wm.ActivityClientController.getDisplayId(android.os.IBinder) for 140ms
+12-31 15:57:45.111   517   539 W system_server: Long monitor contention with owner binder:517_2 (531) at void com.android.server.wm.ActivityClientController.activityPaused(android.os.IBinder)(ActivityClientController.java:219) waiters=2 in void com.android.server.wm.ActivityTaskSupervisor$ActivityTaskSupervisorHandler.handleMessage(android.os.Message) for 135ms
+12-31 15:57:45.138  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@725b3ba in: PRE_ON_CREATE
+12-31 15:57:45.138  2538  2538 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:57:45.207   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5926c1e
+12-31 15:57:45.278   517  3100 W InputManager-JNI: Input channel object 'c2853df Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:57:45.354  1270  1297 I ImeTracker: com.android.launcher3:756959c3: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:57:45.354  1270  1297 I ImeTracker: com.android.launcher3:756959c3: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 15:57:45.366  2634  2634 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b8ed5d3
+12-31 15:57:45.411  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@725b3ba in: CREATED
+12-31 15:57:45.411  2538  2538 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@725b3ba
+12-31 15:57:45.415  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@725b3ba in: STARTED
+12-31 15:57:45.416  2538  2538 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@725b3ba
+12-31 15:57:45.419  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@725b3ba in: RESUMED
+12-31 15:57:45.420  2538  2538 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@725b3ba
+12-31 15:57:45.445   517  1135 W InputManager-JNI: Input channel object 'a8ba273 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:57:45.492  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:57:45.761   517   536 W ziparchive: Unable to open '/data/app/~~emqK_9tDjRlw4gNrNaI1dw==/app.gumpaper.debug-NZsUIWXz6zydaNq6DzZ61w==/base.dm': No such file or directory
+12-31 15:57:45.768  2538  2588 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:57:45.783   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +880ms
+12-31 15:57:45.788   517  2232 I ImeTracker: app.gumpaper.debug:aa3279f7: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:57:45.789   517  2232 I ImeTracker: app.gumpaper.debug:aa3279f7: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:57:45.814   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@c53441c
+12-31 15:57:45.817   517  1135 W InputManager-JNI: Input channel object 'e0a3124 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:57:46.122   837   889 D EGL_emulation: app_time_stats: avg=13095.82ms min=13095.82ms max=13095.82ms count=1
+12-31 15:57:46.887  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 364760(12MB) AllocSpace objects, 170(3632KB) LOS objects, 50% free, 21MB/42MB, paused 64us,15us total 229.056ms
+12-31 15:57:46.935  2538  2573 D EGL_emulation: app_time_stats: avg=238.42ms min=147.63ms max=409.48ms count=5
+12-31 15:57:47.210   517   526 I system_server: NativeAlloc concurrent copying GC freed 26186(1083KB) AllocSpace objects, 1(20KB) LOS objects, 50% free, 17MB/34MB, paused 36us,41us total 157.800ms
+12-31 15:57:48.016  2538  2573 D EGL_emulation: app_time_stats: avg=179.64ms min=158.22ms max=201.27ms count=6
+12-31 15:57:49.153  2538  2573 D EGL_emulation: app_time_stats: avg=159.65ms min=117.19ms max=187.06ms count=7
+12-31 15:57:50.178  2538  2573 D EGL_emulation: app_time_stats: avg=170.45ms min=135.67ms max=196.32ms count=6
+12-31 15:57:51.225  2538  2573 D EGL_emulation: app_time_stats: avg=171.71ms min=144.24ms max=202.29ms count=6
+12-31 15:57:52.269  2538  2573 D EGL_emulation: app_time_stats: avg=171.69ms min=118.79ms max=204.79ms count=6
+12-31 15:57:52.280  2538  2558 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:57:52.925   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:57:53.434  2538  2573 D EGL_emulation: app_time_stats: avg=164.71ms min=113.94ms max=202.49ms count=7
+12-31 15:57:54.455  2538  2573 D EGL_emulation: app_time_stats: avg=169.40ms min=151.11ms max=195.81ms count=6
+12-31 15:57:55.601  2538  2573 D EGL_emulation: app_time_stats: avg=162.15ms min=92.01ms max=185.48ms count=7
+12-31 15:57:56.659  2538  2573 D EGL_emulation: app_time_stats: avg=147.30ms min=105.65ms max=171.37ms count=7
+12-31 15:57:56.837  2538  2538 D AutofillManager: Fill dialog is enabled:false, hints=[]
+12-31 15:57:56.892  2538  2538 I ImeTracker: app.gumpaper.debug:8a6b5c6d: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-31 15:57:56.903  2538  2538 D CompatibilityChangeReporter: Compat change id reported: 163400105; UID 10141; state: ENABLED
+12-31 15:57:56.904  2538  2538 D InputMethodManager: showSoftInput() view=app.gumpaper.app.letters.LetterBox{6b20bc9 VFED..CL. .F...... 0,0-1802,91 aid=1073741824} flags=1 reason=SHOW_SOFT_INPUT
+12-31 15:57:56.916  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 210923482; UID 10108; state: DISABLED
+12-31 15:57:56.918  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 37756858; UID 10108; state: ENABLED
+12-31 15:57:56.940  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10108; state: DISABLED
+12-31 15:57:56.941  1525  1525 W RichInputMethodSubtype: Can't find emoji subtype
+12-31 15:57:56.941  1525  1525 W RichInputMethodSubtype: No input method subtype found; returning placeholder subtype: Multi-lingual subtype: android.view.inputmethod.InputMethodSubtype@d78b2ed0, zz
+12-31 15:57:56.989  1525  1594 W putmethod.latin: Reducing the number of considered missed Gc histogram windows from 162 to 100
+12-31 15:57:57.041  1525  1525 I EmojiCategory: Last Emoji category id is 8
+12-31 15:57:57.047  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 171228096; UID 10108; state: ENABLED
+12-31 15:57:57.062  1525  1525 W ViewPager: Requested offscreen page limit 0 too small; defaulting to 1
+12-31 15:57:57.065   396  1045 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-31 15:57:57.066   396  1045 D AF::TrackHandle: OpPlayAudio: track:58 usage:13 not muted
+12-31 15:57:57.069  1525  1525 I LatinIME: Starting input. Cursor position = 0,0
+12-31 15:57:57.071   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:57:57.072   396  1045 D audioserver: -129
+12-31 15:57:57.080   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:57:57.080   396  1610 D audioserver: -129
+12-31 15:57:57.135   400   415 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10108 pid=1525
+12-31 15:57:57.135   400   415 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10108 => denied (141 us)
+12-31 15:57:57.135   400   415 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10108 pid=1525
+12-31 15:57:57.135   400   415 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10108 => denied (117 us)
+12-31 15:57:57.140   400   415 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10108 pid=1525
+12-31 15:57:57.140   400   415 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10108 => denied (4983 us)
+12-31 15:57:57.146  1525  1683 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-31 15:57:57.147  1525  1683 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-31 15:57:57.151  1525  1683 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-31 15:57:57.169   400   611 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10108 pid=0
+12-31 15:57:57.169   400   611 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10108 => denied (35098 us)
+12-31 15:57:57.238   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:57:57.238   396   492 D audioserver: -129
+12-31 15:57:57.265  1525  1683 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:57:57.382  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 103808, 103707095, CUJ=J<TASKBAR_EXPAND>
+12-31 15:57:57.382  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 103808, 103707095, CUJ=J<TASKBAR_EXPAND>
+12-31 15:57:57.383  1270  1965 V PerfettoTrigger: Triggering /system/bin/trigger_perfetto com.android.telemetry.interaction-jank-monitor-60
+12-31 15:57:57.590   143   143 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-31 15:57:57.590  1525  1683 I Gralloc4: mapper 4.x is not supported
+12-31 15:57:58.056  2538  2573 D EGL_emulation: app_time_stats: avg=692.73ms min=162.46ms max=1223.01ms count=2
+12-31 15:57:58.200  2538  2552 I OpenGLRenderer: Davey! duration=1284ms; Flags=0, FrameTimelineVsyncId=103763, IntendedVsync=1672291759317, Vsync=1672375092647, InputEventId=0, HandleInputStart=1672386729588, AnimationStart=1672386733325, PerformTraversalsStart=1672386736491, DrawStart=1672398072471, FrameDeadline=1672375092647, FrameInterval=1672386708269, FrameStartTime=16666666, SyncQueued=1672403302589, SyncStart=1672403433610, IssueDrawCommandsStart=1672403552231, SwapBuffers=1673467915782, FrameCompleted=1673576729087, DequeueBufferDuration=7223, QueueBufferDuration=642429, GpuCompleted=1673576729087, SwapBuffersCompleted=1673573264390, DisplayPresentTime=0, CommandSubmissionCompleted=1673467915782, 
+12-31 15:57:58.306  1525  3450 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[InputMethod]#0) as ready
+12-31 15:57:58.307  1525  3450 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[InputMethod]#1) as ready
+12-31 15:57:58.308   517   826 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10108 pid=0
+12-31 15:57:58.308   517   826 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10108 => denied (466 us)
+12-31 15:57:58.308   517   826 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10108 pid=0
+12-31 15:57:58.308   517   826 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10108 => denied (202 us)
+12-31 15:57:58.309   517   826 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10108 pid=0
+12-31 15:57:58.309   517   826 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10108 => denied (197 us)
+12-31 15:57:58.613  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:57:58.777  1270  1600 D EGL_emulation: app_time_stats: avg=4477.11ms min=9.31ms max=11933.01ms count=3
+12-31 15:57:59.147  2538  2573 D EGL_emulation: app_time_stats: avg=272.35ms min=181.96ms max=355.76ms count=4
+12-31 15:57:59.628  1525  1525 I Choreographer: Skipped 149 frames!  The application may be doing too much work on its main thread.
+12-31 15:57:59.661  1525  1686 I OpenGLRenderer: Davey! duration=2651ms; Flags=1, FrameTimelineVsyncId=103778, IntendedVsync=1672425092645, Vsync=1672625092637, InputEventId=0, HandleInputStart=1672638213606, AnimationStart=1672638214578, PerformTraversalsStart=1672638214848, DrawStart=1673137059446, FrameDeadline=1672441759311, FrameInterval=1672638134518, FrameStartTime=16666666, SyncQueued=1673172229086, SyncStart=1673258415612, IssueDrawCommandsStart=1673258827932, SwapBuffers=1674857036114, FrameCompleted=1675162829036, DequeueBufferDuration=3937, QueueBufferDuration=331919, GpuCompleted=1675162829036, SwapBuffersCompleted=1675143678056, DisplayPresentTime=0, CommandSubmissionCompleted=1674857036114, 
+12-31 15:57:59.682  2538  3456 D InteractionJankMonitor: end failed due to timeout, CUJ=IME_INSETS_ANIMATION
+12-31 15:57:59.896  1525  1686 I OpenGLRenderer: Davey! duration=2584ms; Flags=0, FrameTimelineVsyncId=103815, IntendedVsync=1672658425969, Vsync=1675141759203, InputEventId=0, HandleInputStart=1675144820407, AnimationStart=1675144820838, PerformTraversalsStart=1675144832981, DrawStart=1675153628360, FrameDeadline=1675191759201, FrameInterval=1675144174382, FrameStartTime=16666666, SyncQueued=1675153740289, SyncStart=1675153757331, IssueDrawCommandsStart=1675154269336, SwapBuffers=1675176969999, FrameCompleted=1675242809146, DequeueBufferDuration=2826, QueueBufferDuration=121917, GpuCompleted=1675242809146, SwapBuffersCompleted=1675229834319, DisplayPresentTime=0, CommandSubmissionCompleted=1675176969999, 
+12-31 15:57:59.897  2538  2538 I ImeTracker: app.gumpaper.debug:8a6b5c6d: onShown
+12-31 15:57:59.897  2538  2538 I Choreographer: Skipped 33 frames!  The application may be doing too much work on its main thread.
+12-31 15:57:59.932  2538  2909 I OpenGLRenderer: Davey! duration=756ms; Flags=0, FrameTimelineVsyncId=103999, IntendedVsync=1674525092561, Vsync=1674675092555, InputEventId=0, HandleInputStart=1674682106475, AnimationStart=1674682177578, PerformTraversalsStart=1674682335843, DrawStart=1674703250674, FrameDeadline=1674891759213, FrameInterval=1674681835369, FrameStartTime=16666666, SyncQueued=1674704090641, SyncStart=1674854490996, IssueDrawCommandsStart=1674870007943, SwapBuffers=1675231906545, FrameCompleted=1675432112903, DequeueBufferDuration=2815, QueueBufferDuration=215231, GpuCompleted=1675432112903, SwapBuffersCompleted=1675410717815, DisplayPresentTime=0, CommandSubmissionCompleted=1675231906545, 
+12-31 15:58:00.074  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 437 ms.
+12-31 15:58:00.075   837   889 D EGL_emulation: app_time_stats: avg=3487.69ms min=114.53ms max=13481.25ms count=4
+12-31 15:58:00.122   342  2703 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 484160
+12-31 15:58:00.247  2538  2573 D EGL_emulation: app_time_stats: avg=275.20ms min=172.97ms max=556.36ms count=4
+12-31 15:58:00.251  1525  1525 I Choreographer: Skipped 36 frames!  The application may be doing too much work on its main thread.
+12-31 15:58:00.432  2538  2552 I OpenGLRenderer: Davey! duration=765ms; Flags=0, FrameTimelineVsyncId=104037, IntendedVsync=1674858425881, Vsync=1675408425859, InputEventId=0, HandleInputStart=1675413365996, AnimationStart=1675414271075, PerformTraversalsStart=1675414425103, DrawStart=1675428149819, FrameDeadline=1675608425851, FrameInterval=1675413179338, FrameStartTime=16666666, SyncQueued=1675432011253, SyncStart=1675583860628, IssueDrawCommandsStart=1675583931289, SwapBuffers=1675621711015, FrameCompleted=1675775842103, DequeueBufferDuration=4257, QueueBufferDuration=228106, GpuCompleted=1675775842103, SwapBuffersCompleted=1675765581840, DisplayPresentTime=0, CommandSubmissionCompleted=1675621711015, 
+12-31 15:58:01.058  1525  1683 D EGL_emulation: app_time_stats: avg=715.49ms min=86.17ms max=1344.81ms count=2
+12-31 15:58:01.215  1525  1686 I OpenGLRenderer: Davey! duration=1433ms; Flags=0, FrameTimelineVsyncId=104052, IntendedVsync=1675158425869, Vsync=1675758425845, InputEventId=0, HandleInputStart=1675814436058, AnimationStart=1675814436890, PerformTraversalsStart=1675814437080, DrawStart=1675818426764, FrameDeadline=1675275092531, FrameInterval=1675767815278, FrameStartTime=16666666, SyncQueued=1675819417401, SyncStart=1675820563240, IssueDrawCommandsStart=1675820620636, SwapBuffers=1676521701834, FrameCompleted=1676593474171, DequeueBufferDuration=5028, QueueBufferDuration=1034511, GpuCompleted=1676593474171, SwapBuffersCompleted=1676581813325, DisplayPresentTime=72057628414509145, CommandSubmissionCompleted=1676521701834, 
+12-31 15:58:01.381  2538  2573 D EGL_emulation: app_time_stats: avg=222.33ms min=161.91ms max=404.27ms count=5
+12-31 15:58:01.386  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 312 ms.
+12-31 15:58:01.606  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 219 ms.
+12-31 15:58:01.854  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 248 ms.
+12-31 15:58:02.012  1525  1525 I Choreographer: Skipped 56 frames!  The application may be doing too much work on its main thread.
+12-31 15:58:02.063  1525  1683 D EGL_emulation: app_time_stats: avg=997.45ms min=997.45ms max=997.45ms count=1
+12-31 15:58:02.264  1525  1686 I OpenGLRenderer: Davey! duration=1183ms; Flags=0, FrameTimelineVsyncId=104194, IntendedVsync=1676591759145, Vsync=1677525092441, InputEventId=0, HandleInputStart=1677552315000, AnimationStart=1677552315701, PerformTraversalsStart=1677552315892, DrawStart=1677552445754, FrameDeadline=1676625092477, FrameInterval=1677528302620, FrameStartTime=16666666, SyncQueued=1677552547033, SyncStart=1677552568724, IssueDrawCommandsStart=1677552594151, SwapBuffers=1677560852469, FrameCompleted=1677775527882, DequeueBufferDuration=3757, QueueBufferDuration=116667, GpuCompleted=1677775527882, SwapBuffersCompleted=1677583784303, DisplayPresentTime=0, CommandSubmissionCompleted=1677560852469, 
+12-31 15:58:02.506  2538  2573 D EGL_emulation: app_time_stats: avg=224.98ms min=158.69ms max=250.31ms count=5
+12-31 15:58:02.960   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:02.969   837   889 D EGL_emulation: app_time_stats: avg=2894.84ms min=2894.84ms max=2894.84ms count=1
+12-31 15:58:03.459  2538  2538 D AutofillManager: notifyViewEnteredForFillDialog:1073741825
+12-31 15:58:03.594  2538  2573 D EGL_emulation: app_time_stats: avg=215.41ms min=177.96ms max=279.57ms count=5
+12-31 15:58:04.668  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 109311(3756KB) AllocSpace objects, 3(60KB) LOS objects, 49% free, 20MB/41MB, paused 27us,16us total 257.138ms
+12-31 15:58:04.728  2538  2573 D EGL_emulation: app_time_stats: avg=187.94ms min=95.36ms max=311.18ms count=6
+12-31 15:58:04.958  1525  1683 D EGL_emulation: app_time_stats: avg=1445.20ms min=273.32ms max=2617.08ms count=2
+12-31 15:58:05.246  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 307 ms.
+12-31 15:58:05.633  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 282 ms.
+12-31 15:58:05.803  2538  2573 D EGL_emulation: app_time_stats: avg=212.49ms min=172.86ms max=283.57ms count=5
+12-31 15:58:05.807  1525  1656 I LatinIME:LogUtils: Dictionary info: dictionary = spellcheck_userunigram.en_US ; version = 1798732685 ; date = ?
+12-31 15:58:05.885  1525  1656 I LatinIME:LogUtils: Dictionary info: dictionary = main:en ; version = 54 ; date = 1414726273
+12-31 15:58:06.252  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 324 ms.
+12-31 15:58:06.416  1525  1683 D EGL_emulation: app_time_stats: avg=726.09ms min=529.58ms max=922.61ms count=2
+12-31 15:58:06.834  2538  2573 D EGL_emulation: app_time_stats: avg=254.71ms min=201.57ms max=355.34ms count=4
+12-31 15:58:08.045  2538  2573 D EGL_emulation: app_time_stats: avg=195.82ms min=158.49ms max=217.19ms count=6
+12-31 15:58:08.087  1525  1683 D EGL_emulation: app_time_stats: avg=1667.90ms min=1667.90ms max=1667.90ms count=1
+12-31 15:58:08.564  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 221 ms.
+12-31 15:58:09.160  2538  2573 D EGL_emulation: app_time_stats: avg=274.92ms min=168.37ms max=431.35ms count=4
+12-31 15:58:09.166  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 256 ms.
+12-31 15:58:09.451  1525  1683 D EGL_emulation: app_time_stats: avg=451.89ms min=253.66ms max=627.84ms count=3
+12-31 15:58:10.113  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 228 ms.
+12-31 15:58:10.327  2538  2573 D EGL_emulation: app_time_stats: avg=232.50ms min=162.31ms max=368.43ms count=5
+12-31 15:58:10.529  1525  1683 D EGL_emulation: app_time_stats: avg=1076.29ms min=1076.29ms max=1076.29ms count=1
+12-31 15:58:11.414  2538  2573 D EGL_emulation: app_time_stats: avg=213.51ms min=178.23ms max=301.47ms count=5
+12-31 15:58:11.419  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 200 ms.
+12-31 15:58:11.692  2538  2538 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@app.gumpaper.debug>
+12-31 15:58:11.900  1525  1683 D EGL_emulation: app_time_stats: avg=685.22ms min=677.09ms max=693.35ms count=2
+12-31 15:58:12.589  2538  2573 D EGL_emulation: app_time_stats: avg=231.85ms min=203.93ms max=310.85ms count=5
+12-31 15:58:12.779   517  2232 I ImeTracker: app.gumpaper.debug:4852ca19: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:12.781  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:12.789  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:12.789  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:58:12.790  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:12.924   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:13.002  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:13.003  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:13.004  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:58:13.006  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@b2821bc
+12-31 15:58:13.007  1525  1525 I LatinIME: Starting input. Cursor position = 5499,5499
+12-31 15:58:13.203  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:13.203  2538  2538 I ImeTracker: app.gumpaper.debug:4852ca19: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:13.331  1525  1683 D EGL_emulation: app_time_stats: avg=1428.06ms min=1428.06ms max=1428.06ms count=1
+12-31 15:58:13.677  2538  2573 D EGL_emulation: app_time_stats: avg=217.71ms min=161.22ms max=302.38ms count=5
+12-31 15:58:14.470  1525  1683 D EGL_emulation: app_time_stats: avg=1139.77ms min=1139.77ms max=1139.77ms count=1
+12-31 15:58:14.926  2538  2573 D EGL_emulation: app_time_stats: avg=203.83ms min=164.86ms max=276.19ms count=6
+12-31 15:58:15.463  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 282 ms.
+12-31 15:58:15.730  1525  3447 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 217 ms.
+12-31 15:58:16.133  2538  2573 D EGL_emulation: app_time_stats: avg=235.62ms min=160.71ms max=343.29ms count=5
+12-31 15:58:16.145  1525  1683 D EGL_emulation: app_time_stats: avg=837.30ms min=644.80ms max=1029.81ms count=2
+12-31 15:58:17.236  2538  2573 D EGL_emulation: app_time_stats: avg=218.28ms min=168.10ms max=370.62ms count=5
+12-31 15:58:17.429  1525  1683 D EGL_emulation: app_time_stats: avg=641.67ms min=367.97ms max=915.37ms count=2
+12-31 15:58:17.663   517  2232 I ImeTracker: app.gumpaper.debug:4cd00be4: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:17.667  1525  1525 I LatinIME: Starting input. Cursor position = 5514,5514
+12-31 15:58:17.863  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@89571ec
+12-31 15:58:17.936  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:17.944  2538  2538 I ImeTracker: app.gumpaper.debug:4cd00be4: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:18.237  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 226 ms.
+12-31 15:58:18.495  2538  2573 D EGL_emulation: app_time_stats: avg=249.59ms min=178.40ms max=375.93ms count=5
+12-31 15:58:18.497  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 259 ms.
+12-31 15:58:19.270  1525  1683 D EGL_emulation: app_time_stats: avg=920.45ms min=884.54ms max=956.36ms count=2
+12-31 15:58:19.643  2538  2573 D EGL_emulation: app_time_stats: avg=224.44ms min=161.44ms max=402.12ms count=5
+12-31 15:58:19.652  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 325 ms.
+12-31 15:58:20.385  1525  1683 D EGL_emulation: app_time_stats: avg=555.59ms min=500.97ms max=610.21ms count=2
+12-31 15:58:20.725  2538  2573 D EGL_emulation: app_time_stats: avg=212.76ms min=135.40ms max=337.15ms count=5
+12-31 15:58:21.758  2538  2573 D EGL_emulation: app_time_stats: avg=257.40ms min=191.06ms max=342.37ms count=4
+12-31 15:58:22.328  1525  3447 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 211 ms.
+12-31 15:58:22.541  1525  1683 D EGL_emulation: app_time_stats: avg=717.29ms min=156.67ms max=1234.24ms count=3
+12-31 15:58:22.929   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:22.953  2538  2573 D EGL_emulation: app_time_stats: avg=197.66ms min=159.81ms max=224.18ms count=6
+12-31 15:58:23.709  1525  3447 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 201 ms.
+12-31 15:58:23.906  1525  1683 D EGL_emulation: app_time_stats: avg=682.17ms min=218.38ms max=1145.96ms count=2
+12-31 15:58:24.249  2538  2573 D EGL_emulation: app_time_stats: avg=213.31ms min=172.22ms max=358.57ms count=6
+12-31 15:58:24.301  1525  3447 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 330 ms.
+12-31 15:58:24.762  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 250 ms.
+12-31 15:58:25.008  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 246 ms.
+12-31 15:58:25.473  2538  2573 D EGL_emulation: app_time_stats: avg=243.51ms min=215.10ms max=258.57ms count=5
+12-31 15:58:25.509  1525  1683 D EGL_emulation: app_time_stats: avg=801.31ms min=613.28ms max=989.34ms count=2
+12-31 15:58:26.532  2538  2573 D EGL_emulation: app_time_stats: avg=255.66ms min=210.76ms max=313.90ms count=4
+12-31 15:58:26.753  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 215 ms.
+12-31 15:58:27.168  1525  1683 D EGL_emulation: app_time_stats: avg=829.44ms min=293.14ms max=1365.75ms count=2
+12-31 15:58:27.216   517   826 I ImeTracker: app.gumpaper.debug:643b47c8: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:27.372  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:27.373  2538  2538 W RemoteInputConnectionImpl: getTextAfterCursor on inactive InputConnection
+12-31 15:58:27.382  1525  1525 I LatinIME: Starting input. Cursor position = 5514,5514
+12-31 15:58:27.383  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@c8564c
+12-31 15:58:27.445  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:27.450  2538  2538 I ImeTracker: app.gumpaper.debug:643b47c8: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:27.575  2538  2573 D EGL_emulation: app_time_stats: avg=203.65ms min=197.42ms max=215.92ms count=5
+12-31 15:58:28.492  1525  1683 D EGL_emulation: app_time_stats: avg=661.86ms min=533.45ms max=790.27ms count=2
+12-31 15:58:28.685  2538  2573 D EGL_emulation: app_time_stats: avg=221.21ms min=173.01ms max=300.17ms count=5
+12-31 15:58:28.691  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 336 ms.
+12-31 15:58:29.809  2538  2573 D EGL_emulation: app_time_stats: avg=222.23ms min=175.33ms max=315.04ms count=5
+12-31 15:58:29.971  1525  1683 D EGL_emulation: app_time_stats: avg=739.25ms min=619.84ms max=858.66ms count=2
+12-31 15:58:31.054  2538  2573 D EGL_emulation: app_time_stats: avg=247.62ms min=180.31ms max=319.37ms count=5
+12-31 15:58:31.451  2538  2546 I .gumpaper.debug: Background young concurrent copying GC freed 68071(20MB) AllocSpace objects, 3(72KB) LOS objects, 49% free, 20MB/41MB, paused 5.190ms,17us total 103.589ms
+12-31 15:58:31.667  1525  1683 D EGL_emulation: app_time_stats: avg=847.88ms min=421.80ms max=1273.95ms count=2
+12-31 15:58:31.874   517   826 I ImeTracker: app.gumpaper.debug:44b5b0f0: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:31.884  1525  1525 I LatinIME: Starting input. Cursor position = 5529,5529
+12-31 15:58:32.038  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@584eaac
+12-31 15:58:32.114  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:32.114  2538  2538 I ImeTracker: app.gumpaper.debug:44b5b0f0: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:32.239  2538  2573 D EGL_emulation: app_time_stats: avg=195.23ms min=156.91ms max=236.13ms count=6
+12-31 15:58:32.586  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 383 ms.
+12-31 15:58:32.925   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:33.276  2538  2573 D EGL_emulation: app_time_stats: avg=259.11ms min=178.76ms max=392.85ms count=4
+12-31 15:58:34.001  1525  1683 D EGL_emulation: app_time_stats: avg=776.67ms min=247.59ms max=1338.07ms count=3
+12-31 15:58:34.412  2538  2573 D EGL_emulation: app_time_stats: avg=221.92ms min=174.14ms max=272.69ms count=5
+12-31 15:58:34.415  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 270 ms.
+12-31 15:58:35.305  1525  1683 D EGL_emulation: app_time_stats: avg=649.90ms min=524.31ms max=775.48ms count=2
+12-31 15:58:35.509  2538  2573 D EGL_emulation: app_time_stats: avg=217.37ms min=147.20ms max=380.71ms count=5
+12-31 15:58:36.637  2538  2573 D EGL_emulation: app_time_stats: avg=222.45ms min=155.17ms max=311.10ms count=5
+12-31 15:58:36.680  1525  1683 D EGL_emulation: app_time_stats: avg=686.21ms min=598.37ms max=774.05ms count=2
+12-31 15:58:37.727  2538  2573 D EGL_emulation: app_time_stats: avg=217.85ms min=168.15ms max=336.22ms count=5
+12-31 15:58:37.739  1525  3447 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 224 ms.
+12-31 15:58:38.380  1525  1683 D EGL_emulation: app_time_stats: avg=1698.82ms min=1698.82ms max=1698.82ms count=1
+12-31 15:58:38.885  2538  2573 D EGL_emulation: app_time_stats: avg=229.21ms min=171.65ms max=308.71ms count=5
+12-31 15:58:38.912  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 286 ms.
+12-31 15:58:39.362   517  2232 I ImeTracker: app.gumpaper.debug:11bfca43: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:39.369  1525  1525 I LatinIME: Starting input. Cursor position = 5529,5529
+12-31 15:58:39.538  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@e3e4496
+12-31 15:58:39.614  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:39.615  2538  2538 I ImeTracker: app.gumpaper.debug:11bfca43: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:39.857  1525  1683 D EGL_emulation: app_time_stats: avg=492.18ms min=40.63ms max=753.71ms count=3
+12-31 15:58:40.125  2538  2573 D EGL_emulation: app_time_stats: avg=224.33ms min=138.03ms max=331.73ms count=5
+12-31 15:58:40.139  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 285 ms.
+12-31 15:58:41.185  2538  2573 D EGL_emulation: app_time_stats: avg=207.80ms min=161.97ms max=278.32ms count=5
+12-31 15:58:41.189  1525  3447 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 241 ms.
+12-31 15:58:41.420  1525  1683 D EGL_emulation: app_time_stats: avg=781.51ms min=736.38ms max=826.64ms count=2
+12-31 15:58:41.846  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 206 ms.
+12-31 15:58:42.242  2538  2573 D EGL_emulation: app_time_stats: avg=209.88ms min=178.09ms max=262.42ms count=5
+12-31 15:58:42.459  1525  1683 D EGL_emulation: app_time_stats: avg=1027.19ms min=1027.19ms max=1027.19ms count=1
+12-31 15:58:42.982  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 233 ms.
+12-31 15:58:42.997   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:43.290  2538  2573 D EGL_emulation: app_time_stats: avg=261.67ms min=192.91ms max=334.15ms count=4
+12-31 15:58:43.295  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 254 ms.
+12-31 15:58:43.690  1525  1683 D EGL_emulation: app_time_stats: avg=615.63ms min=342.70ms max=888.56ms count=2
+12-31 15:58:44.347  2538  2573 D EGL_emulation: app_time_stats: avg=209.78ms min=179.12ms max=311.10ms count=5
+12-31 15:58:44.868  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 293 ms.
+12-31 15:58:44.955   517  1135 I ImeTracker: app.gumpaper.debug:e88a1e5f: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:45.169  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:45.170  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:45.171  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:58:45.171  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:45.171  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:45.171  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:58:45.268  1525  1525 I LatinIME: Starting input. Cursor position = 5544,5544
+12-31 15:58:45.296  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@71799a9
+12-31 15:58:45.417  1525  1683 D EGL_emulation: app_time_stats: avg=1726.80ms min=1726.80ms max=1726.80ms count=1
+12-31 15:58:45.629  2538  2573 D EGL_emulation: app_time_stats: avg=202.02ms min=123.48ms max=273.05ms count=6
+12-31 15:58:45.909  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:45.909  2538  2538 I ImeTracker: app.gumpaper.debug:e88a1e5f: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:46.161  1525  1617 I OpenGLRenderer: Davey! duration=715ms; Flags=0, FrameTimelineVsyncId=106571, IntendedVsync=1720775090711, Vsync=1721258424025, InputEventId=0, HandleInputStart=1721259531697, AnimationStart=1721259532318, PerformTraversalsStart=1721259532519, DrawStart=1721259666158, FrameDeadline=1720975090703, FrameInterval=1721259457109, FrameStartTime=16666666, SyncQueued=1721260256870, SyncStart=1721280879857, IssueDrawCommandsStart=1721280931964, SwapBuffers=1721421075502, FrameCompleted=1721511569381, DequeueBufferDuration=3215, QueueBufferDuration=186858, GpuCompleted=1721511569381, SwapBuffersCompleted=1721497360161, DisplayPresentTime=72057628415623219, CommandSubmissionCompleted=1721421075502, 
+12-31 15:58:46.769  2538  2573 D EGL_emulation: app_time_stats: avg=210.88ms min=182.71ms max=240.20ms count=5
+12-31 15:58:47.033  1525  1683 D EGL_emulation: app_time_stats: avg=808.21ms min=564.06ms max=1052.35ms count=2
+12-31 15:58:47.857  2538  2573 D EGL_emulation: app_time_stats: avg=209.54ms min=149.47ms max=310.53ms count=5
+12-31 15:58:47.863  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 312 ms.
+12-31 15:58:48.234  1525  1683 D EGL_emulation: app_time_stats: avg=1200.65ms min=1200.65ms max=1200.65ms count=1
+12-31 15:58:49.041  2538  2573 D EGL_emulation: app_time_stats: avg=196.48ms min=171.80ms max=242.96ms count=6
+12-31 15:58:49.054  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 253 ms.
+12-31 15:58:49.314  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 205 ms.
+12-31 15:58:49.629  1525  1683 D EGL_emulation: app_time_stats: avg=697.31ms min=570.09ms max=824.53ms count=2
+12-31 15:58:50.278  2538  2573 D EGL_emulation: app_time_stats: avg=198.50ms min=155.42ms max=270.64ms count=6
+12-31 15:58:50.683  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 202 ms.
+12-31 15:58:51.126  1525  1683 D EGL_emulation: app_time_stats: avg=746.38ms min=222.64ms max=1270.13ms count=2
+12-31 15:58:51.306  2538  2573 D EGL_emulation: app_time_stats: avg=204.83ms min=194.15ms max=222.00ms count=5
+12-31 15:58:52.333  2538  2573 D EGL_emulation: app_time_stats: avg=203.69ms min=165.88ms max=243.22ms count=5
+12-31 15:58:52.359   517  1135 I ImeTracker: app.gumpaper.debug:e8ece34b: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:52.534  2538  2538 W RemoteInputConnectionImpl: setComposingRegion on inactive InputConnection
+12-31 15:58:52.534  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:52.534  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:52.537  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:52.537  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:58:52.540  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:52.541  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:52.541  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:58:52.566  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@9ab0c87
+12-31 15:58:52.572  1525  1525 I LatinIME: Starting input. Cursor position = 5544,5544
+12-31 15:58:52.673  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:52.677  2538  2538 I ImeTracker: app.gumpaper.debug:e8ece34b: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:52.841  1525  1683 D EGL_emulation: app_time_stats: avg=857.19ms min=599.68ms max=1114.70ms count=2
+12-31 15:58:52.922   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:53.433  2538  2573 D EGL_emulation: app_time_stats: avg=207.68ms min=129.25ms max=287.87ms count=5
+12-31 15:58:54.492  2538  2573 D EGL_emulation: app_time_stats: avg=204.68ms min=164.88ms max=269.54ms count=5
+12-31 15:58:54.833  2538  2546 I .gumpaper.debug: Background young concurrent copying GC freed 81217(20MB) AllocSpace objects, 4(96KB) LOS objects, 47% free, 21MB/41MB, paused 9.797ms,3.421ms total 125.286ms
+12-31 15:58:55.422  1525  1683 D EGL_emulation: app_time_stats: avg=1290.48ms min=971.44ms max=1609.52ms count=2
+12-31 15:58:55.443  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 200 ms.
+12-31 15:58:55.603  2538  2573 D EGL_emulation: app_time_stats: avg=217.38ms min=184.19ms max=263.57ms count=5
+12-31 15:58:56.510   517  1135 I ImeTracker: app.gumpaper.debug:c7ab620b: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:58:56.607  2538  2573 D EGL_emulation: app_time_stats: avg=200.96ms min=171.43ms max=233.38ms count=5
+12-31 15:58:56.617  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:56.639  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:56.639  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:58:56.640  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:56.643  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:56.643  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:58:56.644  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:56.644  1525  3447 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:58:56.644  1525  3447 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:58:56.645  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:58:56.650  1525  1525 I LatinIME: Starting input. Cursor position = 5559,5559
+12-31 15:58:56.651  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@1b98755
+12-31 15:58:56.707  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:58:56.710  2538  2538 I ImeTracker: app.gumpaper.debug:c7ab620b: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:58:56.956  1525  1683 D EGL_emulation: app_time_stats: avg=766.96ms min=742.37ms max=791.55ms count=2
+12-31 15:58:57.123  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 220 ms.
+12-31 15:58:57.615  2538  2573 D EGL_emulation: app_time_stats: avg=249.32ms min=182.95ms max=320.85ms count=4
+12-31 15:58:58.046  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 219 ms.
+12-31 15:58:58.268  1525  1683 D EGL_emulation: app_time_stats: avg=655.76ms min=512.30ms max=799.22ms count=2
+12-31 15:58:58.700  2538  2573 D EGL_emulation: app_time_stats: avg=213.02ms min=123.62ms max=265.71ms count=5
+12-31 15:58:59.518  1525  1683 D EGL_emulation: app_time_stats: avg=1250.19ms min=1250.19ms max=1250.19ms count=1
+12-31 15:58:59.712  2538  2573 D EGL_emulation: app_time_stats: avg=200.55ms min=168.74ms max=249.16ms count=5
+12-31 15:59:00.240   837   889 D EGL_emulation: app_time_stats: avg=57270.17ms min=57270.17ms max=57270.17ms count=1
+12-31 15:59:00.242  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 209 ms.
+12-31 15:59:00.729  1525  1683 D EGL_emulation: app_time_stats: avg=605.23ms min=491.48ms max=718.98ms count=2
+12-31 15:59:00.876  2538  2573 D EGL_emulation: app_time_stats: avg=225.23ms min=142.13ms max=357.40ms count=5
+12-31 15:59:01.878  2538  2573 D EGL_emulation: app_time_stats: avg=198.36ms min=161.04ms max=235.76ms count=5
+12-31 15:59:02.322  1525  1683 D EGL_emulation: app_time_stats: avg=796.11ms min=580.99ms max=1011.23ms count=2
+12-31 15:59:02.935   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:59:03.068  2538  2573 D EGL_emulation: app_time_stats: avg=233.76ms min=187.50ms max=314.97ms count=5
+12-31 15:59:04.031  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 217 ms.
+12-31 15:59:04.226  2538  2573 D EGL_emulation: app_time_stats: avg=229.70ms min=165.39ms max=312.32ms count=5
+12-31 15:59:04.710   517   826 I ImeTracker: app.gumpaper.debug:b3112e08: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:59:04.859  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:59:04.862  2538  2538 W RemoteInputConnectionImpl: setComposingRegion on inactive InputConnection
+12-31 15:59:04.862  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:59:04.862  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:59:04.865  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:59:04.867  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:59:04.869  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:59:04.870  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:59:04.870  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:59:04.872  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@fb1e739
+12-31 15:59:04.879  1525  1525 I LatinIME: Starting input. Cursor position = 5559,5559
+12-31 15:59:04.985  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:59:04.985  2538  2538 I ImeTracker: app.gumpaper.debug:b3112e08: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:59:05.178  1525  1683 D EGL_emulation: app_time_stats: avg=946.75ms min=329.24ms max=1918.61ms count=3
+12-31 15:59:05.404  2538  2573 D EGL_emulation: app_time_stats: avg=192.31ms min=86.05ms max=382.77ms count=6
+12-31 15:59:06.248  1525  1683 D EGL_emulation: app_time_stats: avg=1069.07ms min=1069.07ms max=1069.07ms count=1
+12-31 15:59:06.407  2538  2573 D EGL_emulation: app_time_stats: avg=198.26ms min=185.36ms max=220.47ms count=5
+12-31 15:59:07.409  1525  1683 D EGL_emulation: app_time_stats: avg=1157.25ms min=1157.25ms max=1157.25ms count=1
+12-31 15:59:07.694  2538  2573 D EGL_emulation: app_time_stats: avg=211.22ms min=171.89ms max=311.78ms count=6
+12-31 15:59:07.755  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 200 ms.
+12-31 15:59:08.246  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 264 ms.
+12-31 15:59:08.661  1525  1683 D EGL_emulation: app_time_stats: avg=625.96ms min=126.65ms max=1125.26ms count=2
+12-31 15:59:08.861  2538  2573 D EGL_emulation: app_time_stats: avg=222.88ms min=174.07ms max=318.43ms count=5
+12-31 15:59:09.342   517   826 I ImeTracker: app.gumpaper.debug:df283cc1: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:59:09.344  1525  1525 I LatinIME: Starting input. Cursor position = 5574,5574
+12-31 15:59:09.558  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@68736dd
+12-31 15:59:09.622  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:59:09.623  2538  2538 I ImeTracker: app.gumpaper.debug:df283cc1: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:59:09.901  1525  1683 D EGL_emulation: app_time_stats: avg=619.79ms min=239.80ms max=999.78ms count=2
+12-31 15:59:10.092  2538  2573 D EGL_emulation: app_time_stats: avg=245.47ms min=187.03ms max=350.05ms count=5
+12-31 15:59:10.101  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 246 ms.
+12-31 15:59:11.122  2538  2573 D EGL_emulation: app_time_stats: avg=205.72ms min=132.92ms max=272.74ms count=5
+12-31 15:59:11.521  1525  1683 D EGL_emulation: app_time_stats: avg=810.00ms min=393.73ms max=1226.28ms count=2
+12-31 15:59:12.364  2538  2573 D EGL_emulation: app_time_stats: avg=204.23ms min=181.52ms max=291.76ms count=6
+12-31 15:59:12.391  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 290 ms.
+12-31 15:59:12.614  1525  1683 D EGL_emulation: app_time_stats: avg=546.49ms min=525.49ms max=567.48ms count=2
+12-31 15:59:12.967   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:59:13.530  2538  2573 D EGL_emulation: app_time_stats: avg=290.45ms min=225.98ms max=415.10ms count=4
+12-31 15:59:14.324  1525  1683 D EGL_emulation: app_time_stats: avg=854.65ms min=702.42ms max=1006.88ms count=2
+12-31 15:59:14.707  2538  2573 D EGL_emulation: app_time_stats: avg=195.60ms min=170.03ms max=226.17ms count=6
+12-31 15:59:14.878  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 331 ms.
+12-31 15:59:15.458  1525  1683 D EGL_emulation: app_time_stats: avg=1133.86ms min=1133.86ms max=1133.86ms count=1
+12-31 15:59:15.931  2538  2573 D EGL_emulation: app_time_stats: avg=240.96ms min=192.60ms max=325.66ms count=5
+12-31 15:59:16.602  1525  1683 D EGL_emulation: app_time_stats: avg=482.43ms min=69.98ms max=894.89ms count=2
+12-31 15:59:16.825  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 233 ms.
+12-31 15:59:17.020  2538  2573 D EGL_emulation: app_time_stats: avg=216.09ms min=185.05ms max=239.07ms count=5
+12-31 15:59:17.582   517  2232 I ImeTracker: app.gumpaper.debug:4a5569f6: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:59:17.585  1525  1525 I LatinIME: Starting input. Cursor position = 5574,5574
+12-31 15:59:17.758  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@f87c2ef
+12-31 15:59:17.826  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:59:17.830  2538  2538 I ImeTracker: app.gumpaper.debug:4a5569f6: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:59:18.175  2538  2573 D EGL_emulation: app_time_stats: avg=223.84ms min=186.38ms max=251.08ms count=5
+12-31 15:59:18.243  1525  1683 D EGL_emulation: app_time_stats: avg=820.59ms min=751.26ms max=889.92ms count=2
+12-31 15:59:18.266  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 200 ms.
+12-31 15:59:18.375  2538  2546 I .gumpaper.debug: Background young concurrent copying GC freed 90866(19MB) AllocSpace objects, 4(96KB) LOS objects, 48% free, 21MB/41MB, paused 24us,17us total 167.131ms
+12-31 15:59:19.278  2538  2573 D EGL_emulation: app_time_stats: avg=220.69ms min=192.76ms max=245.27ms count=5
+12-31 15:59:20.007  1525  1683 D EGL_emulation: app_time_stats: avg=882.00ms min=809.31ms max=954.69ms count=2
+12-31 15:59:20.354  2538  2573 D EGL_emulation: app_time_stats: avg=177.18ms min=119.44ms max=223.27ms count=6
+12-31 15:59:21.314  1525  1683 D EGL_emulation: app_time_stats: avg=653.11ms min=528.74ms max=777.47ms count=2
+12-31 15:59:21.622  2538  2573 D EGL_emulation: app_time_stats: avg=208.30ms min=160.97ms max=333.11ms count=6
+12-31 15:59:21.935  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 309 ms.
+12-31 15:59:22.521  1525  1683 D EGL_emulation: app_time_stats: avg=509.85ms min=120.11ms max=899.59ms count=2
+12-31 15:59:22.733  2538  2573 D EGL_emulation: app_time_stats: avg=218.66ms min=170.59ms max=307.34ms count=5
+12-31 15:59:22.761  2538  2558 I GumPaperTest: LETTER-05 typing at the end of 1000 words: median 54.247035 ms, a plain text box 40.764124 ms, slowest 228.663792 ms
+12-31 15:59:22.777   517   826 I ImeTracker: app.gumpaper.debug:ee844aab: onRequestShow at ORIGIN_SERVER_START_INPUT reason ATTACH_NEW_INPUT
+12-31 15:59:22.780  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:59:22.780  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:59:22.781  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:59:22.914  2538  2538 W RemoteInputConnectionImpl: getTextBeforeCursor on inactive InputConnection
+12-31 15:59:22.922  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:59:22.922  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:59:22.933  1525  1525 I LatinIME: Starting input. Cursor position = 5589,5589
+12-31 15:59:23.036  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@6029ad9
+12-31 15:59:23.099   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:59:23.112  2538  2538 D InsetsController: show(ime(), fromIme=true)
+12-31 15:59:23.112  2538  2538 I ImeTracker: app.gumpaper.debug:ee844aab: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:59:23.528  1525  1683 D EGL_emulation: app_time_stats: avg=335.87ms min=155.47ms max=664.07ms count=3
+12-31 15:59:23.927  2538  2573 D EGL_emulation: app_time_stats: avg=294.22ms min=180.00ms max=439.34ms count=4
+12-31 15:59:24.730  2538  2538 I ImeTracker: app.gumpaper.debug:e29464c2: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:59:24.774  1270  1600 D EGL_emulation: app_time_stats: avg=85996.87ms min=85996.87ms max=85996.87ms count=1
+12-31 15:59:24.810  1525  1683 D EGL_emulation: app_time_stats: avg=1281.20ms min=1281.20ms max=1281.20ms count=1
+12-31 15:59:24.849  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 108755, 35792759, CUJ=J<TASKBAR_EXPAND>
+12-31 15:59:24.849  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 108755, 35792759, CUJ=J<TASKBAR_EXPAND>
+12-31 15:59:24.912  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@c87ff4c
+12-31 15:59:24.913  2538  2538 I ImeTracker: app.gumpaper.debug:c8595d6b: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:59:24.914   517  3100 I ImeTracker: app.gumpaper.debug:c8595d6b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:59:24.915  2538  2538 E ImeBackDispatcher: Ime callback not found. Ignoring unregisterReceivedCallback. callbackId: 156976003
+12-31 15:59:25.165  2538  2558 I GumPaperTest: LETTER-05 finished in 435 ms
+12-31 15:59:25.418  2538  3456 D InteractionJankMonitor: begin failed due to timeout, CUJ=IME_INSETS_ANIMATION
+12-31 15:59:26.762  2538  2538 I ImeTracker: app.gumpaper.debug:ff87d42e: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-31 15:59:26.763   517  1639 I ImeTracker: app.gumpaper.debug:ff87d42e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:59:26.764  2538  2538 I ImeTracker: app.gumpaper.debug:e29464c2: onHidden
+12-31 15:59:26.832  2538  2573 D EGL_emulation: app_time_stats: avg=1452.35ms min=429.92ms max=2474.78ms count=2
+12-31 15:59:26.924  2538  2876 I OpenGLRenderer: Davey! duration=1952ms; Flags=0, FrameTimelineVsyncId=108799, IntendedVsync=1760408422459, Vsync=1760425089125, InputEventId=0, HandleInputStart=1760433271416, AnimationStart=1760433274211, PerformTraversalsStart=1760433279150, DrawStart=1760440434209, FrameDeadline=1760425089125, FrameInterval=1760433252701, FrameStartTime=16666666, SyncQueued=1762273782671, SyncStart=1762273835620, IssueDrawCommandsStart=1762274962602, SwapBuffers=1762278006281, FrameCompleted=1762360478934, DequeueBufferDuration=4058, QueueBufferDuration=378906, GpuCompleted=1762360478934, SwapBuffersCompleted=1762348520313, DisplayPresentTime=0, CommandSubmissionCompleted=1762278006281, 
+12-31 15:59:27.980  2538  2573 D EGL_emulation: app_time_stats: avg=162.52ms min=91.45ms max=196.01ms count=7
+12-31 15:59:29.193  2538  2573 D EGL_emulation: app_time_stats: avg=166.54ms min=121.23ms max=233.39ms count=7
+12-31 15:59:30.364  2538  2573 D EGL_emulation: app_time_stats: avg=164.19ms min=113.32ms max=213.90ms count=7
+12-31 15:59:31.747  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:59:31.747  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:59:31.747  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:59:31.747  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:59:31.747  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:59:31.747  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:59:31.747  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:59:31.747  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:59:31.747  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:59:31.747  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:59:32.541   837   878 D SplashScreenView: Build android.window.SplashScreenView{cfca04 V.E...... ......ID 0,0-0,0}
+12-31 15:59:32.541   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:59:32.541   837   878 D SplashScreenView: Branding: view: android.view.View{b1e6bed G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:59:32.546  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@725b3ba in: PAUSED
+12-31 15:59:32.548  2538  2538 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@725b3ba
+12-31 15:59:32.564   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:59:32.791  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@725b3ba in: STOPPED
+12-31 15:59:32.791  2538  2538 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@725b3ba
+12-31 15:59:32.812  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@725b3ba in: DESTROYED
+12-31 15:59:32.813  2538  2538 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:59:32.813  2538  2558 I TestRunner: finished: aThousandWordsStayQuickToTypeIn(app.gumpaper.app.LetteringTest)

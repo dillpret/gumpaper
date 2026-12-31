@@ -1,0 +1,2 @@
+12-31 15:30:13.754  2508  2525 I TestRunner: started: pencilEdgesBreakUpWithGrain(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.829  2508  2525 I TestRunner: finished: pencilEdgesBreakUpWithGrain(app.gumpaper.ink.TileRendererTest)

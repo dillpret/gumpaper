@@ -1,0 +1,506 @@
+12-31 15:37:04.248  2690  2710 I TestRunner: started: inksInANotebook(app.gumpaper.app.KeepsUpTest)
+12-31 15:37:04.339  2690  2710 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:37:04.352   837   878 D SplashScreenView: Build android.window.SplashScreenView{4816c3 V.E...... ......ID 0,0-0,0}
+12-31 15:37:04.352   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:37:04.352   837   878 D SplashScreenView: Branding: view: android.view.View{3734b40 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:37:04.355  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:37:04.357  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:37:04.358  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:37:04.379   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:37:04.398  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@51626c3 in: PRE_ON_CREATE
+12-31 15:37:04.398  2690  2690 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:37:04.474  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@51626c3 in: CREATED
+12-31 15:37:04.474  2690  2690 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@51626c3
+12-31 15:37:04.475  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@51626c3 in: STARTED
+12-31 15:37:04.476  2690  2690 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@51626c3
+12-31 15:37:04.477  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@51626c3 in: RESUMED
+12-31 15:37:04.477  2690  2690 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@51626c3
+12-31 15:37:04.531   342  2743 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 2365312
+12-31 15:37:04.540  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:37:04.741  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 47338, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:37:04.741  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 47466, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:37:04.741  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:37:04.749   837   889 D EGL_emulation: app_time_stats: avg=589.30ms min=31.28ms max=1147.31ms count=2
+12-31 15:37:04.749   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:04.851  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 99858(3021KB) AllocSpace objects, 2(36KB) LOS objects, 50% free, 18MB/37MB, paused 15us,12us total 108.793ms
+12-31 15:37:04.928   517   536 W ziparchive: Unable to open '/data/app/~~vG-4om3xeZ9hoRliialwBQ==/app.gumpaper.debug-173JOMNCR9Pq9sUG6oQXyg==/base.dm': No such file or directory
+12-31 15:37:04.928   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +583ms
+12-31 15:37:04.950   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@6d60dca
+12-31 15:37:04.951   517  1684 W InputManager-JNI: Input channel object '9cdc1a2 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:37:04.954  1270  1297 I ImeTracker: com.android.launcher3:7532ad1f: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:37:04.956   517  1804 I ImeTracker: com.android.launcher3:7532ad1f: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:37:04.969   517  1723 I ImeTracker: app.gumpaper.debug:f17905ee: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:37:04.969   517  1723 I ImeTracker: app.gumpaper.debug:f17905ee: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:37:06.123  2690  2716 D EGL_emulation: app_time_stats: avg=148.55ms min=104.40ms max=294.25ms count=8
+12-31 15:37:07.200  2690  2716 D EGL_emulation: app_time_stats: avg=116.10ms min=87.59ms max=148.84ms count=9
+12-31 15:37:08.233  2690  2716 D EGL_emulation: app_time_stats: avg=127.42ms min=105.94ms max=173.49ms count=8
+12-31 15:37:09.046  2690  2710 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:37:09.320  2690  2716 D EGL_emulation: app_time_stats: avg=117.25ms min=63.82ms max=160.28ms count=9
+12-31 15:37:10.411  2690  2716 D EGL_emulation: app_time_stats: avg=105.29ms min=66.37ms max=129.28ms count=10
+12-31 15:37:11.417  2690  2716 D EGL_emulation: app_time_stats: avg=123.20ms min=87.16ms max=146.37ms count=8
+12-31 15:37:12.431  2690  2716 D EGL_emulation: app_time_stats: avg=125.38ms min=86.77ms max=154.45ms count=8
+12-31 15:37:13.436   517  1684 D WifiNl80211Manager: Scan result ready event
+12-31 15:37:13.436   517  1684 D WifiNative: Scan result ready event
+12-31 15:37:13.639  2690  2716 D EGL_emulation: app_time_stats: avg=197.39ms min=53.28ms max=357.68ms count=6
+12-31 15:37:14.713   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:14.722  2690  2716 D EGL_emulation: app_time_stats: avg=216.58ms min=101.30ms max=299.31ms count=5
+12-31 15:37:14.735   837   889 D EGL_emulation: app_time_stats: avg=1656.64ms min=1.80ms max=9530.48ms count=6
+12-31 15:37:15.861  2690  2716 D EGL_emulation: app_time_stats: avg=227.39ms min=105.49ms max=363.82ms count=5
+12-31 15:37:17.065  2690  2716 D EGL_emulation: app_time_stats: avg=200.69ms min=132.97ms max=234.13ms count=6
+12-31 15:37:18.166  2690  2716 D EGL_emulation: app_time_stats: avg=220.19ms min=171.77ms max=286.30ms count=5
+12-31 15:37:19.362  2690  2716 D EGL_emulation: app_time_stats: avg=198.73ms min=107.67ms max=276.15ms count=6
+12-31 15:37:20.477  2690  2716 D EGL_emulation: app_time_stats: avg=184.39ms min=114.54ms max=268.45ms count=6
+12-31 15:37:21.555  2690  2716 D EGL_emulation: app_time_stats: avg=178.46ms min=104.26ms max=262.98ms count=6
+12-31 15:37:22.701  2690  2716 D EGL_emulation: app_time_stats: avg=190.86ms min=118.30ms max=254.48ms count=6
+12-31 15:37:23.737  2690  2716 D EGL_emulation: app_time_stats: avg=207.19ms min=73.76ms max=370.29ms count=5
+12-31 15:37:23.750  2690  2889 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:24.133  2690  2710 I GumPaperTest: KEEPS (warming up)                                  1.53 >  1.59 ms a frame, all  1.50, a move 0.20, frames 50, tiles 50 ms, collections 0, 8 KB a frame
+12-31 15:37:24.652   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:24.768  2690  2716 D EGL_emulation: app_time_stats: avg=108.92ms min=73.01ms max=151.94ms count=9
+12-31 15:37:25.913  2690  2716 D EGL_emulation: app_time_stats: avg=227.23ms min=125.66ms max=347.52ms count=5
+12-31 15:37:27.124  2690  2716 D EGL_emulation: app_time_stats: avg=201.85ms min=103.41ms max=272.23ms count=6
+12-31 15:37:28.277  2690  2716 D EGL_emulation: app_time_stats: avg=229.96ms min=119.56ms max=383.74ms count=5
+12-31 15:37:29.362  2690  2716 D EGL_emulation: app_time_stats: avg=180.80ms min=112.74ms max=247.21ms count=6
+12-31 15:37:30.518  2690  2716 D EGL_emulation: app_time_stats: avg=190.54ms min=107.05ms max=296.47ms count=6
+12-31 15:37:31.622  2690  2716 D EGL_emulation: app_time_stats: avg=181.57ms min=56.09ms max=275.18ms count=6
+12-31 15:37:32.750  2690  2716 D EGL_emulation: app_time_stats: avg=225.46ms min=113.36ms max=321.13ms count=5
+12-31 15:37:33.772  2690  2716 D EGL_emulation: app_time_stats: avg=204.35ms min=126.43ms max=335.37ms count=5
+12-31 15:37:34.647   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:34.883  2690  2716 D EGL_emulation: app_time_stats: avg=183.30ms min=53.67ms max=244.90ms count=6
+12-31 15:37:35.441  2690  2889 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:35.922  2690  2710 I GumPaperTest: KEEPS (warming up)                                  1.53 >  1.57 ms a frame, all  1.54, a move 0.19, frames 50, tiles 80 ms, collections 0, 8 KB a frame
+12-31 15:37:35.928  2690  2716 D EGL_emulation: app_time_stats: avg=147.98ms min=72.70ms max=272.14ms count=7
+12-31 15:37:37.177  2690  2716 D EGL_emulation: app_time_stats: avg=154.52ms min=84.12ms max=393.66ms count=8
+12-31 15:37:37.918  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.924  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.925  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.954  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.954  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.955  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.955  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.955  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.955  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.955  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.956  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.956  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.956  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.956  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:37.962  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.135  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.135  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.135  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.135  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.135  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.136  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.136  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.136  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.136  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.136  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.137  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.137  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.137  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.137  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.138  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.139  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.139  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.139  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.139  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.139  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:38.216  2690  2716 D EGL_emulation: app_time_stats: avg=256.70ms min=123.11ms max=440.06ms count=4
+12-31 15:37:38.532  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.107  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.108  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:39.352  2690  2716 D EGL_emulation: app_time_stats: avg=189.12ms min=125.13ms max=246.29ms count=6
+12-31 15:37:40.365  2690  2716 D EGL_emulation: app_time_stats: avg=202.48ms min=95.63ms max=257.70ms count=5
+12-31 15:37:41.426  2690  2716 D EGL_emulation: app_time_stats: avg=210.58ms min=185.36ms max=227.86ms count=5
+12-31 15:37:42.457  2690  2716 D EGL_emulation: app_time_stats: avg=206.04ms min=148.92ms max=239.92ms count=5
+12-31 15:37:43.532  2690  2716 D EGL_emulation: app_time_stats: avg=215.00ms min=147.84ms max=275.75ms count=5
+12-31 15:37:43.800  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.801  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.801  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.801  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.809  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.809  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.827  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.827  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.827  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.827  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.828  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.828  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.828  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.828  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.828  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.828  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.828  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.829  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.830  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.830  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.835  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.835  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.835  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.836  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.836  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.836  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:43.836  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:44.573  2690  2716 D EGL_emulation: app_time_stats: avg=208.01ms min=104.93ms max=300.33ms count=5
+12-31 15:37:44.643   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:45.591  2690  2716 D EGL_emulation: app_time_stats: avg=202.07ms min=84.67ms max=277.51ms count=5
+12-31 15:37:46.477  2690  2891 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:46.612  2690  2716 D EGL_emulation: app_time_stats: avg=168.64ms min=75.77ms max=291.68ms count=6
+12-31 15:37:46.974  2690  2710 I GumPaperTest: KEEPS pen, long stroke                              1.48 >  1.37 ms a frame, all  1.40, a move 0.15, frames 42, tiles 140 ms, collections 0, 29 KB a frame
+12-31 15:37:47.743  2690  2716 D EGL_emulation: app_time_stats: avg=137.70ms min=53.84ms max=280.75ms count=8
+12-31 15:37:48.285  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 183282(8560KB) AllocSpace objects, 317(6340KB) LOS objects, 50% free, 19MB/38MB, paused 18us,14us total 103.567ms
+12-31 15:37:48.916  2690  2716 D EGL_emulation: app_time_stats: avg=193.23ms min=66.95ms max=343.87ms count=6
+12-31 15:37:49.921  2690  2716 D EGL_emulation: app_time_stats: avg=199.05ms min=108.05ms max=277.54ms count=5
+12-31 15:37:50.956  2690  2716 D EGL_emulation: app_time_stats: avg=206.36ms min=71.35ms max=292.78ms count=5
+12-31 15:37:52.178  2690  2716 D EGL_emulation: app_time_stats: avg=203.03ms min=100.96ms max=298.64ms count=6
+12-31 15:37:53.237  2690  2716 D EGL_emulation: app_time_stats: avg=175.52ms min=111.43ms max=252.43ms count=6
+12-31 15:37:54.438  2690  2716 D EGL_emulation: app_time_stats: avg=200.18ms min=134.84ms max=278.64ms count=6
+12-31 15:37:54.720   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:55.622  2690  2716 D EGL_emulation: app_time_stats: avg=197.11ms min=122.21ms max=258.33ms count=6
+12-31 15:37:56.670  2690  2716 D EGL_emulation: app_time_stats: avg=209.68ms min=115.36ms max=334.61ms count=5
+12-31 15:37:57.731  2690  2716 D EGL_emulation: app_time_stats: avg=176.31ms min=106.20ms max=226.60ms count=6
+12-31 15:37:58.487  2690  2704 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:58.769  2690  2716 D EGL_emulation: app_time_stats: avg=172.49ms min=96.40ms max=256.40ms count=6
+12-31 15:37:58.947  2690  2710 I GumPaperTest: KEEPS pen, empty page                               1.41 >  1.40 ms a frame, all  1.41, a move 0.18, frames 50, tiles 30 ms, collections 1, 10 KB a frame
+12-31 15:37:59.826  2690  2716 D EGL_emulation: app_time_stats: avg=114.86ms min=95.59ms max=149.75ms count=9
+12-31 15:38:00.067   837   889 D EGL_emulation: app_time_stats: avg=45331.50ms min=45331.50ms max=45331.50ms count=1
+12-31 15:38:00.928  2690  2716 D EGL_emulation: app_time_stats: avg=154.90ms min=103.99ms max=227.69ms count=7
+12-31 15:38:02.030  2690  2716 D EGL_emulation: app_time_stats: avg=136.72ms min=115.11ms max=165.05ms count=8
+12-31 15:38:03.051  2690  2716 D EGL_emulation: app_time_stats: avg=162.50ms min=120.75ms max=201.81ms count=6
+12-31 15:38:04.135  2690  2716 D EGL_emulation: app_time_stats: avg=118.48ms min=77.18ms max=150.42ms count=9
+12-31 15:38:04.653   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:38:05.311  2690  2716 D EGL_emulation: app_time_stats: avg=193.21ms min=109.49ms max=315.66ms count=6
+12-31 15:38:06.413  2690  2716 D EGL_emulation: app_time_stats: avg=182.57ms min=117.21ms max=251.51ms count=6
+12-31 15:38:07.441  2690  2716 D EGL_emulation: app_time_stats: avg=205.32ms min=109.57ms max=276.35ms count=5
+12-31 15:38:08.515  2690  2716 D EGL_emulation: app_time_stats: avg=214.87ms min=109.98ms max=304.14ms count=5
+12-31 15:38:09.535  2690  2716 D EGL_emulation: app_time_stats: avg=203.22ms min=102.96ms max=263.58ms count=5
+12-31 15:38:10.547  2690  2716 D EGL_emulation: app_time_stats: avg=202.22ms min=86.75ms max=264.10ms count=5
+12-31 15:38:11.665  2690  2716 D EGL_emulation: app_time_stats: avg=222.09ms min=157.63ms max=246.48ms count=5
+12-31 15:38:12.729  2690  2716 D EGL_emulation: app_time_stats: avg=211.23ms min=136.51ms max=266.23ms count=5
+12-31 15:38:13.805  2690  2716 D EGL_emulation: app_time_stats: avg=215.10ms min=130.41ms max=290.80ms count=5
+12-31 15:38:14.650   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:38:14.997  2690  2716 D EGL_emulation: app_time_stats: avg=198.33ms min=72.93ms max=260.18ms count=6
+12-31 15:38:15.083  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:38:15.623  2690  2710 I GumPaperTest: KEEPS pen, full page                                1.32 >  1.45 ms a frame, all  1.36, a move 0.17, frames 50, tiles 80 ms, collections 0, 8 KB a frame
+12-31 15:38:16.071  2690  2716 D EGL_emulation: app_time_stats: avg=131.92ms min=64.69ms max=280.13ms count=8
+12-31 15:38:16.751  2690  3268 D CompatibilityChangeReporter: Compat change id reported: 236825255; UID 10142; state: ENABLED
+12-31 15:38:17.160  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:38:17.212  2690  2716 D EGL_emulation: app_time_stats: avg=159.11ms min=110.85ms max=239.61ms count=7
+12-31 15:38:17.560  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:38:18.145  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:38:18.248  2690  2716 D EGL_emulation: app_time_stats: avg=207.15ms min=141.77ms max=265.57ms count=5
+12-31 15:38:19.298  2690  2716 D EGL_emulation: app_time_stats: avg=209.90ms min=167.87ms max=273.45ms count=5
+12-31 15:38:20.427  2690  2716 D EGL_emulation: app_time_stats: avg=225.70ms min=162.44ms max=284.12ms count=5
+12-31 15:38:21.625  2690  2716 D EGL_emulation: app_time_stats: avg=199.16ms min=118.97ms max=303.66ms count=6
+12-31 15:38:22.684  2690  2716 D EGL_emulation: app_time_stats: avg=211.68ms min=162.33ms max=262.73ms count=5
+12-31 15:38:23.819  2690  2716 D EGL_emulation: app_time_stats: avg=226.92ms min=170.99ms max=317.46ms count=5
+12-31 15:38:24.647   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:38:25.013  2690  2716 D EGL_emulation: app_time_stats: avg=238.86ms min=122.49ms max=306.44ms count=5
+12-31 15:38:26.093  2690  2716 D EGL_emulation: app_time_stats: avg=215.71ms min=172.28ms max=263.22ms count=5
+12-31 15:38:27.013  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:38:27.144  2690  2716 D EGL_emulation: app_time_stats: avg=210.14ms min=174.74ms max=249.68ms count=5
+12-31 15:38:27.334  2690  2710 I GumPaperTest: KEEPS pen, flecked, long stroke                     6.94 >  5.30 ms a frame, all  5.40, a move 0.15, frames 42, tiles 150 ms, collections 1, 57 KB a frame
+12-31 15:38:28.205  2690  2716 D EGL_emulation: app_time_stats: avg=175.21ms min=64.63ms max=476.07ms count=6
+12-31 15:38:29.248  2690  2716 D EGL_emulation: app_time_stats: avg=127.99ms min=98.98ms max=177.00ms count=8
+12-31 15:38:30.300  2690  2716 D EGL_emulation: app_time_stats: avg=350.75ms min=140.72ms max=595.04ms count=3
+12-31 15:38:31.413  2690  2716 D EGL_emulation: app_time_stats: avg=222.56ms min=164.68ms max=269.33ms count=5
+12-31 15:38:32.469  2690  2716 D EGL_emulation: app_time_stats: avg=211.17ms min=148.06ms max=277.04ms count=5
+12-31 15:38:33.715  2690  2716 D EGL_emulation: app_time_stats: avg=207.61ms min=143.13ms max=296.15ms count=6
+12-31 15:38:34.654   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:38:34.852  2690  2716 D EGL_emulation: app_time_stats: avg=189.42ms min=147.60ms max=238.58ms count=6
+12-31 15:38:36.007  2690  2716 D EGL_emulation: app_time_stats: avg=231.00ms min=174.24ms max=284.68ms count=5
+12-31 15:38:37.177  2690  2716 D EGL_emulation: app_time_stats: avg=234.04ms min=151.75ms max=299.55ms count=5
+12-31 15:38:38.232  2690  2716 D EGL_emulation: app_time_stats: avg=210.95ms min=170.64ms max=253.54ms count=5
+12-31 15:38:39.270  2690  2716 D EGL_emulation: app_time_stats: avg=207.09ms min=125.62ms max=277.11ms count=5
+12-31 15:38:40.485  2690  2716 D EGL_emulation: app_time_stats: avg=242.96ms min=202.66ms max=304.94ms count=5
+12-31 15:38:41.262  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:38:41.491  2690  2716 D EGL_emulation: app_time_stats: avg=165.84ms min=72.10ms max=271.99ms count=6
+12-31 15:38:41.584  2690  2710 I GumPaperTest: KEEPS pen, flecked, empty page                      3.86 >  9.33 ms a frame, all  6.45, a move 0.22, frames 50, tiles 70 ms, collections 0, 28 KB a frame
+12-31 15:38:42.578  2690  2716 D EGL_emulation: app_time_stats: avg=116.63ms min=80.02ms max=155.28ms count=9
+12-31 15:38:43.593  2690  2716 D EGL_emulation: app_time_stats: avg=253.21ms min=142.99ms max=572.91ms count=4
+12-31 15:38:44.658   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:38:44.773  2690  2716 D EGL_emulation: app_time_stats: avg=234.75ms min=63.49ms max=303.39ms count=5
+12-31 15:38:45.897  2690  2716 D EGL_emulation: app_time_stats: avg=224.80ms min=164.38ms max=264.36ms count=5
+12-31 15:38:47.100  2690  2716 D EGL_emulation: app_time_stats: avg=240.50ms min=152.00ms max=293.48ms count=5
+12-31 15:38:48.229  2690  2716 D EGL_emulation: app_time_stats: avg=225.81ms min=160.40ms max=276.45ms count=5
+12-31 15:38:49.301  2690  2716 D EGL_emulation: app_time_stats: avg=214.33ms min=156.25ms max=270.37ms count=5
+12-31 15:38:50.313  2690  2716 D EGL_emulation: app_time_stats: avg=197.65ms min=149.15ms max=255.99ms count=5
+12-31 15:38:51.442  2690  2716 D EGL_emulation: app_time_stats: avg=225.73ms min=185.19ms max=310.09ms count=5
+12-31 15:38:52.539  2690  2716 D EGL_emulation: app_time_stats: avg=219.42ms min=173.75ms max=271.67ms count=5
+12-31 15:38:53.648  2690  2716 D EGL_emulation: app_time_stats: avg=221.74ms min=155.37ms max=285.54ms count=5
+12-31 15:38:54.656   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:38:54.698  2690  2716 D EGL_emulation: app_time_stats: avg=209.28ms min=104.82ms max=303.27ms count=5
+12-31 15:38:54.714   837   889 D EGL_emulation: app_time_stats: avg=54643.26ms min=54643.26ms max=54643.26ms count=1
+12-31 15:38:54.964  2690  2891 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:38:55.325  2690  2710 I GumPaperTest: KEEPS pen, flecked, full page                       4.33 > 10.34 ms a frame, all  7.29, a move 0.22, frames 50, tiles 120 ms, collections 0, 33 KB a frame
+12-31 15:38:55.841  2690  2716 D EGL_emulation: app_time_stats: avg=140.28ms min=95.62ms max=228.95ms count=8
+12-31 15:38:56.943  2690  2716 D EGL_emulation: app_time_stats: avg=136.33ms min=119.62ms max=161.90ms count=8
+12-31 15:38:56.963  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 275407(10MB) AllocSpace objects, 241(4844KB) LOS objects, 49% free, 20MB/41MB, paused 28us,16us total 148.890ms
+12-31 15:38:57.207  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:38:57.308  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:38:57.549  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:38:57.970  2690  2716 D EGL_emulation: app_time_stats: avg=342.15ms min=139.77ms max=569.43ms count=3
+12-31 15:38:59.175  2690  2716 D EGL_emulation: app_time_stats: avg=200.77ms min=114.34ms max=269.35ms count=6
+12-31 15:39:00.191  2690  2716 D EGL_emulation: app_time_stats: avg=203.14ms min=138.92ms max=343.64ms count=5
+12-31 15:39:00.196   837   889 D EGL_emulation: app_time_stats: avg=5479.15ms min=5479.15ms max=5479.15ms count=1
+12-31 15:39:00.649   517   757 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+12-31 15:39:01.384  2690  2716 D EGL_emulation: app_time_stats: avg=197.70ms min=71.26ms max=292.76ms count=6
+12-31 15:39:01.974   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:39:02.585  2690  2716 D EGL_emulation: app_time_stats: avg=200.13ms min=119.59ms max=266.92ms count=6
+12-31 15:39:03.788  2690  2716 D EGL_emulation: app_time_stats: avg=170.84ms min=104.04ms max=265.68ms count=7
+12-31 15:39:04.651   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:04.802  2690  2716 D EGL_emulation: app_time_stats: avg=202.71ms min=113.59ms max=279.27ms count=5
+12-31 15:39:04.987   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:39:05.951  2690  2716 D EGL_emulation: app_time_stats: avg=229.31ms min=110.54ms max=312.22ms count=5
+12-31 15:39:06.609  2690  2889 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:39:07.038  2690  2710 I GumPaperTest: KEEPS pencil, long stroke                           2.15 >  2.56 ms a frame, all  2.32, a move 0.14, frames 42, tiles 60 ms, collections 0, 44 KB a frame
+12-31 15:39:07.067  2690  2716 D EGL_emulation: app_time_stats: avg=158.49ms min=120.79ms max=192.46ms count=7
+12-31 15:39:08.097  2690  2716 D EGL_emulation: app_time_stats: avg=112.37ms min=76.43ms max=139.90ms count=9
+12-31 15:39:09.338  2690  2716 D EGL_emulation: app_time_stats: avg=248.25ms min=180.86ms max=341.42ms count=5
+12-31 15:39:10.470  2690  2716 D EGL_emulation: app_time_stats: avg=226.36ms min=182.14ms max=288.85ms count=5
+12-31 15:39:11.598  2690  2716 D EGL_emulation: app_time_stats: avg=186.47ms min=75.26ms max=268.63ms count=6
+12-31 15:39:12.735  2690  2716 D EGL_emulation: app_time_stats: avg=188.98ms min=102.60ms max=291.24ms count=6
+12-31 15:39:13.938  2690  2716 D EGL_emulation: app_time_stats: avg=199.42ms min=111.23ms max=304.20ms count=6
+12-31 15:39:14.650   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:15.115  2690  2716 D EGL_emulation: app_time_stats: avg=196.01ms min=113.15ms max=239.30ms count=6
+12-31 15:39:15.755   837   887 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-31 15:39:15.764   837   887 D ControlsListingControllerImpl: Unsubscribing callback
+12-31 15:39:16.147  2690  2716 D EGL_emulation: app_time_stats: avg=171.17ms min=111.85ms max=260.14ms count=6
+12-31 15:39:17.278  2690  2716 D EGL_emulation: app_time_stats: avg=225.15ms min=82.60ms max=327.69ms count=5
+12-31 15:39:18.397  2690  2716 D EGL_emulation: app_time_stats: avg=185.55ms min=114.39ms max=298.08ms count=6
+12-31 15:39:18.984  2690  2703 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:39:19.336  2690  2710 I GumPaperTest: KEEPS pencil, empty page                            2.56 >  2.52 ms a frame, all  2.43, a move 0.23, frames 50, tiles 20 ms, collections 0, 19 KB a frame
+12-31 15:39:19.437  2690  2716 D EGL_emulation: app_time_stats: avg=128.01ms min=58.47ms max=234.62ms count=8
+12-31 15:39:20.802  2690  2716 D EGL_emulation: app_time_stats: avg=149.57ms min=69.79ms max=401.88ms count=9
+12-31 15:39:21.944  2690  2716 D EGL_emulation: app_time_stats: avg=190.24ms min=106.97ms max=270.63ms count=6
+12-31 15:39:23.051  2690  2716 D EGL_emulation: app_time_stats: avg=221.37ms min=123.47ms max=277.28ms count=5
+12-31 15:39:24.249  2690  2716 D EGL_emulation: app_time_stats: avg=198.16ms min=130.62ms max=265.52ms count=6
+12-31 15:39:24.700   837   889 D EGL_emulation: app_time_stats: avg=24503.48ms min=24503.48ms max=24503.48ms count=1
+12-31 15:39:24.701   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:25.449  2690  2716 D EGL_emulation: app_time_stats: avg=240.00ms min=184.60ms max=325.58ms count=5
+12-31 15:39:26.520  2690  2716 D EGL_emulation: app_time_stats: avg=213.96ms min=112.62ms max=260.93ms count=5
+12-31 15:39:27.770  2690  2716 D EGL_emulation: app_time_stats: avg=176.25ms min=68.38ms max=267.52ms count=7
+12-31 15:39:29.033  2690  2716 D EGL_emulation: app_time_stats: avg=210.51ms min=126.16ms max=347.68ms count=6
+12-31 15:39:30.090  2690  2716 D EGL_emulation: app_time_stats: avg=210.19ms min=119.95ms max=283.08ms count=5
+12-31 15:39:31.104  2690  2716 D EGL_emulation: app_time_stats: avg=202.68ms min=126.11ms max=280.68ms count=5
+12-31 15:39:31.121  2690  2890 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:39:31.768  2690  2710 I GumPaperTest: KEEPS pencil, full page                             2.78 >  2.81 ms a frame, all  2.58, a move 0.21, frames 50, tiles 40 ms, collections 0, 24 KB a frame
+12-31 15:39:32.220  2690  2716 D EGL_emulation: app_time_stats: avg=137.86ms min=77.40ms max=313.82ms count=8
+12-31 15:39:33.096  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:39:33.240  2690  2716 D EGL_emulation: app_time_stats: avg=201.68ms min=140.80ms max=359.29ms count=5
+12-31 15:39:33.516  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:39:33.995  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:39:34.510  2690  2716 D EGL_emulation: app_time_stats: avg=210.22ms min=107.52ms max=315.66ms count=6
+12-31 15:39:34.657   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:35.692  2690  2716 D EGL_emulation: app_time_stats: avg=196.92ms min=123.27ms max=260.32ms count=6
+12-31 15:39:36.827  2690  2716 D EGL_emulation: app_time_stats: avg=188.39ms min=110.85ms max=259.50ms count=6
+12-31 15:39:37.925  2690  2716 D EGL_emulation: app_time_stats: avg=219.58ms min=168.21ms max=281.57ms count=5
+12-31 15:39:39.033  2690  2716 D EGL_emulation: app_time_stats: avg=221.64ms min=120.02ms max=266.26ms count=5
+12-31 15:39:40.237  2690  2716 D EGL_emulation: app_time_stats: avg=196.55ms min=124.93ms max=259.36ms count=6
+12-31 15:39:41.347  2690  2716 D EGL_emulation: app_time_stats: avg=182.90ms min=111.44ms max=258.44ms count=6
+12-31 15:39:42.416  2690  2716 D EGL_emulation: app_time_stats: avg=213.73ms min=145.16ms max=277.39ms count=5
+12-31 15:39:42.563  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:39:42.679  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 334649(12MB) AllocSpace objects, 332(6640KB) LOS objects, 49% free, 20MB/41MB, paused 19us,17us total 134.043ms
+12-31 15:39:42.972  2690  2710 I GumPaperTest: KEEPS highlighter, long stroke                      5.48 >  5.61 ms a frame, all  5.51, a move 0.13, frames 42, tiles 50 ms, collections 0, 48 KB a frame
+12-31 15:39:43.494  2690  2716 D EGL_emulation: app_time_stats: avg=119.26ms min=61.37ms max=159.50ms count=9
+12-31 15:39:44.659   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:44.712  2690  2716 D EGL_emulation: app_time_stats: avg=170.46ms min=75.20ms max=359.54ms count=7
+12-31 15:39:45.739  2690  2716 D EGL_emulation: app_time_stats: avg=202.44ms min=118.68ms max=288.41ms count=5
+12-31 15:39:46.759  2690  2716 D EGL_emulation: app_time_stats: avg=203.97ms min=125.40ms max=270.34ms count=5
+12-31 15:39:47.818  2690  2716 D EGL_emulation: app_time_stats: avg=211.73ms min=170.34ms max=253.64ms count=5
+12-31 15:39:48.824  2690  2716 D EGL_emulation: app_time_stats: avg=201.08ms min=119.95ms max=286.99ms count=5
+12-31 15:39:49.910  2690  2716 D EGL_emulation: app_time_stats: avg=216.56ms min=151.92ms max=289.06ms count=5
+12-31 15:39:51.010  2690  2716 D EGL_emulation: app_time_stats: avg=183.07ms min=95.09ms max=252.47ms count=6
+12-31 15:39:52.061  2690  2716 D EGL_emulation: app_time_stats: avg=174.38ms min=101.17ms max=234.53ms count=6
+12-31 15:39:53.157  2690  2716 D EGL_emulation: app_time_stats: avg=180.87ms min=112.08ms max=230.01ms count=6
+12-31 15:39:53.462   517   582 D WifiNl80211Manager: Scan result ready event
+12-31 15:39:53.462   517   582 D WifiNative: Scan result ready event
+12-31 15:39:54.285  2690  2716 D EGL_emulation: app_time_stats: avg=225.64ms min=124.61ms max=308.28ms count=5
+12-31 15:39:54.653   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:55.052  2690  2822 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:39:55.389  2690  2716 D EGL_emulation: app_time_stats: avg=156.48ms min=59.03ms max=264.05ms count=7
+12-31 15:39:55.406  2690  2710 I GumPaperTest: KEEPS highlighter, empty page                       4.25 > 14.10 ms a frame, all 10.08, a move 0.22, frames 50, tiles 30 ms, collections 0, 26 KB a frame
+12-31 15:39:56.753  2690  2716 D EGL_emulation: app_time_stats: avg=147.81ms min=73.65ms max=499.87ms count=9
+12-31 15:39:58.039  2690  2716 D EGL_emulation: app_time_stats: avg=256.83ms min=152.22ms max=327.66ms count=5
+12-31 15:39:59.045  2690  2716 D EGL_emulation: app_time_stats: avg=198.04ms min=85.72ms max=270.95ms count=5
+12-31 15:40:00.029   837   889 D EGL_emulation: app_time_stats: avg=35328.60ms min=35328.60ms max=35328.60ms count=1
+12-31 15:40:00.231  2690  2716 D EGL_emulation: app_time_stats: avg=237.21ms min=149.41ms max=334.67ms count=5
+12-31 15:40:01.374  2690  2716 D EGL_emulation: app_time_stats: avg=228.36ms min=121.05ms max=395.09ms count=5
+12-31 15:40:02.495  2690  2716 D EGL_emulation: app_time_stats: avg=223.11ms min=102.51ms max=285.20ms count=5
+12-31 15:40:03.516  2690  2716 D EGL_emulation: app_time_stats: avg=202.59ms min=67.36ms max=287.55ms count=5
+12-31 15:40:04.614  2690  2716 D EGL_emulation: app_time_stats: avg=219.34ms min=118.64ms max=310.99ms count=5
+12-31 15:40:04.675   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:05.685  2690  2716 D EGL_emulation: app_time_stats: avg=214.25ms min=142.37ms max=260.61ms count=5
+12-31 15:40:06.851  2690  2716 D EGL_emulation: app_time_stats: avg=233.23ms min=133.03ms max=374.07ms count=5
+12-31 15:40:07.974  2690  2716 D EGL_emulation: app_time_stats: avg=186.98ms min=122.76ms max=274.56ms count=6
+12-31 15:40:08.285  2690  3277 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:08.706  2690  2710 I GumPaperTest: KEEPS highlighter, full page                        5.45 > 17.20 ms a frame, all 10.41, a move 0.23, frames 50, tiles 30 ms, collections 0, 32 KB a frame
+12-31 15:40:09.003  2690  2716 D EGL_emulation: app_time_stats: avg=126.36ms min=71.92ms max=237.05ms count=8
+12-31 15:40:09.576  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:09.965  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:10.312  2690  2716 D EGL_emulation: app_time_stats: avg=183.27ms min=60.60ms max=386.75ms count=7
+12-31 15:40:10.360  2690  2716 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:11.384  2690  2716 D EGL_emulation: app_time_stats: avg=213.46ms min=107.47ms max=347.21ms count=5
+12-31 15:40:12.402  2690  2716 D EGL_emulation: app_time_stats: avg=203.66ms min=118.54ms max=295.93ms count=5
+12-31 15:40:13.472  2690  2716 D EGL_emulation: app_time_stats: avg=212.82ms min=167.18ms max=256.93ms count=5
+12-31 15:40:14.593  2690  2716 D EGL_emulation: app_time_stats: avg=186.46ms min=72.74ms max=254.05ms count=6
+12-31 15:40:14.659   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:15.705  2690  2716 D EGL_emulation: app_time_stats: avg=222.43ms min=159.58ms max=324.71ms count=5
+12-31 15:40:16.821  2690  2716 D EGL_emulation: app_time_stats: avg=185.98ms min=141.35ms max=236.23ms count=6
+12-31 15:40:17.858  2690  2716 D EGL_emulation: app_time_stats: avg=206.47ms min=135.38ms max=291.50ms count=5
+12-31 15:40:18.890  2690  2716 D EGL_emulation: app_time_stats: avg=205.60ms min=93.36ms max=288.85ms count=5
+12-31 15:40:19.289  2690  2890 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:19.743  2690  2710 I GumPaperTest: KEEPS wax, long stroke                              2.49 >  2.42 ms a frame, all  2.21, a move 0.12, frames 42, tiles 130 ms, collections 0, 40 KB a frame
+12-31 15:40:19.903  2690  2716 D EGL_emulation: app_time_stats: avg=144.38ms min=99.70ms max=216.24ms count=7
+12-31 15:40:20.997  2690  2716 D EGL_emulation: app_time_stats: avg=119.83ms min=69.70ms max=177.14ms count=9
+12-31 15:40:22.171  2690  2716 D EGL_emulation: app_time_stats: avg=292.10ms min=164.52ms max=358.52ms count=4
+12-31 15:40:23.365  2690  2716 D EGL_emulation: app_time_stats: avg=198.96ms min=104.22ms max=275.30ms count=6
+12-31 15:40:24.676   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:24.710  2690  2716 D EGL_emulation: app_time_stats: avg=224.05ms min=124.14ms max=347.42ms count=6
+12-31 15:40:25.864  2690  2716 D EGL_emulation: app_time_stats: avg=190.13ms min=82.01ms max=286.52ms count=6
+12-31 15:40:26.976  2690  2716 D EGL_emulation: app_time_stats: avg=222.34ms min=120.94ms max=296.34ms count=5
+12-31 15:40:28.207  2690  2716 D EGL_emulation: app_time_stats: avg=204.85ms min=68.97ms max=298.80ms count=6
+12-31 15:40:29.322  2690  2716 D EGL_emulation: app_time_stats: avg=222.96ms min=126.68ms max=311.07ms count=5
+12-31 15:40:30.391  2690  2716 D EGL_emulation: app_time_stats: avg=213.91ms min=170.12ms max=281.56ms count=5
+12-31 15:40:31.529  2690  2716 D EGL_emulation: app_time_stats: avg=227.26ms min=125.63ms max=360.96ms count=5
+12-31 15:40:32.391  2690  2890 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:32.572  2690  2716 D EGL_emulation: app_time_stats: avg=146.46ms min=99.80ms max=225.18ms count=7
+12-31 15:40:32.921  2690  2710 I GumPaperTest: KEEPS wax, empty page                               2.53 >  2.92 ms a frame, all  2.74, a move 0.24, frames 50, tiles 50 ms, collections 1, 22 KB a frame
+12-31 15:40:33.603  2690  2716 D EGL_emulation: app_time_stats: avg=112.57ms min=95.10ms max=142.61ms count=9
+12-31 15:40:34.613  2690  2716 D EGL_emulation: app_time_stats: avg=200.28ms min=67.92ms max=527.27ms count=5
+12-31 15:40:34.662   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:35.727  2690  2716 D EGL_emulation: app_time_stats: avg=182.58ms min=109.47ms max=267.79ms count=6
+12-31 15:40:36.811  2690  2716 D EGL_emulation: app_time_stats: avg=216.74ms min=119.95ms max=297.99ms count=5
+12-31 15:40:37.849  2690  2716 D EGL_emulation: app_time_stats: avg=207.55ms min=179.25ms max=233.46ms count=5
+12-31 15:40:38.962  2690  2716 D EGL_emulation: app_time_stats: avg=221.12ms min=121.36ms max=315.43ms count=5
+12-31 15:40:40.167  2690  2716 D EGL_emulation: app_time_stats: avg=200.20ms min=120.54ms max=243.78ms count=6
+12-31 15:40:41.221  2690  2716 D EGL_emulation: app_time_stats: avg=210.75ms min=116.86ms max=359.58ms count=5
+12-31 15:40:42.353  2690  2716 D EGL_emulation: app_time_stats: avg=187.38ms min=72.14ms max=259.20ms count=6
+12-31 15:40:43.595  2690  2716 D EGL_emulation: app_time_stats: avg=207.09ms min=123.71ms max=261.88ms count=6
+12-31 15:40:44.646  2690  2716 D EGL_emulation: app_time_stats: avg=209.21ms min=73.26ms max=277.01ms count=5
+12-31 15:40:44.673   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:44.967  2690  2702 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:45.483  2690  2710 I GumPaperTest: KEEPS wax, full page                                2.91 >  2.63 ms a frame, all  2.74, a move 0.23, frames 50, tiles 40 ms, collections 0, 25 KB a frame
+12-31 15:40:45.764  2690  2716 D EGL_emulation: app_time_stats: avg=138.39ms min=75.54ms max=244.79ms count=8
+12-31 15:40:46.435   837   878 D SplashScreenView: Build android.window.SplashScreenView{2d3464f V.E...... ......ID 0,0-0,0}
+12-31 15:40:46.435   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:40:46.435   837   878 D SplashScreenView: Branding: view: android.view.View{37b31dc G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:40:46.444  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@51626c3 in: PAUSED
+12-31 15:40:46.444  2690  2690 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@51626c3
+12-31 15:40:46.537   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:40:46.612   337   337 I Zygote  : Process 1633 exited due to signal 9 (Killed)
+12-31 15:40:46.621   517   550 I libprocessgroup: Successfully killed process cgroup uid 10110 pid 1534 in 87ms
+12-31 15:40:46.622   517   550 I libprocessgroup: Successfully killed process cgroup uid 10079 pid 1633 in 0ms
+12-31 15:40:46.622   517   550 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 2061 in 0ms
+12-31 15:40:46.629   337   337 I Zygote  : Process 1534 exited due to signal 9 (Killed)
+12-31 15:40:46.650   337   337 I Zygote  : Process 1708 exited due to signal 9 (Killed)
+12-31 15:40:46.665  1014  1014 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 0
+12-31 15:40:46.665  1014  1014 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 0
+12-31 15:40:46.665  1014  1014 D AvrcpTargetJni: sendPlayerSettingsNative
+12-31 15:40:46.665  1014  1014 I bt_stack: [INFO:avrcp_service.cc(551)] virtual void bluetooth::avrcp::AvrcpService::SendPlayerSettingsChanged(std::vector<PlayerAttribute>, std::vector<uint8_t>)
+12-31 15:40:46.665  1014  1014 I bt_stack: [INFO:avrcp_service.cc(565)] attribute=PlayerAttribute::REPEAT : value=PlayerRepeatValue::OFF
+12-31 15:40:46.665  1014  1014 I bt_stack: attribute=PlayerAttribute::SHUFFLE : value=PlayerShuffleValue::OFF
+12-31 15:40:46.665  1014  1014 I bt_stack: 
+12-31 15:40:46.668   337   337 I Zygote  : Process 1514 exited due to signal 9 (Killed)
+12-31 15:40:46.676   337   337 I Zygote  : Process 2000 exited due to signal 9 (Killed)
+12-31 15:40:46.681   337   337 I Zygote  : Process 1188 exited due to signal 9 (Killed)
+12-31 15:40:46.681   337   337 I Zygote  : Process 1303 exited due to signal 9 (Killed)
+12-31 15:40:46.681   337   337 I Zygote  : Process 1478 exited due to signal 9 (Killed)
+12-31 15:40:46.684   337   337 I Zygote  : Process 1777 exited due to signal 9 (Killed)
+12-31 15:40:46.684   337   337 I Zygote  : Process 1876 exited due to signal 9 (Killed)
+12-31 15:40:46.684   337   337 I Zygote  : Process 1936 exited due to signal 9 (Killed)
+12-31 15:40:46.684   337   337 I Zygote  : Process 1960 exited due to signal 9 (Killed)
+12-31 15:40:46.684   337   337 I Zygote  : Process 2016 exited due to signal 9 (Killed)
+12-31 15:40:46.684   337   337 I Zygote  : Process 2061 exited due to signal 9 (Killed)
+12-31 15:40:46.684   337   337 I Zygote  : Process 2111 exited due to signal 9 (Killed)
+12-31 15:40:46.785   517   550 I libprocessgroup: Successfully killed process cgroup uid 10106 pid 2111 in 0ms
+12-31 15:40:46.785   517   550 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 2000 in 0ms
+12-31 15:40:46.785   517   550 I libprocessgroup: Successfully killed process cgroup uid 10094 pid 1777 in 0ms
+12-31 15:40:46.785   517   550 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 2016 in 0ms
+12-31 15:40:46.785   517   550 I libprocessgroup: Successfully killed process cgroup uid 10095 pid 1960 in 0ms
+12-31 15:40:46.785   517   550 I libprocessgroup: Successfully killed process cgroup uid 10104 pid 1936 in 0ms
+12-31 15:40:46.786   517   550 I libprocessgroup: Successfully killed process cgroup uid 10084 pid 1478 in 0ms
+12-31 15:40:46.787   517   550 I libprocessgroup: Successfully killed process cgroup uid 10069 pid 1708 in 0ms
+12-31 15:40:46.787   517   550 I libprocessgroup: Successfully killed process cgroup uid 10092 pid 1876 in 0ms
+12-31 15:40:46.787   517   550 I libprocessgroup: Successfully killed process cgroup uid 10065 pid 1188 in 0ms
+12-31 15:40:46.787   517   550 I libprocessgroup: Successfully killed process cgroup uid 10111 pid 1303 in 0ms
+12-31 15:40:46.787   517   550 I libprocessgroup: Successfully killed process cgroup uid 10101 pid 1514 in 0ms
+12-31 15:40:46.947  2753  2772 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:40:47.366  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:40:47.366  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:40:47.366  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:40:47.418  2753  2951 I OpenGLRenderer: Davey! duration=719ms; Flags=1, FrameTimelineVsyncId=59889, IntendedVsync=721191797361, Vsync=721308464023, InputEventId=0, HandleInputStart=721320314856, AnimationStart=721320319553, PerformTraversalsStart=721320321056, DrawStart=721472058077, FrameDeadline=721208464027, FrameInterval=721320057460, FrameStartTime=16666666, SyncQueued=721472603746, SyncStart=721472787002, IssueDrawCommandsStart=721472955134, SwapBuffers=721564424997, FrameCompleted=721911852666, DequeueBufferDuration=2203, QueueBufferDuration=209244, GpuCompleted=721911852666, SwapBuffersCompleted=721895272065, DisplayPresentTime=14224931687654, CommandSubmissionCompleted=721564424997, 
+12-31 15:40:47.570   837   889 D EGL_emulation: app_time_stats: avg=47535.81ms min=47535.81ms max=47535.81ms count=1
+12-31 15:40:47.718   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e27f86b
+12-31 15:40:47.722   517  3282 W InputManager-JNI: Input channel object '8d5d06b Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:40:47.820  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@299625e
+12-31 15:40:47.940   517  2277 W InputManager-JNI: Input channel object 'e824a99 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:40:47.946   517  3282 I ImeTracker: com.android.launcher3:bc00ca98: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:40:47.948   517  3282 I ImeTracker: com.android.launcher3:bc00ca98: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:40:47.952   517   526 I system_server: NativeAlloc concurrent copying GC freed 94290(4542KB) AllocSpace objects, 32(640KB) LOS objects, 50% free, 17MB/34MB, paused 44us,51us total 125.294ms
+12-31 15:40:48.196  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@51626c3 in: STOPPED
+12-31 15:40:48.196  2690  2690 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@51626c3
+12-31 15:40:48.199  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@51626c3 in: DESTROYED
+12-31 15:40:48.199  2690  2690 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:40:48.199  2690  2690 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@76cf45d
+12-31 15:40:48.213   517   905 W InputManager-JNI: Input channel object '546811c app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:40:48.262  2690  2710 I TestRunner: finished: inksInANotebook(app.gumpaper.app.KeepsUpTest)

@@ -1,0 +1,2 @@
+12-31 15:48:04.437  2690  2710 I TestRunner: started: carryingLosesNoneOfTheWay(app.gumpaper.app.SameTouchTest)
+12-31 15:48:04.443  2690  2710 I TestRunner: finished: carryingLosesNoneOfTheWay(app.gumpaper.app.SameTouchTest)

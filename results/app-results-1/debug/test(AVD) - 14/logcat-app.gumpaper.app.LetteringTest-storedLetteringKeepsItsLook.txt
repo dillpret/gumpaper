@@ -1,0 +1,7 @@
+12-31 15:59:32.820  2538  2558 I TestRunner: started: storedLetteringKeepsItsLook(app.gumpaper.app.LetteringTest)
+12-31 15:59:32.951  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@530e22f
+12-31 15:59:32.976  2634  2652 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:59:33.085   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:59:33.128   517  3100 W InputManager-JNI: Input channel object 'f687f4a app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:59:33.348   517   526 I system_server: NativeAlloc concurrent copying GC freed 111279(7943KB) AllocSpace objects, 21(420KB) LOS objects, 49% free, 17MB/34MB, paused 39us,40us total 244.346ms
+12-31 15:59:33.359  2538  2558 I TestRunner: finished: storedLetteringKeepsItsLook(app.gumpaper.app.LetteringTest)

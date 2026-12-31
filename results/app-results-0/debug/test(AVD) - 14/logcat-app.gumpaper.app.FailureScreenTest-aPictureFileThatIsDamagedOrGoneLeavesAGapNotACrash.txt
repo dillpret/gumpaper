@@ -1,0 +1,713 @@
+12-31 15:34:08.163  2690  2710 I TestRunner: started: aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash(app.gumpaper.app.FailureScreenTest)
+12-31 15:34:08.353  2690  2710 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:34:08.382   837   878 D SplashScreenView: Build android.window.SplashScreenView{44fe5af V.E...... ......ID 0,0-0,0}
+12-31 15:34:08.382   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:08.382   837   878 D SplashScreenView: Branding: view: android.view.View{25a4dbc G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:08.409  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:08.410  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:08.410  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:08.431  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b736b1b in: PRE_ON_CREATE
+12-31 15:34:08.431  2690  2690 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:34:08.563  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b736b1b in: CREATED
+12-31 15:34:08.564  2690  2690 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@b736b1b
+12-31 15:34:08.565  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b736b1b in: STARTED
+12-31 15:34:08.565  2690  2690 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@b736b1b
+12-31 15:34:08.566  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b736b1b in: RESUMED
+12-31 15:34:08.566  2690  2690 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@b736b1b
+12-31 15:34:08.650  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:34:08.701   837   889 D EGL_emulation: app_time_stats: avg=271.81ms min=40.60ms max=645.02ms count=4
+12-31 15:34:08.812  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@fa8fc82
+12-31 15:34:08.842  1270  1297 I ImeTracker: com.android.launcher3:116e069f: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:34:08.842  1270  1297 I ImeTracker: com.android.launcher3:116e069f: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 15:34:08.848   517   530 W InputManager-JNI: Input channel object '9e4cd02 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:09.023   517   536 W ziparchive: Unable to open '/data/app/~~vG-4om3xeZ9hoRliialwBQ==/app.gumpaper.debug-173JOMNCR9Pq9sUG6oQXyg==/base.dm': No such file or directory
+12-31 15:34:09.023   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +667ms
+12-31 15:34:09.042   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@6bf2dcb
+12-31 15:34:09.045   517   988 W InputManager-JNI: Input channel object '901dd10 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:34:09.250   517   905 I ImeTracker: app.gumpaper.debug:1737d426: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:09.250   517   905 I ImeTracker: app.gumpaper.debug:1737d426: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:10.196  2690  2716 D EGL_emulation: app_time_stats: avg=166.49ms min=115.98ms max=326.32ms count=7
+12-31 15:34:11.339  2690  2716 D EGL_emulation: app_time_stats: avg=122.19ms min=93.26ms max=140.38ms count=9
+12-31 15:34:12.416  2690  2716 D EGL_emulation: app_time_stats: avg=114.12ms min=68.50ms max=127.20ms count=9
+12-31 15:34:13.051  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 88450(3236KB) AllocSpace objects, 3(208KB) LOS objects, 49% free, 19MB/38MB, paused 20us,18us total 125.259ms
+12-31 15:34:13.514  2690  2716 D EGL_emulation: app_time_stats: avg=119.83ms min=90.10ms max=136.94ms count=9
+12-31 15:34:14.516  2690  2716 D EGL_emulation: app_time_stats: avg=109.41ms min=95.29ms max=134.87ms count=9
+12-31 15:34:14.614   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:34:15.614  2690  2716 D EGL_emulation: app_time_stats: avg=118.69ms min=101.75ms max=136.47ms count=9
+12-31 15:34:16.643  2690  2716 D EGL_emulation: app_time_stats: avg=126.46ms min=107.99ms max=147.71ms count=8
+12-31 15:34:16.701  2690  2690 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.779  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.786  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.798  2690  2690 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.800  2690  2690 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.828  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.832  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.977  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:16.986  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.018   517   536 I GnssLocationProvider: WakeLock acquired by handleDownloadPsdsData()
+12-31 15:34:17.019   517  3084 E GnssPsdsDownloader: No Long-Term PSDS servers were specified in the GnssConfiguration
+12-31 15:34:17.234  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.237  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.377  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.378  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.521  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.532  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.534  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.536  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.723  2690  2716 D EGL_emulation: app_time_stats: avg=131.35ms min=85.12ms max=153.99ms count=8
+12-31 15:34:17.748  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.755  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.761  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.762  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:17.999  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.001  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.003  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.004  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.369  2690  2710 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.371  2690  2710 W GumPaper: part of a picture can't be read
+12-31 15:34:18.371  2690  2710 W GumPaper: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at java.io.FileInputStream.<init>(FileInputStream.java:160)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at java.io.FileInputStream.<init>(FileInputStream.java:115)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.newInstance(BitmapRegionDecoder.java:199)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.pictures.PictureStore.part(PictureStore.kt:208)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash$lambda$5(FailureScreenTest.kt:348)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda53.invoke(D8$$SyntheticClass:0)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$lambda$0(FailureScreenTest.kt:130)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda132.invoke(D8$$SyntheticClass:0)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inStudy(FailureScreenTest.kt:125)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook(FailureScreenTest.kt:128)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$default(FailureScreenTest.kt:128)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash(FailureScreenTest.kt:345)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-31 15:34:18.371  2690  2710 W GumPaper: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at libcore.io.Linux.open(Native Method)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 15:34:18.371  2690  2710 W GumPaper: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-31 15:34:18.372  2690  2710 W GumPaper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 15:34:18.372  2690  2710 W GumPaper: 	at android.app.ActivityThread$AndroidOs.open(ActivityThread.java:8063)
+12-31 15:34:18.372  2690  2710 W GumPaper: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-31 15:34:18.372  2690  2710 W GumPaper: 	... 46 more
+12-31 15:34:18.373  2690  2710 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.687  2690  2710 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.689  2690  2710 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.729  2690  2710 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:18.731  2690  2710 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:19.927   837   878 D SplashScreenView: Build android.window.SplashScreenView{6bdfc08 V.E...... ......ID 0,0-0,0}
+12-31 15:34:19.927   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:19.927   837   878 D SplashScreenView: Branding: view: android.view.View{7deefa1 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:19.953  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b736b1b in: PAUSED
+12-31 15:34:19.953  2690  2690 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@b736b1b
+12-31 15:34:19.963   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:20.175  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.177  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.180  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.181  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.434  2690  2716 D EGL_emulation: app_time_stats: avg=335.52ms min=94.22ms max=1744.71ms count=8
+12-31 15:34:20.468  1270  1279 I droid.launcher3: NativeAlloc concurrent copying GC freed 8917(526KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5186KB/10MB, paused 15us,18us total 150.630ms
+12-31 15:34:20.552  2753  2772 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:34:20.576  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:20.781  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.790  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.791  2690  3082 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.793  2690  3083 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:20.931  2753  2753 I Choreographer: Skipped 31 frames!  The application may be doing too much work on its main thread.
+12-31 15:34:20.932   517   536 W ziparchive: Unable to open '/data/app/~~YA1g-QAVcmRdxLi3clpGkg==/app.gumpaper.debug.test-ih2RG6_QSvT0GwGZ58OMcw==/base.dm': No such file or directory
+12-31 15:34:20.933   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +1s8ms
+12-31 15:34:20.938  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:20.998   517   530 I ImeTracker: app.gumpaper.debug.test:6cf4f012: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:20.999   517   530 I ImeTracker: app.gumpaper.debug.test:6cf4f012: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:21.014   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ec1e723
+12-31 15:34:21.016   517   530 W InputManager-JNI: Input channel object '17d8942 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:34:21.085   837   889 D EGL_emulation: app_time_stats: avg=2048.41ms min=12.72ms max=11620.92ms count=6
+12-31 15:34:21.158  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:21.158  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:21.159  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:21.196  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b736b1b in: STOPPED
+12-31 15:34:21.198  2690  2690 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@b736b1b
+12-31 15:34:21.201   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:21.227  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b736b1b in: DESTROYED
+12-31 15:34:21.228  2690  2690 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:34:21.234  2690  2690 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@d5057df
+12-31 15:34:21.276   517   905 W InputManager-JNI: Input channel object 'c0eaa40 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:21.358   517   826 I ImeTracker: com.android.launcher3:ca5574b5: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:21.358   517   826 I ImeTracker: com.android.launcher3:ca5574b5: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:21.430  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@4cfb271
+12-31 15:34:21.451  2690  2710 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:34:21.464   837   878 D SplashScreenView: Build android.window.SplashScreenView{1147f7b V.E...... ......ID 0,0-0,0}
+12-31 15:34:21.464   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:21.464   837   878 D SplashScreenView: Branding: view: android.view.View{8b3f198 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:21.474   517  2274 W InputManager-JNI: Input channel object '21b1654 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:21.487  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:21.487  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:21.487  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:21.508  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@4c85ea7 in: PRE_ON_CREATE
+12-31 15:34:21.508  2690  2690 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:34:21.547   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:21.645  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@4c85ea7 in: CREATED
+12-31 15:34:21.651  2690  2690 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@4c85ea7
+12-31 15:34:21.652  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@4c85ea7 in: STARTED
+12-31 15:34:21.652  2690  2690 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@4c85ea7
+12-31 15:34:21.658  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@4c85ea7 in: RESUMED
+12-31 15:34:21.726  2690  2690 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@4c85ea7
+12-31 15:34:21.817  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:34:22.129  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 328, 30905, 107953135, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:34:22.129  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 31002, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:34:22.129  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:34:22.186   517   536 W ziparchive: Unable to open '/data/app/~~vG-4om3xeZ9hoRliialwBQ==/app.gumpaper.debug-173JOMNCR9Pq9sUG6oQXyg==/base.dm': No such file or directory
+12-31 15:34:22.191   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +726ms
+12-31 15:34:22.226   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@6dfc162
+12-31 15:34:22.234   517   826 W InputManager-JNI: Input channel object 'b1de24e Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:34:22.248   837   889 D EGL_emulation: app_time_stats: avg=253.79ms min=8.94ms max=719.45ms count=4
+12-31 15:34:22.259  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:22.260  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:22.296  1270  1297 I ImeTracker: com.android.launcher3:38b6e234: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:34:22.299   517   826 I ImeTracker: com.android.launcher3:38b6e234: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:22.353   517   826 I ImeTracker: app.gumpaper.debug:e66d75aa: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:22.353   517   826 I ImeTracker: app.gumpaper.debug:e66d75aa: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:22.661  2690  2822 I OpenGLRenderer: Davey! duration=825ms; Flags=0, FrameTimelineVsyncId=31120, IntendedVsync=336275146091, Vsync=336725146073, InputEventId=0, HandleInputStart=336738066465, AnimationStart=336738075839, PerformTraversalsStart=336738079034, DrawStart=336746065027, FrameDeadline=336741812739, FrameInterval=336737847085, FrameStartTime=16666666, SyncQueued=336803108164, SyncStart=336803605081, IssueDrawCommandsStart=336811400689, SwapBuffers=336934462880, FrameCompleted=337100957288, DequeueBufferDuration=7754807, QueueBufferDuration=748153, GpuCompleted=337093167668, SwapBuffersCompleted=337100957288, DisplayPresentTime=-6998652576086359921, CommandSubmissionCompleted=336934462880, 
+12-31 15:34:22.681  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:22.683  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:22.685  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:22.689  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:22.701  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 94088(3345KB) AllocSpace objects, 3(208KB) LOS objects, 49% free, 19MB/38MB, paused 19us,35us total 116.275ms
+12-31 15:34:23.132  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.137  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.138  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.139  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.498  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.499  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.503  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.504  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.608  2690  2716 D EGL_emulation: app_time_stats: avg=157.55ms min=76.01ms max=397.05ms count=9
+12-31 15:34:23.781  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.782  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.873  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:23.875  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:24.000  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:24.001  2690  3100 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:24.614   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:34:24.779  2690  2716 D EGL_emulation: app_time_stats: avg=128.67ms min=96.39ms max=182.46ms count=9
+12-31 15:34:25.064  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:25.070  2690  3099 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/files/pictures/01a2ccb932aa79cebb195dcf8f421dbe/5589b98a9876ceb1ffd86ca3f6239bdc931c248bddfb7bb6741641c501f36508: open failed: ENOENT (No such file or directory)
+12-31 15:34:25.827  2690  2716 D EGL_emulation: app_time_stats: avg=110.75ms min=85.85ms max=146.43ms count=9
+12-31 15:34:26.940  2690  2716 D EGL_emulation: app_time_stats: avg=119.10ms min=97.17ms max=153.79ms count=9
+12-31 15:34:27.926  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:27.973  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:27.988  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.020  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.043  2690  2716 D EGL_emulation: app_time_stats: avg=119.86ms min=86.36ms max=152.88ms count=9
+12-31 15:34:28.044  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.046  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.047  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.067  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.069  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.179  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.181  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.323  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.347  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.388  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.426  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.604  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.619  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.624  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.625  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.963  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.970  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:28.993  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.060  2690  2716 D EGL_emulation: app_time_stats: avg=125.72ms min=75.83ms max=159.07ms count=8
+12-31 15:34:29.060  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.301  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.314  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.412  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.413  2690  2710 D OpenGLRenderer: --- CreateBitmapRegionDecoder returned null
+12-31 15:34:29.415  2690  2710 W GumPaper: part of a picture can't be read
+12-31 15:34:29.415  2690  2710 W GumPaper: java.io.IOException: Image format not supported
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.nativeNewInstance(Native Method)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.newInstance(BitmapRegionDecoder.java:166)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.newInstance(BitmapRegionDecoder.java:200)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.pictures.PictureStore.part(PictureStore.kt:208)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash$lambda$5(FailureScreenTest.kt:348)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda53.invoke(D8$$SyntheticClass:0)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$lambda$0(FailureScreenTest.kt:130)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda132.invoke(D8$$SyntheticClass:0)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inStudy(FailureScreenTest.kt:125)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook(FailureScreenTest.kt:128)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$default(FailureScreenTest.kt:128)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash(FailureScreenTest.kt:345)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-31 15:34:29.415  2690  2710 W GumPaper: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-31 15:34:29.418  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.737  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.737  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.773  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:29.777  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:30.954   837   878 D SplashScreenView: Build android.window.SplashScreenView{ba398c2 V.E...... ......ID 0,0-0,0}
+12-31 15:34:30.954   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:30.954   837   878 D SplashScreenView: Branding: view: android.view.View{53f56d3 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:30.956  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@4c85ea7 in: PAUSED
+12-31 15:34:30.956  2690  2690 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@4c85ea7
+12-31 15:34:30.961   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:31.270   517   539 W system_server: Long monitor contention with owner android.anim (540) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=0 in void com.android.server.wm.WindowManagerService$LocalService.requestTraversalFromDisplayManager() for 229ms
+12-31 15:34:31.308  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:31.405  2753  2772 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:34:31.407  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:31.451  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:31.477  1270  1279 I droid.launcher3: NativeAlloc concurrent copying GC freed 8471(448KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5188KB/10MB, paused 15us,13us total 138.208ms
+12-31 15:34:31.502  2690  2716 D EGL_emulation: app_time_stats: avg=404.30ms min=109.97ms max=1850.83ms count=6
+12-31 15:34:31.548  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:31.549  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:31.690   517   526 I system_server: NativeAlloc concurrent copying GC freed 38736(1611KB) AllocSpace objects, 2(40KB) LOS objects, 49% free, 16MB/33MB, paused 30us,39us total 121.423ms
+12-31 15:34:31.697   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 28036(1640KB) AllocSpace objects, 2(40KB) LOS objects, 49% free, 12MB/24MB, paused 22us,36us total 399.682ms
+12-31 15:34:31.917  2753  2753 I Choreographer: Skipped 43 frames!  The application may be doing too much work on its main thread.
+12-31 15:34:31.922   517   536 W ziparchive: Unable to open '/data/app/~~YA1g-QAVcmRdxLi3clpGkg==/app.gumpaper.debug.test-ih2RG6_QSvT0GwGZ58OMcw==/base.dm': No such file or directory
+12-31 15:34:31.922   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +970ms
+12-31 15:34:31.925  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:31.925  2690  3102 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:31.949   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@99044c5
+12-31 15:34:31.952   517  1684 W InputManager-JNI: Input channel object 'db60255 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:34:31.954  2753  3069 I OpenGLRenderer: Davey! duration=928ms; Flags=1, FrameTimelineVsyncId=32144, IntendedVsync=345508479055, Vsync=345508479055, InputEventId=0, HandleInputStart=345508801462, AnimationStart=345508804286, PerformTraversalsStart=345508805688, DrawStart=345987932145, FrameDeadline=345525145721, FrameInterval=345508790025, FrameStartTime=16666666, SyncQueued=345988438015, SyncStart=345999455614, IssueDrawCommandsStart=346000347914, SwapBuffers=346298985766, FrameCompleted=346448401030, DequeueBufferDuration=4146, QueueBufferDuration=227662, GpuCompleted=346448401030, SwapBuffersCompleted=346426968656, DisplayPresentTime=14224931687654, CommandSubmissionCompleted=346298985766, 
+12-31 15:34:31.968   517  1684 I ImeTracker: app.gumpaper.debug.test:a98c69d: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:31.968   517  1684 I ImeTracker: app.gumpaper.debug.test:a98c69d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:31.982  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:31.982  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:31.982  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:32.061   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:32.108  2690  2752 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:32.117  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:32.118  2690  3101 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:32.265   517   539 W system_server: Long monitor contention with owner android.anim (540) at android.content.res.Configuration com.android.server.wm.ActivityTaskManagerService.getGlobalConfigurationForPid(int)(ActivityTaskManagerService.java:1133) waiters=0 in void com.android.server.wm.WindowManagerService$H.handleMessage(android.os.Message) for 160ms
+12-31 15:34:32.289   837   889 D EGL_emulation: app_time_stats: avg=2477.92ms min=34.94ms max=9702.99ms count=4
+12-31 15:34:32.295  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@4c85ea7 in: STOPPED
+12-31 15:34:32.295  2690  2690 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@4c85ea7
+12-31 15:34:32.362   517  1804 I ImeTracker: com.android.launcher3:ce33c261: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:32.362   517  1804 I ImeTracker: com.android.launcher3:ce33c261: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:32.399  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 83248(2846KB) AllocSpace objects, 40(800KB) LOS objects, 49% free, 18MB/37MB, paused 16us,15us total 320.167ms
+12-31 15:34:32.422  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@4c85ea7 in: DESTROYED
+12-31 15:34:32.422  2690  2690 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:34:32.422  2690  2690 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f5322fa
+12-31 15:34:32.428   517  1684 W InputManager-JNI: Input channel object '49e56b9 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:32.531  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@4d60992
+12-31 15:34:32.554   517   531 W InputManager-JNI: Input channel object 'dbdc6c2 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:32.637  2690  2710 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:34:32.655  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:32.655  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:32.656  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:32.664   837   878 D SplashScreenView: Build android.window.SplashScreenView{1ce31f0 V.E...... ......ID 0,0-0,0}
+12-31 15:34:32.664   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:32.664   837   878 D SplashScreenView: Branding: view: android.view.View{7a29369 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:32.675   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:32.676  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@ff95572 in: PRE_ON_CREATE
+12-31 15:34:32.676  2690  2690 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:34:32.746  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@ff95572 in: CREATED
+12-31 15:34:32.758  2690  2690 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@ff95572
+12-31 15:34:32.759  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@ff95572 in: STARTED
+12-31 15:34:32.759  2690  2690 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@ff95572
+12-31 15:34:32.759  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@ff95572 in: RESUMED
+12-31 15:34:32.760  2690  2690 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@ff95572
+12-31 15:34:32.914  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:34:33.060  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 32655, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:34:33.061  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:34:33.203   517   536 W ziparchive: Unable to open '/data/app/~~vG-4om3xeZ9hoRliialwBQ==/app.gumpaper.debug-173JOMNCR9Pq9sUG6oQXyg==/base.dm': No such file or directory
+12-31 15:34:33.204   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +561ms
+12-31 15:34:33.215   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b7c7d1c
+12-31 15:34:33.216   517  1723 W InputManager-JNI: Input channel object '9790582 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:34:33.217  1270  1297 I ImeTracker: com.android.launcher3:30e47838: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:34:33.217   517   905 I ImeTracker: com.android.launcher3:30e47838: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:33.238  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.240  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.242   517  1723 I ImeTracker: app.gumpaper.debug:e1b70b32: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:33.242   517  1723 I ImeTracker: app.gumpaper.debug:e1b70b32: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:33.333   837   889 D EGL_emulation: app_time_stats: avg=254.12ms min=28.94ms max=616.25ms count=4
+12-31 15:34:33.430   517  1723 D WifiNl80211Manager: Scan result ready event
+12-31 15:34:33.430   517  1723 D WifiNative: Scan result ready event
+12-31 15:34:33.506  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.511  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.644  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.648  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.728  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.730  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.996  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:33.997  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.002  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.003  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.220  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.227  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.320  2690  2716 D EGL_emulation: app_time_stats: avg=123.42ms min=103.13ms max=171.75ms count=9
+12-31 15:34:34.328  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.333  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.477  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.478  2690  3117 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.568  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.569  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:34.651   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:34:34.677   837   889 D EGL_emulation: app_time_stats: avg=1343.17ms min=1343.17ms max=1343.17ms count=1
+12-31 15:34:35.375  2690  2716 D EGL_emulation: app_time_stats: avg=128.72ms min=88.96ms max=164.53ms count=8
+12-31 15:34:35.838  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 47724(1654KB) AllocSpace objects, 23(608KB) LOS objects, 50% free, 18MB/37MB, paused 18us,15us total 202.634ms
+12-31 15:34:36.001  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:36.002  2690  3116 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:36.471  2690  2716 D EGL_emulation: app_time_stats: avg=119.88ms min=81.07ms max=199.19ms count=9
+12-31 15:34:37.512  2690  2716 D EGL_emulation: app_time_stats: avg=112.42ms min=91.11ms max=142.95ms count=9
+12-31 15:34:38.621  2690  2716 D EGL_emulation: app_time_stats: avg=121.32ms min=106.46ms max=131.41ms count=9
+12-31 15:34:39.043  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.109  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.111  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.117  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.121  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.122  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.129  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.486  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.487  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.521  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.534  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.745  2690  2716 D EGL_emulation: app_time_stats: avg=122.44ms min=73.83ms max=165.67ms count=9
+12-31 15:34:39.756  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.756  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.884  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:39.885  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.055  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.056  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.136  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.142  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.268  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.269  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.404  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.405  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.532  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.539  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.759  2690  2716 D EGL_emulation: app_time_stats: avg=125.20ms min=110.05ms max=141.60ms count=8
+12-31 15:34:40.770  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:40.770  2690  2710 D OpenGLRenderer: --- CreateBitmapRegionDecoder returned null
+12-31 15:34:40.776  2690  2710 W GumPaper: part of a picture can't be read
+12-31 15:34:40.776  2690  2710 W GumPaper: java.io.IOException: Image format not supported
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.nativeNewInstance(Native Method)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.newInstance(BitmapRegionDecoder.java:166)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.newInstance(BitmapRegionDecoder.java:200)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.pictures.PictureStore.part(PictureStore.kt:208)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash$lambda$5(FailureScreenTest.kt:348)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda53.invoke(D8$$SyntheticClass:0)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$lambda$0(FailureScreenTest.kt:130)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda132.invoke(D8$$SyntheticClass:0)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inStudy(FailureScreenTest.kt:125)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook(FailureScreenTest.kt:128)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$default(FailureScreenTest.kt:128)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash(FailureScreenTest.kt:345)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-31 15:34:40.776  2690  2710 W GumPaper: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-31 15:34:40.776  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:41.102  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:41.103  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:41.135  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:41.136  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:42.289   837   878 D SplashScreenView: Build android.window.SplashScreenView{e8e5c8b V.E...... ......ID 0,0-0,0}
+12-31 15:34:42.289   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:42.289   837   878 D SplashScreenView: Branding: view: android.view.View{151f168 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:42.294  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@ff95572 in: PAUSED
+12-31 15:34:42.295  2690  2690 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@ff95572
+12-31 15:34:42.298   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:42.467  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:42.468  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:42.473  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:42.475  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:42.590  2690  2716 D EGL_emulation: app_time_stats: avg=610.26ms min=131.91ms max=1565.40ms count=3
+12-31 15:34:42.606   517   539 W system_server: Long monitor contention with owner android.anim (540) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=2 in void com.android.server.wm.WindowManagerService.reportFocusChanged(android.os.IBinder, android.os.IBinder) for 188ms
+12-31 15:34:42.613   517  1804 W system_server: Long monitor contention with owner android.anim (540) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=1 in android.os.IBinder com.android.server.wm.WindowManagerService$LocalService.getFocusedWindowTokenFromWindowStates() for 258ms
+12-31 15:34:42.613   517   826 W system_server: Long monitor contention with owner android.anim (540) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=3 in android.app.ActivityTaskManager$RootTaskInfo com.android.server.wm.ActivityTaskManagerService.getRootTaskInfo(int, int) for 186ms
+12-31 15:34:42.635  2690  2822 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:42.831  2753  2772 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:34:42.848  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:42.848  2690  3120 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:43.112   517   536 W ziparchive: Unable to open '/data/app/~~YA1g-QAVcmRdxLi3clpGkg==/app.gumpaper.debug.test-ih2RG6_QSvT0GwGZ58OMcw==/base.dm': No such file or directory
+12-31 15:34:43.113  2690  2822 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:43.123   517   988 I ImeTracker: app.gumpaper.debug.test:4a862048: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:43.123   517   988 I ImeTracker: app.gumpaper.debug.test:4a862048: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:43.130   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +832ms
+12-31 15:34:43.139   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@3043667
+12-31 15:34:43.142   517   988 W InputManager-JNI: Input channel object 'd404119 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:34:43.171   517   526 I system_server: NativeAlloc concurrent copying GC freed 38141(1650KB) AllocSpace objects, 2(40KB) LOS objects, 50% free, 17MB/34MB, paused 32us,42us total 428.558ms
+12-31 15:34:43.275   837   889 D EGL_emulation: app_time_stats: avg=8598.26ms min=8598.26ms max=8598.26ms count=1
+12-31 15:34:43.277  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:43.280  2690  3119 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:43.293  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@ff95572 in: STOPPED
+12-31 15:34:43.293  2690  2690 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@ff95572
+12-31 15:34:43.295  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@ff95572 in: DESTROYED
+12-31 15:34:43.295  2690  2690 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:34:43.297  2690  2690 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@856fa46
+12-31 15:34:43.298   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:43.306   517   988 W InputManager-JNI: Input channel object '5cf76ef app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:43.315  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:43.315  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:43.315  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:43.356  2690  2710 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:34:43.408   837   878 D SplashScreenView: Build android.window.SplashScreenView{10cf447 V.E...... ......ID 0,0-0,0}
+12-31 15:34:43.408   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:43.408   837   878 D SplashScreenView: Branding: view: android.view.View{adbd474 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:43.421  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:43.421  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:43.421  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:43.547  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@f487dfa in: PRE_ON_CREATE
+12-31 15:34:43.548  2690  2690 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:34:43.638  1270  1297 I ImeTracker: com.android.launcher3:df392483: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:34:43.638  1270  1297 I ImeTracker: com.android.launcher3:df392483: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 15:34:43.652  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@f487dfa in: CREATED
+12-31 15:34:43.652  2690  2690 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@f487dfa
+12-31 15:34:43.653  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@f487dfa in: STARTED
+12-31 15:34:43.653  2690  2690 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@f487dfa
+12-31 15:34:43.654  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@f487dfa in: RESUMED
+12-31 15:34:43.656  2690  2690 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@f487dfa
+12-31 15:34:43.748  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@58605af
+12-31 15:34:43.751   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 24101(1413KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 12MB/24MB, paused 19us,25us total 146.938ms
+12-31 15:34:43.752  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:34:43.753   517   582 W InputManager-JNI: Input channel object '20a8990 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:43.928   517   536 W ziparchive: Unable to open '/data/app/~~vG-4om3xeZ9hoRliialwBQ==/app.gumpaper.debug-173JOMNCR9Pq9sUG6oQXyg==/base.dm': No such file or directory
+12-31 15:34:43.942   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +534ms
+12-31 15:34:43.956   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@11a8de3
+12-31 15:34:43.957   517   582 W InputManager-JNI: Input channel object '476d1b4 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:34:44.008  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.009  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.054   517   826 I ImeTracker: app.gumpaper.debug:d91b0959: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:44.054   517   826 I ImeTracker: app.gumpaper.debug:d91b0959: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:44.434  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.436  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.438  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.439  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.625   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:34:44.739  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.752  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.753  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:44.754  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.025  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.030  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.121  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.127  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.237  2690  2716 D EGL_emulation: app_time_stats: avg=137.81ms min=97.38ms max=285.91ms count=9
+12-31 15:34:45.256  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.257  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.385  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.386  2690  3135 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.524  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:45.524  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:46.268  2690  2716 D EGL_emulation: app_time_stats: avg=126.93ms min=110.55ms max=156.70ms count=8
+12-31 15:34:46.620  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:46.621  2690  3134 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:34:47.358  2690  2716 D EGL_emulation: app_time_stats: avg=105.82ms min=68.76ms max=153.92ms count=10
+12-31 15:34:48.412  2690  2716 D EGL_emulation: app_time_stats: avg=113.95ms min=70.68ms max=165.19ms count=9
+12-31 15:34:49.325  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.365  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.366  2690  2690 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.368  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.370  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.370  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.371  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.500  2690  2716 D EGL_emulation: app_time_stats: avg=116.78ms min=77.53ms max=155.17ms count=9
+12-31 15:34:49.516  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.519  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.535  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.540  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.766  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.776  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.792  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:49.800  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.165  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.178  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.188  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.189  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.474  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.476  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.479  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.479  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.508  2690  2716 D EGL_emulation: app_time_stats: avg=122.89ms min=76.28ms max=147.82ms count=8
+12-31 15:34:50.792  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.797  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.876  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:50.876  2690  2710 D OpenGLRenderer: --- CreateBitmapRegionDecoder returned null
+12-31 15:34:50.882  2690  2710 W GumPaper: part of a picture can't be read
+12-31 15:34:50.882  2690  2710 W GumPaper: java.io.IOException: Image format not supported
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.nativeNewInstance(Native Method)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.newInstance(BitmapRegionDecoder.java:166)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at android.graphics.BitmapRegionDecoder.newInstance(BitmapRegionDecoder.java:200)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.pictures.PictureStore.part(PictureStore.kt:208)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash$lambda$5(FailureScreenTest.kt:348)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda53.invoke(D8$$SyntheticClass:0)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$lambda$0(FailureScreenTest.kt:130)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda132.invoke(D8$$SyntheticClass:0)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inStudy(FailureScreenTest.kt:125)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook(FailureScreenTest.kt:128)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.inNotebook$default(FailureScreenTest.kt:128)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash(FailureScreenTest.kt:345)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-31 15:34:50.882  2690  2710 W GumPaper: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-31 15:34:50.882  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:51.203  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:51.204  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:51.231  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:51.232  2690  2710 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:52.402  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@f487dfa in: PAUSED
+12-31 15:34:52.403  2690  2690 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@f487dfa
+12-31 15:34:52.404   837   878 D SplashScreenView: Build android.window.SplashScreenView{c5af2ad V.E...... ......ID 0,0-0,0}
+12-31 15:34:52.404   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:52.404   837   878 D SplashScreenView: Branding: view: android.view.View{77839e2 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:52.444   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:52.652  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:52.672  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:52.685  2690  2716 D EGL_emulation: app_time_stats: avg=361.41ms min=102.76ms max=1556.57ms count=6
+12-31 15:34:52.736  2690  2797 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:52.738  2753  2772 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:34:53.059  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:53.066  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:53.108  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 80112(2695KB) AllocSpace objects, 55(1100KB) LOS objects, 49% free, 18MB/37MB, paused 4.764ms,21us total 213.483ms
+12-31 15:34:53.217  2753  2753 I Choreographer: Skipped 32 frames!  The application may be doing too much work on its main thread.
+12-31 15:34:53.219   517   536 W ziparchive: Unable to open '/data/app/~~YA1g-QAVcmRdxLi3clpGkg==/app.gumpaper.debug.test-ih2RG6_QSvT0GwGZ58OMcw==/base.dm': No such file or directory
+12-31 15:34:53.220   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +820ms
+12-31 15:34:53.265  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:53.265  2690  3136 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:53.323  2753  2766 I OpenGLRenderer: Davey! duration=732ms; Flags=1, FrameTimelineVsyncId=35294, IntendedVsync=367008478195, Vsync=367025144861, InputEventId=0, HandleInputStart=367029501427, AnimationStart=367029505132, PerformTraversalsStart=367029506865, DrawStart=367524186347, FrameDeadline=367025144861, FrameInterval=367029480345, FrameStartTime=16666666, SyncQueued=367524789503, SyncStart=367525354156, IssueDrawCommandsStart=367525486265, SwapBuffers=367619468867, FrameCompleted=367741996701, DequeueBufferDuration=3245, QueueBufferDuration=191317, GpuCompleted=367741996701, SwapBuffersCompleted=367729167153, DisplayPresentTime=0, CommandSubmissionCompleted=367619468867, 
+12-31 15:34:53.327   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ce10ca9
+12-31 15:34:53.329   517   582 W InputManager-JNI: Input channel object '9f9e1c8 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:34:53.334  2690  2891 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:53.354   837   889 D EGL_emulation: app_time_stats: avg=1249.40ms min=9.48ms max=9225.58ms count=8
+12-31 15:34:53.372  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:53.378  2690  3137 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:34:53.378   517  2274 I ImeTracker: app.gumpaper.debug.test:cfdc5ce5: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:53.378   517  2274 I ImeTracker: app.gumpaper.debug.test:cfdc5ce5: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:53.404   517   526 I system_server: NativeAlloc concurrent copying GC freed 35476(1439KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 17MB/34MB, paused 37us,44us total 202.701ms
+12-31 15:34:53.412  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@f487dfa in: STOPPED
+12-31 15:34:53.412  2690  2690 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@f487dfa
+12-31 15:34:53.418  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@f487dfa in: DESTROYED
+12-31 15:34:53.418  2690  2690 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:34:53.418  2690  2690 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@62ba549
+12-31 15:34:53.439  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:53.443  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:53.444  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:53.459   517   826 W InputManager-JNI: Input channel object 'dac4650 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:53.466   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:53.625  2690  2710 I TestRunner: finished: aPictureFileThatIsDamagedOrGoneLeavesAGapNotACrash(app.gumpaper.app.FailureScreenTest)

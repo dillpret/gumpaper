@@ -1,0 +1,13 @@
+12-31 15:47:28.593  2540  2560 I TestRunner: started: inkThatIsMixedInALayerShowsWhileThePenIsDown(app.gumpaper.app.MovingPartTest)
+12-31 15:47:28.601   517  1639 W InputManager-JNI: Input channel object 'faeb696 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:47:28.616   517  2232 W InputManager-JNI: Input channel object 'a4f4fce Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:47:28.832  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:47:28.955   837   889 D EGL_emulation: app_time_stats: avg=5312.48ms min=2.39ms max=20945.66ms count=4
+12-31 15:47:28.958  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@48befef
+12-31 15:47:28.960   517  2274 I ImeTracker: com.android.launcher3:3634aac: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:47:28.961   517  2274 I ImeTracker: com.android.launcher3:3634aac: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:47:29.055   517  1639 W InputManager-JNI: Input channel object 'f6b173d app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:47:29.099   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 18735(1114KB) AllocSpace objects, 2(40KB) LOS objects, 49% free, 12MB/25MB, paused 71us,33us total 247.913ms
+12-31 15:47:29.320   517   526 I system_server: NativeAlloc concurrent copying GC freed 24559(1172KB) AllocSpace objects, 1(20KB) LOS objects, 50% free, 17MB/34MB, paused 42us,25us total 222.607ms
+12-31 15:47:29.329  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:47:29.345  2540  2560 I TestRunner: finished: inkThatIsMixedInALayerShowsWhileThePenIsDown(app.gumpaper.app.MovingPartTest)

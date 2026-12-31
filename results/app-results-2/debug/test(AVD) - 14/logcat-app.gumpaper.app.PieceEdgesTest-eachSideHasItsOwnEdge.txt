@@ -1,0 +1,2 @@
+12-31 15:52:13.330  2540  2560 I TestRunner: started: eachSideHasItsOwnEdge(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.543  2540  2560 I TestRunner: finished: eachSideHasItsOwnEdge(app.gumpaper.app.PieceEdgesTest)

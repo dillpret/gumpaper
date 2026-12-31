@@ -1,0 +1,2 @@
+12-31 15:30:13.872  2508  2525 I TestRunner: started: penInkSitsAboveText(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.874  2508  2525 I TestRunner: finished: penInkSitsAboveText(app.gumpaper.ink.TileRendererTest)

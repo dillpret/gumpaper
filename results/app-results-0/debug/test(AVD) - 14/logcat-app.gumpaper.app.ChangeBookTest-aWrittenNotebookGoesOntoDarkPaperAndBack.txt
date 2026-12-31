@@ -1,0 +1,940 @@
+12-31 15:31:00.881  2690  2710 I TestRunner: started: aWrittenNotebookGoesOntoDarkPaperAndBack(app.gumpaper.app.ChangeBookTest)
+12-31 15:31:00.893   517  1135 I ImeTracker: app.gumpaper.debug.test:e88a1e5f: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:31:00.893   517  1135 I ImeTracker: app.gumpaper.debug.test:e88a1e5f: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:31:00.908   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@26e15fc
+12-31 15:31:00.908  2690  2710 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:31:00.910   517  2274 W InputManager-JNI: Input channel object '8f09df3 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:31:00.965   837   878 D SplashScreenView: Build android.window.SplashScreenView{d0eded9 V.E...... ......ID 0,0-0,0}
+12-31 15:31:00.965   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:31:00.965   837   878 D SplashScreenView: Branding: view: android.view.View{c11309e G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:31:00.993  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:31:00.995  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:31:01.004  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:31:01.067  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5298510 in: PRE_ON_CREATE
+12-31 15:31:01.070  2690  2690 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:31:01.234  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5298510 in: CREATED
+12-31 15:31:01.241  2690  2690 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@5298510
+12-31 15:31:01.247  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5298510 in: STARTED
+12-31 15:31:01.247  2690  2690 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@5298510
+12-31 15:31:01.252  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5298510 in: RESUMED
+12-31 15:31:01.252  2690  2690 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@5298510
+12-31 15:31:01.253   837   889 D EGL_emulation: app_time_stats: avg=1236.46ms min=1236.46ms max=1236.46ms count=1
+12-31 15:31:01.348  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:01.574   517   536 W ziparchive: Unable to open '/data/app/~~vG-4om3xeZ9hoRliialwBQ==/app.gumpaper.debug-173JOMNCR9Pq9sUG6oQXyg==/base.dm': No such file or directory
+12-31 15:31:01.591   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +648ms
+12-31 15:31:01.597   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@c058f95
+12-31 15:31:01.604   517  1804 W InputManager-JNI: Input channel object 'ed84f04 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:31:01.635  1270  1297 I ImeTracker: com.android.launcher3:b5d03f57: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:31:01.635  1270  1297 I ImeTracker: com.android.launcher3:b5d03f57: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 15:31:01.663  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7e5ebf9
+12-31 15:31:01.721   517  1804 W InputManager-JNI: Input channel object 'cc19047 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:31:02.027   517  1135 I ImeTracker: app.gumpaper.debug:e8ece34b: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:31:02.027   517  1135 I ImeTracker: app.gumpaper.debug:e8ece34b: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:31:02.717  2690  2716 D EGL_emulation: app_time_stats: avg=165.08ms min=109.98ms max=322.20ms count=7
+12-31 15:31:03.527  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 114684(3958KB) AllocSpace objects, 2(36KB) LOS objects, 49% free, 15MB/31MB, paused 15us,13us total 127.429ms
+12-31 15:31:03.760  2690  2716 D EGL_emulation: app_time_stats: avg=127.75ms min=94.94ms max=150.31ms count=8
+12-31 15:31:04.605   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:04.845  2690  2716 D EGL_emulation: app_time_stats: avg=117.02ms min=90.42ms max=139.41ms count=9
+12-31 15:31:05.850  2690  2716 D EGL_emulation: app_time_stats: avg=119.09ms min=94.13ms max=141.13ms count=8
+12-31 15:31:05.867  2690  2710 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:31:06.933  2690  2716 D EGL_emulation: app_time_stats: avg=107.10ms min=32.49ms max=164.05ms count=10
+12-31 15:31:07.950  2690  2716 D EGL_emulation: app_time_stats: avg=124.75ms min=106.55ms max=140.19ms count=8
+12-31 15:31:09.044  2690  2716 D EGL_emulation: app_time_stats: avg=117.38ms min=105.24ms max=134.38ms count=9
+12-31 15:31:09.203  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.204  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.205  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.208  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.215  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.215  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.216  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.216  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.217  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.217  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.217  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.222  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.223  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.225  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.225  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.226  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.226  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.227  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.227  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.227  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.227  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.227  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.231  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.231  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.232  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.232  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.232  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.233  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.233  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.233  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.233  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.234  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.237  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.237  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.237  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.237  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.238  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.239  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.239  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.239  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.239  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.241  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.241  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.242  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.244  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.244  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.244  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.244  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.245  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.248  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.249  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.253  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.262  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.263  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.263  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.263  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.263  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.264  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.264  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.264  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.264  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.264  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.267  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.267  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.267  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.267  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.268  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.268  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.268  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.268  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.269  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.269  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.269  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.269  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.275  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.275  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.275  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.275  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.276  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.276  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.276  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.277  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.277  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.277  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.278  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.280  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.281  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.287  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.288  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.288  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.288  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.288  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.289  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.289  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.289  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.289  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.289  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.290  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.290  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.291  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.291  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.291  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.292  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.292  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.292  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.292  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.293  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.293  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.293  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.299  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.302  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.302  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.302  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.302  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.303  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.303  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.303  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.303  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.303  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.304  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.304  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.304  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.304  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.304  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.305  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.308  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.308  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.308  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.308  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.309  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.315  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.316  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.316  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.316  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.316  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.317  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.317  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.317  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.317  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.318  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.321  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.321  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.321  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.321  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.322  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.322  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.322  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.323  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.323  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.323  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.323  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.327  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.330  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.330  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.330  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.330  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.331  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.331  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.331  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.331  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.331  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.331  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.332  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.332  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.332  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.332  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.332  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.340  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.341  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.341  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.341  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.341  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.341  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.342  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.342  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.342  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.342  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.342  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.343  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.343  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.343  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.344  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.344  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.344  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.345  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.345  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.347  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.352  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.352  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.352  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.353  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.353  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.353  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.356  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.357  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.357  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.357  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.357  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.357  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.358  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.358  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.358  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.358  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.358  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.359  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.359  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.359  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.359  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.360  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.360  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.361  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.361  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.361  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.362  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.362  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.362  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.362  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.363  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.363  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.363  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.363  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.363  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.364  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.364  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.364  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.364  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.364  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.365  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.365  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.365  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.365  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.365  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.366  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.366  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.366  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.367  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.369  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.373  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.373  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.374  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.374  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.374  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.374  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.374  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.375  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.375  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.375  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.375  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.375  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.376  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.376  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.376  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.376  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.376  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.377  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.377  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.377  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.377  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.377  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.377  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.378  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.378  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.378  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.378  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.379  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.379  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.380  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.380  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.381  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.381  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.381  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.381  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.382  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.382  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.382  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.382  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.382  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.382  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.383  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.386  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.387  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.387  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.387  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.388  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.388  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.389  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.389  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.389  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.390  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.390  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.390  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.391  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.391  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.392  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.392  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.393  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.393  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.393  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.394  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.394  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.395  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.396  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.396  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.397  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.397  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.398  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.398  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.399  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.400  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.400  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.400  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.401  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.401  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.402  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.402  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.405  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.406  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.406  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.414  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.415  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.415  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.416  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.416  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.416  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.416  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.417  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.418  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.418  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.420  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.420  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.421  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.422  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.422  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.423  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.423  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.423  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.425  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.426  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.426  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.427  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.427  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.427  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.428  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.428  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.428  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.428  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.429  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.429  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.429  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.430  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.430  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.431  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.431  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.431  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.432  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.432  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.432  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.432  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.433  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.433  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.433  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.435  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.435  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.435  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.435  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.437  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.437  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.437  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.438  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.438  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.438  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.438  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.439  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.439  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.439  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.439  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.442  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.442  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.442  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.443  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.443  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.443  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.443  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.447  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.447  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.447  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.448  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.448  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.448  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.449  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.449  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.449  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.453  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.453  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.453  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.454  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.454  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.455  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.455  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.455  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.455  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.456  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.456  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.456  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.456  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.457  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.457  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.457  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.458  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.458  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.458  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.459  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.459  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.459  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.462  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.462  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.463  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.463  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.463  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.464  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.465  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.465  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.465  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.466  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.466  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.467  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.467  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.467  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.468  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.468  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.468  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.469  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.470  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.470  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.470  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.470  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.471  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.471  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.471  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.474  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.474  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.474  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.475  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.475  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.475  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.475  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.475  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.475  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.476  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.476  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.476  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.477  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.478  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.478  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.478  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.478  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.478  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.479  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.479  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.479  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.479  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.479  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.480  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.480  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.480  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.481  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.481  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.481  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.481  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.481  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.482  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.482  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.482  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.482  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.482  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.483  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.483  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.483  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.483  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.483  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.484  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.484  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.484  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.484  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.485  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.485  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.485  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.485  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.485  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.485  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.486  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.486  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.486  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.486  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.487  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.487  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.487  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.487  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.487  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:09.487  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:10.175  2690  2716 D EGL_emulation: app_time_stats: avg=560.74ms min=128.63ms max=992.84ms count=2
+12-31 15:31:10.259  2690  2717 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:31:11.162  2690  2690 D CompatibilityChangeReporter: Compat change id reported: 171228096; UID 10142; state: ENABLED
+12-31 15:31:11.277  2690  2716 D EGL_emulation: app_time_stats: avg=135.61ms min=76.83ms max=280.23ms count=8
+12-31 15:31:11.458   396   396 D audioserver: FGS Logger Transaction failed
+12-31 15:31:11.458   396   396 D audioserver: -129
+12-31 15:31:11.511   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:31:11.623   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:31:11.623   396   492 D audioserver: -129
+12-31 15:31:11.944  2690  2690 D AutofillManager: notifyViewEnteredForFillDialog:1073741824
+12-31 15:31:12.196  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 141182(4527KB) AllocSpace objects, 27(540KB) LOS objects, 50% free, 17MB/34MB, paused 111us,9us total 195.029ms
+12-31 15:31:12.492  2690  2716 D EGL_emulation: app_time_stats: avg=397.26ms min=144.07ms max=827.78ms count=3
+12-31 15:31:12.543  2690  2752 I OpenGLRenderer: Davey! duration=992ms; Flags=0, FrameTimelineVsyncId=10290, IntendedVsync=145975153703, Vsync=146375153687, InputEventId=0, HandleInputStart=146382814132, AnimationStart=146382820020, PerformTraversalsStart=146382882845, DrawStart=146467746436, FrameDeadline=146208487027, FrameInterval=146382727471, FrameStartTime=16666666, SyncQueued=146479084345, SyncStart=146537958114, IssueDrawCommandsStart=146538349822, SwapBuffers=146975326067, FrameCompleted=147026353062, DequeueBufferDuration=6920, QueueBufferDuration=255423, GpuCompleted=147026353062, SwapBuffersCompleted=147007251663, DisplayPresentTime=0, CommandSubmissionCompleted=146975326067, 
+12-31 15:31:13.290  2676  2686 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:13.291  2676  2686 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:13.291  2676  2686 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:13.291  2676  2686 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:13.291  2676  2686 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:13.291  2676  2686 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:13.291  2676  2686 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:13.291  2676  2686 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:13.291  2676  2686 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:13.291  2676  2686 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:13.513  2690  2716 D EGL_emulation: app_time_stats: avg=253.96ms min=44.93ms max=804.41ms count=4
+12-31 15:31:14.501   342  2743 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 288320
+12-31 15:31:14.587   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:15.105  2690  2716 D EGL_emulation: app_time_stats: avg=117.23ms min=20.35ms max=1048.01ms count=13
+12-31 15:31:15.829  2676  2686 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:15.829  2676  2686 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:15.829  2676  2686 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:15.829  2676  2686 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:15.829  2676  2686 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:15.829  2676  2686 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:15.829  2676  2686 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:15.829  2676  2686 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:15.829  2676  2686 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:15.829  2676  2686 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:16.105   396   396 D audioserver: FGS Logger Transaction failed
+12-31 15:31:16.105   396   396 D audioserver: -129
+12-31 15:31:16.146  2690  2716 D EGL_emulation: app_time_stats: avg=342.66ms min=31.77ms max=958.14ms count=3
+12-31 15:31:16.157   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:31:16.163   396   396 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-31 15:31:16.164   396   396 D AF::TrackHandle: OpPlayAudio: track:56 usage:13 not muted
+12-31 15:31:16.166   396   396 D audioserver: FGS Logger Transaction failed
+12-31 15:31:16.166   396   396 D audioserver: -129
+12-31 15:31:16.248  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:16.272   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:31:16.272   396   492 D audioserver: -129
+12-31 15:31:16.401   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:31:16.401   396   492 D audioserver: -129
+12-31 15:31:17.214  2690  2716 D EGL_emulation: app_time_stats: avg=88.94ms min=34.17ms max=151.92ms count=11
+12-31 15:31:18.261  2690  2716 D EGL_emulation: app_time_stats: avg=112.78ms min=74.92ms max=148.97ms count=9
+12-31 15:31:19.180  2690  2690 D AutofillManager: notifyViewEnteredForFillDialog:1073741831
+12-31 15:31:19.281   342  2743 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 440640
+12-31 15:31:19.317  2690  2716 D EGL_emulation: app_time_stats: avg=129.90ms min=102.71ms max=182.73ms count=8
+12-31 15:31:19.483   396   396 D audioserver: FGS Logger Transaction failed
+12-31 15:31:19.483   396   396 D audioserver: -129
+12-31 15:31:19.586  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:19.653   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:31:19.653   396   492 D audioserver: -129
+12-31 15:31:20.054  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 64956(2233KB) AllocSpace objects, 29(576KB) LOS objects, 50% free, 16MB/33MB, paused 21us,16us total 370.786ms
+12-31 15:31:20.377  2690  2716 D EGL_emulation: app_time_stats: avg=86.78ms min=37.28ms max=131.64ms count=12
+12-31 15:31:21.433  2690  2716 D EGL_emulation: app_time_stats: avg=130.27ms min=112.39ms max=152.22ms count=8
+12-31 15:31:22.562  2690  2716 D EGL_emulation: app_time_stats: avg=123.28ms min=85.53ms max=155.33ms count=9
+12-31 15:31:22.563   342  2743 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 578816
+12-31 15:31:22.752  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.752  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.754  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.754  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.754  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.754  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.757  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.757  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.757  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.757  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.758  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.758  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.758  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.761  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.761  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.762  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.762  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.762  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.762  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.763  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.763  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.763  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.763  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.763  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.763  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.764  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.764  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.770  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.770  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.770  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.771  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.771  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.771  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.771  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.771  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.772  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.772  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.772  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.772  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.772  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.774  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.774  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.774  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.774  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.774  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.775  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.775  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.783  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.783  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.783  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.783  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.783  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.783  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.784  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.784  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.784  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.784  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.784  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.784  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.785  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.785  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.790  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.796  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.796  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.796  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.796  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.797  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.797  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.797  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.798  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.806  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.807  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.807  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.807  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.808  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.808  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.808  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.844  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.855  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.855  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.855  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.855  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.855  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.858  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.858  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.858  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.858  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.859  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.859  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.862  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.871  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.871  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.871  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.871  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.871  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.871  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.872  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.872  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.872  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.872  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.872  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.872  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.873  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.873  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.873  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.873  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.873  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.873  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.874  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.874  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.874  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.874  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.874  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.874  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.875  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.875  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.875  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.875  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.875  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.875  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.875  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.881  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.881  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.881  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.881  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.882  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.882  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.895  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.895  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.895  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.895  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.895  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.895  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.896  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.896  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.896  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.896  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.896  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.896  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.897  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.897  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.900  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.900  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.900  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.900  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.901  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.901  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.901  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.901  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.901  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.901  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.902  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.902  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.902  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.902  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.904  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.904  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.904  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.904  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.904  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.905  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.905  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.905  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.905  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.905  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.905  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.905  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.906  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.906  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.907  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.907  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.907  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.907  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.908  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.908  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.910  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.910  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.910  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.910  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.910  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.910  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.911  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.915  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.915  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.915  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.915  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.916  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.916  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.916  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.916  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.916  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.916  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.917  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.920  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.920  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.920  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.920  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.921  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.921  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.921  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.921  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.921  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.921  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.922  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.922  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.922  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.922  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.922  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.922  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.923  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.923  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.926  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.927  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.927  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.927  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.927  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.927  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.927  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.928  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.928  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.928  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.928  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.928  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.928  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.928  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.929  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.929  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.929  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.929  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.929  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.930  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.930  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.930  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.944  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.944  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.944  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.944  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.944  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.945  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.945  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.945  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.945  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.945  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.945  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.945  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.946  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.955  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.956  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.959  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.960  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.961  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.962  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.973  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.974  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.974  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.976  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.976  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.976  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.977  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.977  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.977  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.977  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.978  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.978  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.978  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.978  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.979  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.982  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.982  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.983  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.983  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.983  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.984  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:22.987  2690  2690 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:31:23.408  2690  2752 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:31:23.658  2690  2716 D EGL_emulation: app_time_stats: avg=179.13ms min=70.73ms max=539.09ms count=6
+12-31 15:31:24.590   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:27.086  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:27.163  2690  2716 D EGL_emulation: app_time_stats: avg=873.82ms min=109.83ms max=3149.94ms count=4
+12-31 15:31:28.191  2690  2716 D EGL_emulation: app_time_stats: avg=127.47ms min=86.01ms max=177.69ms count=8
+12-31 15:31:29.240  2690  2716 D EGL_emulation: app_time_stats: avg=129.18ms min=112.05ms max=157.33ms count=8
+12-31 15:31:29.655  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 158362(5288KB) AllocSpace objects, 2(36KB) LOS objects, 49% free, 16MB/32MB, paused 16us,15us total 407.973ms
+12-31 15:31:30.301  2690  2716 D EGL_emulation: app_time_stats: avg=115.75ms min=99.40ms max=144.94ms count=9
+12-31 15:31:31.321  2676  2686 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:31.321  2676  2686 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:31.321  2676  2686 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:31.321  2676  2686 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:31.321  2676  2686 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:31.321  2676  2686 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:31.321  2676  2686 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:31.321  2676  2686 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:31.321  2676  2686 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:31.321  2676  2686 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:32.251  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:32.347  2690  2716 D EGL_emulation: app_time_stats: avg=507.48ms min=76.82ms max=1658.81ms count=4
+12-31 15:31:33.355  2690  2716 D EGL_emulation: app_time_stats: avg=124.84ms min=91.18ms max=165.29ms count=8
+12-31 15:31:33.799   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:34.040  2690  2698 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 58633(1962KB) AllocSpace objects, 2(36KB) LOS objects, 49% free, 15MB/31MB, paused 15us,13us total 132.930ms
+12-31 15:31:34.373  2690  2716 D EGL_emulation: app_time_stats: avg=124.05ms min=96.21ms max=147.04ms count=8
+12-31 15:31:34.597   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:35.456  2690  2716 D EGL_emulation: app_time_stats: avg=118.11ms min=94.68ms max=142.13ms count=9
+12-31 15:31:35.508   837   878 D SplashScreenView: Build android.window.SplashScreenView{6d11298 V.E...... ......ID 0,0-0,0}
+12-31 15:31:35.508   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:31:35.508   837   878 D SplashScreenView: Branding: view: android.view.View{43f6af1 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:31:35.514  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5298510 in: PAUSED
+12-31 15:31:35.519  2690  2690 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@5298510
+12-31 15:31:35.604   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:31:35.876  2753  2772 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:31:36.132   517   526 I system_server: NativeAlloc concurrent copying GC freed 42604(2139KB) AllocSpace objects, 11(220KB) LOS objects, 50% free, 16MB/33MB, paused 22us,35us total 115.995ms
+12-31 15:31:36.168   517   536 W ziparchive: Unable to open '/data/app/~~YA1g-QAVcmRdxLi3clpGkg==/app.gumpaper.debug.test-ih2RG6_QSvT0GwGZ58OMcw==/base.dm': No such file or directory
+12-31 15:31:36.169   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +706ms
+12-31 15:31:36.176  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5298510 in: STOPPED
+12-31 15:31:36.176  2690  2690 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@5298510
+12-31 15:31:36.177   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:31:36.180  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:31:36.180  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:31:36.181  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:31:36.185  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5298510 in: DESTROYED
+12-31 15:31:36.188  2690  2690 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:31:36.188   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b4207f3
+12-31 15:31:36.189  2690  2690 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@38c0317
+12-31 15:31:36.201   517  2255 W InputManager-JNI: Input channel object '2eb0d73 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:31:36.214  2690  2710 I TestRunner: finished: aWrittenNotebookGoesOntoDarkPaperAndBack(app.gumpaper.app.ChangeBookTest)

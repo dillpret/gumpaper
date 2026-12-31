@@ -1,0 +1,2 @@
+12-31 15:30:13.830  2508  2525 I TestRunner: started: highlightedPalePrintStaysReadableOnDarkPaper(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.836  2508  2525 I TestRunner: finished: highlightedPalePrintStaysReadableOnDarkPaper(app.gumpaper.ink.TileRendererTest)

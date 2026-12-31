@@ -1,0 +1,136 @@
+12-31 15:36:54.474  2538  2558 I TestRunner: started: writingOnAFullTileLooksTheSameAsAllOfItDrawnAgain(app.gumpaper.app.EraserTest)
+12-31 15:36:54.555  2538  2558 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:36:54.569   837   878 D SplashScreenView: Build android.window.SplashScreenView{6a3d0ca V.E...... ......ID 0,0-0,0}
+12-31 15:36:54.569   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:36:54.569   837   878 D SplashScreenView: Branding: view: android.view.View{399a23b G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:36:54.651   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:36:54.669  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:36:54.670  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:36:54.676  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:36:54.731   517   526 I system_server: NativeAlloc concurrent copying GC freed 42063(1787KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 17MB/34MB, paused 64us,55us total 495.948ms
+12-31 15:36:54.741  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@760716c in: PRE_ON_CREATE
+12-31 15:36:54.741  2538  2538 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:36:54.941  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@760716c in: CREATED
+12-31 15:36:54.942  2538  2538 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@760716c
+12-31 15:36:54.947  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@760716c in: STARTED
+12-31 15:36:54.947  2538  2538 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@760716c
+12-31 15:36:54.949  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@760716c in: RESUMED
+12-31 15:36:54.950  2538  2538 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@760716c
+12-31 15:36:55.166   837   889 D EGL_emulation: app_time_stats: avg=345.91ms min=52.30ms max=839.13ms count=3
+12-31 15:36:55.181  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:36:55.339  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 31301, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:36:55.339  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:36:55.555   517   536 W ziparchive: Unable to open '/data/app/~~emqK_9tDjRlw4gNrNaI1dw==/app.gumpaper.debug-NZsUIWXz6zydaNq6DzZ61w==/base.dm': No such file or directory
+12-31 15:36:55.559   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +995ms
+12-31 15:36:55.579   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@463f4ed
+12-31 15:36:55.581   517   905 W InputManager-JNI: Input channel object 'faa52e5 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:36:55.586  1270  1297 I ImeTracker: com.android.launcher3:9ca6c192: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:36:55.587   517  2593 I ImeTracker: com.android.launcher3:9ca6c192: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:36:55.972   517   905 I ImeTracker: app.gumpaper.debug:1737d426: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:36:55.972   517   905 I ImeTracker: app.gumpaper.debug:1737d426: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:36:57.108  2538  2573 D EGL_emulation: app_time_stats: avg=193.76ms min=149.19ms max=412.30ms count=8
+12-31 15:36:58.111  2538  2573 D EGL_emulation: app_time_stats: avg=164.01ms min=100.10ms max=188.17ms count=6
+12-31 15:36:59.274  2538  2573 D EGL_emulation: app_time_stats: avg=161.88ms min=90.96ms max=202.56ms count=7
+12-31 15:37:00.243   837   889 D EGL_emulation: app_time_stats: avg=982.17ms min=36.62ms max=4413.07ms count=5
+12-31 15:37:00.261  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 68237(2128KB) AllocSpace objects, 2(36KB) LOS objects, 49% free, 18MB/36MB, paused 19us,14us total 193.796ms
+12-31 15:37:00.407  2538  2573 D EGL_emulation: app_time_stats: avg=161.38ms min=120.29ms max=190.57ms count=7
+12-31 15:37:01.515  2538  2573 D EGL_emulation: app_time_stats: avg=153.81ms min=106.90ms max=206.20ms count=7
+12-31 15:37:02.538  2538  2573 D EGL_emulation: app_time_stats: avg=168.01ms min=105.84ms max=198.10ms count=6
+12-31 15:37:02.884   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:03.716  2538  2573 D EGL_emulation: app_time_stats: avg=164.08ms min=127.09ms max=180.97ms count=7
+12-31 15:37:04.801  2538  2573 D EGL_emulation: app_time_stats: avg=151.29ms min=105.50ms max=190.46ms count=7
+12-31 15:37:05.553  2538  2584 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:05.813  2538  2573 D EGL_emulation: app_time_stats: avg=200.50ms min=131.07ms max=377.42ms count=5
+12-31 15:37:06.286  2538  2874 D CompatibilityChangeReporter: Compat change id reported: 236825255; UID 10141; state: ENABLED
+12-31 15:37:07.096  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:07.098  2538  2538 I Choreographer: Skipped 39 frames!  The application may be doing too much work on its main thread.
+12-31 15:37:07.173  2538  2573 D EGL_emulation: app_time_stats: avg=224.11ms min=79.03ms max=389.02ms count=6
+12-31 15:37:07.241  2538  2584 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:07.470  2538  2584 I OpenGLRenderer: Davey! duration=854ms; Flags=0, FrameTimelineVsyncId=32602, IntendedVsync=421958475997, Vsync=422608475971, InputEventId=0, HandleInputStart=422615237963, AnimationStart=422615241300, PerformTraversalsStart=422615245748, DrawStart=422615659340, FrameDeadline=422725142633, FrameInterval=422614738602, FrameStartTime=16666666, SyncQueued=422620521531, SyncStart=422693047735, IssueDrawCommandsStart=422693095193, SwapBuffers=422714868899, FrameCompleted=422885066940, DequeueBufferDuration=3036, QueueBufferDuration=148927, GpuCompleted=422885066940, SwapBuffersCompleted=422860255148, DisplayPresentTime=0, CommandSubmissionCompleted=422714868899, 
+12-31 15:37:07.534  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:07.937  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:08.198  2538  2573 D EGL_emulation: app_time_stats: avg=144.79ms min=81.46ms max=177.06ms count=7
+12-31 15:37:08.826  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:08.923  2538  2551 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:09.236  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:09.370  2538  2573 D EGL_emulation: app_time_stats: avg=189.37ms min=84.70ms max=372.44ms count=6
+12-31 15:37:09.719  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:10.389  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:10.628  2538  2573 D EGL_emulation: app_time_stats: avg=209.27ms min=142.39ms max=284.98ms count=6
+12-31 15:37:10.651  2538  2584 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:10.909  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:11.389  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:37:11.672  2538  2573 D EGL_emulation: app_time_stats: avg=148.85ms min=123.69ms max=163.62ms count=7
+12-31 15:37:11.879  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.884  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.884  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.885  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.885  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.885  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.885  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.886  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.890  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.894  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.895  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.895  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.896  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.900  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.901  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.902  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.905  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.906  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.910  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.911  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.912  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.913  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.914  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:11.914  2538  2538 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:37:12.708  2538  2584 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:12.805   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:12.994  2538  2573 D EGL_emulation: app_time_stats: avg=263.96ms min=158.59ms max=421.24ms count=5
+12-31 15:37:14.177  2538  2573 D EGL_emulation: app_time_stats: avg=146.71ms min=77.28ms max=200.81ms count=8
+12-31 15:37:14.263  2538  2574 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:15.522  2538  2573 D EGL_emulation: app_time_stats: avg=164.88ms min=88.11ms max=382.94ms count=8
+12-31 15:37:15.843  2538  2584 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:16.526  2538  2573 D EGL_emulation: app_time_stats: avg=165.89ms min=106.63ms max=206.98ms count=6
+12-31 15:37:17.252  2538  2574 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:17.702  2538  2573 D EGL_emulation: app_time_stats: avg=143.96ms min=96.93ms max=197.28ms count=8
+12-31 15:37:18.778  2538  2573 D EGL_emulation: app_time_stats: avg=215.20ms min=151.84ms max=297.81ms count=5
+12-31 15:37:18.815  2538  2666 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:19.890  2538  2573 D EGL_emulation: app_time_stats: avg=156.75ms min=81.26ms max=204.35ms count=7
+12-31 15:37:20.412  2538  2574 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:20.465  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 151452(4796KB) AllocSpace objects, 0(0B) LOS objects, 50% free, 18MB/36MB, paused 19us,12us total 141.142ms
+12-31 15:37:20.912  2538  2573 D EGL_emulation: app_time_stats: avg=168.78ms min=92.39ms max=229.39ms count=6
+12-31 15:37:21.780  2538  2584 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:22.042  2538  2573 D EGL_emulation: app_time_stats: avg=160.78ms min=132.29ms max=237.47ms count=7
+12-31 15:37:22.948   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:23.227  2538  2573 D EGL_emulation: app_time_stats: avg=166.16ms min=77.11ms max=273.73ms count=7
+12-31 15:37:24.298  2538  2573 D EGL_emulation: app_time_stats: avg=212.11ms min=149.84ms max=339.61ms count=5
+12-31 15:37:25.418  2538  2573 D EGL_emulation: app_time_stats: avg=220.95ms min=202.04ms max=248.07ms count=5
+12-31 15:37:27.614  2538  2573 D EGL_emulation: app_time_stats: avg=1091.20ms min=275.84ms max=1906.56ms count=2
+12-31 15:37:28.643  2538  2573 D EGL_emulation: app_time_stats: avg=169.76ms min=142.55ms max=214.07ms count=6
+12-31 15:37:29.770  2538  2573 D EGL_emulation: app_time_stats: avg=225.32ms min=134.28ms max=284.02ms count=5
+12-31 15:37:30.804  2538  2573 D EGL_emulation: app_time_stats: avg=206.09ms min=167.73ms max=258.19ms count=5
+12-31 15:37:31.476   837   878 D SplashScreenView: Build android.window.SplashScreenView{c3b4be1 V.E...... ......ID 0,0-0,0}
+12-31 15:37:31.476   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:37:31.476   837   878 D SplashScreenView: Branding: view: android.view.View{7640d06 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:37:31.496  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@760716c in: PAUSED
+12-31 15:37:31.496  2538  2538 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@760716c
+12-31 15:37:31.497   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:37:31.859   517  2593 W system_server: Long monitor contention with owner android.anim (540) at android.content.res.Configuration com.android.server.wm.ActivityTaskManagerService.getGlobalConfigurationForPid(int)(ActivityTaskManagerService.java:1133) waiters=1 in android.app.ActivityTaskManager$RootTaskInfo com.android.server.wm.ActivityTaskManagerService.getRootTaskInfo(int, int) for 192ms
+12-31 15:37:32.040  2634  2652 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:37:32.513   517   536 W ziparchive: Unable to open '/data/app/~~KEYFICYxV2kEcHI830TVVQ==/app.gumpaper.debug.test-scmcdr1lENYnXS39wcqpwg==/base.dm': No such file or directory
+12-31 15:37:32.514   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +1s48ms
+12-31 15:37:32.519  2634  2634 I Choreographer: Skipped 33 frames!  The application may be doing too much work on its main thread.
+12-31 15:37:32.523  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:37:32.524  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:37:32.524  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@760716c in: STOPPED
+12-31 15:37:32.524  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:37:32.524  2538  2538 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@760716c
+12-31 15:37:32.526   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:37:32.532  2634  2647 I OpenGLRenderer: Davey! duration=898ms; Flags=1, FrameTimelineVsyncId=34338, IntendedVsync=447141808323, Vsync=447375141647, InputEventId=0, HandleInputStart=447382415326, AnimationStart=447382419224, PerformTraversalsStart=447382421839, DrawStart=447808364386, FrameDeadline=447158474989, FrameInterval=447382143279, FrameStartTime=16666666, SyncQueued=447810106493, SyncStart=447811452494, IssueDrawCommandsStart=447811591864, SwapBuffers=447849747065, FrameCompleted=448042075925, DequeueBufferDuration=3096, QueueBufferDuration=148226, GpuCompleted=448042075925, SwapBuffersCompleted=448021494215, DisplayPresentTime=14224931687654, CommandSubmissionCompleted=447849747065, 
+12-31 15:37:32.540  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@760716c in: DESTROYED
+12-31 15:37:32.540  2538  2538 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:37:32.549  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e199fa0
+12-31 15:37:32.558   517  2600 W InputManager-JNI: Input channel object '50a413f app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:37:32.577  2538  2558 I TestRunner: finished: writingOnAFullTileLooksTheSameAsAllOfItDrawnAgain(app.gumpaper.app.EraserTest)

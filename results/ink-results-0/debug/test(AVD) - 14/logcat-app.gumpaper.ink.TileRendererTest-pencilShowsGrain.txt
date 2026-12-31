@@ -1,0 +1,2 @@
+12-31 15:30:13.867  2508  2525 I TestRunner: started: pencilShowsGrain(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.869  2508  2525 I TestRunner: finished: pencilShowsGrain(app.gumpaper.ink.TileRendererTest)

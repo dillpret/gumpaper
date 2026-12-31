@@ -1,0 +1,2 @@
+12-31 15:30:13.356  2508  2525 I TestRunner: started: bundledFontsLoadAndDifferFromTheSystemFont(app.gumpaper.ink.PrintedTextTest)
+12-31 15:30:13.372  2508  2525 I TestRunner: finished: bundledFontsLoadAndDifferFromTheSystemFont(app.gumpaper.ink.PrintedTextTest)

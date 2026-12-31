@@ -1,0 +1,2 @@
+12-31 15:44:21.990  2690  2710 I TestRunner: started: theDividerTakesThePapersColour(app.gumpaper.app.MarginNotesTest)
+12-31 15:44:21.998  2690  2710 I TestRunner: finished: theDividerTakesThePapersColour(app.gumpaper.app.MarginNotesTest)

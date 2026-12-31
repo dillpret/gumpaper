@@ -1,0 +1,2 @@
+12-31 15:30:13.372  2508  2525 I TestRunner: started: frozenTextDrawsInsideItsColumnInItsColours(app.gumpaper.ink.PrintedTextTest)
+12-31 15:30:13.606  2508  2525 I TestRunner: finished: frozenTextDrawsInsideItsColumnInItsColours(app.gumpaper.ink.PrintedTextTest)

@@ -1,0 +1,206 @@
+12-31 15:58:31.592  2540  2560 I TestRunner: started: chapterPillsStayInTheBook(app.gumpaper.app.WalkthroughChecksTest)
+12-31 15:58:31.598  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:58:31.603  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:58:31.615   837   878 D SplashScreenView: Build android.window.SplashScreenView{20cf12 V.E...... ......ID 0,0-0,0}
+12-31 15:58:31.615   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:58:31.615   837   878 D SplashScreenView: Branding: view: android.view.View{6fbd6e3 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:58:31.750   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:58:31.945   517   526 I system_server: NativeAlloc concurrent copying GC freed 26594(1295KB) AllocSpace objects, 1(20KB) LOS objects, 50% free, 17MB/34MB, paused 49us,47us total 502.557ms
+12-31 15:58:32.135  2611  2997 I OpenGLRenderer: Davey! duration=700ms; Flags=1, FrameTimelineVsyncId=145539, IntendedVsync=1725958423837, Vsync=1725958423837, InputEventId=0, HandleInputStart=1725959861023, AnimationStart=1725959864890, PerformTraversalsStart=1725959867636, DrawStart=1726488392121, FrameDeadline=1725975090503, FrameInterval=1725959836788, FrameStartTime=16666666, SyncQueued=1726489276463, SyncStart=1726489977814, IssueDrawCommandsStart=1726490009833, SwapBuffers=1726502217890, FrameCompleted=1726659207083, DequeueBufferDuration=3045, QueueBufferDuration=145482, GpuCompleted=1726659207083, SwapBuffersCompleted=1726648142926, DisplayPresentTime=0, CommandSubmissionCompleted=1726502217890, 
+12-31 15:58:32.181  2611  2611 I Choreographer: Skipped 39 frames!  The application may be doing too much work on its main thread.
+12-31 15:58:32.185   517   536 W ziparchive: Unable to open '/data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/base.dm': No such file or directory
+12-31 15:58:32.185   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +1s91ms
+12-31 15:58:32.200  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@94aadb7 in: PRE_ON_CREATE
+12-31 15:58:32.201  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:58:32.247   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7b75eac
+12-31 15:58:32.248   517  2602 W InputManager-JNI: Input channel object '14cd029 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:58:32.336   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 14328(947KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 12MB/25MB, paused 26us,53us total 144.238ms
+12-31 15:58:32.365  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@94aadb7 in: CREATED
+12-31 15:58:32.366  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@94aadb7
+12-31 15:58:32.380  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@94aadb7 in: STARTED
+12-31 15:58:32.380  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@94aadb7
+12-31 15:58:32.381  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@94aadb7 in: RESUMED
+12-31 15:58:32.381  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@94aadb7
+12-31 15:58:32.455  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:58:32.760   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:58:32.771   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +1s151ms
+12-31 15:58:32.787   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@72e4455
+12-31 15:58:32.797   517   988 W InputManager-JNI: Input channel object '281e41 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:58:32.827  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@3dc88a7
+12-31 15:58:32.833   837   889 D EGL_emulation: app_time_stats: avg=3476.90ms min=39.29ms max=13304.62ms count=4
+12-31 15:58:32.838   517  2274 W InputManager-JNI: Input channel object '4159ee0 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:58:32.864  2540  2560 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:58:32.907   517  2274 I ImeTracker: app.gumpaper.debug:26d5b86a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:58:32.907   517  2274 I ImeTracker: app.gumpaper.debug:26d5b86a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:58:33.902  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 358792(12MB) AllocSpace objects, 28(2980KB) LOS objects, 49% free, 24MB/48MB, paused 25us,16us total 701.809ms
+12-31 15:58:33.907  2540  2575 D EGL_emulation: app_time_stats: avg=120.27ms min=60.60ms max=178.23ms count=9
+12-31 15:58:34.066   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:34.989  2540  2575 D EGL_emulation: app_time_stats: avg=133.67ms min=91.99ms max=184.09ms count=8
+12-31 15:58:35.995  2540  2575 D EGL_emulation: app_time_stats: avg=136.67ms min=106.54ms max=163.79ms count=7
+12-31 15:58:37.087  2540  2575 D EGL_emulation: app_time_stats: avg=132.36ms min=113.91ms max=162.88ms count=8
+12-31 15:58:37.323   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:37.323   396  1610 D audioserver: -129
+12-31 15:58:37.428   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:58:37.539   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:37.539   396   492 D audioserver: -129
+12-31 15:58:38.185  2540  2575 D EGL_emulation: app_time_stats: avg=134.30ms min=89.40ms max=189.04ms count=8
+12-31 15:58:39.204  2540  2575 D EGL_emulation: app_time_stats: avg=167.91ms min=147.74ms max=211.75ms count=6
+12-31 15:58:39.715   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:39.715   396  1610 D audioserver: -129
+12-31 15:58:39.943   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:39.943   396   492 D audioserver: -129
+12-31 15:58:40.255  2540  2575 D EGL_emulation: app_time_stats: avg=148.95ms min=106.15ms max=231.31ms count=7
+12-31 15:58:41.403  2540  2575 D EGL_emulation: app_time_stats: avg=139.81ms min=105.65ms max=163.05ms count=8
+12-31 15:58:41.642   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:41.642   396  1610 D audioserver: -129
+12-31 15:58:41.864   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:41.864   396   492 D audioserver: -129
+12-31 15:58:42.427  2540  2575 D EGL_emulation: app_time_stats: avg=127.17ms min=96.59ms max=172.85ms count=8
+12-31 15:58:43.388   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:43.388   396  1610 D audioserver: -129
+12-31 15:58:43.516  2540  2575 D EGL_emulation: app_time_stats: avg=132.88ms min=113.38ms max=154.13ms count=8
+12-31 15:58:43.624   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:43.624   396   492 D audioserver: -129
+12-31 15:58:44.051   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:44.574  2540  2575 D EGL_emulation: app_time_stats: avg=128.22ms min=105.03ms max=157.54ms count=8
+12-31 15:58:45.225   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:45.225   396  1610 D audioserver: -129
+12-31 15:58:45.459   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:45.459   396   492 D audioserver: -129
+12-31 15:58:45.611  2540  2575 D EGL_emulation: app_time_stats: avg=126.00ms min=107.70ms max=158.53ms count=8
+12-31 15:58:46.641  2540  2575 D EGL_emulation: app_time_stats: avg=124.28ms min=102.08ms max=147.11ms count=8
+12-31 15:58:47.205   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:47.205   396  1610 D audioserver: -129
+12-31 15:58:47.209   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:47.209   396  1610 D audioserver: -129
+12-31 15:58:47.436   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:47.436   396   492 D audioserver: -129
+12-31 15:58:47.644  2540  2575 D EGL_emulation: app_time_stats: avg=139.14ms min=122.52ms max=162.45ms count=7
+12-31 15:58:47.707   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(2)
+12-31 15:58:48.071   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:48.071   396   492 D audioserver: -129
+12-31 15:58:48.756  2540  2575 D EGL_emulation: app_time_stats: avg=137.00ms min=112.36ms max=176.71ms count=8
+12-31 15:58:49.850  2540  2575 D EGL_emulation: app_time_stats: avg=133.24ms min=113.46ms max=158.77ms count=8
+12-31 15:58:50.648  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 104590(3490KB) AllocSpace objects, 1(16KB) LOS objects, 49% free, 23MB/47MB, paused 23us,15us total 108.583ms
+12-31 15:58:50.943  2540  2575 D EGL_emulation: app_time_stats: avg=130.12ms min=109.19ms max=172.99ms count=8
+12-31 15:58:51.026   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 5589056
+12-31 15:58:51.343   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:51.343   396  1610 D audioserver: -129
+12-31 15:58:51.527   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:51.527   396   492 D audioserver: -129
+12-31 15:58:51.990  2540  2575 D EGL_emulation: app_time_stats: avg=129.06ms min=104.36ms max=146.50ms count=8
+12-31 15:58:53.057  2540  2575 D EGL_emulation: app_time_stats: avg=131.34ms min=115.30ms max=155.56ms count=8
+12-31 15:58:53.334   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:53.334   396  1610 D audioserver: -129
+12-31 15:58:53.350   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(44)
+12-31 15:58:53.551   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:53.551   396   492 D audioserver: -129
+12-31 15:58:54.069   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:58:54.173  2540  2575 D EGL_emulation: app_time_stats: avg=135.59ms min=116.98ms max=173.11ms count=8
+12-31 15:58:55.253  2540  2575 D EGL_emulation: app_time_stats: avg=131.27ms min=107.35ms max=150.11ms count=8
+12-31 15:58:55.390   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:55.394   396  1610 D audioserver: -129
+12-31 15:58:55.617   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:55.618   396   492 D audioserver: -129
+12-31 15:58:56.331  2540  2575 D EGL_emulation: app_time_stats: avg=130.53ms min=106.91ms max=156.48ms count=8
+12-31 15:58:56.927   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:56.927   396  1610 D audioserver: -129
+12-31 15:58:57.150   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:57.150   396   492 D audioserver: -129
+12-31 15:58:57.425  2540  2575 D EGL_emulation: app_time_stats: avg=118.81ms min=95.67ms max=139.86ms count=9
+12-31 15:58:58.369   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:58.369   396  1610 D audioserver: -129
+12-31 15:58:58.493  2540  2575 D EGL_emulation: app_time_stats: avg=126.59ms min=96.26ms max=155.09ms count=8
+12-31 15:58:58.654   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:58:58.654   396   492 D audioserver: -129
+12-31 15:58:59.590  2540  2575 D EGL_emulation: app_time_stats: avg=129.09ms min=79.79ms max=171.52ms count=8
+12-31 15:58:59.945   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:59.945   396  1610 D audioserver: -129
+12-31 15:58:59.949   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:58:59.949   396  1610 D audioserver: -129
+12-31 15:59:00.112   837   889 D EGL_emulation: app_time_stats: avg=6819.89ms min=62.88ms max=27068.15ms count=4
+12-31 15:59:00.139   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:59:00.247   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:00.247   396   492 D audioserver: -129
+12-31 15:59:00.618  2540  2575 D EGL_emulation: app_time_stats: avg=145.08ms min=104.95ms max=183.24ms count=7
+12-31 15:59:00.925   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:00.925   396   492 D audioserver: -129
+12-31 15:59:01.514   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:01.514   396  1045 D audioserver: -129
+12-31 15:59:01.661  2540  2575 D EGL_emulation: app_time_stats: avg=127.08ms min=103.83ms max=161.54ms count=8
+12-31 15:59:01.746   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:01.747   396   492 D audioserver: -129
+12-31 15:59:02.408   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:02.408   396  1045 D audioserver: -129
+12-31 15:59:02.625   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:02.625   396   492 D audioserver: -129
+12-31 15:59:02.790  2540  2575 D EGL_emulation: app_time_stats: avg=134.54ms min=105.39ms max=171.54ms count=8
+12-31 15:59:03.110   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:03.114   396  1045 D audioserver: -129
+12-31 15:59:03.123   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(42)
+12-31 15:59:03.327   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:03.328   396   492 D audioserver: -129
+12-31 15:59:03.784   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:03.784   396  1045 D audioserver: -129
+12-31 15:59:03.892  2540  2575 D EGL_emulation: app_time_stats: avg=132.72ms min=111.33ms max=163.16ms count=8
+12-31 15:59:04.012   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:04.012   396   492 D audioserver: -129
+12-31 15:59:04.091   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:59:04.700   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:04.701   396  1045 D audioserver: -129
+12-31 15:59:04.939   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:04.939   396   492 D audioserver: -129
+12-31 15:59:04.966  2540  2575 D EGL_emulation: app_time_stats: avg=127.90ms min=108.80ms max=156.65ms count=8
+12-31 15:59:06.007  2540  2575 D EGL_emulation: app_time_stats: avg=124.63ms min=101.11ms max=165.59ms count=8
+12-31 15:59:06.274   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:06.274   396  1045 D audioserver: -129
+12-31 15:59:06.276   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:06.276   396  1045 D audioserver: -129
+12-31 15:59:06.501   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:06.501   396   492 D audioserver: -129
+12-31 15:59:06.523   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:06.524   396   492 D audioserver: -129
+12-31 15:59:06.657   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:06.657   396  1045 D audioserver: -129
+12-31 15:59:06.704   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(13)
+12-31 15:59:06.855   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:06.855   396   492 D audioserver: -129
+12-31 15:59:07.091  2540  2575 D EGL_emulation: app_time_stats: avg=131.31ms min=111.23ms max=159.68ms count=8
+12-31 15:59:07.108   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:07.108   396  1045 D audioserver: -129
+12-31 15:59:07.190   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(11)
+12-31 15:59:07.217   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(5)
+12-31 15:59:07.349   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:07.349   396   492 D audioserver: -129
+12-31 15:59:07.625   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:07.625   396  1045 D audioserver: -129
+12-31 15:59:07.628   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(16)
+12-31 15:59:07.669   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(18)
+12-31 15:59:07.806   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:07.806   396   492 D audioserver: -129
+12-31 15:59:08.030   396  1045 D audioserver: FGS Logger Transaction failed
+12-31 15:59:08.030   396  1045 D audioserver: -129
+12-31 15:59:08.157  2540  2575 D EGL_emulation: app_time_stats: avg=129.82ms min=94.48ms max=176.38ms count=8
+12-31 15:59:08.424   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(20)
+12-31 15:59:08.503   837   878 D SplashScreenView: Build android.window.SplashScreenView{8bd739a V.E...... ......ID 0,0-0,0}
+12-31 15:59:08.503   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:59:08.503   837   878 D SplashScreenView: Branding: view: android.view.View{4ff54cb G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:59:08.524  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@94aadb7 in: PAUSED
+12-31 15:59:08.526  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@94aadb7
+12-31 15:59:08.531   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:59:08.532   396   492 D audioserver: -129
+12-31 15:59:08.648   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:59:08.772  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:59:09.152   837   877 I Choreographer: Skipped 36 frames!  The application may be doing too much work on its main thread.
+12-31 15:59:09.766   517   526 I system_server: NativeAlloc concurrent copying GC freed 33883(1719KB) AllocSpace objects, 11(220KB) LOS objects, 50% free, 17MB/34MB, paused 46us,41us total 197.450ms
+12-31 15:59:09.844  2611  2611 I Choreographer: Skipped 56 frames!  The application may be doing too much work on its main thread.
+12-31 15:59:09.858  2611  2911 I OpenGLRenderer: Davey! duration=1023ms; Flags=1, FrameTimelineVsyncId=149793, IntendedVsync=1763258422345, Vsync=1763258422345, InputEventId=0, HandleInputStart=1763265310602, AnimationStart=1763265314970, PerformTraversalsStart=1763265317725, DrawStart=1763586317322, FrameDeadline=1763275089011, FrameInterval=1763265292908, FrameStartTime=16666666, SyncQueued=1763586911693, SyncStart=1763680219617, IssueDrawCommandsStart=1763680530808, SwapBuffers=1764208887500, FrameCompleted=1764375401999, DequeueBufferDuration=3937, QueueBufferDuration=1102520, GpuCompleted=1764375401999, SwapBuffersCompleted=1764367351487, DisplayPresentTime=0, CommandSubmissionCompleted=1764208887500, 
+12-31 15:59:09.858  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@94aadb7 in: STOPPED
+12-31 15:59:09.858  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@94aadb7
+12-31 15:59:09.859  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:59:09.860  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@94aadb7 in: DESTROYED
+12-31 15:59:09.861  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:59:09.862   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:59:09.865  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:59:09.873  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:59:09.873  2540  2560 I TestRunner: finished: chapterPillsStayInTheBook(app.gumpaper.app.WalkthroughChecksTest)

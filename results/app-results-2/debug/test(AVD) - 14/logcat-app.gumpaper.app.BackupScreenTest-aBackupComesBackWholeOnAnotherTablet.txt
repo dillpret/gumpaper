@@ -1,0 +1,4 @@
+12-31 15:30:43.299  2540  2560 I TestRunner: started: aBackupComesBackWholeOnAnotherTablet(app.gumpaper.app.BackupScreenTest)
+12-31 15:30:43.857   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:30:44.066  2540  2566 W ParcelFileDescriptor: Peer didn't provide a comm channel; unable to check for errors
+12-31 15:30:44.295  2540  2560 I TestRunner: finished: aBackupComesBackWholeOnAnotherTablet(app.gumpaper.app.BackupScreenTest)

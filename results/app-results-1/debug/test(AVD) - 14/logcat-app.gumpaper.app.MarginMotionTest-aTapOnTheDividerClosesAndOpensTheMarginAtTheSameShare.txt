@@ -1,0 +1,104 @@
+12-31 15:59:59.445  2538  2558 I TestRunner: started: aTapOnTheDividerClosesAndOpensTheMarginAtTheSameShare(app.gumpaper.app.MarginMotionTest)
+12-31 15:59:59.476  2538  2558 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:59:59.594   517  1135 W InputManager-JNI: Input channel object 'bded081 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:59:59.675  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:59:59.678  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:59:59.686  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:59:59.696   837   878 D SplashScreenView: Build android.window.SplashScreenView{21dbb33 V.E...... ......ID 0,0-0,0}
+12-31 15:59:59.696   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:59:59.696   837   878 D SplashScreenView: Branding: view: android.view.View{2246ef0 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:59:59.707  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e9fdc65 in: PRE_ON_CREATE
+12-31 15:59:59.707  2538  2538 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:59:59.842  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e9fdc65 in: CREATED
+12-31 15:59:59.842  2538  2538 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@e9fdc65
+12-31 15:59:59.844  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e9fdc65 in: STARTED
+12-31 15:59:59.846  2538  2538 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@e9fdc65
+12-31 15:59:59.846  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e9fdc65 in: RESUMED
+12-31 15:59:59.847  2538  2538 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@e9fdc65
+12-31 16:00:00.046  1062  1062 D PeriodicJobReceiver: refresh periodic job from action=com.android.settings.battery.action.PERIODIC_JOB_UPDATE
+12-31 16:00:00.051  1062  1062 D PeriodicJobManager: schedule next alarm job at Dec 31, 2026, 17:00:00
+12-31 16:00:00.054  1062  1092 D BatteryUsageDataLoader: loadUsageDataSafely() in the AsyncTask
+12-31 16:00:00.103   517  1639 D TelephonyManager: requestModemActivityInfo: Sending result to app: ModemActivityInfo{ mTimestamp=1795618 mSleepTimeMs=0 mIdleTimeMs=1795615 mActivityStatsTechSpecificInfo=[{mRat=UNKNOWN,mFrequencyRange=UNKNOWN,mTxTimeMs[]=[0, 0, 0, 0, 0],mRxTimeMs=0}]}
+12-31 16:00:00.115  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:00:00.266   336   368 I netd    : tetherGetStats() -> {[]} <0.64ms>
+12-31 16:00:00.277  1062  1092 W DataProcessor: shouldShowBatteryAttributionList(): 0.1
+12-31 16:00:00.277  1062  1092 W BatteryUsageDataLoader: getBatteryEntryList() returns null or empty content
+12-31 16:00:00.277  1062  1092 D BatteryUsageDataLoader: getBatteryUsageStats() in 223/ms
+12-31 16:00:00.343  1270  1297 I ImeTracker: com.android.launcher3:c6fff398: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 16:00:00.343  1270  1297 I ImeTracker: com.android.launcher3:c6fff398: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 16:00:00.353  1062  1092 D DatabaseUtils: insert() data into database with isFullChargeStart:false
+12-31 16:00:00.373  2634  2634 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2d54585
+12-31 16:00:00.376  1062  1092 D DatabaseUtils: sendBatteryEntryData() size=1 in 99/ms
+12-31 16:00:00.376  1062  3513 D AppUsageDataLoader: loadAppUsageDataSafely() in the AsyncTask
+12-31 16:00:00.377  1062  3513 D BatteryUsageContentProvider: getQueryUserId from uri: content://com.android.settings.battery.usage.provider/appUsageLatestTimestamp?userid=0
+12-31 16:00:00.380  1062  3513 D BatteryUsageContentProvider: query app usage latest timestamp 1798732800377 for user 0 in 3/ms
+12-31 16:00:00.390  1062  3513 D DatabaseUtils: getAppUsageStartTimestampOfUser() userId=0 latestTimestamp=Dec 31, 2026, 15:30:37 in 13/ms
+12-31 16:00:00.394  1062  3513 D DataProcessor: getAppUsageEventsForUser(): 0 from 1798731037505 to 1798732800377 in 4/ms
+12-31 16:00:00.394  1062  3513 D DataProcessor: getAppUsageEvents() for all unlocked users in 18/ms
+12-31 16:00:00.438   517  1639 W InputManager-JNI: Input channel object '926e50e app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 16:00:00.499  2538  2538 I Choreographer: Skipped 32 frames!  The application may be doing too much work on its main thread.
+12-31 16:00:00.515   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@76ed78f
+12-31 16:00:00.517   517  1639 W InputManager-JNI: Input channel object 'cf9132a Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 16:00:00.549   517   536 W ziparchive: Unable to open '/data/app/~~emqK_9tDjRlw4gNrNaI1dw==/app.gumpaper.debug-NZsUIWXz6zydaNq6DzZ61w==/base.dm': No such file or directory
+12-31 16:00:00.550   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +851ms
+12-31 16:00:00.555   517  1684 I ImeTracker: app.gumpaper.debug:22d5d361: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 16:00:00.555   517  1684 I ImeTracker: app.gumpaper.debug:22d5d361: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 16:00:00.576   837   889 D EGL_emulation: app_time_stats: avg=230.10ms min=7.29ms max=703.04ms count=5
+12-31 16:00:00.776  2538  2550 I OpenGLRenderer: Davey! duration=711ms; Flags=0, FrameTimelineVsyncId=112956, IntendedVsync=1795475087723, Vsync=1796008421035, InputEventId=0, HandleInputStart=1796021955213, AnimationStart=1796021958880, PerformTraversalsStart=1796022018851, DrawStart=1796022958736, FrameDeadline=1795991754369, FrameInterval=1796014899299, FrameStartTime=16666666, SyncQueued=1796023567812, SyncStart=1796023651688, IssueDrawCommandsStart=1796023705839, SwapBuffers=1796095079388, FrameCompleted=1796186321864, DequeueBufferDuration=3505531, QueueBufferDuration=507246, GpuCompleted=1796186321864, SwapBuffersCompleted=1796158765729, DisplayPresentTime=7309453681485702504, CommandSubmissionCompleted=1796095079388, 
+12-31 16:00:00.805  1062  3513 W DataProcessor: Read 198 relevant events (303 total) from UsageStatsManager
+12-31 16:00:00.805  1062  3513 D AppUsageDataLoader: loadAppUsageData() size=198 in 429/ms
+12-31 16:00:01.177  1062  3513 D DatabaseUtils: insert() app usage events data into database
+12-31 16:00:01.177  1062  3513 D DatabaseUtils: sendAppUsageEventData() size=198 in 372/ms
+12-31 16:00:01.659  2538  2573 D EGL_emulation: app_time_stats: avg=133.37ms min=54.60ms max=244.74ms count=9
+12-31 16:00:02.710  2538  2573 D EGL_emulation: app_time_stats: avg=127.41ms min=96.26ms max=151.35ms count=8
+12-31 16:00:02.874  2538  2558 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 16:00:02.941   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 16:00:03.853  2538  2573 D EGL_emulation: app_time_stats: avg=139.77ms min=99.53ms max=198.09ms count=8
+12-31 16:00:04.509   517   751 D TelephonyManager: requestModemActivityInfo: Sending result to app: ModemActivityInfo{ mTimestamp=1800025 mSleepTimeMs=0 mIdleTimeMs=1800021 mActivityStatsTechSpecificInfo=[{mRat=UNKNOWN,mFrequencyRange=UNKNOWN,mTxTimeMs[]=[0, 0, 0, 0, 0],mRxTimeMs=0}]}
+12-31 16:00:04.562   336   368 I netd    : tetherGetStats() -> {[]} <0.31ms>
+12-31 16:00:05.005  2538  2573 D EGL_emulation: app_time_stats: avg=162.32ms min=111.39ms max=191.52ms count=7
+12-31 16:00:05.796  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 166557(5326KB) AllocSpace objects, 2(36KB) LOS objects, 50% free, 20MB/40MB, paused 20us,16us total 408.477ms
+12-31 16:00:06.006  2538  2573 D EGL_emulation: app_time_stats: avg=165.64ms min=88.97ms max=199.86ms count=6
+12-31 16:00:07.015  2538  2573 D EGL_emulation: app_time_stats: avg=163.35ms min=116.75ms max=213.31ms count=6
+12-31 16:00:07.163  2538  2538 I ActivityThread: Schedule relaunch activity: app.gumpaper.app.MainActivity
+12-31 16:00:07.165  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e9fdc65 in: PAUSED
+12-31 16:00:07.166  2538  2538 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@e9fdc65
+12-31 16:00:07.166  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e9fdc65 in: STOPPED
+12-31 16:00:07.166  2538  2538 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@e9fdc65
+12-31 16:00:07.174  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e9fdc65 in: DESTROYED
+12-31 16:00:07.174  2538  2538 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 16:00:07.194  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@6ed0589
+12-31 16:00:07.202  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@73af625 in: PRE_ON_CREATE
+12-31 16:00:07.203  2538  2538 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was DESTROYED
+12-31 16:00:07.343  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@73af625 in: CREATED
+12-31 16:00:07.344  2538  2538 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@73af625
+12-31 16:00:07.346  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@73af625 in: STARTED
+12-31 16:00:07.347  2538  2538 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@73af625
+12-31 16:00:07.348  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@73af625 in: RESUMED
+12-31 16:00:07.349  2538  2538 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@73af625
+12-31 16:00:07.359  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:00:08.129  2538  2573 D EGL_emulation: app_time_stats: avg=137.11ms min=69.60ms max=259.19ms count=8
+12-31 16:00:09.256  2538  2573 D EGL_emulation: app_time_stats: avg=161.00ms min=128.70ms max=208.66ms count=7
+12-31 16:00:10.322  2538  2573 D EGL_emulation: app_time_stats: avg=151.14ms min=108.17ms max=182.61ms count=7
+12-31 16:00:11.330  2538  2573 D EGL_emulation: app_time_stats: avg=165.39ms min=110.21ms max=201.70ms count=6
+12-31 16:00:12.470  2538  2573 D EGL_emulation: app_time_stats: avg=159.15ms min=105.52ms max=183.87ms count=7
+12-31 16:00:12.950   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 16:00:12.981   837   889 D EGL_emulation: app_time_stats: avg=12404.40ms min=12404.40ms max=12404.40ms count=1
+12-31 16:00:13.482  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@73af625 in: PAUSED
+12-31 16:00:13.483  2538  2538 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@73af625
+12-31 16:00:13.512   837   878 D SplashScreenView: Build android.window.SplashScreenView{9fd725e V.E...... ......ID 0,0-0,0}
+12-31 16:00:13.512   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 16:00:13.512   837   878 D SplashScreenView: Branding: view: android.view.View{c76863f G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 16:00:13.609   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 16:00:13.611  2538  2573 D EGL_emulation: app_time_stats: avg=159.37ms min=99.00ms max=192.38ms count=7
+12-31 16:00:13.851   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 16:00:13.911  2634  2652 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 16:00:14.013   517   526 I system_server: NativeAlloc concurrent copying GC freed 44579(2023KB) AllocSpace objects, 6(180KB) LOS objects, 50% free, 17MB/34MB, paused 44us,40us total 127.091ms
+12-31 16:00:14.201  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 16:00:14.201  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 16:00:14.202  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 16:00:14.221  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@73af625 in: STOPPED
+12-31 16:00:14.222  2538  2538 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@73af625
+12-31 16:00:14.249  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@73af625 in: DESTROYED
+12-31 16:00:14.249  2538  2538 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 16:00:14.257  2538  2558 I TestRunner: finished: aTapOnTheDividerClosesAndOpensTheMarginAtTheSameShare(app.gumpaper.app.MarginMotionTest)

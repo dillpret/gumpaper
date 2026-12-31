@@ -1,0 +1,12 @@
+12-31 15:55:08.530  2540  2560 I TestRunner: started: everyMaterialLooksLikeItself(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:55:08.601  2540  2560 I GumPaperTest: OBJECT-22 CLEAR ffe8838a, fff07c51, ff3c2021
+12-31 15:55:08.621  2540  2560 I GumPaperTest: OBJECT-22 FROSTED ffe9848b, fff07d59, ff7d4549
+12-31 15:55:08.633   517  1684 W InputManager-JNI: Input channel object 'b8ef974 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:55:08.656  2540  2560 I GumPaperTest: OBJECT-22 WASHI fff08a98, fff08a98, ff835357
+12-31 15:55:08.670  2540  2560 I GumPaperTest: OBJECT-22 MASKING fff08a98, fff08a98, ff9d6066
+12-31 15:55:08.672   837   889 D EGL_emulation: app_time_stats: avg=4574.20ms min=4574.20ms max=4574.20ms count=1
+12-31 15:55:08.672  2540  2560 I GumPaperTest: OBJECT-22 FABRIC fff08a98, fff08a98, fff08a98
+12-31 15:55:08.676  2540  2560 I GumPaperTest: OBJECT-22 VINYL fff08a98, fff08a98, fff08a98
+12-31 15:55:08.742   517  1684 I ImeTracker: com.android.launcher3:86931e28: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:55:08.742   517  1684 I ImeTracker: com.android.launcher3:86931e28: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:55:08.767  2540  2560 I TestRunner: finished: everyMaterialLooksLikeItself(app.gumpaper.app.TapeOnPaperTest)

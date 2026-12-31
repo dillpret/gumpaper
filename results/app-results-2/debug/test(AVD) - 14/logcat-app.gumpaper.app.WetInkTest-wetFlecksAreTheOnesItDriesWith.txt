@@ -1,0 +1,11 @@
+12-31 15:59:09.875  2540  2560 I TestRunner: started: wetFlecksAreTheOnesItDriesWith(app.gumpaper.app.WetInkTest)
+12-31 15:59:09.883   517  1135 W InputManager-JNI: Input channel object '6ec132b app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:59:10.071   837   889 D EGL_emulation: app_time_stats: avg=9953.52ms min=9953.52ms max=9953.52ms count=1
+12-31 15:59:10.090   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@3bd92fd
+12-31 15:59:10.098   517   751 W InputManager-JNI: Input channel object '4358332 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:59:10.230   517   988 I ImeTracker: com.android.launcher3:16d2cfe5: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:59:10.230   517   988 I ImeTracker: com.android.launcher3:16d2cfe5: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:59:10.403  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f3ccaab
+12-31 15:59:10.417   517   751 W InputManager-JNI: Input channel object 'f220918 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:59:11.415   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 6531264
+12-31 15:59:12.245  2540  2560 I TestRunner: finished: wetFlecksAreTheOnesItDriesWith(app.gumpaper.app.WetInkTest)

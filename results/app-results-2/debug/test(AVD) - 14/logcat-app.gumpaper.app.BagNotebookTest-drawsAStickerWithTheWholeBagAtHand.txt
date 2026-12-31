@@ -1,0 +1,213 @@
+12-31 15:31:09.175  2540  2560 I TestRunner: started: drawsAStickerWithTheWholeBagAtHand(app.gumpaper.app.BagNotebookTest)
+12-31 15:31:09.200   143   143 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-31 15:31:09.201  2611  2630 I Gralloc4: mapper 4.x is not supported
+12-31 15:31:09.203  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:31:09.267   837   878 D SplashScreenView: Build android.window.SplashScreenView{156974a V.E...... ......ID 0,0-0,0}
+12-31 15:31:09.267   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:31:09.267   837   878 D SplashScreenView: Branding: view: android.view.View{13326bb G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:31:09.341  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@8748675 in: PRE_ON_CREATE
+12-31 15:31:09.389  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:31:09.595  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@8748675 in: CREATED
+12-31 15:31:09.596  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@8748675
+12-31 15:31:09.598  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@8748675 in: STARTED
+12-31 15:31:09.605  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@8748675
+12-31 15:31:09.607  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@8748675 in: RESUMED
+12-31 15:31:09.608  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@8748675
+12-31 15:31:09.704   517  2274 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=0
+12-31 15:31:09.704   517  2274 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10142 => denied (82 us)
+12-31 15:31:09.704   517  2274 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10142 pid=0
+12-31 15:31:09.704   517  2274 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10142 => denied (24 us)
+12-31 15:31:09.704   517  2274 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10142 pid=0
+12-31 15:31:09.704   517  2274 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10142 => denied (16 us)
+12-31 15:31:09.755   517   988 W system_server: Long monitor contention with owner android.anim (540) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=1 in void com.android.server.wm.ActivityClientController.reportSizeConfigurations(android.os.IBinder, android.window.SizeConfigurationBuckets) for 156ms
+12-31 15:31:09.767  2611  2627 I OpenGLRenderer: Davey! duration=889ms; Flags=1, FrameTimelineVsyncId=4558, IntendedVsync=83341833973, Vsync=83341833973, InputEventId=0, HandleInputStart=83351032261, AnimationStart=83351036690, PerformTraversalsStart=83351039916, DrawStart=83761597315, FrameDeadline=83358500639, FrameInterval=83350993860, FrameStartTime=16666664, SyncQueued=83770298321, SyncStart=83770612498, IssueDrawCommandsStart=83776010460, SwapBuffers=84028045911, FrameCompleted=84231383379, DequeueBufferDuration=2936, QueueBufferDuration=7830893, GpuCompleted=84231305613, SwapBuffersCompleted=84231383379, DisplayPresentTime=0, CommandSubmissionCompleted=84028045911, 
+12-31 15:31:09.792   517   526 I system_server: NativeAlloc concurrent copying GC freed 147589(6764KB) AllocSpace objects, 18(360KB) LOS objects, 49% free, 16MB/33MB, paused 67us,47us total 551.562ms
+12-31 15:31:09.792   517   527 W JavaBinder: BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.am.ActivityManagerService$14
+12-31 15:31:09.792   517   527 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:31:09.795  2611  2611 I Choreographer: Skipped 56 frames!  The application may be doing too much work on its main thread.
+12-31 15:31:09.840   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@fe70d78
+12-31 15:31:09.843   517   988 W InputManager-JNI: Input channel object '40272df Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:31:09.869  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:10.095   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:31:10.095   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +861ms
+12-31 15:31:10.123   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@9eede16
+12-31 15:31:10.123   517   988 W InputManager-JNI: Input channel object 'bfceef2 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:31:10.150  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@124beda
+12-31 15:31:10.220   517   905 I ImeTracker: app.gumpaper.debug:8f66f3f3: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:31:10.220   517   905 I ImeTracker: app.gumpaper.debug:8f66f3f3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:31:10.317   517   539 W system_server: Long monitor contention with owner binder:517_7 (905) at com.android.internal.inputmethod.InputBindResult com.android.server.inputmethod.InputMethodManagerService.startInputOrWindowGainedFocus(int, com.android.internal.inputmethod.IInputMethodClient, android.os.IBinder, int, int, int, android.view.inputmethod.EditorInfo, com.android.internal.inputmethod.IRemoteInputConnection, com.android.internal.inputmethod.IRemoteAccessibilityInputConnection, int, int, android.window.ImeOnBackInvokedDispatcher)(InputMethodManagerService.java:3708) waiters=0 in void com.android.server.inputmethod.InputMethodManagerService$LocalServiceImpl.reportImeControl(android.os.IBinder) for 103ms
+12-31 15:31:10.325   517   905 W InputManager-JNI: Input channel object 'd84fb6 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:31:10.329   837   889 D EGL_emulation: app_time_stats: avg=10059.56ms min=10059.56ms max=10059.56ms count=1
+12-31 15:31:11.249  2540  2575 D EGL_emulation: app_time_stats: avg=213.38ms min=134.69ms max=389.12ms count=5
+12-31 15:31:12.373  2540  2575 D EGL_emulation: app_time_stats: avg=158.92ms min=99.94ms max=187.67ms count=7
+12-31 15:31:13.469  2540  2575 D EGL_emulation: app_time_stats: avg=154.82ms min=110.07ms max=210.53ms count=7
+12-31 15:31:13.950   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:14.007   837   889 D EGL_emulation: app_time_stats: avg=1210.48ms min=18.75ms max=3485.96ms count=3
+12-31 15:31:14.305  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 54431(1989KB) AllocSpace objects, 6(260KB) LOS objects, 49% free, 15MB/30MB, paused 21us,12us total 297.210ms
+12-31 15:31:14.476  2540  2575 D EGL_emulation: app_time_stats: avg=158.94ms min=129.91ms max=178.00ms count=6
+12-31 15:31:15.532  2540  2575 D EGL_emulation: app_time_stats: avg=172.46ms min=144.94ms max=207.60ms count=6
+12-31 15:31:16.613  2540  2575 D EGL_emulation: app_time_stats: avg=178.39ms min=149.44ms max=218.25ms count=6
+12-31 15:31:17.798  2540  2575 D EGL_emulation: app_time_stats: avg=163.06ms min=102.34ms max=195.03ms count=7
+12-31 15:31:18.963  2540  2575 D EGL_emulation: app_time_stats: avg=233.09ms min=143.83ms max=400.81ms count=5
+12-31 15:31:20.015  2540  2575 D EGL_emulation: app_time_stats: avg=210.42ms min=160.04ms max=321.37ms count=5
+12-31 15:31:21.177  2540  2575 D EGL_emulation: app_time_stats: avg=163.02ms min=96.42ms max=215.21ms count=7
+12-31 15:31:22.368  2540  2575 D EGL_emulation: app_time_stats: avg=167.08ms min=49.12ms max=224.32ms count=7
+12-31 15:31:22.895  2540  2548 I .gumpaper.debug: Background concurrent copying GC freed 719237(11MB) AllocSpace objects, 0(0B) LOS objects, 50% free, 23MB/47MB, paused 31us,23us total 244.345ms
+12-31 15:31:23.407  2540  2575 D EGL_emulation: app_time_stats: avg=206.62ms min=167.74ms max=246.01ms count=5
+12-31 15:31:23.869   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:24.496  2540  2575 D EGL_emulation: app_time_stats: avg=178.26ms min=133.86ms max=206.08ms count=6
+12-31 15:31:25.284  2540  2548 I .gumpaper.debug: Background young concurrent copying GC freed 1196437(19MB) AllocSpace objects, 4(272KB) LOS objects, 36% free, 29MB/45MB, paused 153us,12us total 116.881ms
+12-31 15:31:25.658  2540  2575 D EGL_emulation: app_time_stats: avg=227.67ms min=131.22ms max=398.73ms count=5
+12-31 15:31:26.684  2540  2575 D EGL_emulation: app_time_stats: avg=255.63ms min=154.45ms max=408.52ms count=4
+12-31 15:31:27.661   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:27.798  2540  2575 D EGL_emulation: app_time_stats: avg=155.14ms min=66.06ms max=229.01ms count=7
+12-31 15:31:28.859  2540  2575 D EGL_emulation: app_time_stats: avg=170.92ms min=115.19ms max=200.65ms count=6
+12-31 15:31:29.569  2540  2548 I .gumpaper.debug: Background young concurrent copying GC freed 442580(10MB) AllocSpace objects, 4(272KB) LOS objects, 5% free, 43MB/45MB, paused 156us,55us total 180.190ms
+12-31 15:31:29.845  2540  2548 I .gumpaper.debug: Background concurrent copying GC freed 738582(11MB) AllocSpace objects, 21(18MB) LOS objects, 49% free, 20MB/41MB, paused 26us,10us total 174.163ms
+12-31 15:31:29.898  2540  2575 D EGL_emulation: app_time_stats: avg=204.27ms min=120.79ms max=337.12ms count=5
+12-31 15:31:30.664   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:31.105  2540  2575 D EGL_emulation: app_time_stats: avg=199.49ms min=137.97ms max=244.35ms count=6
+12-31 15:31:31.983  2540  2548 I .gumpaper.debug: Background young concurrent copying GC freed 784849(15MB) AllocSpace objects, 2(1388KB) LOS objects, 14% free, 35MB/41MB, paused 36us,82us total 144.317ms
+12-31 15:31:32.622  2540  2575 D EGL_emulation: app_time_stats: avg=373.95ms min=198.33ms max=841.51ms count=4
+12-31 15:31:32.654  2540  2608 I OpenGLRenderer: Davey! duration=920ms; Flags=0, FrameTimelineVsyncId=6291, IntendedVsync=106125155297, Vsync=106125155297, InputEventId=0, HandleInputStart=106133196231, AnimationStart=106133199367, PerformTraversalsStart=106133202152, DrawStart=106133973343, FrameDeadline=106341821955, FrameInterval=106133180942, FrameStartTime=16666666, SyncQueued=106197885451, SyncStart=106312857299, IssueDrawCommandsStart=106313994364, SwapBuffers=107067553638, FrameCompleted=107160979688, DequeueBufferDuration=3767, QueueBufferDuration=146955, GpuCompleted=107160979688, SwapBuffersCompleted=107154283238, DisplayPresentTime=0, CommandSubmissionCompleted=107067553638, 
+12-31 15:31:33.410   517  1135 D WifiNl80211Manager: Scan result ready event
+12-31 15:31:33.410   517  1135 D WifiNative: Scan result ready event
+12-31 15:31:33.671   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:33.819  2540  2575 D EGL_emulation: app_time_stats: avg=198.59ms min=185.66ms max=223.45ms count=6
+12-31 15:31:33.864   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:34.804   336  2301 W resolv  : SSL_connect ssl error =5, mark 0xf0065: Connection refused
+12-31 15:31:34.804   336  2301 W resolv  : TLS Handshake failed
+12-31 15:31:34.805   336  2301 W resolv  : query failed
+12-31 15:31:34.805   336  2301 W resolv  : validateDnsTlsServer returned 0 for 10.0.2.3
+12-31 15:31:34.805   336  2301 W resolv  : Validation failed
+12-31 15:31:34.997  2540  2540 I ImeTracker: app.gumpaper.debug:d57a54eb: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-31 15:31:35.005  2540  2540 D CompatibilityChangeReporter: Compat change id reported: 163400105; UID 10141; state: ENABLED
+12-31 15:31:35.005  2540  2540 D InputMethodManager: showSoftInput() view=app.gumpaper.app.letters.LetterBox{d6634d3 VFED..CL. .F...... 0,0-78,222 aid=1073741824} flags=1 reason=SHOW_SOFT_INPUT
+12-31 15:31:35.011  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 210923482; UID 10108; state: DISABLED
+12-31 15:31:35.011  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 37756858; UID 10108; state: ENABLED
+12-31 15:31:35.016  2540  2540 I ImeTracker: app.gumpaper.debug:de38d12c: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:31:35.023  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10108; state: DISABLED
+12-31 15:31:35.024  1525  1525 W RichInputMethodSubtype: Can't find emoji subtype
+12-31 15:31:35.024  1525  1525 W RichInputMethodSubtype: No input method subtype found; returning placeholder subtype: Multi-lingual subtype: android.view.inputmethod.InputMethodSubtype@d78b2ed0, zz
+12-31 15:31:35.072  1525  1525 I EmojiCategory: Last Emoji category id is 8
+12-31 15:31:35.075  1525  1525 D CompatibilityChangeReporter: Compat change id reported: 171228096; UID 10108; state: ENABLED
+12-31 15:31:35.082  1525  1525 W ViewPager: Requested offscreen page limit 0 too small; defaulting to 1
+12-31 15:31:35.091   396  1610 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-31 15:31:35.092   396  1610 D AF::TrackHandle: OpPlayAudio: track:56 usage:13 not muted
+12-31 15:31:35.095   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:31:35.095   396  1610 D audioserver: -129
+12-31 15:31:35.102   396   411 D audioserver: FGS Logger Transaction failed
+12-31 15:31:35.102   396   411 D audioserver: -129
+12-31 15:31:35.104  1525  1525 I LatinIME: Starting input. Cursor position = 0,0
+12-31 15:31:35.134  2540  2548 I .gumpaper.debug: Background young concurrent copying GC freed 499753(10MB) AllocSpace objects, 3(3072KB) LOS objects, 8% free, 37MB/41MB, paused 38us,12us total 113.062ms
+12-31 15:31:35.145   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:31:35.258   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:31:35.258   396   492 D audioserver: -129
+12-31 15:31:35.665  2540  2575 D EGL_emulation: app_time_stats: avg=369.19ms min=185.17ms max=884.66ms count=5
+12-31 15:31:35.674  2540  2540 I ImeTracker: app.gumpaper.debug:5e428cd3: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:31:35.675   517   826 I ImeTracker: app.gumpaper.debug:5e428cd3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:31:35.676  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_BEFORE_CURSOR took 571 ms.
+12-31 15:31:35.720  2540  2552 I OpenGLRenderer: Davey! duration=1116ms; Flags=0, FrameTimelineVsyncId=6379, IntendedVsync=109091821845, Vsync=109191821841, InputEventId=0, HandleInputStart=109209977998, AnimationStart=109209981525, PerformTraversalsStart=109209984521, DrawStart=109263951950, FrameDeadline=109358488501, FrameInterval=109205264122, FrameStartTime=16666666, SyncQueued=109502020755, SyncStart=109502113315, IssueDrawCommandsStart=109521592736, SwapBuffers=110087375385, FrameCompleted=110208639985, DequeueBufferDuration=3617, QueueBufferDuration=146233, GpuCompleted=110208639985, SwapBuffersCompleted=110197333392, DisplayPresentTime=0, CommandSubmissionCompleted=110087375385, 
+12-31 15:31:35.915  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:35.916  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:31:35.978  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:35.978  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:31:36.081  2540  2548 I .gumpaper.debug: Background young concurrent copying GC freed 648089(13MB) AllocSpace objects, 2(1388KB) LOS objects, 27% free, 29MB/40MB, paused 21us,44us total 117.663ms
+12-31 15:31:36.108  1525  1525 I Choreographer: Skipped 65 frames!  The application may be doing too much work on its main thread.
+12-31 15:31:36.153   400   611 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10108 pid=0
+12-31 15:31:36.153   400   611 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10108 => denied (252 us)
+12-31 15:31:36.156   400   611 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10108 pid=0
+12-31 15:31:36.156   400   611 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10108 => denied (3170 us)
+12-31 15:31:36.156   400   414 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10108 pid=1525
+12-31 15:31:36.156   400   414 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10108 => denied (80 us)
+12-31 15:31:36.156   400   414 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10108 pid=1525
+12-31 15:31:36.156   400   414 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10108 => denied (146 us)
+12-31 15:31:36.162  1270  1600 D EGL_emulation: app_time_stats: avg=25798.25ms min=109.55ms max=51486.94ms count=2
+12-31 15:31:36.163   400   611 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10108 pid=0
+12-31 15:31:36.163   400   611 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10108 => denied (6410 us)
+12-31 15:31:36.172  1525  1683 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-31 15:31:36.177  1525  1683 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-31 15:31:36.178  1525  1683 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-31 15:31:36.267  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 24, 6440, 42509323, CUJ=J<TASKBAR_EXPAND>
+12-31 15:31:36.267  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 24, 6440, 42509323, CUJ=J<TASKBAR_EXPAND>
+12-31 15:31:36.273  1525  1683 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:31:36.354   143   143 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-31 15:31:36.355  1525  1683 I Gralloc4: mapper 4.x is not supported
+12-31 15:31:36.565  2540  2548 I .gumpaper.debug: Background concurrent copying GC freed 788644(16MB) AllocSpace objects, 16(8772KB) LOS objects, 50% free, 17MB/34MB, paused 21us,35us total 151.226ms
+12-31 15:31:36.676   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:36.759  2540  2575 D EGL_emulation: app_time_stats: avg=364.57ms min=203.52ms max=656.39ms count=3
+12-31 15:31:37.151  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:37.152  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:37.152  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:37.152  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:37.152  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:37.152  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:37.152  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:37.152  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:37.152  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:37.152  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:37.173  1525  2659 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[InputMethod]#0) as ready
+12-31 15:31:37.173  1525  2659 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[InputMethod]#1) as ready
+12-31 15:31:37.176   517   905 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10108 pid=0
+12-31 15:31:37.176   517   905 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10108 => denied (161 us)
+12-31 15:31:37.176   517   905 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10108 pid=0
+12-31 15:31:37.176   517   905 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10108 => denied (55 us)
+12-31 15:31:37.176   517   905 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10108 pid=0
+12-31 15:31:37.176   517   905 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10108 => denied (24 us)
+12-31 15:31:37.178  2540  2540 D InsetsController: show(ime(), fromIme=true)
+12-31 15:31:37.282  2540  2540 I ImeTracker: app.gumpaper.debug:d57a54eb: onShown
+12-31 15:31:37.430  1270  1600 D EGL_emulation: app_time_stats: avg=626.39ms min=9.01ms max=1243.78ms count=2
+12-31 15:31:37.451  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:37.458  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:31:37.458  1525  1525 I Choreographer: Skipped 79 frames!  The application may be doing too much work on its main thread.
+12-31 15:31:37.459  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@ee39b59
+12-31 15:31:37.845  2540  2575 D EGL_emulation: app_time_stats: avg=1085.95ms min=1085.95ms max=1085.95ms count=1
+12-31 15:31:37.866  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:37.866  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:31:37.919  2540  2540 I ImeTracker: app.gumpaper.debug:357de6a9: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-31 15:31:37.932   517  1135 I ImeTracker: app.gumpaper.debug:357de6a9: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:31:37.933  2540  2540 I ImeTracker: app.gumpaper.debug:de38d12c: onHidden
+12-31 15:31:38.006  1525  1617 I OpenGLRenderer: Davey! duration=2435ms; Flags=1, FrameTimelineVsyncId=6408, IntendedVsync=109541821827, Vsync=110625155117, InputEventId=0, HandleInputStart=110641988948, AnimationStart=110641989450, PerformTraversalsStart=110641989630, DrawStart=110911314059, FrameDeadline=109558488493, FrameInterval=110640129014, FrameStartTime=16666666, SyncQueued=110921747250, SyncStart=110925197336, IssueDrawCommandsStart=110927938249, SwapBuffers=111724911364, FrameCompleted=111980963486, DequeueBufferDuration=1833, QueueBufferDuration=142836, GpuCompleted=111980963486, SwapBuffersCompleted=111962663649, DisplayPresentTime=0, CommandSubmissionCompleted=111724911364, 
+12-31 15:31:38.009  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 6578, 395138430, CUJ=J<TASKBAR_EXPAND>
+12-31 15:31:38.010  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 6578, 395138430, CUJ=J<TASKBAR_EXPAND>
+12-31 15:31:38.026  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-60 - not enough time since last trigger
+12-31 15:31:38.089  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:38.145   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 430848
+12-31 15:31:38.238  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:31:38.412  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:38.412  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:31:38.413  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:38.416  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:31:38.416  1525  1617 I OpenGLRenderer: Davey! duration=1967ms; Flags=0, FrameTimelineVsyncId=6447, IntendedVsync=110658488449, Vsync=111975155063, InputEventId=0, HandleInputStart=111992037089, AnimationStart=111992037469, PerformTraversalsStart=111992045244, DrawStart=111992238845, FrameDeadline=112008488395, FrameInterval=111990011354, FrameStartTime=16666666, SyncQueued=111992431966, SyncStart=111994905437, IssueDrawCommandsStart=111995207762, SwapBuffers=112538704798, FrameCompleted=112628144236, DequeueBufferDuration=3567, QueueBufferDuration=312855, GpuCompleted=112628144236, SwapBuffersCompleted=112619891678, DisplayPresentTime=0, CommandSubmissionCompleted=112538704798, 
+12-31 15:31:38.427  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:38.427  1525  1525 D RichInputConnection: Will try to retrieve text later.
+12-31 15:31:38.433  1525  1525 E RichInputConnection: Unable to connect to the editor to retrieve text.
+12-31 15:31:38.433  1525  1525 W RichInputConnection: Unable to connect to the editor. Setting caps mode without knowing text.
+12-31 15:31:39.679   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:40.652  2540  2575 D EGL_emulation: app_time_stats: avg=1403.59ms min=550.13ms max=2257.04ms count=2
+12-31 15:31:40.715  2540  2643 I OpenGLRenderer: Davey! duration=1350ms; Flags=0, FrameTimelineVsyncId=6751, IntendedVsync=113841821655, Vsync=113875154987, InputEventId=0, HandleInputStart=113881640180, AnimationStart=113881643647, PerformTraversalsStart=113881645731, DrawStart=113896045101, FrameDeadline=113858488321, FrameInterval=113881624812, FrameStartTime=16666666, SyncQueued=114762304555, SyncStart=114762394435, IssueDrawCommandsStart=114777700560, SwapBuffers=115078306153, FrameCompleted=115192585756, DequeueBufferDuration=3667, QueueBufferDuration=157114, GpuCompleted=115192585756, SwapBuffersCompleted=115184546768, DisplayPresentTime=0, CommandSubmissionCompleted=115078306153, 
+12-31 15:31:42.122  2540  2575 D EGL_emulation: app_time_stats: avg=367.28ms min=176.15ms max=897.25ms count=4
+12-31 15:31:42.283   837   878 D SplashScreenView: Build android.window.SplashScreenView{ed60e4d V.E...... ......ID 0,0-0,0}
+12-31 15:31:42.283   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:31:42.283   837   878 D SplashScreenView: Branding: view: android.view.View{60dbd02 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:31:42.289  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@8748675 in: PAUSED
+12-31 15:31:42.290  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@8748675
+12-31 15:31:42.415  2611  2619 W aper.debug.test: Cleared Reference was only reachable from finalizer (only reported once)
+12-31 15:31:42.418  2611  2619 I aper.debug.test: Background concurrent copying GC freed 9700(606KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 2106KB/4212KB, paused 28us,4us total 101.359ms
+12-31 15:31:42.434   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:31:42.935   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 134408(7616KB) AllocSpace objects, 16(384KB) LOS objects, 49% free, 12MB/24MB, paused 32us,22us total 211.210ms
+12-31 15:31:42.937  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:31:43.445   517   536 W ziparchive: Unable to open '/data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/base.dm': No such file or directory
+12-31 15:31:43.446   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +1s176ms
+12-31 15:31:43.453  2611  2623 I OpenGLRenderer: Davey! duration=853ms; Flags=1, FrameTimelineVsyncId=6891, IntendedVsync=117125154857, Vsync=117258488185, InputEventId=0, HandleInputStart=117268268082, AnimationStart=117268272029, PerformTraversalsStart=117268274504, DrawStart=117743061914, FrameDeadline=117141821523, FrameInterval=117267601577, FrameStartTime=16666666, SyncQueued=117743774375, SyncStart=117743993214, IssueDrawCommandsStart=117744037056, SwapBuffers=117816407709, FrameCompleted=117979056257, DequeueBufferDuration=2785, QueueBufferDuration=181149, GpuCompleted=117979056257, SwapBuffersCompleted=117968110647, DisplayPresentTime=0, CommandSubmissionCompleted=117816407709, 
+12-31 15:31:43.458  2611  2611 I Choreographer: Skipped 38 frames!  The application may be doing too much work on its main thread.
+12-31 15:31:43.471  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:31:43.472  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:31:43.472  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:31:43.473  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@8748675 in: STOPPED
+12-31 15:31:43.475  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@8748675
+12-31 15:31:43.478   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:31:43.488  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@8748675 in: DESTROYED
+12-31 15:31:43.488  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:31:43.488  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f0c453f
+12-31 15:31:43.493  2540  2560 I TestRunner: finished: drawsAStickerWithTheWholeBagAtHand(app.gumpaper.app.BagNotebookTest)

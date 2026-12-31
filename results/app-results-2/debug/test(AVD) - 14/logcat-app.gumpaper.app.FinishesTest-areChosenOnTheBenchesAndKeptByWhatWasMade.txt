@@ -1,0 +1,202 @@
+12-31 15:39:51.754  2540  2560 I TestRunner: started: areChosenOnTheBenchesAndKeptByWhatWasMade(app.gumpaper.app.FinishesTest)
+12-31 15:39:51.856  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:39:51.908   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@ecd16ce
+12-31 15:39:51.970   517  2602 W InputManager-JNI: Input channel object '401762e app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:39:52.001   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 25053(1509KB) AllocSpace objects, 3(60KB) LOS objects, 49% free, 12MB/25MB, paused 27us,24us total 569.012ms
+12-31 15:39:52.038   837   878 D SplashScreenView: Build android.window.SplashScreenView{7cc9eee V.E...... ......ID 0,0-0,0}
+12-31 15:39:52.038   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:39:52.038   837   878 D SplashScreenView: Branding: view: android.view.View{4a05f8f G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:39:52.048  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:39:52.048  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:39:52.048  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:39:52.066   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:39:52.126  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@7d684fb in: PRE_ON_CREATE
+12-31 15:39:52.127  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:39:52.266  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@7d684fb in: CREATED
+12-31 15:39:52.266  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@7d684fb
+12-31 15:39:52.273  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@7d684fb in: STARTED
+12-31 15:39:52.273  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@7d684fb
+12-31 15:39:52.274  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@7d684fb in: RESUMED
+12-31 15:39:52.275  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@7d684fb
+12-31 15:39:52.619   837   889 D EGL_emulation: app_time_stats: avg=349.19ms min=70.84ms max=693.95ms count=3
+12-31 15:39:52.620   517  1805 W system_server: Long monitor contention with owner binder:517_F (1723) at android.window.TaskSnapshot com.android.server.wm.ActivityTaskManagerService.takeTaskSnapshot(int, boolean)(ActivityTaskManagerService.java:3820) waiters=0 in int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, android.view.WindowManager$LayoutParams, int, int, int, int, int, int, android.window.ClientWindowFrames, android.util.MergedConfiguration, android.view.SurfaceControl, android.view.InsetsState, android.view.InsetsSourceControl$Array, android.os.Bundle) for 195ms
+12-31 15:39:52.661  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:39:52.690  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 57895, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:39:52.690  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 58033, 321538069, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:39:52.691  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 58033, 321538069, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:39:52.691  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:39:53.069  2540  2540 I Choreographer: Skipped 39 frames!  The application may be doing too much work on its main thread.
+12-31 15:39:53.071   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:39:53.074   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +1s38ms
+12-31 15:39:53.083  2540  2684 I OpenGLRenderer: Davey! duration=714ms; Flags=1, FrameTimelineVsyncId=58115, IntendedVsync=606825135269, Vsync=606908468599, InputEventId=0, HandleInputStart=606924123279, AnimationStart=606924127137, PerformTraversalsStart=606924130372, DrawStart=607236967088, FrameDeadline=606841801935, FrameInterval=606924096980, FrameStartTime=16666666, SyncQueued=607252559948, SyncStart=607324049673, IssueDrawCommandsStart=607324389076, SwapBuffers=607512128582, FrameCompleted=607610763368, DequeueBufferDuration=757324, QueueBufferDuration=538295, GpuCompleted=607610763368, SwapBuffersCompleted=607593154271, DisplayPresentTime=135764506407456, CommandSubmissionCompleted=607512128582, 
+12-31 15:39:53.101   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e79a7a1
+12-31 15:39:53.106   517   530 W InputManager-JNI: Input channel object '901014d Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:39:53.111   517  1805 I ImeTracker: app.gumpaper.debug:3a8dd3ab: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:39:53.111   517  1805 I ImeTracker: app.gumpaper.debug:3a8dd3ab: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:39:53.116  1270  1297 I ImeTracker: com.android.launcher3:3cc0b428: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:39:53.120   517   530 I ImeTracker: com.android.launcher3:3cc0b428: onCancelled at PHASE_SERVER_CLIENT_FOCUSED
+12-31 15:39:53.259  2540  2684 I OpenGLRenderer: Davey! duration=792ms; Flags=0, FrameTimelineVsyncId=58160, IntendedVsync=606941801931, Vsync=607591801905, InputEventId=0, HandleInputStart=607600477922, AnimationStart=607600480828, PerformTraversalsStart=607600534067, DrawStart=607605356797, FrameDeadline=607641801903, FrameInterval=607600298838, FrameStartTime=16666666, SyncQueued=607607991629, SyncStart=607616009475, IssueDrawCommandsStart=607616121314, SwapBuffers=607623116783, FrameCompleted=607742100744, DequeueBufferDuration=9901167, QueueBufferDuration=5768447, GpuCompleted=607742100744, SwapBuffersCompleted=607739620784, DisplayPresentTime=135762090482400, CommandSubmissionCompleted=607623116783, 
+12-31 15:39:53.931   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:54.160   837   889 D EGL_emulation: app_time_stats: avg=327.98ms min=9.76ms max=620.18ms count=4
+12-31 15:39:54.355  2540  2575 D EGL_emulation: app_time_stats: avg=214.02ms min=134.75ms max=298.52ms count=6
+12-31 15:39:55.390  2540  2575 D EGL_emulation: app_time_stats: avg=172.04ms min=151.65ms max=187.45ms count=6
+12-31 15:39:56.459  2540  2575 D EGL_emulation: app_time_stats: avg=176.27ms min=138.70ms max=213.81ms count=6
+12-31 15:39:57.546  2540  2575 D EGL_emulation: app_time_stats: avg=151.62ms min=85.15ms max=190.03ms count=7
+12-31 15:39:58.575  2540  2575 D EGL_emulation: app_time_stats: avg=169.02ms min=131.45ms max=217.67ms count=6
+12-31 15:39:59.342  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 148359(4534KB) AllocSpace objects, 15(312KB) LOS objects, 49% free, 20MB/41MB, paused 23us,11us total 306.632ms
+12-31 15:39:59.670  2540  2575 D EGL_emulation: app_time_stats: avg=178.78ms min=92.16ms max=255.50ms count=6
+12-31 15:39:59.741   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:39:59.741   396  1610 D audioserver: -129
+12-31 15:39:59.746   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(34)
+12-31 15:39:59.798   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:39:59.905   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:39:59.905   396   492 D audioserver: -129
+12-31 15:40:00.143   837   889 D EGL_emulation: app_time_stats: avg=5982.14ms min=5982.14ms max=5982.14ms count=1
+12-31 15:40:00.784  2540  2575 D EGL_emulation: app_time_stats: avg=136.26ms min=49.44ms max=218.14ms count=8
+12-31 15:40:01.995  2540  2575 D EGL_emulation: app_time_stats: avg=171.20ms min=130.08ms max=223.80ms count=7
+12-31 15:40:02.787   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 2577472
+12-31 15:40:03.186  2540  2575 D EGL_emulation: app_time_stats: avg=169.00ms min=130.74ms max=192.78ms count=7
+12-31 15:40:03.923   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:04.497  2540  2575 D EGL_emulation: app_time_stats: avg=183.80ms min=108.27ms max=379.54ms count=7
+12-31 15:40:04.601  2540  2554 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:05.513  2540  2575 D EGL_emulation: app_time_stats: avg=166.87ms min=89.81ms max=221.05ms count=6
+12-31 15:40:06.111   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:40:06.111   396  1610 D audioserver: -129
+12-31 15:40:06.187   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:40:06.298   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:40:06.298   396   492 D audioserver: -129
+12-31 15:40:06.686  2540  2575 D EGL_emulation: app_time_stats: avg=293.03ms min=208.68ms max=375.88ms count=4
+12-31 15:40:07.665  2540  2821 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:07.765  2540  2575 D EGL_emulation: app_time_stats: avg=213.74ms min=132.67ms max=453.83ms count=5
+12-31 15:40:08.793  2540  2575 D EGL_emulation: app_time_stats: avg=256.15ms min=112.69ms max=563.44ms count=4
+12-31 15:40:08.798  2540  2540 I Choreographer: Skipped 31 frames!  The application may be doing too much work on its main thread.
+12-31 15:40:08.902  2540  2554 I OpenGLRenderer: Davey! duration=750ms; Flags=0, FrameTimelineVsyncId=59571, IntendedVsync=622425134645, Vsync=622575134639, InputEventId=0, HandleInputStart=622591083462, AnimationStart=622591086888, PerformTraversalsStart=622591201382, DrawStart=622591709662, FrameDeadline=622808467963, FrameInterval=622590224890, FrameStartTime=16666666, SyncQueued=622637139164, SyncStart=622792943290, IssueDrawCommandsStart=622793003782, SwapBuffers=622929128448, FrameCompleted=623331178362, DequeueBufferDuration=3727, QueueBufferDuration=347850, GpuCompleted=623331178362, SwapBuffersCompleted=623324882150, DisplayPresentTime=9570578712100969, CommandSubmissionCompleted=622929128448, 
+12-31 15:40:09.176   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 2725440
+12-31 15:40:09.583   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:40:09.583   396  1610 D audioserver: -129
+12-31 15:40:09.750   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:40:09.750   396   492 D audioserver: -129
+12-31 15:40:09.921  2540  2575 D EGL_emulation: app_time_stats: avg=185.93ms min=104.39ms max=239.78ms count=6
+12-31 15:40:10.803  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 146224(5624KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 19MB/39MB, paused 20us,45us total 149.959ms
+12-31 15:40:11.022  2540  2575 D EGL_emulation: app_time_stats: avg=367.00ms min=151.19ms max=685.83ms count=3
+12-31 15:40:11.426  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:11.791  2540  2945 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:11.968  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:12.251  2540  2575 D EGL_emulation: app_time_stats: avg=307.11ms min=148.12ms max=530.38ms count=4
+12-31 15:40:12.631   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 2860352
+12-31 15:40:12.717  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:13.289  2540  2575 D EGL_emulation: app_time_stats: avg=206.16ms min=122.85ms max=314.48ms count=5
+12-31 15:40:13.917   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:14.260   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:40:14.260   396  1610 D audioserver: -129
+12-31 15:40:14.262   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(35)
+12-31 15:40:14.457  2540  2575 D EGL_emulation: app_time_stats: avg=192.81ms min=106.20ms max=238.26ms count=6
+12-31 15:40:14.457   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:40:14.457   396   492 D audioserver: -129
+12-31 15:40:15.134  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:15.735  2540  2575 D EGL_emulation: app_time_stats: avg=252.60ms min=127.35ms max=376.55ms count=5
+12-31 15:40:15.765   837   887 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-31 15:40:15.773   837   887 D ControlsListingControllerImpl: Unsubscribing callback
+12-31 15:40:15.784  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:15.812  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:40:15.813  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:40:15.813  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:40:15.813  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:40:15.813  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:40:15.863  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:40:15.863  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:40:15.863  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:40:15.863  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:40:15.863  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:40:16.605  2540  2575 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:40:16.772  2540  2575 D EGL_emulation: app_time_stats: avg=259.08ms min=194.24ms max=410.92ms count=4
+12-31 15:40:17.326   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 3009408
+12-31 15:40:17.827  2540  2575 D EGL_emulation: app_time_stats: avg=263.82ms min=150.32ms max=509.07ms count=4
+12-31 15:40:17.853  2540  2643 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:40:21.928  2540  2575 D EGL_emulation: app_time_stats: avg=679.82ms min=139.91ms max=3247.14ms count=6
+12-31 15:40:22.668  2540  2945 I OpenGLRenderer: Davey! duration=763ms; Flags=0, FrameTimelineVsyncId=60260, IntendedVsync=636275134091, Vsync=636558467413, InputEventId=0, HandleInputStart=636569096060, AnimationStart=636569099106, PerformTraversalsStart=636581195464, DrawStart=636613371243, FrameDeadline=636825134069, FrameInterval=636566736783, FrameStartTime=16666666, SyncQueued=636743810926, SyncStart=636785920278, IssueDrawCommandsStart=636793028487, SwapBuffers=636837255202, FrameCompleted=637080869180, DequeueBufferDuration=3105, QueueBufferDuration=141945, GpuCompleted=637080869180, SwapBuffersCompleted=637058065332, DisplayPresentTime=0, CommandSubmissionCompleted=636837255202, 
+12-31 15:40:22.915   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:40:22.915   396  1610 D audioserver: -129
+12-31 15:40:22.930   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(44)
+12-31 15:40:22.975   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:40:23.093   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:40:23.093   396   492 D audioserver: -129
+12-31 15:40:23.096  2540  2575 D EGL_emulation: app_time_stats: avg=231.58ms min=131.67ms max=324.55ms count=5
+12-31 15:40:23.535  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 120737(4416KB) AllocSpace objects, 10(3304KB) LOS objects, 49% free, 20MB/41MB, paused 19us,17us total 525.159ms
+12-31 15:40:23.917   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:40:24.220   837   889 D EGL_emulation: app_time_stats: avg=24071.31ms min=24071.31ms max=24071.31ms count=1
+12-31 15:40:24.224  2540  2575 D EGL_emulation: app_time_stats: avg=1118.52ms min=1118.52ms max=1118.52ms count=1
+12-31 15:40:24.277  2540  2821 I OpenGLRenderer: Davey! duration=1221ms; Flags=0, FrameTimelineVsyncId=60337, IntendedVsync=637491800709, Vsync=637491800709, InputEventId=0, HandleInputStart=637496943077, AnimationStart=637496946513, PerformTraversalsStart=637496950240, DrawStart=637514147808, FrameDeadline=637675134035, FrameInterval=637496928750, FrameStartTime=16666666, SyncQueued=637830518270, SyncStart=637895838716, IssueDrawCommandsStart=638021481818, SwapBuffers=638228042127, FrameCompleted=638778991883, DequeueBufferDuration=2515, QueueBufferDuration=86361, GpuCompleted=638778991883, SwapBuffersCompleted=638755594616, DisplayPresentTime=0, CommandSubmissionCompleted=638228042127, 
+12-31 15:40:24.370  2526  2534 I app_process: NativeAlloc concurrent copying GC freed 191(48KB) AllocSpace objects, 0(0B) LOS objects, 91% free, 147KB/1683KB, paused 121us,5us total 121.303ms
+12-31 15:40:24.370  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:40:24.370  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:40:24.370  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:40:24.370  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:40:24.370  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:40:24.370  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:40:24.370  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:40:24.370  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:40:24.370  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:40:24.370  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:40:25.484  2540  2575 D EGL_emulation: app_time_stats: avg=630.03ms min=292.92ms max=967.13ms count=2
+12-31 15:40:25.972   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 3154112
+12-31 15:40:26.919  2540  2575 D EGL_emulation: app_time_stats: avg=358.89ms min=204.84ms max=755.33ms count=4
+12-31 15:40:26.960  2540  2553 I OpenGLRenderer: Davey! duration=940ms; Flags=0, FrameTimelineVsyncId=60436, IntendedVsync=640508467255, Vsync=640508467255, InputEventId=0, HandleInputStart=640508884279, AnimationStart=640508887456, PerformTraversalsStart=640508891223, DrawStart=640540511705, FrameDeadline=640725133913, FrameInterval=640508869833, FrameStartTime=16666666, SyncQueued=641077431441, SyncStart=641079995741, IssueDrawCommandsStart=641083716512, SwapBuffers=641189441860, FrameCompleted=641451419243, DequeueBufferDuration=3757, QueueBufferDuration=711540, GpuCompleted=641451273481, SwapBuffersCompleted=641451419243, DisplayPresentTime=0, CommandSubmissionCompleted=641189441860, 
+12-31 15:40:28.081  2540  2575 D EGL_emulation: app_time_stats: avg=289.01ms min=107.09ms max=660.56ms count=4
+12-31 15:40:29.070  2540  2540 I Choreographer: Skipped 70 frames!  The application may be doing too much work on its main thread.
+12-31 15:40:29.147  2540  2575 D EGL_emulation: app_time_stats: avg=1056.82ms min=1056.82ms max=1056.82ms count=1
+12-31 15:40:29.259  2540  2552 I OpenGLRenderer: Davey! duration=1384ms; Flags=0, FrameTimelineVsyncId=60489, IntendedVsync=642308467183, Vsync=642408467179, InputEventId=0, HandleInputStart=642411284857, AnimationStart=642411287882, PerformTraversalsStart=642419601533, DrawStart=642447573485, FrameDeadline=642658467169, FrameInterval=642411173669, FrameStartTime=16666666, SyncQueued=643589443114, SyncStart=643589609206, IssueDrawCommandsStart=643590373665, SwapBuffers=643594982465, FrameCompleted=643692930300, DequeueBufferDuration=3536, QueueBufferDuration=144851, GpuCompleted=643692930300, SwapBuffersCompleted=643678444560, DisplayPresentTime=0, CommandSubmissionCompleted=643594982465, 
+12-31 15:40:29.611   837   878 D SplashScreenView: Build android.window.SplashScreenView{b7ae97a V.E...... ......ID 0,0-0,0}
+12-31 15:40:29.611   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:40:29.611   837   878 D SplashScreenView: Branding: view: android.view.View{4d4c52b G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:40:29.619  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@7d684fb in: PAUSED
+12-31 15:40:29.619  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@7d684fb
+12-31 15:40:29.670   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:40:29.718   337   337 I Zygote  : Process 2061 exited due to signal 9 (Killed)
+12-31 15:40:29.723   337   337 I Zygote  : Process 1876 exited due to signal 9 (Killed)
+12-31 15:40:29.758   337   337 I Zygote  : Process 2111 exited due to signal 9 (Killed)
+12-31 15:40:29.766   337   337 I Zygote  : Process 1158 exited due to signal 9 (Killed)
+12-31 15:40:29.774   517   550 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 2061 in 81ms
+12-31 15:40:29.775   517   550 I libprocessgroup: Successfully killed process cgroup uid 10106 pid 2111 in 0ms
+12-31 15:40:29.775   517   550 I libprocessgroup: Successfully killed process cgroup uid 10136 pid 1158 in 0ms
+12-31 15:40:29.806   517   550 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 2000 in 31ms
+12-31 15:40:29.817   337   337 I Zygote  : Process 1720 exited due to signal 9 (Killed)
+12-31 15:40:29.817   337   337 I Zygote  : Process 2000 exited due to signal 9 (Killed)
+12-31 15:40:29.820   337   337 I Zygote  : Process 1936 exited due to signal 9 (Killed)
+12-31 15:40:29.820   337   337 I Zygote  : Process 1960 exited due to signal 9 (Killed)
+12-31 15:40:29.833   337   337 I Zygote  : Process 1303 exited due to signal 9 (Killed)
+12-31 15:40:29.850   337   337 I Zygote  : Process 1188 exited due to signal 9 (Killed)
+12-31 15:40:29.851   337   337 I Zygote  : Process 1514 exited due to signal 9 (Killed)
+12-31 15:40:29.852   337   337 I Zygote  : Process 1777 exited due to signal 9 (Killed)
+12-31 15:40:29.852   337   337 I Zygote  : Process 2016 exited due to signal 9 (Killed)
+12-31 15:40:29.852   337   337 I Zygote  : Process 1478 exited due to signal 9 (Killed)
+12-31 15:40:29.854   517   550 I libprocessgroup: Successfully killed process cgroup uid 10094 pid 1777 in 35ms
+12-31 15:40:29.855   517   550 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 2016 in 0ms
+12-31 15:40:29.855   517   550 I libprocessgroup: Successfully killed process cgroup uid 10095 pid 1960 in 0ms
+12-31 15:40:29.855   517   550 I libprocessgroup: Successfully killed process cgroup uid 10104 pid 1936 in 0ms
+12-31 15:40:29.855   517   550 I libprocessgroup: Successfully killed process cgroup uid 10084 pid 1478 in 0ms
+12-31 15:40:29.855   517   550 I libprocessgroup: Successfully killed process cgroup uid 10069 pid 1708 in 0ms
+12-31 15:40:29.855   337   337 I Zygote  : Process 1708 exited due to signal 9 (Killed)
+12-31 15:40:29.860  1014  1014 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 0
+12-31 15:40:29.860  1014  1014 V MediaPlayerList: onActiveSessionsChanged: number of controllers: 0
+12-31 15:40:29.861  1014  1014 D AvrcpTargetJni: sendPlayerSettingsNative
+12-31 15:40:29.861  1014  1014 I bt_stack: [INFO:avrcp_service.cc(551)] virtual void bluetooth::avrcp::AvrcpService::SendPlayerSettingsChanged(std::vector<PlayerAttribute>, std::vector<uint8_t>)
+12-31 15:40:29.861  1014  1014 I bt_stack: [INFO:avrcp_service.cc(565)] attribute=PlayerAttribute::REPEAT : value=PlayerRepeatValue::OFF
+12-31 15:40:29.861  1014  1014 I bt_stack: attribute=PlayerAttribute::SHUFFLE : value=PlayerShuffleValue::OFF
+12-31 15:40:29.861  1014  1014 I bt_stack: 
+12-31 15:40:29.861   517   550 I libprocessgroup: Successfully killed process cgroup uid 10092 pid 1876 in 0ms
+12-31 15:40:29.861   517   550 I libprocessgroup: Successfully killed process cgroup uid 10065 pid 1188 in 0ms
+12-31 15:40:29.861   517   550 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 1720 in 0ms
+12-31 15:40:29.861   517   550 I libprocessgroup: Successfully killed process cgroup uid 10111 pid 1303 in 0ms
+12-31 15:40:29.861   517   550 I libprocessgroup: Successfully killed process cgroup uid 10101 pid 1514 in 0ms
+12-31 15:40:30.046   517   530 W system_server: Long monitor contention with owner android.anim (540) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=0 in void com.android.server.wm.WindowProcessController.setThread(android.app.IApplicationThread) for 195ms
+12-31 15:40:30.047   517  1805 W system_server: Long monitor contention with owner binder:517_1 (530) at void com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied()(ActivityManagerService.java:1584) waiters=0 in void com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied() for 195ms
+12-31 15:40:30.169  1270  1279 I droid.launcher3: NativeAlloc concurrent copying GC freed 10386(550KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5204KB/10MB, paused 17us,12us total 105.776ms
+12-31 15:40:30.264  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@7d684fb in: STOPPED
+12-31 15:40:30.264  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@7d684fb
+12-31 15:40:30.278  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@7d684fb in: DESTROYED
+12-31 15:40:30.281  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:40:30.282  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@49703bf
+12-31 15:40:30.437  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:40:30.439   517  1639 W InputManager-JNI: Input channel object '30f607c app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:40:30.442  2540  2560 I TestRunner: finished: areChosenOnTheBenchesAndKeptByWhatWasMade(app.gumpaper.app.FinishesTest)

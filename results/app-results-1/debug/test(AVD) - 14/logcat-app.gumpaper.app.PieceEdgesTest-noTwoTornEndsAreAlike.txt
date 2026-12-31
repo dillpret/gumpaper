@@ -1,0 +1,2 @@
+12-31 16:06:57.196  2538  2558 I TestRunner: started: noTwoTornEndsAreAlike(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.344  2538  2558 I TestRunner: finished: noTwoTornEndsAreAlike(app.gumpaper.app.PieceEdgesTest)

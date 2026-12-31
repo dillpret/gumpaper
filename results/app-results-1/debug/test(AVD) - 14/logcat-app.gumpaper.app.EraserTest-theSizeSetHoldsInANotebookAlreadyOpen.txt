@@ -1,0 +1,79 @@
+12-31 15:37:32.602  2538  2558 I TestRunner: started: theSizeSetHoldsInANotebookAlreadyOpen(app.gumpaper.app.EraserTest)
+12-31 15:37:32.691  2538  2558 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:37:32.717   837   889 D EGL_emulation: app_time_stats: avg=32473.68ms min=32473.68ms max=32473.68ms count=1
+12-31 15:37:32.819   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:32.825   837   878 D SplashScreenView: Build android.window.SplashScreenView{a4758f0 V.E...... ......ID 0,0-0,0}
+12-31 15:37:32.825   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:37:32.825   837   878 D SplashScreenView: Branding: view: android.view.View{71a2e69 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:37:32.835   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@604d160
+12-31 15:37:32.853   517   751 W InputManager-JNI: Input channel object '1593558 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:37:32.915  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:37:32.921  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:37:32.922  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:37:32.946  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5e0926f in: PRE_ON_CREATE
+12-31 15:37:32.946  2538  2538 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:37:33.046   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 34361(1966KB) AllocSpace objects, 5(100KB) LOS objects, 49% free, 12MB/24MB, paused 31us,28us total 243.059ms
+12-31 15:37:33.223  2634  2634 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@85e6e61
+12-31 15:37:33.226   517   905 W InputManager-JNI: Input channel object '2593a0f app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:37:33.256  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5e0926f in: CREATED
+12-31 15:37:33.256  2538  2538 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@5e0926f
+12-31 15:37:33.258  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5e0926f in: STARTED
+12-31 15:37:33.424  2538  2538 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@5e0926f
+12-31 15:37:33.426  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5e0926f in: RESUMED
+12-31 15:37:33.426  2538  2538 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@5e0926f
+12-31 15:37:33.600   517   540 W system_server: Long monitor contention with owner binder:517_16 (2277) at android.window.TaskSnapshot com.android.server.wm.ActivityTaskManagerService.takeTaskSnapshot(int, boolean)(ActivityTaskManagerService.java:3820) waiters=1 in void com.android.server.wm.WindowAnimator.lambda$new$1(long) for 305ms
+12-31 15:37:33.619  1270  1297 I ImeTracker: com.android.launcher3:18fd5d61: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:37:33.619  1270  1297 I ImeTracker: com.android.launcher3:18fd5d61: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 15:37:33.654  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:37:33.669  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 74, 34637, 535630635, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:37:33.669  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 74, 34637, 535630635, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:37:33.679  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:37:33.778   517   526 I system_server: NativeAlloc concurrent copying GC freed 51086(2220KB) AllocSpace objects, 11(220KB) LOS objects, 50% free, 16MB/33MB, paused 35us,38us total 178.922ms
+12-31 15:37:33.884   517   536 W ziparchive: Unable to open '/data/app/~~emqK_9tDjRlw4gNrNaI1dw==/app.gumpaper.debug-NZsUIWXz6zydaNq6DzZ61w==/base.dm': No such file or directory
+12-31 15:37:33.888   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +1s163ms
+12-31 15:37:33.922   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@fe1141c
+12-31 15:37:33.924   517  2593 W InputManager-JNI: Input channel object 'f4fbd83 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:37:33.946   837   889 D EGL_emulation: app_time_stats: avg=281.49ms min=5.12ms max=674.03ms count=4
+12-31 15:37:33.970   517  2600 I ImeTracker: app.gumpaper.debug:d4a97c2f: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:37:33.970   517  2600 I ImeTracker: app.gumpaper.debug:d4a97c2f: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:37:35.257  2538  2573 D EGL_emulation: app_time_stats: avg=170.96ms min=108.52ms max=277.68ms count=8
+12-31 15:37:36.396  2538  2573 D EGL_emulation: app_time_stats: avg=158.22ms min=122.83ms max=177.04ms count=7
+12-31 15:37:37.310  2538  2546 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 87980(2770KB) AllocSpace objects, 6(4148KB) LOS objects, 49% free, 18MB/37MB, paused 18us,11us total 485.589ms
+12-31 15:37:37.431  2538  2573 D EGL_emulation: app_time_stats: avg=169.72ms min=135.50ms max=188.17ms count=6
+12-31 15:37:38.531  2538  2573 D EGL_emulation: app_time_stats: avg=152.76ms min=95.27ms max=194.19ms count=7
+12-31 15:37:38.551  2538  2558 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:37:39.596  2538  2573 D EGL_emulation: app_time_stats: avg=147.69ms min=129.08ms max=189.88ms count=7
+12-31 15:37:40.773  2538  2573 D EGL_emulation: app_time_stats: avg=165.49ms min=133.82ms max=180.53ms count=7
+12-31 15:37:41.930  2538  2573 D EGL_emulation: app_time_stats: avg=161.66ms min=97.34ms max=209.64ms count=7
+12-31 15:37:42.807   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:37:42.918  2538  2551 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:43.148  2538  2573 D EGL_emulation: app_time_stats: avg=201.55ms min=91.56ms max=394.11ms count=6
+12-31 15:37:43.689   517   905 W InputManager-JNI: Input channel object 'f579faf PopupWindow:b286aa5 (client)' was disposed without first being removed with the input manager!
+12-31 15:37:44.273  2538  2573 D EGL_emulation: app_time_stats: avg=223.60ms min=142.16ms max=363.70ms count=5
+12-31 15:37:45.420  2538  2573 D EGL_emulation: app_time_stats: avg=187.97ms min=147.64ms max=307.48ms count=6
+12-31 15:37:46.697  2538  2573 D EGL_emulation: app_time_stats: avg=212.28ms min=164.59ms max=391.05ms count=6
+12-31 15:37:46.843  2538  2870 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:37:47.505   517   905 W InputManager-JNI: Input channel object 'e7c77c0 PopupWindow:d54d5b8 (client)' was disposed without first being removed with the input manager!
+12-31 15:37:47.846  2538  2573 D EGL_emulation: app_time_stats: avg=163.33ms min=121.02ms max=241.97ms count=7
+12-31 15:37:48.997  2538  2573 D EGL_emulation: app_time_stats: avg=230.10ms min=179.75ms max=287.21ms count=5
+12-31 15:37:49.198   837   878 D SplashScreenView: Build android.window.SplashScreenView{3d3896c V.E...... ......ID 0,0-0,0}
+12-31 15:37:49.198   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:37:49.198   837   878 D SplashScreenView: Branding: view: android.view.View{a789b35 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:37:49.200  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5e0926f in: PAUSED
+12-31 15:37:49.221  2538  2538 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@5e0926f
+12-31 15:37:49.362   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:37:49.847   517  2600 W system_server: Long monitor contention with owner android.anim (540) at android.window.TaskSnapshot com.android.server.wm.SnapshotCache.getSnapshot(java.lang.Integer)(SnapshotCache.java:51) waiters=1 in void com.android.server.wm.Session.setOnBackInvokedCallbackInfo(android.view.IWindow, android.window.OnBackInvokedCallbackInfo) for 332ms
+12-31 15:37:49.848   517   911 W system_server: Long monitor contention with owner android.anim (540) at android.window.TaskSnapshot com.android.server.wm.SnapshotCache.getSnapshot(java.lang.Integer)(SnapshotCache.java:51) waiters=2 in int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, android.view.WindowManager$LayoutParams, int, int, int, int, int, int, android.window.ClientWindowFrames, android.util.MergedConfiguration, android.view.SurfaceControl, android.view.InsetsState, android.view.InsetsSourceControl$Array, android.os.Bundle) for 333ms
+12-31 15:37:50.026  2634  2652 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:37:50.493   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:37:50.500  2634  2634 I Choreographer: Skipped 33 frames!  The application may be doing too much work on its main thread.
+12-31 15:37:50.504  2634  2724 I OpenGLRenderer: Davey! duration=976ms; Flags=1, FrameTimelineVsyncId=36463, IntendedVsync=465025140941, Vsync=465025140941, InputEventId=0, HandleInputStart=465025990383, AnimationStart=465025994761, PerformTraversalsStart=465025997425, DrawStart=465862009902, FrameDeadline=465041807607, FrameInterval=465025947693, FrameStartTime=16666666, SyncQueued=465862796951, SyncStart=465863066614, IssueDrawCommandsStart=465863245137, SwapBuffers=465875922440, FrameCompleted=466001504981, DequeueBufferDuration=3556, QueueBufferDuration=263001, GpuCompleted=466001446071, SwapBuffersCompleted=466001504981, DisplayPresentTime=0, CommandSubmissionCompleted=465875922440, 
+12-31 15:37:50.508  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:37:50.508  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:37:50.513  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:37:50.517  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5e0926f in: STOPPED
+12-31 15:37:50.517  2538  2538 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@5e0926f
+12-31 15:37:50.525  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5e0926f in: DESTROYED
+12-31 15:37:50.525  2538  2538 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:37:50.534  2538  2538 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e8a8bf3
+12-31 15:37:50.554  2538  2558 I TestRunner: finished: theSizeSetHoldsInANotebookAlreadyOpen(app.gumpaper.app.EraserTest)

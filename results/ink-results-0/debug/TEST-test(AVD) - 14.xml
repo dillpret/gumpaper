@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="23" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-31T15:30:14" hostname="localhost">
+  <testsuite name="app.gumpaper.ink.FinishTest" tests="8" failures="0" errors="0" skipped="0" time="31.775" timestamp="2026-12-31T15:30:14" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="matteInkHasNoFlecksAndNoShine" classname="app.gumpaper.ink.FinishTest" time="0.042" />
+    <testcase name="theLightNeverMakesItHarderToRead" classname="app.gumpaper.ink.FinishTest" time="22.996" />
+    <testcase name="onlyTheInkCatchesTheLight" classname="app.gumpaper.ink.FinishTest" time="1.941" />
+    <testcase name="onlyWhatIsOnTopShines" classname="app.gumpaper.ink.FinishTest" time="0.027" />
+    <testcase name="theSameLightIsTheSamePicture" classname="app.gumpaper.ink.FinishTest" time="0.844" />
+    <testcase name="seenFromFarOffNothingIsLit" classname="app.gumpaper.ink.FinishTest" time="0.005" />
+    <testcase name="aLitLineIsNeverLightenedPastTheCap" classname="app.gumpaper.ink.FinishTest" time="5.799" />
+    <testcase name="aPartRubbedOutLeavesTheOtherFlecksAlone" classname="app.gumpaper.ink.FinishTest" time="0.121" />
+  </testsuite>
+  <testsuite name="app.gumpaper.ink.PrintedTextTest" tests="2" failures="0" errors="0" skipped="0" time="0.249" timestamp="2026-12-31T15:30:14" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="bundledFontsLoadAndDifferFromTheSystemFont" classname="app.gumpaper.ink.PrintedTextTest" time="0.015" />
+    <testcase name="frozenTextDrawsInsideItsColumnInItsColours" classname="app.gumpaper.ink.PrintedTextTest" time="0.234" />
+  </testsuite>
+  <testsuite name="app.gumpaper.ink.TileCacheTest" tests="2" failures="0" errors="0" skipped="0" time="0.138" timestamp="2026-12-31T15:30:14" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="atAnotherZoomNothingOldIsLeftToShow" classname="app.gumpaper.ink.TileCacheTest" time="0.045" />
+    <testcase name="whatWasBeingDrawnMeanwhileIsNotKept" classname="app.gumpaper.ink.TileCacheTest" time="0.093" />
+  </testsuite>
+  <testsuite name="app.gumpaper.ink.TileRendererTest" tests="11" failures="0" errors="0" skipped="0" time="0.128" timestamp="2026-12-31T15:30:14" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="pencilEdgesBreakUpWithGrain" classname="app.gumpaper.ink.TileRendererTest" time="0.075" />
+    <testcase name="highlightedPalePrintStaysReadableOnDarkPaper" classname="app.gumpaper.ink.TileRendererTest" time="0.004" />
+    <testcase name="penTextureStaysSolidWhereAStrokeCrossesItself" classname="app.gumpaper.ink.TileRendererTest" time="0.007" />
+    <testcase name="penEdgeTextureBitesTheEdgesButNotTheMiddle" classname="app.gumpaper.ink.TileRendererTest" time="0.016" />
+    <testcase name="aHighlighterStrokeNeverDarkensItselfButSeparateStrokesCompound" classname="app.gumpaper.ink.TileRendererTest" time="0.005" />
+    <testcase name="pencilShowsGrain" classname="app.gumpaper.ink.TileRendererTest" time="0.001" />
+    <testcase name="highlighterSitsBeneathPrintedText" classname="app.gumpaper.ink.TileRendererTest" time="0.002" />
+    <testcase name="penInkSitsAboveText" classname="app.gumpaper.ink.TileRendererTest" time="0.001" />
+    <testcase name="texturedHighlighterIsNeverDarkerThanItsInk" classname="app.gumpaper.ink.TileRendererTest" time="0.004" />
+    <testcase name="waxNeverPassesItsCap" classname="app.gumpaper.ink.TileRendererTest" time="0.010" />
+    <testcase name="wetTintMatchesDryOnAnyPaper" classname="app.gumpaper.ink.TileRendererTest" time="0.003" />
+  </testsuite>
+</testsuites>

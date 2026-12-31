@@ -1,0 +1,22 @@
+12-31 15:39:04.242  2540  2560 I TestRunner: started: aFullDatabaseIsKnownForWhatItIsAndLosesNothing(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:04.347  2540  2560 E SQLiteLog: (13) statement aborts at 8: [INSERT INTO filler VALUES (zeroblob(3000))] database or disk is full
+12-31 15:39:04.348  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.358  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.358  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.365  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.365  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.369  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.369  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.375  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.376  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.382  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.382  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.383  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.383  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.384  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.387  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.388  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.388  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.389  2540  2560 E SQLiteLog: (13) statement aborts at 18: [INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)] database or disk is full
+12-31 15:39:04.389  2540  2560 E SQLiteLog: (1) statement aborts at 1: [ROLLBACK;] cannot rollback - no transaction is active
+12-31 15:39:04.439  2540  2560 I TestRunner: finished: aFullDatabaseIsKnownForWhatItIsAndLosesNothing(app.gumpaper.app.FailureScreenTest)

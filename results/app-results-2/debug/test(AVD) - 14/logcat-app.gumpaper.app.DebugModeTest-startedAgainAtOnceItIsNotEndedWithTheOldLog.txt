@@ -1,0 +1,12 @@
+12-31 15:34:39.842  2540  2560 I TestRunner: started: startedAgainAtOnceItIsNotEndedWithTheOldLog(app.gumpaper.app.DebugModeTest)
+12-31 15:34:40.016  1507  1780 W MediaProvider: isAppCloneUserPair for user 0: false
+12-31 15:34:40.019  1507  1780 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/.pending-1799336080-gumpaper-log-2026-12-31-153439.txt. Uid: 10141
+12-31 15:34:40.021  1507  1780 W MediaProvider: Ignoring mutation of date_expires from app.gumpaper.debug
+12-31 15:34:40.022  1507  1780 D MediaProvider: Moving /storage/emulated/0/Download/.pending-1799336080-gumpaper-log-2026-12-31-153439.txt to /storage/emulated/0/Download/gumpaper-log-2026-12-31-153439.txt
+12-31 15:34:40.053  1507  1780 I MediaProvider: Deleted 0 0 0 0 0 0 1 items on external due to app.gumpaper.debug
+12-31 15:34:40.062  1507  1780 W MediaProvider: isAppCloneUserPair for user 0: false
+12-31 15:34:40.065  1507  1780 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/.pending-1799336080-gumpaper-log-2026-12-31-153440.txt. Uid: 10141
+12-31 15:34:40.067  1507  1780 W MediaProvider: Ignoring mutation of date_expires from app.gumpaper.debug
+12-31 15:34:40.068  1507  1780 D MediaProvider: Moving /storage/emulated/0/Download/.pending-1799336080-gumpaper-log-2026-12-31-153440.txt to /storage/emulated/0/Download/gumpaper-log-2026-12-31-153440.txt
+12-31 15:34:40.077  1507  1780 I MediaProvider: Deleted 0 0 0 0 0 0 1 items on external due to app.gumpaper.debug
+12-31 15:34:40.106  2540  2560 I TestRunner: finished: startedAgainAtOnceItIsNotEndedWithTheOldLog(app.gumpaper.app.DebugModeTest)

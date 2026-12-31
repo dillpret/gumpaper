@@ -1,0 +1,12 @@
+12-31 15:52:14.266  2690  2710 I TestRunner: started: aBorderedStickerShowsThePageThroughIt(app.gumpaper.app.TapeOnPaperTest)
+12-31 15:52:14.338   517  1723 W InputManager-JNI: Input channel object 'f45d6d0 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:52:14.506   517   526 I system_server: NativeAlloc concurrent copying GC freed 205805(9096KB) AllocSpace objects, 141(2820KB) LOS objects, 50% free, 17MB/35MB, paused 111us,50us total 303.167ms
+12-31 15:52:14.506   517   527 W JavaBinder: BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.wm.ActivityRecord$$ExternalSyntheticLambda0
+12-31 15:52:14.507   517   527 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:52:14.507   517   527 W JavaBinder: BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.wm.ActivityRecord$$ExternalSyntheticLambda0
+12-31 15:52:14.508   517   527 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:52:14.509   517   527 W JavaBinder: BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.wm.ActivityRecord$$ExternalSyntheticLambda0
+12-31 15:52:14.509   517   527 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:52:14.509   517   527 W JavaBinder: BinderProxy is being destroyed but the application did not call unlinkToDeath to unlink all of its death recipients beforehand.  Releasing leaked death recipient: com.android.server.wm.ActivityRecord$$ExternalSyntheticLambda0
+12-31 15:52:14.509   517   527 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:52:14.684  2690  2710 I TestRunner: finished: aBorderedStickerShowsThePageThroughIt(app.gumpaper.app.TapeOnPaperTest)

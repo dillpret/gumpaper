@@ -1,0 +1,9 @@
+12-31 15:59:12.247  2540  2560 I TestRunner: started: aLongStrokeInPiecesLooksLikeTheWholeOfIt(app.gumpaper.app.WetInkTest)
+12-31 15:59:12.609  2540  2560 I GumPaperTest: highlighter in pieces: 0 of 48673 pixels differ
+12-31 15:59:12.966  2540  2560 I GumPaperTest: square highlighter in pieces: 0 of 43056 pixels differ
+12-31 15:59:13.289  2540  2560 I GumPaperTest: glitter in pieces: 105 of 17936 pixels differ
+12-31 15:59:13.773  2540  2560 I GumPaperTest: toothy pen in pieces: 197 of 19507 pixels differ
+12-31 15:59:14.055   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:59:14.255  2540  2560 I GumPaperTest: splotchy pen in pieces: 176 of 18516 pixels differ
+12-31 15:59:14.903  2540  2560 I GumPaperTest: see-through glitter in pieces: 0 of 17936 pixels differ
+12-31 15:59:14.903  2540  2560 I TestRunner: finished: aLongStrokeInPiecesLooksLikeTheWholeOfIt(app.gumpaper.app.WetInkTest)

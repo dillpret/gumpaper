@@ -1,0 +1,123 @@
+12-31 15:39:11.931  2540  2560 I TestRunner: started: aBibleTextFileOnAFullTabletIsRefusedForTheRightReason(app.gumpaper.app.FailureScreenTest)
+12-31 15:39:11.948  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:39:11.951   517   530 W InputManager-JNI: Input channel object 'b376d3d app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:39:11.952   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@8aaa8e3
+12-31 15:39:11.957   517  1723 W InputManager-JNI: Input channel object 'c0e14ef Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:39:12.074   517  2277 W InputManager-JNI: Input channel object 'ccf2bbe app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:39:12.095   837   878 D SplashScreenView: Build android.window.SplashScreenView{d76a01a V.E...... ......ID 0,0-0,0}
+12-31 15:39:12.095   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:39:12.095   837   878 D SplashScreenView: Branding: view: android.view.View{e66474b G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:39:12.103  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:39:12.103  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:39:12.104  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:39:12.199  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e367999 in: PRE_ON_CREATE
+12-31 15:39:12.200  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:39:12.229   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:39:12.332  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e367999 in: CREATED
+12-31 15:39:12.332  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@e367999
+12-31 15:39:12.335  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e367999 in: STARTED
+12-31 15:39:12.336  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@e367999
+12-31 15:39:12.340  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e367999 in: RESUMED
+12-31 15:39:12.341  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@e367999
+12-31 15:39:12.482  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:39:12.742   837   889 D EGL_emulation: app_time_stats: avg=340.34ms min=89.01ms max=810.74ms count=3
+12-31 15:39:12.920   517   526 I system_server: NativeAlloc concurrent copying GC freed 49600(1897KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 16MB/33MB, paused 35us,36us total 568.407ms
+12-31 15:39:13.021  2540  2540 I Choreographer: Skipped 37 frames!  The application may be doing too much work on its main thread.
+12-31 15:39:13.031  1270  1778 I OpenGLRenderer: Davey! duration=770ms; Flags=0, FrameTimelineVsyncId=52872, IntendedVsync=566675136875, Vsync=567041803527, InputEventId=0, HandleInputStart=567053375159, AnimationStart=567053375420, PerformTraversalsStart=567053375610, DrawStart=567205963046, FrameDeadline=566858470201, FrameInterval=567053326909, FrameStartTime=16666666, SyncQueued=567205970520, SyncStart=567288791355, IssueDrawCommandsStart=567288888036, SwapBuffers=567511029042, FrameCompleted=567528806012, DequeueBufferDuration=5800797, QueueBufferDuration=140682, GpuCompleted=567528652565, SwapBuffersCompleted=567528806012, DisplayPresentTime=0, CommandSubmissionCompleted=567511029042, 
+12-31 15:39:13.129   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:39:13.134   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@14ea3e6
+12-31 15:39:13.135   517  2602 W InputManager-JNI: Input channel object 'a2a5bde Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:39:13.143   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +1s7ms
+12-31 15:39:13.163  1270  1279 I droid.launcher3: NativeAlloc concurrent copying GC freed 14662(660KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5204KB/10MB, paused 23us,10us total 104.549ms
+12-31 15:39:13.173  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 52852, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:39:13.179  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:39:13.226  1270  1297 I ImeTracker: com.android.launcher3:7696eec6: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:39:13.227   517   530 I ImeTracker: com.android.launcher3:7696eec6: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:39:13.325  2540  2684 I OpenGLRenderer: Davey! duration=749ms; Flags=0, FrameTimelineVsyncId=52940, IntendedVsync=566925142410, Vsync=567541809052, InputEventId=0, HandleInputStart=567558262849, AnimationStart=567558266426, PerformTraversalsStart=567558327550, DrawStart=567559334602, FrameDeadline=567558470173, FrameInterval=567553131744, FrameStartTime=16666666, SyncQueued=567564052541, SyncStart=567566113812, IssueDrawCommandsStart=567566228430, SwapBuffers=567579891731, FrameCompleted=567676806989, DequeueBufferDuration=1151912, QueueBufferDuration=181961, GpuCompleted=567676806989, SwapBuffersCompleted=567670019479, DisplayPresentTime=0, CommandSubmissionCompleted=567579891731, 
+12-31 15:39:13.707   517  2277 I ImeTracker: app.gumpaper.debug:d52246cc: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:39:13.707   517  2277 I ImeTracker: app.gumpaper.debug:d52246cc: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:39:13.914   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:39:14.238  2540  2575 D EGL_emulation: app_time_stats: avg=246.33ms min=138.06ms max=413.63ms count=5
+12-31 15:39:14.465   517   757 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+12-31 15:39:14.632   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:39:15.325  2540  2575 D EGL_emulation: app_time_stats: avg=180.90ms min=166.55ms max=216.85ms count=6
+12-31 15:39:16.404  2540  2575 D EGL_emulation: app_time_stats: avg=151.40ms min=88.95ms max=178.03ms count=7
+12-31 15:39:17.535  2540  2575 D EGL_emulation: app_time_stats: avg=157.95ms min=144.37ms max=182.47ms count=7
+12-31 15:39:17.639   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:39:18.614  2540  2575 D EGL_emulation: app_time_stats: avg=176.55ms min=158.50ms max=209.83ms count=6
+12-31 15:39:19.173  2540  2540 W GumPaper: Bible text file refused
+12-31 15:39:19.173  2540  2540 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.store.Store.insertBook(Store.kt:55)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.store.BibleShelf.newDraft$lambda$0(BibleShelf.kt:58)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.store.BibleShelf$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.store.BibleShelf.newDraft(BibleShelf.kt:58)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.app.create.BibleSetup.importAndDraft(BibleSetup.kt:89)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.app.MainActivity.importBible$lambda$0(MainActivity.kt:285)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda29.run(D8$$SyntheticClass:0)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:19.173  2540  2540 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:19.313  2540  2540 W GumPaper: Bible text file refused
+12-31 15:39:19.313  2540  2540 W GumPaper: java.io.EOFException: Unexpected end of ZLIB input stream
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at java.util.zip.InflaterInputStream.fill(InflaterInputStream.java:265)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at java.util.zip.InflaterInputStream.read(InflaterInputStream.java:178)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at java.util.zip.ZipInputStream.read(ZipInputStream.java:219)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at java.io.FilterInputStream.read(FilterInputStream.java:107)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at app.gumpaper.app.create.BibleSetup.readUpTo(BibleSetup.kt:53)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at app.gumpaper.app.create.BibleSetup.readZip(BibleSetup.kt:42)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at app.gumpaper.app.MainActivity.importBible$lambda$0(MainActivity.kt:284)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda29.run(D8$$SyntheticClass:0)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:19.313  2540  2540 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:19.419  2540  2540 W GumPaper: Bible text file refused
+12-31 15:39:19.419  2540  2540 W GumPaper: java.io.FileNotFoundException: /data/user/0/app.gumpaper.debug/cache/failures/text.zip: open failed: ENOENT (No such file or directory)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at java.io.FileInputStream.<init>(FileInputStream.java:160)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at java.io.FileInputStream.<init>(FileInputStream.java:115)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at android.content.ContentResolver.openInputStream(ContentResolver.java:1526)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at app.gumpaper.app.create.BibleSetup.readZip(BibleSetup.kt:37)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at app.gumpaper.app.MainActivity.importBible$lambda$0(MainActivity.kt:284)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda29.run(D8$$SyntheticClass:0)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:39:19.419  2540  2540 W GumPaper: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at libcore.io.Linux.open(Native Method)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at android.app.ActivityThread$AndroidOs.open(ActivityThread.java:8063)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-31 15:39:19.419  2540  2540 W GumPaper: 	... 11 more
+12-31 15:39:19.490   837   878 D SplashScreenView: Build android.window.SplashScreenView{1c7a434 V.E...... ......ID 0,0-0,0}
+12-31 15:39:19.490   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:39:19.490   837   878 D SplashScreenView: Branding: view: android.view.View{a40f25d G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:39:19.500  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e367999 in: PAUSED
+12-31 15:39:19.500  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@e367999
+12-31 15:39:19.513   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:39:19.705  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:39:20.050   517   536 W ziparchive: Unable to open '/data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/base.dm': No such file or directory
+12-31 15:39:20.050   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity for user 0: +566ms
+12-31 15:39:20.057  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e367999 in: STOPPED
+12-31 15:39:20.057  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:39:20.057  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@e367999
+12-31 15:39:20.057  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:39:20.058  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:39:20.060  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@e367999 in: DESTROYED
+12-31 15:39:20.060  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:39:20.060  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@7317bd4
+12-31 15:39:20.062   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:39:20.065  2540  2560 I TestRunner: finished: aBibleTextFileOnAFullTabletIsRefusedForTheRightReason(app.gumpaper.app.FailureScreenTest)

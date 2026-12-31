@@ -1,0 +1,4 @@
+12-31 15:30:04.609  2508  2525 I TestRunner: started: onlyTheInkCatchesTheLight(app.gumpaper.ink.FinishTest)
+12-31 15:30:04.843  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:05.193  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:06.551  2508  2525 I TestRunner: finished: onlyTheInkCatchesTheLight(app.gumpaper.ink.FinishTest)

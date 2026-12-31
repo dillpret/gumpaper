@@ -1,0 +1,2 @@
+12-31 15:59:14.905  2540  2560 I TestRunner: started: longShadingLooksTheSameKeptOrDrawnAfresh(app.gumpaper.app.WetInkTest)
+12-31 15:59:20.397  2540  2560 I TestRunner: finished: longShadingLooksTheSameKeptOrDrawnAfresh(app.gumpaper.app.WetInkTest)

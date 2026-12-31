@@ -1,0 +1,2 @@
+12-31 15:30:13.891  2508  2525 I TestRunner: started: wetTintMatchesDryOnAnyPaper(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.893  2508  2525 I TestRunner: finished: wetTintMatchesDryOnAnyPaper(app.gumpaper.ink.TileRendererTest)

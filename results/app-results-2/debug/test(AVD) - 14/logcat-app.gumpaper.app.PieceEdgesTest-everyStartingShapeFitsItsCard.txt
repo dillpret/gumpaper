@@ -1,0 +1,2 @@
+12-31 15:52:13.544  2540  2560 I TestRunner: started: everyStartingShapeFitsItsCard(app.gumpaper.app.PieceEdgesTest)
+12-31 15:52:13.547  2540  2560 I TestRunner: finished: everyStartingShapeFitsItsCard(app.gumpaper.app.PieceEdgesTest)

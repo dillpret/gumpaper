@@ -1,0 +1,24 @@
+12-31 16:06:57.346  2538  2558 I TestRunner: started: whatIsLeftLooksAsIfAllOfItWereDrawnAgain(app.gumpaper.app.RubbedInkTest)
+12-31 16:06:57.800  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:06:58.234  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:06:58.713  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:06:59.157  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:06:59.500  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:06:59.970  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:00.014   837   889 D EGL_emulation: app_time_stats: avg=2983.87ms min=8.81ms max=5958.93ms count=2
+12-31 16:07:00.373  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:00.374  2538  2573 D EGL_emulation: app_time_stats: avg=856.64ms min=786.35ms max=909.84ms count=3
+12-31 16:07:00.861  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:01.197  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:01.647  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:01.987  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:01.987  2538  2573 D EGL_emulation: app_time_stats: avg=806.78ms min=790.39ms max=823.16ms count=2
+12-31 16:07:02.460  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:02.806  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:02.985   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 16:07:03.264  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:03.633  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:04.065  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:04.130  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:04.177  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 16:07:04.203  2538  2558 I TestRunner: finished: whatIsLeftLooksAsIfAllOfItWereDrawnAgain(app.gumpaper.app.RubbedInkTest)

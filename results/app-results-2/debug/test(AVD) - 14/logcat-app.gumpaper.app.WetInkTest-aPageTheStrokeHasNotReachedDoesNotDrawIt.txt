@@ -1,0 +1,2 @@
+12-31 15:59:20.398  2540  2560 I TestRunner: started: aPageTheStrokeHasNotReachedDoesNotDrawIt(app.gumpaper.app.WetInkTest)
+12-31 15:59:20.407  2540  2560 I TestRunner: finished: aPageTheStrokeHasNotReachedDoesNotDrawIt(app.gumpaper.app.WetInkTest)

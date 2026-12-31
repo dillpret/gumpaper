@@ -1,0 +1,25 @@
+12-31 15:30:41.259  2690  2710 I TestRunner: started: theDailyFileOfAnotherBagIsNotWrittenOver(app.gumpaper.app.BackupScreenTest)
+12-31 15:30:41.390   837   889 D EGL_emulation: app_time_stats: avg=2405.05ms min=15.28ms max=7017.42ms count=3
+12-31 15:30:41.439   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 17263(1087KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 12MB/24MB, paused 26us,27us total 155.379ms
+12-31 15:30:41.526   517  2232 I ImeTracker: com.android.launcher3:9702e0d0: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:30:41.526   517  2232 I ImeTracker: com.android.launcher3:9702e0d0: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:30:41.543   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@aa3d835
+12-31 15:30:41.544   517   530 W InputManager-JNI: Input channel object '1d00705 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:30:41.707  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@15c8ac4
+12-31 15:30:41.712   517   582 W InputManager-JNI: Input channel object 'b4e0f03 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:30:42.060  2690  2805 W GumPaper: the backup did not finish
+12-31 15:30:42.060  2690  2805 W GumPaper: app.gumpaper.store.backup.BackupException: the daily file holds another bag
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups.writeDaily(Backups.kt:236)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups.backUpDaily$lambda$1(Backups.kt:225)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:30:42.060  2690  2805 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:30:42.140  2690  2805 W ParcelFileDescriptor: Peer didn't provide a comm channel; unable to check for errors
+12-31 15:30:42.189  2690  2805 W ParcelFileDescriptor: Peer didn't provide a comm channel; unable to check for errors
+12-31 15:30:42.215  2690  2710 I TestRunner: finished: theDailyFileOfAnotherBagIsNotWrittenOver(app.gumpaper.app.BackupScreenTest)

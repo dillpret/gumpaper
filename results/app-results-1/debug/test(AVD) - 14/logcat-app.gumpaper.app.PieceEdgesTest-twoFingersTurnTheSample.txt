@@ -1,0 +1,2 @@
+12-31 16:06:57.178  2538  2558 I TestRunner: started: twoFingersTurnTheSample(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.194  2538  2558 I TestRunner: finished: twoFingersTurnTheSample(app.gumpaper.app.PieceEdgesTest)

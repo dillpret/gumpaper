@@ -1,0 +1,2 @@
+12-31 16:09:40.106  2538  2558 I TestRunner: started: crinkledPaperKeepsItsColourAndItsWords(app.gumpaper.app.TornEdgeTest)
+12-31 16:09:40.433  2538  2558 I TestRunner: finished: crinkledPaperKeepsItsColourAndItsWords(app.gumpaper.app.TornEdgeTest)

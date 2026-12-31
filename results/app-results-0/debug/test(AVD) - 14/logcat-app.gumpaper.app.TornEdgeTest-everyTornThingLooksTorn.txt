@@ -1,0 +1,2 @@
+12-31 15:53:11.770  2690  2710 I TestRunner: started: everyTornThingLooksTorn(app.gumpaper.app.TornEdgeTest)
+12-31 15:53:12.005  2690  2710 I TestRunner: finished: everyTornThingLooksTorn(app.gumpaper.app.TornEdgeTest)

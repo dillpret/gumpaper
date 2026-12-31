@@ -1,0 +1,732 @@
+--------- beginning of main
+12-31 15:31:01.346  2538  2558 I TestRunner: run started: 48 tests
+12-31 15:31:01.350  2538  2558 I TestRunner: started: backingUpADamagedBagLeavesItAndTheOldBackupAlone(app.gumpaper.app.BackupScreenTest)
+12-31 15:31:02.112  2538  2565 E GumPaper: gumpaper.db is damaged
+12-31 15:31:02.115  2538  2565 W GumPaper: the backup did not finish
+12-31 15:31:02.115  2538  2565 W GumPaper: app.gumpaper.store.backup.BackupException: the bag is damaged
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$host$1.copyDatabase(Backups.kt:177)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.store.backup.BackupFile.make(BackupFile.kt:58)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.writeDaily(Backups.kt:238)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.backUpDaily$lambda$1(Backups.kt:225)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:31:02.115  2538  2565 W GumPaper: Caused by: android.database.sqlite.SQLiteDatabaseCorruptException: database disk image is malformed (code 11 SQLITE_CORRUPT)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	at app.gumpaper.app.backup.Backups$host$1.copyDatabase(Backups.kt:176)
+12-31 15:31:02.115  2538  2565 W GumPaper: 	... 12 more
+12-31 15:31:02.214  2538  2558 I TestRunner: finished: backingUpADamagedBagLeavesItAndTheOldBackupAlone(app.gumpaper.app.BackupScreenTest)
+12-31 15:31:02.216  2538  2558 I TestRunner: started: writesRubsOutAndTapesTheBagLikeAPage(app.gumpaper.app.BagNotebookTest)
+12-31 15:31:03.840  2538  2580 I GumPaper: cross references loaded in 95 ms
+12-31 15:31:03.890  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:37.757  2538  2558 I TestRunner: finished: writesRubsOutAndTapesTheBagLikeAPage(app.gumpaper.app.BagNotebookTest)
+12-31 15:31:37.784  2538  2558 I TestRunner: started: aNotebookHasTheSameTools(app.gumpaper.app.BindingTryOutTest)
+12-31 15:31:38.474  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:31:47.858  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:04.482  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:10.248  2538  2558 I TestRunner: finished: aNotebookHasTheSameTools(app.gumpaper.app.BindingTryOutTest)
+12-31 15:32:10.274  2538  2558 I TestRunner: started: aBibleIsTriedInTheReaderItself(app.gumpaper.app.BindingTryOutTest)
+12-31 15:32:10.962  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:20.059  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:44.735  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:52.041  2538  2558 I TestRunner: finished: aBibleIsTriedInTheReaderItself(app.gumpaper.app.BindingTryOutTest)
+12-31 15:32:52.046  2538  2558 I TestRunner: started: longCanvasScrollsWithoutBarePaper(app.gumpaper.app.CanvasScrollTest)
+12-31 15:32:56.138  2538  2558 I GumPaperTest: canvas strokes=5807 ms=4046
+12-31 15:32:56.585  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:34:48.605  2538  2558 I GumPaperTest: PERF-06 steady: frames=527 blurry=189 blank=0
+12-31 15:35:03.473  2538  2558 I GumPaperTest: PERF-06 fling: frames=83 blurry=61 blank=0; tiles: tiles 243: read 2.0/43.3 draw 31.6/996.4 upload 133.2/215.7 ms (median/p95), ink 14/tile
+12-31 15:35:30.527  2538  2558 I GumPaperTest: PERF-06 sideways: frames=189 blurry=63 blank=0; draw p95 21.3 ms  frame gap p95 196 ms;frames 860  blurry 355  blank 5;tiles rendering 0  cache 144 MB  level 0  12.6 px/mm;stroke commit 0.0 ms  hand-off 0 ms;erase sweep last 0.0 ms  max 0.0 ms
+12-31 15:35:39.513  2538  2558 I TestRunner: finished: longCanvasScrollsWithoutBarePaper(app.gumpaper.app.CanvasScrollTest)
+12-31 15:35:39.517  2538  2558 I TestRunner: started: linksLeadAcrossBooksAndBibles(app.gumpaper.app.ClippingTest)
+12-31 15:35:40.343  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:36:03.741  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:36:08.004  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:36:14.424  2538  2558 I TestRunner: finished: linksLeadAcrossBooksAndBibles(app.gumpaper.app.ClippingTest)
+12-31 15:36:14.426  2538  2558 I TestRunner: started: decoratesABookItsSpineAndADivider(app.gumpaper.app.CoverDecorTest)
+12-31 15:36:14.733  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:36:39.670  2538  2558 I TestRunner: finished: decoratesABookItsSpineAndADivider(app.gumpaper.app.CoverDecorTest)
+12-31 15:36:39.672  2538  2558 I TestRunner: started: rulingIsSoftAndWarnsWhenItIsLost(app.gumpaper.app.CustomColoursTest)
+12-31 15:36:40.242  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:36:47.975  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:36:54.470  2538  2558 I TestRunner: finished: rulingIsSoftAndWarnsWhenItIsLost(app.gumpaper.app.CustomColoursTest)
+12-31 15:36:54.474  2538  2558 I TestRunner: started: writingOnAFullTileLooksTheSameAsAllOfItDrawnAgain(app.gumpaper.app.EraserTest)
+12-31 15:36:55.181  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:37:32.577  2538  2558 I TestRunner: finished: writingOnAFullTileLooksTheSameAsAllOfItDrawnAgain(app.gumpaper.app.EraserTest)
+12-31 15:37:32.602  2538  2558 I TestRunner: started: theSizeSetHoldsInANotebookAlreadyOpen(app.gumpaper.app.EraserTest)
+12-31 15:37:33.654  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:37:50.554  2538  2558 I TestRunner: finished: theSizeSetHoldsInANotebookAlreadyOpen(app.gumpaper.app.EraserTest)
+12-31 15:37:50.583  2538  2558 I TestRunner: started: everySettingShowsWithTheLargestText(app.gumpaper.app.EverydaySlipsTest)
+12-31 15:37:51.204  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:37:59.290  2538  2558 I TestRunner: finished: everySettingShowsWithTheLargestText(app.gumpaper.app.EverydaySlipsTest)
+12-31 15:37:59.291  2538  2558 I TestRunner: started: memoryIsGivenBackAndThePageIsDrawnAgain(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:00.013  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:38:17.496  2538  2558 I TestRunner: finished: memoryIsGivenBackAndThePageIsDrawnAgain(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:17.497  2538  2558 I TestRunner: started: buttonsSayWhyAndChangeNothing(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:18.829  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:38:29.099  2538  2538 W GumPaper: not done
+12-31 15:38:29.099  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.setMeta(Store.kt:854)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf.setDefaultBible(BibleShelf.kt:135)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk.setDefault$lambda$0(StudyBookDesk.kt:49)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:29.099  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:29.482  2538  2538 W GumPaper: not done
+12-31 15:38:29.482  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.putBinding(Store.kt:838)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf.restyleCover(BibleShelf.kt:77)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk.restyleCover$lambda$0(StudyBookDesk.kt:109)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk$$ExternalSyntheticLambda17.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:29.482  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:29.942  2538  2538 W GumPaper: not done
+12-31 15:38:29.942  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.putBinding(Store.kt:838)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.restyleCover(NotebookShelf.kt:72)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.restyleCover$default(NotebookShelf.kt:69)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk.restyleNotebookCover$lambda$0(StudyBookDesk.kt:86)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk$$ExternalSyntheticLambda10.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:29.942  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:30.325  2538  2538 W GumPaper: not done
+12-31 15:38:30.325  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.setBookTrashed(Store.kt:64)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf.trash$lambda$0(BibleShelf.kt:149)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf$$ExternalSyntheticLambda6.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf.trash(BibleShelf.kt:148)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk.trash$lambda$0(StudyBookDesk.kt:52)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:30.325  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:30.746  2538  2538 W GumPaper: not done
+12-31 15:38:30.746  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.setBookTrashed(Store.kt:64)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.trash$lambda$0(NotebookShelf.kt:226)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf$$ExternalSyntheticLambda2.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.trash(NotebookShelf.kt:225)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk.trashNotebook$lambda$0(StudyBookDesk.kt:82)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk$$ExternalSyntheticLambda16.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:30.746  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:31.195  2538  2538 W GumPaper: not done
+12-31 15:38:31.195  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.setBookTrashed(Store.kt:64)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.restore(NotebookShelf.kt:235)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk.bringBack$lambda$1(StudyBookDesk.kt:70)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:31.195  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:31.668  2538  2538 W GumPaper: not done
+12-31 15:38:31.668  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.disposeBook$lambda$0(Store.kt:93)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.store.Store$$ExternalSyntheticLambda7.invoke(D8$$SyntheticClass:0)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.disposeBook(Store.kt:70)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.dispose(NotebookShelf.kt:240)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk.dispose$lambda$0(StudyBookDesk.kt:75)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.study.StudyBookDesk$$ExternalSyntheticLambda20.invoke(D8$$SyntheticClass:0)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:31.668  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:32.100  2538  2538 W GumPaper: not done
+12-31 15:38:32.100  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.deletePicture$lambda$0(Store.kt:664)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.store.Store$$ExternalSyntheticLambda25.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.deletePicture(Store.kt:662)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.BagStorage.free$lambda$0(BagStorage.kt:26)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.BagStorage$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:32.100  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:32.580  2538  2538 W GumPaper: not done
+12-31 15:38:32.580  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.insertBook(Store.kt:55)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.newDraft$lambda$0(NotebookShelf.kt:37)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.store.NotebookShelf.newDraft(NotebookShelf.kt:37)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.MainActivity.showNotebookBinding$lambda$0(MainActivity.kt:191)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.MainActivity$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:32.580  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:33.006  2538  2538 W GumPaper: not done
+12-31 15:38:33.006  2538  2538 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.store.Store.insertBook(Store.kt:55)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf.newDraft$lambda$0(BibleShelf.kt:58)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf$$ExternalSyntheticLambda5.invoke(D8$$SyntheticClass:0)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.store.BibleShelf.newDraft(BibleShelf.kt:58)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.create.BibleSetup.draftLike$lambda$0(BibleSetup.kt:129)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.create.BibleSetup$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0$1(AppGraph.kt:176)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$JrZ7M8h2PrHJUDP6A6aSDD2da-Y(Unknown Source:0)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda26.invoke(D8$$SyntheticClass:0)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.change$lambda$0(AppGraph.kt:176)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda1.invoke(D8$$SyntheticClass:0)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:38:33.006  2538  2538 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:38:34.448  2538  2558 I TestRunner: finished: buttonsSayWhyAndChangeNothing(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:34.456  2538  2558 I TestRunner: started: beingEndedInTheMiddleOfAStrokeKeepsEveryOtherOne(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:35.262  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:38:49.031  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:38:56.074  2538  2558 I TestRunner: finished: beingEndedInTheMiddleOfAStrokeKeepsEveryOtherOne(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:56.075  2538  2558 I TestRunner: started: whatIsNoPictureIsRefusedAndNothingIsKept(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:56.120  2538  2558 I TestRunner: finished: whatIsNoPictureIsRefusedAndNothingIsKept(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:56.128  2538  2558 I TestRunner: started: nonsenseInTheSettingsDoesNotStopIt(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:56.842  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:39:09.066  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:39:19.748  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:39:32.370  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:39:43.171  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:39:55.056  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:40:04.340  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:40:17.100  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:40:29.650  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:40:41.706  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:40:52.892  2538  2558 I TestRunner: finished: nonsenseInTheSettingsDoesNotStopIt(app.gumpaper.app.FailureScreenTest)
+12-31 15:40:52.965  2538  2558 I TestRunner: started: gumPaperOpensOnAFullTablet(app.gumpaper.app.FailureScreenTest)
+12-31 15:40:53.774  2538  2569 W GumPaper: the setting study.last.bible is saved later
+12-31 15:40:53.774  2538  2569 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at app.gumpaper.store.Store.setMeta(Store.kt:854)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.setting(SaveQueue.kt:155)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saveMeta$lambda$0(AppGraph.kt:219)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda22.run(D8$$SyntheticClass:0)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:40:53.774  2538  2569 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:40:53.920  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:40:54.039  2538  2569 W GumPaper: saving failed
+12-31 15:40:54.039  2538  2569 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.Store.setMeta(Store.kt:854)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.setting$lambda$0(SaveQueue.kt:160)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$submit$1$1.invoke(SaveQueue.kt:72)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$submit$1$1.invoke(SaveQueue.kt:72)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saves$lambda$0$0(AppGraph.kt:111)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$YVco3nCUnpC7DvKa2s06FfrGftc(Unknown Source:0)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda17.run(D8$$SyntheticClass:0)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:40:54.039  2538  2569 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:40:54.593  2538  2569 W GumPaper: saving failed
+12-31 15:40:54.593  2538  2569 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.Store.setMeta(Store.kt:854)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.setting$lambda$0(SaveQueue.kt:160)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saves$lambda$0$0(AppGraph.kt:111)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$YVco3nCUnpC7DvKa2s06FfrGftc(Unknown Source:0)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda17.run(D8$$SyntheticClass:0)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:40:54.593  2538  2569 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:40:55.609  2538  2569 W GumPaper: saving failed
+12-31 15:40:55.609  2538  2569 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.Store.setMeta(Store.kt:854)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.setting$lambda$0(SaveQueue.kt:160)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saves$lambda$0$0(AppGraph.kt:111)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$YVco3nCUnpC7DvKa2s06FfrGftc(Unknown Source:0)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda17.run(D8$$SyntheticClass:0)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:40:55.609  2538  2569 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:40:57.614  2538  2569 W GumPaper: saving failed
+12-31 15:40:57.614  2538  2569 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.Store.setMeta(Store.kt:854)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.setting$lambda$0(SaveQueue.kt:160)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saves$lambda$0$0(AppGraph.kt:111)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$YVco3nCUnpC7DvKa2s06FfrGftc(Unknown Source:0)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda17.run(D8$$SyntheticClass:0)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:40:57.614  2538  2569 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:41:01.385  2538  2558 I TestRunner: finished: gumPaperOpensOnAFullTablet(app.gumpaper.app.FailureScreenTest)
+12-31 15:41:01.389  2538  2558 I TestRunner: started: aBackupPlaceThatIsNotAllowedAnyMoreIsSaid(app.gumpaper.app.FailureScreenTest)
+12-31 15:41:01.419  2538  2558 W GumPaper: the backup file is not ours to keep
+12-31 15:41:01.419  2538  2558 W GumPaper: java.lang.SecurityException: No persistable permission grants found for UID 10141 and Uri content://nobody.at.all/...
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3057)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.createException(Parcel.java:3041)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.readException(Parcel.java:3024)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Parcel.readException(Parcel.java:2966)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.app.IUriGrantsManager$Stub$Proxy.takePersistableUriPermission(IUriGrantsManager.java:249)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.content.ContentResolver.takePersistableUriPermission(ContentResolver.java:2952)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.keep(BackupPlace.kt:27)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at app.gumpaper.app.backup.Backups.keepDaily(Backups.kt:148)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.aBackupPlaceThatIsNotAllowedAnyMoreIsSaid(FailureScreenTest.kt:451)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.internal.runner.junit4.statement.RunAfters.evaluate(RunAfters.java:61)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+12-31 15:41:01.419  2538  2558 W GumPaper: Caused by: android.os.RemoteException: Remote stack trace:
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at com.android.server.uri.UriGrantsManagerService.takePersistableUriPermission(UriGrantsManagerService.java:376)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.app.IUriGrantsManager$Stub.onTransact(IUriGrantsManager.java:139)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Binder.execTransactInternal(Binder.java:1339)
+12-31 15:41:01.419  2538  2558 W GumPaper: 	at android.os.Binder.execTransact(Binder.java:1275)
+12-31 15:41:01.419  2538  2558 W GumPaper: 
+12-31 15:41:01.766  2538  3138 W GumPaper: the backup did not finish
+12-31 15:41:01.766  2538  3138 W GumPaper: app.gumpaper.store.backup.BackupException: the daily file can't be reached
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.writeDaily(Backups.kt:233)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.backUpDaily$lambda$1(Backups.kt:225)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:41:01.766  2538  3138 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:41:02.160  2538  3138 W GumPaper: the backup did not finish
+12-31 15:41:02.160  2538  3138 W GumPaper: app.gumpaper.store.backup.BackupException: the file was not written
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.write(BackupPlace.kt:63)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.save$lambda$0(Backups.kt:206)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda10.invoke(D8$$SyntheticClass:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:41:02.160  2538  3138 W GumPaper: Caused by: java.io.IOException: cannot open the file to write
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.openToWrite(BackupPlace.kt:77)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.write(BackupPlace.kt:55)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	... 10 more
+12-31 15:41:02.160  2538  3138 W GumPaper: Caused by: java.io.FileNotFoundException: No content provider: content://nobody.at.all/document/1
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at android.content.ContentResolver.openAssetFileDescriptor(ContentResolver.java:1862)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at android.content.ContentResolver.openFileDescriptor(ContentResolver.java:1689)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at android.content.ContentResolver.openFileDescriptor(ContentResolver.java:1635)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.openToWrite(BackupPlace.kt:76)
+12-31 15:41:02.160  2538  3138 W GumPaper: 	... 11 more
+12-31 15:41:02.210  2538  2538 W GumPaper: the backup was not read
+12-31 15:41:02.210  2538  2538 W GumPaper: app.gumpaper.store.backup.BackupException: the file cannot be opened
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.store.backup.RestoreFile.fetch(RestoreFile.kt:50)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.store.backup.RestoreFile.read(RestoreFile.kt:39)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.read$lambda$0(Backups.kt:261)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda17.invoke(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:41:02.210  2538  2538 W GumPaper: Caused by: java.io.FileNotFoundException: No content provider: content://nobody.at.all/document/1
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at android.content.ContentResolver.openTypedAssetFileDescriptor(ContentResolver.java:2029)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at android.content.ContentResolver.openAssetFileDescriptor(ContentResolver.java:1858)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at android.content.ContentResolver.openInputStream(ContentResolver.java:1528)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.BackupPlace.open(BackupPlace.kt:49)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.read$lambda$0$0$0(Backups.kt:261)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$PTbdYB0MdHoL1V_bKj9og4yHskw(Unknown Source:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda0.invoke(D8$$SyntheticClass:0)
+12-31 15:41:02.210  2538  2538 W GumPaper: 	... 12 more
+12-31 15:41:02.264  2538  2558 I TestRunner: finished: aBackupPlaceThatIsNotAllowedAnyMoreIsSaid(app.gumpaper.app.FailureScreenTest)
+12-31 15:41:02.266  2538  2558 I TestRunner: started: flecksOfEverySizeAreReadyBeforeThePen(app.gumpaper.app.FinishesTest)
+12-31 15:41:02.567  2538  2558 I TestRunner: finished: flecksOfEverySizeAreReadyBeforeThePen(app.gumpaper.app.FinishesTest)
+12-31 15:41:02.568  2538  2558 I TestRunner: started: aPageFullOfThemScrollsAndRestsStill(app.gumpaper.app.FinishesTest)
+12-31 15:41:04.090  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:43:55.585  2538  2558 I GumPaperTest: GATE-08 warming up, 3035 strokes: frames=146 blurry=86 blank=0; Total frames rendered: 145; Janky frames: 145 (100.00%); 50th percentile: 1000ms; 90th percentile: 1150ms; 95th percentile: 1200ms; 99th percentile: 1250ms; 50th gpu percentile: 4950ms; 90th gpu percentile: 4950ms; 95th gpu percentile: 4950ms; 99th gpu percentile: 4950ms; tiles 180: read 7.7/57.0 draw 543.2/1094.9 upload 38.8/605.3 ms (median/p95), ink 21/tile
+12-31 15:44:37.572  2538  2558 I GumPaperTest: GATE-08 without the light, 3035 strokes: frames=252 blurry=0 blank=0; Total frames rendered: 252; Janky frames: 252 (100.00%); 50th percentile: 150ms; 90th percentile: 200ms; 95th percentile: 250ms; 99th percentile: 350ms; 50th gpu percentile: 4950ms; 90th gpu percentile: 4950ms; 95th gpu percentile: 4950ms; 99th gpu percentile: 4950ms; tiles 180: read 7.7/57.0 draw 543.2/1094.9 upload 38.8/605.3 ms (median/p95), ink 21/tile
+12-31 15:46:44.899  2538  2558 I GumPaperTest: GATE-08 with the light, 3035 strokes: frames=246 blurry=0 blank=0; Total frames rendered: 246; Janky frames: 246 (100.00%); 50th percentile: 500ms; 90th percentile: 600ms; 95th percentile: 600ms; 99th percentile: 800ms; 50th gpu percentile: 4950ms; 90th gpu percentile: 4950ms; 95th gpu percentile: 4950ms; 99th gpu percentile: 4950ms; tiles 180: read 7.7/57.0 draw 543.2/1094.9 upload 38.8/605.3 ms (median/p95), ink 21/tile
+12-31 15:46:45.900  2538  2558 I GumPaperTest: GATE-08 memory: tiles 111 MB, of it shine maps 17 MB
+12-31 15:46:50.770  2538  2558 I TestRunner: finished: aPageFullOfThemScrollsAndRestsStill(app.gumpaper.app.FinishesTest)
+12-31 15:46:50.772  2538  2558 I TestRunner: started: firstStrokes(app.gumpaper.app.FirstStrokeTest)
+12-31 15:46:51.085  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:47:27.065  2538  2558 I GumPaperTest: FIRST rehearsed WAX stroke 1: frames 94, drawing thread middle 11.4, slowest 79.3, 62.1, 61.7, 61.3, 60.3
+12-31 15:47:51.689  2538  2558 I GumPaperTest: FIRST rehearsed WAX stroke 2: frames 99, drawing thread middle 11.2, slowest 60.5, 49.9, 49.6, 49.1, 48.5
+12-31 15:48:16.209  2538  2558 I GumPaperTest: FIRST rehearsed WAX stroke 3: frames 99, drawing thread middle 11.4, slowest 162.6, 66.1, 48.6, 41.5, 39.1
+12-31 15:48:43.436  2538  2558 I GumPaperTest: FIRST rehearsed HIGHLIGHTER stroke 1: frames 93, drawing thread middle 13.5, slowest 60.1, 57.1, 55.3, 52.5, 47.6
+12-31 15:49:08.318  2538  2558 I GumPaperTest: FIRST rehearsed HIGHLIGHTER stroke 2: frames 100, drawing thread middle 12.9, slowest 64.0, 62.0, 55.2, 53.0, 50.2
+12-31 15:49:32.713  2538  2558 I GumPaperTest: FIRST rehearsed HIGHLIGHTER stroke 3: frames 97, drawing thread middle 14.1, slowest 57.2, 55.8, 52.7, 51.9, 51.9
+12-31 15:49:59.628  2538  2558 I GumPaperTest: FIRST rehearsed PENCIL stroke 1: frames 95, drawing thread middle 11.0, slowest 94.1, 54.7, 51.5, 50.4, 44.5
+12-31 15:50:24.076  2538  2558 I GumPaperTest: FIRST rehearsed PENCIL stroke 2: frames 97, drawing thread middle 9.8, slowest 58.8, 53.7, 53.5, 48.0, 47.3
+12-31 15:50:49.224  2538  2558 I GumPaperTest: FIRST rehearsed PENCIL stroke 3: frames 100, drawing thread middle 9.0, slowest 65.2, 51.2, 48.2, 47.8, 46.2
+12-31 15:50:50.180  2538  2558 I TestRunner: finished: firstStrokes(app.gumpaper.app.FirstStrokeTest)
+12-31 15:50:50.186  2538  2558 I TestRunner: started: offNotebookPages(app.gumpaper.app.HangingNoteTest)
+12-31 15:50:51.127  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:51:39.244  2538  2558 I TestRunner: finished: offNotebookPages(app.gumpaper.app.HangingNoteTest)
+12-31 15:51:39.249  2538  2558 I TestRunner: started: offTheBiblePage(app.gumpaper.app.HangingNoteTest)
+12-31 15:51:39.986  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:51:58.645  2538  2558 I TestRunner: finished: offTheBiblePage(app.gumpaper.app.HangingNoteTest)
+12-31 15:51:58.663  2538  2558 I TestRunner: started: aHolderOpensUnderTheFlap(app.gumpaper.app.HolderSlotsTest)
+12-31 15:51:59.190  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:52:28.000  2538  2558 I TestRunner: finished: aHolderOpensUnderTheFlap(app.gumpaper.app.HolderSlotsTest)
+12-31 15:52:28.033  2538  2558 I TestRunner: started: ruledLinesKeepTheirWidthWhileOtherTilesAreDrawn(app.gumpaper.app.InkDryingTest)
+12-31 15:52:29.310  2538  2558 I TestRunner: finished: ruledLinesKeepTheirWidthWhileOtherTilesAreDrawn(app.gumpaper.app.InkDryingTest)
+12-31 15:52:29.312  2538  2558 I TestRunner: started: quickStrokesStayOnShowUntilDry(app.gumpaper.app.InkDryingTest)
+12-31 15:52:29.796  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:52:47.974  2538  2558 I TestRunner: finished: quickStrokesStayOnShowUntilDry(app.gumpaper.app.InkDryingTest)
+12-31 15:52:47.986  2538  2558 I TestRunner: started: onTheBag(app.gumpaper.app.KeepsUpTest)
+12-31 15:52:48.474  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:53:06.212  2538  2558 I GumPaperTest: KEEPS (warming up), bare divider                    7.14 > 18.28 ms a frame, all 14.70, a move 0.25, frames 50, tiles 0 ms, collections 0, 20 KB a frame
+12-31 15:53:17.365  2538  2558 I GumPaperTest: KEEPS (warming up), bare divider                    4.05 > 11.16 ms a frame, all  7.34, a move 0.25, frames 50, tiles 0 ms, collections 0, 20 KB a frame
+12-31 15:53:27.349  2538  2558 I GumPaperTest: KEEPS pen on the bag, long stroke, bare divider     4.74 >  5.70 ms a frame, all  5.14, a move 0.21, frames 42, tiles 0 ms, collections 0, 57 KB a frame
+12-31 15:53:38.374  2538  2558 I GumPaperTest: KEEPS pen on the bag, bare divider                  4.29 > 10.87 ms a frame, all  7.55, a move 0.24, frames 50, tiles 0 ms, collections 0, 20 KB a frame
+12-31 15:53:52.849  2538  2558 I GumPaperTest: KEEPS pen on the bag, full divider                  6.20 > 12.62 ms a frame, all  9.36, a move 0.24, frames 50, tiles 0 ms, collections 0, 47 KB a frame
+12-31 15:54:05.902  2538  2558 I GumPaperTest: KEEPS pencil on the bag, long stroke, bare divider  2.28 >  3.07 ms a frame, all  2.55, a move 0.18, frames 42, tiles 0 ms, collections 0, 69 KB a frame
+12-31 15:54:16.899  2538  2558 I GumPaperTest: KEEPS pencil on the bag, bare divider               2.08 >  2.15 ms a frame, all  2.14, a move 0.22, frames 50, tiles 0 ms, collections 0, 17 KB a frame
+12-31 15:54:30.946  2538  2558 I GumPaperTest: KEEPS pencil on the bag, full divider               2.28 >  2.15 ms a frame, all  2.09, a move 0.23, frames 50, tiles 0 ms, collections 0, 43 KB a frame
+12-31 15:54:43.757  2538  2558 I GumPaperTest: KEEPS highlighter on the bag, long stroke, bare divider  6.88 >  6.30 ms a frame, all  7.04, a move 0.17, frames 42, tiles 0 ms, collections 0, 53 KB a frame
+12-31 15:54:54.730  2538  2558 I GumPaperTest: KEEPS highlighter on the bag, bare divider          4.44 > 21.82 ms a frame, all 13.85, a move 0.22, frames 50, tiles 0 ms, collections 0, 19 KB a frame
+12-31 15:55:09.002  2538  2558 I GumPaperTest: KEEPS highlighter on the bag, full divider          9.18 > 26.03 ms a frame, all 17.31, a move 0.23, frames 50, tiles 0 ms, collections 0, 46 KB a frame
+12-31 15:55:22.141  2538  2558 I GumPaperTest: KEEPS wax on the bag, long stroke, bare divider     2.01 >  2.69 ms a frame, all  2.23, a move 0.16, frames 42, tiles 0 ms, collections 0, 67 KB a frame
+12-31 15:55:34.210  2538  2558 I GumPaperTest: KEEPS wax on the bag, bare divider                  5.27 >  2.15 ms a frame, all  2.19, a move 0.23, frames 50, tiles 0 ms, collections 1, 24 KB a frame
+12-31 15:55:49.193  2538  2558 I GumPaperTest: KEEPS wax on the bag, full divider                  1.95 >  2.38 ms a frame, all  2.18, a move 0.22, frames 50, tiles 0 ms, collections 0, 52 KB a frame
+12-31 15:56:04.813  2538  2558 I GumPaperTest: KEEPS eraser on the bag, bare divider              16.10 >  1.40 ms a frame, all  1.57, a move 0.14, frames 45, tiles 0 ms, collections 1, 113 KB a frame
+12-31 15:56:49.119  2538  2558 I GumPaperTest: KEEPS eraser on the bag, full divider              18.13 >  5.04 ms a frame, all  5.79, a move 0.13, frames 45, tiles 0 ms, collections 1, 168 KB a frame
+12-31 15:57:03.821  2538  2558 I GumPaperTest: KEEPS tape on the bag, bare divider                 2.05 >  1.99 ms a frame, all  1.85, a move 0.20, frames 45, tiles 0 ms, collections 0, 55 KB a frame
+12-31 15:57:16.010  2538  2558 I GumPaperTest: KEEPS tape on the bag, full divider                 1.86 >  1.80 ms a frame, all  1.80, a move 0.20, frames 45, tiles 0 ms, collections 0, 70 KB a frame
+12-31 15:57:27.177  2538  2558 I GumPaperTest: KEEPS carrying a tool, bare divider                 2.80 >  2.50 ms a frame, all  2.58, a move 0.49, frames 45, tiles 0 ms, collections 0, 35 KB a frame
+12-31 15:57:40.864  2538  2558 I GumPaperTest: KEEPS carrying a tool, full divider                 2.40 >  2.21 ms a frame, all  2.40, a move 0.45, frames 45, tiles 0 ms, collections 0, 54 KB a frame
+12-31 15:57:44.614  2538  2558 I TestRunner: finished: onTheBag(app.gumpaper.app.KeepsUpTest)
+12-31 15:57:44.615  2538  2558 I TestRunner: started: aThousandWordsStayQuickToTypeIn(app.gumpaper.app.LetteringTest)
+12-31 15:57:45.492  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:59:22.761  2538  2558 I GumPaperTest: LETTER-05 typing at the end of 1000 words: median 54.247035 ms, a plain text box 40.764124 ms, slowest 228.663792 ms
+12-31 15:59:25.165  2538  2558 I GumPaperTest: LETTER-05 finished in 435 ms
+12-31 15:59:32.813  2538  2558 I TestRunner: finished: aThousandWordsStayQuickToTypeIn(app.gumpaper.app.LetteringTest)
+12-31 15:59:32.820  2538  2558 I TestRunner: started: storedLetteringKeepsItsLook(app.gumpaper.app.LetteringTest)
+12-31 15:59:33.359  2538  2558 I TestRunner: finished: storedLetteringKeepsItsLook(app.gumpaper.app.LetteringTest)
+12-31 15:59:33.363  2538  2558 I TestRunner: started: aGrowingNoteAndTheNextOneMoveTogether(app.gumpaper.app.MarginMotionTest)
+12-31 15:59:33.844  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:59:41.340  2538  2558 I TestRunner: finished: aGrowingNoteAndTheNextOneMoveTogether(app.gumpaper.app.MarginMotionTest)
+12-31 15:59:41.344  2538  2558 I TestRunner: started: aNewNoteTakesItsPlaceAlongTheLine(app.gumpaper.app.MarginMotionTest)
+12-31 15:59:41.990  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:59:59.444  2538  2558 I TestRunner: finished: aNewNoteTakesItsPlaceAlongTheLine(app.gumpaper.app.MarginMotionTest)
+12-31 15:59:59.445  2538  2558 I TestRunner: started: aTapOnTheDividerClosesAndOpensTheMarginAtTheSameShare(app.gumpaper.app.MarginMotionTest)
+12-31 16:00:00.115  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:00:07.359  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:00:14.257  2538  2558 I TestRunner: finished: aTapOnTheDividerClosesAndOpensTheMarginAtTheSameShare(app.gumpaper.app.MarginMotionTest)
+12-31 16:00:14.259  2538  2558 I TestRunner: started: copiedTextIsPreviewedLaidDownScaledAndWrittenOn(app.gumpaper.app.PasteTest)
+12-31 16:00:14.858  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:01:54.382  2538  2558 I TestRunner: finished: copiedTextIsPreviewedLaidDownScaledAndWrittenOn(app.gumpaper.app.PasteTest)
+12-31 16:01:54.384  2538  2558 I TestRunner: started: aThousandPhotosScroll(app.gumpaper.app.PhotoHeavyTest)
+12-31 16:01:58.060  2538  2558 I GumPaperTest: PERF-13 made 400 photos, 1000 laid down, ms=3669
+12-31 16:01:58.074  2538  2558 I GumPaperTest: IMPORT-04 bag 46 MB, pictures 43 MB
+12-31 16:01:58.539  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:03:40.503  2538  2558 I GumPaperTest: PERF-13 steady: frames=456 blurry=142 blank=0
+12-31 16:04:05.328  2538  2558 I GumPaperTest: PERF-13 flings: frames=142 blurry=130 blank=0; caches 141 + 8 MB; pss 296 MB; tiles: tiles 383: read 1.9/48.9 draw 25.6/213.5 upload 138.2/237.0 ms (median/p95), ink 0/tile
+12-31 16:04:12.669  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:04:28.833  2538  2558 I TestRunner: finished: aThousandPhotosScroll(app.gumpaper.app.PhotoHeavyTest)
+12-31 16:04:28.836  2538  2558 I TestRunner: started: bringInHoldPlaceMoveWriteAndTakeOff(app.gumpaper.app.PhotoTest)
+12-31 16:04:30.403  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:04:39.728  2538  2538 W GumPaper: picture not imported
+12-31 16:04:39.728  2538  2538 W GumPaper: app.gumpaper.app.pictures.PictureStore$ImportFailed: not a picture this tablet can read
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at app.gumpaper.app.pictures.PictureStore.import(PictureStore.kt:91)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at app.gumpaper.app.pictures.PictureStore.import(PictureStore.kt:74)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at app.gumpaper.app.study.PicturesIn.takePicture$lambda$1(PicturesIn.kt:135)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at app.gumpaper.app.study.PicturesIn$$ExternalSyntheticLambda16.run(D8$$SyntheticClass:0)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at app.gumpaper.app.ui.Ui.worker$lambda$0(Ui.kt:26)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at app.gumpaper.app.ui.Ui$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 16:04:39.728  2538  2538 W GumPaper: Caused by: android.graphics.ImageDecoder$DecodeException: Failed to create image decoder with message 'unimplemented'Input contained an error.
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at android.graphics.ImageDecoder.nCreate(Native Method)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at android.graphics.ImageDecoder.-$$Nest$smnCreate(Unknown Source:0)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at android.graphics.ImageDecoder$ByteBufferSource.createImageDecoder(ImageDecoder.java:251)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at android.graphics.ImageDecoder.decodeBitmapImpl(ImageDecoder.java:1981)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at android.graphics.ImageDecoder.decodeBitmap(ImageDecoder.java:1973)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	at app.gumpaper.app.pictures.PictureStore.import(PictureStore.kt:85)
+12-31 16:04:39.728  2538  2538 W GumPaper: 	... 8 more
+12-31 16:06:50.740  2538  2558 I GumPaperTest: EXPORT 67-photos-print pages=1 meanDiff=[3.60] darkPdf=[45120] darkPng=[42162] size=865331
+12-31 16:06:51.144  2538  2558 I GumPaperTest: EXPORT 67-photos-share pages=1 meanDiff=[3.59] darkPdf=[44401] darkPng=[42162] size=287025
+12-31 16:06:55.403  2538  2558 I TestRunner: finished: bringInHoldPlaceMoveWriteAndTakeOff(app.gumpaper.app.PhotoTest)
+12-31 16:06:55.405  2538  2558 I TestRunner: started: aStickersInsideIsClearOrFilled(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.176  2538  2558 I TestRunner: finished: aStickersInsideIsClearOrFilled(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.178  2538  2558 I TestRunner: started: twoFingersTurnTheSample(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.194  2538  2558 I TestRunner: finished: twoFingersTurnTheSample(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.196  2538  2558 I TestRunner: started: noTwoTornEndsAreAlike(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.344  2538  2558 I TestRunner: finished: noTwoTornEndsAreAlike(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.346  2538  2558 I TestRunner: started: whatIsLeftLooksAsIfAllOfItWereDrawnAgain(app.gumpaper.app.RubbedInkTest)
+12-31 16:07:04.203  2538  2558 I TestRunner: finished: whatIsLeftLooksAsIfAllOfItWereDrawnAgain(app.gumpaper.app.RubbedInkTest)
+12-31 16:07:04.205  2538  2558 I TestRunner: started: theEraserIsRestyledOnItsBench(app.gumpaper.app.RulerTest)
+12-31 16:07:04.562  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:07:19.817  2538  2558 I TestRunner: finished: theEraserIsRestyledOnItsBench(app.gumpaper.app.RulerTest)
+12-31 16:07:19.818  2538  2558 I TestRunner: started: bibleAndNotebookAnswerAlike(app.gumpaper.app.SameTouchTest)
+12-31 16:07:20.438  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:08:09.456  2538  2558 I TestRunner: finished: bibleAndNotebookAnswerAlike(app.gumpaper.app.SameTouchTest)
+12-31 16:08:09.476  2538  2558 I TestRunner: started: topControlsNeverCoverEachOtherAndTheHandleDragsOpen(app.gumpaper.app.StudyTopEdgeTest)
+12-31 16:08:12.910  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:08:18.898  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:08:29.003  2538  2558 I GumPaperTest: handle drag, left-handed, edge not claimed: opened=false
+12-31 16:08:31.235  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:08:41.404  2538  2558 I GumPaperTest: handle drag, right-handed, edge not claimed: opened=false
+12-31 16:08:44.689  2538  2558 I TestRunner: finished: topControlsNeverCoverEachOtherAndTheHandleDragsOpen(app.gumpaper.app.StudyTopEdgeTest)
+12-31 16:08:44.690  2538  2558 I TestRunner: started: tapeOverScripture(app.gumpaper.app.TapeOnPaperTest)
+12-31 16:08:45.762  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:09:40.104  2538  2558 I TestRunner: finished: tapeOverScripture(app.gumpaper.app.TapeOnPaperTest)
+12-31 16:09:40.106  2538  2558 I TestRunner: started: crinkledPaperKeepsItsColourAndItsWords(app.gumpaper.app.TornEdgeTest)
+12-31 16:09:40.433  2538  2558 I TestRunner: finished: crinkledPaperKeepsItsColourAndItsWords(app.gumpaper.app.TornEdgeTest)
+12-31 16:09:40.435  2538  2558 I TestRunner: started: predictedPointsAreNeverKept(app.gumpaper.app.WetInkTest)
+12-31 16:09:40.441  2538  2558 I TestRunner: finished: predictedPointsAreNeverKept(app.gumpaper.app.WetInkTest)
+12-31 16:09:40.443  2538  2558 I TestRunner: started: aFullBagIsTheSameAfterARestoreOnACleanInstall(app.gumpaper.app.WholeBagTest)
+12-31 16:09:41.421  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:10:17.428  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:11:05.880  2538  2558 I TestRunner: finished: aFullBagIsTheSameAfterARestoreOnACleanInstall(app.gumpaper.app.WholeBagTest)
+12-31 16:11:05.881  2538  2558 I TestRunner: started: twoFingersPinchAndNothingElse(app.gumpaper.app.WorkshopTouchTest)
+12-31 16:11:06.171  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:11:19.415  2538  2558 I TestRunner: finished: twoFingersPinchAndNothingElse(app.gumpaper.app.WorkshopTouchTest)
+12-31 16:11:19.445  2538  2558 I TestRunner: started: aReferenceReadFromANotebookIsOneBackAway(app.gumpaper.app.XrefTest)
+12-31 16:11:20.349  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 16:11:48.508  2538  2558 I TestRunner: finished: aReferenceReadFromANotebookIsOneBackAway(app.gumpaper.app.XrefTest)
+12-31 16:11:48.510  2538  2558 I TestRunner: run finished: 48 tests, 0 failed, 0 ignored

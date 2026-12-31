@@ -1,0 +1,6 @@
+12-31 15:38:56.075  2538  2558 I TestRunner: started: whatIsNoPictureIsRefusedAndNothingIsKept(app.gumpaper.app.FailureScreenTest)
+12-31 15:38:56.102  2538  2558 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:38:56.103  2538  2558 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:38:56.103  2538  2558 D OpenGLRenderer: --- Failed to create image decoder with message 'unimplemented'
+12-31 15:38:56.103  2538  2558 D OpenGLRenderer: --- Failed to create image decoder with message 'incomplete input'
+12-31 15:38:56.120  2538  2558 I TestRunner: finished: whatIsNoPictureIsRefusedAndNothingIsKept(app.gumpaper.app.FailureScreenTest)

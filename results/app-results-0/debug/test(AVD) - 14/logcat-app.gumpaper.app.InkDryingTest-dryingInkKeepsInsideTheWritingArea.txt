@@ -1,0 +1,2 @@
+12-31 15:37:04.241  2690  2710 I TestRunner: started: dryingInkKeepsInsideTheWritingArea(app.gumpaper.app.InkDryingTest)
+12-31 15:37:04.247  2690  2710 I TestRunner: finished: dryingInkKeepsInsideTheWritingArea(app.gumpaper.app.InkDryingTest)

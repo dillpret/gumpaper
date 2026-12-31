@@ -1,0 +1,256 @@
+12-31 15:30:44.296  2540  2560 I TestRunner: started: theCardSaysHowThingsStand(app.gumpaper.app.BackupScreenTest)
+12-31 15:30:44.307  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:30:44.321  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:30:44.321  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:30:44.322  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:30:44.324   837   878 D SplashScreenView: Build android.window.SplashScreenView{d1ec9ca V.E...... ......ID 0,0-0,0}
+12-31 15:30:44.324   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:30:44.324   837   878 D SplashScreenView: Branding: view: android.view.View{3d3a73b G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:30:44.327   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:30:44.333  2540  2576 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-31 15:30:44.345  2540  2576 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-31 15:30:44.350  2540  2576 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-31 15:30:44.454  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5b1a07b in: PRE_ON_CREATE
+12-31 15:30:44.454  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:30:44.610  1270  1600 D EGL_emulation: app_time_stats: avg=4683.26ms min=53.96ms max=18272.22ms count=4
+12-31 15:30:45.108   517   539 W system_server: Long monitor contention with owner binder:517_4 (751) at android.window.TaskSnapshot com.android.server.wm.ActivityTaskManagerService.takeTaskSnapshot(int, boolean)(ActivityTaskManagerService.java:3820) waiters=2 in void com.android.server.wm.ActivityRecord$2.run() for 267ms
+12-31 15:30:45.108   517   903 W system_server: Long monitor contention with owner binder:517_4 (751) at android.window.TaskSnapshot com.android.server.wm.ActivityTaskManagerService.takeTaskSnapshot(int, boolean)(ActivityTaskManagerService.java:3820) waiters=3 in int com.android.server.wm.WindowOrganizerController.finishTransition(android.os.IBinder, android.window.WindowContainerTransaction, android.window.IWindowContainerTransactionCallback) for 248ms
+12-31 15:30:45.432   837   889 D EGL_emulation: app_time_stats: avg=7462.20ms min=5.50ms max=22108.52ms count=3
+12-31 15:30:45.438  2540  2540 D CompatibilityChangeReporter: Compat change id reported: 210923482; UID 10141; state: ENABLED
+12-31 15:30:45.479  1062  1062 D BatteryUsageBroadcastReceiver: onReceive:android.intent.action.BATTERY_LEVEL_CHANGED
+12-31 15:30:45.483  1062  1062 D BatteryUsageBroadcastReceiver: fetch data because of event: ACTION_BATTERY_LEVEL_CHANGED
+12-31 15:30:45.484  1062  1062 D BatteryUsageBroadcastReceiver: cancel sendBroadcastToFetchUsageData when broadcastDelay is 2339985ms.
+12-31 15:30:45.544   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:30:45.631  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5b1a07b in: CREATED
+12-31 15:30:45.631  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@5b1a07b
+12-31 15:30:45.634  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5b1a07b in: STARTED
+12-31 15:30:45.635  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@5b1a07b
+12-31 15:30:45.637  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5b1a07b in: RESUMED
+12-31 15:30:45.637  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@5b1a07b
+12-31 15:30:45.640  2540  2540 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10141; state: DISABLED
+12-31 15:30:45.641  2540  2540 W OpenGLRenderer: Unknown dataspace 0
+12-31 15:30:45.671  2540  2582 I GumPaper: cross references loaded in 135 ms
+12-31 15:30:45.705   400  1152 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10141 pid=0
+12-31 15:30:45.705   400  1152 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10141 => denied (171 us)
+12-31 15:30:45.708   400  1152 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10141 pid=0
+12-31 15:30:45.708   400  1152 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10141 => denied (2634 us)
+12-31 15:30:45.708   400   415 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10141 pid=2540
+12-31 15:30:45.708   400   415 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10141 => denied (1134 us)
+12-31 15:30:45.709   400   415 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10141 pid=2540
+12-31 15:30:45.709   400   415 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10141 => denied (880 us)
+12-31 15:30:45.733   400  1152 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10141 pid=0
+12-31 15:30:45.733   400  1152 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10141 => denied (25273 us)
+12-31 15:30:45.781  2540  2575 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:45.788  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:30:45.867   143   143 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-31 15:30:45.868  2540  2585 I Gralloc4: mapper 4.x is not supported
+12-31 15:30:45.934  2540  2585 E ASurfaceControlTest: GraphicsCore JNI_OnLoad start
+12-31 15:30:46.091  2540  2589 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:46.255  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 417370(15MB) AllocSpace objects, 77(8544KB) LOS objects, 49% free, 12MB/24MB, paused 89us,12us total 149.059ms
+12-31 15:30:46.831  2540  2586 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[MainActivity]#1) as ready
+12-31 15:30:46.832   517   826 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10141 pid=0
+12-31 15:30:46.832   517   826 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10141 => denied (122 us)
+12-31 15:30:46.832   517   826 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10141 pid=0
+12-31 15:30:46.832   517   826 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10141 => denied (20 us)
+12-31 15:30:46.832   517   826 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10141 pid=0
+12-31 15:30:46.832   517   826 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10141 => denied (21 us)
+12-31 15:30:46.836   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:30:46.837   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +2s524ms
+12-31 15:30:46.839  2540  2586 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[MainActivity]#2) as ready
+12-31 15:30:46.857   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@247b896
+12-31 15:30:46.858   517  2232 W InputManager-JNI: Input channel object '8d68109 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:30:46.927  1270  1297 I ImeTracker: com.android.launcher3:707dea5e: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:30:46.928   517   582 I ImeTracker: com.android.launcher3:707dea5e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:30:47.259   837   889 D EGL_emulation: app_time_stats: avg=913.27ms min=14.42ms max=1812.12ms count=2
+12-31 15:30:48.511  2540  2540 I Choreographer: Skipped 169 frames!  The application may be doing too much work on its main thread.
+12-31 15:30:48.531   517  2232 I ImeTracker: app.gumpaper.debug:bd0f4f88: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:30:48.531   517  2232 I ImeTracker: app.gumpaper.debug:bd0f4f88: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:30:48.544  2540  2595 D ProfileInstaller: Installing profile for app.gumpaper.debug
+12-31 15:30:48.670  2540  2553 I OpenGLRenderer: Davey! duration=2837ms; Flags=1, FrameTimelineVsyncId=3306, IntendedVsync=60191823801, Vsync=60191823801, InputEventId=0, HandleInputStart=60192335112, AnimationStart=60192338989, PerformTraversalsStart=60192342085, DrawStart=60446235675, FrameDeadline=60208490467, FrameInterval=60192309193, FrameStartTime=16666666, SyncQueued=60729396285, SyncStart=60729691935, IssueDrawCommandsStart=60741045117, SwapBuffers=62825020453, FrameCompleted=63030021128, DequeueBufferDuration=9068391, QueueBufferDuration=399677, GpuCompleted=63020847219, SwapBuffersCompleted=63030021128, DisplayPresentTime=3838546009985659698, CommandSubmissionCompleted=62825020453, 
+12-31 15:30:48.814  2540  2553 I OpenGLRenderer: Davey! duration=3012ms; Flags=0, FrameTimelineVsyncId=3322, IntendedVsync=60225157133, Vsync=63041823687, InputEventId=0, HandleInputStart=63043516970, AnimationStart=63043520717, PerformTraversalsStart=63043628378, DrawStart=63048066559, FrameDeadline=63041823687, FrameInterval=63043006236, FrameStartTime=16666666, SyncQueued=63053623701, SyncStart=63053654519, IssueDrawCommandsStart=63064900328, SwapBuffers=63088511227, FrameCompleted=63237232262, DequeueBufferDuration=5379480, QueueBufferDuration=28763655, GpuCompleted=63231762781, SwapBuffersCompleted=63237232262, DisplayPresentTime=3618419306732209717, CommandSubmissionCompleted=63088511227, 
+12-31 15:30:49.703  2540  2575 D EGL_emulation: app_time_stats: avg=197.74ms min=127.56ms max=344.83ms count=6
+12-31 15:30:49.744  2540  2548 I .gumpaper.debug: Background young concurrent copying GC freed 635683(10MB) AllocSpace objects, 0(0B) LOS objects, 40% free, 14MB/24MB, paused 20us,908us total 114.875ms
+12-31 15:30:50.073   517   764 D ConnectivityService: handleLingerComplete for [100 CELLULAR]
+12-31 15:30:50.073   517   764 I ConnectivityService: Update capabilities for net 100 : -FOREGROUND
+12-31 15:30:50.074   336   368 I Netd    : Destroyed 2 sockets for netId 100 permission=1 in 652us
+12-31 15:30:50.097   336   368 I netd    : networkSetPermissionForNetwork(100, 1) <23.64ms>
+12-31 15:30:50.710  2540  2575 D EGL_emulation: app_time_stats: avg=165.09ms min=138.56ms max=195.84ms count=6
+12-31 15:30:51.559   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:30:51.912  2540  2575 D EGL_emulation: app_time_stats: avg=166.37ms min=114.70ms max=208.99ms count=7
+12-31 15:30:53.009  2540  2575 D EGL_emulation: app_time_stats: avg=154.21ms min=104.58ms max=226.64ms count=7
+12-31 15:30:53.416   517   826 D WifiNl80211Manager: Scan result ready event
+12-31 15:30:53.416   517   826 D WifiNative: Scan result ready event
+12-31 15:30:53.862   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:30:54.022  2540  2575 D EGL_emulation: app_time_stats: avg=166.88ms min=110.52ms max=199.44ms count=6
+12-31 15:30:54.562   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:30:55.030  2540  2575 D EGL_emulation: app_time_stats: avg=165.89ms min=100.08ms max=196.53ms count=6
+12-31 15:30:55.409  2540  2540 D CompatibilityChangeReporter: Compat change id reported: 171228096; UID 10141; state: ENABLED
+12-31 15:30:56.061  2540  2560 I UiAutomation: Initialized for user 0 on display 0
+12-31 15:30:56.066  2540  2597 V UiAutomation: Init UiAutomation@1e30dc7[id=1, displayId=0, flags=0]
+12-31 15:30:56.089   143   143 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-31 15:30:56.089  2526  2538 I Gralloc4: mapper 4.x is not supported
+12-31 15:30:56.167  2526  2600 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-31 15:30:56.168  2526  2600 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-31 15:30:56.172  2526  2600 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-31 15:30:56.228  2526  2600 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:56.911   517   757 E WifiHealthMonitor:  Hit PackageManager exception
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: android.content.pm.PackageManager$NameNotFoundException: No module info for package: com.android.wifi
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at android.app.ApplicationPackageManager.getModuleInfo(ApplicationPackageManager.java:1190)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.getWifiStackVersion(WifiHealthMonitor.java:367)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.extractCurrentSoftwareBuildInfo(WifiHealthMonitor.java:588)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootSwBuildCheck(WifiHealthMonitor.java:523)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootDetectionHandler(WifiHealthMonitor.java:514)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.-$$Nest$mpostBootDetectionHandler(WifiHealthMonitor.java:0)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor$2.onAlarm(WifiHealthMonitor.java:190)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at android.app.AlarmManager$ListenerWrapper.run(AlarmManager.java:375)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.RunnerHandler.dispatchMessage(RunnerHandler.java:122)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:30:56.911   517   757 E WifiHealthMonitor: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:30:57.369  2540  2540 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10141; state: ENABLED
+12-31 15:30:57.370  2540  2540 D CompatibilityChangeReporter: Compat change id reported: 253665015; UID 10141; state: ENABLED
+12-31 15:30:57.373   517  2232 D ConnectivityService: requestNetwork for uid/pid:1000/517 asUid: 10141 activeRequest: null callbackRequest: 51 [NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 15:30:57.378   517   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-31 15:30:57.378   517   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-31 15:30:57.380   517   764 D ConnectivityService: NetReassign [52 : null → 101] [c 0] [a 4] [i 2]
+12-31 15:30:57.381   517   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-31 15:30:57.381   517   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=52, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10141 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]
+12-31 15:30:57.433  2540  2575 D EGL_emulation: app_time_stats: avg=479.53ms min=168.79ms max=1541.30ms count=5
+12-31 15:30:57.504  2540  2566 W ParcelFileDescriptor: Peer didn't provide a comm channel; unable to check for errors
+12-31 15:30:57.564   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:30:58.638  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:30:58.642  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:30:58.642  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:30:58.642  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:30:58.642  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:30:58.642  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:30:58.642  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:30:58.642  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:30:58.642  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:30:58.642  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:30:59.663   396   396 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-31 15:30:59.664   396   396 D AF::TrackHandle: OpPlayAudio: track:55 usage:13 not muted
+12-31 15:30:59.667   396   396 D audioserver: FGS Logger Transaction failed
+12-31 15:30:59.668   396   396 D audioserver: -129
+12-31 15:30:59.729  2540  2566 W ParcelFileDescriptor: Peer didn't provide a comm channel; unable to check for errors
+12-31 15:30:59.831   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:30:59.831   396   492 D audioserver: -129
+12-31 15:30:59.886  2540  2575 D EGL_emulation: app_time_stats: avg=487.04ms min=104.63ms max=1696.74ms count=5
+12-31 15:31:00.269   837   889 D EGL_emulation: app_time_stats: avg=4310.08ms min=3.50ms max=12837.57ms count=3
+12-31 15:31:00.577   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:31:00.917  2540  2575 D EGL_emulation: app_time_stats: avg=168.62ms min=48.32ms max=266.07ms count=6
+12-31 15:31:02.625   396   396 D audioserver: FGS Logger Transaction failed
+12-31 15:31:02.625   396   396 D audioserver: -129
+12-31 15:31:02.641   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(37)
+12-31 15:31:02.770  2540  2575 D EGL_emulation: app_time_stats: avg=917.55ms min=44.34ms max=1790.75ms count=2
+12-31 15:31:02.848   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:31:02.848   396   492 D audioserver: -129
+12-31 15:31:03.069  2540  2540 W GumPaper: the backup was not read
+12-31 15:31:03.069  2540  2540 W GumPaper: app.gumpaper.store.backup.BackupException: the file does not open as a backup
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.store.backup.RestoreFile.read(RestoreFile.kt:40)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.app.backup.Backups.read$lambda$0(Backups.kt:261)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda17.invoke(D8$$SyntheticClass:0)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:31:03.069  2540  2540 W GumPaper: Caused by: java.util.zip.ZipException: error in opening zip file
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.util.zip.ZipFile.open(Native Method)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.util.zip.ZipFile.<init>(ZipFile.java:293)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.util.zip.ZipFile.<init>(ZipFile.java:252)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.util.zip.ZipFile.<init>(ZipFile.java:198)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	at java.util.zip.ZipFile.<init>(ZipFile.java:212)
+12-31 15:31:03.069  2540  2540 W GumPaper: 	... 11 more
+12-31 15:31:03.859   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:31:03.937  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:03.937  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:03.937  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:03.937  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:03.937  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:03.937  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:03.937  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:03.937  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:03.937  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:03.937  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:04.966  2540  2566 W GumPaper: the backup did not finish
+12-31 15:31:04.966  2540  2566 W GumPaper: app.gumpaper.store.backup.BackupException: the daily file can't be reached
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups.writeDaily(Backups.kt:233)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups.backUpDaily$lambda$1(Backups.kt:225)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups.begin$lambda$1(Backups.kt:134)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda12.run(D8$$SyntheticClass:0)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups.worker$lambda$0$0(Backups.kt:80)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups.$r8$lambda$9rQkx0itk7BKhutXTssfD13f71Y(Unknown Source:0)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at app.gumpaper.app.backup.Backups$$ExternalSyntheticLambda3.run(D8$$SyntheticClass:0)
+12-31 15:31:04.966  2540  2566 W GumPaper: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 15:31:05.045  2540  2575 D EGL_emulation: app_time_stats: avg=374.15ms min=48.49ms max=1516.96ms count=6
+12-31 15:31:05.713   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 292672
+12-31 15:31:06.751  2540  2575 D EGL_emulation: app_time_stats: avg=852.58ms min=217.57ms max=1487.59ms count=2
+12-31 15:31:07.733   838   864 I PermissionControllerServiceImpl: Updating user sensitive for user 0
+12-31 15:31:07.954  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:07.954  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:07.954  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:07.954  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:07.954  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:07.954  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:31:07.954  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:31:07.954  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:31:07.954  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:31:07.954  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:31:08.185  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@63cca33
+12-31 15:31:08.189   517  2274 W InputManager-JNI: Input channel object '92957de PopupWindow:adcb8c0 (client)' was disposed without first being removed with the input manager!
+12-31 15:31:08.236   517  2274 I ImeTracker: app.gumpaper.debug:55fd8cf5: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:31:08.236   517  2274 I ImeTracker: app.gumpaper.debug:55fd8cf5: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:31:08.358  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5b1a07b in: PAUSED
+12-31 15:31:08.360   837   878 D SplashScreenView: Build android.window.SplashScreenView{3d5348c V.E...... ......ID 0,0-0,0}
+12-31 15:31:08.360   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:31:08.360   837   878 D SplashScreenView: Branding: view: android.view.View{81237d5 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:31:08.369  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@5b1a07b
+12-31 15:31:08.372   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:31:08.378  2540  2575 D EGL_emulation: app_time_stats: avg=813.25ms min=536.82ms max=1089.68ms count=2
+12-31 15:31:08.435   337   337 D Zygote  : Forked child process 2611
+12-31 15:31:08.476  2611  2611 I aper.debug.test: Late-enabling -Xcheck:jni
+12-31 15:31:08.494  2611  2611 I aper.debug.test: Using CollectorTypeCC GC.
+12-31 15:31:08.494  2611  2611 W aper.debug.test: Unexpected CPU variant for x86: x86_64.
+12-31 15:31:08.494  2611  2611 W aper.debug.test: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-31 15:31:08.554   410   427 I adbd    : jdwp connection from 2611
+12-31 15:31:08.596  2611  2611 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10142; state: ENABLED
+12-31 15:31:08.596  2611  2611 D CompatibilityChangeReporter: Compat change id reported: 242716250; UID 10142; state: ENABLED
+12-31 15:31:08.617  2611  2611 W ziparchive: Unable to open '/data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/base.dm': No such file or directory
+12-31 15:31:08.617  2611  2611 W ziparchive: Unable to open '/data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/base.dm': No such file or directory
+12-31 15:31:08.641  2611  2611 D nativeloader: Configuring clns-6 for other apk /data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~QtZljB6CMAaIl9gpGpxvKw==/app.gumpaper.debug.test-0lj1pV3nPUQCheKTr4AKqw==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/app.gumpaper.debug.test
+12-31 15:31:08.651  2611  2611 V GraphicsEnvironment: Currently set values for:
+12-31 15:31:08.651  2611  2611 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-31 15:31:08.651  2611  2611 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-31 15:31:08.654  2611  2611 V GraphicsEnvironment: ANGLE GameManagerService for app.gumpaper.debug.test: false
+12-31 15:31:08.654  2611  2611 V GraphicsEnvironment: app.gumpaper.debug.test is not listed in per-application setting
+12-31 15:31:08.654  2611  2611 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-31 15:31:08.664  2611  2631 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-31 15:31:08.665  2611  2631 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-31 15:31:08.667  2611  2631 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-31 15:31:08.795  2611  2611 D CompatibilityChangeReporter: Compat change id reported: 237531167; UID 10142; state: DISABLED
+12-31 15:31:08.797  2611  2611 W OpenGLRenderer: Unknown dataspace 0
+12-31 15:31:08.843   400   611 W ServiceManagerCppClient: Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10142 pid=0
+12-31 15:31:08.843   400   611 D PermissionCache: checking android.permission.ROTATE_SURFACE_FLINGER for uid=10142 => denied (127 us)
+12-31 15:31:08.843   400   611 W ServiceManagerCppClient: Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10142 pid=0
+12-31 15:31:08.843   400   611 D PermissionCache: checking android.permission.INTERNAL_SYSTEM_WINDOW for uid=10142 => denied (709 us)
+12-31 15:31:08.844   400   611 W ServiceManagerCppClient: Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10142 pid=0
+12-31 15:31:08.844   400   611 D PermissionCache: checking android.permission.ACCESS_SURFACE_FLINGER for uid=10142 => denied (294 us)
+12-31 15:31:09.017   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:31:09.018  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:31:09.020  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5b1a07b in: STOPPED
+12-31 15:31:09.021  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@5b1a07b
+12-31 15:31:09.024  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@5b1a07b in: DESTROYED
+12-31 15:31:09.025  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:31:09.025  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f4b0358
+12-31 15:31:09.048   517  2277 W InputManager-JNI: Input channel object '18b7096 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:31:09.161   517  2634 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:31:09.173  2540  2560 I TestRunner: finished: theCardSaysHowThingsStand(app.gumpaper.app.BackupScreenTest)

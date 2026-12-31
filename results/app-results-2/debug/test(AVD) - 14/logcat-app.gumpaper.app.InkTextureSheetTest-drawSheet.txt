@@ -1,0 +1,8 @@
+12-31 15:41:04.888  2540  2560 I TestRunner: started: drawSheet(app.gumpaper.app.InkTextureSheetTest)
+12-31 15:41:04.897   517   582 W InputManager-JNI: Input channel object 'e4be288 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:41:05.162   837   889 D EGL_emulation: app_time_stats: avg=5145.98ms min=5145.98ms max=5145.98ms count=1
+12-31 15:41:05.331   517  1670 I ImeTracker: com.android.launcher3:126fcb01: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:41:05.331   517  1670 I ImeTracker: com.android.launcher3:126fcb01: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:41:05.440  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e95ab5f
+12-31 15:41:05.444   517  1670 W InputManager-JNI: Input channel object 'd19c373 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:41:05.881  2540  2560 I TestRunner: finished: drawSheet(app.gumpaper.app.InkTextureSheetTest)

@@ -1,0 +1,13 @@
+12-31 15:34:39.159  2540  2560 I TestRunner: started: itGoesOnAfterTheAppWasClosed(app.gumpaper.app.DebugModeTest)
+12-31 15:34:39.261   837   889 D EGL_emulation: app_time_stats: avg=12449.67ms min=12449.67ms max=12449.67ms count=1
+12-31 15:34:39.346   517   988 I ImeTracker: com.android.launcher3:4138fde7: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:39.346   517   988 I ImeTracker: com.android.launcher3:4138fde7: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:39.350  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2972e2b
+12-31 15:34:39.358   517   988 W InputManager-JNI: Input channel object '5f163f9 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:34:39.742   517   526 I system_server: NativeAlloc concurrent copying GC freed 32987(1461KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 16MB/33MB, paused 46us,45us total 173.985ms
+12-31 15:34:39.802  1507  1780 W MediaProvider: isAppCloneUserPair for user 0: false
+12-31 15:34:39.807  1507  1780 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/.pending-1799336079-gumpaper-log-2026-01-01-000000.txt. Uid: 10141
+12-31 15:34:39.809  1507  1780 W MediaProvider: Ignoring mutation of date_expires from app.gumpaper.debug
+12-31 15:34:39.810  1507  1780 D MediaProvider: Moving /storage/emulated/0/Download/.pending-1799336079-gumpaper-log-2026-01-01-000000.txt to /storage/emulated/0/Download/gumpaper-log-2026-01-01-000000.txt
+12-31 15:34:39.823  1507  1780 I MediaProvider: Deleted 0 0 0 0 0 0 1 items on external due to app.gumpaper.debug
+12-31 15:34:39.840  2540  2560 I TestRunner: finished: itGoesOnAfterTheAppWasClosed(app.gumpaper.app.DebugModeTest)

@@ -1,0 +1,2 @@
+12-31 15:30:13.837  2508  2525 I TestRunner: started: penTextureStaysSolidWhereAStrokeCrossesItself(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.844  2508  2525 I TestRunner: finished: penTextureStaysSolidWhereAStrokeCrossesItself(app.gumpaper.ink.TileRendererTest)

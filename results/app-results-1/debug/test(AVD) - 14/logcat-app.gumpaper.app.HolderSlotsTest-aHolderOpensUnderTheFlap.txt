@@ -1,0 +1,115 @@
+12-31 15:51:58.663  2538  2558 I TestRunner: started: aHolderOpensUnderTheFlap(app.gumpaper.app.HolderSlotsTest)
+12-31 15:51:58.689  2538  2558 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:51:58.742   837   889 D EGL_emulation: app_time_stats: avg=6116.15ms min=21.82ms max=18220.71ms count=3
+12-31 15:51:58.763   837   878 D SplashScreenView: Build android.window.SplashScreenView{5e8104 V.E...... ......ID 0,0-0,0}
+12-31 15:51:58.763   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:51:58.763   837   878 D SplashScreenView: Branding: view: android.view.View{a456ed G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:51:58.784  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:51:58.785  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:51:58.788  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:51:58.838   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 15217(1081KB) AllocSpace objects, 2(40KB) LOS objects, 49% free, 12MB/25MB, paused 34us,51us total 104.927ms
+12-31 15:51:58.877  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b0ca4b2 in: PRE_ON_CREATE
+12-31 15:51:58.877  2538  2538 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:51:58.889  1270  1279 I droid.launcher3: NativeAlloc concurrent copying GC freed 6679(409KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5193KB/10MB, paused 20us,10us total 109.580ms
+12-31 15:51:59.055  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b0ca4b2 in: CREATED
+12-31 15:51:59.056  2538  2538 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@b0ca4b2
+12-31 15:51:59.057  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b0ca4b2 in: STARTED
+12-31 15:51:59.058  2538  2538 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@b0ca4b2
+12-31 15:51:59.097  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b0ca4b2 in: RESUMED
+12-31 15:51:59.097  2538  2538 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@b0ca4b2
+12-31 15:51:59.160   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@76aa5d1
+12-31 15:51:59.161   517   826 W InputManager-JNI: Input channel object 'c2126d4 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:51:59.190  2538  2538 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:51:59.476  1270  1297 I ImeTracker: com.android.launcher3:84284529: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:51:59.476  1270  1297 I ImeTracker: com.android.launcher3:84284529: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-31 15:51:59.568  2634  2634 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@58b0850
+12-31 15:51:59.585   517  2232 W InputManager-JNI: Input channel object 'bd07779 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:51:59.777  2538  2538 I Choreographer: Skipped 39 frames!  The application may be doing too much work on its main thread.
+12-31 15:51:59.779   517   536 W ziparchive: Unable to open '/data/app/~~emqK_9tDjRlw4gNrNaI1dw==/app.gumpaper.debug-NZsUIWXz6zydaNq6DzZ61w==/base.dm': No such file or directory
+12-31 15:51:59.780   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +1s45ms
+12-31 15:51:59.821   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f3cfa7a
+12-31 15:51:59.822   517  1639 W InputManager-JNI: Input channel object '5e2aaf7 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:51:59.967   837   889 D EGL_emulation: app_time_stats: avg=262.51ms min=3.95ms max=533.45ms count=4
+12-31 15:51:59.990  2538  2876 I OpenGLRenderer: Davey! duration=822ms; Flags=0, FrameTimelineVsyncId=88867, IntendedVsync=1314641773623, Vsync=1315291773597, InputEventId=0, HandleInputStart=1315296731009, AnimationStart=1315296734466, PerformTraversalsStart=1315296848628, DrawStart=1315297727177, FrameDeadline=1315308440263, FrameInterval=1315293741772, FrameStartTime=16666666, SyncQueued=1315301677608, SyncStart=1315305830516, IssueDrawCommandsStart=1315306651768, SwapBuffers=1315373107062, FrameCompleted=1315468856593, DequeueBufferDuration=17808685, QueueBufferDuration=194813, GpuCompleted=1315458319814, SwapBuffersCompleted=1315468856593, DisplayPresentTime=0, CommandSubmissionCompleted=1315373107062, 
+12-31 15:52:00.106   517  2232 I ImeTracker: app.gumpaper.debug:7152f823: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:52:00.106   517  2232 I ImeTracker: app.gumpaper.debug:7152f823: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:52:00.603  2538  2876 I OpenGLRenderer: Davey! duration=750ms; Flags=0, FrameTimelineVsyncId=89110, IntendedVsync=1315341773595, Vsync=1315641773583, InputEventId=0, HandleInputStart=1315657792497, AnimationStart=1315657795923, PerformTraversalsStart=1315657848732, DrawStart=1315658233039, FrameDeadline=1315858440241, FrameInterval=1315657624354, FrameStartTime=16666666, SyncQueued=1315807951921, SyncStart=1315816929567, IssueDrawCommandsStart=1315816975914, SwapBuffers=1315905008959, FrameCompleted=1316101428291, DequeueBufferDuration=2616, QueueBufferDuration=143487, GpuCompleted=1316101428291, SwapBuffersCompleted=1316077905785, DisplayPresentTime=0, CommandSubmissionCompleted=1315905008959, 
+12-31 15:52:01.044  2538  2573 D EGL_emulation: app_time_stats: avg=210.28ms min=143.96ms max=347.69ms count=6
+12-31 15:52:02.191  2538  2573 D EGL_emulation: app_time_stats: avg=160.53ms min=120.50ms max=194.07ms count=7
+12-31 15:52:02.892   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:52:03.342  2538  2573 D EGL_emulation: app_time_stats: avg=162.68ms min=106.11ms max=192.92ms count=7
+12-31 15:52:04.364  2538  2573 D EGL_emulation: app_time_stats: avg=169.37ms min=146.04ms max=189.80ms count=6
+12-31 15:52:05.450  2538  2573 D EGL_emulation: app_time_stats: avg=151.44ms min=78.79ms max=193.27ms count=7
+12-31 15:52:06.780  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:06.780  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:06.780  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:06.780  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:06.780  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:06.780  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:06.780  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:06.780  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:06.780  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:06.780  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:08.960  2538  2573 D EGL_emulation: app_time_stats: avg=877.22ms min=130.64ms max=2825.22ms count=4
+12-31 15:52:08.988  2538  2584 I OpenGLRenderer: Davey! duration=833ms; Flags=0, FrameTimelineVsyncId=89716, IntendedVsync=1323658439929, Vsync=1323658439929, InputEventId=0, HandleInputStart=1323658695003, AnimationStart=1323658696926, PerformTraversalsStart=1323658699421, DrawStart=1323659788513, FrameDeadline=1323675106595, FrameInterval=1323658683371, FrameStartTime=16666666, SyncQueued=1324292823322, SyncStart=1324292960949, IssueDrawCommandsStart=1324298855266, SwapBuffers=1324391362668, FrameCompleted=1324492419431, DequeueBufferDuration=2935, QueueBufferDuration=163184, GpuCompleted=1324492419431, SwapBuffersCompleted=1324476005497, DisplayPresentTime=0, CommandSubmissionCompleted=1324391362668, 
+12-31 15:52:10.748  2538  2573 D EGL_emulation: app_time_stats: avg=1788.28ms min=1788.28ms max=1788.28ms count=1
+12-31 15:52:11.769  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:11.770  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:11.770  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:11.770  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:11.770  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:11.770  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:11.770  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:11.770  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:11.770  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:11.770  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:12.887   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:52:13.319  2538  2573 D EGL_emulation: app_time_stats: avg=2570.97ms min=2570.97ms max=2570.97ms count=1
+12-31 15:52:15.642  2538  2573 D EGL_emulation: app_time_stats: avg=2323.06ms min=2323.06ms max=2323.06ms count=1
+12-31 15:52:16.629  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:16.629  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:16.629  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:16.629  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:16.629  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:16.629  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:16.629  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:16.629  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:16.629  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:16.629  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:18.018  2538  2573 D EGL_emulation: app_time_stats: avg=2375.43ms min=2375.43ms max=2375.43ms count=1
+12-31 15:52:20.432  2538  2573 D EGL_emulation: app_time_stats: avg=2414.07ms min=2414.07ms max=2414.07ms count=1
+12-31 15:52:21.576  2538  2573 D EGL_emulation: app_time_stats: avg=381.33ms min=145.42ms max=515.38ms count=3
+12-31 15:52:22.505  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:52:22.550  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:52:22.588  2538  2573 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:52:22.885   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:52:23.026  2538  2573 D EGL_emulation: app_time_stats: avg=360.74ms min=108.23ms max=557.85ms count=4
+12-31 15:52:24.047  2538  2573 D EGL_emulation: app_time_stats: avg=510.29ms min=481.58ms max=539.00ms count=2
+12-31 15:52:25.046  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:25.046  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:25.046  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:25.046  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:25.046  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:25.046  2524  2534 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:52:25.046  2524  2534 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:52:25.046  2524  2534 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:52:25.046  2524  2534 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:52:25.046  2524  2534 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:52:26.396  2538  2573 D EGL_emulation: app_time_stats: avg=2349.09ms min=2349.09ms max=2349.09ms count=1
+12-31 15:52:26.915  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b0ca4b2 in: PAUSED
+12-31 15:52:26.915  2538  2538 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@b0ca4b2
+12-31 15:52:26.939   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:52:26.967   837   878 D SplashScreenView: Build android.window.SplashScreenView{4c23c2d V.E...... ......ID 0,0-0,0}
+12-31 15:52:26.967   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:52:26.967   837   878 D SplashScreenView: Branding: view: android.view.View{cd78562 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:52:27.293  2634  2652 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:52:27.500  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:52:27.500  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:52:27.500  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:52:27.643  2634  2634 I Choreographer: Skipped 38 frames!  The application may be doing too much work on its main thread.
+12-31 15:52:27.987   837   889 D EGL_emulation: app_time_stats: avg=5568.92ms min=44.74ms max=27385.82ms count=5
+12-31 15:52:27.995  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b0ca4b2 in: STOPPED
+12-31 15:52:27.995  2538  2538 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@b0ca4b2
+12-31 15:52:27.999  2538  2538 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@b0ca4b2 in: DESTROYED
+12-31 15:52:28.000  2538  2538 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:52:28.000  2538  2558 I TestRunner: finished: aHolderOpensUnderTheFlap(app.gumpaper.app.HolderSlotsTest)

@@ -1,0 +1,215 @@
+12-31 15:45:35.159  2540  2560 I TestRunner: started: titlesOnBooksAndDividers(app.gumpaper.app.LetteringTest)
+12-31 15:45:35.226  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:45:35.248   837   889 D EGL_emulation: app_time_stats: avg=35146.50ms min=35146.50ms max=35146.50ms count=1
+12-31 15:45:35.319  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:45:35.320  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:45:35.320  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:45:35.328   517   905 I ImeTracker: com.android.launcher3:8f50f107: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:45:35.329   517   905 I ImeTracker: com.android.launcher3:8f50f107: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:35.366   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 27498(1701KB) AllocSpace objects, 6(120KB) LOS objects, 49% free, 12MB/25MB, paused 27us,26us total 150.296ms
+12-31 15:45:35.374  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@55715bb in: PRE_ON_CREATE
+12-31 15:45:35.374  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:45:35.426   837   878 D SplashScreenView: Build android.window.SplashScreenView{15d74e0 V.E...... ......ID 0,0-0,0}
+12-31 15:45:35.426   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:45:35.426   837   878 D SplashScreenView: Branding: view: android.view.View{3a73399 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:45:35.468   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@5be5f05
+12-31 15:45:35.474   517  2274 W InputManager-JNI: Input channel object '7ac248e Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:45:35.485  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@55715bb in: CREATED
+12-31 15:45:35.485  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@55715bb
+12-31 15:45:35.491  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@55715bb in: STARTED
+12-31 15:45:35.492  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@55715bb
+12-31 15:45:35.492  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@55715bb in: RESUMED
+12-31 15:45:35.493  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@55715bb
+12-31 15:45:35.763  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:45:35.963  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@3bca80d
+12-31 15:45:35.984  1270  1297 I ImeTracker: com.android.launcher3:756959c3: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:35.984   517  2274 I ImeTracker: com.android.launcher3:756959c3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:36.041   517   582 W InputManager-JNI: Input channel object 'baca8c0 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:45:36.377  2540  2540 I Choreographer: Skipped 37 frames!  The application may be doing too much work on its main thread.
+12-31 15:45:36.383   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:45:36.388   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +1s148ms
+12-31 15:45:36.412   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@60f15f6
+12-31 15:45:36.432   517   905 W InputManager-JNI: Input channel object 'c6fc29e Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:45:36.485   837   889 D EGL_emulation: app_time_stats: avg=308.57ms min=168.55ms max=541.62ms count=4
+12-31 15:45:36.584   517   526 I system_server: NativeAlloc concurrent copying GC freed 65037(2748KB) AllocSpace objects, 11(220KB) LOS objects, 50% free, 17MB/34MB, paused 147us,42us total 355.010ms
+12-31 15:45:36.609   517   905 I ImeTracker: app.gumpaper.debug:2c489df8: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:45:36.615   517   905 I ImeTracker: app.gumpaper.debug:2c489df8: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:36.909  2540  2608 I OpenGLRenderer: Davey! duration=831ms; Flags=0, FrameTimelineVsyncId=83744, IntendedVsync=950291788197, Vsync=950908454839, InputEventId=0, HandleInputStart=950912653985, AnimationStart=950912658774, PerformTraversalsStart=950912730067, DrawStart=950913828839, FrameDeadline=950925121505, FrameInterval=950908510073, FrameStartTime=16666666, SyncQueued=950914777081, SyncStart=950924381621, IssueDrawCommandsStart=950924444119, SwapBuffers=951027291920, FrameCompleted=951132903950, DequeueBufferDuration=4549369, QueueBufferDuration=568462, GpuCompleted=951130964146, SwapBuffersCompleted=951132903950, DisplayPresentTime=0, CommandSubmissionCompleted=951027291920, 
+12-31 15:45:37.841  2540  2575 D EGL_emulation: app_time_stats: avg=243.67ms min=136.37ms max=444.13ms count=6
+12-31 15:45:38.962  2540  2575 D EGL_emulation: app_time_stats: avg=222.49ms min=176.74ms max=254.12ms count=5
+12-31 15:45:40.074  2540  2575 D EGL_emulation: app_time_stats: avg=184.73ms min=163.86ms max=206.18ms count=6
+12-31 15:45:41.233  2540  2575 D EGL_emulation: app_time_stats: avg=155.65ms min=108.19ms max=204.95ms count=7
+12-31 15:45:42.295  2540  2575 D EGL_emulation: app_time_stats: avg=176.86ms min=139.23ms max=200.09ms count=6
+12-31 15:45:42.747  2540  2560 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:45:43.238  2540  2540 D AutofillManager: Fill dialog is enabled:false, hints=[]
+12-31 15:45:43.283  2540  2540 I ImeTracker: app.gumpaper.debug:3af9964b: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-31 15:45:43.289  2540  2540 D InputMethodManager: showSoftInput() view=app.gumpaper.app.letters.LetterBox{732c599 VFED..CL. .F...... 0,0-118,352 aid=1073741824} flags=1 reason=SHOW_SOFT_INPUT
+12-31 15:45:43.296  1525  1525 I LatinIME: Starting input. Cursor position = 0,0
+12-31 15:45:43.454  2540  2575 D EGL_emulation: app_time_stats: avg=164.58ms min=113.85ms max=260.94ms count=7
+12-31 15:45:43.661  1270  1600 D EGL_emulation: app_time_stats: avg=4053.07ms min=321.89ms max=7784.26ms count=2
+12-31 15:45:43.765  1270  1270 W FrameTracker: Missed App frame:JANK_APP_DEADLINE_MISSED, 84639, 51530035, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:43.971   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:45:43.995  2540  2540 D InsetsController: show(ime(), fromIme=true)
+12-31 15:45:44.333  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 238 ms.
+12-31 15:45:44.481  2540  2553 I OpenGLRenderer: Davey! duration=859ms; Flags=0, FrameTimelineVsyncId=84617, IntendedVsync=958008460100, Vsync=958158460085, InputEventId=0, HandleInputStart=958159553040, AnimationStart=958159556536, PerformTraversalsStart=958159561486, DrawStart=958182762279, FrameDeadline=958158454549, FrameInterval=958159438346, FrameStartTime=16666665, SyncQueued=958188630461, SyncStart=958188674864, IssueDrawCommandsStart=958189889424, SwapBuffers=958708218921, FrameCompleted=958867904250, DequeueBufferDuration=4349, QueueBufferDuration=316972, GpuCompleted=958867904250, SwapBuffersCompleted=958850903520, DisplayPresentTime=-2025242260665997851, CommandSubmissionCompleted=958708218921, 
+12-31 15:45:44.628  2540  2575 D EGL_emulation: app_time_stats: avg=388.32ms min=125.59ms max=730.05ms count=3
+12-31 15:45:44.630  2540  2540 I ImeTracker: app.gumpaper.debug:3af9964b: onShown
+12-31 15:45:44.635  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 303 ms.
+12-31 15:45:45.166  1525  1683 D EGL_emulation: app_time_stats: avg=589.03ms min=172.60ms max=1005.46ms count=2
+12-31 15:45:45.406  2540  2540 I ImeTracker: app.gumpaper.debug:2dfe3fd3: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:45.429  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@ae7b61f
+12-31 15:45:45.430  2540  2540 I ImeTracker: app.gumpaper.debug:57069b3f: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:45.459  2540  2540 E ImeBackDispatcher: Ime callback not found. Ignoring unregisterReceivedCallback. callbackId: 156976003
+12-31 15:45:45.464  2540  2540 I ImeTracker: app.gumpaper.debug:57069b3f: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-31 15:45:45.727  1270  1600 D EGL_emulation: app_time_stats: avg=1032.56ms min=417.79ms max=1647.33ms count=2
+12-31 15:45:45.971  2540  3504 D InteractionJankMonitor: begin failed due to timeout, CUJ=IME_INSETS_ANIMATION
+12-31 15:45:45.987  2540  2575 D EGL_emulation: app_time_stats: avg=317.82ms min=181.08ms max=602.34ms count=4
+12-31 15:45:46.051  2540  2540 I ImeTracker: app.gumpaper.debug:235e6de: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-31 15:45:46.052   517  1805 I ImeTracker: app.gumpaper.debug:235e6de: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:46.053  2540  2540 I ImeTracker: app.gumpaper.debug:2dfe3fd3: onHidden
+12-31 15:45:46.304  2540  2540 I ImeTracker: app.gumpaper.debug:eabc0ce2: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-31 15:45:46.317  2540  2540 D InputMethodManager: showSoftInput() view=app.gumpaper.app.letters.LetterBox{eaafe96 VFED..CL. .F...... 0,0-118,352 aid=1073741825} flags=1 reason=SHOW_SOFT_INPUT
+12-31 15:45:46.323  1525  1525 I LatinIME: Starting input. Cursor position = 0,0
+12-31 15:45:46.819  2540  2540 D InsetsController: show(ime(), fromIme=true)
+12-31 15:45:46.823  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 84838, 266725822, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:46.823  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 84838, 266725822, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:46.823  1270  1965 V PerfettoTrigger: Triggering /system/bin/trigger_perfetto com.android.telemetry.interaction-jank-monitor-60
+12-31 15:45:46.911  1525  1683 D EGL_emulation: app_time_stats: avg=872.31ms min=612.99ms max=1131.64ms count=2
+12-31 15:45:46.925  1270  1600 D EGL_emulation: app_time_stats: avg=599.33ms min=399.06ms max=799.59ms count=2
+12-31 15:45:47.055  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 84973, 20703214, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:47.055  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 84973, 20703214, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:47.270  2540  2575 D EGL_emulation: app_time_stats: avg=320.89ms min=189.07ms max=452.24ms count=4
+12-31 15:45:47.279  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 339 ms.
+12-31 15:45:47.417  2540  2540 I ImeTracker: app.gumpaper.debug:eabc0ce2: onShown
+12-31 15:45:48.112  2526  2534 I app_process: NativeAlloc concurrent copying GC freed 323(47KB) AllocSpace objects, 0(0B) LOS objects, 91% free, 147KB/1683KB, paused 7.032ms,6us total 44.306ms
+12-31 15:45:48.113  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:48.113  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:48.113  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:48.113  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:48.113  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:48.113  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:48.113  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:48.113  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:48.113  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:48.113  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:48.472  2540  2575 D EGL_emulation: app_time_stats: avg=240.30ms min=124.81ms max=463.21ms count=5
+12-31 15:45:48.478  2540  2540 I ImeTracker: app.gumpaper.debug:d0d825bb: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:48.516  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@f053eb8
+12-31 15:45:48.521  2540  2540 I ImeTracker: app.gumpaper.debug:65f42955: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:48.521   517  1723 I ImeTracker: app.gumpaper.debug:65f42955: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:48.563  2540  2540 E ImeBackDispatcher: Ime callback not found. Ignoring unregisterReceivedCallback. callbackId: 156976003
+12-31 15:45:48.596  1525  1683 D EGL_emulation: app_time_stats: avg=561.48ms min=128.99ms max=967.75ms count=3
+12-31 15:45:48.633  1270  1600 D EGL_emulation: app_time_stats: avg=1707.95ms min=1707.95ms max=1707.95ms count=1
+12-31 15:45:49.028  2540  2540 I ImeTracker: app.gumpaper.debug:91bd199f: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-31 15:45:49.029   517  2255 I ImeTracker: app.gumpaper.debug:91bd199f: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:49.030  2540  2540 I ImeTracker: app.gumpaper.debug:d0d825bb: onHidden
+12-31 15:45:49.711  2540  2575 D EGL_emulation: app_time_stats: avg=619.09ms min=495.89ms max=742.29ms count=2
+12-31 15:45:49.768  2540  2684 I OpenGLRenderer: Davey! duration=790ms; Flags=0, FrameTimelineVsyncId=85221, IntendedVsync=963175121015, Vsync=963175121015, InputEventId=0, HandleInputStart=963180050392, AnimationStart=963180053498, PerformTraversalsStart=963180056834, DrawStart=963194211859, FrameDeadline=963541787667, FrameInterval=963180036927, FrameStartTime=16666666, SyncQueued=963204283036, SyncStart=963500556989, IssueDrawCommandsStart=963501859112, SwapBuffers=964076830013, FrameCompleted=964262283077, DequeueBufferDuration=4158, QueueBufferDuration=274633, GpuCompleted=964262283077, SwapBuffersCompleted=964242941622, DisplayPresentTime=-1, CommandSubmissionCompleted=964076830013, 
+12-31 15:45:50.310  2540  2540 I ImeTracker: app.gumpaper.debug:2fca7e9c: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-31 15:45:50.332  2540  2540 D InputMethodManager: showSoftInput() view=app.gumpaper.app.letters.LetterBox{30374e7 VFED..CL. .F...... 0,0-64,175 aid=1073741826} flags=1 reason=SHOW_SOFT_INPUT
+12-31 15:45:50.337  1525  1525 I LatinIME: Starting input. Cursor position = 0,0
+12-31 15:45:50.727  1270  1600 D EGL_emulation: app_time_stats: avg=2093.98ms min=2093.98ms max=2093.98ms count=1
+12-31 15:45:50.863  2540  2575 D EGL_emulation: app_time_stats: avg=230.32ms min=128.61ms max=406.59ms count=5
+12-31 15:45:50.865  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 85152, 140066555, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:50.865  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 85152, 140066555, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:50.865  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-60 - not enough time since last trigger
+12-31 15:45:50.986  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 85381, 100746992, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:50.986  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 85381, 100746992, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:50.987  2540  2540 D InsetsController: show(ime(), fromIme=true)
+12-31 15:45:50.992  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-60 - not enough time since last trigger
+12-31 15:45:51.391  2540  2540 I ImeTracker: app.gumpaper.debug:2fca7e9c: onShown
+12-31 15:45:51.402  1525  1525 W RichInputConnection: Slow InputConnection: GET_TEXT_AFTER_CURSOR took 276 ms.
+12-31 15:45:51.515  1525  2665 I OpenGLRenderer: Davey! duration=759ms; Flags=0, FrameTimelineVsyncId=85388, IntendedVsync=965158454269, Vsync=965541787587, InputEventId=0, HandleInputStart=965557019131, AnimationStart=965557019471, PerformTraversalsStart=965557019661, DrawStart=965557173398, FrameDeadline=965541787587, FrameInterval=965556225728, FrameStartTime=16666666, SyncQueued=965558024468, SyncStart=965558042702, IssueDrawCommandsStart=965558253617, SwapBuffers=965695198121, FrameCompleted=965917741839, DequeueBufferDuration=4809, QueueBufferDuration=44125765, GpuCompleted=965917741839, SwapBuffersCompleted=965827022150, DisplayPresentTime=0, CommandSubmissionCompleted=965695198121, 
+12-31 15:45:51.598  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:51.598  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:51.598  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:51.598  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:51.598  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:51.653  1525  1525 W RichInputConnection: Slow InputConnection: GET_WORD_RANGE_AT_CURSOR took 251 ms.
+12-31 15:45:51.971  2540  2575 D EGL_emulation: app_time_stats: avg=368.84ms min=263.05ms max=521.79ms count=3
+12-31 15:45:52.282  2540  2540 I ImeTracker: app.gumpaper.debug:afb94362: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:52.453  1270  1600 D EGL_emulation: app_time_stats: avg=862.88ms min=298.34ms max=1427.41ms count=2
+12-31 15:45:52.455  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@d9e01d
+12-31 15:45:52.456  2540  2540 I ImeTracker: app.gumpaper.debug:dbaf7f23: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:52.456   517   905 I ImeTracker: app.gumpaper.debug:dbaf7f23: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:52.459  2540  2540 E ImeBackDispatcher: Ime callback not found. Ignoring unregisterReceivedCallback. callbackId: 156976003
+12-31 15:45:52.589  1525  1683 D EGL_emulation: app_time_stats: avg=536.31ms min=314.88ms max=780.03ms count=3
+12-31 15:45:52.939  2540  2540 I ImeTracker: app.gumpaper.debug:743d7505: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-31 15:45:52.939   517   905 I ImeTracker: app.gumpaper.debug:743d7505: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:52.940  2540  2540 I ImeTracker: app.gumpaper.debug:afb94362: onHidden
+12-31 15:45:53.143  2540  2575 D EGL_emulation: app_time_stats: avg=281.61ms min=131.80ms max=480.89ms count=4
+12-31 15:45:53.970   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:45:54.485  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:54.485  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:54.485  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:54.485  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:54.485  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:54.485  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:54.485  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:54.485  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:54.485  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:54.485  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:54.485  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:54.485  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:54.485  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:54.485  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:54.485  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:54.775  2540  2575 D EGL_emulation: app_time_stats: avg=816.02ms min=772.72ms max=859.33ms count=2
+12-31 15:45:55.091  2540  2540 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@app.gumpaper.debug>
+12-31 15:45:55.871  2540  2575 D EGL_emulation: app_time_stats: avg=361.87ms min=68.84ms max=876.71ms count=3
+12-31 15:45:56.093  2540  2540 I ImeTracker: app.gumpaper.debug:e11ac20: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+12-31 15:45:56.101  2540  2540 D InputMethodManager: showSoftInput() view=app.gumpaper.app.letters.LetterBox{4af9566 VFED..CL. .F...... 0,0-37,86 aid=1073741827} flags=1 reason=SHOW_SOFT_INPUT
+12-31 15:45:56.106  1525  1525 I LatinIME: Starting input. Cursor position = 0,0
+12-31 15:45:56.511  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 85533, 274625804, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:56.516  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 85533, 274625804, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:56.516  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-60 - not enough time since last trigger
+12-31 15:45:56.517  1270  1600 D EGL_emulation: app_time_stats: avg=4063.92ms min=4063.92ms max=4063.92ms count=1
+12-31 15:45:56.658  2540  2540 D InsetsController: show(ime(), fromIme=true)
+12-31 15:45:56.980  2540  2575 D EGL_emulation: app_time_stats: avg=218.91ms min=107.04ms max=467.09ms count=5
+12-31 15:45:56.982  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 85797, 175256500, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:56.982  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 85797, 175256500, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:56.982  2540  2540 I ImeTracker: app.gumpaper.debug:e11ac20: onShown
+12-31 15:45:56.982  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-60 - not enough time since last trigger
+12-31 15:45:57.156  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:57.157  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:57.157  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:57.157  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:57.157  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:57.157  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:45:57.157  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:45:57.157  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:45:57.157  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:45:57.157  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:45:57.782  2540  2540 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@app.gumpaper.debug>
+12-31 15:45:57.920  2540  2540 I ImeTracker: app.gumpaper.debug:73f20a52: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:57.937  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@156976003 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@f11aca1
+12-31 15:45:57.952  2540  2540 I ImeTracker: app.gumpaper.debug:c5deb5f5: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:45:57.954   517  2274 I ImeTracker: app.gumpaper.debug:c5deb5f5: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:57.987  1270  1600 D EGL_emulation: app_time_stats: avg=734.97ms min=282.06ms max=1187.87ms count=2
+12-31 15:45:57.990  2540  2540 E ImeBackDispatcher: Ime callback not found. Ignoring unregisterReceivedCallback. callbackId: 156976003
+12-31 15:45:58.055  1525  1683 D EGL_emulation: app_time_stats: avg=469.74ms min=159.18ms max=627.93ms count=3
+12-31 15:45:58.326  2540  2575 D EGL_emulation: app_time_stats: avg=288.21ms min=28.88ms max=630.84ms count=4
+12-31 15:45:58.333  2540  2540 I ImeTracker: app.gumpaper.debug:73ec691c: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+12-31 15:45:58.334  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 10, 85972, 74425933, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:58.334  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 10, 85972, 74425933, CUJ=J<TASKBAR_EXPAND>
+12-31 15:45:58.334  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-60 - not enough time since last trigger
+12-31 15:45:58.337   517  1723 I ImeTracker: app.gumpaper.debug:73ec691c: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:45:58.338  2540  2540 I ImeTracker: app.gumpaper.debug:73f20a52: onHidden
+12-31 15:45:59.276  2540  2540 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@app.gumpaper.debug>
+12-31 15:45:59.640   837   878 D SplashScreenView: Build android.window.SplashScreenView{9e264e1 V.E...... ......ID 0,0-0,0}
+12-31 15:45:59.640   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:45:59.640   837   878 D SplashScreenView: Branding: view: android.view.View{727b206 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:45:59.641  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@55715bb in: PAUSED
+12-31 15:45:59.642  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@55715bb
+12-31 15:45:59.695   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:45:59.972   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:46:00.120   837   889 D EGL_emulation: app_time_stats: avg=5902.90ms min=86.10ms max=23267.94ms count=4
+12-31 15:46:00.121  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:46:00.316  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:46:00.316  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:46:00.319  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:46:00.381  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@55715bb in: STOPPED
+12-31 15:46:00.381  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@55715bb
+12-31 15:46:00.382  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@55715bb in: DESTROYED
+12-31 15:46:00.383  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:46:00.383  2540  2560 I TestRunner: finished: titlesOnBooksAndDividers(app.gumpaper.app.LetteringTest)

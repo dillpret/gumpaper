@@ -1,0 +1,2 @@
+12-31 15:30:13.233  2508  2525 I TestRunner: started: aPartRubbedOutLeavesTheOtherFlecksAlone(app.gumpaper.ink.FinishTest)
+12-31 15:30:13.355  2508  2525 I TestRunner: finished: aPartRubbedOutLeavesTheOtherFlecksAlone(app.gumpaper.ink.FinishTest)

@@ -1,0 +1,171 @@
+12-31 15:32:35.522  2540  2560 I TestRunner: started: aBiblesMarginsNarrowToTheWriting(app.gumpaper.app.ChangeBookTest)
+12-31 15:32:35.578   517   988 W InputManager-JNI: Input channel object '546602 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:32:35.579  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:32:35.690   837   878 D SplashScreenView: Build android.window.SplashScreenView{35323bb V.E...... ......ID 0,0-0,0}
+12-31 15:32:35.690   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:32:35.690   837   878 D SplashScreenView: Branding: view: android.view.View{ceb60d8 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:32:35.719  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:32:35.719  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:32:35.720  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:32:35.735   517  1684 I ImeTracker: com.android.launcher3:b12472ec: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:32:35.735   517  1684 I ImeTracker: com.android.launcher3:b12472ec: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:32:35.782   837   889 D EGL_emulation: app_time_stats: avg=4324.04ms min=56.13ms max=12814.92ms count=3
+12-31 15:32:35.794  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@d4c9746 in: PRE_ON_CREATE
+12-31 15:32:35.794  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:32:35.922  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@d4c9746 in: CREATED
+12-31 15:32:35.923  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@d4c9746
+12-31 15:32:35.934  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@d4c9746 in: STARTED
+12-31 15:32:35.935  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@d4c9746
+12-31 15:32:35.936  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@d4c9746 in: RESUMED
+12-31 15:32:35.936  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@d4c9746
+12-31 15:32:35.976  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:36.346  2611  2611 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f970438
+12-31 15:32:36.384   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@b4f6821
+12-31 15:32:36.410   517  2232 W InputManager-JNI: Input channel object '7d1e161 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:32:36.414   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:32:36.426   837   877 I Choreographer: Skipped 32 frames!  The application may be doing too much work on its main thread.
+12-31 15:32:36.426   837   877 I Choreographer: Skipped 32 frames!  The application may be doing too much work on its main thread.
+12-31 15:32:36.433   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +733ms
+12-31 15:32:36.463  2540  2540 I Choreographer: Skipped 30 frames!  The application may be doing too much work on its main thread.
+12-31 15:32:36.473   517  1135 W InputManager-JNI: Input channel object '8f1ce5e app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:32:36.540  1270  1297 I ImeTracker: com.android.launcher3:9ca6c192: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:32:36.546   517  1684 I ImeTracker: com.android.launcher3:9ca6c192: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:32:36.588  1270  1270 W FrameTracker: Missed App frame:UNKNOWN: 74, 13131, 0, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:32:36.588  1270  1270 W FrameTracker: Missed SF frame:UNKNOWN: 74, 13131, 0, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:32:36.588  1270  1270 W FrameTracker: Missing HWUI jank callback for vsyncId: 13131, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:32:36.654   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@98aab8f
+12-31 15:32:36.657   517  1135 W InputManager-JNI: Input channel object '27b13e9 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:32:36.820   837   889 D EGL_emulation: app_time_stats: avg=318.85ms min=6.03ms max=779.12ms count=3
+12-31 15:32:37.083  2540  2643 I OpenGLRenderer: Davey! duration=949ms; Flags=0, FrameTimelineVsyncId=13116, IntendedVsync=170491819389, Vsync=170991819369, InputEventId=0, HandleInputStart=170998376204, AnimationStart=170998380021, PerformTraversalsStart=170998446205, DrawStart=170999495665, FrameDeadline=170875152707, FrameInterval=170994778596, FrameStartTime=16666666, SyncQueued=171030624289, SyncStart=171058510715, IssueDrawCommandsStart=171058562041, SwapBuffers=171195427588, FrameCompleted=171469688535, DequeueBufferDuration=20516889, QueueBufferDuration=286524, GpuCompleted=171467810216, SwapBuffersCompleted=171469688535, DisplayPresentTime=0, CommandSubmissionCompleted=171195427588, 
+12-31 15:32:37.217  2540  2540 I Choreographer: Skipped 37 frames!  The application may be doing too much work on its main thread.
+12-31 15:32:37.458   517  2232 I ImeTracker: app.gumpaper.debug:49f8e87a: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:32:37.459   517  2232 I ImeTracker: app.gumpaper.debug:49f8e87a: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:32:37.499   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:32:37.831  2540  2643 I OpenGLRenderer: Davey! duration=808ms; Flags=0, FrameTimelineVsyncId=13321, IntendedVsync=171125152697, Vsync=171741819339, InputEventId=0, HandleInputStart=171749000432, AnimationStart=171749003368, PerformTraversalsStart=171749039345, DrawStart=171749480870, FrameDeadline=172025152661, FrameInterval=171748390183, FrameStartTime=16666666, SyncQueued=171757086859, SyncStart=171986158345, IssueDrawCommandsStart=171986229829, SwapBuffers=172052487409, FrameCompleted=172162308151, DequeueBufferDuration=3577, QueueBufferDuration=222946, GpuCompleted=172162308151, SwapBuffersCompleted=172150856187, DisplayPresentTime=2207613190144, CommandSubmissionCompleted=172052487409, 
+12-31 15:32:37.867   517   526 I system_server: NativeAlloc concurrent copying GC freed 38454(1653KB) AllocSpace objects, 2(40KB) LOS objects, 49% free, 16MB/33MB, paused 40us,41us total 317.482ms
+12-31 15:32:38.016  2540  2575 D EGL_emulation: app_time_stats: avg=331.92ms min=164.71ms max=588.52ms count=5
+12-31 15:32:38.783  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 156269(5139KB) AllocSpace objects, 2(36KB) LOS objects, 50% free, 17MB/35MB, paused 23us,11us total 155.249ms
+12-31 15:32:39.145  2540  2575 D EGL_emulation: app_time_stats: avg=185.88ms min=162.57ms max=225.51ms count=6
+12-31 15:32:40.298  2540  2575 D EGL_emulation: app_time_stats: avg=160.90ms min=137.87ms max=202.53ms count=7
+12-31 15:32:41.432  2540  2575 D EGL_emulation: app_time_stats: avg=160.26ms min=90.30ms max=189.30ms count=7
+12-31 15:32:42.536  2540  2575 D EGL_emulation: app_time_stats: avg=156.96ms min=114.90ms max=189.48ms count=7
+12-31 15:32:42.727  2540  2560 W SurfaceComposerClient: Sync transaction timed out waiting for commit callback.
+12-31 15:32:43.404  2540  2540 D AutofillManager: Fill dialog is enabled:false, hints=[]
+12-31 15:32:43.673  2540  2540 D AutofillManager: notifyViewEnteredForFillDialog:1073741824
+12-31 15:32:43.867   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:32:43.996  2540  2575 D EGL_emulation: app_time_stats: avg=206.63ms min=78.83ms max=589.80ms count=7
+12-31 15:32:45.123  2540  2548 W .gumpaper.debug: Cleared Reference was only reachable from finalizer (only reported once)
+12-31 15:32:45.135  2540  2575 D EGL_emulation: app_time_stats: avg=189.42ms min=50.81ms max=763.76ms count=6
+12-31 15:32:45.772   396  1610 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-31 15:32:45.773   396  1610 D AF::TrackHandle: OpPlayAudio: track:57 usage:13 not muted
+12-31 15:32:45.775   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:32:45.775   396  1610 D audioserver: -129
+12-31 15:32:45.777   396  1610 D audioserver: FGS Logger Transaction failed
+12-31 15:32:45.777   396  1610 D audioserver: -129
+12-31 15:32:45.821  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:45.822   396   492 D AudioFlinger: mixer(0x7f5022148930) throttle end: throttle time(33)
+12-31 15:32:45.938   396   492 D audioserver: FGS Logger Transaction failed
+12-31 15:32:45.938   396   492 D audioserver: -129
+12-31 15:32:46.156  2540  2575 D EGL_emulation: app_time_stats: avg=89.62ms min=22.43ms max=395.22ms count=11
+12-31 15:32:47.236  2540  2575 D EGL_emulation: app_time_stats: avg=152.60ms min=89.41ms max=184.57ms count=7
+12-31 15:32:48.251  2540  2575 D EGL_emulation: app_time_stats: avg=168.27ms min=121.78ms max=191.52ms count=6
+12-31 15:32:48.856   342  2604 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 572288
+12-31 15:32:49.408  2540  2575 D EGL_emulation: app_time_stats: avg=159.96ms min=121.10ms max=188.03ms count=7
+12-31 15:32:50.571  2540  2575 D EGL_emulation: app_time_stats: avg=163.19ms min=92.76ms max=195.73ms count=7
+12-31 15:32:50.880  2540  2548 I .gumpaper.debug: NativeAlloc concurrent copying GC freed 55886(1968KB) AllocSpace objects, 2(36KB) LOS objects, 50% free, 17MB/35MB, paused 23us,12us total 145.539ms
+12-31 15:32:51.694  2540  2575 D EGL_emulation: app_time_stats: avg=159.46ms min=92.32ms max=183.57ms count=7
+12-31 15:32:52.292  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:32:52.292  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:32:52.292  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:32:52.292  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:32:52.292  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:32:52.292  2526  2536 W System  : A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+12-31 15:32:52.292  2526  2536 W System  : java.lang.Throwable: Explicit termination method 'HardwareBuffer.close' not called
+12-31 15:32:52.292  2526  2536 W System  : 	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java:288)
+12-31 15:32:52.292  2526  2536 W System  : 	at dalvik.system.CloseGuard.open(CloseGuard.java:257)
+12-31 15:32:52.292  2526  2536 W System  : 	at android.hardware.HardwareBuffer.<init>(HardwareBuffer.java:266)
+12-31 15:32:53.409   517  2602 D WifiNl80211Manager: Scan result ready event
+12-31 15:32:53.409   517  2602 D WifiNative: Scan result ready event
+12-31 15:32:53.727  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.728  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.728  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.729  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.730  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.730  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.731  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.732  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.732  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.733  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.733  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.734  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.735  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.736  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.736  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.737  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.737  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.738  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.739  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.739  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.740  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.740  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.741  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.742  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.742  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.743  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.744  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.744  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.745  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.745  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.746  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.747  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.747  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.748  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.748  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.749  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.750  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.750  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.751  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.751  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.752  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.752  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.753  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.754  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.754  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.755  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.756  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.756  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.757  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.757  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.758  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.759  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.759  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.760  2540  2540 W LatencyDataPool: Pool is empty; allocating a LatencyData. You should have preallocated more instances.
+12-31 15:32:53.865   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:32:54.209  2540  2575 D EGL_emulation: app_time_stats: avg=2514.57ms min=2514.57ms max=2514.57ms count=1
+12-31 15:32:54.369  2540  2608 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:32:55.240  2540  2575 D EGL_emulation: app_time_stats: avg=203.99ms min=127.37ms max=419.03ms count=5
+12-31 15:32:55.971  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:32:56.274  2540  2575 D EGL_emulation: app_time_stats: avg=206.70ms min=75.42ms max=401.47ms count=5
+12-31 15:32:57.451  2540  2575 D EGL_emulation: app_time_stats: avg=165.29ms min=101.01ms max=201.62ms count=7
+12-31 15:32:58.606  2540  2575 D EGL_emulation: app_time_stats: avg=161.00ms min=92.11ms max=185.15ms count=7
+12-31 15:32:59.629  2540  2575 D EGL_emulation: app_time_stats: avg=169.14ms min=155.17ms max=179.42ms count=6
+12-31 15:33:00.070   837   889 D EGL_emulation: app_time_stats: avg=5751.63ms min=126.43ms max=22534.12ms count=4
+12-31 15:33:00.732  2540  2575 D EGL_emulation: app_time_stats: avg=153.18ms min=112.08ms max=188.28ms count=7
+12-31 15:33:01.769  2540  2575 D EGL_emulation: app_time_stats: avg=168.77ms min=155.87ms max=191.71ms count=6
+12-31 15:33:02.282   837   878 D SplashScreenView: Build android.window.SplashScreenView{7948947 V.E...... ......ID 0,0-0,0}
+12-31 15:33:02.282   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:33:02.282   837   878 D SplashScreenView: Branding: view: android.view.View{ffc4574 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:33:02.324  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@d4c9746 in: PAUSED
+12-31 15:33:02.329  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@d4c9746
+12-31 15:33:02.433   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:33:02.539  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:33:03.073  2611  2611 I Choreographer: Skipped 34 frames!  The application may be doing too much work on its main thread.
+12-31 15:33:03.083  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:33:03.084  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:33:03.086  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:33:03.093  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@d4c9746 in: STOPPED
+12-31 15:33:03.097  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@d4c9746
+12-31 15:33:03.100   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:33:03.111  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@d4c9746 in: DESTROYED
+12-31 15:33:03.111  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:33:03.116  2540  2560 I TestRunner: finished: aBiblesMarginsNarrowToTheWriting(app.gumpaper.app.ChangeBookTest)

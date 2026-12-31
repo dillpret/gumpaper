@@ -1,0 +1,185 @@
+12-31 15:33:42.035  2690  2710 I TestRunner: started: writingGoesOnAndIsSavedOnceThereIsRoom(app.gumpaper.app.FailureScreenTest)
+12-31 15:33:42.077   837   889 D EGL_emulation: app_time_stats: avg=2619.85ms min=21.38ms max=7737.09ms count=3
+12-31 15:33:42.114  2690  2710 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:33:42.134   517   582 I ImeTracker: com.android.launcher3:2205de22: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:33:42.134   517   582 I ImeTracker: com.android.launcher3:2205de22: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:33:42.246   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@425f30d
+12-31 15:33:42.247   517   582 W InputManager-JNI: Input channel object 'ded9b11 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:33:42.327   837   878 D SplashScreenView: Build android.window.SplashScreenView{c5d6d21 V.E...... ......ID 0,0-0,0}
+12-31 15:33:42.327   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:33:42.327   837   878 D SplashScreenView: Branding: view: android.view.View{38db546 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:33:42.329   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:33:42.333  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:33:42.334  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:33:42.334  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:33:42.380  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@99f2265 in: PRE_ON_CREATE
+12-31 15:33:42.380  2690  2690 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:33:42.471   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 12101(847KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 12MB/25MB, paused 22us,37us total 419.098ms
+12-31 15:33:42.495  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@bfb8c6c
+12-31 15:33:42.503   517   530 W InputManager-JNI: Input channel object '9da6a81 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:33:42.613  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@99f2265 in: CREATED
+12-31 15:33:42.613  2690  2690 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@99f2265
+12-31 15:33:42.614  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@99f2265 in: STARTED
+12-31 15:33:42.614  2690  2690 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@99f2265
+12-31 15:33:42.619  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@99f2265 in: RESUMED
+12-31 15:33:42.619  2690  2690 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@99f2265
+12-31 15:33:42.682  2690  2690 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:33:42.824  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 25172, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:33:42.825  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:33:43.006   517   526 I system_server: NativeAlloc concurrent copying GC freed 40222(1692KB) AllocSpace objects, 1(20KB) LOS objects, 49% free, 16MB/33MB, paused 30us,71us total 250.422ms
+12-31 15:33:43.010  1270  1279 I droid.launcher3: NativeAlloc concurrent copying GC freed 8374(454KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5180KB/10MB, paused 19us,32us total 183.229ms
+12-31 15:33:43.013   517   536 W ziparchive: Unable to open '/data/app/~~vG-4om3xeZ9hoRliialwBQ==/app.gumpaper.debug-173JOMNCR9Pq9sUG6oQXyg==/base.dm': No such file or directory
+12-31 15:33:43.014   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +733ms
+12-31 15:33:43.026   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@e82ba5d
+12-31 15:33:43.042   517  1685 W InputManager-JNI: Input channel object '45108e0 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:33:43.153  1270  1297 I ImeTracker: com.android.launcher3:69dad0f9: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:33:43.153   517  1723 I ImeTracker: com.android.launcher3:69dad0f9: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:33:43.161   837   889 D EGL_emulation: app_time_stats: avg=269.97ms min=70.79ms max=561.16ms count=4
+12-31 15:33:43.313   517  2232 I ImeTracker: app.gumpaper.debug:2774b66c: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:33:43.316   517  2232 I ImeTracker: app.gumpaper.debug:2774b66c: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:33:44.213  2690  2716 D EGL_emulation: app_time_stats: avg=131.59ms min=109.27ms max=148.73ms count=9
+12-31 15:33:44.695   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:33:45.266  2690  2716 D EGL_emulation: app_time_stats: avg=115.28ms min=72.19ms max=149.99ms count=9
+12-31 15:33:46.285  2690  2716 D EGL_emulation: app_time_stats: avg=121.05ms min=97.68ms max=175.93ms count=8
+12-31 15:33:47.363  2690  2716 D EGL_emulation: app_time_stats: avg=114.37ms min=72.35ms max=153.01ms count=9
+12-31 15:33:48.482  2690  2716 D EGL_emulation: app_time_stats: avg=109.28ms min=77.26ms max=144.15ms count=10
+12-31 15:33:49.516  2690  2716 D EGL_emulation: app_time_stats: avg=124.98ms min=102.71ms max=144.13ms count=8
+12-31 15:33:50.428  2690  2788 W GumPaper: saving failed
+12-31 15:33:50.428  2690  2788 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.Store.insertMark(Store.kt:727)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:19)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:15)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.recordWrite$lambda$1(Edits.kt:98)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$submit$1$1.invoke(SaveQueue.kt:72)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$submit$1$1.invoke(SaveQueue.kt:72)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saves$lambda$0$0(AppGraph.kt:111)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$YVco3nCUnpC7DvKa2s06FfrGftc(Unknown Source:0)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda17.run(D8$$SyntheticClass:0)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:33:50.428  2690  2788 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:33:50.601  2690  2716 D EGL_emulation: app_time_stats: avg=134.43ms min=81.95ms max=238.53ms count=8
+12-31 15:33:50.602  2690  2752 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:33:50.941  2690  2788 W GumPaper: saving failed
+12-31 15:33:50.941  2690  2788 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.Store.insertMark(Store.kt:727)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:19)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:15)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.recordWrite$lambda$1(Edits.kt:98)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saves$lambda$0$0(AppGraph.kt:111)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$YVco3nCUnpC7DvKa2s06FfrGftc(Unknown Source:0)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda17.run(D8$$SyntheticClass:0)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:33:50.941  2690  2788 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:33:51.608  2690  2716 D EGL_emulation: app_time_stats: avg=122.93ms min=105.08ms max=140.11ms count=8
+12-31 15:33:51.945  2690  2788 W GumPaper: saving failed
+12-31 15:33:51.945  2690  2788 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.Store.insertMark(Store.kt:727)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:19)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:15)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.recordWrite$lambda$1(Edits.kt:98)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$failed$1$1.invoke(SaveQueue.kt:126)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.saves$lambda$0$0(AppGraph.kt:111)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.$r8$lambda$YVco3nCUnpC7DvKa2s06FfrGftc(Unknown Source:0)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda17.run(D8$$SyntheticClass:0)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:33:51.945  2690  2788 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:33:52.003  2690  2788 W GumPaper: saving failed
+12-31 15:33:52.003  2690  2788 W GumPaper: android.database.sqlite.SQLiteConstraintException: database or disk is full (code 1811 SQLITE_CONSTRAINT_TRIGGER)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.nativeExecute(Native Method)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteConnection.execute(SQLiteConnection.java:730)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteSession.execute(SQLiteSession.java:621)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.database.sqlite.SQLiteStatement.execute(SQLiteStatement.java:47)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.exec(AndroidDb.kt:48)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.Store.insertMark(Store.kt:727)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:19)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.apply(Edits.kt:15)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits.recordWrite$lambda$1(Edits.kt:98)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.Edits$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush$lambda$1$0(SaveQueue.kt:88)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.$r8$lambda$2wZlJ1GKFOlPxx7E7RL4zrG-y0E(Unknown Source:0)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue$$ExternalSyntheticLambda4.invoke(D8$$SyntheticClass:0)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.app.data.AndroidDb.transaction(AndroidDb.kt:67)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.store.SaveQueue.flush(SaveQueue.kt:88)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.app.FailureScreenTest.marks$lambda$0(FailureScreenTest.kt:146)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.app.FailureScreenTest$$ExternalSyntheticLambda15.invoke(D8$$SyntheticClass:0)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph.onSaveThread$lambda$0(AppGraph.kt:154)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at app.gumpaper.app.graph.AppGraph$$ExternalSyntheticLambda20.run(D8$$SyntheticClass:0)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:33:52.003  2690  2788 W GumPaper: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:33:52.534  2690  2889 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:33:52.695  2690  2716 D EGL_emulation: app_time_stats: avg=154.41ms min=88.95ms max=265.19ms count=7
+12-31 15:33:54.020   837   878 D SplashScreenView: Build android.window.SplashScreenView{1b70131 V.E...... ......ID 0,0-0,0}
+12-31 15:33:54.020   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:33:54.020   837   878 D SplashScreenView: Branding: view: android.view.View{a2ea016 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:33:54.025  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@99f2265 in: PAUSED
+12-31 15:33:54.028  2690  2690 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@99f2265
+12-31 15:33:54.124  2690  2716 D EGL_emulation: app_time_stats: avg=473.21ms min=75.46ms max=1236.36ms count=3
+12-31 15:33:54.129   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:33:54.360  2753  2772 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:33:54.607  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:33:54.607  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:33:54.607  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:33:54.670   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:33:54.869   517   540 W system_server: Long monitor contention with owner binder:517_1 (530) at android.content.res.Configuration com.android.server.wm.ActivityTaskManagerService.getGlobalConfigurationForPid(int)(ActivityTaskManagerService.java:1133) waiters=0 in void com.android.server.wm.WindowSurfacePlacer$Traverser.run() for 113ms
+12-31 15:33:55.029   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2497f6d
+12-31 15:33:55.066   517  2255 W InputManager-JNI: Input channel object '51db321 Splash Screen app.gumpaper.debug.test (client)' was disposed without first being removed with the input manager!
+12-31 15:33:55.068  2753  2753 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@2d9e421
+12-31 15:33:55.123  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@99f2265 in: STOPPED
+12-31 15:33:55.123  2690  2690 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@99f2265
+12-31 15:33:55.126  2690  2690 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@99f2265 in: DESTROYED
+12-31 15:33:55.128  2690  2690 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:33:55.139   837   889 D EGL_emulation: app_time_stats: avg=2989.37ms min=18.45ms max=11833.88ms count=4
+12-31 15:33:55.154  2690  2690 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@3525690
+12-31 15:33:55.190   517  2232 W InputManager-JNI: Input channel object 'd853e15 app.gumpaper.debug.test/androidx.test.core.app.InstrumentationActivityInvoker$EmptyActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:33:55.195   517  1685 I ImeTracker: com.android.launcher3:c6062577: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:33:55.195   517  1685 I ImeTracker: com.android.launcher3:c6062577: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:33:55.413   517   988 W InputManager-JNI: Input channel object '5663909 app.gumpaper.debug/app.gumpaper.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-31 15:33:55.563  2690  2710 I TestRunner: finished: writingGoesOnAndIsSavedOnceThereIsRoom(app.gumpaper.app.FailureScreenTest)

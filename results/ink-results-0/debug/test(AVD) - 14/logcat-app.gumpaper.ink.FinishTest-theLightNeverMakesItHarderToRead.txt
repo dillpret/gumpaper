@@ -1,0 +1,418 @@
+12-31 15:29:41.607  2508  2525 I TestRunner: started: theLightNeverMakesItHarderToRead(app.gumpaper.ink.FinishTest)
+12-31 15:29:42.063   143   143 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-31 15:29:42.063  2508  2525 I Gralloc4: mapper 4.x is not supported
+12-31 15:29:42.082  2508  2527 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-31 15:29:42.082  2508  2527 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-31 15:29:42.084  2508  2527 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-31 15:29:42.097  2508  2527 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:42.116  2508  2525 D CompatibilityChangeReporter: Compat change id reported: 236825255; UID 10141; state: ENABLED
+12-31 15:29:42.118  2508  2525 W OpenGLRenderer: Unknown dataspace 0
+12-31 15:29:42.125  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:42.224  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:42.502  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:42.507   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:29:42.718  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:42.875  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:42.988  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.098  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.181  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.263  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.331  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.397  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.451  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.502  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.556  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.628  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.682  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.735  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.786  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.947  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:43.962  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.016  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.069  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.123  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.183  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.238  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.300  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.359  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.415  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.468  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.521  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.578   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:29:44.580  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.636  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.690  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.741  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.803  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.955  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:44.971  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.024  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.077  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.130  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.183  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.244  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.298  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.351  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.405  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.460  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.489  1062  1062 D BatteryUsageBroadcastReceiver: onReceive:android.intent.action.BATTERY_LEVEL_CHANGED
+12-31 15:29:45.491  1062  1062 D BatteryUsageBroadcastReceiver: fetch data because of event: ACTION_BATTERY_LEVEL_CHANGED
+12-31 15:29:45.492  1062  1062 D BatteryUsageBroadcastReceiver: cancel sendBroadcastToFetchUsageData when broadcastDelay is 2339993ms.
+12-31 15:29:45.511   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:29:45.523  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.576  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.629  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.680  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.735  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.790  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.850  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.870  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.884  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.897  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.910  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.923  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.936  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.949  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.961  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.975  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:45.995  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.010  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.025  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.039  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.053  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.069  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.084  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.187  2508  2530 D ProfileInstaller: Installing profile for app.gumpaper.ink.test
+12-31 15:29:46.313  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.334  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.387  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.443  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.506  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.580  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.643  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.697  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.753  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.809  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.865  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.925  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:46.980  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.034  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.088  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.148  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.201  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.356  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.372  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.427  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.482  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.537  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.593  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.661  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.737  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.803  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.857  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.912  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:47.966  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.020  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.075  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.130  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.185  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.242  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.406  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.421  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.478  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.534  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.590  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.644  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.699  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.763  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.828  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.904  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:48.960  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.015  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.072  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.128  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.182  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.239  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.297  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.345  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.373  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.387  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.401  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.412  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.427  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.440  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.453  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.466  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.482  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.495  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.511  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.527  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.540  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.553  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.566  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.581  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.762  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.776  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.830  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.885  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:49.941  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.031  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.086  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.140  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.194  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.249  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.304  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.364  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.383   517   764 D ConnectivityService: handleLingerComplete for [100 CELLULAR]
+12-31 15:29:50.383   517   764 I ConnectivityService: Update capabilities for net 100 : -FOREGROUND
+12-31 15:29:50.384   336   368 I Netd    : Destroyed 2 sockets for netId 100 permission=1 in 318us
+12-31 15:29:50.386   336   368 I netd    : networkSetPermissionForNetwork(100, 1) <3.00ms>
+12-31 15:29:50.423  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.476  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.532  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.587  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.644  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.799  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.815  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.873  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.928  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:50.987  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.044  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.104  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.161  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.216  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.269  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.323  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.375  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.431  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.486  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.517   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:29:51.544  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.611  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.667  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.818  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.833  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.888  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:51.945  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.001  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.055  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.120  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.175  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.232  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.301  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.357  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.413  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.468  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.523  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.577  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.633  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.690  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.755  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.771  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.785  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.798  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.812  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.825  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.839  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.853  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.866  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.881  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.896  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.913  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.925  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.939  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.953  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.966  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:52.981  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.106  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.120  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.176  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.244  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.300  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.387  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.430   517  1685 D WifiNl80211Manager: Scan result ready event
+12-31 15:29:53.430   517  1685 D WifiNative: Scan result ready event
+12-31 15:29:53.441  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.497  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.551  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.604  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:53.876  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:53.971  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:54.026  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:54.078  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:54.131  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:54.184  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:54.488  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:54.519   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:29:54.576   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:29:54.592  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:54.647  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:54.804  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:54.877  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:55.138  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:55.197  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:55.251  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:55.552  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:55.686  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:55.739  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:55.791  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:55.841  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:56.108  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.192  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.246  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.300  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.352  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.407  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.468  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.519  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.571  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.624  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.672  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.695  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.712  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.731  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.748  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.786  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.805  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.824  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.838  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.852  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.866  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.879  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.893  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.909  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.923  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.927   517   757 E WifiHealthMonitor:  Hit PackageManager exception
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: android.content.pm.PackageManager$NameNotFoundException: No module info for package: com.android.wifi
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at android.app.ApplicationPackageManager.getModuleInfo(ApplicationPackageManager.java:1190)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.getWifiStackVersion(WifiHealthMonitor.java:367)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.extractCurrentSoftwareBuildInfo(WifiHealthMonitor.java:588)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootSwBuildCheck(WifiHealthMonitor.java:523)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootDetectionHandler(WifiHealthMonitor.java:514)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.-$$Nest$mpostBootDetectionHandler(WifiHealthMonitor.java:0)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor$2.onAlarm(WifiHealthMonitor.java:190)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at android.app.AlarmManager$ListenerWrapper.run(AlarmManager.java:375)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at com.android.server.wifi.RunnerHandler.dispatchMessage(RunnerHandler.java:122)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at android.os.Looper.loop(Looper.java:294)
+12-31 15:29:56.927   517   757 E WifiHealthMonitor: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-31 15:29:56.941  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:56.955  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:57.076  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:57.092  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:57.146  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:57.425  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:57.521   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:29:57.529  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:57.583  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:57.634  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:57.947  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.035  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.092  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.148  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.206  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.263  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.319  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.379  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.435  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.491  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.542  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.599  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:58.761  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:58.851  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.160  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.214  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.268  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.324  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.380  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.435  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.488  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.541  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.594  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:29:59.647  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:29:59.939  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.016   837   889 D EGL_emulation: app_time_stats: avg=7847.46ms min=8.20ms max=38882.84ms count=5
+12-31 15:30:00.068  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.146  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.202  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.258  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.313  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.376  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:00.523   837   837 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-31 15:30:00.653  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.738  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.753  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.766  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.779  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.792  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.805  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.818  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.832  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.847  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.865  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.879  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.893  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.907  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.921  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.934  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.950  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:00.963  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.079  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.095  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.152  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.210  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.274  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.354  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.409  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.466  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.525  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.580  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:01.861  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:01.959  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:02.016  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:02.074  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:02.130  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:02.447  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:02.546  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:02.610  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:02.666  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:02.819  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:02.892  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.157  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.211  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.264  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.317  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.371  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.430  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.486  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:03.818  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.909  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:03.962  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.015  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.066  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.121  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.174  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.226  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.279  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.331  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.382  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.397  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.411  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.423  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.436  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.448  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.460  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.473  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.486  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.498  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.513  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.531  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.544  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.556  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.569  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.576   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:30:04.584  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.601  2508  2528 E FrameEvents: updateAcquireFence: Did not find frame.
+12-31 15:30:04.608  2508  2525 I TestRunner: finished: theLightNeverMakesItHarderToRead(app.gumpaper.ink.FinishTest)

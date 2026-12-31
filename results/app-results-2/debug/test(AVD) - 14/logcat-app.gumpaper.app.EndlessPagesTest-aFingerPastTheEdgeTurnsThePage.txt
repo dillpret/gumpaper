@@ -1,0 +1,92 @@
+12-31 15:34:40.107  2540  2560 I TestRunner: started: aFingerPastTheEdgeTurnsThePage(app.gumpaper.app.EndlessPagesTest)
+12-31 15:34:40.119  2540  2560 W Settings: Setting always_finish_activities has moved from android.provider.Settings.System to android.provider.Settings.Global, returning read-only value.
+12-31 15:34:40.124   837   878 D SplashScreenView: Build android.window.SplashScreenView{2cdaca7 V.E...... ......ID 0,0-0,0}
+12-31 15:34:40.124   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:34:40.124   837   878 D SplashScreenView: Branding: view: android.view.View{c579554 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:34:40.128  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:40.128  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:34:40.129  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:34:40.144   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:34:40.149  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@a13af3b in: PRE_ON_CREATE
+12-31 15:34:40.150  2540  2540 V ActivityScenario: Activity lifecycle changed event received but ignored because the reported transition was not ON_CREATE while the last known transition was PRE_ON_CREATE
+12-31 15:34:40.382  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@a13af3b in: CREATED
+12-31 15:34:40.382  2540  2540 V ActivityScenario: Update currentActivityStage to CREATED, currentActivity=app.gumpaper.app.MainActivity@a13af3b
+12-31 15:34:40.386  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@a13af3b in: STARTED
+12-31 15:34:40.387  2540  2540 V ActivityScenario: Update currentActivityStage to STARTED, currentActivity=app.gumpaper.app.MainActivity@a13af3b
+12-31 15:34:40.387  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@a13af3b in: RESUMED
+12-31 15:34:40.388  2540  2540 V ActivityScenario: Update currentActivityStage to RESUMED, currentActivity=app.gumpaper.app.MainActivity@a13af3b
+12-31 15:34:40.498  2540  2540 I GumPaper: ink view size 0x0 -> 2560x1600
+12-31 15:34:40.527   517  2987 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:34:40.581  1270  1600 D EGL_emulation: app_time_stats: avg=349.38ms min=9.02ms max=657.38ms count=4
+12-31 15:34:40.634  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 25762, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:34:40.634  1270  1270 W FrameTracker: Missing SF jank callback for vsyncId: 25864, CUJ=J<LAUNCHER_APP_CLOSE_TO_HOME>
+12-31 15:34:40.638  1270  1965 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-9 - not enough time since last trigger
+12-31 15:34:40.683   837   889 D EGL_emulation: app_time_stats: avg=683.61ms min=7.26ms max=1359.96ms count=2
+12-31 15:34:40.967   517   536 W ziparchive: Unable to open '/data/app/~~U8JKgV5GEqbA4dCHvG9YMg==/app.gumpaper.debug-ETOICiJLgaYazvybR9vrtw==/base.dm': No such file or directory
+12-31 15:34:40.968   517   536 I ActivityTaskManager: Displayed app.gumpaper.debug/app.gumpaper.app.MainActivity for user 0: +842ms
+12-31 15:34:40.991   837   877 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@73ee73e
+12-31 15:34:41.006   517   582 W InputManager-JNI: Input channel object '93404b2 Splash Screen app.gumpaper.debug (client)' was disposed without first being removed with the input manager!
+12-31 15:34:41.085  1270  1297 I ImeTracker: com.android.launcher3:69dad0f9: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+12-31 15:34:41.085   517  1684 I ImeTracker: com.android.launcher3:69dad0f9: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:41.412   517   582 I ImeTracker: app.gumpaper.debug:2205de22: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-31 15:34:41.412   517   582 I ImeTracker: app.gumpaper.debug:2205de22: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-31 15:34:42.150  2540  2575 D EGL_emulation: app_time_stats: avg=174.52ms min=99.49ms max=321.02ms count=7
+12-31 15:34:43.213  2540  2575 D EGL_emulation: app_time_stats: avg=130.08ms min=117.90ms max=141.53ms count=8
+12-31 15:34:43.883   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:34:44.255  2540  2575 D EGL_emulation: app_time_stats: avg=141.73ms min=109.41ms max=205.59ms count=7
+12-31 15:34:45.263  2540  2575 D EGL_emulation: app_time_stats: avg=166.42ms min=140.51ms max=193.42ms count=6
+12-31 15:34:46.284  2540  2575 D EGL_emulation: app_time_stats: avg=169.43ms min=160.64ms max=187.16ms count=6
+12-31 15:34:47.297  2540  2575 D EGL_emulation: app_time_stats: avg=166.00ms min=130.36ms max=191.90ms count=6
+12-31 15:34:48.477  2540  2575 D EGL_emulation: app_time_stats: avg=194.07ms min=126.92ms max=271.57ms count=6
+12-31 15:34:48.599  2540  2945 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:34:50.540  2540  2575 D EGL_emulation: app_time_stats: avg=341.71ms min=113.08ms max=1267.62ms count=6
+12-31 15:34:51.639  2540  2575 D EGL_emulation: app_time_stats: avg=181.93ms min=120.58ms max=229.90ms count=6
+12-31 15:34:52.771  2540  2575 D EGL_emulation: app_time_stats: avg=186.10ms min=163.95ms max=206.47ms count=6
+12-31 15:34:53.847  2540  2575 D EGL_emulation: app_time_stats: avg=173.32ms min=97.83ms max=220.84ms count=6
+12-31 15:34:53.946   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:34:54.955  2540  2575 D EGL_emulation: app_time_stats: avg=180.93ms min=106.33ms max=234.92ms count=6
+12-31 15:34:56.054  2540  2575 D EGL_emulation: app_time_stats: avg=155.69ms min=111.57ms max=177.91ms count=7
+12-31 15:34:57.735  2540  2575 D EGL_emulation: app_time_stats: avg=419.16ms min=81.89ms max=1198.24ms count=4
+12-31 15:34:58.294   517   517 I ResourceTimer: GetResourceValue count=4511 pvalues=1000,7000,9000,24000
+12-31 15:34:58.295   517   517 I ResourceTimer: RetrieveAttributes count=3191 pvalues=1000,2000,2000,9000
+12-31 15:34:58.882  2540  2575 D EGL_emulation: app_time_stats: avg=160.34ms min=104.19ms max=193.59ms count=7
+12-31 15:35:00.018   837   889 D EGL_emulation: app_time_stats: avg=3842.02ms min=9.12ms max=18726.37ms count=5
+12-31 15:35:00.640  2540  2575 D EGL_emulation: app_time_stats: avg=348.32ms min=96.45ms max=1162.82ms count=5
+12-31 15:35:01.680  2540  2575 D EGL_emulation: app_time_stats: avg=170.89ms min=120.92ms max=209.56ms count=6
+12-31 15:35:03.653  2540  2575 D EGL_emulation: app_time_stats: avg=327.12ms min=103.88ms max=1137.97ms count=6
+12-31 15:35:03.880   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:35:04.812  2540  2575 D EGL_emulation: app_time_stats: avg=162.95ms min=97.59ms max=207.71ms count=7
+12-31 15:35:06.560  2540  2575 D EGL_emulation: app_time_stats: avg=344.82ms min=104.16ms max=1148.40ms count=5
+12-31 15:35:07.618  2540  2575 D EGL_emulation: app_time_stats: avg=175.22ms min=102.01ms max=198.03ms count=6
+12-31 15:35:08.721  2540  2575 D EGL_emulation: app_time_stats: avg=154.63ms min=93.41ms max=185.51ms count=7
+12-31 15:35:09.794  2540  2575 D EGL_emulation: app_time_stats: avg=175.94ms min=158.45ms max=216.15ms count=6
+12-31 15:35:10.797  2540  2575 D EGL_emulation: app_time_stats: avg=166.94ms min=118.81ms max=189.32ms count=6
+12-31 15:35:11.798  2540  2575 D EGL_emulation: app_time_stats: avg=165.52ms min=109.52ms max=213.72ms count=6
+12-31 15:35:12.849  2540  2575 D EGL_emulation: app_time_stats: avg=173.12ms min=117.18ms max=236.22ms count=6
+12-31 15:35:13.857  2540  2575 D EGL_emulation: app_time_stats: avg=164.05ms min=100.94ms max=197.61ms count=6
+12-31 15:35:13.904   837   837 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-31 15:35:16.565  2540  2575 D EGL_emulation: app_time_stats: avg=539.45ms min=111.28ms max=2032.39ms count=5
+12-31 15:35:16.776  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@a13af3b in: PAUSED
+12-31 15:35:16.778  2540  2540 V ActivityScenario: Update currentActivityStage to PAUSED, currentActivity=app.gumpaper.app.MainActivity@a13af3b
+12-31 15:35:16.785   837   878 D SplashScreenView: Build android.window.SplashScreenView{5b983f3 V.E...... ......ID 0,0-0,0}
+12-31 15:35:16.785   837   878 D SplashScreenView: Icon: view: null drawable: null size: 0
+12-31 15:35:16.785   837   878 D SplashScreenView: Branding: view: android.view.View{72368b0 G.ED..... ......I. 0,0-0,0 #10204ef android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-31 15:35:16.787  2540  2945 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:35:16.800   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:35:17.061   517   536 I GnssLocationProvider: WakeLock acquired by handleDownloadPsdsData()
+12-31 15:35:17.065   517  3000 E GnssPsdsDownloader: No Long-Term PSDS servers were specified in the GnssConfiguration
+12-31 15:35:17.091   517  1684 W system_server: Long monitor contention with owner android.anim (540) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:58) waiters=0 in int com.android.server.wm.WindowManagerService.addWindow(com.android.server.wm.Session, android.view.IWindow, android.view.WindowManager$LayoutParams, int, int, int, int, android.view.InputChannel, android.view.InsetsState, android.view.InsetsSourceControl$Array, android.graphics.Rect, float[]) for 210ms
+12-31 15:35:17.263   837   847 I ndroid.systemui: NativeAlloc concurrent copying GC freed 24927(1587KB) AllocSpace objects, 5(100KB) LOS objects, 49% free, 12MB/24MB, paused 29us,40us total 158.747ms
+12-31 15:35:17.292  2540  2824 E SurfaceComposerClient: cannot call null callback function, skipping
+12-31 15:35:17.395  2611  2630 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:35:17.692  2611  2997 I OpenGLRenderer: Davey! duration=783ms; Flags=1, FrameTimelineVsyncId=28404, IntendedVsync=331425146285, Vsync=331725146273, InputEventId=0, HandleInputStart=331732718669, AnimationStart=331732723107, PerformTraversalsStart=331732725451, DrawStart=332008691527, FrameDeadline=331441812951, FrameInterval=331732614535, FrameStartTime=16666666, SyncQueued=332012311742, SyncStart=332012635738, IssueDrawCommandsStart=332012924026, SwapBuffers=332022489616, FrameCompleted=332208703875, DequeueBufferDuration=2855, QueueBufferDuration=155801, GpuCompleted=332208703875, SwapBuffersCompleted=332194137582, DisplayPresentTime=0, CommandSubmissionCompleted=332022489616, 
+12-31 15:35:17.699  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:35:17.699  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(0), isTaskbarPresent: true
+12-31 15:35:17.700  1270  1270 D b/260135164: updateIconAlphaForHome - setIconsAlpha(1), isTaskbarPresent: true
+12-31 15:35:17.702   400   400 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-31 15:35:17.702  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@a13af3b in: STOPPED
+12-31 15:35:17.708  2540  2540 V ActivityScenario: Update currentActivityStage to STOPPED, currentActivity=app.gumpaper.app.MainActivity@a13af3b
+12-31 15:35:17.710  2540  2540 D LifecycleMonitor: Lifecycle status change: app.gumpaper.app.MainActivity@a13af3b in: DESTROYED
+12-31 15:35:17.713  2540  2540 V ActivityScenario: Update currentActivityStage to DESTROYED, currentActivity=null
+12-31 15:35:17.716  2540  2540 W WindowOnBackDispatcher: sendCancelIfRunning: isInProgress=falsecallback=android.view.ViewRootImpl$$ExternalSyntheticLambda17@f8a29ff
+12-31 15:35:17.749  2540  2560 I TestRunner: finished: aFingerPastTheEdgeTurnsThePage(app.gumpaper.app.EndlessPagesTest)

@@ -1,0 +1,2 @@
+12-31 16:06:55.405  2538  2558 I TestRunner: started: aStickersInsideIsClearOrFilled(app.gumpaper.app.PieceEdgesTest)
+12-31 16:06:57.176  2538  2558 I TestRunner: finished: aStickersInsideIsClearOrFilled(app.gumpaper.app.PieceEdgesTest)

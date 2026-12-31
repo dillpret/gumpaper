@@ -1,0 +1,2 @@
+12-31 15:30:13.861  2508  2525 I TestRunner: started: aHighlighterStrokeNeverDarkensItselfButSeparateStrokesCompound(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.866  2508  2525 I TestRunner: finished: aHighlighterStrokeNeverDarkensItselfButSeparateStrokesCompound(app.gumpaper.ink.TileRendererTest)

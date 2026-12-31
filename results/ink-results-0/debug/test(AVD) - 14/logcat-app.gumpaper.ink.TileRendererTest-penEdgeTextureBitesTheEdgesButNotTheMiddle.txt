@@ -1,0 +1,2 @@
+12-31 15:30:13.844  2508  2525 I TestRunner: started: penEdgeTextureBitesTheEdgesButNotTheMiddle(app.gumpaper.ink.TileRendererTest)
+12-31 15:30:13.860  2508  2525 I TestRunner: finished: penEdgeTextureBitesTheEdgesButNotTheMiddle(app.gumpaper.ink.TileRendererTest)

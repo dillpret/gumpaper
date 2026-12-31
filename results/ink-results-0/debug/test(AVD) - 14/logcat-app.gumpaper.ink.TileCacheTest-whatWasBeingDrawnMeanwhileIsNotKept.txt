@@ -1,0 +1,3 @@
+12-31 15:30:13.655  2508  2525 I TestRunner: started: whatWasBeingDrawnMeanwhileIsNotKept(app.gumpaper.ink.TileCacheTest)
+12-31 15:30:13.703  2508  2528 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-31 15:30:13.752  2508  2525 I TestRunner: finished: whatWasBeingDrawnMeanwhileIsNotKept(app.gumpaper.ink.TileCacheTest)
