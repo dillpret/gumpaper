@@ -45,8 +45,6 @@ data class NotebookBinding(
     val pageNumbers: Boolean = true,
     val coverArgb: Int = 0xFF3A4E6B.toInt(),
     val coverMaterial: String = "cloth",
-    val pageEdges: String = "plain",
-    val edgeArgb: Int = 0xFF9E2B22.toInt(),
 ) {
     /** Pages are turned one at a time: by choice, or because an endless one has no foot for the next to follow (NOTE-12). */
     val turned: Boolean get() = onePage || heightMm == null
@@ -96,7 +94,7 @@ object NotebookBindingJson {
         p("onePage", b.onePage); p("sizeCode", b.sizeCode); p("landscape", b.landscape); p("widthMm", b.widthMm); p("heightMm", b.heightMm)
         p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("ruling", b.ruling); p("rulingSpacingMm", b.rulingSpacingMm)
         p("rulingArgb", b.rulingArgb); p("marginLine", b.marginLine); p("marginLineArgb", b.marginLineArgb); p("pageNumbers", b.pageNumbers)
-        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("pageEdges", b.pageEdges); p("edgeArgb", b.edgeArgb)
+        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial)
     }.toString()
 
     fun decode(s: String): NotebookBinding {
@@ -118,7 +116,6 @@ object NotebookBindingJson {
             rulingArgb = int("rulingArgb", d.rulingArgb), marginLine = bool("marginLine", d.marginLine),
             marginLineArgb = int("marginLineArgb", d.marginLineArgb), pageNumbers = bool("pageNumbers", d.pageNumbers),
             coverArgb = int("coverArgb", d.coverArgb), coverMaterial = str("coverMaterial") ?: d.coverMaterial,
-            pageEdges = str("pageEdges") ?: d.pageEdges, edgeArgb = int("edgeArgb", d.edgeArgb),
         )
     }
 }

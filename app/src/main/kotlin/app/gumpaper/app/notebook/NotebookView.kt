@@ -298,7 +298,6 @@ class NotebookView(
 
     /** Spread x of every page's left edge (pages are one column). */
     val pageX: Double get() = 0.0
-    private val edgeArgb = CoverPeek.edge(binding.pageEdges, binding.edgeArgb)
     fun pageY(i: Int): Double = tops.getOrElse(i) { 0.0 }
 
     /** Sets the pages shown; keeps the camera on the same spread point, and on the same page when they are [turned]. */
@@ -604,9 +603,9 @@ class NotebookView(
             if (vis.isEmpty) { canvas.save(); canvas.clipRect(0, 0, 0, 0); drawTiles(); canvas.restore(); continue }
             page.set(((max(r.minX, view.minX - 1) - ox) * k).toFloat(), ((max(r.minY, view.minY - 1) - oy) * k).toFloat(),
                 ((min(r.maxX, view.maxX + 1) - ox) * k).toFloat(), ((min(r.maxY, view.maxY + 1) - oy) * k).toFloat())
-            // A sheet of paper on the desk, with a soft shadow, and the cover and page edges peeking out as a Bible's do.
+            // A sheet of paper on the desk, with a soft shadow, and the cover peeking out as a Bible's do.
             canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
-            CoverPeek.draw(canvas, page, k, binding.coverArgb or 0xFF000000.toInt(), edgeArgb, coverPaint)
+            CoverPeek.draw(canvas, page, k, binding.coverArgb or 0xFF000000.toInt(), coverPaint)
             canvas.drawRect(page, paperPaint)
             canvas.save()
             canvas.clipRect(page)

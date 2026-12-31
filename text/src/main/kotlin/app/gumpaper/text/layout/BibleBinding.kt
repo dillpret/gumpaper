@@ -53,9 +53,6 @@ data class BibleBinding(
     val chapterNumberArgb: Int = 0xFF7A3B2E.toInt(),
     val coverArgb: Int = 0xFF2D4A3E.toInt(),
     val coverMaterial: String = "cloth",
-    /** "plain", "gilt" or "coloured" (then [edgeArgb]). */
-    val pageEdges: String = "gilt",
-    val edgeArgb: Int = 0xFF9E2B22.toInt(),
     val marginPaperArgb: Int = 0xFFFDFBF5.toInt(),
     /** Magic margin ruling: "blank", "dots" or "lines" (MARGIN-15). */
     val marginRuling: String = "lines",
@@ -97,7 +94,7 @@ data class BibleBinding(
     /** The same binding with only what the typesetter uses, for comparing layouts. */
     fun layoutOnly() = copy(
         paperArgb = 0, paperTexture = "", bodyArgb = 0, verseNumberArgb = 0, headingArgb = 0, christArgb = 0, chapterNumberArgb = 0,
-        coverArgb = 0, coverMaterial = "", pageEdges = "", edgeArgb = 0, marginPaperArgb = 0, marginRuling = "",
+        coverArgb = 0, coverMaterial = "", marginPaperArgb = 0, marginRuling = "",
         marginTexture = "", marginLikePage = false,
     )
 
@@ -125,7 +122,7 @@ object BibleBindingJson {
         p("poetryIndentMm", b.poetryIndentMm); p("chapterGapMm", b.chapterGapMm); p("bottomMm", b.bottomMm); p("chapterPages", b.chapterPages)
         p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("bodyArgb", b.bodyArgb); p("verseNumberArgb", b.verseNumberArgb)
         p("headingArgb", b.headingArgb); p("christArgb", b.christArgb); p("chapterNumberArgb", b.chapterNumberArgb)
-        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("pageEdges", b.pageEdges); p("edgeArgb", b.edgeArgb)
+        p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial)
         p("marginPaperArgb", b.marginPaperArgb); p("marginRuling", b.marginRuling)
         p("marginTexture", b.marginTexture); p("marginLikePage", b.marginLikePage)
     }.toString()
@@ -158,8 +155,7 @@ object BibleBindingJson {
             bodyArgb = int("bodyArgb", d.bodyArgb), verseNumberArgb = int("verseNumberArgb", d.verseNumberArgb),
             headingArgb = int("headingArgb", d.headingArgb), christArgb = int("christArgb", d.christArgb),
             chapterNumberArgb = int("chapterNumberArgb", d.chapterNumberArgb), coverArgb = int("coverArgb", d.coverArgb),
-            coverMaterial = str("coverMaterial", d.coverMaterial), pageEdges = str("pageEdges", d.pageEdges),
-            edgeArgb = int("edgeArgb", d.edgeArgb), marginPaperArgb = int("marginPaperArgb", d.marginPaperArgb),
+            coverMaterial = str("coverMaterial", d.coverMaterial), marginPaperArgb = int("marginPaperArgb", d.marginPaperArgb),
             marginRuling = str("marginRuling", d.marginRuling), marginTexture = str("marginTexture", d.marginTexture),
             marginLikePage = bool("marginLikePage", d.marginLikePage),
         )

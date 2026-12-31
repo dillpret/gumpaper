@@ -126,9 +126,6 @@ class NotebookWorkshop(
         rows.swatches("Cover colour", "Shows in the bag and peeks out behind the pages. Can be changed after binding.", COVERS, { it.coverArgb }) { b, c -> b.copy(coverArgb = c) }
         rows.choice("material", "Cover material", "Leather, cloth, linen or kraft card.",
             listOf("leather" to "Leather", "cloth" to "Cloth", "linen" to "Linen", "kraft" to "Kraft card"), { it.coverMaterial }) { b, v -> b.copy(coverMaterial = v) }
-        rows.choice("edges", "Page edges", "Plain, gilt or coloured, seen in the bag and down the side of the open pages.",
-            listOf("plain" to "Plain", "gilt" to "Gilt", "coloured" to "Coloured"), { it.pageEdges }) { b, v -> b.copy(pageEdges = v) }
-        rows.swatches("Edge colour", "Used when the page edges are coloured.", BindingWorkshop.EDGE_COLOURS, { it.edgeArgb }, enabled = { it.pageEdges == "coloured" }) { b, c -> b.copy(edgeArgb = c) }
     }
 
     /** [b] with [to] done to its size; a side that is endless stays so. */

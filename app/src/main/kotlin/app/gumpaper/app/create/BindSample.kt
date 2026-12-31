@@ -12,7 +12,7 @@ import kotlin.math.min
 
 /**
  * Small drawn samples for the binding workshop's choices (UX-13: objects and pictures, not words).
- * Each option shows what it does on a scrap of page: a cover swatch, a page edge, lines that are
+ * Each option shows what it does on a scrap of page: a cover swatch, lines that are
  * justified or ragged, a verse number in the text or in the margin, and so on. Drawn in a 48 by 32
  * unit box scaled to the chip.
  */
@@ -46,13 +46,6 @@ object BindSample {
                     "linen" -> { line.color = 0x33FFFFFF; var x = 9f; while (x < 40f) { c.drawLine(x, 5f, x, 27f, line); x += 2.2f }; var y = 5f; while (y < 28f) { c.drawLine(9f, y, 39f, y, line); y += 2.2f } }
                     "kraft" -> { fill.color = 0xFFC9A27A.toInt(); r.set(8f, 4f, 40f, 28f); c.drawRoundRect(r, 3f, 3f, fill); val rnd = Random(5); fill.color = 0x33000000; repeat(40) { c.drawCircle(9f + rnd.nextFloat() * 30f, 5f + rnd.nextFloat() * 22f, 0.35f, fill) } }
                 }
-            }
-            "edges" -> {
-                // A closed book from the fore-edge: the page block in its edge colour.
-                fill.color = 0xFF5A3A2A.toInt(); r.set(8f, 5f, 40f, 27f); c.drawRoundRect(r, 2f, 2f, fill)
-                fill.color = when (value) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> 0xFF9E2B22.toInt(); else -> 0xFFEDE6D6.toInt() }
-                r.set(10f, 8f, 40f, 24f); c.drawRect(r, fill)
-                line.color = 0x22000000; line.strokeWidth = 0.4f; var y = 9f; while (y < 24f) { c.drawLine(10f, y, 40f, y, line); y += 1.3f }
             }
             "texture" -> {
                 fill.color = 0xFFF6F1E4.toInt(); r.set(8f, 4f, 40f, 28f); c.drawRect(r, fill)
@@ -103,7 +96,6 @@ object BindSample {
         line.color = ink; line.strokeWidth = 1.6f; fill.color = ink
         when (what) {
             "cover" -> { fill.color = 0xFF5A3A2A.toInt(); r.set(16f, 4f, 34f, 28f); c.drawRoundRect(r, 2f, 2f, fill); fill.color = 0x33000000; r.set(16f, 4f, 19f, 28f); c.drawRect(r, fill) }
-            "edge" -> { r.set(14f, 5f, 34f, 27f); c.drawRoundRect(r, 2f, 2f, line); fill.color = 0xFFC9A54A.toInt(); r.set(28f, 8f, 33f, 24f); c.drawRect(r, fill) }
             "paper" -> { r.set(15f, 3f, 33f, 29f); c.drawRect(r, line); path.reset(); path.moveTo(28f, 3f); path.lineTo(33f, 8f); path.lineTo(28f, 8f); path.close(); c.drawPath(path, line) }
             "text" -> { text.typeface = Typeface.SERIF; text.textSize = 18f; c.drawText("A", W / 2, 23f, text) }
             "verse" -> { text.typeface = Typeface.DEFAULT_BOLD; text.textSize = 13f; c.drawText("3", W / 2 - 6f, 15f, text); c.drawLine(24f, 18f, 36f, 18f, line) }
@@ -135,24 +127,18 @@ object BindSample {
         }
     }
 
-    /** Behind an open page [w] by [h] millimetres, with its top left at the canvas origin: the cover with its material's grain, and the page edges down the side. */
-    fun openBook(c: Canvas, w: Float, h: Float, cover: Int, material: String, edge: Int) {
+    /** Behind an open page [w] by [h] millimetres, with its top left at the canvas origin: the cover with its material's grain. */
+    fun openBook(c: Canvas, w: Float, h: Float, cover: Int, material: String) {
         fill.color = cover
-        r.set(-1.5f, -1.5f, w + 3f, h + 1.5f); c.drawRoundRect(r, 1.5f, 1.5f, fill)
+        r.set(-1.5f, -1.5f, w + 1.5f, h + 1.5f); c.drawRoundRect(r, 1.5f, 1.5f, fill)
         grain(c, material, r)
-        fill.color = edge; r.set(w - 0.2f, -0.5f, w + 1.6f, h + 0.5f); c.drawRect(r, fill)
-        line.color = 0x22000000; line.strokeWidth = 0.12f; line.pathEffect = null
-        var y = 0f; while (y < h) { c.drawLine(w, y, w + 1.6f, y + 0.4f, line); y += 0.7f }
     }
 
-    /** The bound book as it stands closed: cover in its colour and material, page block edge on the right. */
-    fun closedBook(c: Canvas, x: Float, y: Float, w: Float, h: Float, cover: Int, material: String, edge: Int) {
-        val block = w * 0.14f
-        fill.color = edge; r.set(x + w - block - w * 0.04f, y + h * 0.03f, x + w, y + h * 0.97f); c.drawRect(r, fill)
-        line.color = 0x26000000; line.strokeWidth = 1f; var ly = r.top + 2f; while (ly < r.bottom) { c.drawLine(r.left, ly, r.right, ly, line); ly += 3f }
-        fill.color = cover; r.set(x, y, x + w - block, y + h); c.drawRoundRect(r, w * 0.06f, w * 0.06f, fill)
+    /** The bound book as it stands closed: cover in its colour and material. */
+    fun closedBook(c: Canvas, x: Float, y: Float, w: Float, h: Float, cover: Int, material: String) {
+        fill.color = cover; r.set(x, y, x + w, y + h); c.drawRoundRect(r, w * 0.06f, w * 0.06f, fill)
         c.save(); c.clipRect(r); grain(c, material, r); c.restore()
         fill.color = 0x30000000; r.set(x, y, x + w * 0.1f, y + h); c.drawRect(r, fill)
-        if (material == "leather") { line.color = 0x55F3E3C8; line.strokeWidth = 1f; line.pathEffect = DashPathEffect(floatArrayOf(4f, 3f), 0f); r.set(x + w * 0.16f, y + w * 0.08f, x + w - block - w * 0.08f, y + h - w * 0.08f); c.drawRoundRect(r, w * 0.04f, w * 0.04f, line); line.pathEffect = null }
+        if (material == "leather") { line.color = 0x55F3E3C8; line.strokeWidth = 1f; line.pathEffect = DashPathEffect(floatArrayOf(4f, 3f), 0f); r.set(x + w * 0.16f, y + w * 0.08f, x + w - w * 0.08f, y + h - w * 0.08f); c.drawRoundRect(r, w * 0.04f, w * 0.04f, line); line.pathEffect = null }
     }
 }

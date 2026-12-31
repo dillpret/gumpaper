@@ -11,12 +11,12 @@ import app.gumpaper.text.layout.NotebookBinding
 internal class BookCovers(table: StudyTable) : StudyPart(table) {
     fun cover(b: Book, open: Boolean = b.id == bible.id): BookCover {
         val l = BibleShelf.binding(graph.reader, b.id) ?: BibleBinding()
-        return BookCover(b, l.coverArgb, l.pageEdges, l.edgeArgb, open, graph.workshop(b.bag).contents)
+        return BookCover(b, l.coverArgb, open, graph.workshop(b.bag).contents)
     }
 
     fun notebookCover(b: Book): BookCover {
         val l = NotebookShelf.binding(graph.reader, b.id) ?: NotebookBinding()
-        return BookCover(b, l.coverArgb or 0xFF000000.toInt(), l.pageEdges, l.edgeArgb, b.id == notebook?.book?.id, graph.workshop(b.bag).contents)
+        return BookCover(b, l.coverArgb or 0xFF000000.toInt(), b.id == notebook?.book?.id, graph.workshop(b.bag).contents)
     }
 
     fun bibles(): List<BookCover> = BibleShelf.bibles(graph.reader, bible.bag).map { cover(it, open = it.id == bible.id && notebook == null) }

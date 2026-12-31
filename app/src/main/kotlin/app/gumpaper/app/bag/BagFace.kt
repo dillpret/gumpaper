@@ -481,7 +481,6 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
     private fun drawStickerBook(canvas: Canvas, contents: BagContents, h: BagContents.Holder, b: RectF, open: Boolean, inside: List<BagContents.Item>, skip: Id?) {
         val c = h.container
         if (!open) {
-            r.set(b.left + 2f, b.top + 1.4f, b.right + 0.9f, b.bottom - 1.4f); page.color = 0xFFF1EADB.toInt(); canvas.drawRoundRect(r, 1f, 1f, page)
             canvas.drawRoundRect(b, 2.6f, 2.6f, bagPaint)
             // The spine, and a stitched border.
             r.set(b.left, b.top, b.left + 6f, b.bottom); canvas.drawRoundRect(r, 2.6f, 2.6f, darker)

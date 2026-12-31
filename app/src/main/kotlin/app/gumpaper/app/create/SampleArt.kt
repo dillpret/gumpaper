@@ -15,7 +15,6 @@ import app.gumpaper.app.bible.MarginSheet
 import app.gumpaper.app.bible.textColours
 import app.gumpaper.app.clip.ClipFade
 import app.gumpaper.app.graph.AppGraph
-import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.StillScene
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
@@ -162,8 +161,8 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
     private fun drawPage(c: Canvas, b: BibleBinding, i: Int) {
         val l = sheets[i].layout
         val w = b.pageWidthMm.toFloat(); val h = l.heightMm.toFloat()
-        // The cover peeks out behind the page and the page block's edge shows down its side (CREATE-08).
-        BindSample.openBook(c, w, h, b.coverArgb, b.coverMaterial, CoverPeek.edge(b.pageEdges, b.edgeArgb))
+        // The cover peeks out behind the page (CREATE-08).
+        BindSample.openBook(c, w, h, b.coverArgb, b.coverMaterial)
         fill.color = b.paperArgb
         c.drawRect(0f, 0f, w, h, fill)
         PaperTexture.paint(b.paperTexture)?.let { c.drawRect(0f, 0f, w, h, it) }
@@ -294,7 +293,7 @@ class SampleArt(private val context: Context, private val graph: AppGraph, priva
         return bmp
     }
 
-    /** Forgets cached clippings when [now] prints them otherwise than [was]: the cover, page edges and ruling are none of theirs. */
+    /** Forgets cached clippings when [now] prints them otherwise than [was]: the cover and ruling are none of theirs. */
     fun dropClips(was: BibleBinding, now: BibleBinding) { if (clipLook(was) != clipLook(now)) clips.clear() }
 
     private fun clipLook(b: BibleBinding) = listOf(b.paperArgb, b.marginPaperArgb, b.bodyArgb, b.verseNumberArgb, b.headingArgb, b.christArgb, b.chapterNumberArgb)

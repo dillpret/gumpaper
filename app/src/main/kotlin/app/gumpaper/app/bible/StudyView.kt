@@ -65,10 +65,9 @@ class StudyView(
     /** The shown surface's outline when it is not simply its page rectangle (ENG-15). */
     var outline: Outline? = null
 
-    /** The bound cover colour peeking around the page (null: none) and the page-edge colour. */
+    /** The bound cover colour peeking around the page (null: none). */
     var coverArgb: Int? = null
         set(v) { field = v; invalidate() }
-    var edgeArgb: Int = 0xFFE7DFCF.toInt()
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val arts = ConcurrentHashMap<Id, SurfaceArt>()
@@ -378,9 +377,9 @@ class StudyView(
         // The desk only around the page: under it, the paper and tiles cover every pixel.
         canvas.save(); canvas.clipOutRect(page); canvas.drawColor(Ui.DESK); canvas.restore()
         canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
-        // CREATE-08: the cover peeks out a little behind the page, with the page edges showing.
+        // CREATE-08: the cover peeks out a little behind the page.
         coverArgb?.let { c ->
-            CoverPeek.draw(canvas, page, k, c, edgeArgb, coverPaint)
+            CoverPeek.draw(canvas, page, k, c, coverPaint)
         }
         canvas.drawRect(page, paperPaint)
 

@@ -13,7 +13,6 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.Fingers
 import app.gumpaper.app.surface.StillScene
 import app.gumpaper.app.surface.TouchRule
@@ -31,7 +30,7 @@ import kotlin.math.roundToInt
 @SuppressLint("ViewConstructor")
 abstract class SamplePane(context: Context) : View(context) {
     /** The book as it lies closed in the bag, and what it is called there. */
-    protected class Closed(val name: String, val cover: Int, val material: String, val pageEdges: String, val edge: Int, val widthMm: Float, val heightMm: Float)
+    protected class Closed(val name: String, val cover: Int, val material: String, val widthMm: Float, val heightMm: Float)
 
     protected abstract val closed: Closed
     /** How far the sample reaches. */
@@ -167,7 +166,7 @@ abstract class SamplePane(context: Context) : View(context) {
         c.save(); c.translate(x, y); l.draw(c); c.restore()
     }
 
-    /** The book as it sits closed in the bag: cover, material and page edges at a glance, on a soft shadow (F14). */
+    /** The book as it sits closed in the bag: cover and material at a glance, on a soft shadow (F14). */
     private fun drawClosed(c: Canvas) {
         val b = closed
         val k = closedSize / max(b.widthMm, b.heightMm)
@@ -176,9 +175,8 @@ abstract class SamplePane(context: Context) : View(context) {
         fill.color = 0x386B4A2A; fill.maskFilter = soft
         r.set(x + Ui.dp(context, 3f), y + Ui.dp(context, 5f), x + w + Ui.dp(context, 2f), y + h + Ui.dp(context, 4f)); c.drawRoundRect(r, w * 0.06f, w * 0.06f, fill)
         fill.maskFilter = null
-        val edge = CoverPeek.edge(b.pageEdges, b.edge)
         c.save(); c.translate(x, y)
-        closedScene.draw(c, w.toInt() + 1, h.toInt() + 1, listOf(b.cover, b.material, edge, w, h)) { BindSample.closedBook(it, 0f, 0f, w, h, b.cover, b.material, edge) }
+        closedScene.draw(c, w.toInt() + 1, h.toInt() + 1, listOf(b.cover, b.material, w, h)) { BindSample.closedBook(it, 0f, 0f, w, h, b.cover, b.material) }
         c.restore()
         if (narrow) return
         caption.color = Ui.INK; caption.alpha = 150

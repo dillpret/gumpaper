@@ -4,6 +4,11 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 1.2.0
+
+- Bibles and notebooks no longer have page edges, neither gilt, coloured nor plain. They are gone from the bag, from the open book and from the binding workshops. Books you have already bound simply show without them. A closed sticker book has lost its strip of pages too.
+- The thin strip of cover behind an open page stays.
+
 ## 1.1.0
 
 - A notebook can have endless pages: every page has all the room it needs, and you go to the next one with the buttons at the top. Give each sermon its own page and it never runs out of paper or crosses a page break. Choose Endless under Page height when you make a notebook.
