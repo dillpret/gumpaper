@@ -4,11 +4,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -30,7 +28,7 @@ import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.Outline
-import app.gumpaper.ink.toPath
+import app.gumpaper.core.model.StartingCut
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -58,6 +56,8 @@ class LookCard(
     private val box: SwatchBox,
     /** The finishes it can be printed with (FINISH-01); none: it has no choice of one. */
     finishes: List<Finish> = emptyList(),
+    /** Offers to start new pieces with its edge and frame: the words of the button, and what it does (OBJECT-28). */
+    onStart: Pair<String, (ObjectLook) -> Unit>? = null,
     /** Draws it with a look, in its own millimetres at the given pixels each, over the given part. */
     private val draw: (Canvas, ObjectLook, Double, MmRect) -> Unit,
     private val onDone: (ObjectLook) -> Unit,
@@ -126,16 +126,31 @@ class LookCard(
             else { mode = Mode.VIEW; change(force = true) { it.copy(shape = s) } }
         }
         slider("Corners", 1.0, 20.0, 0.5, { it.shape == CutShape.ROUNDED && (it.frame == FrameStyle.NONE || it.frame == FrameStyle.PRINT) }, { it.cornerMm }) { l, v -> l.copy(cornerMm = v) }
-        cells("Edge", CutEdge.entries.map { it to EDGE_NAMES.getValue(it) }, { it.edge }, { e -> ObjectLook(edge = e, seed = 3) }) { e ->
+        cells("Edge", CutEdge.entries.map { it to EDGE_NAMES.getValue(it) }, { l -> l.edge.takeIf { l.cutSides == null } }, { e -> ObjectLook(edge = e, seed = 3) }) { e ->
             // Each torn or deckled piece gets an edge of its own, the same every time it is drawn.
-            change { it.copy(edge = e, seed = seeded(it)) }
+            change { it.edged(e).copy(seed = seeded(it)) }
         }
+        val sides = SidePicker(context, { this.look }, { size }) { side, e -> change { it.edged(side, e).copy(seed = seeded(it)) } }
+        options.addView(sides, LinearLayout.LayoutParams(fill, wrap))
+        refreshers += { sides.refresh() }
         cells("Frame", FrameStyle.entries.map { it to FRAME_NAMES.getValue(it) }, { it.frame }, { f -> framed(ObjectLook(), f, 0.36) }) { f -> change { framed(it, f, 1.0 / scale) } }
         slider("Frame width", 1.0, 25.0, 0.5, { it.frame != FrameStyle.NONE }, { it.frameMm }) { l, v -> l.copy(frameMm = v) }
         colours("Mat colour", MATS) { it.frame == FrameStyle.MAT }
         cells("Paper", CRINKLES, { it.crinkled }, { v -> ObjectLook(crinkled = v) }) { v -> change { it.copy(crinkled = v, seed = seeded(it)) } }
         if (finishes.isNotEmpty()) cells("Print", finishes.map { it to FINISH_NAMES.getValue(it) }, { it.finish }, { f -> ObjectLook(finish = f) }) { f -> change { it.copy(finish = f) } }
+        onStart?.let { (words, use) -> starting(words, use) }
         refresh()
+    }
+
+    /** OBJECT-28: the edge and frame chosen here become what new pieces start with; nothing already placed changes. */
+    private fun starting(words: String, use: (ObjectLook) -> Unit) {
+        var used: ObjectLook? = null
+        val pill = Ui.pill(context, words) { use(look); used = look; refresh() }.apply { elevation = 0f }
+        options.addView(pill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap * 2; bottomMargin = gap })
+        refreshers += {
+            val set = used != null && StartingCut(used!!) == StartingCut(look)
+            Ui.selected(pill, set); pill.text = if (set) words.replaceFirst("Use for new", "Set for new") else words; pill.contentDescription = pill.text
+        }
     }
 
     private fun seeded(l: ObjectLook) = if (l.seed == 0) 1 + Random.nextInt(1_000_000) else l.seed
@@ -182,14 +197,14 @@ class LookCard(
     }
 
     /** Choices shown as little cards cut that way, each with its name. */
-    private fun <T> cells(name: String, values: List<Pair<T, String>>, get: (ObjectLook) -> T, sample: (T) -> ObjectLook, pick: (T) -> Unit) {
+    private fun <T> cells(name: String, values: List<Pair<T, String>>, get: (ObjectLook) -> T?, sample: (T) -> ObjectLook, pick: (T) -> Unit) {
         heading(name)
         val per = if (values.size > 5) 3 else maxOf(4, values.size)
         values.chunked(per).forEach { some ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (i in 0 until per) {
                 val v = some.getOrNull(i)
-                val cell: View = if (v == null) View(context) else Cell(context, v.second, sample(v.first), v.first == CutShape.FREE) { pick(v.first) }.also { c -> refreshers += { c.on(get(look) == v.first) } }
+                val cell: View = if (v == null) View(context) else LookCell(context, v.second, sample(v.first), v.first == CutShape.FREE) { pick(v.first) }.also { c -> refreshers += { c.on(get(look) == v.first) } }
                 row.addView(cell, LinearLayout.LayoutParams(0, Ui.dp(context, 78f).toInt(), 1f).apply { if (i < per - 1) rightMargin = gap })
             }
             options.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = gap })
@@ -224,47 +239,6 @@ class LookCard(
         refreshers += { val vis = if (shown(look)) VISIBLE else GONE; head.visibility = vis; grid.visibility = vis; grid.refresh() }
     }
 
-    /** One choice: a little sheet cut or framed that way over its name. */
-    private class Cell(context: Context, private val name: String, sample: ObjectLook, private val traced: Boolean, act: () -> Unit) : View(context) {
-        private val back = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f) }
-        private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.5f, resources.displayMetrics); textAlign = Paint.Align.CENTER }
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val outer: Path; private val window: Path?; private val box: MmRect; private val frame = sample.frameArgb
-        private val glossy = sample.finish == Finish.GLOSSY; private val crinkled = sample.crinkled
-        init {
-            val sheet = MmSize(26.0, 19.0)
-            val o = if (traced) Outline(listOf(DoubleArray(80) { i -> val t = i / 2 * Math.PI * 2 / 40; val r = 1 + 0.09 * Math.sin(3 * t + 0.6) + 0.05 * Math.cos(2 * t); if (i % 2 == 0) 13 + 11.0 * r * Math.cos(t) else 9.5 + 8.2 * r * Math.sin(t) }))
-                else ObjectShape.outline(sheet, sample) ?: Outline.rect(sheet.width, sheet.height)
-            outer = o.toPath(); box = o.bounds
-            window = if (sample.frame == FrameStyle.NONE) null else ObjectShape.window(sheet, sample).toPath()
-            background = back; contentDescription = name; isClickable = true
-            setOnClickListener { act() }
-        }
-        fun on(yes: Boolean) {
-            isSelected = yes
-            back.setColor(if (yes) Ui.palette.cellOn else Ui.palette.cell)
-            back.setStroke(Ui.dp(context, if (yes) 2f else 1f).toInt(), if (yes) Ui.ACCENT else Ui.palette.line)
-            invalidate()
-        }
-        override fun onDraw(canvas: Canvas) {
-            val k = Ui.dp(context, 1.55f)
-            canvas.save()
-            canvas.translate(width / 2f, height * 0.4f); canvas.scale(k, k)
-            canvas.translate(-((box.minX + box.maxX) / 2).toFloat(), -((box.minY + box.maxY) / 2).toFloat())
-            paint.style = Paint.Style.FILL
-            paint.color = if (window == null) SAMPLE else frame; canvas.drawPath(outer, paint)
-            if (window != null) { paint.color = SAMPLE; canvas.drawPath(window, paint) }
-            if (glossy) SheetArt.gloss(canvas, box)
-            if (crinkled) Crinkle.draw(canvas, CREASED, box, box, k.toDouble())
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.5f; paint.color = (Ui.INK and 0xFFFFFF) or 0x66000000
-            if (traced) paint.pathEffect = DashPathEffect(floatArrayOf(2f, 1.6f), 0f)
-            canvas.drawPath(outer, paint); paint.pathEffect = null
-            canvas.restore()
-            words.color = Ui.INK
-            canvas.drawText(name, width / 2f, height - Ui.dp(context, 10f), words)
-        }
-    }
-
     // ---- The thing itself ----
 
     /** The thing as it will look; or whole, to be cropped or traced round. */
@@ -285,7 +259,7 @@ class LookCard(
 
         fun changed() { trace.clear(); contentDescription = "How it will look"; invalidate() }
 
-        private fun plain() = look.copy(crop = null, shape = CutShape.RECT, edge = CutEdge.STRAIGHT, frame = FrameStyle.NONE, frameMm = 0.0)
+        private fun plain() = look.copy(crop = null, shape = CutShape.RECT, edge = CutEdge.STRAIGHT, sides = null, frame = FrameStyle.NONE, frameMm = 0.0)
 
         override fun onDraw(canvas: Canvas) {
             if (width == 0 || height == 0) return
@@ -403,13 +377,10 @@ class LookCard(
     }
 
     companion object {
-        private const val OPAQUE = 0xFF000000.toInt()
         private const val LEFT = 1; private const val RIGHT = 2; private const val TOP = 4; private const val BOTTOM = 8; private const val MOVE = 16
         private const val MIN_CROP_MM = 5.0
-        private const val SAMPLE = 0xFF8FA9BF.toInt()
         internal val SHAPE_NAMES = mapOf(CutShape.RECT to "Rectangle", CutShape.ROUNDED to "Rounded", CutShape.OVAL to "Oval", CutShape.FREE to "Traced")
         internal val EDGE_NAMES = mapOf(CutEdge.STRAIGHT to "Straight", CutEdge.TORN to "Torn", CutEdge.DECKLED to "Deckled", CutEdge.SCALLOPED to "Scalloped", CutEdge.PINKED to "Pinked", CutEdge.NOTEBOOK to "Notebook")
-        private val CREASED = ObjectLook(crinkled = true)
         internal val CRINKLES = listOf(false to "Smooth", true to "Crinkled")
         internal val FRAME_NAMES = mapOf(FrameStyle.NONE to "None", FrameStyle.PRINT to "White border", FrameStyle.POLAROID to "Polaroid", FrameStyle.MAT to "Mat")
         private val FINISH_NAMES = mapOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy", Finish.METALLIC to "Metallic", Finish.GLITTER to "Glitter")

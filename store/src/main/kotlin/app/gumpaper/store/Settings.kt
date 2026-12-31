@@ -34,6 +34,10 @@ object Settings {
     const val ERASER_DP = "study.eraser.dp"
     /** The look the next paste starts from (PasteStyle). */
     fun pasteStyle(bag: Id) = "paste.style.$bag"
+    /** The edge and frame new photos start with (OBJECT-28), as a look. */
+    fun newPhotos(bag: Id) = "look.new.photos.$bag"
+    /** The same for new clippings. */
+    fun newClippings(bag: Id) = "look.new.clippings.$bag"
     /** SatchelLook. */
     fun satchel(bag: Id) = "bag.satchel.$bag"
 

@@ -30,7 +30,6 @@ import app.gumpaper.app.ui.Mixing
 import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
-import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.Legible
 import app.gumpaper.core.model.ObjectLook
@@ -313,13 +312,13 @@ class PastePreview(
     private fun nameOf(p: ObjectLook) = when {
         p.pattern != SheetPattern.PLAIN -> p.pattern.name
         p.ruling != SheetRuling.BLANK -> p.ruling.name
-        p.edge != CutEdge.STRAIGHT -> p.edge.name
+        p.hasEdge -> p.edge.name
         else -> "PLAIN"
     }.lowercase().replaceFirstChar { it.uppercase() }
 
     /** A pad's paper with words on it: it keeps its paper and edge, but no shape or frame that would cut into them. */
     private fun printable(look: ObjectLook) = ObjectLook(
-        shape = if (look.shape == CutShape.ROUNDED) CutShape.ROUNDED else CutShape.RECT, cornerMm = look.cornerMm, edge = look.edge,
+        shape = if (look.shape == CutShape.ROUNDED) CutShape.ROUNDED else CutShape.RECT, cornerMm = look.cornerMm, edge = look.edge, sides = look.cutSides,
         paperArgb = look.paperArgb, texture = look.texture, crinkled = look.crinkled, ruling = look.ruling, rulingMm = look.rulingMm,
         pattern = look.pattern, patternArgb = look.patternArgb, patternMm = look.patternMm, seed = 1 + Random.nextInt(1_000_000),
     )

@@ -9,6 +9,7 @@ import app.gumpaper.app.ui.IconDrawable.Icon as I
 import app.gumpaper.app.pictures.LookCard
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.SheetCell
+import app.gumpaper.app.pictures.SidePicker
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
@@ -113,11 +114,12 @@ class PadBench(
     private fun touch() = samples.forEach { it.invalidate() }
 
     /** Choices as little pieces of what is being made, each with [change] made to it. */
-    private fun <T> choices(options: List<Pair<T, String>>, per: Int, chosen: () -> T, change: (ObjectLook, T) -> ObjectLook, base: (ObjectLook) -> ObjectLook = ::solid, pick: (T) -> Unit) {
+    private fun <T> choices(options: List<Pair<T, String>>, per: Int, chosen: () -> T, change: (ObjectLook, T) -> ObjectLook, base: (ObjectLook) -> ObjectLook = ::solid, pick: (T) -> Unit): () -> Unit {
         var show = {}
         show = rows.cells(options.map { (v, name) ->
             v to SheetCell(context, name, pictures.art, pictures.bag, kind, { Sheet(change(base(draft.look), v), sample) }) { pick(v); show(); touch() }.also { samples += it }
         }, per, chosen) { c, on -> (c as SheetCell).on(on) }
+        return show
     }
 
     /** The look of a sample: this paper, uncut and unframed, with nothing of a picture or a drawing on it. */
@@ -171,7 +173,7 @@ class PadBench(
     /** How the roll cuts both ends of a strip (Section 9.2). */
     private fun ends() {
         rows.group("Ends") {
-            choices(ENDS, 4, { draft.look.tapeEnd }, { l, e -> l.copy(tapeEnd = e) }) { e -> look { it.copy(tapeEnd = e) } }
+            choices(ENDS, 3, { draft.look.tapeEnd }, { l, e -> l.copy(tapeEnd = e) }) { e -> look { it.copy(tapeEnd = e) } }
         }
     }
 
@@ -215,13 +217,15 @@ class PadBench(
 
     private fun crinkle() = choices(LookCard.CRINKLES, 4, { draft.look.crinkled }, { l, v -> l.copy(crinkled = v) }) { v -> look { it.copy(crinkled = v) } }
 
+    private var sides: SidePicker? = null
     /** The shape, edge and frame a new piece starts with; each piece can change its own after (OBJECT-17). */
     private fun cut() {
         rows.group("Shape, edge and frame") {
             rows.heading(null, "Shape")
-            choices(SHAPES, 3, { draft.look.shape }, { l, v -> l.copy(shape = v, cornerMm = 5.0) }) { v -> look { it.copy(shape = v) } }
+            choices(SHAPES, 3, { draft.look.shape }, { l, v -> l.copy(shape = v, cornerMm = 5.0) }) { v -> look { it.copy(shape = v) }; sides?.refresh() }
             rows.heading(null, "Edge")
-            choices(EDGES, 3, { draft.look.edge }, { l, v -> l.copy(edge = v) }) { v -> look { it.copy(edge = v) } }
+            val edges = choices(EDGES, 3, { draft.look.edge.takeIf { draft.look.cutSides == null } }, { l, v -> l.edged(v!!) }) { v -> look { it.edged(v!!) }; sides?.refresh() }
+            sides = SidePicker(context, { draft.look }, { draft.size }) { side, e -> look { it.edged(side, e) }; edges() }.also { rows.target.addView(it) }
             rows.heading(null, "Frame")
             choices(FRAMES, 4, { draft.look.frame }, { l, v -> framed(l, v, 0.36) }) { v -> look { framed(it, v, 1.0) } }
         }
@@ -243,7 +247,7 @@ class PadBench(
         private val SAMPLE = MmSize(26.0, 18.0)
         private val TAPE_SAMPLE = MmSize(34.0, 15.0)
         private val TAPES = listOf(Material.WASHI to "Washi", Material.MASKING to "Masking", Material.CLEAR to "Clear", Material.FROSTED to "Frosted", Material.FABRIC to "Cloth", Material.VINYL to "Vinyl")
-        private val ENDS = listOf(TapeEnd.JAGGED to "Jagged", TapeEnd.SQUARE to "Straight", TapeEnd.SKEW to "Slanted", TapeEnd.ROUND to "Round")
+        private val ENDS = listOf(TapeEnd.JAGGED to "Jagged", TapeEnd.TORN to "Torn", TapeEnd.SQUARE to "Straight", TapeEnd.SKEW to "Slanted", TapeEnd.ROUND to "Round")
         private fun near(a: MmSize, b: MmSize) = abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
         private val NOTES = listOf(MmSize(76.0, 76.0) to "76 \u00D7 76", MmSize(76.0, 127.0) to "76 \u00D7 127", MmSize(38.0, 51.0) to "38 \u00D7 51")
         private val PAPERS = listOf(MmSize(50.0, 50.0) to "Small", MmSize(70.0, 95.0) to "Card", MmSize(105.0, 148.0) to "Postcard", MmSize(148.0, 210.0) to "Half page")
@@ -252,7 +256,7 @@ class PadBench(
             SheetPattern.GRID to "Grid", SheetPattern.FLORAL to "Floral", SheetPattern.PICTURE to "Picture\u2026")
         // The same words as the card that changes one piece (LookCard).
         private val SHAPES = listOf(CutShape.RECT, CutShape.ROUNDED, CutShape.OVAL).map { it to LookCard.SHAPE_NAMES.getValue(it) }
-        private val EDGES = CutEdge.entries.map { it to LookCard.EDGE_NAMES.getValue(it) }
+        private val EDGES: List<Pair<CutEdge?, String>> = CutEdge.entries.map { it to LookCard.EDGE_NAMES.getValue(it) }
         private val FRAMES = FrameStyle.entries.map { it to LookCard.FRAME_NAMES.getValue(it) }
     }
 }

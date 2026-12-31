@@ -312,7 +312,7 @@ internal class DecorBoard(
     internal fun lay(p: Picture) {
         val a = on.area
         val k = minOf(a.width() * 0.86 / p.widthPx, a.height() * 0.6 / p.heightPx, PHOTO_MM / maxOf(p.widthPx, p.heightPx))
-        lay(SurfaceKind.PHOTO, ObjectLook(picture = p.hash), MmSize(p.widthPx * k, p.heightPx * k), 1f, null, null, null)
+        lay(SurfaceKind.PHOTO, ObjectLook(picture = p.hash).let { l -> desk?.run { starting.photo(bag, l) } ?: l }, MmSize(p.widthPx * k, p.heightPx * k), 1f, null, null, null)
     }
 
     private fun lay(kind: SurfaceKind, look: ObjectLook, size: MmSize, scale: Float, keepsake: Id?, xMm: Double?, yMm: Double?) {
@@ -595,7 +595,8 @@ internal class DecorBoard(
     private fun shape(o: PlacedObject) {
         closeLook(); face.selected = null
         val ink = art.decor.ink.portions(piece(o).ink); val renderer = TileRenderer(art.meshes)
-        lookCard = LookCard(context, "Shape and frame", o.surface.size!!, o.look, o.scale, CutShape.entries, canCrop = true, workshop.swatchBox(), draw = { c, look, k, region ->
+        lookCard = LookCard(context, "Shape and frame", o.surface.size!!, o.look, o.scale, CutShape.entries, canCrop = true, workshop.swatchBox(),
+            onStart = desk?.takeIf { o.surface.kind == SurfaceKind.PHOTO }?.let { d -> "Use for new photos" to { l -> d.starting.usePhoto(d.bag, l, o.scale) } }, draw = { c, look, k, region ->
             art.objects.draw(c, o.looking(look).copy(rotDeg = 0f), art.bag, k, region, ink, renderer, Ui.palette.dark)
         }, onDone = { look -> closeLook(); pieces.firstOrNull { it.id == o.id }?.let { now -> if (now.look != look) change(listOf(piece(now).with(item = now.looking(look)))) } }, onClose = { closeLook() }).also {
             it.elevation = Ui.dp(context, 40f)

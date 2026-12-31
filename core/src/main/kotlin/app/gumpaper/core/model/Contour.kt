@@ -72,6 +72,32 @@ object Contour {
     fun outside(rings: List<DoubleArray>): List<DoubleArray> =
         rings.filter { r -> rings.none { it !== r && Outline(listOf(it)).contains(r[0], r[1]) } }
 
+    /**
+     * What is drawn in a picture with this [alpha] together with everything it goes round, as rings
+     * in pixels. A line that all but meets itself, up to [gap] pixels apart, goes round its inside
+     * too: hardly anyone closes a heart exactly (TOOL-15). The rest of its edge stays as drawn.
+     */
+    fun around(alpha: IntArray, w: Int, h: Int, gap: Float): List<DoubleArray> {
+        val m = ceil(gap).toInt() + 2; val pw = w + 2 * m; val ph = h + 2 * m
+        val f = FloatArray(pw * ph); val solid = BooleanArray(pw * ph)
+        for (y in 0 until h) for (x in 0 until w) { val i = (y + m) * pw + x + m; f[i] = alpha[y * w + x] / 255f; solid[i] = f[i] >= 0.5f }
+        val near = distance(solid, pw, ph)
+        // What the outside can't reach once every line is that much wider is inside; it then grows back to the line.
+        val open = flood(BooleanArray(pw * ph) { near[it] > gap / 2 }, pw, ph)
+        val inside = BooleanArray(pw * ph) { near[it] > gap / 2 && !open[it] }
+        if (inside.any { it }) { val back = distance(inside, pw, ph); for (i in f.indices) if (back[i] <= gap / 2 + 0.7f) f[i] = 1f }
+        return outside(trace(f, pw, ph, 0.5f)).map { r -> DoubleArray(r.size) { i -> r[i] - m + 0.5 } }
+    }
+
+    /** The cells of [free] that can be reached from the first one, side by side. */
+    private fun flood(free: BooleanArray, w: Int, h: Int): BooleanArray {
+        val seen = BooleanArray(free.size); val next = IntArray(free.size); var n = 0
+        fun reach(i: Int) { if (free[i] && !seen[i]) { seen[i] = true; next[n++] = i } }
+        reach(0); var at = 0
+        while (at < n) { val i = next[at++]; val x = i % w; if (x > 0) reach(i - 1); if (x < w - 1) reach(i + 1); if (i >= w) reach(i - w); if (i < w * (h - 1)) reach(i + w) }
+        return seen
+    }
+
     /** Rings at [reach] cells outside the filled cells. */
     private fun around(inside: BooleanArray, w: Int, h: Int, reach: Float): List<DoubleArray> {
         val d = distance(inside, w, h)

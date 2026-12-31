@@ -214,6 +214,7 @@ internal class ClippingInHand(table: StudyTable, private val things: PaperThings
         val surface = Surface(Id.new(now), bible.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = parent,
             orderKey = "", size = MmSize(w, layout.heightMm), createdAt = now, modifiedAt = now, division = "bible:${p.code}")
         val clip = ScriptureClip(surface, p.book, p.code, p.fc, p.fv, p.tc, p.tv, px, py, unfinished = true)
+            .let { c -> c.looking(graph.starting.clipping(bible.bag, c.look)) }
         page.clipPainter?.seed(clip, layout); margin.clipPainter?.seed(clip, layout)
         cancel()
         doc.perform(Edit(Id.new(now), bible.id, listOf(Op.AddClipping(clip))))

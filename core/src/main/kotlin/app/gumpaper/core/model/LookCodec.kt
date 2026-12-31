@@ -21,7 +21,7 @@ object LookCodec {
         l.crop?.let { m["crop"] = "${it.minX},${it.minY},${it.maxX},${it.maxY}" }
         put("shape", l.shape.code, PLAIN.shape.code); put("corner", l.cornerMm, PLAIN.cornerMm)
         l.cut?.let { m["cut"] = Base64.getEncoder().withoutPadding().encodeToString(it.encode()) }
-        put("edge", l.edge.code, PLAIN.edge.code)
+        put("edge", l.edge.code, PLAIN.edge.code); put("edges", l.sides?.encode(), null)
         put("frame", l.frame.code, PLAIN.frame.code); put("frameMm", l.frameMm, PLAIN.frameMm); colour("frameArgb", l.frameArgb, PLAIN.frameArgb)
         colour("paper", l.paperArgb, PLAIN.paperArgb); put("texture", l.texture, PLAIN.texture); put("crinkled", l.crinkled, PLAIN.crinkled)
         put("ruling", l.ruling.code, PLAIN.ruling.code); put("rulingMm", l.rulingMm, PLAIN.rulingMm)
@@ -32,6 +32,7 @@ object LookCodec {
             m["material"] = l.material.code; m["see"] = l.seeThrough.toString(); m["cloud"] = l.cloud.toString(); m["cutOff"] = l.cutOff.toString()
         }
         put("finish", l.finish.code, PLAIN.finish.code); put("border", l.borderMm, PLAIN.borderMm); put("seed", l.seed, PLAIN.seed)
+        colour("borderArgb", l.borderArgb, PLAIN.borderArgb); put("inside", l.inside?.code, null); colour("insideArgb", l.insideArgb, PLAIN.insideArgb)
         put("end", l.tapeEnd?.code, null); put("letters", l.letters, null)
         return m.entries.joinToString(";") { "${it.key}=${it.value}" }
     }
@@ -59,13 +60,14 @@ object LookCodec {
             crop = m["crop"]?.split(',')?.map { it.toDouble() }?.let { MmRect(it[0], it[1], it[2], it[3]) },
             shape = m["shape"]?.let { codeOf<CutShape>(it) } ?: PLAIN.shape, cornerMm = d("corner", PLAIN.cornerMm),
             cut = m["cut"]?.let { Outline.decode(Base64.getDecoder().decode(it)) },
-            edge = m["edge"]?.let { codeOf<CutEdge>(it) } ?: PLAIN.edge,
+            edge = m["edge"]?.let { codeOf<CutEdge>(it) } ?: PLAIN.edge, sides = m["edges"]?.let(EdgeSides::decode),
             frame = m["frame"]?.let { codeOf<FrameStyle>(it) } ?: PLAIN.frame, frameMm = d("frameMm", PLAIN.frameMm), frameArgb = colour("frameArgb", PLAIN.frameArgb),
             paperArgb = colour("paper", PLAIN.paperArgb), texture = f("texture", PLAIN.texture), crinkled = m["crinkled"] == "true",
             ruling = m["ruling"]?.let { codeOf<SheetRuling>(it) } ?: PLAIN.ruling, rulingMm = d("rulingMm", PLAIN.rulingMm),
             pattern = m["pattern"]?.let { codeOf<SheetPattern>(it) } ?: PLAIN.pattern, patternArgb = colour("patternArgb", PLAIN.patternArgb), patternMm = d("patternMm", PLAIN.patternMm),
             material = material, seeThrough = f("see", material.seeThrough), cloud = f("cloud", material.cloud), cutOff = f("cutOff", material.cutOff),
             finish = m["finish"]?.let { codeOf<Finish>(it) } ?: PLAIN.finish, borderMm = d("border", PLAIN.borderMm), seed = m["seed"]?.toInt() ?: PLAIN.seed,
+            borderArgb = colour("borderArgb", PLAIN.borderArgb), inside = m["inside"]?.let { codeOf<Inside>(it) }, insideArgb = colour("insideArgb", PLAIN.insideArgb),
             tapeEnd = m["end"]?.let { codeOf<TapeEnd>(it) },
             letters = m["letters"]?.let { Id.parse(it) },
         )
