@@ -181,7 +181,7 @@ class WorkshopView(
     /** The open eraser size slider, if any (test hook). */
     internal var eraserSizes: PopupWindow? = null
         private set
-    private fun offerEraserSizes() { eraserSizes?.dismiss(); eraserSizes = eraser.offer(this, table, contents.quickSlots.indexOfFirst { it.stationery.tool == ToolType.ERASER }) }
+    private fun offerEraserSizes() { eraserSizes?.dismiss(); eraserSizes = eraser.offer(this, table, contents.onFlap.indexOfFirst { it == contents.eraser }) }
 
     private fun tellHow() { decorateHint.text = BagWords.decorating(heldTool()?.stationery?.tool) }
 
@@ -297,7 +297,7 @@ class WorkshopView(
         // The divider shown can be gone: thrown away, or its making undone. Back to the one before it.
         fun live(id: Id?) = id?.takeIf { contents.divider(it)?.trashedAt == null && contents.divider(it) != null }
         divider = live(divider) ?: live(before) ?: contents.liveDividers.firstOrNull()?.id
-        if (openContainer?.let { c -> contents.containersOn(divider ?: return@let null).none { it.container.id == c } } != false) openContainer = null
+        if (openContainer?.let { contents.opensOver(divider, it) } != true) openContainer = null
         ruler.refresh(); table.refresh() } }
 
     init {
@@ -752,7 +752,7 @@ class WorkshopView(
         divider = workshop.addDivider(TableMenus.DIVIDER_COLOURS[contents.liveDividers.size % TableMenus.DIVIDER_COLOURS.size], "star"); openContainer = null
     }
 
-    fun showDivider(id: Id) { divider = id; openContainer = null; table.invalidate() }
+    fun showDivider(id: Id) { divider = id; openContainer = openContainer?.takeIf(contents::inQuickSlot); table.invalidate() }
 
     /** A new pouch or pen roll at a free spot on this divider, opened so it can be filled. */
     fun makeContainer(kind: ContainerKind): Id? {

@@ -63,7 +63,7 @@ class Workshop(
      * bag's first; loose at [spot] when the bag has none.
      */
     fun keepSticker(sheet: Sheet, spot: Place, book: Id? = null): Id {
-        val books = contents.liveDividers.flatMap { contents.containersOn(it.id) }.filter { it.container.kind == ContainerKind.STICKER_BOOK && hasRoom(it.container.id) }
+        val books = contents.liveDividers.flatMap { d -> contents.containers.filter { it.place.divider == d.id } }.filter { it.container.kind == ContainerKind.STICKER_BOOK && hasRoom(it.container.id) }
         val into = books.firstOrNull { it.container.id == book } ?: books.firstOrNull() ?: return create(ToolType.STICKER, sheet, spot)
         return create(ToolType.STICKER, sheet, Place(into.place.divider, nextSlot(into.container.id), 0.0, 0f, into.container.id))
     }
@@ -87,7 +87,7 @@ class Workshop(
     fun pocketOf(item: Id): BagContents.Holder? = contents.item(item)?.let { pocketOf(it) }
 
     /** Loose on the panel next to [pocket]: to its right where there is room, else to its left. */
-    private fun besidePocket(pocket: BagContents.Holder): Place = pocket.place.let {
+    internal fun besidePocket(pocket: BagContents.Holder): Place = pocket.place.let {
         Place(it.divider, if (it.xMm < POCKET_TURN_MM) it.xMm + POCKET_STEP_MM else it.xMm - POCKET_STEP_MM / 2, it.yMm)
     }
 
@@ -150,13 +150,7 @@ class Workshop(
         val holder = contents.container(id) ?: return
         val dest = to.copy(container = null)
         if (holder.place == dest) return
-        val ops = ArrayList<Op>()
-        ops += Op.MoveItem(id, holder.place, dest)
-        if (dest.divider != holder.place.divider) {
-            // One that is out in a quick slot still belongs here.
-            contents.trashedOrLiveIn(id).forEach { ops += Op.MoveItem(it.stationery.id, it.place, it.place.copy(divider = dest.divider)) }
-        }
-        perform(*ops.toTypedArray())
+        perform(*contents.moving(holder, dest).toTypedArray())
     }
 
     /** Puts [item] into [container] at the end of its row, or takes it out onto the panel at [out]. */
@@ -179,7 +173,7 @@ class Workshop(
         return contents.itemsIn(container).size < c.container.kind.capacity
     }
 
-    private fun nextSlot(container: Id) = (contents.itemsIn(container).maxOfOrNull { it.place.xMm } ?: -1.0) + 1.0
+    internal fun nextSlot(container: Id) = (contents.itemsIn(container).maxOfOrNull { it.place.xMm } ?: -1.0) + 1.0
 
     fun takeOut(item: Id, out: Place) {
         val i = contents.item(item) ?: return
@@ -263,73 +257,14 @@ class Workshop(
         if (at >= 0) perform(Op.RemoveSwatch(bag, at, argb))
     }
 
+    private val quickSlots = QuickSlots(this) { perform(*it.toTypedArray()) }
+
     /** Puts [id] in the quick slots (at the end) or takes it out (BAG-06). False when all eight are full. */
-    fun toggleQuickSlot(id: Id): Boolean {
-        val now = contents.quickSlotIds
-        if (contents.item(id)?.stationery?.tool == ToolType.ERASER) return false // it always keeps a slot
-        val users = now.count { contents.item(it)?.stationery?.tool != ToolType.ERASER }
-        val next = if (id in now) now - id else if (users >= BagContents.USER_QUICK_SLOTS || now.size >= Op.SetQuickSlots.MAX_QUICK_SLOTS) return false else now + id
-        perform(Op.SetQuickSlots(bag, now, next))
-        return true
-    }
-
-    /** The quick-slot order as shown, with the eraser written into its place (it may not be stored yet). */
-    private fun shownSlots(): List<Id> = contents.quickSlots.map { it.stationery.id }
-
-    /**
-     * Clips [id] into the quick slot at [index] on the cover flap (owner, 2026-12-20: quick slots
-     * are physical places you drag things in and out of), or moves it there if it is already in
-     * one. With all eight full, a tool from outside swaps with the one at [index], which goes to
-     * the newcomer's old place; the eraser is never swapped out. False when nothing changed.
-     */
-    fun putInQuickSlot(id: Id, index: Int): Boolean {
-        val item = contents.item(id) ?: return false
-        if (item.stationery.trashedAt != null) return false
-        val now = shownSlots()
-        val stored = contents.quickSlotIds
-        if (id in now) {
-            val to = index.coerceIn(0, now.size - 1)
-            if (now.indexOf(id) == to) return false
-            val next = (now - id).toMutableList().apply { add(to, id) }
-            perform(Op.SetQuickSlots(bag, stored, next))
-            return true
-        }
-        if (now.size < Op.SetQuickSlots.MAX_QUICK_SLOTS) {
-            val next = now.toMutableList().apply { add(index.coerceIn(0, now.size), id) }
-            perform(Op.SetQuickSlots(bag, stored, next))
-            return true
-        }
-        val out = now.getOrNull(index.coerceIn(0, now.size - 1)) ?: return false
-        val outItem = contents.item(out) ?: return false
-        if (outItem.stationery.tool == ToolType.ERASER) return false
-        val next = now.map { if (it == out) id else it }
-        val swap = Op.SetQuickSlots(bag, stored, next)
-        // A Keepsake goes back to its own pocket, and nothing else goes into one.
-        val home = pocketOf(item)?.let { besidePocket(it) } ?: item.place
-        if (pocketOf(outItem) != null) perform(swap) else perform(swap, Op.MoveItem(out, outItem.place, home))
-        return true
-    }
-
-    /**
-     * Unclips [id] from its quick slot and lays it at [to] (on a divider face or into a holder),
-     * as one undoable step. The eraser always keeps a slot, so it stays. False when nothing changed.
-     */
-    fun takeOutOfQuickSlot(id: Id, to: Place): Boolean {
-        val item = contents.item(id) ?: return false
-        if (item.stationery.tool == ToolType.ERASER || !contents.inQuickSlot(id)) return false
-        val stored = contents.quickSlotIds
-        // A Keepsake goes home to its pocket, wherever it is let go.
-        if (pocketOf(item) != null) { perform(Op.SetQuickSlots(bag, stored, stored - id)); return true }
-        val fixed = to.container?.let { c ->
-            val h = contents.container(c) ?: return false
-            if (!hasRoom(c)) return false
-            to.copy(divider = h.place.divider, xMm = if (to.xMm < 0) nextSlot(c) else to.xMm)
-        } ?: to
-        val ops = arrayListOf<Op>(Op.SetQuickSlots(bag, stored, stored - id))
-        if (fixed != item.place) ops += Op.MoveItem(id, item.place, fixed)
-        perform(*ops.toTypedArray())
-        return true
-    }
+    fun toggleQuickSlot(id: Id): Boolean = quickSlots.toggle(id)
+    /** Puts tool or holder [id] in the quick slot at [index], or moves it there. False when nothing changed. */
+    fun putInQuickSlot(id: Id, index: Int): Boolean = quickSlots.put(id, index)
+    /** Takes [id] out of its quick slot and lays it at [to], as one undoable step. False when nothing changed. */
+    fun takeOutOfQuickSlot(id: Id, to: Place): Boolean = quickSlots.takeOut(id, to)
 
     // ---- The wastebasket (WU-18, SAFE-09 to SAFE-12) ----
 

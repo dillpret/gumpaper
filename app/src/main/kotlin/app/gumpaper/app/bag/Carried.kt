@@ -40,7 +40,7 @@ internal abstract class Carried(protected val table: Worktable, val id: Id,
     abstract fun tap(x: Float, y: Float)
     abstract fun drop(d: Drop)
 
-    /** Clips tool [tool] into the loop [slot] on the cover flap, or moves it along there (BAG-06). */
+    /** Clips tool or holder [tool] into the loop [slot] on the cover flap, or moves it along there (BAG-06). */
     protected fun clipIn(tool: Id, slot: Int) {
         if (!workshop.putInQuickSlot(tool, slot) && !contents.inQuickSlot(tool)) shop.note("The quick slots are full, and the eraser always keeps its own.")
     }
@@ -110,7 +110,7 @@ internal class CarriedTool(table: Worktable, item: BagContents.Item, x: Float, y
         y += maxOf(0.0, -box.minY) - maxOf(0.0, box.minY - (BagFace.FACE_H - 20.0))
         // Out of its loop on the flap, it lies on the face shown.
         if (contents.inQuickSlot(id)) workshop.takeOutOfQuickSlot(id, Place(shop.divider ?: item.place.divider, x, y, d.rotDeg))
-        else if (item.place.container != null) workshop.takeOut(id, Place(item.place.divider, x, y, d.rotDeg))
+        else if (item.place.container != null) workshop.takeOut(id, Place(shop.divider ?: item.place.divider, x, y, d.rotDeg))
         else workshop.move(id, item.place.copy(xMm = x, yMm = y, rotDeg = d.rotDeg))
     }
 }
@@ -121,8 +121,8 @@ internal class CarriedHolder private constructor(table: Worktable, id: Id, x: Fl
     private fun now() = contents.container(id)
 
     override val turns get() = false
-    /** Pulled up to the cover flap, a pocket stays where it is and its Keepsake is clipped in (BAG-06). */
-    override val fitsSlots get() = contents.keepsake(id) != null
+    /** Pulled up to the cover flap, a holder goes in whole (BAG-21); a clipping pocket stays where it is and its Keepsake is clipped in (BAG-06). */
+    override val fitsSlots get() = contents.keepsake(id) != null || now()?.container?.kind?.fitsSlot == true
 
     override fun outline(x: Double, y: Double, rot: Float) = now()?.let { h -> face.bounds(contents, h, open).let { b -> MmRect(x, y, x + b.width(), y + b.height()) } }
     override fun draw(canvas: Canvas, x: Float, y: Float, rot: Float) { now()?.let { face.drawLifted(canvas, contents, it, open, x, y) } }
@@ -147,14 +147,17 @@ internal class CarriedHolder private constructor(table: Worktable, id: Id, x: Fl
         val kept = contents.keepsake(id)?.stationery?.id?.takeIf { h.container.kind == ContainerKind.KEEPSAKE }
         when {
             kept != null && d.slot != null -> clipIn(kept, d.slot)
+            d.slot != null && fitsSlots -> { if (open) shop.openContainer = null; clipIn(id, d.slot) }
             d.basket -> if (kept != null) workshop.trash(kept) else table.menus.trashHolder(h)
-            d.tab != null -> workshop.move(id, h.place.copy(divider = d.tab))
+            d.tab != null -> lay(h.place.copy(divider = d.tab))
             else -> {
                 val (x, y) = if (open) face.placeForOpenAt(contents, h, d.xMm, d.yMm) else d.xMm.toDouble() to d.yMm.toDouble()
-                workshop.move(id, h.place.copy(xMm = x.coerceIn(0.0, BagFace.FACE_W - 20), yMm = y.coerceIn(0.0, BagFace.FACE_H - 30)))
+                lay(Place(shop.divider ?: h.place.divider, x.coerceIn(0.0, BagFace.FACE_W - 20), y.coerceIn(0.0, BagFace.FACE_H - 30)))
             }
         }
     }
+
+    private fun lay(to: Place) { if (!workshop.takeOutOfQuickSlot(id, to)) workshop.move(id, to) }
 
     companion object {
         /** [h] as it lies, open or shut; pressed on its [keepsake], if that is what was under the finger. */

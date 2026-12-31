@@ -102,6 +102,9 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
     /** CTRL-05: says once that writing needs a stylus; the drag itself still pans. */
     fun hintStylus() { if (graph.stylusHint.fingerDragged()) table.say("Writing needs a stylus. A finger moves the page.") }
 
+    /** A tool tapped in its quick slot on the closed satchel. A holder open under it closes first, so a tool already in hand still offers its sizes. */
+    fun pickFromSlot(item: BagContents.Item) { around.closeBag(); pickFromBag(item) }
+
     /** A tool picked from the satchel or the open bag (BAG-06, BAG-07). */
     fun pickFromBag(item: BagContents.Item) {
         Watch.mark(What.SCREEN, "picked up ${item.stationery.tool}")

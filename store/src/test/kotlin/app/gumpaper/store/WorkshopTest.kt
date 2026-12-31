@@ -371,6 +371,54 @@ class WorkshopTest {
         assertEquals(8, s.reload().contents.quickSlots.size)
     }
 
+    /** BAG-21: a holder in a quick slot leaves its divider with all that is in it, and comes back whole. */
+    @Test fun aHolderFitsAQuickSlot() {
+        val s = setup(); val w = s.workshop(); val c = w.contents
+        val book = c.containers.single { it.container.kind == ContainerKind.STICKER_BOOK }
+        val stickers = c.itemsIn(book.id).map { it.id }
+        assertTrue(stickers.isNotEmpty())
+        assertTrue(w.putInQuickSlot(book.id, 1))
+        for (b in listOf(c, s.reload().contents)) {
+            assertEquals(book.id, b.onFlap[1].id); assertTrue(b.inQuickSlot(book.id))
+            assertTrue(b.containersOn(book.place.divider).none { it.id == book.id }, "it is not on its divider too")
+            assertEquals(stickers, b.itemsIn(book.id).map { it.id }, "its stickers are still in it")
+            assertTrue(b.opensOver(b.liveDividers[0].id, book.id), "it opens whatever divider shows")
+        }
+        // A new sticker still goes into it.
+        val made = w.keepSticker(StarterBag.STICKY, book.place, null)
+        assertEquals(book.id, c.item(made)!!.place.container); w.undo()
+        // Laid on another divider, everything in it goes along, in one step.
+        val other = c.liveDividers.first { it.id != book.place.divider }.id
+        assertTrue(w.takeOutOfQuickSlot(book.id, Place(other, 30.0, 20.0)))
+        assertTrue(!c.inQuickSlot(book.id)); assertEquals(other, c.container(book.id)!!.place.divider)
+        assertTrue(c.itemsIn(book.id).all { it.place.divider == other }); assertEquals(stickers.size, c.itemsIn(book.id).size)
+        w.undo(); assertEquals(book.id, c.onFlap[1].id); assertEquals(book.place, c.container(book.id)!!.place)
+        // From its menu it goes back to where it was.
+        assertTrue(w.toggleQuickSlot(book.id)); assertTrue(c.containersOn(book.place.divider).any { it.id == book.id })
+        // Pockets, loops and clipping pockets stay on their divider.
+        val pocket = w.addContainer(ContainerKind.POCKET, "canvas", 0xFF6E8FA8.toInt(), Place(other, 20.0, 20.0))
+        assertTrue(!w.putInQuickSlot(pocket, 0)); assertTrue(!w.toggleQuickSlot(pocket))
+    }
+
+    /** BAG-21: on a full flap a holder swaps like a tool; each lies where it can. */
+    @Test fun aHolderSwapsOnAFullFlap() {
+        val s = setup(); val w = s.workshop(); val c = w.contents
+        while (c.flapHasRoom) assertTrue(w.toggleQuickSlot(c.inkTools().first { !c.inQuickSlot(it.id) && it.place.container == null }.id))
+        val roll = c.containers.single { it.container.kind == ContainerKind.PEN_ROLL }; val at = c.onFlap.indexOfFirst { it != c.eraser }
+        val pen = c.onFlap[at] as BagContents.Item
+        assertTrue(!w.toggleQuickSlot(roll.id), "only eight")
+        assertTrue(w.putInQuickSlot(roll.id, at))
+        assertEquals(roll.id, c.onFlap[at].id); assertEquals(8, c.onFlap.size); assertEquals(7, c.quickSlots.size)
+        assertEquals(pen.place, c.item(pen.id)!!.place, "the tool goes back to its own place")
+        // A tool takes the holder's slot, and the holder is back on its divider.
+        val loose = c.inkTools().first { !c.inQuickSlot(it.id) && it.place.container != roll.id }
+        assertTrue(w.putInQuickSlot(loose.id, at))
+        assertEquals(roll.place, c.container(roll.id)!!.place); assertTrue(c.containersOn(roll.place.divider).any { it.id == roll.id })
+        // Thrown away, a holder leaves its slot, and it is there again once it is put back.
+        w.undo(); w.trashContainer(roll.id); assertEquals(7, c.onFlap.size)
+        w.restore(roll.id); assertEquals(roll.id, s.reload().contents.onFlap[at].id)
+    }
+
     /** Owner (2026-12-20): pockets and loops so pens look properly held; a loop holds one. */
     @Test fun pocketsAndLoopsHoldTools() {
         val s = setup()

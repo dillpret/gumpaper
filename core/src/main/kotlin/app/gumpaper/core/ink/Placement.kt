@@ -28,6 +28,12 @@ data class Placement2D(val tx: Double, val ty: Double, val rotationDeg: Double =
         return MmPoint((dx * c + dy * s) / k, (-dx * s + dy * c) / k)
     }
 
+    /** The upright box round [r] once placed. */
+    fun viewBox(r: MmRect): MmRect {
+        val pts = listOf(toView(r.minX, r.minY), toView(r.maxX, r.minY), toView(r.maxX, r.maxY), toView(r.minX, r.maxY))
+        return MmRect(pts.minOf { it.x }, pts.minOf { it.y }, pts.maxOf { it.x }, pts.maxOf { it.y })
+    }
+
     /** Bounding box in local millimetres of a view-space rectangle. */
     fun viewRectToLocal(r: MmRect): MmRect {
         val pts = listOf(toLocal(r.minX, r.minY), toLocal(r.maxX, r.minY), toLocal(r.maxX, r.maxY), toLocal(r.minX, r.maxY))

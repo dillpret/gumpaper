@@ -191,20 +191,29 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         // Books lie on the backing, closed containers over them and loose tools over those, so nothing
         // small is lost under a book; the open container lies over everything (owner, 2026-12-23).
         for (b in books) if (b.id != skip) b.draw(canvas, this)
-        val holders = contents.containersOn(divider)
-        for (h in holders) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, false, skip)
+        for (h in contents.containersOn(divider)) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, false, skip)
         for (it in contents.itemsOn(divider)) {
             if (it.stationery.id == skip) continue
             faded(canvas, it.stationery.id) {
                 drawItem(canvas, it.stationery.tool, it.stationery.style, it.place.xMm.toFloat(), it.place.yMm.toFloat(), it.place.rotDeg, false, contents.label(it.stationery.id), it.stationery.id)
             }
         }
-        holders.firstOrNull { it.container.id == open && it.container.id != skip && it.container.id != animating }?.let {
-            drawContainer(canvas, contents, it, true, skip)
-            if (editPills && it.container.kind.opens) drawEditPill(canvas, contents, it)
-        }
-        holders.firstOrNull { it.container.id == animating && it.container.id != skip }?.let { drawOpening(canvas, contents, it, openness, skip) }
+        drawOpened(canvas, contents, divider, open, skip)
     }
+
+    /** The open holder, and one that is opening or closing: over everything else, or with nothing under them (BAG-21). */
+    fun drawOpened(canvas: Canvas, contents: BagContents, divider: Id?, open: Id?, skip: Id? = null) {
+        labelOf = contents::label
+        for (h in holdersOn(contents, divider, open)) when (h.id) {
+            skip -> Unit
+            animating -> drawOpening(canvas, contents, h, openness, skip)
+            open -> { drawContainer(canvas, contents, h, true, skip); if (editPills && h.container.kind.opens) pill.draw(canvas, editPillRect(contents, h, RectF())) }
+        }
+    }
+
+    /** The holders that show with [open] open: those on [divider], and over them one out of a quick slot (BAG-21), which needs no divider. */
+    fun holdersOn(contents: BagContents, divider: Id?, open: Id?): List<BagContents.Holder> =
+        divider?.let(contents::containersOn).orEmpty() + listOfNotNull(open, animating).distinct().filter(contents::inQuickSlot).mapNotNull(contents::container)
 
     /** A divider's own cloth, stitched round its edge. */
     private fun backing(canvas: Canvas, argb: Int) {
@@ -221,6 +230,9 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
      */
     private fun drawOpening(canvas: Canvas, contents: BagContents, h: BagContents.Holder, t: Float, skip: Id?) {
         bounds(contents, h, false, from); bounds(contents, h, true, to)
+        // Out of a quick slot it comes down from under the flap, where a small one of it goes on hanging.
+        val slotted = contents.inQuickSlot(h.id)
+        if (slotted) from.set(from.centerX() - HolderOnFlap.WIDE / 2, to.top, from.centerX() + HolderOnFlap.WIDE / 2, to.top)
         val e = 1f - (1f - t) * (1f - t) * (1f - t)
         mid.set(from.left + (to.left - from.left) * e, from.top + (to.top - from.top) * e, from.right + (to.right - from.right) * e, from.bottom + (to.bottom - from.bottom) * e)
         if (h.container.kind == ContainerKind.POCKET) { drawContainer(canvas, contents, h, true, skip, RectF(mid), e); return }
@@ -228,7 +240,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         canvas.saveLayerAlpha(null, (255 * (t * 1.5f).coerceAtMost(1f)).toInt())
         drawContainer(canvas, contents, h, true, skip)
         canvas.restore(); canvas.restore()
-        if (t < 1f) { canvas.saveLayerAlpha(null, (255 * (1f - t) * (1f - t)).toInt()); drawContainer(canvas, contents, h, false, skip); canvas.restore() }
+        if (t < 1f && !slotted) { canvas.saveLayerAlpha(null, (255 * (1f - t) * (1f - t)).toInt()); drawContainer(canvas, contents, h, false, skip); canvas.restore() }
     }
 
     /** Closed and open sizes, in millimetres. An open pouch is never narrower than the closed one. */
@@ -277,6 +289,8 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
      */
     fun bounds(contents: BagContents, h: BagContents.Holder, open: Boolean, out: RectF = RectF()): RectF {
         val (cw, ch) = closedSize(contents, h)
+        val slot = if (h.id in contents.quickSlotIds) contents.onFlap.indexOfFirst { it.id == h.id } else -1
+        if (slot >= 0) return if (open) underFlap(slot, openSize(contents, h), out) else out.apply { val x = CoverFlap.slotX(slot); set(x - cw / 2, WorkshopView.HINGE - ch / 2, x + cw / 2, WorkshopView.HINGE + ch / 2) }
         val cx = h.place.xMm.toFloat().coerceIn(EDGE, FACE_W.toFloat() - EDGE - cw)
         val cy = h.place.yMm.toFloat().coerceIn(EDGE, FACE_H.toFloat() - EDGE - ch)
         if (!open || !h.container.kind.opens) return out.apply { set(cx, cy, cx + cw, cy + ch) }
@@ -290,6 +304,13 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         return out.apply { set(x, y, x + ow, y + oh) }
     }
 
+    /** Where a holder out of quick slot [slot] lies open: just under the flap, below its slot as far as there is room. */
+    private fun underFlap(slot: Int, size: Pair<Float, Float>, out: RectF): RectF {
+        val (w, h) = size
+        val x = (CoverFlap.slotX(slot) - w / 2).coerceIn(EDGE, (FACE_W.toFloat() - EDGE - w).coerceAtLeast(EDGE))
+        return out.apply { set(x, 2 * EDGE, x + w, 2 * EDGE + h) }
+    }
+
     /**
      * The place to store for an open container dropped with its open outline's top-left at
      * ([left], [top]): it keeps the edge it grew from, so it opens again exactly there.
@@ -299,6 +320,8 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         val (cw, ch) = closedSize(contents, h); val (ow, oh) = openSize(contents, h)
         val l = left.coerceIn(EDGE, (FACE_W.toFloat() - EDGE - ow).coerceAtLeast(EDGE))
         val t = top.coerceIn(EDGE, (FACE_H.toFloat() - EDGE - oh).coerceAtLeast(EDGE))
+        // Out of a quick slot, it opens again from its corner.
+        if (contents.inQuickSlot(h.id)) return l.toDouble() to t.toDouble()
         val now = bounds(contents, h, true, RectF()); val closed = bounds(contents, h, false, RectF())
         if (h.container.kind == ContainerKind.POCKET) return (left + closed.left - now.left).toDouble() to (top + closed.top - now.top).toDouble()
         // Grown back from the right (or bottom) edge: keep the closed one under that edge.
@@ -354,8 +377,8 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
 
     private fun pocketPitch(b: RectF, n: Int) = (b.width() - 16f) / maxOf(n, 2)
 
-    /** Which pair of pages each sticker book lies open at (BAG-16: leafed through), for as long as the bag is shown. */
-    private val spreads = HashMap<Id, Int>()
+    /** Which pair of pages each sticker book lies open at (BAG-16: leafed through), the same wherever the bag is shown. */
+    private val spreads get() = art.leafedTo
     internal fun spreadCount(contents: BagContents, book: Id) = (contents.itemsIn(book).size + PER_SPREAD - 1).coerceAtLeast(PER_SPREAD) / PER_SPREAD
     fun spreadOf(contents: BagContents, book: Id): Int = (spreads[book] ?: 0).coerceIn(0, spreadCount(contents, book) - 1)
 
@@ -364,7 +387,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
 
     /** Leafs the open sticker book when ([mx], [my]) is on one of its lower page corners. */
     fun leafAt(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): Boolean {
-        val h = contents.containersOn(divider ?: return false).firstOrNull { it.container.id == open && it.container.kind == ContainerKind.STICKER_BOOK } ?: return false
+        val h = holdersOn(contents, divider, open).firstOrNull { it.container.id == open && it.container.kind == ContainerKind.STICKER_BOOK } ?: return false
         val b = bounds(contents, h, true, cb)
         if (my < b.bottom - LEAF_MM || my > b.bottom) return false
         val now = spreadOf(contents, h.container.id)
@@ -677,30 +700,12 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
     /** Whether ([mx], [my]) is on the open holder's edit pill (with a little slack for a finger). */
     fun onEditPill(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): Boolean {
         if (!editPills) return false
-        val h = contents.containersOn(divider ?: return false).firstOrNull { it.container.id == open && it.container.kind.opens } ?: return false
+        val h = holdersOn(contents, divider, open).firstOrNull { it.container.id == open && it.container.kind.opens } ?: return false
         val p = editPillRect(contents, h, RectF())
         return mx in p.left - 2f..p.right + 2f && my in p.top - 2f..p.bottom + 2f
     }
 
-    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pillPen = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.7f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xFF4A3A2C.toInt() }
-
-    private fun drawEditPill(canvas: Canvas, contents: BagContents, h: BagContents.Holder) {
-        val p = editPillRect(contents, h, RectF())
-        val rad = p.height() / 2
-        r.set(p.left + 0.4f, p.top + 0.7f, p.right + 0.4f, p.bottom + 0.7f); canvas.drawRoundRect(r, rad, rad, shadow)
-        pillPaint.color = 0xFFF6EBD6.toInt(); canvas.drawRoundRect(p, rad, rad, pillPaint)
-        r.set(p.left + 1f, p.top + 1f, p.right - 1f, p.bottom - 1f); stitchDark.color = 0x664A3A2C; canvas.drawRoundRect(r, rad - 1f, rad - 1f, stitchDark)
-        // A little pencil, and three dots for "more".
-        val cx = p.left + 5.5f; val cy = p.centerY()
-        canvas.save(); canvas.rotate(-45f, cx, cy)
-        canvas.drawRoundRect(RectF(cx - 3f, cy - 0.9f, cx + 2f, cy + 0.9f), 0.4f, 0.4f, pillPen)
-        val tip = Path().apply { moveTo(cx + 2f, cy - 0.9f); lineTo(cx + 3.6f, cy); lineTo(cx + 2f, cy + 0.9f) }
-        canvas.drawPath(tip, pillPen)
-        canvas.restore()
-        pillPaint.color = 0xFF4A3A2C.toInt()
-        for (i in 0 until 3) canvas.drawCircle(p.left + 10.5f + i * 2.2f, cy, 0.55f, pillPaint)
-    }
+    private val pill = EditPill()
 
     private val stitchDark = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.4f; pathEffect = DashPathEffect(floatArrayOf(1.4f, 1.0f), 0f) }
 
@@ -733,9 +738,12 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         canvas.restore()
     }
 
+    /** [h] shut, filling [b]. */
+    fun drawShut(canvas: Canvas, contents: BagContents, h: BagContents.Holder, b: RectF) = drawContainer(canvas, contents, h, false, null, b)
+
     /** The container under the point, the open one first. */
     fun containerAt(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): BagContents.Holder? {
-        val hs = contents.containersOn(divider ?: return null)
+        val hs = holdersOn(contents, divider, open)
         hs.firstOrNull { it.container.id == open }?.let { if (bounds(contents, it, true, cb).contains(mx, my)) return it }
         return hs.lastOrNull { it.container.id != open && bounds(contents, it, false, cb).contains(mx, my) && !(it.container.kind == ContainerKind.LOOP && !onLoop(contents, it, mx, my)) }
     }
@@ -752,7 +760,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
 
     /** The item standing in an open container, a pocket or a loop under the point. */
     fun itemInOpen(contents: BagContents, divider: Id?, open: Id?, mx: Float, my: Float): BagContents.Item? {
-        val hs = contents.containersOn(divider ?: return null).filter { showsContents(it, open) }
+        val hs = holdersOn(contents, divider, open).filter { showsContents(it, open) }
         // The open one lies over everything; otherwise the last drawn is on top.
         for (h in hs.sortedBy { if (it.container.id == open) 1 else 0 }.asReversed()) {
             val b = bounds(contents, h, h.container.id == open, cb)

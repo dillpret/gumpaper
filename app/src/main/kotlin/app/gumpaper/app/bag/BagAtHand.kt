@@ -46,15 +46,17 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     /** A ruler out of the bag, over what is decorated or drawn. */
     val ruler: RulerOut = RulerOut(context, bag.contents, bag.art.styleOf) { satchel.out = it }.also { it.overlay.fingersDraw = bag.fingersWrite }
     /** A ruler comes out or goes back whatever is in hand; anything else is taken in hand. */
-    private val onPick: (BagContents.Item) -> Unit = { if (it.stationery.tool == ToolType.RULER) ruler.pick(it) else pick(it) }
-    val satchel: SatchelView = SatchelView(context, bag.contents, bag.art, onPick, { open() }, bag.onCollection, bag.prints).also { v ->
-        v.look = bag.look(); v.elevation = Ui.dp(context, 3f)
+    private val onPick: (BagContents.Item) -> Unit = { slotHolder.close(); if (it.stationery.tool == ToolType.RULER) ruler.pick(it) else pick(it) }
+    val satchel: SatchelView = SatchelView(context, bag.contents, bag.art, onPick, { slotHolder.close(); open() }, bag.onCollection, bag.prints) { slotHolder.toggle(it) }.also { v ->
+        v.look = bag.look(); v.elevation = Ui.dp(context, SlotHolder.SATCHEL_DP)
         // CTRL-02: left-handed, it hangs on the other side, mirrored.
         if (bag.leftHanded) v.scaleX = -1f
         val gap = Ui.dp(context, 10f).toInt()
         over.addView(v, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or side(bag.leftHanded)).apply { leftMargin = gap; rightMargin = gap })
     }
 
+    /** A holder out of a quick slot, open under the satchel (BAG-21). */
+    internal val slotHolder: SlotHolder by lazy { SlotHolder(over, satchel, bag.contents, bag.art, onPick) }
     /** The open bag (test hook), or null. */
     var openBag: OpenBagView? = null
         private set
@@ -100,8 +102,9 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
 
     private fun close() { back() }
 
-    /** Back: closes the open bag, if it is open. */
+    /** Back: closes the open bag or holder, if one is open. */
     fun back(): Boolean {
+        if (slotHolder.close()) return true
         val v = openBag ?: return false
         openBag = null
         v.close { over.removeView(v); if (openBag == null) satchel.visibility = View.VISIBLE }

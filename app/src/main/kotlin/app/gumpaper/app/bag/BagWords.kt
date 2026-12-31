@@ -62,6 +62,15 @@ object BagWords {
         ContainerKind.POUCH -> "Pouch"; ContainerKind.KEEPSAKE -> "Clipping pocket"
     }
 
+    /** A holder with how much is in it. */
+    fun holder(h: BagContents.Holder, c: BagContents): String = c.itemsIn(h.id).size.let { n -> holder(h.container.kind) + if (n == 0) ", empty" else if (n == 1) ", 1 thing inside" else ", $n things inside" }
+
+    /** What is in a quick slot. */
+    fun slotted(s: BagContents.Slotted, c: BagContents, styleOf: (Id) -> ToolLook?): String = when (s) {
+        is BagContents.Item -> tool(s, s.stationery.style?.let(styleOf))
+        is BagContents.Holder -> holder(s, c)
+    }
+
     fun book(b: BookCover): String = "${ColourName.of(b.coverArgb).replaceFirstChar { it.uppercase() }} " +
         (if (b.book.kind == BookKind.NOTEBOOK) "notebook" else "Bible") + if (b.open) ", open now" else ""
 
@@ -73,9 +82,9 @@ object BagWords {
             out += SpokenParts.Part(key, label, view(b), at, selected, pressLabel = pressLabel)
         }
         fun tab(x: Float) = ((BagFace.FACE_W - BagFace.TAB_W).toFloat() * x).let { RectF(it, -BagFace.TAB_H.toFloat(), it + BagFace.TAB_W.toFloat(), 0f) }
-        for (d in c.liveDividers) add("tab" to d.id, divider(d.icon), tab(d.tabX), selected = d.id == divider)
+        if (divider != null) for (d in c.liveDividers) add("tab" to d.id, divider(d.icon), tab(d.tabX), selected = d.id == divider)
         if (addTab) add("tab+", "Add a divider", tab(BagFace.ADD_TAB_X))
-        val on = divider ?: return out
+        val on = divider
         for (b in books) {
             // Said where a tap reaches it, clear of what lies over it.
             val r = b.box
@@ -96,15 +105,14 @@ object BagWords {
             }
         }
         val inOpen = { x: Float, y: Float -> face.itemInOpen(c, on, open, x, y)?.stationery?.id }
-        for (h in c.containersOn(on)) {
+        for (h in face.holdersOn(c, on, open)) {
             val shown = face.showsContents(h, open)
             val b = RectF(face.bounds(c, h, h.container.id == open))
             val inside = c.itemsIn(h.container.id)
             if (shown) items(inside, { face.slotOf(c, h, it.stationery.id, open) }, inOpen)
-            val n = inside.size
             val label = when (h.container.kind) {
                 ContainerKind.KEEPSAKE -> "Clippings made with the " + (inside.firstOrNull()?.stationery?.tool?.keepsakeTitle() ?: "Keepsake").replaceFirstChar { it.lowercase() }
-                else -> holder(h.container.kind) + if (n == 0) ", empty" else if (n == 1) ", 1 thing inside" else ", $n things inside"
+                else -> holder(h, c)
             }
             val m = 2.5f
             val spot = listOf(b.centerX() to b.centerY(), b.left + m to b.top + m, b.right - m to b.top + m, b.right - m to b.bottom - m, b.left + m to b.bottom - m, b.centerX() to b.bottom - m)
@@ -116,7 +124,7 @@ object BagWords {
                 if (page + 1 < face.spreadCount(c, h.container.id)) add("on" to h.container.id, "Next pages", RectF(b.right - l, b.bottom - l, b.right, b.bottom))
             }
         }
-        items(c.itemsOn(on), { it.place.xMm.toFloat() to it.place.yMm.toFloat() }) { x, y ->
+        if (on != null) items(c.itemsOn(on), { it.place.xMm.toFloat() to it.place.yMm.toFloat() }) { x, y ->
             if (face.itemInOpen(c, on, open, x, y) != null) null else face.itemAt(c, on, x, y)?.stationery?.id?.takeIf { open == null || face.containerAt(c, on, open, x, y)?.container?.id != open }
         }
         return out
