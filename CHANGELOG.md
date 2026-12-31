@@ -4,6 +4,10 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.9.1
+
+- Rubbing out on a part of the bag that is full of ink is as light as on one with only a little.
+
 ## 0.9.0
 
 - "Try it full screen" opens your sample in the real reader, so turning chapter pages, zooming, the

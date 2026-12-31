@@ -39,10 +39,13 @@ class BagInkPortions(val owner: Id, val ink: LabelInk) {
 
     /** The ink with [removed] portions gone and [added] pieces in their place. */
     fun replaced(removed: Collection<InkPortion>, added: Collection<InkPortion>): LabelInk {
-        val gone = removed.mapTo(HashSet()) { it.id }
-        val kept = portions.zip(ink.strokes).filter { it.first.id !in gone }.map { it.second }
-        val pieces = added.mapNotNull { p -> cut.getOrPut(p.id) { strokeOf(p)?.let { toStroke(p, it) } } }
-        return LabelInk(kept + pieces, LabelInk.Space.OBJECT)
+        // Asked every frame while the eraser is down, so a line costs a look at its place and no more.
+        val gone = BooleanArray(portions.size)
+        for (p in removed) { val i = (p.id.lo - owner.lo - 1).toInt(); if (portions.getOrNull(i)?.id == p.id) gone[i] = true }
+        val left = ArrayList<LabelInk.Stroke>(portions.size + added.size)
+        for (i in gone.indices) if (!gone[i]) left += ink.strokes[i]
+        for (p in added) cut.getOrPut(p.id) { strokeOf(p)?.let { toStroke(p, it) } }?.let { left += it }
+        return LabelInk(left, LabelInk.Space.OBJECT)
     }
 
     companion object {

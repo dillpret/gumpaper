@@ -34,10 +34,18 @@ class BagInkArt(private val meshes: Strokes.MeshCache, private val styleOf: (Id)
 
     /** The same while the eraser is cutting it ([RubbedInk]), until [release]. */
     fun drawRubbed(canvas: Canvas, ink: LabelInk, pxPerMm: Float) {
-        val styled = plainFirst(canvas, ink)
-        if (canvas.isHardwareAccelerated) rubbed.draw(canvas, styled, pxPerMm) else render(canvas, styled, pxPerMm)
+        if (canvas.isHardwareAccelerated) rubbed.draw(canvas, ink.strokes, pxPerMm) else draw(canvas, ink, pxPerMm)
     }
-    private val rubbed = RubbedInk(renderer)
+
+    /** The order of [render], after [plainFirst]: highlighters, wax by how far it builds up, then everything else. */
+    private val rubbed = RubbedInk { s ->
+        val style = s.style?.let(styleOf)
+        if (style == null) RubbedInk.Look(0, null) { c, _ -> LabelArt.stroke(c, s) }
+        else {
+            val portion = portion(s); val (rank, layer) = when (style.tool) { ToolType.HIGHLIGHTER -> 1 to 1f; ToolType.WAX -> 2 to style.saturationCap; else -> 3 to null }
+            RubbedInk.Look(rank, layer) { c, pxPerMm -> renderer.drawStroke(c, portion, style, pxPerMm.toDouble()) }
+        }
+    }
 
     /** Draws the strokes with no tool's look, and answers the others with theirs. */
     private fun plainFirst(canvas: Canvas, ink: LabelInk): List<Pair<InkPortion, BrushStyle>> {
