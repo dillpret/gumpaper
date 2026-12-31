@@ -84,7 +84,9 @@ class OlderDataStartTest {
         for (book in NotebookShelf.notebooks(graph.reader, bag)) {
             on(s) { a -> a.study!!.openNotebook(book) }
             waitFor("the notebook drawn") { on(s) { a -> a.study!!.notebook?.view?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
-            assertTrue(on(s) { a -> a.study!!.notebook!!.view.pages.size } >= 2)
+            // An endless notebook is one page; the others have a blank one waiting after the last.
+            val (paged, pages) = on(s) { a -> a.study!!.notebook!!.let { it.binding.paged to it.view.pages.size } }
+            assertTrue("$pages pages, paged: $paged", if (paged) pages >= 2 else pages == 1)
         }
     }
 
