@@ -102,7 +102,7 @@ object GuidePages {
             "You choose the paper, the lines and the cover, and then the book is bound.",
             listOf(
                 Panel("book-1", "In the bag workshop, tap Make new. Then tap Notebook or Bible.", touch = "notebook"),
-                Panel("book-2", "Choose how it looks. Take your time over the size and layout, because they stay as they are once the book is bound. Colours can be changed later.", touch = "bind"),
+                Panel("book-2", "Choose how it looks. In a Bible, take your time over the text, because it stays as it is once the book is bound. The rest can be changed later.", touch = "bind"),
                 Panel("book-3", "Write a name on the cover, or leave it for later with Not now. The book is waiting in your bag."),
             ), steps = true),
         Page("words", "What words mean", "What GumPaper's words mean",
@@ -111,7 +111,7 @@ object GuidePages {
                 Word("Magic margin", Drawn(Icon.NOTE), "The strip of paper beside your Bible where notes are written. It opens from the page's edge, and grows as you write."),
                 Word("Clipping", Drawn(Icon.CLIP), "Verses or copied text cut out as a piece of paper. You can move it, tape it down and write on it."),
                 Word("Cross reference", Drawn(Icon.XREF), "Another verse about the same thing. Hold a finger on a verse to see them."),
-                Word("Bind", Thing(MakeIcon.Bible), "To finish making a book. Its layout never changes after that, so your writing always stays beside the right words. To give it other colours, hold a finger on the book in your bag and tap Change this Bible or Change this notebook."),
+                Word("Bind", Thing(MakeIcon.Bible), "To finish making a book. The text of a Bible never moves after that, so your writing always stays beside the right words. For other colours, margins or pages, hold a finger on the book in your bag and tap Change this Bible or Change this notebook."),
                 Word("Heading stencil", Thing(MakeIcon.Tool(ToolType.HEADING)), "For titles in a notebook. Draw a box with it and write the title inside. Your titles become the list of contents at the front."),
                 Word("Tweezers", Thing(MakeIcon.Tool(ToolType.TWEEZERS)), "Lets your stylus pick up and move clippings, photos and stickers, as holding a finger on them does."),
                 Word("Ruler", Thing(MakeIcon.Tool(ToolType.RULER)), "Keeps lines straight. Tap it in your bag to bring it out, slide it with a finger, and turn it with two. While it is out, whatever you draw with runs along it. Tap it in the bag again to put it away."),

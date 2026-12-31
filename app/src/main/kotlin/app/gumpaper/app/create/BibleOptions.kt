@@ -3,7 +3,13 @@ package app.gumpaper.app.create
 import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.core.model.Legible
 import app.gumpaper.ink.text.PaperTexture
+import app.gumpaper.store.Reach
+import app.gumpaper.store.Rebinding
 import app.gumpaper.text.layout.BibleBinding
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /*
  * The choices of a Bible that are offered both when it is bound and afterwards (CREATE-08,
@@ -29,6 +35,14 @@ internal fun OptionRows<BibleBinding>.printColours() = group("Ink colours") {
     swatches("Headings", "The colour of section headings and Psalm titles.", BindingWorkshop.TEXT_COLOURS + BindingWorkshop.ACCENT_COLOURS.take(4), { it.headingArgb }) { b, c -> b.copy(headingArgb = c) }
     swatches("Words of Christ", "The colour used when words of Christ are printed in red.", BindingWorkshop.RED_COLOURS, { it.christArgb }, enabled = { it.redLetters }) { b, c -> b.copy(christArgb = c) }
     swatches("Chapter numbers", "The colour of chapter numbers.", BindingWorkshop.ACCENT_COLOURS, { it.chapterNumberArgb }) { b, c -> b.copy(chapterNumberArgb = c) }
+}
+
+/** Blank paper beside the text of a bound Bible: narrower only as far as nothing lies there ([least]), and [from] is how it is now. */
+internal fun OptionRows<BibleBinding>.sideMargins(least: Reach.Margins, from: BibleBinding) = group("Page margins") {
+    fun range(least: Double, now: Double) = ceil(min(least, now)).let { OptionRows.Range(it, max(50.0, ceil(now)), 1.0) { v -> "${v.roundToInt()} mm" } }
+    explain("The blank paper beside the text can be wider, or narrower as far as nothing is written or placed on it.")
+    slider("Left margin", "Blank paper to the left of the text, on the page itself. The text and everything on the page stay where they are.", range(least.left, Rebinding.blankLeft(from)), Rebinding::blankLeft) { b, v -> b.copy(pageLeftMm = v.takeIf { it != b.marginLeftMm }) }
+    slider("Right margin", "Blank paper to the right of the text, on the page itself. The magic margin beside the page is separate.", range(least.right, Rebinding.blankRight(from)), Rebinding::blankRight) { b, v -> b.copy(pageRightMm = v.takeIf { it != b.marginRightMm }) }
 }
 
 /** The margin beside the pages; [from] is how a [bound] Bible is now. */

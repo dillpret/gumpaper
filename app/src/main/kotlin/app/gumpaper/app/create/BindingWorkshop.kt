@@ -176,7 +176,7 @@ class BindingWorkshop(
     override fun confirmBind() {
         if (firstLaunch && !changed) { bind(); return }
         AlertDialog.Builder(context)
-            .setMessage("Binding fixes this Bible's text and page layout for good. Its colours and cover can still be changed later. Bind it now?")
+            .setMessage("Binding fixes how this Bible's text is set for good. Its colours, page margins and cover can still be changed later. Bind it now?")
             .setPositiveButton("Bind") { _, _ -> bind() }.setNegativeButton("Not yet", null).show()
     }
 

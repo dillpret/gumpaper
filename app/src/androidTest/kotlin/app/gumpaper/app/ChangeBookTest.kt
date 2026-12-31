@@ -14,16 +14,22 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.create.BibleChange
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.create.NotebookChange
+import app.gumpaper.app.create.PageSizes
 import app.gumpaper.app.create.onPaper
+import app.gumpaper.app.create.screenMm
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Legible
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.Reach
 import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.PageSize
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.After
@@ -131,6 +137,68 @@ class ChangeBookTest {
         shot("94-notebook-undone")
         st { redo() }
         waitFor("dark once more") { on { study?.notebook?.binding?.paperArgb == DARK } }
+    }
+
+    @Test fun aNotebooksPagesGrowAndShrinkAroundTheWriting() = launch {
+        val book = graph.onSaveThread { st -> NotebookShelf.newDraft(st, BibleSetup.firstBible(graph)!!.bag, NotebookBinding(), 1L, Id::new).also { NotebookShelf.bind(st, it.id, 1L, Id::new) } }
+        made = book
+        st { openNotebook(book) }
+        waitFor("the notebook") { st { notebook!!.view.pxPerMm > 0f } }
+        val x = st { ipv.width * 0.55f }; write("near the right", x, st { ipv.height * 0.35f }, 24f)
+        waitFor("the writing kept") { graph.saves.unsaved == 0 && st { notebook!!.stored.isNotEmpty() } }
+        val page = st { notebook!!.pages.all[0].id }; val ink = inkOf(page)
+        val reach = Reach.pages(graph.reader, book.id, NotebookBinding())
+        assertTrue("$reach", reach.width > 80.0 && reach.height < 105.0)
+
+        st { desk.change(book) }
+        waitFor("the workshop") { on { (change as? NotebookChange)?.preview?.settled == true } }
+        val sizes = on { PageSizes(screenMm(resources), reach) }
+        // Too small for the writing: not A6 upright, but A6 sideways.
+        val a6 = sizes.ofSize(NotebookBinding(), "a6")
+        assertEquals(148.0, a6.widthMm!!, 0.0); assertNull(sizes.turned(a6, false))
+        assertTrue(PageSizes(screenMm(on { resources }), MmSize(200.0, 300.0)).offered.none { it == PageSize.A6 || it == PageSize.A5 || it == PageSize.A4 })
+        val wide = sizes.ofSize(NotebookBinding(), "a4").copy(ruling = "grid", rulingSpacingMm = 5.0)
+        on { (change as NotebookChange).change { wide } }
+        waitFor("the larger page") { on { (change as NotebookChange).preview.settled } }
+        shot("98-change-notebook-size")
+        tap("Use this"); ready()
+        waitFor("larger pages") { st { notebook?.view?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
+        assertEquals(wide, st { notebook!!.binding }); assertEquals(ink, inkOf(page))
+        // Then endless downwards, and all of it undone again.
+        st { desk.change(book) }
+        waitFor("the workshop again") { on { (change as? NotebookChange)?.preview?.settled == true } }
+        on { (change as NotebookChange).change { sizes.endlessHeight(it, true) } }
+        tap("Use this"); ready()
+        waitFor("endless pages") { st { notebook?.view?.let { it.pxPerMm > 0f && it.turned } == true } }
+        st { assertTrue(undo()) }
+        waitFor("A4 again") { on { study?.notebook?.let { it.binding == wide && it.view.pxPerMm > 0f } == true } }
+        st { assertTrue(undo()) }
+        waitFor("A5 again") { on { study?.notebook?.let { it.binding == NotebookBinding() && it.view.pxPerMm > 0f } == true } }
+        assertEquals(ink, inkOf(page))
+    }
+
+    @Test fun aBiblesMarginsNarrowToTheWriting() = launch {
+        val bible = st { bible }; val was = BibleShelf.binding(graph.reader, bible.id)!!
+        st { jumpTo(0, 1) }
+        val words = st { page.layout!!.runs.take(50).map { it.x } }
+        st { desk.change(bible) }
+        waitFor("the workshop") { on { (change as? BibleChange)?.preview?.settled == true } }
+        on { (change as BibleChange).change { it.copy(pageLeftMm = 7.0, pageRightMm = 40.0) } }
+        waitFor("the slim margin") { on { (change as BibleChange).preview.settled } }
+        shot("99-change-bible-margins")
+        tap("Use this"); ready()
+        st {
+            assertEquals(was.marginLeftMm - 7.0, page.layout!!.leftMm, 0.01); assertEquals(words, page.layout!!.runs.take(50).map { it.x })
+            assertEquals("the paper ends there", Ui.DESK, page.paperAt(((page.layout!!.leftMm - 1.0 - page.ox) * page.pxPerMm).toFloat(), page.height * 0.5f))
+        }
+        shot("99a-bible-slim-margin")
+        // Something written at the edge holds the margin where it is.
+        write("here", st { ((page.layout!!.widthMm - 12.0 - page.ox) * page.pxPerMm).toFloat() }.coerceAtMost(st { page.width * 0.9f }), st { page.height * 0.4f }, 14f)
+        waitFor("saved") { graph.saves.unsaved == 0 }
+        assertTrue(Reach.margins(graph.reader, bible.id, BibleShelf.binding(graph.reader, bible.id)!!).right > 6.0)
+        st { while (undo()) if (doc.lastStep?.rebinds == true) break }
+        waitFor("the old margins") { BibleShelf.binding(graph.reader, bible.id) == was && on { study?.page?.let { it.pxPerMm > 0f && it.layout?.leftMm == 0.0 } == true } }
+        st { while (undo()) Unit }
     }
 
     @Test fun aBibleAndItsMarginChangeTheirLook() = launch {

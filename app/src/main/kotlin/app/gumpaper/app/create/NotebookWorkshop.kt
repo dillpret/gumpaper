@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
  * The book-creation workshop for an extra notebook (WU-21, CREATE-02 to CREATE-06, CREATE-08
  * notebook options, NOTE-03, NOTE-04): its options, and live pages drawn by the same paper art as
  * the notebook itself. Every change is saved to the draft at once (CREATE-03); Bind asks first,
- * then freezes size and ruling.
+ * then makes the pages. What can be changed afterwards is in [NotebookChange].
  */
 class NotebookWorkshop(
     context: Context,
@@ -35,16 +35,10 @@ class NotebookWorkshop(
     graph.workshop(draft.bag).swatchBox(), tryOuts) {
     override val preview = NotebookSample(context) { binding }
 
-    /** The tablet's landscape screen in millimetres, for the "Screen" page size (NOTE-04). */
-    private val screenMm: MmSize = resources.displayMetrics.let { m ->
-        val w = m.widthPixels / (m.xdpi / 25.4); val h = m.heightPixels / (m.ydpi / 25.4)
-        MmSize(maxOf(w, h).roundToInt().toDouble(), minOf(w, h).roundToInt().toDouble())
-    }
-
     init {
         lay(Words(
             title = "Bind a notebook",
-            about = "The sample shows every change. Size and ruling are fixed once it is bound; every colour can be changed later.",
+            about = "The sample shows every change. All of it can still be changed once it is bound, but pages are never made smaller than what is on them.",
             look = "Cream paper with dark ruling, or grey paper with light ruling for light inks. Every colour below can still be changed.",
             bind = "Bind notebook",
         ), later = onLater)
@@ -58,55 +52,7 @@ class NotebookWorkshop(
 
     // ---- Options (CREATE-08) ----
 
-    override fun options() { pageOptions(); rows.notebookPaper(NotebookBinding()); rows.notebookCover() }
-
-    private fun pageOptions() = rows.group("Pages") {
-        endlessSides()
-        rows.goingThrough()
-        rows.choice("size", "Page size", "Paper sizes as in a stationery shop. Screen matches this tablet held sideways.",
-            PageSize.entries.map { it.code to it.label }, { it.sizeCode }, enabled = { it.widthMm != null || it.heightMm != null }) { b, v ->
-            resized(b) { it.withSize(PageSize.entries.first { s -> s.code == v }, screenMm) }
-        }
-        rows.choice("turn", "Orientation", "Upright (portrait) or sideways (landscape) pages.",
-            listOf("portrait" to "Upright", "landscape" to "Sideways"), { if (it.landscape) "landscape" else "portrait" }, enabled = { it.sizeCode != PageSize.SCREEN.code && (it.widthMm != null || it.heightMm != null) }) { b, v ->
-            resized(b) { it.withLandscape(v == "landscape") }
-        }
-        sizeInMm()
-        rows.pageNumbers()
-    }
-
-    private fun sizeInMm() {
-        rows.slider("Custom width", "Any width in millimetres.", OptionRows.Range(50.0, 600.0, 5.0) { "${it.roundToInt()} mm" }, { it.widthMm ?: 0.0 },
-            enabled = { it.sizeCode == PageSize.CUSTOM.code && it.widthMm != null }, hides = true) { b, v -> b.copy(widthMm = v) }
-        rows.slider("Custom height", "Any height in millimetres.", OptionRows.Range(50.0, 900.0, 5.0) { "${it.roundToInt()} mm" }, { it.heightMm ?: 0.0 },
-            enabled = { it.sizeCode == PageSize.CUSTOM.code && it.heightMm != null }, hides = true) { b, v -> b.copy(heightMm = v) }
-    }
-
-    private fun endlessSides() {
-        rows.choice("endless", "Page height", "Every page can end at a set height or go on downwards for ever, so that nothing you write runs out of room. Endless pages are shown one at a time and turned with the arrows at the top.",
-            listOf("tall finite" to "Fixed", "tall infinite" to "Endless"), { if (it.heightMm == null) "tall infinite" else "tall finite" }) { b, v ->
-            b.copy(heightMm = if (v == "tall infinite") null else sized(b).heightMm)
-        }
-        rows.choice("endless", "Page width", "Every page can end at a set width or go on to the right for ever.",
-            listOf("wide finite" to "Fixed", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }) { b, v ->
-            b.copy(widthMm = if (v == "wide infinite") null else sized(b).widthMm)
-        }
-    }
-
-    /** [b] with [to] done to its size; a side that is endless stays so. */
-    private fun resized(b: NotebookBinding, to: (NotebookBinding) -> NotebookBinding): NotebookBinding {
-        val n = finite(to(sized(b)))
-        return n.copy(widthMm = n.widthMm.takeIf { b.widthMm != null }, heightMm = n.heightMm.takeIf { b.heightMm != null })
-    }
-
-    /** [b]'s size code as a finite page, for giving an endless side an end again. */
-    private fun sized(b: NotebookBinding): NotebookBinding {
-        if (b.widthMm != null && b.heightMm != null) return b
-        return PageSize.entries.firstOrNull { it.code == b.sizeCode && it != PageSize.CUSTOM }?.let { finite(b).withSize(it, screenMm) } ?: finite(b)
-    }
-
-    /** An endless side of [b] ends, where an A5 page does. */
-    private fun finite(b: NotebookBinding) = b.copy(widthMm = b.widthMm ?: PageSize.A5.widthMm, heightMm = b.heightMm ?: PageSize.A5.heightMm)
+    override fun options() { rows.pages(PageSizes(screenMm(resources))); rows.notebookPaper(NotebookBinding()); rows.notebookCover() }
 
     override fun paperOf(b: NotebookBinding) = b.paperArgb
     override fun printed(b: NotebookBinding) = if (b.ruling == "blank") emptyList() else listOf(Printed<NotebookBinding>("ruling", Legible.RULING, { it.rulingArgb }) { x, c -> x.copy(rulingArgb = c) })
@@ -144,7 +90,7 @@ class NotebookWorkshop(
             else -> "$w by $h mm pages"
         }
         AlertDialog.Builder(context).setTitle("Bind this notebook?")
-            .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${b.ruling} ruling"}. These can't be changed once it is bound. Its colours and cover can.")
+            .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${b.ruling} ruling"}. You can still change it later, but pages never get smaller than what is on them.")
             .setPositiveButton("Bind") { _, _ -> bind() }.setNegativeButton("Not yet", null).show()
     }
 

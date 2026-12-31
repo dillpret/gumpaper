@@ -337,7 +337,7 @@ object SampleData {
             }
             // Bound books changed afterwards (CREATE-12): the scrapbook light with its pale ink readable, and a Bible dark.
             Rebinding.change(store, scraps.id, NotebookShelf.binding(store, scraps.id)!!.copy(paperArgb = 0xFFFBF7EC.toInt(), rulingArgb = 0x553A6EA5, pageNumbers = false, inkReads = true), now++)
-            Rebinding.change(store, chapters.id, BibleShelf.binding(store, chapters.id)!!.withLook(night = true).copy(inkReads = true, marginRuling = "dots"), now++)
+            Rebinding.change(store, chapters.id, BibleShelf.binding(store, chapters.id)!!.withLook(night = true).copy(inkReads = true, marginRuling = "dots", pageLeftMm = 12.0, pageRightMm = 40.0), now++)
             // Things lie in the Bible and its margin too.
             val scroll = BibleShelf.scrolls(store, bible)[0].surface
             val section = store.annotations(scroll.id).first { it.trashedAt == null }.section

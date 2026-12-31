@@ -150,7 +150,7 @@ internal class OwnBible(context: Context, graph: AppGraph, private val book: Boo
     private val seen by lazy {
         val h = min(layout.widthMm * 1.25, layout.heightMm)
         val y = (at?.takeIf { it.book == scroll.key }?.yMm ?: 0.0).coerceIn(0.0, layout.heightMm - h)
-        MmRect(0.0, y, layout.widthMm, y + h)
+        y to y + h
     }
 
     private fun lying(on: Id): List<Placed> = (graph.reader.clipsOn(on) + graph.reader.objectsOn(on)).filter { it.trashedAt == null }.sortedWith(Placed.STACK)
@@ -158,7 +158,7 @@ internal class OwnBible(context: Context, graph: AppGraph, private val book: Boo
 
     override fun picture(i: Int, b: BibleBinding): Drawn {
         clips.pretend(book.id, b)
-        val area = seen; val w = area.width + GAP + MARGIN; val k = sharp(w, area.height)
+        val layout = layout.within(b); val area = MmRect(layout.leftMm, seen.first, layout.widthMm, seen.second); val w = area.width + GAP + MARGIN; val k = sharp(w, area.height)
         val bmp = blank(w, area.height, k); val c = Canvas(bmp)
         val page = BibleArt(PrintedText(layout, graph.fonts, b.textColours()), b.paperArgb or OPAQUE, b.paperTexture); val on = b.ink
         PageDrawing.draw(c, renderer, area, k, TileContent(page, ink(scroll.surface.id, area).map { (p, s) -> p to on.of(s) }, lying = art(scroll.surface.id, area, b.paperArgb or OPAQUE)))
@@ -188,7 +188,7 @@ internal class OwnBible(context: Context, graph: AppGraph, private val book: Boo
 
     /** The margin sections of the notes on what is seen, and after them the others beside this page. */
     private val notes by lazy {
-        val here = graph.reader.inkIn(scroll.surface.id, seen).sortedBy { it.first.bounds.minY }.mapNotNull { graph.reader.mark(it.first.mark)?.annotation }.distinct()
+        val here = graph.reader.inkIn(scroll.surface.id, MmRect(-1e9, seen.first, 1e9, seen.second)).sortedBy { it.first.bounds.minY }.mapNotNull { graph.reader.mark(it.first.mark)?.annotation }.distinct()
         val all = graph.reader.annotations(scroll.surface.id).filter { it.trashedAt == null }
         all.sortedBy { n -> here.indexOf(n.id).let { if (it < 0) Int.MAX_VALUE else it } }.take(MOST_NOTES).map { it.section }
     }

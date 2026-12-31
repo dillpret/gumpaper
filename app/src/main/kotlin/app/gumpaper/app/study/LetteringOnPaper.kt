@@ -49,7 +49,7 @@ internal class LetteringOnPaper(table: StudyTable, private val hand: ToolInHand,
             return begin(margin.layer, s.note.section, MmRect(0.0, 0.0, margin.widthFrom(s, 0.0), 1e9), px, py, emptyList())
         }
         val l = page.layout ?: return false; val (px, py) = page.toSurface(x, y)
-        return begin(page.layer, page.surface ?: return false, MmRect(0.0, 0.0, l.widthMm, l.heightMm), px, py, emptyList())
+        return begin(page.layer, page.surface ?: return false, l.paper, px, py, emptyList())
     }
 
     fun beginLetters(b: LetterPen.Begin) { hand.letterStyle?.let(hand::letterStyleOf)?.let { beginLetters(b, it) } }

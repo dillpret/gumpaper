@@ -21,8 +21,8 @@ enum class PageSize(val code: String, val widthMm: Double, val heightMm: Double,
 }
 
 /**
- * A notebook's binding options (CREATE-08 "Extra notebook options", NOTE-03, NOTE-04). Size
- * and ruling freeze at binding; cover and edges stay decoratable (CREATE-07).
+ * A notebook's binding options (CREATE-08 "Extra notebook options", NOTE-03, NOTE-04). All of
+ * it can be changed after binding, with pages never smaller than what is on them (CREATE-12).
  *
  * Every page is [widthMm] wide and [heightMm] tall, where a null is endless to the right or
  * downwards: every page has a top and a left edge.

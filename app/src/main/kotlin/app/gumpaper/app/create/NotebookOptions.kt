@@ -6,7 +6,7 @@ import app.gumpaper.text.layout.NotebookBinding
 
 /*
  * The choices of a notebook that are offered both when it is bound and afterwards (CREATE-08,
- * CREATE-12): none of them moves anything on its pages.
+ * CREATE-12): none of them moves anything written on its pages.
  */
 
 /** The light or the dark look a notebook can start from (CREATE-09). */
@@ -24,17 +24,15 @@ internal fun NotebookBinding.onPaper(argb: Int, from: NotebookBinding): Notebook
     return next.copy(rulingArgb = look.rulingArgb, marginLineArgb = look.marginLineArgb, inkReads = !home || from.inkReads)
 }
 
-/** Paper and ruling. A bound notebook ([bound]) keeps what its writing was fitted to; [from] is how it is now. */
+/** Paper and ruling; [from] is how a [bound] notebook is now. */
 internal fun OptionRows<NotebookBinding>.notebookPaper(from: NotebookBinding, bound: Boolean = false) = group("Paper") {
     swatches("Paper colour", if (bound) "The colour of every page. Going from light to dark paper or back, the ruling changes with it." else "The colour of every page.", NotebookWorkshop.PAPERS, { it.paperArgb }) { b, c -> if (bound) b.onPaper(c, from) else b.copy(paperArgb = c) }
     if (bound) keepReadable({ it.inkReads }) { b, v -> b.copy(inkReads = v) }
     choice("texture", "Paper texture", "A faint grain fixed to the paper.", PaperTexture.KINDS, { it.paperTexture }) { b, v -> b.copy(paperTexture = v) }
-    if (!bound) {
-        choice("ruling", "Ruling", "Blank, lined, squared or dotted paper. No other templates.",
-            listOf("blank" to "Blank", "lines" to "Lines", "grid" to "Grid", "dots" to "Dots"), { it.ruling }) { b, v -> b.copy(ruling = v) }
-        slider("Ruling spacing", "Distance between lines, squares or dots.", OptionRows.Range(4.0, 12.0, 0.5) { "%.1f mm".format(it) }, { it.rulingSpacingMm },
-            enabled = { it.ruling != "blank" }) { b, v -> b.copy(rulingSpacingMm = v) }
-    }
+    choice("ruling", "Ruling", "Blank, lined, squared or dotted paper. No other templates.",
+        listOf("blank" to "Blank", "lines" to "Lines", "grid" to "Grid", "dots" to "Dots"), { it.ruling }) { b, v -> b.copy(ruling = v) }
+    slider("Ruling spacing", "Distance between lines, squares or dots." + if (bound) " Writing stays where it is, so on another spacing it no longer stands on the lines." else "", OptionRows.Range(4.0, 12.0, 0.5) { "%.1f mm".format(it) }, { it.rulingSpacingMm },
+        enabled = { it.ruling != "blank" }) { b, v -> b.copy(rulingSpacingMm = v) }
     swatches("Ruling colour", "The colour of the lines, squares or dots.", NotebookWorkshop.RULINGS, { it.rulingArgb }, enabled = { it.ruling != "blank" }) { b, c -> b.copy(rulingArgb = NotebookWorkshop.soft(c)) }
     toggle("Margin line", "A coloured line down the left of each page.", { it.marginLine }) { b, v -> b.copy(marginLine = v) }
 }

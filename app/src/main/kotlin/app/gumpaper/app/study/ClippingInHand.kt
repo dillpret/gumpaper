@@ -205,10 +205,10 @@ internal class ClippingInHand(table: StudyTable, private val things: PaperThings
             val l = page.layout ?: return false
             val scroll = page.surface ?: return false
             val (mx, my) = page.toSurface(x, y)
-            if (mx < 0 || mx > l.widthMm || my < 0 || my > l.heightMm) return false
+            if (mx < l.leftMm || mx > l.widthMm || my < 0 || my > l.heightMm) return false
             parent = scroll
-            w = minOf(PAGE_CLIP_WIDTH_MM, l.widthMm - 4.0).coerceAtLeast(HeldPassage.MIN_WIDTH_MM)
-            px = mx.coerceIn(2.0, l.widthMm - w - 2.0); py = my
+            w = minOf(PAGE_CLIP_WIDTH_MM, l.paper.width - 4.0).coerceAtLeast(HeldPassage.MIN_WIDTH_MM)
+            px = mx.coerceIn(l.leftMm + 2.0, l.widthMm - w - 2.0); py = my
         }
         val layout = clipArt.typeset(p.book, p.code, p.fc, p.fv, p.tc, p.tv, w) ?: return false
         val surface = Surface(Id.new(now), bible.id, SurfaceKind.SCRIPTURE_CLIPPING, parent = parent,

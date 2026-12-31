@@ -31,7 +31,7 @@ object BibleSheets {
         val layout = page.layout ?: return emptyList()
         val art = page.artFor(scroll) ?: return emptyList()
         val anchors = layout.chapters
-        val w = layout.widthMm
+        val whole = layout.paper; val w = whole.width
         val tops = DoubleArray(layout.lines.size) { layout.lines[it].top }
         val bottoms = DoubleArray(layout.lines.size) { layout.lines[it].bottom }
         val bibleArgb = margin.bibleArgb or 0xFF000000.toInt()
@@ -54,14 +54,14 @@ object BibleSheets {
                 val here = sections.filter { (_, _, passage) -> passage >= bt && (passage < bb || (last && passage < cb)) }.sortedBy { it.first }
                 val (noteTops, notesH) = ExportPlan.stackBeside(here.map { (it.first - bt).coerceAtLeast(0.0) }, here.map { it.second.heightMm }, NOTE_GAP_MM)
                 // Room for what hangs off the page, so nothing written there is lost (OBJECT-27).
-                val cut = MmRect(0.0, bt, w, bb); val paper = MmRect(0.0, 0.0, w, layout.heightMm)
+                val cut = MmRect(whole.minX, bt, whole.maxX, bb); val paper = whole
                 val region = Overhang.sheet(cut, paper, page.layer.on(scroll))
                 val above = bt - region.minY
                 val h = maxOf(region.height, above + notesH)
                 val sheetW = if (withNotes) region.width + notesW else region.width
                 out += Sheet(sheetW, h, "page ${out.size + 1}") { c, renderer, k ->
                     val ink = page.inkFor(scroll, region)
-                    val left = -region.minX
+                    val left = whole.minX - region.minX
                     if (region != cut) c.drawColor(Color.WHITE)
                     if (h > region.height) c.drawRect((left * k).toFloat(), (region.height * k).toFloat(), ((left + w) * k).toFloat(), (h * k).toFloat(), Paint().apply { color = bibleArgb })
                     PageDrawing.draw(c, renderer, region, k, TileContent(art, ink, lying = page.layer.art(scroll, region, preview = false, lifted = emptySet()), edge = PaperEdge(paper, Color.WHITE)))

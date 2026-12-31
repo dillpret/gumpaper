@@ -5,6 +5,7 @@ package app.gumpaper.store
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
 import app.gumpaper.core.MmRect
+import app.gumpaper.core.MmSize
 import app.gumpaper.core.StrokeCodec
 import app.gumpaper.core.StrokePoints
 import app.gumpaper.core.edit.Edit
@@ -13,14 +14,19 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
+import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
+import app.gumpaper.text.layout.BibleBinding
+import app.gumpaper.text.layout.BibleBindingJson
+import app.gumpaper.text.layout.FrozenLayout
 import app.gumpaper.text.layout.NotebookBinding
 import app.gumpaper.text.layout.NotebookBindingJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class RebindingTest {
@@ -45,6 +51,7 @@ class RebindingTest {
         val p = StrokeCodec.encode(StrokePoints(floatArrayOf(0f, 9f), floatArrayOf(0f, 1f), floatArrayOf(0.5f, 0.5f), intArrayOf(0, 8)))
         doc.perform(Edit(m.action, nb.id, listOf(Op.AddMark(m, listOf(InkPortion(Id.new(), m.id, on, MmPoint(20.0, 20.0), MmRect(19.0, 19.0, 30.0, 22.0), p)))))); sched.runAll()
     }
+    private fun size() = store.surfaces(nb.id).first { it.id == page.id }.size
     private val navy = BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
 
     @Test fun aChangeIsOneStepAmongTheWriting() {
@@ -84,7 +91,6 @@ class RebindingTest {
         assertFalse(Rebinding.change(store, nb.id, now, t)); assertFalse(doc().undo())
         val draft = NotebookShelf.newDraft(store, bag, NotebookBinding(), t, Id::new)
         assertFailsWith<IllegalArgumentException> { Rebinding.change(store, draft.id, NotebookBinding(marginLine = true), t) }
-        assertFailsWith<IllegalArgumentException> { Rebinding.change(store, nb.id, now.copy(widthMm = 90.0), t) }
     }
 
     @Test fun theStepIsKeptWhole() {
@@ -104,4 +110,40 @@ class RebindingTest {
     }
 
     @Test fun choicesFromBeforeReadTheSame() = assertFalse(NotebookBindingJson.decode("{}").inkReads)
+
+    @Test fun pagesGrowAndAreOnlyMadeAsSmallAsWhatIsOnThem() {
+        write(doc(), navy)
+        val first = now
+        val endless = first.copy(widthMm = null, heightMm = null)
+        assertTrue(Rebinding.change(store, nb.id, endless, t)); assertEquals(endless, now)
+        assertEquals(null, size())
+        // The writing reaches 30 by 22 mm.
+        assertEquals(MmSize(30.0, 22.0), Reach.pages(store, nb.id, now))
+        assertFailsWith<IllegalArgumentException> { Rebinding.change(store, nb.id, first.copy(widthMm = 29.0), t) }
+        assertTrue(Rebinding.change(store, nb.id, first.copy(widthMm = 105.0, heightMm = 148.0), t))
+        assertEquals(MmSize(105.0, 148.0), size())
+        val d = doc(); assertTrue(d.undo()); assertTrue(d.undo()); sched.runAll()
+        assertEquals(first, now); assertEquals(first.surfaceSize, size())
+    }
+
+    @Test fun aBiblesMarginsStopAtWhatIsWrittenInThem() {
+        val was = BibleBinding(marginLeftMm = 34.0); val l = FrozenLayout(was.pageWidthMm, 400.0, emptyMap(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        assertSame(l, l.within(was))
+        val slim = l.within(was.copy(pageLeftMm = 10.0, pageRightMm = 40.0))
+        assertEquals(MmRect(was.marginLeftMm - 10.0, 0.0, was.marginLeftMm + was.columnWidthMm + 40.0, 400.0), slim.paper)
+        assertEquals(was.layoutOnly(), was.copy(pageLeftMm = 10.0).layoutOnly(), "the text stays as it is")
+        assertEquals(10.0, BibleBindingJson.decode(BibleBindingJson.encode(was.copy(pageLeftMm = 10.0))).pageLeftMm)
+
+        val bible = store.db.queryOne("SELECT 1") { Id.new() }!!
+        store.db.exec("INSERT INTO book(id, bag_id, kind, created_at) SELECT ?, bag_id, 'bible', created_at FROM book WHERE id = ?", bible.toBytes(), nb.id.toBytes())
+        store.putBinding(bible, BibleBindingJson.encode(was), t)
+        val scroll = Surface(Id.new(), bible, SurfaceKind.BOUND_SCROLL, orderKey = "a", size = MmSize(l.widthMm, l.heightMm), createdAt = t, modifiedAt = t); store.insertSurface(scroll)
+        Rebinding.change(store, bible, was.copy(pageLeftMm = 6.0, pageRightMm = 6.0), t)
+        Rebinding.change(store, bible, was, t)
+        assertEquals(6.0, Reach.margins(store, bible, was).left)
+        write(doc(), navy, scroll.id) // from 19 mm: 15 mm into the left margin
+        assertEquals(15.0, Reach.margins(store, bible, was).left); assertEquals(6.0, Reach.margins(store, bible, was).right)
+        assertFailsWith<IllegalArgumentException> { Rebinding.change(store, bible, was.copy(pageLeftMm = 14.0), t) }
+        assertTrue(Rebinding.change(store, bible, was.copy(pageLeftMm = 15.0), t))
+    }
 }

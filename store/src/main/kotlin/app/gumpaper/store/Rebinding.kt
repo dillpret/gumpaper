@@ -19,19 +19,28 @@ import kotlinx.serialization.json.JsonObject
  * always goes back through the book as it really was.
  */
 object Rebinding {
-    /** Gives a bound Bible the choices of [to]; what would set its text anew is refused. False when nothing changes. */
+    /** Gives a bound Bible the choices of [to]; what would set its text anew or cut into its pages' writing is refused. False when nothing changes. */
     fun change(store: Store, book: Id, to: BibleBinding, now: Long): Boolean {
         val was = BibleBindingJson.decode(bound(store, book))
         require(was.layoutOnly() == to.layoutOnly()) { "the text of a bound Bible stays as it is" }
+        val left = blankLeft(to); val right = blankRight(to); val least = Reach.margins(store, book, was)
+        require((left >= least.left || left >= blankLeft(was)) && (right >= least.right || right >= blankRight(was))) { "something lies in that margin" }
         return record(store, book, BibleBindingJson.encode(was), BibleBindingJson.encode(to), now)
     }
 
-    /** Gives a bound notebook the choices of [to]; its pages stay as large as they are. False when nothing changes. */
+    /** Gives a bound notebook the choices of [to]; pages too small for what is on them are refused. False when nothing changes. */
     fun change(store: Store, book: Id, to: NotebookBinding, now: Long): Boolean {
         val was = NotebookBindingJson.decode(bound(store, book))
-        require(was.widthMm == to.widthMm && was.heightMm == to.heightMm) { "the pages of a bound notebook stay as large as they are" }
+        if (was.widthMm != to.widthMm || was.heightMm != to.heightMm) {
+            val least = Reach.pages(store, book, was)
+            require((to.widthMm ?: least.width) >= least.width && (to.heightMm ?: least.height) >= least.height) { "the pages are smaller than what is on them" }
+        }
         return record(store, book, NotebookBindingJson.encode(was), NotebookBindingJson.encode(to), now)
     }
+
+    /** Blank paper beside the text of a bound Bible, as it is now. */
+    fun blankLeft(b: BibleBinding): Double = b.pageLeftMm ?: b.marginLeftMm
+    fun blankRight(b: BibleBinding): Double = b.pageRightMm ?: b.marginRightMm
 
     private fun bound(store: Store, book: Id): String {
         val (options, at) = store.binding(book) ?: error("no such book")
@@ -41,9 +50,9 @@ object Rebinding {
 
     private fun record(store: Store, book: Id, was: String, to: String, now: Long): Boolean {
         val stored = parse(bound(store, book)); val old = parse(was); val new = parse(to)
-        val keys = new.keys.filter { old[it] != new[it] }
+        val keys = (old.keys + new.keys).filter { old[it] != new[it] }
         if (keys.isEmpty()) return false
-        val op = Op.SetBinding(book, keys.associateWith { stored[it]?.toString() }, keys.associateWith { new[it].toString() })
+        val op = Op.SetBinding(book, keys.associateWith { stored[it]?.toString() }, keys.associateWith { new[it]?.toString() })
         val edit = Edit(Id.new(now), book, listOf(op))
         val change = Edits.loadHistory(store, book, Edits.STEPS_KEPT).record(edit)
         store.db.transaction { Edits.apply(store, edit); Edits.record(store, change, book, now) }
@@ -56,6 +65,9 @@ object Rebinding {
         val all = LinkedHashMap<String, JsonElement>(parse(options))
         for ((k, v) in op.to) if (v == null) all.remove(k) else all[k] = Json.parseToJsonElement(v)
         store.putBinding(op.book, JsonObject(all).toString(), at)
+        if ("widthMm" in op.to || "heightMm" in op.to) NotebookShelf.binding(store, op.book)?.let { b ->
+            store.db.exec("UPDATE surface SET width_mm = ?, height_mm = ? WHERE book_id = ? AND kind = ?", b.surfaceSize?.width, b.surfaceSize?.height, op.book.toBytes(), SurfaceKind.PAGE.code)
+        }
     }
 
     private fun parse(options: String) = Json.parseToJsonElement(options) as JsonObject

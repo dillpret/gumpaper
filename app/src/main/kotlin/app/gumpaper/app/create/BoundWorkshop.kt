@@ -12,11 +12,13 @@ import app.gumpaper.core.model.Legible
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
+import app.gumpaper.store.Reach
 import app.gumpaper.store.Rebinding
 import app.gumpaper.store.Store
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.NotebookBinding
 import kotlin.concurrent.thread
+import kotlin.math.ceil
 
 /**
  * The binding workshop for a book that is bound already (CREATE-12): the choices that move nothing
@@ -65,7 +67,9 @@ internal class NotebookChange(context: Context, graph: AppGraph, book: Book, onD
 
     override fun options() {
         rows.notebookPaper(from, bound = true)
-        rows.group("Pages") { rows.goingThrough(); rows.pageNumbers(); rows.explain("The size of the pages and the kind and spacing of the ruling stay as they were bound, as your writing was fitted to them.") }
+        val least = Reach.pages(graph.reader, draft.id, from)
+        rows.pages(PageSizes(screenMm(resources), least), if (least.width <= 0.0) null else
+            "Pages can be larger, or smaller down to ${ceil(least.width).toInt()} by ${ceil(least.height).toInt()} mm: as far as what is on them reaches, the wastebasket included.")
         rows.notebookCover()
     }
 
@@ -92,6 +96,7 @@ internal class BibleChange(context: Context, graph: AppGraph, book: Book, onDone
 
     override fun options() {
         rows.biblePaper(from, bound = true); rows.printColours(); rows.magicMargin(from, bound = true); rows.bibleCover()
+        rows.sideMargins(Reach.margins(graph.reader, draft.id, from), from)
         rows.group("The text") { rows.explain("The size, typeface and lines of the text stay as they were bound, so that every mark stays on its words.") }
     }
 

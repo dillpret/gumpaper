@@ -62,6 +62,9 @@ data class BibleBinding(
     val marginLikePage: Boolean = false,
     /** Writing that would be lost on the page or the margin is shown darker or lighter (CREATE-14): offered when a bound Bible gets another paper. */
     val inkReads: Boolean = false,
+    /** Blank paper left and right of the text since the Bible was bound, or null while as it was set ([marginLeftMm], [marginRightMm]; CREATE-12). */
+    val pageLeftMm: Double? = null,
+    val pageRightMm: Double? = null,
 ) {
     enum class VerseNumbers { SUPERSCRIPT, MARGIN }
 
@@ -98,7 +101,7 @@ data class BibleBinding(
     fun layoutOnly() = copy(
         paperArgb = 0, paperTexture = "", bodyArgb = 0, verseNumberArgb = 0, headingArgb = 0, christArgb = 0, chapterNumberArgb = 0,
         coverArgb = 0, coverMaterial = "", marginPaperArgb = 0, marginRuling = "",
-        marginTexture = "", marginLikePage = false, inkReads = false,
+        marginTexture = "", marginLikePage = false, inkReads = false, pageLeftMm = null, pageRightMm = null,
     )
 
     /** How writing on the pages shows, and in the magic margin. */
@@ -132,6 +135,7 @@ object BibleBindingJson {
         p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial)
         p("marginPaperArgb", b.marginPaperArgb); p("marginRuling", b.marginRuling)
         p("marginTexture", b.marginTexture); p("marginLikePage", b.marginLikePage); p("inkReads", b.inkReads)
+        b.pageLeftMm?.let { p("pageLeftMm", it) }; b.pageRightMm?.let { p("pageRightMm", it) }
     }.toString()
 
     fun decode(s: String): BibleBinding {
@@ -165,6 +169,7 @@ object BibleBindingJson {
             coverMaterial = str("coverMaterial", d.coverMaterial), marginPaperArgb = int("marginPaperArgb", d.marginPaperArgb),
             marginRuling = str("marginRuling", d.marginRuling), marginTexture = str("marginTexture", d.marginTexture),
             marginLikePage = bool("marginLikePage", d.marginLikePage), inkReads = bool("inkReads", d.inkReads),
+            pageLeftMm = str("pageLeftMm", "").finiteDouble(), pageRightMm = str("pageRightMm", "").finiteDouble(),
         )
     }
 }

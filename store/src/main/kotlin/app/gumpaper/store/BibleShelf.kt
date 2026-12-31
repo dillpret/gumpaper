@@ -226,7 +226,7 @@ object BibleShelf {
 
     fun binding(store: Store, book: Id): BibleBinding? = store.binding(book)?.first?.let(BibleBindingJson::decode)
 
-    fun layout(store: Store, scroll: Surface): FrozenLayout? = store.layout(scroll.id)
+    fun layout(store: Store, scroll: Surface): FrozenLayout? = store.layout(scroll.id)?.let { l -> binding(store, scroll.book)?.let(l::within) ?: l }
 
     private fun chapterNumbers(store: Store, source: Id, book: String): List<Int> = store.db.query(
         "SELECT path FROM text_division WHERE source_id = ? AND path LIKE ? ORDER BY ord", source.toBytes(), "bible:$book/%",

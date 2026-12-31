@@ -165,14 +165,13 @@ class StudyInput(
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }
         override fun stack(erasing: Boolean): SurfaceStack {
-            val l = view.layout!!
-            val page = MmRect(0.0, 0.0, l.widthMm, l.heightMm)
+            val page = paper
             // Only what is in the Bible panel, on the page or hanging off it: a stroke never runs on under the margin.
             val panel = Region.rect(MmRect(view.ox, -1e9, view.ox + view.width / view.pxPerMm, 1e9))
             // ENG-15: a shaped surface takes ink only inside its outline (bound scrolls are rectangles).
             return SurfaceStack(view.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))), within = panel)
         }
-        override val paper get() = view.layout!!.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) }
+        override val paper get() = view.layout!!.paper
         override fun newMark(action: Id, pen: Pen): Pair<Mark, List<Op>> {
             if (onClip) return Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to emptyList()
             // ANNO-05, ANNO-11: the mark joins the focused note, or creates the armed one.
@@ -185,9 +184,9 @@ class StudyInput(
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { view.eraser = at?.let { Triple(it.first - view.left, it.second, it.third) }; statsFromWriter(); view.invalidate() }
         // The page and what hangs off it within the Bible panel, as stack() allows: wet ink never shows over the margin.
         override fun wetArea(): Path {
-            val l = view.layout!!
+            val l = paper
             val inv = Matrix().also { viewToSurface().invert(it) }
-            val r = RectF(0f, 0f, l.widthMm.toFloat(), l.heightMm.toFloat()).also { inv.mapRect(it) }
+            val r = RectF(l.minX.toFloat(), 0f, l.maxX.toFloat(), l.maxY.toFloat()).also { inv.mapRect(it) }
             val panel = RectF(view.left.toFloat(), view.top.toFloat(), view.right.toFloat(), view.bottom.toFloat())
             if (!r.intersect(panel)) r.setEmpty()
             val over = Path().also { view.layer.addHanging(it, surface, view.pxPerMm) }
