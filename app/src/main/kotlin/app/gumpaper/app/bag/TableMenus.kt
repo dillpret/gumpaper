@@ -51,10 +51,13 @@ internal class TableMenus(private val table: Worktable) {
         if (kind == ContainerKind.POUCH) items += entry(Icon.FINISH, if (material == "mesh") "Make it canvas" else "Make it clear mesh") {
             workshop.restyleContainer(id, if (material == "mesh") "canvas" else "mesh", h.container.argb)
         }
+        if (kind.fitsSlot) items += quickSlots(id)
         items += entry(Icon.THROW_AWAY, "Delete", danger = true) { if (kept) workshop.trashContainer(id) else trashHolder(h) }
-        val title = if (kept) contents.keepsake(id)?.stationery?.tool?.keepsakeTitle() else null
-        menu(x, y, title ?: with(WorkshopView) { kind.label() }.replaceFirstChar { it.uppercase() }, items)
+        menu(x, y, titleOf(h), items)
     }
+
+    private fun titleOf(h: BagContents.Holder): String = contents.keepsake(h.id)?.stationery?.tool?.keepsakeTitle()
+        ?: with(WorkshopView) { h.container.kind.label() }.replaceFirstChar { it.uppercase() }
 
     /** Throws [h] away, asking first when there are things in it. */
     fun trashHolder(h: BagContents.Holder) {
@@ -92,8 +95,7 @@ internal class TableMenus(private val table: Worktable) {
 
     private fun quickSlots(id: Id): HoldMenu.Item {
         val inSlots = id in contents.quickSlotIds
-        val room = contents.quickSlots.count { it.stationery.tool != ToolType.ERASER } < BagContents.USER_QUICK_SLOTS
-        return entry(Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots", enabled = inSlots || room) { workshop.toggleQuickSlot(id) }
+        return entry(Icon.SATCHEL, if (inSlots) "Take out of quick slots" else "Put in quick slots", enabled = inSlots || contents.flapHasRoom) { workshop.toggleQuickSlot(id) }
     }
 
     /** A name tape to write on with the pen (TOOL-05); peeling it off takes its writing too. Flat things and the ruler have none. */
@@ -183,7 +185,7 @@ internal class TableMenus(private val table: Worktable) {
 
     /** BAG-03: deleting a divider with contents asks first. */
     private fun trashDivider(d: Divider) {
-        val n = contents.items.count { it.place.divider == d.id && it.stationery.tool !in ONE_OF_EACH } + contents.containersOn(d.id).size
+        val n = contents.items.count { it.place.divider == d.id && it.stationery.tool !in ONE_OF_EACH } + contents.containers.count { it.place.divider == d.id }
         val books = shop.booksOn(d.id).size
         if (n == 0 && books == 0) workshop.trashDivider(d.id)
         else askTrash(shop.deleteDividerWords(n, books)) { workshop.trashDivider(d.id) }

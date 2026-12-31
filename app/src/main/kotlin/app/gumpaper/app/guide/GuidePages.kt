@@ -38,7 +38,7 @@ object GuidePages {
             listOf(
                 Panel("top-bag", points = listOf(
                     Point("buckle", "The buckle", "Opens your bag. Your Bibles, notebooks, every pen and the settings are inside."),
-                    Point("loops", "Quick slots", "The tools you use most. Tap one to take it in hand."),
+                    Point("loops", "Quick slots", "The tools you use most. Tap one to take it in hand. A pouch, pen roll or sticker book here opens under the bag when you tap it."),
                     Point("eraser", "The eraser", "Rubs out only what it touches. Tap it again while you hold it to change its size."),
                     Point("hand", "The tool in your hand", "It hangs lower than the others. One that has no quick slot of its own hangs here at the end."),
                 )),
@@ -84,12 +84,12 @@ object GuidePages {
                 Point("tabs", "Tabs", "Each tab turns to another divider: Bibles, notebooks, pens, highlighters, tape and stickers."),
                 Point("tool", "A tool", "Tap it to take it in hand. The bag closes so you can write."),
                 Point("roll", "A pen roll", "Tap it to open it. Pouches, tape rings and sticker books open the same way."),
-                Point("loops", "Quick slots", "The tools held in these loops stay in reach while you read."),
+                Point("loops", "Quick slots", "What hangs in these loops stays in reach while you read."),
                 Point("edit", "Edit bag", "Opens the bag workshop, where you make, change and move things."),
                 Point("settings", "Settings", "Light or dark buttons, your writing hand, where clippings sit in the margin, and backups."),
             )))),
         Page("workshop", "Bag workshop", "Change what is in your bag",
-            "Tap Edit bag to get here. Drag things where you want them, or tap one to see what you can do with it: change its colour, size and shine (you can always mix a colour of your own), copy it, put it in a quick slot or name it.",
+            "Tap Edit bag to get here. Drag things where you want them, or tap one to see what you can do with it: change its colour, size and shine (you can always mix a colour of your own), copy it, put it in a quick slot or name it. Pouches, pen rolls, sticker books, tape rings and type cases go in quick slots too.",
             listOf(Panel("workshop", points = listOf(
                 Point("make", "Make new", "Makes a pen, a roll of tape, a pouch, a notebook, another Bible and much more."),
                 Point("decorate", "Decorate", "Write, tape and stick on the bag itself, its pockets and your book covers. Tap it again to stop."),
@@ -116,7 +116,7 @@ object GuidePages {
                 Word("Tweezers", Thing(MakeIcon.Tool(ToolType.TWEEZERS)), "Lets your stylus pick up and move clippings, photos and stickers, as holding a finger on them does."),
                 Word("Ruler", Thing(MakeIcon.Tool(ToolType.RULER)), "Keeps lines straight. Tap it in your bag to bring it out, slide it with a finger, and turn it with two. While it is out, whatever you draw with runs along it. Tap it in the bag again to put it away."),
                 Word("Wax pencil", Thing(MakeIcon.Tool(ToolType.WAX)), "A soft, crayon-like highlighter with a rough edge. Printed words stay readable through it."),
-                Word("Quick slots", Drawn(Icon.SATCHEL), "The loops on the bag's flap. Tools in them can be reached without opening the bag."),
+                Word("Quick slots", Drawn(Icon.SATCHEL), "The loops on the bag's flap. Tools and whole pouches in them can be reached without opening the bag."),
                 Word("Divider", Drawn(Icon.LABEL), "One of the stiff pages inside your bag. Each has a tab at the top."),
                 Word("Loop", Thing(MakeIcon.Loop), "An elastic band on a divider that holds one tool."),
                 Word("Pocket", Thing(MakeIcon.Pocket), "A flat place on a divider to slip a few things into. Tap it to raise them and see their tips."),
@@ -125,7 +125,7 @@ object GuidePages {
                 Word("Type case", Thing(MakeIcon.TypeCase), "Keeps your lettering styles, for typing words onto a page or a cover."),
                 Word("Paper pad", Thing(MakeIcon.Piece(ToolType.SCRAP, StarterBag.PAPERS)), "Loose pieces of paper to lay on a page and write on."),
                 Word("Name tape", Drawn(Icon.EDIT), "A strip wrapped round a pen or pencil, with a name you write on it yourself."),
-                Word("Keepsake", Drawn(Icon.KEEPSAKE), "A pen, tape or sticker you keep for one subject, such as prayer. Everything you mark with it is gathered in its own pocket."),
+                Word("Keepsake", Drawn(Icon.KEEPSAKE), "A pen, tape or sticker you keep for one subject, such as prayer. Everything you mark with it is gathered in its own pocket. Put it beside a title or a few lines, and the picture shows them whole."),
                 Word("Wastebasket", Drawn(Icon.THROW_AWAY), "Where thrown-away things wait until you empty it. You can put them back."),
             )),
     )

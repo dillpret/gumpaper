@@ -97,13 +97,7 @@ object KeepsakeUses {
         return ink + things
     }
 
-    private fun Spot.found(id: Id, on: Id, box: MmRect) = Found(Use(id, on, path.fold(box) { b, p -> p.box(b) }), paper.book, paper, clip)
-
-    /** The upright box round [r] once placed. */
-    private fun Placement2D.box(r: MmRect): MmRect {
-        val c = listOf(toView(r.minX, r.minY), toView(r.maxX, r.minY), toView(r.maxX, r.maxY), toView(r.minX, r.maxY))
-        return MmRect(c.minOf { it.x }, c.minOf { it.y }, c.maxOf { it.x }, c.maxOf { it.y })
-    }
+    private fun Spot.found(id: Id, on: Id, box: MmRect) = Found(Use(id, on, path.fold(box) { b, p -> p.viewBox(b) }), paper.book, paper, clip)
 
     /** Finds each surface's [Spot] once; null for anything taken off, so its uses don't show (TAG-13). */
     private class Finder(private val store: Store) {

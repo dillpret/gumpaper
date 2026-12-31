@@ -43,7 +43,7 @@ object NameTape {
     }
 
     /** What is written on the tools of a flap drawn at [pxPerMm]. [mirrored]: the flap hangs mirrored for the left hand, and the writing must not. */
-    class Names(private val of: (Id) -> LabelInk, private val pxPerMm: Float, private val mirrored: Boolean = false) {
+    class Names(private val of: (Id) -> LabelInk, private val pxPerMm: Float, val mirrored: Boolean = false) {
         /** [item] with its tape and a Keepsake's ribbon, in its own millimetres. */
         fun draw(canvas: Canvas, item: BagContents.Item, art: BagArt) {
             val tool = item.stationery.tool; val label = of(item.stationery.id)

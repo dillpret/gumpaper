@@ -136,5 +136,10 @@ private class TapDown(private val mode: Decorating, e: MotionEvent) : TableGestu
 
 /** Off all that can be written on: a tool where the finger lifts is taken in hand, or is there already. */
 private class ToolTap(private val mode: Decorating) : TableGesture() {
-    override fun up(e: MotionEvent) { mode.table.run { camera.toMm(e.x, e.y).let { spots.toolAt(it.x, it.y) ?: shop.heldTool()?.takeIf { _ -> onInHand(it.x, it.y) } } }?.let(mode.shop::takeUp) }
+    override fun up(e: MotionEvent) {
+        val at = mode.table.camera.toMm(e.x, e.y); val spots = mode.table.spots
+        val tool = spots.toolAt(at.x, at.y) ?: mode.shop.heldTool()?.takeIf { mode.table.onInHand(at.x, at.y) }
+        // A holder in a quick slot opens over the divider, or closes (BAG-21).
+        if (tool != null) mode.shop.takeUp(tool) else spots.holderAt(at.x, at.y)?.takeIf { it.container.kind.fitsSlot }?.let { h -> mode.shop.openContainer = h.id.takeIf { it != mode.shop.openContainer } }
+    }
 }

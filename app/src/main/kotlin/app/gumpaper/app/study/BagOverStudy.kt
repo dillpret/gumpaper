@@ -9,6 +9,7 @@ import android.widget.PopupWindow
 import app.gumpaper.app.bag.BagPlace
 import app.gumpaper.app.bag.CoverFlap
 import app.gumpaper.app.bag.OpenBagView
+import app.gumpaper.app.bag.SlotHolder
 import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.app.bible.StudyInput
 import app.gumpaper.app.settings.CrashLogView
@@ -48,6 +49,10 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
     }
     var workshop: WorkshopView? = null
         private set
+    /** A holder out of a quick slot, open under the satchel (BAG-21). */
+    val slotHolder = SlotHolder(screen, satchel, { bagTools.contents }, table.art) { hand.pickFromBag(it) }
+    /** Whether the bag or a holder out of it lies open over the page. */
+    val open get() = openBagView != null || slotHolder.view != null
 
     /** Opens the bag workshop over study; study keeps its place, focus and tool. */
     fun openWorkshop(): WorkshopView = workshop ?: Watch.time(What.OPEN, text = "the bag workshop") { WorkshopView(
@@ -108,6 +113,7 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
      * off (coming back from the workshop, where the bag was already open).
      */
     fun openBag(animate: Boolean = true): OpenBagView = openBagView ?: run {
+        slotHolder.close()
         val at = place().also { left = it }
         OpenBagView(context, { bagTools.contents }, table.art, at.divider, at.holder,
             bibles = { covers.all() },
@@ -188,7 +194,7 @@ internal class BagOverStudy(table: StudyTable, private val hand: ToolInHand, pri
     fun workshopContents(): BagContents = bagTools.contents
 
     fun closeBag(): Boolean {
-        val v = openBagView ?: return false
+        val v = openBagView ?: return slotHolder.close()
         openBagView = null
         bagChrome?.let { screen.removeView(it) }; bagChrome = null
         // It turns back into the satchel, which shows again once it has.

@@ -277,6 +277,8 @@ enum class ContainerKind(override val code: String, val capacity: Int = Int.MAX_
 
     /** Whether a tap opens and closes it. A pocket shows its tools either way. */
     val opens: Boolean get() = !alwaysOpen || this == POCKET
+    /** Whether a quick slot takes it (BAG-21). Pockets and loops are sewn to their divider, and a clipping pocket stays with its Keepsake. */
+    val fitsSlot: Boolean get() = !alwaysOpen
 
     /** Whether [tool] fits in here: stickers go in books, tape on rings, and pads are too wide for pen holders. */
     fun holds(tool: ToolType): Boolean = when (this) {

@@ -2,6 +2,7 @@ package app.gumpaper.app.bag
 
 import android.graphics.PointF
 import android.view.MotionEvent
+import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.TabRow
 import app.gumpaper.core.model.Divider
 import kotlin.math.abs
@@ -29,9 +30,13 @@ internal class Arranging(private val table: Worktable) {
     /** What can be picked up at [at], or null. */
     private fun pressed(at: PointF): Carried? {
         val contents = shop.contents
-        // A tool lifted out of its loop on the cover flap; an empty loop is only the flap.
+        // A tool or holder lifted out of its loop on the cover flap; an empty loop is only the flap.
         spots.flapSlotAt(at.x, at.y)?.let { slot ->
-            return contents.quickSlots.getOrNull(slot)?.let { CarriedTool(table, it, CoverFlap.slotX(slot), WorkshopView.HINGE + CoverFlap.toolTop(it)) }
+            return when (val it = contents.onFlap.getOrNull(slot)) {
+                is BagContents.Item -> CarriedTool(table, it, CoverFlap.slotX(slot), WorkshopView.HINGE + CoverFlap.toolTop(it))
+                is BagContents.Holder -> CarriedHolder.of(table, it, open = it.id == shop.openContainer)
+                null -> null
+            }
         }
         spots.itemInOpen(at.x, at.y)?.let { item ->
             // A Keepsake takes its whole pocket along.

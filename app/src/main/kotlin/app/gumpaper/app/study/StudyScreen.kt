@@ -63,7 +63,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
 
     private val bagTools = graph.workshop(bible.bag)
     private val art = graph.art(bible.bag)
-    internal val satchel = SatchelView(context, { bagTools.contents }, art, { hand.pickFromBag(it) }, { bag.openBag() }, { collections.openCollection(it) }, { collections.prints[it] ?: 0 })
+    internal val satchel = SatchelView(context, { bagTools.contents }, art, { hand.pickFromSlot(it) }, { bag.openBag() }, { collections.openCollection(it) }, { collections.prints[it] ?: 0 }) { bag.slotHolder.toggle(it) }
     internal val table = StudyTable(this, graph, bible, art, bagTools, satchel).also { it.onSteps = ::refreshUndo }
 
     val notebook: NotebookMode? get() = table.notebook
@@ -150,7 +150,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     internal val pictures: PicturesIn = PicturesIn(table, held, topRow::pictureSpot)
     /** What the pen does now. */
     internal val hand: ToolInHand = ToolInHand(table, marginPanel, pictures, held, object : ToolInHand.Around {
-        override val bagOpen get() = bag.openBagView != null
+        override val bagOpen get() = bag.open
         override fun closeBag() = bag.closeBag()
         override fun beginLetters(b: LetterPen.Begin) = lettering.beginLetters(b)
         override fun fingerLetters(x: Float, y: Float, inMargin: Boolean) = lettering.fingerLetters(x, y, inMargin)
@@ -439,7 +439,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     /** The state the Back priority list decides on. */
     fun backState() = BackPriority.State(
         overlay = guide != null || collections.collection != null || lettering.letterEditor != null || picker.view != null || things.lookCard != null || pasting.pastePreview != null ||
-            notebookOver.pages != null || sharing.exportCard != null || bag.openBagView != null || bag.workshop?.overlayOpen == true || hand.eraserPopup?.isShowing == true ||
+            notebookOver.pages != null || sharing.exportCard != null || bag.open || bag.workshop?.overlayOpen == true || hand.eraserPopup?.isShowing == true ||
             marginNotes.deletePopup?.isShowing == true || notebookOver.contents != null || xrefs.xrefSlip != null || things.clipMenu?.isShowing == true,
         placement = inHand.pending != null || pictures.placeBar != null,
         arrangeTool = hand.tweezers != null,

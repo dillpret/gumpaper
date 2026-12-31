@@ -72,20 +72,22 @@ object CoverFlap {
      * Draws the flap. [visibleTop] clips it from above (the satchel shows only its lower part at
      * the screen edge). [chosen] is drawn raised, and so is [out], a ruler lying over the paper; [ghost] (dragged out, or in hand elsewhere) is
      * drawn faded in its loop; [skip] is left out (lifted under a finger). [dropAt] lights a slot
-     * a tool is being dragged over. Returns each filled slot's cell with its item.
+     * a tool is being dragged over. Returns each filled slot's cell with what is in it: a tool, or a
+     * holder (BAG-21), which hangs there small ([HolderOnFlap]).
      */
     fun draw(
-        canvas: Canvas, slots: List<BagContents.Item>, look: SatchelLook, art: BagArt, names: NameTape.Names,
+        canvas: Canvas, contents: BagContents, look: SatchelLook, art: BagArt, names: NameTape.Names,
         visibleTop: Float = -H, chosen: Id? = null, out: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true,
-    ): List<Pair<RectF, BagContents.Item>> {
+    ): List<Pair<RectF, BagContents.Slotted>> {
+        val slots = contents.onFlap
         darker.color = Shade.mix(look.argb, 0xFF000000.toInt(), 0.28f)
         val top = maxOf(-H, visibleTop)
         val right = if (showEmpty) W else (slotX(slots.size - 1) + PITCH / 2 + 3f).coerceAtLeast(STAR_W + 8f)
         // The flap itself, its lower corners rounded; it continues up past [visibleTop].
         r.set(0.6f, top - 6f, right + 0.6f, 1.4f); canvas.drawRoundRect(r, 6f, 6f, shadow)
         bare(canvas, look, top, right)
-        val places = ArrayList<Pair<RectF, BagContents.Item>>()
+        val places = ArrayList<Pair<RectF, BagContents.Slotted>>()
         canvas.save(); canvas.clipRect(0f, top, W + 40f, 40f)
         for (i in 0 until SLOTS) {
             val x = slotX(i)
@@ -95,34 +97,51 @@ object CoverFlap {
                 if (i == dropAt) highlight(canvas, i)
                 continue
             }
-            val id = it.stationery.id
-            if (id != skip) {
-                val raise = if (id == chosen || id == out) RAISE else 0f
-                val faded = id == ghost
-                if (faded) canvas.saveLayerAlpha(null, 80)
-                canvas.save(); canvas.translate(x, toolTop(it, raise))
-                // A tool wider than the slot (the eraser) is drawn a little smaller to fit.
-                val s = ToolSize.of(it.stationery.tool)
-                val fit = ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
-                if (fit < 1f) canvas.scale(fit, fit, 0f, s.lengthMm)
-                names.draw(canvas, it, art)
-                canvas.restore()
-                if (faded) canvas.restore()
+            canvas.save(); canvas.translate(x, 0f)
+            when (it) {
+                is BagContents.Item -> {
+                    if (it.id != skip) held(canvas, it, art, names, raised = it.id == chosen || it.id == out, faded = it.id == ghost)
+                    band(canvas, loopHalf(it))
+                }
+                is BagContents.Holder -> if (it.id != skip) hanging(canvas, contents, it, art, names.mirrored)
             }
-            // The loop over the tool's barrel holds it to the flap, as wide as what it holds
-            // (owner, 2026-12-20: a fixed strap sat on top of the wider eraser).
-            val half = loopHalf(it)
-            r.set(x - half, LOOP_TOP + 0.6f, x + half, LOOP_BOTTOM + 0.9f); canvas.drawRoundRect(r, 2f, 2f, shadow)
-            r.set(x - half, LOOP_TOP, x + half, LOOP_BOTTOM); canvas.drawRoundRect(r, 2f, 2f, darker)
-            // The band's ends tuck round the tool: a little shade where it bends.
-            r.set(x - half, LOOP_TOP, x - half + 1.6f, LOOP_BOTTOM); canvas.drawRoundRect(r, 1f, 1f, shadow)
-            r.set(x + half - 1.6f, LOOP_TOP, x + half, LOOP_BOTTOM); canvas.drawRoundRect(r, 1f, 1f, shadow)
-            r.set(x - half + 1f, LOOP_TOP + 1f, x + half - 1f, LOOP_BOTTOM - 1f); canvas.drawRoundRect(r, 1.5f, 1.5f, stitch)
+            canvas.restore()
             if (i == dropAt) highlight(canvas, i)
             places += slotRect(i) to it
         }
         canvas.restore()
         return places
+    }
+
+    /** Tool [it] standing in its loop. */
+    private fun held(canvas: Canvas, it: BagContents.Item, art: BagArt, names: NameTape.Names, raised: Boolean, faded: Boolean) {
+        if (faded) canvas.saveLayerAlpha(null, 80)
+        canvas.save(); canvas.translate(0f, toolTop(it, if (raised) RAISE else 0f))
+        // A tool wider than the slot (the eraser) is drawn a little smaller to fit.
+        val s = ToolSize.of(it.stationery.tool)
+        val fit = ((PITCH - 4f) / s.widthMm).coerceAtMost(1f)
+        if (fit < 1f) canvas.scale(fit, fit, 0f, s.lengthMm)
+        names.draw(canvas, it, art)
+        canvas.restore()
+        if (faded) canvas.restore()
+    }
+
+    /** The loop over a tool's barrel, [half] as wide as the tool, holds it to the flap (owner, 2026-12-20: a fixed strap sat on top of the wider eraser). */
+    private fun band(canvas: Canvas, half: Float) {
+        r.set(-half, LOOP_TOP + 0.6f, half, LOOP_BOTTOM + 0.9f); canvas.drawRoundRect(r, 2f, 2f, shadow)
+        r.set(-half, LOOP_TOP, half, LOOP_BOTTOM); canvas.drawRoundRect(r, 2f, 2f, darker)
+        // The band's ends tuck round the tool: a little shade where it bends.
+        r.set(-half, LOOP_TOP, -half + 1.6f, LOOP_BOTTOM); canvas.drawRoundRect(r, 1f, 1f, shadow)
+        r.set(half - 1.6f, LOOP_TOP, half, LOOP_BOTTOM); canvas.drawRoundRect(r, 1f, 1f, shadow)
+        r.set(-half + 1f, LOOP_TOP + 1f, half - 1f, LOOP_BOTTOM - 1f); canvas.drawRoundRect(r, 1.5f, 1.5f, stitch)
+    }
+
+    /** Holder [it] in front of its loop, whose ends show at both sides: a band across it would hide what is inside. */
+    private fun hanging(canvas: Canvas, contents: BagContents, it: BagContents.Holder, art: BagArt, mirrored: Boolean) {
+        val half = PITCH / 2f - 0.8f
+        r.set(-half, LOOP_TOP, half, LOOP_BOTTOM); canvas.drawRoundRect(r, 2f, 2f, darker)
+        r.set(-half + 0.8f, LOOP_TOP + 1f, half - 0.8f, LOOP_BOTTOM - 1f); canvas.drawRoundRect(r, 1.5f, 1.5f, stitch)
+        art.holders.draw(canvas, contents, it, mirrored)
     }
 
     /** The flap's leather with its stitching and its buckle. */

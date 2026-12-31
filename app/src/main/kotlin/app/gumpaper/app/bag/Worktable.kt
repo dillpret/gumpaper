@@ -33,7 +33,7 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
     /** The cover flap in screen pixels, for taps (BAG-06). */
     val strip = RectF()
     /** Each filled quick slot's cell in face millimetres (flap's own y), from the last draw. */
-    private val slotRects = ArrayList<Pair<RectF, BagContents.Item>>()
+    private val slotRects = ArrayList<Pair<RectF, BagContents.Slotted>>()
 
     val spots = TableSpots(this)
     val menus = TableMenus(this)
@@ -71,7 +71,7 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
         val out = ArrayList<SpokenParts.Part>()
         fun onFlap(r: RectF) = camera.toView(RectF(r).apply { offset(0f, WorkshopView.HINGE) })
         out += SpokenParts.Part("buckle", "The bag's look", onFlap(CoverFlap.starRect()))
-        for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.stationery.id, BagWords.tool(it, it.stationery.style?.let(shop.art.styleOf)) + ", on the flap", onFlap(r))
+        for ((r, it) in slotRects) out += SpokenParts.Part("slot" to it.id, BagWords.slotted(it, shop.contents, shop.art.styleOf) + ", on the flap", onFlap(r))
         out += BagWords.face(shop.contents, face, shop.divider, shop.openContainer, books, shop.art.styleOf, shop.held.takeIf { shop.decorating }, addTab = true, camera::toView)
         out += SpokenParts.Part("bin", "Wastebasket", RectF(basket))
         out
@@ -125,7 +125,7 @@ internal class Worktable(val shop: WorkshopView) : View(shop.context) {
     private fun drawFlap(canvas: Canvas, skip: Id?, inHand: BagContents.Item?) {
         canvas.save(); canvas.translate(0f, WorkshopView.HINGE)
         slotRects.clear()
-        slotRects += CoverFlap.draw(canvas, shop.contents.quickSlots, shop.satchelLook(), shop.art, names, ghost = inHand?.stationery?.id, out = shop.ruler.id,
+        slotRects += CoverFlap.draw(canvas, shop.contents, shop.satchelLook(), shop.art, names, ghost = inHand?.stationery?.id, out = shop.ruler.id,
             skip = skip, dropAt = -1)
         canvas.restore()
     }

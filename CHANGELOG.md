@@ -4,6 +4,13 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 1.4.0
+
+- A pouch, pen roll, sticker book, tape ring or type case can go in a quick slot on the bag's flap, like any tool. In the bag workshop, drag it there, or hold it and choose Put in quick slots.
+- Tap it while you read or write and only that one opens, under the flap. Pick a pen, sticker or tape from it and it closes again, without opening the bag.
+- In a slot it has a small picture of its own that shows what is inside.
+- The pictures in a Keepsake's collection now show what you marked, not only the mark. A Keepsake sticker on a notebook title shows the whole title. One beside, under or round your handwriting shows those lines whole, and so does a line drawn under them with a Keepsake pen. This works in notebooks and in margin notes.
+
 ## 1.3.0
 
 - Making a sticker has a new place. The card lies on the desk like a book cover, with your whole bag behind the satchel, so you can use any pen, tape, other stickers and lettering on it. Everything on the card becomes part of the sticker.

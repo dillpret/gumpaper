@@ -18,7 +18,8 @@ internal class TableSpots(private val table: Worktable) {
 
     fun itemInOpen(mx: Float, my: Float) = face.itemInOpen(contents, shop.divider, shop.openContainer, mx, my)
     fun itemAt(mx: Float, my: Float) = face.itemAt(contents, shop.divider, mx, my)
-    fun holderAt(mx: Float, my: Float) = face.containerAt(contents, shop.divider, shop.openContainer, mx, my)
+    /** The holder there: lying on the divider, open over it, or small in a quick slot (BAG-21). */
+    fun holderAt(mx: Float, my: Float): BagContents.Holder? = flapSlotAt(mx, my)?.let { contents.onFlap.getOrNull(it) as? BagContents.Holder } ?: face.containerAt(contents, shop.divider, shop.openContainer, mx, my)
     fun bookAt(mx: Float, my: Float) = face.bookAt(contents, shop.divider, shop.openContainer, table.books, mx, my)
     /** The divider whose tab is there, "+" for the add tab, or null. */
     fun tabAt(mx: Float, my: Float, addTab: Boolean): Any? = face.tabAt(contents, mx, my, addTab)
@@ -33,7 +34,7 @@ internal class TableSpots(private val table: Worktable) {
 
     /** The tool there: in a quick slot, in a holder that shows its tools, or loose. */
     fun toolAt(mx: Float, my: Float): BagContents.Item? {
-        flapSlotAt(mx, my)?.let { return contents.quickSlots.getOrNull(it) }
+        flapSlotAt(mx, my)?.let { return contents.onFlap.getOrNull(it) as? BagContents.Item }
         return itemInOpen(mx, my) ?: itemAt(mx, my)
     }
 

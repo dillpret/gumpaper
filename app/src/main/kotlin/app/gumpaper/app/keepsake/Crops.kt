@@ -18,6 +18,7 @@ import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.StrokeCodec
+import app.gumpaper.core.keepsake.WrittenNear
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
@@ -26,6 +27,7 @@ import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.PageDrawing
 import app.gumpaper.ink.PaperEdge
 import app.gumpaper.ink.SurfaceArt
@@ -60,6 +62,7 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
         val layout: FrozenLayout? = null, val binding: NotebookBinding? = null, val heads: List<Heading> = emptyList(),
     ) {
         val fastening by lazy { Fastening(lying) }
+        val titles = ConcurrentHashMap<Id, WrittenNear.Title>()
         /** Where the printed lines start. */
         val textLeft by lazy { layout?.runs?.minOfOrNull { it.x } }
     }
@@ -119,14 +122,50 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
         return MmRect(x, y, x + w, y + h)
     }
 
-    /** What a clipping of [r] must show: its uses and, for a sticker laid on a Bible page, all of the verses it stands beside. */
+    /**
+     * What a clipping of [r] must show: its uses and what they stand for. For a sticker laid on a
+     * Bible page that is all of the verses it stands beside; elsewhere the title or lines (TAG-17).
+     */
     private fun whole(r: KeepsakeUses.Result, p: Paper): MmRect {
-        val l = p.layout ?: return r.box
+        val l = p.layout ?: return written(r, p)
         val things = p.lying.filterIsInstance<PlacedObject>().mapTo(HashSet()) { it.id }
         return r.uses.filter { it.on == r.paper!!.id && it.id in things }.fold(r.box) { a, u ->
             VerseMarks.withVerses(l, Clipping.Box(u.box.minX, u.box.minY, u.box.maxX, u.box.maxY)).let { a.union(MmRect(it.minX, it.minY, it.maxX, it.maxY)) }
         }
     }
+
+    /** The uses of [r] with the title or the lines of handwriting each stands for. */
+    private fun written(r: KeepsakeUses.Result, p: Paper): MmRect {
+        val own = r.uses.mapTo(HashSet()) { it.id }
+        val box = r.uses.groupBy { it.on }.entries.fold(r.box) { a, (on, uses) ->
+            val near = near(on, r, p, own) ?: return@fold a
+            uses.fold(a) { b, u -> b.union(near.of(u.box)) }
+        }
+        // Along an endless page, no more than can still be read.
+        return MmRect(maxOf(box.minX, minOf(r.box.minX, r.box.maxX - LINE_MM)), box.minY, minOf(box.maxX, maxOf(box.minX, r.box.minX) + LINE_MM).coerceAtLeast(r.box.maxX), box.maxY)
+    }
+
+    /** The writing on the surface [on] round [r], as it lies on the paper; null for a clipping, whose own words are what it shows. */
+    private fun near(on: Id, r: KeepsakeUses.Result, p: Paper, own: Set<Id>): WrittenNear? {
+        p.heads.firstOrNull { it.id == on }?.let { return WrittenNear(emptyList(), listOf(p.title(it))) }
+        if (on == r.paper!!.id) return WrittenNear(words(on, r.box.outset(NEAR_MM).let { MmRect(r.box.minX - LINE_MM, it.minY, r.box.maxX + LINE_MM, it.maxY) }, own), p.heads.map { p.title(it) })
+        // On a sticky note or a scrap: what is written on that same piece.
+        val piece = p.lying.firstOrNull { it.id == on } as? PlacedObject ?: return null
+        val size = piece.surface.size ?: return null
+        return WrittenNear(words(on, MmRect(0.0, 0.0, size.width, size.height), own).map { piece.placement.viewBox(it) })
+    }
+
+    /** Where the pen and pencil strokes on [surface] within [region] lie, without a Keepsake's [own] marks. */
+    private fun words(surface: Id, region: MmRect, own: Set<Id> = emptySet()): List<MmRect> =
+        ink(surface, region).filter { (i, style) -> (style.tool == ToolType.PEN || style.tool == ToolType.PENCIL) && i.id !in own }.map { it.first.bounds }
+
+    private fun Paper.title(h: Heading): WrittenNear.Title = titles.getOrPut(h.id) {
+        val words = words(h.id, MmRect(0.0, 0.0, h.widthMm, h.heightMm))
+        WrittenNear.Title(h.rect, if (words.isEmpty()) h.rect else words.reduce(MmRect::union).offset(h.xMm, h.yMm))
+    }
+
+    /** The piece of its paper that a clipping of [r], [aspect] times as wide as it is high, shows. */
+    internal fun shown(r: KeepsakeUses.Result, aspect: Double): MmRect = paper(r).let { region(r, it.size, aspect, r.clip?.xMm ?: it.textLeft, whole(r, it)) }
 
     /** [r] as a picture [w] by [h] pixels. */
     fun draw(r: KeepsakeUses.Result, w: Int, h: Int, renderer: TileRenderer): Bitmap {
@@ -134,7 +173,7 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
         val c = Canvas(bmp)
         val surface = r.paper ?: run { cover(c, r, w, h); return bmp }
         val p = paper(r)
-        val area = region(r, p.size, w.toDouble() / h, r.clip?.xMm ?: p.textLeft, whole(r, p)); val k = w / area.width
+        val area = shown(r, w.toDouble() / h); val k = w / area.width
         val reach = LyingArtist.reach(p.lying, area)
         val lying = LyingArtist(clipArt, graph.objectArt, art.bag, p.argb, ::ink).art(p.lying, p.fastening, area)
         // Beyond the edge of a small page is the desk, not more page.
@@ -229,6 +268,9 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
         const val ROUND_MM = 9.0
         /** Paper kept left of the lines. */
         const val TEXT_EDGE_MM = 4.0
+        /** How far above and below its uses a line of writing is looked for, and how much of one is shown (TAG-17). */
+        const val NEAR_MM = 30.0
+        const val LINE_MM = 200.0
         const val FAR = 1e8
         const val PAPERS_KEPT = 8
         val OPAQUE = 0xFF000000.toInt()

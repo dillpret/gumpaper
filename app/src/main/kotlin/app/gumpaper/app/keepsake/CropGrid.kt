@@ -16,6 +16,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.OverScroller
 import app.gumpaper.app.ui.Ui
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.ByteCache
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.debug.Watch
@@ -79,6 +80,8 @@ class CropGrid(
     internal val settled: Boolean get() = width > 0 && visible().all { prints.peek(results[it].key) != null }
     /** The clippings on screen now (tests). */
     internal val onScreen: List<KeepsakeUses.Result> get() = visible().map { results[it] }
+    /** The piece of paper [r]'s picture shows, in millimetres (tests). */
+    internal fun shownOf(r: KeepsakeUses.Result): MmRect = crops.shown(r, photoW.toDouble() / photoH)
     internal fun captionOf(r: KeepsakeUses.Result): String? = captions[r.key]?.title
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { if (ow > 0 && restore < 0) restore = scrollRows * columns; layoutCards(); if (ow > 0) restore /= columns; place() }

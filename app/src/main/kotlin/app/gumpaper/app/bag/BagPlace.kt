@@ -9,6 +9,6 @@ class BagPlace(val divider: Id?, val holder: Id? = null) {
     fun within(bag: BagContents): BagPlace {
         val dividers = bag.liveDividers
         val on = divider?.takeIf { d -> dividers.any { it.id == d } } ?: (dividers.getOrNull(2) ?: dividers.firstOrNull())?.id
-        return BagPlace(on, holder?.takeIf { h -> on != null && bag.containersOn(on).any { it.container.id == h && it.container.kind.opens } })
+        return BagPlace(on, holder?.takeIf { h -> on != null && bag.opensOver(on, h) })
     }
 }
