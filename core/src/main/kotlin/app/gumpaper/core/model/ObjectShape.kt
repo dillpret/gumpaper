@@ -29,13 +29,33 @@ object ObjectShape {
      * plain [size] rectangle (which needs no stored outline, ENG-15).
      */
     fun outline(size: MmSize, look: ObjectLook): Outline? {
-        look.tapeEnd?.let { return TapeShape.outline(size, it) }
-        val plain = look.crop == null && look.shape == CutShape.RECT && look.edge == CutEdge.STRAIGHT &&
+        look.tapeEnd?.let { return TapeShape.outline(size, it, look.seed) }
+        val plain = look.crop == null && look.shape == CutShape.RECT && !look.hasEdge &&
             (look.frame == FrameStyle.NONE || look.frameMm == 0.0) && look.borderMm == 0.0
         if (plain) return null
+        look.cutSides?.let { return SideEdges.outline(box(size, look), roundingOf(look), it, look.seed, face = false) }
         val outer = uncut(size, look)
         return if (look.edge == CutEdge.STRAIGHT) outer else edged(outer, look.edge, look.seed)
     }
+
+    /** A piece with sides as the rectangle round its frame, or round the room its edges need beside words. */
+    private fun box(size: MmSize, look: ObjectLook): MmRect {
+        val r = content(size, look); val w = look.frameMm
+        return when (look.frame) {
+            FrameStyle.NONE -> MmRect(r.minX - look.roomFor(Side.LEFT), r.minY - look.roomFor(Side.TOP), r.maxX + look.roomFor(Side.RIGHT), r.maxY + look.roomFor(Side.BOTTOM))
+            FrameStyle.POLAROID -> polaroid(r, w)
+            FrameStyle.PRINT, FrameStyle.MAT -> r.outset(w)
+        }
+    }
+
+    private fun roundingOf(look: ObjectLook): Double = when (look.frame) {
+        FrameStyle.POLAROID -> POLAROID_ROUND_MM
+        FrameStyle.MAT -> 0.0
+        FrameStyle.NONE, FrameStyle.PRINT -> if (look.shape == CutShape.ROUNDED) look.cornerMm + if (look.frame == FrameStyle.PRINT) look.frameMm else 0.0 else 0.0
+    }
+
+    private fun polaroid(r: MmRect, w: Double) = MmRect(r.minX - w, r.minY - w, r.maxX + w, r.maxY + w * ObjectLook.POLAROID_FOOT)
+    private const val POLAROID_ROUND_MM = 0.8
 
     /** The whole object with its frame or border, before its edge is cut. */
     private fun uncut(size: MmSize, look: ObjectLook): Outline {
@@ -45,7 +65,7 @@ object ObjectShape {
             // Words need room beside the holes only.
             FrameStyle.NONE -> if (look.holesBesideWords) shaped(MmRect(r.minX - look.borderMm, r.minY, r.maxX, r.maxY), look, 0.0) else shaped(r, look, look.borderMm)
             FrameStyle.PRINT -> shaped(r, look, w)
-            FrameStyle.POLAROID -> rounded(MmRect(r.minX - w, r.minY - w, r.maxX + w, r.maxY + w * ObjectLook.POLAROID_FOOT), 0.8)
+            FrameStyle.POLAROID -> rounded(polaroid(r, w), POLAROID_ROUND_MM)
             FrameStyle.MAT -> Outline.rect(r.outset(w))
         }
     }
@@ -83,7 +103,7 @@ object ObjectShape {
     // ---- Edges (OBJECT-18) ----
 
     /** Most points an edge may add, so a poster-sized torn sheet stays quick to test and store. */
-    private const val MAX_POINTS = 1400
+    internal const val MAX_POINTS = 1400
     /** A turn sharper than this is a corner: teeth start and end on it. */
     private val CORNER = Math.toRadians(35.0)
 
@@ -102,7 +122,7 @@ object ObjectShape {
      * Where the printed face of a torn piece ends, a little inside its [outline]: between the two
      * the paper's own pale core shows, wide here and hardly at all there, as real tears leave it (OBJECT-18).
      */
-    fun tornFace(size: MmSize, look: ObjectLook): Outline = uncut(size, look)
+    fun tornFace(size: MmSize, look: ObjectLook): Outline = look.cutSides?.let { SideEdges.outline(box(size, look), roundingOf(look), it, look.seed, face = true) } ?: uncut(size, look)
         .let { o -> Outline(o.rings.mapIndexed { i, r -> if (i == o.rings.indices.maxByOrNull { k -> abs(area(o.rings[k])) }) cutRing(r, look.edge, look.seed, face = true) else r }) }
 
     private fun area(r: DoubleArray): Double {
@@ -112,7 +132,7 @@ object ObjectShape {
     }
 
     /** Part of what makes each edge fall as it does: fixed for ever, or edges already cut would change. */
-    private val WAVE = mapOf(CutEdge.STRAIGHT to 0, CutEdge.TORN to 1, CutEdge.DECKLED to 2, CutEdge.SCALLOPED to 3, CutEdge.PINKED to 4, CutEdge.NOTEBOOK to 5)
+    internal val WAVE = mapOf(CutEdge.STRAIGHT to 0, CutEdge.TORN to 1, CutEdge.DECKLED to 2, CutEdge.SCALLOPED to 3, CutEdge.PINKED to 4, CutEdge.NOTEBOOK to 5)
 
     /** [face]: where the printed face ends, on an edge that tears ([tornFace]). */
     private fun cutRing(ring: DoubleArray, edge: CutEdge, seed: Int, face: Boolean = false): DoubleArray =
@@ -210,7 +230,7 @@ object ObjectShape {
     private const val SCALLOP_STEPS = 7
 
     /** Smooth seeded noise round the edge that meets itself where it began. */
-    private class Waves(rnd: Random) {
+    internal class Waves(rnd: Random) {
         private val table = DoubleArray(1024) { rnd.nextDouble() }
         /** Value noise at [d] of [around] mm with features about [size] mm long, 0..1. */
         private fun at(d: Double, around: Double, size: Double, salt: Int): Double {

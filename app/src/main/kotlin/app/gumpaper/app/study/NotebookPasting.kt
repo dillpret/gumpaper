@@ -105,11 +105,14 @@ internal class NotebookPasting(table: StudyTable, private val things: PaperThing
         return true
     }
 
+    /** A new clipping has the edge and frame new ones start with (OBJECT-28), unless its paper brings its own. */
+    private fun starting(c: ScriptureClip) = graph.starting.clipping(bible.bag, c.look).let { l -> if (l == c.look) c else c.looking(l) }
+
     /** Lays [cut] on [pageSurface] with its corner at ([px], [py]): one undo step, loose until it is finished (CLIP-14, PASTE-02). */
     private fun layInNotebook(n: NotebookMode, pageSurface: Surface, layout: FrozenLayout, px: Double, py: Double, cut: Cut): Id {
         val now = System.currentTimeMillis()
-        val clip = cut.on(Surface(Id.new(now), n.book.id, cut.kind, parent = pageSurface.id,
-            orderKey = "", size = MmSize(layout.widthMm, layout.heightMm), createdAt = now, modifiedAt = now, division = cut.division), px, py).copy(unfinished = true)
+        val clip = starting(cut.on(Surface(Id.new(now), n.book.id, cut.kind, parent = pageSurface.id,
+            orderKey = "", size = MmSize(layout.widthMm, layout.heightMm), createdAt = now, modifiedAt = now, division = cut.division), px, py)).copy(unfinished = true)
         n.view.clipPainter?.seed(clip, layout)
         held.cancel()
         // Laid on the waiting blank page, the page is kept in the same step (NOTE-05).

@@ -2,121 +2,139 @@ package app.gumpaper.app.bag
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.drawable.GradientDrawable
+import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.ScrollView
+import app.gumpaper.app.pictures.LookCell
 import app.gumpaper.app.ui.IconDrawable
 import app.gumpaper.app.ui.Ui
-import app.gumpaper.core.MmSize
-import app.gumpaper.core.bag.BagContents
-import app.gumpaper.core.bag.CoverPen
-import app.gumpaper.core.model.BrushStyle
-import app.gumpaper.core.model.ToolType
-import app.gumpaper.ink.Strokes
+import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.Inside
+import app.gumpaper.core.model.ObjectLook
+import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.StickerStart
+import app.gumpaper.store.Workshop
 
 /**
- * Drawing a sticker of your own (Section 9.2): a blank card under the satchel, drawn on with
- * whatever pens, pencils and markers are picked from it or from the bag behind its buckle, and
- * rubbed out with the eraser there (owner, 2026-12-23). What is drawn becomes the sticker, cut
- * round its edge; the card itself does not.
+ * Making a sticker of your own (Section 9.2, TOOL-15): a blank card decorated just like a cover,
+ * with the satchel over it and the whole bag behind its buckle, so its tools are never one long
+ * list. Beside it is what only a sticker has: the shape it starts from, what fills it and its
+ * border. What is on the card becomes the sticker, cut round its edge; the card itself does not.
  */
 @SuppressLint("ViewConstructor")
 internal class StickerDesk(
     context: Context,
-    private val bag: BagAtHand.Bag,
-    meshes: Strokes.MeshCache,
-    /** Given the drawing trimmed to its ink, and its size in millimetres. */
-    onMade: (Bitmap, MmSize) -> Unit,
+    private val workshop: Workshop,
+    bag: BagAtHand.Bag,
+    pictures: PictureDesk?,
+    private val onMade: (StickerCard.Made) -> Unit,
     onCancel: () -> Unit,
 ) : FrameLayout(context) {
-    private fun styleOf(i: BagContents.Item) = i.stationery.style?.let(bag.art.styleOf) as? BrushStyle
-    /** The pen it begins with: the first at hand that shows up on the card. */
-    private val firstPen: BagContents.Item? = bag.contents().let { c -> (c.quickSlots + c.inkTools()).let { all -> all.firstOrNull { i -> styleOf(i)?.let { CoverPen.shows(it, CARD) } == true } ?: all.firstOrNull { styleOf(it) != null } } }
-    private var pen: BrushStyle = firstPen?.let(::styleOf) ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.6f)
-    internal var inHand: BagContents.Item? = firstPen
-        private set
-    val scratch = ScratchSheet(context, meshes, MmSize(CARD_MM, CARD_MM)) { pen }
-    private val hint = TextView(context).apply {
-        typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER; text = HOW
-        background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
-        val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p)
-    }
-    internal val atHand: BagAtHand
+    internal val card = StickerCard(bag.art)
+    /** The card, under the satchel. */
+    internal val board: DecorBoard
+    private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, Ui.dp(context, 10f).toInt(), 0) }
+    private val scroll = ScrollView(context).apply { addView(controls); isScrollbarFadingEnabled = false; isVerticalFadingEdgeEnabled = true }
+    private val rows = BenchRows(context, controls)
+    private val box = workshop.swatchBox()
 
     init {
         setBackgroundColor(Ui.palette.bench)
         isClickable = true
         val gap = Ui.dp(context, 10f).toInt(); val fill = LinearLayout.LayoutParams.MATCH_PARENT; val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            fun put(v: View, space: Int = gap) = addView(v, LinearLayout.LayoutParams(wrap, wrap).apply { if (childCount > 0) leftMargin = space })
-            put(Ui.iconPill(context, IconDrawable.Icon.UNDO, "Undo") { scratch.undo() })
-            put(Ui.iconTextPill(context, IconDrawable.Icon.SPONGE, "Wipe the card") { scratch.sponge() })
-            put(Ui.cancelPill(context, "make no sticker") { onCancel() }, gap * 3)
-            put(Ui.iconTextPill(context, IconDrawable.Icon.DONE, "Make the sticker") {
-                val made = scratch.drawing(PX_PER_MM)?.let(::trim)
-                if (made == null) say("Draw something first.") else onMade(made, MmSize(made.width / PX_PER_MM, made.height / PX_PER_MM))
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(gap * 3 / 2, gap, gap * 3 / 2, gap)
+            addView(Ui.title(context, "Your sticker", 22f).apply { gravity = Gravity.START })
+            addView(scroll, LinearLayout.LayoutParams(fill, 0, 1f).apply { topMargin = gap })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, gap, 0, 0)
+                addView(Ui.cancelPill(context, "make no sticker") { onCancel() })
+                addView(Ui.iconTextPill(context, IconDrawable.Icon.DONE, "Make the sticker") { make() }.apply { contentDescription = "Make the sticker" }, LinearLayout.LayoutParams(wrap, wrap).apply { leftMargin = gap })
             })
         }
-        val under = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            addView(FrameLayout(context).apply { addView(scratch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }, LinearLayout.LayoutParams(fill, 0, 1f))
-            addView(hint, LinearLayout.LayoutParams(wrap, wrap).apply { setMargins(gap * 2, gap, gap * 2, 0) })
-            addView(row, LinearLayout.LayoutParams(wrap, wrap).apply { setMargins(gap, gap, gap, gap * 2) })
-        }
-        addView(under, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        atHand = BagAtHand(this, bag, ::pick)
-        firstPen?.let(atHand::holding)
-        atHand.rule(scratch, { if (scratch.erasing) null else pen }, { true }) { scratch.pxPerMm }
-        scratch.eraserPx = bag.eraser.px
-        scratch.onInk = { if (hint.text != HOW && scratch.strokes > 0) hint.text = HOW }
-        setOnApplyWindowInsetsListener { _, insets ->
-            @Suppress("DEPRECATION") run {
-                // The satchel hangs over the top of the bench; the card lies clear below it.
-                atHand.inset(insets.systemWindowInsetTop)
-                under.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop + Ui.dp(context, 72f).toInt(), insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+        board = DecorBoard(context, workshop, card.wearer { redraw() }, bag, pictures, store = card, over = this, onClose = null)
+        // The card is where the eye is, and what belongs to it on the side of the writing hand, clear of the satchel.
+        val upright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val split = LinearLayout(context).apply {
+            orientation = if (upright) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            if (upright) { addView(board, LinearLayout.LayoutParams(fill, 0, 0.58f)); addView(panel, LinearLayout.LayoutParams(fill, 0, 0.42f)) }
+            else {
+                addView(board, LinearLayout.LayoutParams(0, fill, 1f))
+                addView(panel, if (bag.leftHanded) 0 else 1, LinearLayout.LayoutParams(Ui.dp(context, 372f).toInt(), fill))
             }
-            insets
+        }
+        // Under the satchel, which the board hung over all of this.
+        addView(split, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        setOnApplyWindowInsetsListener { _, i ->
+            @Suppress("DEPRECATION") run {
+                panel.setPadding(panel.paddingLeft, gap + if (upright) 0 else i.systemWindowInsetTop, panel.paddingRight, gap + i.systemWindowInsetBottom)
+                board.dispatchApplyWindowInsets(if (upright) i.replaceSystemWindowInsets(0, i.systemWindowInsetTop, 0, 0) else i)
+            }
+            i
+        }
+        build()
+    }
+
+    private fun redraw() { board.redraw() }
+
+    // ---- What only a sticker has ----
+
+    private var built: StickerPlan? = null
+    private val changed = { if (built?.let { it.start to it.inside } != card.plan.let { it.start to it.inside }) build() else controls.invalidate() }
+
+    private fun plan(done: Boolean = true, f: (StickerPlan) -> StickerPlan) = card.plan(f(card.plan), done)
+
+    private fun build() {
+        val at = scroll.scrollY
+        built = card.plan
+        rows.clear()
+        rows.group("Start from") {
+            rows.cells(STARTS.map { (s, name) ->
+                val look = s?.let { ObjectLook(shape = CutShape.FREE, cut = small(it)) } ?: ObjectLook()
+                s to LookCell(context, name, look, traced = s == null) { plan { it.copy(start = s) } }
+            }, 4, { card.plan.start }) { c, on -> (c as LookCell).on(on) }
+        }
+        if (card.plan.start != null) rows.group("Shape colour") { rows.colours("Shape colour", box, { emptyList() }, { card.plan.startArgb }) { c, done -> plan(done) { it.copy(startArgb = c) } } }
+        StickerRows.inside(context, rows, box, { card.plan.inside }, { card.plan.borderArgb }, { card.plan.insideArgb }, { i -> plan { it.copy(inside = i) } }) { c, done -> plan(done) { it.copy(insideArgb = c) } }
+        StickerRows.border(rows, box, { card.plan.borderMm }, { card.plan.borderArgb }, { mm, done -> plan(done) { it.copy(borderMm = mm) } }) { c, done -> plan(done) { it.copy(borderArgb = c) } }
+        scroll.post { scroll.scrollTo(0, at) }
+    }
+
+    /** [s] as large as the other little samples are. */
+    private fun small(s: StickerStart): Outline = s.outline(SAMPLE_MM, SAMPLE_MM / StickerCard.CARD_MM * 1.1)
+
+    /** Scrolls the choices by a share of their length (for checks and screenshots). */
+    internal fun scrollControls(share: Float) { scroll.scrollTo(0, (controls.height * share).toInt()) }
+
+    // ---- Making it ----
+
+    private var making = false
+    internal fun make() {
+        if (making) return
+        board.finishTyping()
+        making = true
+        card.make { made ->
+            making = false
+            if (made == null) board.say("Draw something first, or start from a shape.") else if (isAttachedToWindow) onMade(made)
         }
     }
 
-    /** Picked from the satchel or the open bag: only what draws or rubs out does anything to a sticker. */
-    internal fun pick(item: BagContents.Item) {
-        val style = styleOf(item)
-        when {
-            item.stationery.tool == ToolType.ERASER -> if (inHand?.stationery?.id == item.stationery.id) atHand.offerEraserSizes() else { scratch.erasing = true; hold(item) }
-            style != null -> { pen = style; scratch.erasing = false; hold(item) }
-            else -> say("A sticker is drawn with pens, pencils and markers.")
-        }
-    }
-    private fun hold(item: BagContents.Item) { inHand = item; atHand.holding(item); hint.text = HOW }
-    private fun say(words: String) { hint.text = words; hint.announceForAccessibility(words) }
+    /** Back: what is open over the card first; false when the desk itself should go. */
+    fun back() = board.back()
 
-    /** Back: closes the open bag, if it is open. */
-    fun back() = atHand.back()
-
-    override fun onDetachedFromWindow() { atHand.release(); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); card.addListener(changed) }
+    override fun onDetachedFromWindow() { card.removeListener(changed); card.release(); super.onDetachedFromWindow() }
 
     companion object {
-        const val CARD_MM = 60.0
-        const val PX_PER_MM = 20.0
-        private const val CARD = 0xFFFBF7EC.toInt()
-        private const val HOW = "Draw your sticker on the card with anything from your bag. It is cut out round what you draw."
+        private const val SAMPLE_MM = 24.0
+        private val STARTS: List<Pair<StickerStart?, String>> = listOf(null to "Nothing", StickerStart.LABEL to "Label", StickerStart.TAG to "Tag", StickerStart.CIRCLE to "Circle",
+            StickerStart.STAR to "Star", StickerStart.HEART to "Heart", StickerStart.RECTANGLE to "Rectangle")
 
-        /** [b] cut down to what is drawn on it, or null when nothing is. */
-        fun trim(b: Bitmap): Bitmap? {
-            val w = b.width; val row = IntArray(w)
-            var x0 = w; var x1 = -1; var y0 = b.height; var y1 = -1
-            for (y in 0 until b.height) {
-                b.getPixels(row, 0, w, 0, y, w, 1)
-                val a = row.indexOfFirst { it ushr 24 > 8 }; if (a < 0) continue
-                x0 = minOf(x0, a); x1 = maxOf(x1, row.indexOfLast { it ushr 24 > 8 }); if (y < y0) y0 = y; y1 = y
-            }
-            return if (x1 < 0) null else Bitmap.createBitmap(b, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
-        }
+        /** The look of the sticker made of [m], its picture kept as [picture]. */
+        fun lookOf(m: StickerCard.Made, picture: String) = ObjectLook(picture = picture, shape = if (m.edge == null) CutShape.RECT else CutShape.FREE, cut = m.edge,
+            borderMm = m.plan.borderMm, borderArgb = m.plan.borderArgb, inside = m.plan.inside, insideArgb = m.plan.insideArgb)
     }
 }

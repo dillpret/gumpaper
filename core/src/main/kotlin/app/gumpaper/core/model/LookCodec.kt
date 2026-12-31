@@ -21,7 +21,7 @@ object LookCodec {
         l.crop?.let { m["crop"] = "${it.minX},${it.minY},${it.maxX},${it.maxY}" }
         put("shape", l.shape.code, PLAIN.shape.code); put("corner", l.cornerMm, PLAIN.cornerMm)
         l.cut?.let { m["cut"] = Base64.getEncoder().withoutPadding().encodeToString(it.encode()) }
-        put("edge", l.edge.code, PLAIN.edge.code)
+        put("edge", l.edge.code, PLAIN.edge.code); put("edges", l.sides?.encode(), null)
         put("frame", l.frame.code, PLAIN.frame.code); put("frameMm", l.frameMm, PLAIN.frameMm); colour("frameArgb", l.frameArgb, PLAIN.frameArgb)
         colour("paper", l.paperArgb, PLAIN.paperArgb); put("texture", l.texture, PLAIN.texture); put("crinkled", l.crinkled, PLAIN.crinkled)
         put("ruling", l.ruling.code, PLAIN.ruling.code); put("rulingMm", l.rulingMm, PLAIN.rulingMm)
@@ -32,6 +32,7 @@ object LookCodec {
             m["material"] = l.material.code; m["see"] = l.seeThrough.toString(); m["cloud"] = l.cloud.toString(); m["cutOff"] = l.cutOff.toString()
         }
         put("finish", l.finish.code, PLAIN.finish.code); put("border", l.borderMm, PLAIN.borderMm); put("seed", l.seed, PLAIN.seed)
+        colour("borderArgb", l.borderArgb, PLAIN.borderArgb); put("inside", l.inside?.code, null); colour("insideArgb", l.insideArgb, PLAIN.insideArgb)
         put("end", l.tapeEnd?.code, null); put("letters", l.letters, null)
         return m.entries.joinToString(";") { "${it.key}=${it.value}" }
     }
@@ -54,7 +55,7 @@ object LookCodec {
         fun f(k: String, v: Float) = m[k]?.toFloat() ?: v
         fun colour(k: String, v: Int) = m[k]?.toUInt(16)?.toInt() ?: v
         val material = m["material"]?.let { codeOf<Material>(it) } ?: PLAIN.material
-        return ObjectLook(
+        val first = ObjectLook(
             picture = m["picture"], art = m["art"],
             crop = m["crop"]?.split(',')?.map { it.toDouble() }?.let { MmRect(it[0], it[1], it[2], it[3]) },
             shape = m["shape"]?.let { codeOf<CutShape>(it) } ?: PLAIN.shape, cornerMm = d("corner", PLAIN.cornerMm),
@@ -69,5 +70,12 @@ object LookCodec {
             tapeEnd = m["end"]?.let { codeOf<TapeEnd>(it) },
             letters = m["letters"]?.let { Id.parse(it) },
         )
+        return since10(first, m, ::colour)
     }
+
+    /** What was added after version 1.0, on [l]; without it a piece looks as it did then. */
+    private fun since10(l: ObjectLook, m: Map<String, String>, colour: (String, Int) -> Int) = l.copy(
+        sides = m["edges"]?.let(EdgeSides::decode), inside = m["inside"]?.let { codeOf<Inside>(it) },
+        borderArgb = colour("borderArgb", PLAIN.borderArgb), insideArgb = colour("insideArgb", PLAIN.insideArgb),
+    )
 }

@@ -33,6 +33,7 @@ import app.gumpaper.core.export.ExportPlan
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.FrameStyle
+import app.gumpaper.core.model.Inside
 import app.gumpaper.core.model.Material
 import app.gumpaper.core.model.PictureSizes
 import app.gumpaper.core.model.Placed
@@ -436,12 +437,13 @@ class PhotoTest {
             shot("75-paper-bench-more")
             on(s) { a -> a.study!!.bag.workshop!!.closeBench() }
 
-            // A sticker drawn with the bag's own pens, cut out round the drawing.
+            // A sticker drawn with the bag's own pens, cut out round the drawing. The ring's inside is filled like its border.
             on(s) { a -> a.study!!.bag.workshop!!.drawSticker() }
             Thread.sleep(400)
-            val (w, h) = on(s) { a -> a.study!!.bag.workshop!!.stickerDesk!!.scratch.let { it.width to it.height } }
-            drawOn(s, { it.study!!.bag.workshop!!.stickerDesk!!.scratch }, (0..60).map { i -> val t = i / 60.0 * 2 * Math.PI; floatArrayOf((w / 2 + h * 0.25 * Math.cos(t)).toFloat(), (h / 2 + h * 0.2 * Math.sin(t)).toFloat()) })
-            drawOn(s, { it.study!!.bag.workshop!!.stickerDesk!!.scratch }, (0..20).map { i -> floatArrayOf(w / 2f - 60 + i * 6, h / 2f + 40f * kotlin.math.sin(i / 20f * 3.14f)) })
+            val board = { a: MainActivity -> a.study!!.bag.workshop!!.stickerDesk!!.board }
+            fun onCard(pts: List<Pair<Double, Double>>) = drawOn(s, board, on(s) { a -> pts.map { (x, y) -> board(a).onScreen(x, y).let { floatArrayOf(it.first, it.second) } } })
+            onCard((0..60).map { i -> val t = i / 60.0 * 2 * Math.PI; 30 + 20 * Math.cos(t) to 30 + 14 * Math.sin(t) })
+            onCard((0..20).map { i -> 24.0 + i * 0.6 to 33 + 3 * Math.sin(i / 20.0 * Math.PI) })
             shot("76-sticker-desk")
             clickDesc(s, { it.study!!.bag.workshop!!.stickerDesk }, "Make the sticker")
             waitFor("sticker made") { on(s) { a -> a.study!!.bag.workshop!!.padBench != null } }
@@ -451,7 +453,7 @@ class PhotoTest {
             assertNotNull("it went into the sticker book", drawn.place.container)
             val sheet = on(s) { a -> a.study!!.bag.workshop!!.padBench!!.made }
             assertEquals("one piece, with paper behind it", 1, sheet.look.cut!!.rings.size)
-            assertTrue("cut round the drawing", sheet.look.shape == CutShape.FREE && sheet.look.picture != null && sheet.look.borderMm > 0)
+            assertTrue("cut round the drawing", sheet.look.shape == CutShape.FREE && sheet.look.picture != null && sheet.look.borderMm > 0 && sheet.look.inside == Inside.BORDER)
             on(s) { a -> a.study!!.bag.workshop!!.closeBench() }
             Thread.sleep(600); shot("78-sticker-book")
             on(s) { a -> a.study!!.bag.backToBag() }

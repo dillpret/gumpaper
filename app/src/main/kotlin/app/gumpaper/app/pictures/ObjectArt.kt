@@ -14,7 +14,6 @@ import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.model.BrushStyle
-import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.Finish
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.InkPortion
@@ -27,6 +26,7 @@ import app.gumpaper.core.model.SeeThrough
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
+import app.gumpaper.core.model.TapeEnd
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.ink.Beneath
 import app.gumpaper.ink.Flecks
@@ -71,7 +71,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
             val lift = when (o.surface.kind) { SurfaceKind.TAPE -> 0.3f; SurfaceKind.STICKER -> 0.5f; else -> if (held) CutArt.HELD_LIFT else 1f }
             c.save()
             // Its own shadow must not show through it.
-            if (!look.opaque) c.clipOutPath(path)
+            if (look.showsThrough) c.clipOutPath(path)
             if (cutOut == null) CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg)
             else CutArt.drawShadow(c, path, k, darkBehind, lift, o.scale, o.rotDeg) { p, blur -> CutArt.drawPictureShadow(c, cutOut, size, p.color, blur) }
             c.restore()
@@ -81,15 +81,15 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         drawTorn(c, look, size, path, k, cutOut != null) { drawFace(c, o, bag, k, region, renderer, cutOut != null, outline, path, beneath, pageArgb) }
         if (ink.isNotEmpty()) renderer.draw(c, region, k, TileContent(null, ink, paperArgb = if (look.shownPicture == null) look.paperArgb else null))
         c.restore()
-        // A tear has no clean cut to show.
-        if (cutOut == null && (look.edge != CutEdge.TORN || !look.opaque)) CutArt.drawCut(c, path, k)
+        if (cutOut == null) CutArt.drawCut(c, path, k, look, outline.bounds)
     }
 
     /** Draws [face], with the core of its paper beside it where it is torn. */
     private fun drawTorn(c: Canvas, look: ObjectLook, size: MmSize, path: Path, k: Double, cutOut: Boolean, face: () -> Unit) {
         // A film or vellum has no core of another shade, and a picture's own shape was never torn.
-        if (cutOut || !look.opaque) face()
-        else TornEdge.draw(c, path, size, look, k, if (look.borderMm > 0 || look.shownPicture != null) ObjectLook.WHITE else look.paperArgb, face)
+        if (cutOut || look.showsThrough) face()
+        else TornEdge.draw(c, path, size, look, k, if (look.borderMm > 0) look.borderArgb or OPAQUE else if (look.shownPicture != null) ObjectLook.WHITE else look.paperArgb, face)
+        if (look.tapeEnd == TapeEnd.TORN) TornEdge.drawTapeEnds(c, size, look)
     }
 
     /** What [o] is made of, without its ink: its paper or film, frame and picture, and its finish. [c] is clipped to its shape [path]. */
@@ -102,23 +102,30 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         val apart = cutOut && look.coated
         if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), null)
         val framed = look.framed; val edged = look.edged
-        if (edged) {
-            val window = ObjectShape.window(size, look).toPath()
-            c.save()
-            // What lies beneath is read from the picture this is drawn into: a border must not be painted over what shows through.
-            if (!look.opaque) c.clipOutPath(window)
-            c.drawColor(if (framed) look.frameArgb or OPAQUE else ObjectLook.WHITE)
-            c.restore()
-            c.save(); c.clipPath(window)
-        }
+        if (edged) { val window = ObjectShape.window(size, look).toPath(); drawEdging(c, look, window); c.save(); c.clipPath(window) }
+        val open = look.openInside && look.coated
+        if (open) c.saveLayer(null, null)
         drawSheet(c, o, bag, k, region, renderer, outline, path, beneath, pageArgb)
-        if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), ATOP)
+        val layered = apart || open
+        if (layered) c.saveLayer(null, ATOP)
         drawFinish(c, look, outline.bounds, region, k)
-        if (apart) { c.restore(); c.restore() }
+        if (layered) { c.restore(); c.restore() }
         if (edged) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
         // Creases run across a frame too.
-        if (edged) Crinkle.draw(c, look, outline.bounds, region, k)
+        if (edged && !look.openInside) Crinkle.draw(c, look, outline.bounds, region, k)
+    }
+
+    /** The frame or the border of [look], round its [window]. */
+    private fun drawEdging(c: Canvas, look: ObjectLook, window: Path) {
+        val edge = (if (look.framed) look.frameArgb else look.borderArgb) or OPAQUE
+        c.save()
+        // What lies beneath is read from the picture this is drawn into: a border must not be painted over what shows through.
+        if (look.showsThrough) c.clipOutPath(window)
+        c.drawColor(edge)
+        c.restore()
+        // Under the drawing's own soft edge, or a hairline of the page would show between the two.
+        if (look.openInside) c.drawPath(window, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = SEAM_MM; color = edge })
     }
 
     private val ObjectLook.framed get() = frame != FrameStyle.NONE && frameMm > 0
@@ -135,6 +142,8 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         // The paper or film first; a photo has none of its own, so what is clear in it stays clear.
         if (!look.opaque) film(c, o, look, beneath, pageArgb)
         else if (o.surface.kind != SurfaceKind.PHOTO && picture == null) c.drawColor(look.paperArgb or OPAQUE)
+        // An inside never chosen has only the border's own colour behind it, as before there was a choice.
+        else if (picture != null && look.inside != null) look.insideFill?.let { c.drawColor(it or OPAQUE) }
         if (picture == null) SheetArt.draw(c, look, outline.bounds, region, k) { hash, wide -> tile(bag, hash, wide * k) }
         else drawPicture(c, bag, picture, MmRect(0.0, 0.0, size.width, size.height), region, k, renderer.photos?.let { p -> PhotoDetail(p.pxPerMm * o.scale, p.maxPixels) })
         look.art?.let { StickerArt.draw(c, it, size, look.paperArgb) }
@@ -150,10 +159,14 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
     /** A small copy of [o]'s picture when parts of it are clear and nothing lies behind it, so its own shape is what one sees; else null. */
     private fun cutOut(o: PlacedObject, bag: Id): Bitmap? {
         val look = o.look; val hash = look.shownPicture ?: return null
-        if (!look.opaque || look.borderMm > 0 || (look.frame != FrameStyle.NONE && look.frameMm > 0)) return null
-        val (w, _) = pictures.size(bag, hash) ?: return null
-        return pictures.copy(bag, hash, PictureSizes.halving(w, SHADOW_PX))?.takeIf { it.hasAlpha() }
+        if (!look.opaque || look.insideFill != null || look.borderMm > 0 || (look.frame != FrameStyle.NONE && look.frameMm > 0)) return null
+        return small(look, bag)?.takeIf { it.hasAlpha() }
     }
+
+    private fun small(look: ObjectLook, bag: Id): Bitmap? = look.shownPicture?.let { hash -> pictures.size(bag, hash)?.let { (w, _) -> pictures.copy(bag, hash, PictureSizes.halving(w, SHADOW_PX)) } }
+
+    /** Whether the picture [look] shows is clear in places, so that its inside can be filled (TOOL-15). */
+    fun clearInPlaces(look: ObjectLook, bag: Id) = small(look, bag)?.hasAlpha() == true
 
     /** Whether the surface of [o] itself catches the light (FINISH-01, LETTER-02). */
     fun shines(o: PlacedObject) = o.look.finish != Finish.MATTE || o.look.letters?.let { letters.of(it)?.foil } == true
@@ -164,7 +177,11 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         look.letters?.let { id -> letters.of(id)?.let { letters.drawShine(c, it, art) }; return }
         val b = cutOut(o, bag)
         if (b != null) art.surface(c, b, o.surface.size!!.width.toFloat(), o.surface.size!!.height.toFloat(), look.finish)
-        else {
+        else if (look.openInside) {
+            val size = o.surface.size!!
+            c.save(); c.clipOutPath(ObjectShape.window(size, look).toPath()); art.surface(c, shape, Finish.MATTE); c.restore()
+            small(look, bag)?.let { art.surface(c, it, size.width.toFloat(), size.height.toFloat(), look.finish) }
+        } else {
             // On a photo it is kept faint (FINISH-04).
             val share = if (o.surface.kind == SurfaceKind.PHOTO) 0.7f else 1f
             val edged = look.borderMm > 0 || (look.frame != FrameStyle.NONE && look.frameMm > 0)
@@ -276,6 +293,7 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
     }
 
     companion object {
+        private const val SEAM_MM = 0.24f
         /** Wide enough for a soft shadow's shape. */
         private const val SHADOW_PX = 240.0
         private val PIECE = Id.new()

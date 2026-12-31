@@ -18,6 +18,26 @@ enum class CutEdge(override val code: String) : Coded {
     NOTEBOOK("notebook"),
 }
 
+/** A side of a piece, its own: it turns with it. In the order the edge runs round. */
+enum class Side { TOP, RIGHT, BOTTOM, LEFT }
+
+/** An edge for each side of a piece (OBJECT-32). */
+data class EdgeSides(val top: CutEdge, val right: CutEdge, val bottom: CutEdge, val left: CutEdge) {
+    val all: List<CutEdge> get() = listOf(top, right, bottom, left)
+
+    fun at(s: Side) = when (s) { Side.TOP -> top; Side.RIGHT -> right; Side.BOTTOM -> bottom; Side.LEFT -> left }
+    fun with(s: Side, e: CutEdge) = when (s) { Side.TOP -> copy(top = e); Side.RIGHT -> copy(right = e); Side.BOTTOM -> copy(bottom = e); Side.LEFT -> copy(left = e) }
+
+    /** As it is stored: the four codes, from the top round. */
+    fun encode() = all.joinToString(",") { it.code }
+
+    companion object {
+        /** What [e] as the one edge of a piece means for its sides: a notebook's holes are on the left. */
+        fun of(e: CutEdge) = if (e == CutEdge.NOTEBOOK) EdgeSides(CutEdge.STRAIGHT, CutEdge.STRAIGHT, CutEdge.STRAIGHT, e) else EdgeSides(e, e, e, e)
+        fun decode(text: String) = text.split(',').map { codeOf<CutEdge>(it) }.let { (t, r, b, l) -> EdgeSides(t, r, b, l) }
+    }
+}
+
 /** What surrounds the picture (OBJECT-19). A frame belongs to its object and takes its ink. */
 enum class FrameStyle(override val code: String) : Coded {
     NONE("none"), PRINT("print"), POLAROID("polaroid"), MAT("mat"),
@@ -61,6 +81,17 @@ enum class TapeEnd(override val code: String) : Coded {
     JAGGED("jagged"),
     SQUARE("square"),
     SKEW("skew"),
+    /** Torn off by hand: each end of every strip a little different ([ObjectLook.seed]). */
+    TORN("torn"),
+}
+
+/** What shows inside a sticker's outline where its picture is clear, such as inside a drawn heart (TOOL-15). */
+enum class Inside(override val code: String) : Coded {
+    CLEAR("clear"),
+    /** The same as its border. */
+    BORDER("border"),
+    /** [ObjectLook.insideArgb]. */
+    COLOUR("colour"),
 }
 
 /**
@@ -80,6 +111,8 @@ data class ObjectLook(
     /** The traced cut when [shape] is FREE. */
     val cut: Outline? = null,
     val edge: CutEdge = CutEdge.STRAIGHT,
+    /** An edge for each side (OBJECT-32), instead of [edge] all round; used only while the shape has four sides ([cutSides]). */
+    val sides: EdgeSides? = null,
     val frame: FrameStyle = FrameStyle.NONE,
     val frameMm: Double = 0.0,
     val frameArgb: Int = WHITE,
@@ -99,8 +132,12 @@ data class ObjectLook(
     val cloud: Float = material.cloud,
     val cutOff: Float = material.cutOff,
     val finish: Finish = Finish.MATTE,
-    /** A sticker's optional white die-cut border (Section 9.2); 0 is none. */
+    /** A sticker's optional die-cut border (Section 9.2); 0 is none. */
     val borderMm: Double = 0.0,
+    val borderArgb: Int = WHITE,
+    /** What fills the clear parts of a sticker's picture. Null on stickers from before it could be chosen ([insideNow]). */
+    val inside: Inside? = null,
+    val insideArgb: Int = WHITE,
     /** Makes each torn or deckled edge its own, and the same every time it is drawn. */
     val seed: Int = 0,
     /** Set on tape only: how a strip's ends are cut. It then takes no other shape, edge or frame. */
@@ -121,21 +158,56 @@ data class ObjectLook(
     fun onPaper(p: ObjectLook) = copy(paperArgb = p.paperArgb, texture = p.texture, crinkled = p.crinkled, ruling = p.ruling, rulingMm = p.rulingMm,
         pattern = p.pattern, patternArgb = p.patternArgb, patternMm = p.patternMm, seed = p.seed)
 
+    /** The edge of each side, or null when one edge goes all round. */
+    val cutSides: EdgeSides? get() = sides.takeIf { hasSides }
+    /** Whether it has four sides that can each have an edge (OBJECT-32). */
+    val hasSides: Boolean get() = shape == CutShape.RECT || shape == CutShape.ROUNDED
+
+    /** Cut as [e] all the way round. */
+    fun edged(e: CutEdge) = copy(edge = e, sides = null)
+
+    /**
+     * Only its [side] cut as [e]. One edge is still kept for all of it, for a shape without sides:
+     * the last one picked that is not straight.
+     */
+    fun edged(side: Side, e: CutEdge): ObjectLook {
+        val next = (sides ?: EdgeSides.of(edge)).with(side, e)
+        val round = if (e != CutEdge.STRAIGHT) e else edge.takeIf { it in next.all } ?: next.all.firstOrNull { it != CutEdge.STRAIGHT } ?: CutEdge.STRAIGHT
+        return copy(edge = round, sides = next.takeIf { it != EdgeSides.of(round) })
+    }
+
+    /** Whether its edge bares the paper's core anywhere (OBJECT-18). */
+    val tears: Boolean get() = (cutSides?.all ?: listOf(edge)).any { it == CutEdge.TORN || it == CutEdge.NOTEBOOK }
+
+    /** Whether any of its outside is cut other than straight. */
+    val hasEdge: Boolean get() = cutSides != null || edge != CutEdge.STRAIGHT
+
     /**
      * This look round printed words (OBJECT-18): an edge that bites into the paper is cut a little
      * further out, so it never takes a verse number or the reference with it.
      */
-    fun roundWords() = copy(borderMm = if (frame != FrameStyle.NONE && frameMm > 0) 0.0 else when (edge) {
-        CutEdge.STRAIGHT -> 0.0
-        CutEdge.DECKLED -> 0.6
-        CutEdge.PINKED -> 0.8
-        CutEdge.SCALLOPED -> 1.2
-        CutEdge.TORN -> 1.8
-        CutEdge.NOTEBOOK -> 3.6
-    })
+    fun roundWords() = copy(borderMm = if (frame != FrameStyle.NONE && frameMm > 0) 0.0 else (cutSides?.all ?: listOf(edge)).maxOf(::roomBeside))
+
+    /** Whether [borderMm] is room beside words, and not a sticker's border. */
+    private val besideWords: Boolean get() = borderMm > 0 && shape != CutShape.FREE && picture == null && art == null
 
     /** Whether [borderMm] is room for a notebook edge's holes beside words, so it is on that side only. */
-    internal val holesBesideWords: Boolean get() = edge == CutEdge.NOTEBOOK && borderMm > 0 && shape != CutShape.FREE && picture == null && art == null
+    internal val holesBesideWords: Boolean get() = cutSides == null && edge == CutEdge.NOTEBOOK && besideWords
+
+    /** Room beside the words on each side, when each has its own edge. */
+    internal fun roomFor(side: Side): Double = if (besideWords) roomBeside(cutSides!!.at(side)) else borderMm
+
+    /** What shows where a sticker's picture is clear. As before it could be chosen: the border's paper lies behind all of it. */
+    val insideNow: Inside get() = inside ?: if (borderMm > 0) Inside.BORDER else Inside.CLEAR
+
+    /** The colour behind the clear parts of a sticker's picture, or null when the page shows there. */
+    val insideFill: Int? get() = when (insideNow) { Inside.CLEAR -> null; Inside.BORDER -> borderArgb; Inside.COLOUR -> insideArgb }
+
+    /** The page shows inside its border or frame wherever its picture is clear (TOOL-15). */
+    val openInside: Boolean get() = opaque && inside == Inside.CLEAR && picture != null && (borderMm > 0 || frame != FrameStyle.NONE && frameMm > 0)
+
+    /** Something beneath it may show, so nothing may be painted under all of it. */
+    val showsThrough: Boolean get() = !opaque || openInside
 
     val opaque: Boolean get() = seeThrough <= 0.004f
 
@@ -152,6 +224,16 @@ data class ObjectLook(
     )
 
     companion object {
+        /** How much further out an edge is cut to spare the words. */
+        private fun roomBeside(e: CutEdge) = when (e) {
+            CutEdge.STRAIGHT -> 0.0
+            CutEdge.DECKLED -> 0.6
+            CutEdge.PINKED -> 0.8
+            CutEdge.SCALLOPED -> 1.2
+            CutEdge.TORN -> 1.8
+            CutEdge.NOTEBOOK -> 3.6
+        }
+
         const val WHITE = 0xFFFDFCF8.toInt()
         const val DEFAULT_CORNER_MM = 4.0
         const val PRINT_MM = 3.0

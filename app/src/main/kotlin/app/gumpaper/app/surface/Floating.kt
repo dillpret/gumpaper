@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import app.gumpaper.app.pictures.ObjectArt
+import app.gumpaper.app.pictures.TornEdge
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -87,6 +88,7 @@ class Floating(private val art: ObjectArt, private val bag: Id, meshes: Strokes.
             canvas.clipPath(cut)
         }
         canvas.drawBitmap(f.bmp, null, RectF(f.area.minX.toFloat(), f.area.minY.toFloat(), f.area.maxX.toFloat(), f.area.maxY.toFloat()), smooth)
+        if (o.look.tapeEnd == TapeEnd.TORN) TornEdge.drawTapeEnds(canvas, o.surface.size!!, o.look)
         canvas.restore()
     }
 
@@ -116,7 +118,7 @@ class Floating(private val art: ObjectArt, private val bag: Id, meshes: Strokes.
         if (!tape) {
             c.save()
             // Its own shadow must not show through it.
-            if (!o.look.opaque) c.clipOutPath((o.surface.outline ?: Outline.rect(o.widthMm, o.heightMm)).toPath())
+            if (o.look.showsThrough) c.clipOutPath((o.surface.outline ?: Outline.rect(o.widthMm, o.heightMm)).toPath())
             c.translate(0.6f / o.scale, 1.7f / o.scale); art.drawLift(c, o, bag, 0x46000000, 1.5f / o.scale); c.restore()
         }
         art.draw(c, piece, bag, px.toDouble(), area, written, renderer, dark, shadow = false, pageArgb = if (letters) paperArgb else o.look.paperArgb)

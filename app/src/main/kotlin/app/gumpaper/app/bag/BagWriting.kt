@@ -47,7 +47,7 @@ internal class BagWriting(private val mode: Decorating, private val on: DecorBoa
 
     private fun end() { face.setWorking(null, null, null); table.written.release(); table.invalidate() }
 
-    private inner class Target(pen: Pen?) : BagInkTarget(mode.shop.workshop, mode.shop.art.decor, on.owner, on.base, mode.live, pen, cover = table.books.any { it.id == on.owner }) {
+    private inner class Target(pen: Pen?) : BagInkTarget(BagStore(mode.shop.workshop), mode.shop.art.decor, on.owner, on.base, mode.live, pen, cover = table.books.any { it.id == on.owner }) {
         override val pxPerMm get() = table.camera.k
         override val view get() = table
         // The wearer's own millimetres may be turned (a tool's name tape): three points fix the map.

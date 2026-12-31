@@ -13,7 +13,7 @@ import kotlin.math.abs
 
 /**
  * The slight pull toward the middle of a cover or spine for what is moved about on it (LETTER-01;
- * owner, 2026-12-30), across it and up and down it each on its own, as weak as the one that lines
+ * owner, 2026-12-30) or a sticker being made, across it and up and down it each on its own, as weak as the one that lines
  * things up in the bag (BAG-20). A dashed line shows the middle it has caught. A divider has none.
  */
 internal class CentrePull(private val view: View, kind: DecorBoard.Kind, private val area: RectF) {
@@ -47,7 +47,7 @@ internal class CentrePull(private val view: View, kind: DecorBoard.Kind, private
         if (along) canvas.drawLine(area.left, area.centerY(), area.right, area.centerY(), guide)
     }
 
-    private val guide = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.3f; color = 0xCCFFF3D6.toInt(); pathEffect = DashPathEffect(floatArrayOf(1.6f, 1.2f), 0f) }
+    private val guide = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.3f; color = (if (kind == DecorBoard.Kind.CARD) 0xCC5B4632 else 0xCCFFF3D6).toInt(); pathEffect = DashPathEffect(floatArrayOf(1.6f, 1.2f), 0f) }
 
     private companion object {
         const val NEAR_DP = 8f
