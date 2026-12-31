@@ -33,7 +33,6 @@ import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.ContainerKind
-import app.gumpaper.core.model.Contour
 import app.gumpaper.core.model.CutShape
 import app.gumpaper.core.model.Divider
 import app.gumpaper.core.model.EraserStyle
@@ -646,8 +645,8 @@ class WorkshopView(
     internal fun drawSticker() {
         val desk = pictures ?: return
         closeBench()
-        stickerDesk = show(StickerDesk(context, bagAtHand, meshes, onMade = { drawn, size ->
-            desk.keep(drawn) { p -> desk.outline(p) { rings -> closeBench(); keepSticker(Sheet(cutTo(p, Contour.outside(rings), size).copy(borderMm = 1.5), size)) } }
+        stickerDesk = show(StickerDesk(context, workshop, bagAtHand, desk, onMade = { made ->
+            desk.keep(made.drawn) { p -> closeBench(); keepSticker(Sheet(StickerDesk.lookOf(made, p.hash), MmSize(made.widthMm, made.heightMm))) }
         }, onCancel = { closeBench() }))
     }
 

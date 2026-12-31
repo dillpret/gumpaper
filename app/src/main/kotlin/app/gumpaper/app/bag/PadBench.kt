@@ -235,10 +235,12 @@ class PadBench(
         frame = f, frameArgb = if (f == FrameStyle.MAT) 0xFFE9DFCB.toInt() else ObjectLook.WHITE,
         frameMm = when (f) { FrameStyle.NONE -> 0.0; FrameStyle.PRINT -> ObjectLook.PRINT_MM * k; FrameStyle.POLAROID -> ObjectLook.POLAROID_MM * k; FrameStyle.MAT -> ObjectLook.MAT_MM * k })
 
+    /** A sticker's border, and what fills it where its picture is clear (TOOL-15). */
     private fun border() {
-        rows.group("White border") {
-            rows.slider(null, "Width", 0f, 5f, draft.look.borderMm.toFloat(), "%.1f mm") { v, done -> slide(done, draft.copy(look = draft.look.copy(borderMm = if (v < 0.1f) 0.0 else v.toDouble()))) }
-        }
+        fun set(done: Boolean, f: (ObjectLook) -> ObjectLook) = slide(done, draft.copy(look = f(draft.look)))
+        if (pictures.art.clearInPlaces(draft.look, pictures.bag)) StickerRows.inside(context, rows, workshop.swatchBox(), { draft.look.insideNow }, { draft.look.borderArgb }, { draft.look.insideArgb },
+            { i -> look { it.copy(inside = i) }; build() }) { c, done -> set(done) { it.copy(insideArgb = c) } }
+        StickerRows.border(rows, workshop.swatchBox(), { draft.look.borderMm }, { draft.look.borderArgb }, { mm, done -> set(done) { it.copy(borderMm = mm) } }) { c, done -> set(done) { it.copy(borderArgb = c) } }
     }
 
     companion object {

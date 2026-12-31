@@ -23,7 +23,7 @@ import kotlin.math.sin
 
 /** One choice of a shape, edge or frame: a little sheet cut or framed that way over its name. */
 @SuppressLint("ViewConstructor")
-internal class LookCell(context: Context, private val name: String, sample: ObjectLook, private val traced: Boolean, act: () -> Unit) : View(context) {
+internal open class LookCell(context: Context, private val name: String, sample: ObjectLook, private val traced: Boolean, act: () -> Unit) : View(context) {
     private val back = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f) }
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.5f, resources.displayMetrics); textAlign = Paint.Align.CENTER }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -48,8 +48,14 @@ internal class LookCell(context: Context, private val name: String, sample: Obje
     }
 
     override fun onDraw(canvas: Canvas) {
+        canvas.save(); drawSample(canvas, paint); canvas.restore()
+        words.color = Ui.INK
+        canvas.drawText(name, width / 2f, height - Ui.dp(context, 10f), words)
+    }
+
+    /** What stands over the name. */
+    protected open fun drawSample(canvas: Canvas, paint: Paint) {
         val k = Ui.dp(context, 1.55f)
-        canvas.save()
         canvas.translate(width / 2f, height * 0.4f); canvas.scale(k, k)
         canvas.translate(-((box.minX + box.maxX) / 2).toFloat(), -((box.minY + box.maxY) / 2).toFloat())
         paint.style = Paint.Style.FILL
@@ -60,9 +66,6 @@ internal class LookCell(context: Context, private val name: String, sample: Obje
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.5f; paint.color = (Ui.INK and 0xFFFFFF) or 0x66000000
         if (traced) paint.pathEffect = DashPathEffect(floatArrayOf(2f, 1.6f), 0f)
         canvas.drawPath(outer, paint); paint.pathEffect = null
-        canvas.restore()
-        words.color = Ui.INK
-        canvas.drawText(name, width / 2f, height - Ui.dp(context, 10f), words)
     }
 
     companion object {

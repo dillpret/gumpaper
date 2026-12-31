@@ -12,7 +12,6 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.ink.EraseSession
 import app.gumpaper.core.ink.StrokeInput
 import app.gumpaper.core.model.InkPortion
-import app.gumpaper.store.Workshop
 import app.gumpaper.text.decor.Decor
 import app.gumpaper.text.decor.DecorInk
 
@@ -22,8 +21,8 @@ import app.gumpaper.text.decor.DecorInk
  * [LabelInk] on what wears it or on the things lying there. [base] is the wearer's own ink, in its
  * millimetres. [pen] is the tool in hand, null for the eraser.
  */
-abstract class BagInkTarget(
-    private val workshop: Workshop,
+internal abstract class BagInkTarget(
+    private val store: DecorStore,
     art: DecorArt,
     override val surface: Id,
     private val base: LabelInk,
@@ -33,7 +32,7 @@ abstract class BagInkTarget(
     private val cover: Boolean,
 ) : WriteTarget(), OwnInk {
     /** What lies there: ink goes on it, and the eraser reaches only what it leaves bare. */
-    private val on = DecorInk(surface, base, art.decor(surface, workshop.contents.decorOn(surface)), art::onLetters)
+    private val on = DecorInk(surface, base, art.decor(surface, store.laid(surface)), art::onLetters)
 
     /** What draws it. */
     protected abstract val view: View
@@ -66,14 +65,14 @@ abstract class BagInkTarget(
         // A pen put down and lifted leaves a dot, as over an i.
         if (input.size >= 1) {
             val stroke = strokeOf(input, pen, pen.keepsake.takeIf { cover })
-            if (DecorArt.takesInk(on.decor)) save(on.written(input, stroke)) else workshop.setLabel(surface, base.plus(stroke))
+            if (DecorArt.takesInk(on.decor)) save(on.written(input, stroke)) else store.setLabel(surface, base.plus(stroke))
         }
         done()
     }
 
     /** Ink that went only on things leaves what is written on the wearer as it is stored. */
     private fun save(to: DecorInk.Written) {
-        if (on.decor.pieces.isEmpty()) workshop.setLabel(surface, to.base) else workshop.setDecor(surface, to.decor, to.base.takeIf { it !== base })
+        if (on.decor.pieces.isEmpty()) store.setLabel(surface, to.base) else store.setDecor(surface, to.decor, to.base.takeIf { it !== base })
     }
 
     private fun strokeOf(input: StrokeInput, pen: Pen, keepsake: Id? = null) = LabelInk.Stroke(pen.style.argb, pen.style.sizeMm,

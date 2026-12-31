@@ -84,12 +84,18 @@ internal class DecorBoard(
     first: BagContents.Item? = null,
     /** What was just made ("Bible", "notebook") when this is the last step of making it (CREATE-11), else null. */
     private val finishing: String? = null,
-    private val onClose: () -> Unit,
+    private val store: DecorStore = BagStore(workshop),
+    /** What the satchel and the open bag lie over, when that is more than this. */
+    over: FrameLayout? = null,
+    /** Leaves it, or null when something else does. */
+    private val onClose: (() -> Unit)?,
 ) : FrameLayout(context) {
     private val art: BagArt get() = bag.art
     private fun styles(): List<LetterStyle> = workshop.contents.lettering().mapNotNull { it.stationery.style?.let(art.styleOf) as? LetterStyle }
 
-    enum class Kind { COVER, SPINE, FACE }
+    enum class Kind { COVER, SPINE, FACE,
+        /** The blank card a sticker is made on (TOOL-15). */
+        CARD }
 
     /** What is decorated: its key, its size and colour, where things go on it, and how it is drawn with what lies on it. */
     class Wearer(val id: Id, val kind: Kind, val widthMm: Float, val heightMm: Float, val area: RectF, val argb: Int,
@@ -128,7 +134,7 @@ internal class DecorBoard(
     private fun topKey() = Placed.stackKeyOf(top())
 
     private fun load() {
-        val now = art.decor.decor(on.id, workshop.contents.decorOn(on.id))
+        val now = art.decor.decor(on.id, store.laid(on.id))
         if (now === decor) return
         val inkWas = decor.pieces.associate { it.id to DecorArt.stampOf(it.ink) }
         for (p in now.pieces) if (inkWas[p.id].let { it != null && it != DecorArt.stampOf(p.ink) }) floating.forget(p.id)
@@ -147,34 +153,17 @@ internal class DecorBoard(
     private fun resting(without: Set<Id>): Decor =
         if (without.isEmpty()) decor else (resting?.takeIf { it.first === decor && it.second == without } ?: Triple(decor, without, decor.without(without)).also { resting = it }).third
 
-    private var steps = 0; private var undone = 0
     private fun save(next: List<Decor.Piece>) {
-        val was = workshop.contents.decorOn(on.id)
-        workshop.setDecor(on.id, Decor.of(next))
-        if (workshop.contents.decorOn(on.id) !== was) { steps++; undone = 0 }
+        store.setDecor(on.id, Decor.of(next))
         load(); refresh()
     }
     private fun change(to: List<Decor.Piece>) { val by = to.associateBy { it.id }; save(decor.pieces.map { by[it.id] ?: it }) }
     private fun add(p: Decor.Piece) = save(decor.pieces + p)
     private fun remove(ids: Set<Id>) = save(decor.pieces.filter { it.id !in ids })
-    /** Undo goes back only over what was done here; the rest of the workshop is out of sight. */
-    private fun undo() { if (steps > 0 && workshop.undo()) { steps--; undone++; load(); refresh(); face.invalidate() } }
-    private fun redo() { if (undone > 0 && workshop.redo()) { undone--; steps++; load(); refresh(); face.invalidate() } }
+    private fun undo() { store.undo(); load(); refresh(); face.invalidate() }
+    private fun redo() { store.redo(); load(); refresh(); face.invalidate() }
 
     // ---- How close it is ----
-
-    /** Its point ([xMm], [yMm]) stands at view ([x], [y]), at [k] pixels per millimetre, turned by [turn]. */
-    private class Seen(val xMm: Float, val yMm: Float, val x: Float, val y: Float, val k: Float, val turn: Float) {
-        fun toward(o: Seen, t: Float) = Seen(xMm + (o.xMm - xMm) * t, yMm + (o.yMm - yMm) * t, x + (o.x - x) * t, y + (o.y - y) * t, k + (o.k - k) * t, turn + (o.turn - turn) * t)
-        fun toView(mx: Double, my: Double): Pair<Float, Float> {
-            val a = Math.toRadians(turn.toDouble()); val dx = (mx - xMm) * k; val dy = (my - yMm) * k
-            return (x + dx * cos(a) - dy * sin(a)).toFloat() to (y + dx * sin(a) + dy * cos(a)).toFloat()
-        }
-        fun toMm(vx: Float, vy: Float): Pair<Double, Double> {
-            val a = Math.toRadians(-turn.toDouble()); val dx = (vx - x).toDouble() / k; val dy = (vy - y).toDouble() / k
-            return xMm + dx * cos(a) - dy * sin(a) to yMm + dx * sin(a) + dy * cos(a)
-        }
-    }
 
     private var seen = Seen(on.widthMm / 2, on.heightMm / 2, 0f, 0f, 1f, 0f)
     private var moving: ValueAnimator? = null
@@ -212,6 +201,8 @@ internal class DecorBoard(
     private val middle = CentrePull(face, on.kind, on.area)
     internal val gestures = ClipGestures(face)
     private var typing: Id? = null
+    /** What wears it all looks different. */
+    internal fun redraw() = face.invalidate()
 
     private inner class Face : View(context), ClipGestures.Host {
         private val table = Paint().apply { color = Ui.palette.table }
@@ -408,12 +399,13 @@ internal class DecorBoard(
             ToolType.TAPE -> "Pull the tape from where it starts to where it ends. Tap the roll again to put it back."
             ToolType.LETTERING -> "Tap where the words go and type them."
             ToolType.TWEEZERS -> "Pick up anything lying here to move it, or tap it for its menu."
-            else -> "Write or draw, or pick anything else from your bag. Hold a finger on what lies here to move it, tap it for its menu."
+            else -> if (on.kind == Kind.CARD) "Draw your sticker, or pick anything from your bag: tape, stickers and lettering too. It is cut out round what is here."
+                else "Write or draw, or pick anything else from your bag. Hold a finger on what lies here to move it, tap it for its menu."
         }
-        hint.text = if (finishing != null && steps == 0) "Your $finishing is bound. Write its name on the cover, so you can tell it apart in your bag." else how
+        hint.text = if (finishing != null && !store.canUndo) "Your $finishing is bound. Write its name on the cover, so you can tell it apart in your bag." else how
     }
     /** Says [words] where the hint is, until something else is picked. */
-    private fun say(words: String) { hint.text = words; hint.announceForAccessibility(words) }
+    internal fun say(words: String) { hint.text = words; hint.announceForAccessibility(words) }
 
     // ---- Hands on it ----
 
@@ -441,7 +433,7 @@ internal class DecorBoard(
             MotionEvent.ACTION_POINTER_DOWN -> if (doing == Doing.MOVING) gestures.touch(e) else if (e.pointerCount == 2 && !(doing == Doing.TOOL && byPen(e))) {
                 // Two fingers bring it closer, whatever is in hand.
                 removeCallbacks(restedOn); dropTool(); doing = Doing.ZOOMING
-                val (mx, my) = seen.toMm(midX(e), midY(e)); spread = Spread(span(e).coerceAtLeast(1f), seen.k, mx.toFloat(), my.toFloat())
+                val (mx, my) = seen.toMm(Spread.midX(e), Spread.midY(e)); spread = Spread(Spread.span(e).coerceAtLeast(1f), seen.k, mx.toFloat(), my.toFloat())
             }
             MotionEvent.ACTION_MOVE -> move(e)
             MotionEvent.ACTION_POINTER_UP -> if (doing == Doing.MOVING) gestures.touch(e) else if (doing == Doing.ZOOMING) { doing = Doing.NOTHING; if (!zoomed()) look(whole()) }
@@ -473,7 +465,7 @@ internal class DecorBoard(
         when (doing) {
             Doing.MOVING -> gestures.touch(e)
             Doing.TOOL -> if (penDown) writer.move(e) else if (strip.on != null) { val (x, y) = seen.toMm(e.x, e.y); strip.move(x, y); face.invalidate() }
-            Doing.ZOOMING -> spread?.takeIf { e.pointerCount >= 2 }?.let { s -> seen = held(Seen(s.xMm, s.yMm, midX(e), midY(e), (s.k * span(e) / s.span).coerceIn(whole().k, closest()), seen.turn)); face.invalidate() }
+            Doing.ZOOMING -> spread?.takeIf { e.pointerCount >= 2 }?.let { s -> seen = held(Seen(s.xMm, s.yMm, Spread.midX(e), Spread.midY(e), (s.k * Spread.span(e) / s.span).coerceIn(whole().k, closest()), seen.turn)); face.invalidate() }
             Doing.SLIDING -> if (strayed && zoomed()) { seen = held(Seen(seen.xMm, seen.yMm, seen.x + e.x - lastX, seen.y + e.y - lastY, seen.k, seen.turn)); face.invalidate() }
             Doing.TAPPING, Doing.NOTHING -> {}
         }
@@ -539,7 +531,7 @@ internal class DecorBoard(
     private var penDown = false
     private fun penUp() { penDown = false; on.ink.show(null, null, null, null); face.invalidate() }
 
-    private inner class CoverInk(private val spot: Spot, pen: Pen?) : BagInkTarget(workshop, art.decor, spot.owner, spot.base, liveInk, pen, cover = on.kind == Kind.COVER) {
+    private inner class CoverInk(private val spot: Spot, pen: Pen?) : BagInkTarget(store, art.decor, spot.owner, spot.base, liveInk, pen, cover = on.kind == Kind.COVER) {
         /** View pixels to the millimetres of what takes the ink, which may be turned: three points fix it. */
         private val m = Matrix().also { m ->
             val from = floatArrayOf(0f, 0f, 100f, 0f, 0f, 100f)
@@ -547,23 +539,14 @@ internal class DecorBoard(
             for (i in 0 until 3) { val (x, y) = seen.toMm(from[i * 2], from[i * 2 + 1]); val q = spot.local(x.toFloat(), y.toFloat()); to[i * 2] = q[0]; to[i * 2 + 1] = q[1] }
             m.setPolyToPoly(from, 0, to, 0, 3)
         }
-        private val labelled = workshop.contents.label(spot.owner); private val laid = workshop.contents.decorOn(spot.owner)
         override val pxPerMm = seen.k; override val view: View get() = face
         override fun viewToSurface() = Matrix(m)
         override fun eraserCursor(at: Triple<Float, Float, Float>?) = face.invalidate()
         override fun show(base: LabelInk, line: LiveLine?, decor: Decor?) { on.ink.show(spot.owner, base, line, decor); face.invalidate() }
-        override fun ended() {
-            if (workshop.contents.label(spot.owner) !== labelled || workshop.contents.decorOn(spot.owner) !== laid) { steps++; undone = 0 }
-            penUp(); load(); refresh()
-        }
+        override fun ended() { penUp(); load(); refresh() }
     }
 
-    /** Two fingers on it: how far apart they began, how close it was then, and what lay between them. */
-    private class Spread(val span: Float, val k: Float, val xMm: Float, val yMm: Float)
     private var spread: Spread? = null
-    private fun span(e: MotionEvent) = hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0))
-    private fun midX(e: MotionEvent) = (e.getX(0) + e.getX(1)) / 2
-    private fun midY(e: MotionEvent) = (e.getY(0) + e.getY(1)) / 2
     private fun zoomed() = seen.k > whole().k * 1.05f
     private fun closest() = maxOf(Ui.dp(context, 15f), whole().k)
     /** [s] slid so that the middle of the screen stays on it. */
@@ -679,7 +662,7 @@ internal class DecorBoard(
         dropTool()
         val a = on.area; val mid = a.centerX().toDouble()
         val base = picked ?: last ?: styles().firstOrNull() ?: LetterStyle()
-        val title = on.kind == Kind.COVER || on.kind == Kind.SPINE
+        val title = on.kind != Kind.FACE
         if (xMm == null && !title) free()?.let { f ->
             val s = base.copy(align = LetterAlign.CENTRE, sizeMm = base.sizeMm.coerceAtMost(8f))
             open(TypedText.EMPTY, LetterSetting(s), LetterEditor.Spot(f.centerX().toDouble(), f.top.toDouble(), roomMm = f.width().toDouble(), fresh = true), ::added)
@@ -688,7 +671,8 @@ internal class DecorBoard(
         // Titles stand in the middle; a tap near it means it.
         var style = if (title || xMm == null) base.copy(align = LetterAlign.CENTRE) else base
         if (on.kind == Kind.SPINE) style = style.copy(sizeMm = style.sizeMm.coerceAtMost(on.widthMm * 0.42f))
-        val y = yMm ?: (a.top + a.height() * (if (on.kind == Kind.SPINE) 0.5f else 0.24f)).toDouble()
+        if (on.kind == Kind.CARD) style = style.copy(sizeMm = style.sizeMm.coerceAtMost(CARD_LETTERS_MM))
+        val y = yMm ?: (a.top + a.height() * (if (on.kind == Kind.COVER) 0.24f else 0.5f)).toDouble()
         val up = LetterTypesetter.baselineOf(style.sizeMm) - style.sizeMm * 0.33
         val spot = if (on.kind == Kind.SPINE) {
             // Along the spine, head to foot, half way across it.
@@ -750,7 +734,7 @@ internal class DecorBoard(
     private val undo = Ui.iconPill(context, IconDrawable.Icon.UNDO, "Undo") { undo() }
     private val redo = Ui.iconPill(context, IconDrawable.Icon.REDO, "Redo") { redo() }
     // The last step of making a book is left in words, and says when nothing was done (CREATE-11, UX-16).
-    private val done = if (finishing == null) Ui.donePill(context) { onClose() } else Ui.notNowPill(context) { onClose() }
+    private val done = onClose?.let { close -> if (finishing == null) Ui.donePill(context) { close() } else Ui.notNowPill(context) { close() } }
     private val hint = TextView(context).apply {
         typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); gravity = Gravity.CENTER
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
@@ -764,10 +748,10 @@ internal class DecorBoard(
         put(Ui.iconTextPill(context, IconDrawable.Icon.LETTERS, "Add words") { begin() })
     }
 
-    private fun chromeShown(on: Boolean) { for (v in listOf(tools, done, hint)) v.visibility = if (on) VISIBLE else GONE; atHand.shown(on) }
+    private fun chromeShown(on: Boolean) { for (v in listOfNotNull(tools, done, hint)) v.visibility = if (on) VISIBLE else GONE; atHand.shown(on) }
     private fun refresh() {
-        for ((v, can) in listOf(undo to (steps > 0), redo to (undone > 0))) { v.isEnabled = can; v.alpha = if (can) 1f else 0.4f }
-        if (finishing != null) done.text = if (steps > 0) "Done" else "Not now"
+        for ((v, can) in listOf(undo to store.canUndo, redo to store.canRedo)) { v.isEnabled = can; v.alpha = if (can) 1f else 0.4f }
+        if (finishing != null) done?.text = if (store.canUndo) "Done" else "Not now"
         atHand.refresh()
     }
 
@@ -776,13 +760,13 @@ internal class DecorBoard(
         addView(face, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val wrap = LayoutParams.WRAP_CONTENT
         addView(hint, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
-        addView(done, LayoutParams(wrap, wrap, Gravity.TOP or BagAtHand.side(!bag.leftHanded)))
-        atHand = BagAtHand(this, bag, ::pick)
+        if (done != null) addView(done, LayoutParams(wrap, wrap, Gravity.TOP or BagAtHand.side(!bag.leftHanded)))
+        atHand = BagAtHand(over ?: this, bag, ::pick)
         atHand.rule(face, { inHand.stationery.style?.let(art.styleOf) }, { writing != null || rolling != null }) { seen.k }
         addView(tools, LayoutParams(wrap, wrap, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setOnApplyWindowInsetsListener { _, i ->
             @Suppress("DEPRECATION") run { inTop = i.systemWindowInsetTop; if (editor == null) inBottom = i.systemWindowInsetBottom }
-            (done.layoutParams as LayoutParams).apply { topMargin = inTop + gap * 2; leftMargin = gap * 2; rightMargin = gap * 2 }
+            (done?.layoutParams as? LayoutParams)?.apply { topMargin = inTop + gap * 2; leftMargin = gap * 2; rightMargin = gap * 2 }
             (tools.layoutParams as LayoutParams).bottomMargin = inBottom + gap * 2
             (hint.layoutParams as LayoutParams).apply { bottomMargin = inBottom + gap * 3 + Ui.dp(context, 48f).toInt(); leftMargin = gap * 2; rightMargin = gap * 2 }
             atHand.inset(inTop)
@@ -806,8 +790,8 @@ internal class DecorBoard(
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) { super.onSizeChanged(w, h, oldW, oldH); if (editor == null) look(whole(), glide = false) }
     /** Whatever changes the bag, what lies here is what is stored. */
     private val changed: () -> Unit = { post { load(); refresh(); face.invalidate() } }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); workshop.addListener(changed) }
-    override fun onDetachedFromWindow() { workshop.removeListener(changed); removeCallbacks(restedOn); dropTool(); liveInk.release(); atHand.release(); moving?.cancel(); menu?.dismiss(); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); store.addListener(changed) }
+    override fun onDetachedFromWindow() { store.removeListener(changed); removeCallbacks(restedOn); dropTool(); liveInk.release(); atHand.release(); moving?.cancel(); menu?.dismiss(); super.onDetachedFromWindow() }
 
     /** Keeps what is being typed; true when there was a typing box to close (Back). */
     fun finishTyping(): Boolean { (editor ?: return false).finish(); return true }
@@ -830,5 +814,6 @@ internal class DecorBoard(
         /** The longest side of a photo as it is first laid down. */
         const val PHOTO_MM = 60.0
         const val STEP_MM = 6.0
+        const val CARD_LETTERS_MM = 7f
     }
 }
