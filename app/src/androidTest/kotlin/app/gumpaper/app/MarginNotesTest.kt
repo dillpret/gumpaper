@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CTRL-01, ANNO-08, MARGIN-10, MARGIN-14, OBJECT-09, OBJECT-16, AC-65, AC-66, AC-67
+// Spec: CTRL-01, ANNO-08, MARGIN-10, MARGIN-13, MARGIN-14, OBJECT-09, OBJECT-16, AC-65, AC-66, AC-67
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -100,6 +100,20 @@ class MarginNotesTest {
         val gone: List<InkPortion> = doc.inkIn(page.surface!!, everywhere).map { it.portion }.filter { it.mark in marks } +
             if (writing) doc.inkIn(n.section, everywhere).map { it.portion } else emptyList()
         assertTrue(gone.isNotEmpty()); doc.perform(Edit(Id.new(), bible.id, listOf(Op.ReplacePortions(gone, emptyList()))))
+    }
+
+    // Spec: MARGIN-13, PERF-05
+    @Test fun theBibleDoesNotWaitForAnotherBooksNotes() = launch {
+        val first = newNote(0.3f); newNote(0.6f)
+        val fits = { st { !margin.awaited && margin.sections.any { it.note.id == first } && page.labels.any { it.note == first } } }
+        waitFor("its label", fits)
+        // Another book: these notes go at once, and what is read for it is read elsewhere.
+        st { jumpTo(1, 2); assertTrue("read while the Bible waits", margin.awaited); assertTrue(margin.sections.isEmpty() && page.labels.isEmpty()) }
+        waitFor("the other book's margin") { st { !margin.awaited } }
+        assertTrue(st { margin.sections.none { it.note.id == first } })
+        // Back, and away again before it has come: neither book's place is lost, and the last one wins.
+        st { jumpTo(0, 1); jumpTo(1, 1); jumpTo(0, 1) }
+        waitFor("the notes back", fits)
     }
 
     @Test fun anEmptiedNoteGoesOnceItIsLeft() = launch {

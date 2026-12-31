@@ -275,6 +275,7 @@ class LyingLayer(
     fun ready(p: Placed) {
         if (held != null || fixed(p)) return
         val k = where(p.parent, 1.0, 0.0)?.let { (x, _) -> x - where(p.parent, 0.0, 0.0)!!.first } ?: return
+        fastening(p.parent).grip(p.id).with.ifEmpty { listOf(p) }.forEach { if (it is ScriptureClip) clipPainter?.prepare(it, k, paperArgb) }
         floats?.prepare(fastening(p.parent).grip(p.id).with.filterIsInstance<PlacedObject>().ifEmpty { listOfNotNull(p as? PlacedObject) }, k, dark, paperArgb)
     }
 

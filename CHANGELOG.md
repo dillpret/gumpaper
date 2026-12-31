@@ -4,6 +4,11 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 1.0.1
+
+- Resizing, pinching or dragging a clipping in a notebook is smoother.
+- Going to another book of the Bible no longer waits for its margin notes. They follow a moment later, and their clippings fade in.
+
 ## 1.0.0
 
 - The first version for real notes. From here on, every update keeps everything you have saved.
