@@ -106,6 +106,7 @@ internal class PicturesIn(table: StudyTable, private val held: Held, private val
     val pictureDesk = object : PictureDesk {
         override val bag: Id get() = bible.bag
         override val art get() = graph.objectArt
+        override val starting get() = graph.starting
         override fun pick(got: (Picture) -> Unit) { pictureWanted = got; onPickPicture?.invoke() }
         override fun copied(): (((Picture) -> Unit) -> Unit)? = copiedPicture()?.let { uri -> { got -> bringPicture({ graph.pictures.import(bag, uri, System.currentTimeMillis()) }, got) } }
         override fun keep(drawn: Bitmap, got: (Picture) -> Unit) = bringPicture({ graph.pictures.keepBitmap(bag, drawn, System.currentTimeMillis()) }, got)
@@ -137,7 +138,7 @@ internal class PicturesIn(table: StudyTable, private val held: Held, private val
             screen.post {
                 got.getOrNull()?.let { p -> graph.saves.submit(PendingWrite("picture") { it.insertPicture(p) }) }
                 if (job != importing || notebook !== n) return@post
-                got.onSuccess { p -> holdNew(SurfaceKind.PHOTO, ObjectLook(picture = p.hash), photoSize(p.widthPx, p.heightPx), note = note) }
+                got.onSuccess { p -> holdNew(SurfaceKind.PHOTO, graph.starting.photo(bag, ObjectLook(picture = p.hash)), photoSize(p.widthPx, p.heightPx), note = note) }
                     .onFailure { e -> Log.w("GumPaper", "picture not imported", e); showBar().fail(refusal(e)) }
             }
         }

@@ -1,30 +1,34 @@
 package app.gumpaper.app
 
-// Spec: BAG-14, BAG-16, BAG-17, BAG-19, OBJECT-08, TAG-05, TOOL-02, SAFE-03
+// Spec: BAG-14, BAG-16, BAG-17, BAG-19, OBJECT-08, TAG-05, TOOL-02, TOOL-15, AC-52, SAFE-03
 
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.bag.DecorBoard
 import app.gumpaper.app.bag.SatchelView
+import app.gumpaper.app.bag.StickerDesk
 import app.gumpaper.app.bag.WorkshopView
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.core.Id
 import app.gumpaper.core.bag.BagContents
 import app.gumpaper.core.bag.BagInk
+import app.gumpaper.core.model.Inside
+import app.gumpaper.core.model.StickerStart
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.core.model.ToolType
 import app.gumpaper.text.decor.Decor
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -177,6 +181,12 @@ class BagNotebookTest {
         }
     }
 
+    private fun typingBox(v: View): EditText? {
+        if (v is EditText) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) typingBox(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
     @Test fun drawsAStickerWithTheWholeBagAtHand() {
         val graph = AppGraph.get(inst.targetContext)
         if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
@@ -185,22 +195,41 @@ class BagNotebookTest {
             waitFor("study screen") { on(s) { it.study != null } }
             fun <T> w(f: WorkshopView.() -> T): T = on(s) { a -> a.study!!.bag.openWorkshop().f() }
             w { drawSticker() }; Thread.sleep(500)
-            val scratch = { a: MainActivity -> a.study!!.bag.workshop!!.stickerDesk!!.scratch as View }
-            val (cx, cy) = on(s) { a -> scratch(a).let { it.width / 2f to it.height / 2f } }
-            pen(s, scratch, line(cx - 100 to cy, cx + 100 to cy))
-            fun drawn() = w { stickerDesk!!.scratch.drawing(4.0) }
-            fun Bitmap.inkAt(x: Int, y: Int) = getPixel(x, y) ushr 24 > 60
-            val whole = drawn()!!; val mid = whole.width / 2; assertTrue(whole.inkAt(mid, whole.height / 2))
-            w { stickerDesk!!.atHand.satchel.tapTool(workshop.contents.eraser!!.stationery.id) }
-            pen(s, scratch, line(cx to cy - 40, cx to cy + 40))
-            assertFalse("rubbed out", drawn()!!.inkAt(mid, whole.height / 2)); assertEquals("the rest stays", 2, w { stickerDesk!!.scratch.strokes })
-            shot("131-sticker-desk-eraser")
-            w { stickerDesk!!.scratch.undo() }; assertTrue("one undo", drawn()!!.inkAt(mid, whole.height / 2))
-            w { stickerDesk!!.atHand.open() }; Thread.sleep(500)
-            assertTrue(w { back() }); assertNotNull("Back only closed the bag", w { stickerDesk })
-            w { stickerDesk!!.pick(workshop.contents.items.first { it.stationery.tool == ToolType.HIGHLIGHTER }) }
-            pen(s, scratch, line(cx - 80 to cy + 60, cx + 80 to cy + 60)); assertEquals(2, w { stickerDesk!!.scratch.strokes })
+            fun <T> desk(f: StickerDesk.() -> T): T = w { stickerDesk!!.f() }
+            val sheet = { a: MainActivity -> a.study!!.bag.workshop!!.stickerDesk!!.board as View }
+            fun draw(from: Pair<Double, Double>, to: Pair<Double, Double>) = desk { board.onScreen(from.first, from.second) to board.onScreen(to.first, to.second) }.let { (p, q) -> pen(s, sheet, line(p, q)) }
+            fun lines() = desk { card.label(card.id).strokes.size }
+            fun stuck() = desk { Decor.decode(card.laid(card.id), card.id).pieces }
+            val here = w { workshop.contents.items.filter { it.stationery.trashedAt == null && it.stationery.keepsake == null } }; val was = here.map { it.stationery.id }.toSet()
+            var made: Id? = null
+            try {
+                desk { board.pick(here.first { it.stationery.tool == ToolType.PEN }) }
+                draw(15.0 to 30.0, 45.0 to 30.0); assertEquals(1, lines())
+                w { stickerDesk!!.board.atHand.satchel.tapTool(workshop.contents.eraser!!.stationery.id) }
+                draw(30.0 to 25.0, 30.0 to 35.0); assertEquals("cut in two by the eraser", 2, lines())
+                shot("131-sticker-desk-eraser")
+                desk { card.undo() }; assertEquals("one undo", 1, lines())
+                desk { board.atHand.open() }; Thread.sleep(500)
+                assertTrue(w { back() }); assertNotNull("Back only closed the bag", w { stickerDesk })
+                desk { board.pick(here.first { it.stationery.tool == ToolType.HIGHLIGHTER }) }
+                draw(15.0 to 40.0, 45.0 to 40.0); assertEquals(2, lines())
+
+                // TOOL-15: from a shape, with tape and typed words, all of it part of the sticker.
+                desk { card.plan(card.plan.copy(start = StickerStart.LABEL, borderArgb = BORDER), done = true); board.pick(here.first { it.stationery.tool == ToolType.TAPE }) }
+                draw(6.0 to 22.0, 20.0 to 22.0); assertEquals(SurfaceKind.TAPE, stuck().single().item.surface.kind)
+                desk { board.begin() }; Thread.sleep(300)
+                desk { typingBox(board.editor!!)!!.setText("Grace"); board.finishTyping() }
+                assertEquals("tape and words", 2, stuck().size)
+                Thread.sleep(500); shot("132-sticker-desk-label")
+                desk { make() }; waitFor("the sticker") { w { padBench != null } }
+                val item = w { workshop.contents.items.single { it.stationery.tool == ToolType.STICKER && it.stationery.id !in was } }; made = item.stationery.id
+                val look = w { padBench!!.made.look }
+                assertEquals(BORDER, look.borderArgb); assertEquals(Inside.BORDER, look.inside); assertNotNull(look.cut)
+                shot("133-sticker-made")
+            } finally { made?.let { id -> w { workshop.trash(id) } } }
             w { closeBench() }; on(s) { a -> a.study!!.bag.closeWorkshop() }
         }
     }
+
+    private companion object { const val BORDER = 0xFFF2D04A.toInt() }
 }

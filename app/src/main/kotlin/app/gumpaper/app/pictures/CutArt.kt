@@ -6,7 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
+import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.ObjectLook
 import kotlin.math.max
@@ -67,6 +69,25 @@ object CutArt {
         c.restore()
         p.strokeWidth = max(0.12f, (1 / k).toFloat()); p.color = 0x38000000; c.drawPath(window, p)
     }
+
+    /**
+     * The clean cut of [look], along [path] round [bounds]: a tear has none to show, so where only
+     * some sides are torn (OBJECT-32) the line leaves those out.
+     */
+    fun drawCut(c: Canvas, path: Path, k: Double, look: ObjectLook, bounds: MmRect) {
+        val sides = look.cutSides
+        if (sides == null || !look.opaque) { if (look.edge != CutEdge.TORN || !look.opaque || sides != null) drawCut(c, path, k); return }
+        c.save()
+        val b = RectF(bounds.minX.toFloat(), bounds.minY.toFloat(), bounds.maxX.toFloat(), bounds.maxY.toFloat())
+        if (sides.top == CutEdge.TORN) c.clipOutRect(b.left - 1, b.top - 1, b.right + 1, b.top + TEAR_MM)
+        if (sides.bottom == CutEdge.TORN) c.clipOutRect(b.left - 1, b.bottom - TEAR_MM, b.right + 1, b.bottom + 1)
+        if (sides.left == CutEdge.TORN) c.clipOutRect(b.left - 1, b.top - 1, b.left + TEAR_MM, b.bottom + 1)
+        if (sides.right == CutEdge.TORN) c.clipOutRect(b.right - TEAR_MM, b.top - 1, b.right + 1, b.bottom + 1)
+        drawCut(c, path, k)
+        c.restore()
+    }
+    /** No tear reaches further in than this. */
+    private const val TEAR_MM = 2.7f
 
     /** The cut itself: a hairline of light or shade so pale paper still ends somewhere on pale paper. */
     fun drawCut(c: Canvas, path: Path, k: Double) {

@@ -422,7 +422,8 @@ internal class PaperThings(table: StudyTable, private val reading: ReadingPlace,
             is ScriptureClip -> {
                 val l = clipArt.layout(p) ?: return
                 val size = MmSize(l.widthMm, l.heightMm)
-                LookCard(context, "Shape and frame", size, p.look, p.scale, shapes.take(2), canCrop = false, swatches, draw = { c, chosen, k, _ ->
+                LookCard(context, "Shape and frame", size, p.look, p.scale, shapes.take(2), canCrop = false, swatches,
+                    onStart = "Use for new clippings" to { graph.starting.useClipping(bible.bag, it, p.scale) }, draw = { c, chosen, k, _ ->
                     val look = chosen.roundWords()
                     // Clippings draw in pixels from their padded corner.
                     val pad = clipArt.padOf(look).toFloat()
@@ -433,7 +434,8 @@ internal class PaperThings(table: StudyTable, private val reading: ReadingPlace,
             }
             is PlacedObject -> {
                 val bag = notebook?.book?.bag ?: bible.bag
-                LookCard(context, "Shape and frame", p.surface.size!!, p.look, p.scale, shapes, canCrop = true, swatches, finishes = if (p.surface.kind == SurfaceKind.PHOTO) listOf(Finish.MATTE, Finish.GLOSSY) else emptyList(), draw = { c, look, k, region ->
+                LookCard(context, "Shape and frame", p.surface.size!!, p.look, p.scale, shapes, canCrop = true, swatches, finishes = if (p.surface.kind == SurfaceKind.PHOTO) listOf(Finish.MATTE, Finish.GLOSSY) else emptyList(),
+                    onStart = if (p.surface.kind == SurfaceKind.PHOTO) "Use for new photos" to { graph.starting.usePhoto(bag, it, p.scale) } else null, draw = { c, look, k, region ->
                     graph.objectArt.draw(c, p.looking(look).copy(rotDeg = 0f), bag, k, region, ink, renderer, Ui.palette.dark)
                 }, onDone = { look -> commitLook(place, p, look) }, onClose = { closeLookCard() })
             }

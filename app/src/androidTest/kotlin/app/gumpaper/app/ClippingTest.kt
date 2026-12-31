@@ -1,6 +1,6 @@
 package app.gumpaper.app
 
-// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, CLIP-14, LABEL-04, OBJECT-09, XREF-03, AC-08, AC-09
+// Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, CLIP-14, LABEL-04, OBJECT-09, XREF-03, AC-08, AC-09, OBJECT-32, AC-62
 
 import android.graphics.Bitmap
 import android.graphics.Picture
@@ -14,13 +14,18 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.gumpaper.app.create.BibleSetup
+import app.gumpaper.app.export.Exporter
 import app.gumpaper.app.graph.AppGraph
+import app.gumpaper.app.notebook.NotebookSheets
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.edit.Edit
 import app.gumpaper.core.edit.Op
+import app.gumpaper.core.export.ExportPlan
+import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.ScriptureClip
+import app.gumpaper.core.model.Side
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
 import app.gumpaper.store.BibleShelf
@@ -274,6 +279,25 @@ class ClippingTest {
             waitFor("taped") { current().taped }
             assertEquals("its words never wrap again", finished.surface.size, current().surface.size)
             shot("37-clip-taped")
+
+            // OBJECT-32, AC-62: only its left side torn. Every word is still there, and the PDF shows the same as the page.
+            fun sheets() = on(s) { a -> NotebookSheets.pages(a.study!!.notebook!!, 1..1) }
+            fun dark(): Int { val b = Exporter.picture(graph.meshes, sheets().single(), 6.0); val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); return px.count { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) < 300 && it ushr 24 > 200 } }
+            val words = dark(); assertTrue("words to see", words > 200)
+            val c4 = centre(); press(s, c4[0], c4[1], 750)
+            waitFor("clip menu for its edge") { on(s) { a -> a.study!!.things.clipMenuView != null } }
+            clickDesc(s, { it.study!!.things.clipMenuView }, "Shape and frame")
+            waitFor("look card") { on(s) { a -> a.study!!.things.lookCard != null } }
+            on(s) { a -> a.study!!.things.lookCard!!.change { it.edged(Side.LEFT, CutEdge.TORN) } }
+            shot("37b-clip-torn-left-card")
+            clickDesc(s, { it.study!!.things.lookCard }, "Done")
+            waitFor("torn on the left") { current().look.cutSides?.left == CutEdge.TORN }
+            assertEquals("the other sides are straight", CutEdge.STRAIGHT, current().look.cutSides!!.right)
+            assertEquals("no word is cut", words.toDouble(), dark().toDouble(), words * 0.02)
+            shot("37c-clip-torn-left")
+            val pdf = Exporter.write(inst.targetContext, graph.meshes, sheets(), ExportPlan.Format.PDF, listOf("clip", "torn"), "page 1").single()
+            val same = ExportChecks.comparePdf(pdf, sheets(), graph.meshes, File(inst.targetContext.getExternalFilesDir(null), "screenshots"), "37d-clip-torn-left")
+            assertTrue("the PDF looks like the page: ${same.meanDiff}", same.meanDiff.single() < 8.0)
 
             // CLIP-08: its backlink in the Bible leads to it, and Back returns to the Bible.
             on(s) { a -> a.study!!.back() }

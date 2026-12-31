@@ -13,7 +13,6 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.BrushStyle
-import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.ObjectLook
@@ -241,7 +240,7 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         if (window != null && k > 2) CutArt.drawOpening(c, cut, window, k.toDouble())
         // Ink on the frame is the clipping's own, like a caption under a photo (OBJECT-19).
         if (inks.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, inks))
-        if (outline != null) { c.restore(); if (cut.edge != CutEdge.TORN) CutArt.drawCut(c, outline, k.toDouble()) }
+        if (outline != null) { c.restore(); CutArt.drawCut(c, outline, k.toDouble(), cut, shape.bounds) }
         c.restore()
         if (outline == null) ClipFade.drawEdge(c, f, k, look.paperArgb)
     }

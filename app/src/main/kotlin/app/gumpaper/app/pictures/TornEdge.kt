@@ -5,11 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import app.gumpaper.core.MmSize
-import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.FrameStyle
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.ObjectShape
 import app.gumpaper.core.model.Outline
+import app.gumpaper.core.model.TapeShape
 import app.gumpaper.ink.toPath
 import kotlin.math.hypot
 import kotlin.math.max
@@ -27,7 +27,7 @@ object TornEdge {
      * clipped to the piece's shape [shape]. [paperArgb]: its paper, where it has no frame.
      */
     fun draw(c: Canvas, shape: Path, size: MmSize, look: ObjectLook, k: Double, paperArgb: Int, face: () -> Unit) {
-        if (look.edge != CutEdge.TORN && look.edge != CutEdge.NOTEBOOK) { face(); return }
+        if (!look.tears) { face(); return }
         val ring = ObjectShape.tornFace(size, look); val inside = ring.toPath()
         val argb = if (look.frame != FrameStyle.NONE && look.frameMm > 0) look.frameArgb else paperArgb
         val dark = SheetArt.luma(argb) < 0.35f
@@ -36,6 +36,17 @@ object TornEdge {
         SheetArt.pulp(c, shape, k)
         c.save(); c.clipPath(inside); face(); c.restore()
         drawRip(c, ring, inside, k, dark)
+    }
+
+    /**
+     * The ends of a strip torn off by hand (Section 9.2): frayed and paler, as washi and masking
+     * tape bare their fibres and plastic turns white where it is stretched. [c] must be clipped to the strip.
+     */
+    fun drawTapeEnds(c: Canvas, size: MmSize, look: ObjectLook) {
+        val whole = TapeShape.torn(size, look.seed, face = true).toPath()
+        c.save(); c.clipOutPath(whole)
+        c.drawColor(if (look.material.plastic) 0x59FFFFFF else 0x94FBF8F1.toInt())
+        c.restore()
     }
 
     /** The shade the face throws on the core beside it, and loose fibres where it gave way. */

@@ -18,6 +18,7 @@ import app.gumpaper.app.data.refusal
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.PictureStore
+import app.gumpaper.app.pictures.StartingLooks
 import app.gumpaper.core.Id
 import app.gumpaper.core.cache.CacheBudget
 import app.gumpaper.core.debug.Watch
@@ -124,6 +125,8 @@ class AppGraph(context: Context, private val lender: AppGraph? = null) : Backups
     /** Lettering, drawn from its stored layouts (Section 9.4). */
     val letters = LetterArt(fonts) { reader.pastedText(it) }
     val objectArt = ObjectArt(pictures, letters)
+    /** The edge and frame new photos and new clippings start with (OBJECT-28). */
+    val starting = StartingLooks(reader, ::saveMeta)
 
     /** Clippings, for one screen or one worker: each keeps what it has read. */
     fun clipArt() = ClipArt(reader, saves, fonts)
