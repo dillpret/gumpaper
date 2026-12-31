@@ -65,6 +65,8 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
     fun scheduleMarginRefresh() { screen.removeCallbacks(marginRefresh); screen.postDelayed(marginRefresh, MARGIN_REFRESH_MS) }
 
     fun refreshMarginSoon() {
+        // The screen may have closed since this was asked for.
+        if (marginWorker.isShutdown) return
         if (input.penBusy || gathering != null) { scheduleMarginRefresh(); return }
         val from = marginAsk() ?: return
         val editsThen = edits; val arrangedThen = arranged
@@ -168,7 +170,9 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
         sortKeys += g.keys
         sectionInk = g.ink
         if (settled) liveDepth.clear()
+        shownScroll = from.scroll; margin.awaited = false
         placeSections()
+        landing?.let { if (it.scroll == from.scroll) { landing = null; follow(it) } }
         if (settled) dropBlank(g)
     }
 
@@ -224,17 +228,32 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
 
     /** Where the margin of each scroll was left. */
     private val positions = HashMap<Id, Double>()
-    fun keepPlace() { page.surface?.let { positions[it] = margin.scrollY } }
+    fun keepPlace() { if (landing == null) page.surface?.let { positions[it] = margin.scrollY } }
+
+    /** Where the Bible has just landed on [scroll], until the margin has followed. */
+    private class Landing(val scroll: Id, val yMm: Double)
+    private var landing: Landing? = null
+    /** The scroll whose notes the margin shows. */
+    private var shownScroll: Id? = null
 
     /** MARGIN-13: the margin returns to where it was for this book, or to the note nearest the landing point [yMm]. */
     fun returnTo(yMm: Double) {
-        val scroll = page.surface
-        screen.post {
-            refreshMargin()
-            val remembered = positions[scroll]
-            if (remembered != null) margin.scrollToY(remembered)
-            else page.labels.minByOrNull { abs(it.yMm - (yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
+        val scroll = page.surface ?: return
+        landing = Landing(scroll, yMm)
+        // Reading all a book's notes takes up to a third of a second on the tablet, so the Bible does
+        // not wait for it. Another book's notes go at once: they would only mislead beside this one.
+        if (shownScroll != scroll) {
+            lastNotes = emptyList(); lastInputs = emptyList(); lastFrags = emptyMap()
+            margin.setSections(emptyList()); page.labels = emptyList()
+            margin.awaited = true
         }
+        screen.post { refreshMarginSoon() }
+    }
+
+    private fun follow(to: Landing) {
+        val remembered = positions[to.scroll]
+        if (remembered != null) margin.scrollToY(remembered)
+        else page.labels.minByOrNull { abs(it.yMm - (to.yMm + page.height / page.pxPerMm / 3)) }?.let { alignMarginTo(it.note) }
     }
 
     fun release() { screen.removeCallbacks(marginRefresh); marginWorker.shutdown(); deletePopup?.dismiss() }

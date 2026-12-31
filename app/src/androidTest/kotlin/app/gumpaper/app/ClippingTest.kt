@@ -3,6 +3,7 @@ package app.gumpaper.app
 // Spec: CLIP-01, CLIP-02, CLIP-04, CLIP-05, CLIP-06, CLIP-07, CLIP-08, CLIP-10, CLIP-12, CLIP-14, LABEL-04, OBJECT-09, XREF-03, AC-08, AC-09
 
 import android.graphics.Bitmap
+import android.graphics.Picture
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -33,6 +34,7 @@ import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -198,6 +200,17 @@ class ClippingTest {
             assertEquals(bible.id, clip.sourceBook)
             assertEquals("PSA", clip.bookCode)
             assertEquals(2 to 3, clip.toChapter to clip.toVerse)
+            // Pulled to a size it has no picture for, the one it has shows meanwhile: drawing the
+            // next inside each frame of a drag halved the tablet's speed (log of 2026-12-31).
+            fun drawnAt(size: Float): Boolean = on(s) { a ->
+                val v = a.study!!.notebook!!.view; val p = v.clipPainter!!
+                val into = Picture(); p.beginFrame()
+                p.draw(into.beginRecording(v.width, v.height), clip, 0f, 0f, v.pxPerMm * size, -1); into.endRecording()
+                p.behind.not()
+            }
+            waitFor("its picture") { drawnAt(1f) }
+            assertFalse("drawn while the frame waits", drawnAt(0.7f))
+            waitFor("its picture at the new size") { drawnAt(0.7f) }
             on(s) { a -> a.study!!.undo() }
             waitFor("undone") { on(s) { a -> a.study!!.notebook!!.view.clips.values.flatten().isEmpty() } }
             on(s) { a -> a.study!!.redo() }

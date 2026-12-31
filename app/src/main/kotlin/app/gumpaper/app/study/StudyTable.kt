@@ -16,7 +16,6 @@ import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.edit.History
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.notes.NoteFocus
-import app.gumpaper.ink.TileRenderer
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.Document
 import app.gumpaper.store.Edits
@@ -46,7 +45,7 @@ internal class StudyTable(
     val ipv = InProgressStrokesView(context)
     val input = StudyInput(page, ipv, doc, bible.id)
     /** The magic margin (MARGIN-02). */
-    val margin = MarginView(context, page, TileRenderer(graph.meshes), doc)
+    val margin = MarginView(context, page, doc)
     /** Which note new marks join (Section 6, WU-12). */
     val notes = NoteFocus()
     val look = BibleShelf.binding(graph.reader, bible.id) ?: BibleBinding()

@@ -56,7 +56,7 @@ import kotlin.math.max
  *
  * Coordinates: margin millimetres with x = 0 at the divider and y = 0 at the margin's top.
  */
-class MarginView(context: Context, private val page: StudyView, private val renderer: TileRenderer, private val doc: Document) : View(context) {
+class MarginView(context: Context, private val page: StudyView, private val doc: Document) : View(context) {
     class Section(
         val note: Annotation,
         val placed: MarginLayout.Placed,
@@ -308,9 +308,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
      * date keeps showing (stretched) until [clipWorker] has drawn it again, so zooming, writing or
      * a margin rebuild never stalls a frame (owner 2026-12-20).
      */
-    private class Clip(val bmp: Bitmap, val fragment: Clipping.Fragment, val zoom: Float) { var stale = false }
+    private class Clip(val bmp: Bitmap, val fragment: Clipping.Fragment, val zoom: Float, /** When it first showed, or 0 when it took another's place. */ val since: Long = 0L) { var stale = false }
     private val clips = HashMap<Pair<Id, Int>, Clip>()
     /** Counts changes that put clippings out of date. */
+    /** Another book's notes are on their way: the paper is bare, but not because there are none. */
+    var awaited = false
     private var clipChanges = 0L
     private var lastZoomAt = 0L
 
@@ -436,11 +438,10 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     private fun drawAll(canvas: Canvas) {
         sheet.draw(canvas, 0f, 0f, width.toFloat(), height.toFloat(), ox, scrollY, pxPerMm)
-        if (sections.isEmpty()) hint.draw(canvas, width, height, paperArgb)
+        if (sections.isEmpty() && !awaited) hint.draw(canvas, width, height, paperArgb)
         if (!ready()) return
         clipPainter?.beginFrame()
         val viewBottom = scrollY + height / pxPerMm
-        val art = page.surface?.let { page.artFor(it) }
         painter.beginFrame()
         val level = TileGrid.levelFor(pxPerMm.toDouble())
         if (scrollY != lastScrollY) { dirY = if (scrollY > lastScrollY) 1 else -1; lastScrollY = scrollY }
@@ -454,12 +455,14 @@ class MarginView(context: Context, private val page: StudyView, private val rend
             val bottom = screenY(end)
             chrome.draw(canvas, s, pxPerMm, ox, scrollY, width.toFloat(), s.note.id == focused, ruling,
                 reference = { f -> page.layout?.let { l -> Clipping.reference(l, f, bookName) } },
-                clip = { i, f, r -> (if (art != null) clip(s, i, f, art) else null)?.let { c ->
+                clip = { i, f, r -> clip(s, i, f)?.let { c ->
                     // One cut before the note grew or shrank keeps its size, its words where they belong.
                     val was = c.fragment; val pad = ClipFade.PAD_MM
                     if (was != f) r.set(r.left + ((was.minX - f.minX) * pxPerMm).toFloat(), r.top + ((was.top - f.top) * pxPerMm).toFloat(),
                         r.left + ((was.maxX - f.minX + 2 * pad) * pxPerMm).toFloat(), r.top + ((was.bottom - f.top + 2 * pad) * pxPerMm).toFloat())
-                    canvas.drawBitmap(c.bmp, null, r, bmpPaint)
+                    val age = SystemClock.uptimeMillis() - c.since
+                    if (age < CLIP_FADE_MS) { bmpPaint.alpha = (255 * age / CLIP_FADE_MS).toInt(); postInvalidateOnAnimation() }
+                    canvas.drawBitmap(c.bmp, null, r, bmpPaint); bmpPaint.alpha = 255
                 } }, end = end)
             val rx = screenX(s.originX); val ry = screenY(s.originY)
             // The section's writing, clipped to its writable area (MARGIN-06): the section's own
@@ -523,15 +526,14 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /**
      * The fragment as a scrap cut from the Bible page (ClipFade): shadow, Bible paper and print
      * inside a scissor-cut outline, faded words, cut edge. The bitmap is [ClipFade.PAD_MM] larger
-     * than the fragment on every side, for the shadow. One that was never drawn is drawn at once,
-     * so a section never shows without its clipping; an out-of-date one shows until [clipWorker]
-     * has drawn it again.
+     * than the fragment on every side, for the shadow. [clipWorker] draws it: one takes several
+     * frames' time. An out-of-date one shows until then; one never drawn leaves its place bare
+     * and fades in.
      */
-    private fun clip(s: Section, i: Int, f: Clipping.Fragment, art: SurfaceArt): Clip? {
+    private fun clip(s: Section, i: Int, f: Clipping.Fragment): Clip? {
         // One of quite another passage (a fragment before it went) is no stand-in.
         clips[s.note.id to i]?.let { c -> if (c.fragment.top < f.bottom && c.fragment.bottom > f.top && c.fragment.minX < f.maxX && c.fragment.maxX > f.minX) return c }
-        val job = clipJob(s, i, f, art) ?: return null
-        return Clip(job.draw(renderer), f, pxPerMm).also { clips[job.key] = it }
+        return null
     }
 
     /** One clipping to draw, with everything it needs, so any thread can draw it. */
@@ -565,9 +567,11 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         removeCallbacks(askClips)
         if (clipBusy || clipWorker.isShutdown || !ready()) return
         val art = page.surface?.let { page.artFor(it) } ?: return
-        // While pinching or gliding, clippings only stretch: each would be out of date before it was done.
-        if (glide?.isRunning == true || SystemClock.uptimeMillis() - lastZoomAt < CLIP_REST_MS) { postDelayed(askClips, CLIP_REST_MS); return }
         val screen = height / pxPerMm.toDouble(); val middle = scrollY + screen / 2
+        // While pinching or gliding, clippings only stretch: each would be out of date before it was done.
+        // One with none at all to show does not wait.
+        val bare = sections.any { s -> shownEnd(s) > scrollY && shownTop(s) < scrollY + screen && s.fragments.indices.any { clips[s.note.id to it] == null } }
+        if (!bare && (glide?.isRunning == true || SystemClock.uptimeMillis() - lastZoomAt < CLIP_REST_MS)) { postDelayed(askClips, CLIP_REST_MS); return }
         val near = sections.filter { it.placed.bottom > scrollY - screen && it.placed.top < scrollY + 2 * screen }
             .sortedBy { max(0.0, max(it.placed.top - middle, middle - it.placed.bottom)) }
         for (s in near) for ((i, f) in s.fragments.withIndex()) {
@@ -596,7 +600,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         if (s != null && s.fragments.getOrNull(job.key.second) == job.fragment) {
             val had = clips[job.key]
             // A change since it was asked for leaves it out of date, but newer than what is there.
-            clips[job.key] = Clip(bmp, job.fragment, job.zoom).also { it.stale = had?.stale ?: (asked != clipChanges) }
+            clips[job.key] = Clip(bmp, job.fragment, job.zoom, if (had == null && ValueAnimator.areAnimatorsEnabled()) SystemClock.uptimeMillis() else had?.since ?: 0L).also { it.stale = had?.stale ?: (asked != clipChanges) }
             invalidate()
         }
         nextClip()
@@ -751,6 +755,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         const val MIN_ZOOM = 2f
         const val MAX_ZOOM = 64f
         const val RULE_GRAB_PX = 36f
+        /** How long a clipping new to the margin takes to fade in. */
+        const val CLIP_FADE_MS = 120L
         /** How long after a pinch clippings are drawn at the new zoom. */
         const val CLIP_REST_MS = 150L
         /** With fewer clippings than this none are let go. */
