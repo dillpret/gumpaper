@@ -17,7 +17,6 @@ import app.gumpaper.app.clip.ClipPainter
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.guide.GuideView
 import app.gumpaper.app.notebook.NotebookMode
-import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.LetterPen
 import app.gumpaper.app.ui.StatusBarInk
 import app.gumpaper.app.ui.Ui
@@ -210,7 +209,6 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     init {
         val look = table.look
         margin.paperArgb = look.marginPaperArgb; margin.texture = look.marginTexture; margin.ruling = look.marginRuling; margin.bibleArgb = look.paperArgb
-        page.edgeArgb = CoverPeek.edge(look.pageEdges, look.edgeArgb)
         page.coverArgb = look.coverArgb; page.paperArgb = look.paperArgb or 0xFF000000.toInt()
         page.leftHanded = table.leftHanded
         layEverything()

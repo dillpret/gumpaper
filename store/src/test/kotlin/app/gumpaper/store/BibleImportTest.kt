@@ -7,6 +7,8 @@ import app.gumpaper.text.BiblePackage
 import app.gumpaper.text.layout.BibleBinding
 import app.gumpaper.text.layout.BibleBindingJson
 import app.gumpaper.text.layout.FontRef
+import app.gumpaper.text.layout.NotebookBinding
+import app.gumpaper.text.layout.NotebookBindingJson
 import app.gumpaper.text.layout.TextMeasurer
 import java.io.File
 import java.nio.file.Files
@@ -125,9 +127,18 @@ class BibleImportTest {
 
     /** Old drafts without the appearance keys read with defaults; every option round-trips. */
     @Test fun bindingOptionsRoundTripAndOldJsonReads() {
-        val b = BibleBinding(paperArgb = 0xFF101010.toInt(), coverMaterial = "linen", pageEdges = "gilt", marginRuling = "dots", christArgb = 0xFFAA0000.toInt())
+        val b = BibleBinding(paperArgb = 0xFF101010.toInt(), coverMaterial = "linen", marginRuling = "dots", christArgb = 0xFFAA0000.toInt())
         assertEquals(b, BibleBindingJson.decode(BibleBindingJson.encode(b)))
         assertEquals(BibleBinding(), BibleBindingJson.decode("""{"columnWidthMm":120.0}"""))
+    }
+
+    /** Books once had page edges, plain, gilt or coloured. One bound with them opens as the same book without. */
+    @Test fun booksBoundWithPageEdgesStillOpen() {
+        val edges = ""","pageEdges":"coloured","edgeArgb":-6411486}"""
+        val bible = BibleBinding(coverArgb = 0xFF7A2E2A.toInt(), coverMaterial = "leather")
+        assertEquals(bible, BibleBindingJson.decode(BibleBindingJson.encode(bible).dropLast(1) + edges))
+        val notebook = NotebookBinding(coverArgb = 0xFF2D3E5A.toInt(), ruling = "grid")
+        assertEquals(notebook, NotebookBindingJson.decode(NotebookBindingJson.encode(notebook).dropLast(1) + edges))
     }
 
     /**

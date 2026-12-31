@@ -312,7 +312,7 @@ class NotebookTest {
         val graph = AppGraph.get(inst.targetContext)
         if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
-        val book = notebook(graph, BibleSetup.firstBible(graph)!!.bag, NotebookBinding(pageEdges = "gilt", coverArgb = 0xFF7A3B2E.toInt()))
+        val book = notebook(graph, BibleSetup.firstBible(graph)!!.bag, NotebookBinding(coverArgb = 0xFF7A3B2E.toInt()))
         ActivityScenario.launch(MainActivity::class.java).use { s ->
             waitFor("study screen") { on(s) { it.study != null } }
             on(s) { a -> a.study!!.openNotebook(book) }
@@ -323,7 +323,7 @@ class NotebookTest {
                 stylus(s, wave(s, 0.5f)); waitFor("page ${i + 1} written") { n { doc.hasInkOn(pages.stored.last().id) && stored.size == i + 1 } }
             }
             val ids = n { stored.map { it.id } }
-            shot("25-notebook-edges")
+            shot("25-notebook-cover")
             // The strokes of the last two pages are undone and redone out of the way: rubbed out, the pages stay stored.
             fun rubOut(page: Id) = n { doc.inkIn(page, NotebookShelf.EVERYWHERE).map { it.portion }.let { doc.perform(Edit(Id.new(), book.id, listOf(Op.ReplacePortions(it, emptyList())))) } }
             rubOut(ids[3]); rubOut(ids[2])

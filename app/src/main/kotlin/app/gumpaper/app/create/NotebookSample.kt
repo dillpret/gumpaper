@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import app.gumpaper.app.notebook.NotebookArt
 import app.gumpaper.app.notebook.NotebookView
-import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.text.layout.NotebookBinding
@@ -30,7 +29,7 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
 
     override val inkArgb get() = if (binding().night) 0xFFE8E2D6.toInt() else 0xFF22304A.toInt()
     override val closed get() = binding().let {
-        Closed("Your notebook, closed", it.coverArgb or 0xFF000000.toInt(), it.coverMaterial, it.pageEdges, it.edgeArgb, it.widthMm?.toFloat() ?: 148f, it.heightMm?.toFloat() ?: 210f)
+        Closed("Your notebook, closed", it.coverArgb or 0xFF000000.toInt(), it.coverMaterial, it.widthMm?.toFloat() ?: 148f, it.heightMm?.toFloat() ?: 210f)
     }
 
     override fun reach() = w to h * pages + (pages - 1) * GAP
@@ -62,7 +61,7 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
             val seen = MmRect(max(0f, -left / s).toDouble(), max(0f, -top / s - y).toDouble(), min(w, (width - left) / s).toDouble(), min(h, (height - top) / s - y).toDouble())
             if (seen.isEmpty) continue
             c.save(); c.translate(0f, y)
-            BindSample.openBook(c, w, h, b.coverArgb or 0xFF000000.toInt(), b.coverMaterial, CoverPeek.edge(b.pageEdges, b.edgeArgb))
+            BindSample.openBook(c, w, h, b.coverArgb or 0xFF000000.toInt(), b.coverMaterial)
             c.clipRect(0f, 0f, w, h)
             art.drawPaper(c, seen, s.toDouble())
             if (b.paged && b.pageNumbers) {

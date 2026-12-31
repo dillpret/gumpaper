@@ -4,6 +4,11 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.11.0
+
+- Bibles and notebooks no longer have page edges, neither gilt, coloured nor plain. They are gone from the bag, from the open book and from the binding workshops. Books you have already bound simply show without them.
+- The thin strip of cover behind an open page stays.
+
 ## 0.10.0
 
 - You can mix a colour of your own wherever a colour is chosen: paper, print, ruling, covers, the satchel, labels, borders, pasted text and all the rest.

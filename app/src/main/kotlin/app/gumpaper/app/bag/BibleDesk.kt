@@ -78,7 +78,7 @@ interface BibleDesk {
 /** A deleted note as the wastebasket shows it. */
 class NoteEntry(val id: Id, val book: Id, val bookName: String, val argb: Int, val at: Long)
 
-/** How bound Bibles look standing in the bag: cover, spine and page edges. */
+/** How bound Bibles look standing in the bag: cover and spine. */
 object BookArt {
     /** A cover is two by three, as most books are (owner, 2026-12-23: they were long and narrow). */
     const val W = 64f
@@ -157,8 +157,6 @@ object BookArt {
     /** [b] standing front out, with whatever is laid on it ([things] while that is being changed). */
     fun front(canvas: Canvas, b: BookCover, x: Float, y: Float, art: DecorArt, face: BagFace? = null, things: Decor? = null) {
         r.set(x, y, x + W + 1f, y + H); r.offset(shadowX, shadowY); canvas.drawRoundRect(r, 2.5f, 2.5f, shadow)
-        p.color = when (b.pageEdges) { "gilt" -> 0xFFC9A54A.toInt(); "coloured" -> b.edgeArgb; else -> 0xFFEDE6D6.toInt() }
-        r.set(x + 2f, y + 2f, x + W + 2.5f, y + H - 2f); canvas.drawRect(r, p)
         // Ink written straight on the cover, in cover millimetres (owner, 2026-12-19).
         val label = face?.shown(b.book.id, b.label) ?: b.label
         val ink = if (label.space == LabelInk.Space.OBJECT) label else LabelInk.BLANK

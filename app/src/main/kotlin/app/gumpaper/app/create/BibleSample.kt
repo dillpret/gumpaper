@@ -36,7 +36,7 @@ class BibleSample(context: Context, private val art: SampleArt, private val bind
     private val grip = Ui.dp(context, 22f)
     override val beside get() = grip
     override val inkArgb get() = if (binding().night) 0xFFF7F4EC.toInt() else 0xFF1F2A44.toInt()
-    override val closed get() = binding().let { Closed("Your Bible, closed", it.coverArgb, it.coverMaterial, it.pageEdges, it.edgeArgb, 0.7f, 1f) }
+    override val closed get() = binding().let { Closed("Your Bible, closed", it.coverArgb, it.coverMaterial, 0.7f, 1f) }
 
     // ---- Setting the type ----
 

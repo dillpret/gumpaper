@@ -320,7 +320,7 @@ object SampleData {
          * sticker or strip of tape in every cut, edge, frame, ruling, pattern, material and finish.
          */
         fun scrapbook() {
-            scraps = NotebookShelf.newDraft(store, bag, NotebookBinding.dark().copy(paged = false, sizeCode = "custom", widthMm = null, heightMm = null, ruling = "dots", marginLine = true, paperTexture = "linen", coverMaterial = "leather", pageEdges = "coloured"), now, Id::new)
+            scraps = NotebookShelf.newDraft(store, bag, NotebookBinding.dark().copy(paged = false, sizeCode = "custom", widthMm = null, heightMm = null, ruling = "dots", marginLine = true, paperTexture = "linen", coverMaterial = "leather"), now, Id::new)
             val canvas = NotebookShelf.bind(store, scraps.id, now, Id::new)
             val doc = docOf(scraps)
             INKS.forEachIndexed { i, style -> doc.does(scraps, ink(canvas.id, 20.0, 20.0 + i * 10, store.internStyle(style, Id.new()), 60.0)) }
