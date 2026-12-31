@@ -755,9 +755,10 @@ class StudyScreenTest {
             Thread.sleep(1500)
             shot("09g-binding-dark-look")
             on(s) { a -> a.binding!!.showTryOut(true) }
-            Thread.sleep(800)
+            waitFor("the sample in the reader") { on(s) { a -> a.trying?.study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
+            Thread.sleep(500)
             shot("09h-binding-try-full-screen")
-            on(s) { a -> a.binding!!.marginShare = 0.4 }
+            on(s) { a -> a.trying!!.study!!.marginPanel.setSplit(0.4, collapsed = false) }
             Thread.sleep(500)
             shot("09i-binding-try-narrow-margin")
             assertTrue("Back closes the try-out first", on(s) { a -> a.binding!!.back() && a.binding != null })

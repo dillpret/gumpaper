@@ -8,7 +8,9 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.app.ui.Ui
+import app.gumpaper.text.layout.BibleBinding
 import kotlin.math.abs
 
 /**
@@ -27,9 +29,18 @@ class Divider(context: Context) : View(context) {
     var reachable = true
         set(v) { if (field != v) { field = v; guardHandle() } }
 
-    private val line = Paint().apply { color = 0x33000000 }
-    private val back = Paint().apply { color = 0xFFF3EDE0.toInt() }
-    private val grip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+    private val line = Paint()
+    private val back = Paint()
+    private val grip = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** The Bible's paper: the strip is a shade off it, with a line and a handle that show on it. */
+    var paperArgb = 0
+        set(v) {
+            field = v
+            val dark = BibleBinding.dark(v); val mark = if (dark) 0xFFFFFF else 0
+            back.color = Shade.mix(v, mark, if (dark) 0.1f else 0.03f)
+            line.color = mark or 0x33000000; grip.color = mark or 0x66000000
+            invalidate()
+        }
     private val r = RectF()
     private var downX = 0f; private var moved = false
 

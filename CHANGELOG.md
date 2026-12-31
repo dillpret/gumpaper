@@ -4,6 +4,23 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.9.0
+
+- "Try it full screen" opens your sample in the real reader, so turning chapter pages, zooming, the
+  magic margin, your pens and the bag all work as they will once it is bound. Nothing you do there is kept.
+- A Bible bound in chapter pages is shown one page at a time in the workshop, with arrows to turn it,
+  instead of the pages one below the other.
+- The magic margin's paper can be the same as the Bible's with one switch. Without it, the margin has its
+  own colour and now its own texture too.
+- Binding a notebook has the same tools as binding a Bible: a sample that shrinks to fit, actual size,
+  pinch to zoom, pages to move about in, wiping the test writing, and trying it full screen.
+
+## 0.8.2
+
+- On dark paper, the verse under a note's clipping is easy to read, and the strip beside the divider
+  takes the Bible's paper colour instead of staying cream.
+- The help guide's pictures show the buttons where they are now.
+
 ## 0.8.1
 
 - The first line of a glitter or metallic pen no longer stops for a moment while its flecks are made.

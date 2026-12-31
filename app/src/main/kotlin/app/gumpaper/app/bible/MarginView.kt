@@ -195,16 +195,18 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     /** A finger tap on a section: its note, and the clipping fragment if the tap was on one. */
     var onSectionTapped: ((Section, Int?) -> Unit)? = null
 
-    private val paper = Paint().apply { color = MARGIN_PAPER }
+    private var sheet = MarginSheet(MARGIN_PAPER, "smooth")
+    /** The margin's grain (MARGIN-15), one of PaperTexture.KINDS. */
+    var texture = "smooth"
+        set(v) { field = v; sheet = MarginSheet(paperArgb, v); invalidate() }
 
     /** The margin paper and ruling chosen at binding (MARGIN-15): "blank", "dots" or "lines". */
     var ruling: String = "lines"
         set(v) { field = v; invalidate() }
-    var paperArgb: Int
-        get() = paper.color
-        set(v) { if (paper.color != v) dropClips(); page.marginPaperArgb = v; paper.color = v; live.paperArgb = v or 0xFF000000.toInt(); layer.paperArgb = v or 0xFF000000.toInt(); invalidate() }
+    var paperArgb: Int = MARGIN_PAPER
+        set(v) { if (field != v) dropClips(); field = v; page.marginPaperArgb = v; sheet = MarginSheet(v, texture); chrome.on(v); live.paperArgb = v or 0xFF000000.toInt(); layer.paperArgb = v or 0xFF000000.toInt(); invalidate() }
     /** Draws section chrome on screen; export makes its own, since Paints are not shared across threads. */
-    private val chrome = SectionChrome(context)
+    private val chrome = SectionChrome(context).on(MARGIN_PAPER)
 
     /**
      * Everything of a section except its writing (MARGIN-06, MARGIN-07): the focus tint, the ruled
@@ -219,8 +221,10 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
         private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
         private val tint = Paint()
-        private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
-        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = Ui.font(context) }
+        private val skip = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context) }
+        /** The margin's paper: the reference lines and skip marks are light on a dark one. */
+        fun on(paper: Int) = apply { val dark = BibleBinding.dark(paper); refPaint.color = if (dark) 0xCCE6E1D6.toInt() else 0x995C5F77.toInt(); skip.color = if (dark) 0x66FFFFFF else 0x66000000 }
         private val dst = RectF()
         private val into = RectF()
 
@@ -286,23 +290,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         }
     }
 
-    private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textAlign = Paint.Align.CENTER }
-
-    /**
-     * An empty margin says what it is for (critique 2026-12-19: a blank panel with no clue): two
-     * faint lines in the middle, gone as soon as the first note is made.
-     */
-    private fun drawEmptyHint(canvas: Canvas) {
-        val c = paper.color
-        val dark = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
-        hint.color = if (dark) 0x99E6E1D6.toInt() else 0x885C5F77.toInt()
-        val cx = width / 2f; val cy = height * 0.42f
-        val w = width - 2 * resources.displayMetrics.density * 24
-        hint.textSize = 17 * resources.displayMetrics.scaledDensity
-        fun line(t: String, y: Float, size: Float) { hint.textSize = size; var sz = size; while (hint.measureText(t) > w && sz > 8f) { sz -= 1f; hint.textSize = sz }; canvas.drawText(t, cx, y, hint) }
-        line("Your notes gather here", cy, 18 * resources.displayMetrics.scaledDensity)
-        line("Tap the note button, then write on or beside a verse", cy + 30 * resources.displayMetrics.density, 14 * resources.displayMetrics.scaledDensity)
-    }
+    private val hint = EmptyMarginHint(context)
 
     /** The Bible's paper colour, which unmarked words in clippings fade into. */
     var bibleArgb: Int = 0xFFFBF6EA.toInt()
@@ -447,8 +435,8 @@ class MarginView(context: Context, private val page: StudyView, private val rend
     override fun onDraw(canvas: Canvas) = Watch.time(What.DRAW_MARGIN) { onDrawn?.invoke(); drawAll(canvas) }
 
     private fun drawAll(canvas: Canvas) {
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paper)
-        if (sections.isEmpty()) drawEmptyHint(canvas)
+        sheet.draw(canvas, 0f, 0f, width.toFloat(), height.toFloat(), ox, scrollY, pxPerMm)
+        if (sections.isEmpty()) hint.draw(canvas, width, height, paperArgb)
         if (!ready()) return
         clipPainter?.beginFrame()
         val viewBottom = scrollY + height / pxPerMm
@@ -498,7 +486,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         layer.drawHeld(canvas, pxPerMm)
         eraser?.let { (x, y, r) -> canvas.drawCircle(x, y, r, cursorPaint) }
         nextClip()
-        val growing = ripple.draw(canvas, BibleBinding.dark(paper.color))
+        val growing = ripple.draw(canvas, BibleBinding.dark(paperArgb))
         if (waiting || painter.animating || growing || clipPainter?.behind == true) postInvalidateOnAnimation()
     }
 
@@ -555,7 +543,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val pad = ClipFade.PAD_MM
         val zoom = pxPerMm
         val k = minOf(zoom, (4096 / (maxOf(f.width, f.height) + 2 * pad)).toFloat())
-        val marks = noteMarks; val note = s.note.id; val marginPaper = paper.color; val biblePaper = bibleArgb
+        val marks = noteMarks; val note = s.note.id; val marginPaper = paperArgb; val biblePaper = bibleArgb
         return ClipJob(note to i, f, zoom) { r ->
             val w = ((f.width + 2 * pad) * k).toInt().coerceIn(1, 4096); val h = ((f.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
             val region = MmRect(f.minX - pad, f.top - pad, f.maxX + pad, f.bottom + pad)
@@ -639,7 +627,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val scroll = page.surface ?: return null
         val art = page.artFor(scroll) ?: return null
         val layout = page.layout ?: return null
-        val book = bookName; val marks = noteMarks(s.note.id); val paperArgb = paper.color; val bible = bibleArgb; val rule = ruling
+        val book = bookName; val marks = noteMarks(s.note.id); val paperArgb = paperArgb; val sheet = MarginSheet(paperArgb, texture); val bible = bibleArgb; val rule = ruling
         val sid = s.note.section
         val everywhere = MmRect(0.0, 0.0, 1e7, 1e7)
         val writing = page.inkFor(sid, everywhere)
@@ -647,12 +635,12 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val inkRight = writing.fold(MmRect.EMPTY) { a, i -> a.union(i.first.bounds) }.let { if (it.isEmpty) 0.0 else it.maxX }
         val widthMm = maxOf(minWidthMm, s.originX + maxOf(inkRight, laidRight) + 4.0, s.clipLeft + s.clipWidth + 4.0)
         val heightMm = s.placed.bottom - s.placed.top
-        val chrome = SectionChrome(context)
+        val chrome = SectionChrome(context).on(paperArgb)
         return SectionExport(widthMm, heightMm) { c, renderer, k ->
             val kf = k.toFloat()
             c.save()
             c.clipRect(0f, 0f, (widthMm * k).toFloat(), (heightMm * k).toFloat())
-            c.drawColor(paperArgb)
+            sheet.draw(c, 0f, 0f, (widthMm * k).toFloat(), (heightMm * k).toFloat(), 0.0, s.placed.top, kf)
             chrome.draw(c, s, kf, 0.0, s.placed.top, (widthMm * k).toFloat(), focused = false, ruling = rule,
                 reference = { f -> Clipping.reference(layout, f, book) },
                 clip = { _, f, r ->
