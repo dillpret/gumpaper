@@ -41,25 +41,21 @@ older build with the bag, installs a newer one over it and compares.
 
 ## Data saved by earlier builds
 
-**These checks are off until 1.0.** Nothing saved before then has to be kept, so a change to the
-schema or to a stored format needs no sample for now.
+From 1.0 on, no update may lose, reset or change anything saved (ADR 0009, SCOPE-14). These checks
+hold every build to that.
 
 `store/src/test/resources/older` holds one small, made-up database for each schema and format the
-app had saved in when the checks were written. `OlderDataTest` upgrades every one with the current
-code, reads all of it and takes every undo step in it; `OlderDataStartTest` starts the app on two of
-them on the emulator.
+app has saved in. `OlderDataTest` upgrades every one with the current code, reads all of it and takes
+every undo step in it. What 1.0 (schema 21) or a later version saved must also come through with every
+value unchanged. `OlderDataStartTest` starts the app on three of them on the emulator.
 
-To switch them on at 1.0:
+Every change to the schema or to a stored format:
 
-1. Remove the `@Ignore` line from `OlderDataTest` and from `OlderDataStartTest`.
-2. Bring `SampleData.kt` up to date with what the app saves (a column nothing fills fails the test).
-3. Run `./gradlew -Pgumpaper.jvmOnly=true :store:saveSampleData` and commit the new file.
-4. 1.0 starts with an empty bag, so a sample from before it that no longer opens can be deleted
-   instead of fixed. Then lower the number of samples `OlderDataTest` expects, and point
-   `OlderDataStartTest` at ones that are left.
+1. Brings `SampleData.kt` up to date with what the app saves (a column nothing fills fails the test).
+2. Runs `./gradlew -Pgumpaper.jvmOnly=true :store:saveSampleData` and commits the new file.
 
-From then on, every change to the schema or to a stored format repeats steps 2 and 3, and a file
-saved by 1.0 or later is never replaced or removed: it is the only copy of what that build saved.
+A file saved by 1.0 or later is never replaced or removed: it is the only copy of what that build
+saved. The older ones may go when they get in the way.
 If two branches took the same schema number, the one merged second renumbers its step and makes
 its file again.
 

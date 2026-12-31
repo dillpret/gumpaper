@@ -66,7 +66,7 @@ class SampleDataTest {
         val l: List<ObjectLook> = placed.map { it.look }
         has(CutShape.entries, l.map { it.shape }); has(CutEdge.entries, l.map { it.edge }); has(FrameStyle.entries, l.map { it.frame })
         has(SheetRuling.entries, l.map { it.ruling }); has(SheetPattern.entries, l.map { it.pattern }); has(Material.entries, l.map { it.material })
-        has(TapeEnd.entries, l.mapNotNull { it.tapeEnd }); has(Finish.entries, l.map { it.finish })
+        has(TapeEnd.entries, l.mapNotNull { it.tapeEnd }); has(Finish.entries, l.map { it.finish }); assertTrue(l.any { it.crinkled })
         val lettering = placed.mapNotNull(PlacedObject::look).mapNotNull { it.letters }.map { app.gumpaper.text.letter.LetterSetting.decode(store.pastedText(it)!!.look).style.treatment }
         has(LetterTreatment.entries, lettering)
     }
@@ -74,7 +74,7 @@ class SampleDataTest {
     @Test fun everyToolHolderAndInk() {
         has(ToolType.entries, tools.map { it.tool }); has(ContainerKind.entries, store.containers(bag).map { it.kind })
         has(Nib.entries, inks.map { it.nib }); has(InkTexture.entries, inks.map { it.texture }); has(Finish.entries, inks.map { it.finish })
-        assertEquals(BrushStyle.INK_TOOLS, inks.map { it.tool }.toSet())
+        assertEquals(BrushStyle.INK_TOOLS, inks.map { it.tool }.toSet()); assertTrue(inks.any { it.smoothing != BrushStyle.LIGHT_SMOOTHING })
         val kept = store.db.query("SELECT id FROM brush_style") { app.gumpaper.core.Id.fromBytes(it.bytes(0)) }.map { store.look(it) }
         has(RulerMaterial.entries, kept.filterIsInstance<RulerStyle>().map { it.material }); has(Finish.entries, kept.filterIsInstance<RulerStyle>().map { it.finish })
         has(EraserKind.entries, kept.filterIsInstance<EraserStyle>().map { it.kind }); assertEquals(EraserStyle.PATTERNS.toSet(), kept.filterIsInstance<EraserStyle>().map { it.pattern }.toSet())

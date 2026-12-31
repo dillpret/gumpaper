@@ -4,6 +4,12 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 1.0.0
+
+- The first version for real notes. From here on, every update keeps everything you have saved.
+- Installing it over an earlier everyday version keeps your bag as it is.
+- It is otherwise the same app as 0.10.0.
+
 ## 0.10.0
 
 - You can mix a colour of your own wherever a colour is chosen: paper, print, ruling, covers, the satchel, labels, borders, pasted text and all the rest.
