@@ -15,6 +15,12 @@ app. The everyday build is published with these words. How to pick the next numb
 - Binding a notebook has the same tools as binding a Bible: a sample that shrinks to fit, actual size,
   pinch to zoom, pages to move about in, wiping the test writing, and trying it full screen.
 
+## 0.8.2
+
+- On dark paper, the verse under a note's clipping is easy to read, and the strip beside the divider
+  takes the Bible's paper colour instead of staying cream.
+- The help guide's pictures show the buttons where they are now.
+
 ## 0.8.1
 
 - The first line of a glitter or metallic pen no longer stops for a moment while its flecks are made.

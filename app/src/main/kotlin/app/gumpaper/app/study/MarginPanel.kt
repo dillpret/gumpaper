@@ -21,6 +21,7 @@ import app.gumpaper.store.Settings
 internal class MarginPanel(table: StudyTable, private val onPlaced: () -> Unit) : StudyPart(table) {
     /** The divider and its handle. */
     val divider = Divider(context).apply {
+        paperArgb = table.look.paperArgb
         onDrag = { x -> setSplit(shareAt(x), collapsed = false, drag = true) }
         onRelease = { x ->
             val share = shareAt(x)
