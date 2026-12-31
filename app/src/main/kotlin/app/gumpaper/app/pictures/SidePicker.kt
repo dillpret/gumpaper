@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -85,25 +86,31 @@ internal class SidePicker(
         }
         heading.text = NAMES.getValue(side)
         for ((e, cell) in cells) cell.on(sides.at(side) == e)
-        piece.invalidate()
+        piece.of(l)
     }
 
     /** The piece's shape with its edges, and the side being chosen for marked beside it. */
     private inner class Piece(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var sheet = MmSize(SAMPLE_MM, SAMPLE_MM)
+        private var path = Path()
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+        /** A small sheet of the proportions of [l], so its edges show as large as on the other choices. */
+        fun of(l: ObjectLook) {
+            val whole = l.crop?.let { MmSize(it.width, it.height) } ?: size()
+            val shape = (whole.width / whole.height).coerceIn(0.5, 2.0)
+            val s = if (shape > 1) MmSize(SAMPLE_MM, SAMPLE_MM / shape) else MmSize(SAMPLE_MM * shape, SAMPLE_MM)
+            val cut = ObjectLook(shape = l.shape, cornerMm = min(l.cornerMm, max(s.width, s.height) / 7), edge = l.edge, sides = l.sides, seed = if (l.seed == 0) 3 else l.seed)
+            sheet = s; path = (ObjectShape.outline(s, cut) ?: Outline.rect(s.width, s.height)).toPath()
+            invalidate()
+        }
 
         override fun onDraw(canvas: Canvas) {
             if (width == 0 || height == 0) return
-            val room = Ui.dp(context, 7f)
-            // A small sheet of the same proportions, so its edges show as large as on the other choices.
-            val whole = look().crop?.let { MmSize(it.width, it.height) } ?: size()
-            val shape = (whole.width / whole.height).coerceIn(0.5, 2.0)
-            val s = if (shape > 1) MmSize(SAMPLE_MM, SAMPLE_MM / shape) else MmSize(SAMPLE_MM * shape, SAMPLE_MM)
+            val s = sheet; val room = Ui.dp(context, 7f)
             val k = min((width - 2 * room) / s.width, (height - 2 * room) / s.height).toFloat()
-            val l = look().let { ObjectLook(shape = it.shape, cornerMm = min(it.cornerMm, max(s.width, s.height) / 7), edge = it.edge, sides = it.sides, seed = if (it.seed == 0) 3 else it.seed) }
             canvas.translate(width / 2f, height / 2f); canvas.scale(k, k); canvas.translate(-s.width.toFloat() / 2, -s.height.toFloat() / 2)
-            val path = (ObjectShape.outline(s, l) ?: Outline.rect(s.width, s.height)).toPath()
             paint.style = Paint.Style.FILL; paint.color = LookCell.SAMPLE; canvas.drawPath(path, paint)
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 0.4f; paint.color = (Ui.INK and 0xFFFFFF) or 0x66000000; canvas.drawPath(path, paint)
             paint.color = Ui.ACCENT; paint.strokeWidth = Ui.dp(context, 3f) / k; paint.strokeCap = Paint.Cap.ROUND
