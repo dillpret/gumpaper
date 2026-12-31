@@ -83,23 +83,46 @@ class NotebookShelfTest {
         assertEquals("grid", NotebookShelf.binding(s.writer, book.id)!!.ruling)
     }
 
-    @Test fun sizesAndInfiniteCanvases() {
+    @Test fun sizesAndEndlessPages() {
         assertEquals(MmSize(105.0, 148.0), NotebookBinding().withSize(PageSize.A6).surfaceSize)
         assertEquals(MmSize(420.0, 297.0), NotebookBinding().withLandscape(true).withSize(PageSize.A3).surfaceSize)
         assertEquals(MmSize(250.0, 160.0), NotebookBinding().withSize(PageSize.SCREEN, MmSize(160.0, 250.0)).surfaceSize, "screen is landscape")
-        val infinite = NotebookBinding(paged = false, widthMm = 300.0, heightMm = null)
+        val infinite = NotebookBinding(widthMm = 300.0, heightMm = null)
         assertNull(infinite.surfaceSize)
         val back = NotebookBindingJson.decode(NotebookBindingJson.encode(infinite))
         assertEquals(infinite, back, "null (infinite) survives the round trip")
         assertEquals(NotebookBinding(), NotebookBindingJson.decode("{}"), "missing keys take defaults")
         val s = setup()
-        val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(paged = false, widthMm = null, heightMm = null), t, Id::new)
-        val canvas = NotebookShelf.bind(s.writer, book.id, t, Id::new)
-        assertNull(canvas.size)
+        val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(widthMm = null, heightMm = null), t, Id::new)
+        val first = NotebookShelf.bind(s.writer, book.id, t, Id::new)
+        assertNull(first.size)
         val doc = s.doc(book.id)
         val pages = NotebookShelf.pages(doc, book.id, NotebookShelf.binding(s.writer, book.id)!!, null, t, Id::new)
-        assertNull(pages.waiting, "a continuous notebook has no waiting page")
-        assertEquals(listOf(canvas.id), pages.all.map { it.id })
+        assertEquals(first.id, pages.stored.single().id)
+        assertNull(pages.waiting!!.size, "the blank page after it is endless too")
+    }
+
+    /** Going through pages is a way of looking: endless ones are always turned, others as chosen, also once bound (NOTE-11, NOTE-12). */
+    @Test fun pagesAreTurnedOrScrolled() {
+        assertFalse(NotebookBinding().turned)
+        assertFalse(NotebookBinding(widthMm = null).turned, "endless only to the right")
+        assertTrue(NotebookBinding(heightMm = null).turned)
+        val s = setup()
+        val book = NotebookShelf.newDraft(s.writer, s.bag.id, NotebookBinding(ruling = "dots"), t, Id::new)
+        NotebookShelf.bind(s.writer, book.id, t, Id::new)
+        NotebookShelf.showOnePage(s.writer, book.id, true)
+        assertEquals(NotebookBinding(ruling = "dots", onePage = true), NotebookShelf.binding(s.writer, book.id))
+        assertEquals(1, NotebookShelf.notebooks(s.writer, s.bag.id).size, "still bound")
+    }
+
+    /** Version 1.0 also made notebooks of one canvas: each opens on it alone, as its first page. */
+    @Test fun aCanvasFromVersion1IsAFirstPage() {
+        val endless = NotebookBindingJson.decode("""{"kind":"notebook","paged":false,"widthMm":null,"heightMm":null}""")
+        assertTrue(endless.turned); assertNull(endless.surfaceSize)
+        val sheet = NotebookBindingJson.decode("""{"kind":"notebook","paged":false,"widthMm":300.0,"heightMm":200.0}""")
+        assertTrue(sheet.onePage); assertEquals(MmSize(300.0, 200.0), sheet.surfaceSize)
+        assertFalse(NotebookBindingJson.decode("""{"kind":"notebook","paged":true}""").onePage)
+        assertEquals(sheet, NotebookBindingJson.decode(NotebookBindingJson.encode(sheet)))
     }
 
     @Test fun aBlankPageAlwaysWaitsAndWritingStoresIt() {

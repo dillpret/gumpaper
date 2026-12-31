@@ -269,7 +269,7 @@ class PasteTest {
 
     @Test fun twoThousandWordsLieOnACanvasAndScroll() {
         prepare()
-        val canvas = notebook(NotebookBinding(paged = false).withSize(PageSize.A4).copy(widthMm = null, heightMm = null))
+        val canvas = notebook(NotebookBinding().withSize(PageSize.A4).copy(widthMm = null, heightMm = null))
         inst.runOnMainSync { Ui.setThemeChoice(inst.targetContext, Ui.ThemeChoice.DARK) }
         val para = "Prayer is not overcoming God's reluctance, but *laying hold* of His **willingness**; and so we ask, and wait, and ask again, as children do. "
         val long = "# On prayer\n\n" + (para.repeat(8) + "\n\n").repeat(11)

@@ -53,7 +53,7 @@ class KeepsakeTest {
         override fun advance(text: String, font: FontRef, sizeMm: Float) = text.length * sizeMm * 0.5
     }
 
-    /** A bag with a two-book Bible and a paged notebook, edited through live documents. */
+    /** A bag with a two-book Bible and a notebook, edited through live documents. */
     private inner class World {
         val path = File(Files.createTempDirectory("gp-keep").toFile(), "k.db").path
         val store = Store(JdbcDb(path).also { Schema.migrator.migrate(it) { error("fresh") } })

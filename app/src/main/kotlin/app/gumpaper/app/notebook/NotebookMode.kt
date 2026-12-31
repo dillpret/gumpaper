@@ -13,8 +13,6 @@ import app.gumpaper.app.ui.IconDrawable
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.edit.Op
-import app.gumpaper.core.finiteDouble
-import app.gumpaper.core.finiteFloat
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.Placed
@@ -79,7 +77,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
                 else -> Unit
             }
             if (e.ops.any { it is Op.TrashSurface }) refreshClips() else if (changed.isNotEmpty()) refreshClips(changed)
-            if (binding.paged && e.touchedSurfaces().any { it in lastPages }) recountPages()
+            if (e.touchedSurfaces().any { it in lastPages }) recountPages()
         }
         refreshClips()
         doc.addSurfaceListener(surfacesChanged)
@@ -93,10 +91,7 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         input.onHeadingMenu = { h, x, y -> headingMenu(h, x, y) }
         refreshPages()
         refreshHeadings()
-        view.restore(graph.reader.meta(Settings.notebookPlace(book.id))?.split(',')?.let { p ->
-            val x = p.getOrNull(0)?.finiteDouble(); val y = p.getOrNull(1)?.finiteDouble(); val z = p.getOrNull(2)?.finiteFloat()
-            if (x != null && y != null && z != null) Triple(x, y, z) else null
-        })
+        view.restore(graph.reader.meta(Settings.notebookPlace(book.id))?.let(NotebookPlace::decode))
     }
 
     fun refreshClips() {
@@ -125,6 +120,11 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         return (doc.inkIn(page.id, r).map { it.portion.bounds } + view.headingsOn(page.id).map { it.rect } + view.lyingOn(page.id).filter { it.trashedAt == null }.map { it.area() })
             .filter { it.intersects(r) }
     }
+
+    /** What everything on [page] takes up, in its millimetres: its writing and whatever lies there; empty for a blank page. */
+    fun writtenOn(page: Id): MmRect =
+        (doc.inkIn(page, NotebookShelf.EVERYWHERE, withPreview = false).map { it.portion.bounds } + view.lyingOn(page).map { it.area(1.0) } + view.headingsOn(page).map { it.rect })
+            .fold(MmRect.EMPTY) { all, r -> all.union(r) }
 
     fun refreshPages() = show(countPages())
 
@@ -196,12 +196,18 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
     fun undo(): Boolean = doc.undo().also { if (it) view.live.clearFresh() }
     fun redo(): Boolean = doc.redo().also { if (it) view.live.clearFresh() }
 
-    /** "Page 3 of 12" for the page pill, or null for a continuous notebook. */
-    fun pageText(): String? = if (!binding.paged) null else "Page ${view.currentPage + 1} of ${pages.all.size}"
+    /** Shows one page at a time or one long scroll from now on (NOTE-11). Endless pages are always turned (NOTE-12). */
+    fun showOnePage(on: Boolean) {
+        view.turned = on || binding.heightMm == null
+        graph.saves.submit(PendingWrite("a notebook's pages") { NotebookShelf.showOnePage(it, book.id, on) })
+    }
+
+    /** "Page 3 of 12" for the page pill. */
+    fun pageText(): String = "Page ${view.currentPage + 1} of ${pages.all.size}"
 
     fun remember() {
         if (view.pxPerMm <= 0f) return
-        val value = "${view.ox},${view.oy},${view.pxPerMm}"
+        val value = view.place().encode()
         graph.saves.submit(PendingWrite("notebook position") { it.setMeta(Settings.notebookPlace(book.id), value) })
     }
 

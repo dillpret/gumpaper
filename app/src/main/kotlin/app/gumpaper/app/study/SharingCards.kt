@@ -39,20 +39,19 @@ internal class SharingCards(table: StudyTable, private val reading: ReadingPlace
     private fun photosOn(layer: LyingLayer, paper: Id) = layer.on(paper).count { (it as? PlacedObject)?.look?.picture != null }
 
     /**
-     * The share card for the open notebook: pages of a paged notebook, starting from [pageIndex]
-     * (or the page on screen), or the whole canvas of a continuous one.
+     * The share card for the open notebook: its pages, starting from [pageIndex] (or the page on
+     * screen).
      */
     fun openNotebookExport(pageIndex: Int? = null) {
         val n = notebook ?: return
         closePages()
         val stored = n.stored.size
         val current = ((pageIndex ?: n.view.currentPage) + 1).coerceIn(1, stored.coerceAtLeast(1))
-        val paged = n.binding.paged
-        fun photosIn(range: IntRange) = n.stored.filterIndexed { i, _ -> !paged || i + 1 in range }.sumOf { s -> photosOn(n.view.layer, s.id) }
-        showExport(ExportCard(context, if (paged) "Share pages" else "Share this notebook", if (paged) stored else 0, current,
+        fun photosIn(range: IntRange) = n.stored.filterIndexed { i, _ -> i + 1 in range }.sumOf { s -> photosOn(n.view.layer, s.id) }
+        showExport(ExportCard(context, "Share pages", stored, current,
             export = { range, format, _, quality ->
-                val sheets = if (paged) NotebookSheets.pages(n, range) else NotebookSheets.canvas(n)
-                val words = if (paged) ExportPlan.rangeWords(range, stored) else "canvas"
+                val sheets = NotebookSheets.pages(n, range)
+                val words = ExportPlan.rangeWords(range, stored)
                 Exporter.write(context, graph.meshes, sheets, format, listOf("notebook"), words, quality = quality, photos = photosIn(range))
             },
             onClose = { closeExport() }, hasPhotos = { r, _ -> photosIn(r) > 0 }))

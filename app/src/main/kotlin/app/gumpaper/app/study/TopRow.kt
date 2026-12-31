@@ -121,15 +121,13 @@ internal class TopRow(table: StudyTable, private val press: Press) : StudyPart(t
         }
     }
 
-    /** The buttons for writing in a notebook, whose pages can be turned when [paged]. */
-    fun forNotebook(paged: Boolean) {
+    /** The buttons for writing in a notebook. */
+    fun forNotebook() {
         newNote.visibility = GONE; focusSwatch.visibility = GONE; paste.visibility = VISIBLE; picture.visibility = VISIBLE
-        prev.visibility = if (paged) VISIBLE else GONE; next.visibility = prev.visibility
     }
 
     fun forBible() {
         newNote.visibility = VISIBLE; paste.visibility = GONE
-        prev.visibility = VISIBLE; next.visibility = VISIBLE
     }
 
     // ---- Where they lie ----

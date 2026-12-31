@@ -15,8 +15,8 @@ import kotlin.math.min
 
 /**
  * The sample of a notebook being bound (CREATE-04), its paper drawn by the notebook's own art: two
- * pages one under the other as in the notebook, or a canvas that runs on past the edge where it is
- * endless.
+ * pages one under the other as in the notebook, or a single one where they are turned; an endless
+ * side runs on past the edge.
  */
 @SuppressLint("ViewConstructor")
 class NotebookSample(context: Context, private val binding: () -> NotebookBinding) : SamplePane(context) {
@@ -26,7 +26,7 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
 
     private val w get() = binding().widthMm?.toFloat() ?: ENDLESS_W
     private val h get() = binding().heightMm?.toFloat() ?: ENDLESS_H
-    private val pages get() = if (binding().paged) 2 else 1
+    private val pages get() = if (binding().turned) 1 else 2
 
     override val inkArgb get() = if (binding().night) 0xFFE8E2D6.toInt() else 0xFF22304A.toInt()
     override val closed get() = binding().let {
@@ -43,9 +43,9 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
     override fun remark(): String? {
         val b = binding()
         return when {
-            b.widthMm == null && b.heightMm == null -> "The canvas carries on to the right and downwards."
-            b.widthMm == null -> "The canvas carries on to the right."
-            b.heightMm == null -> "The canvas carries on downwards."
+            b.widthMm == null && b.heightMm == null -> "Every page carries on to the right and downwards."
+            b.widthMm == null -> "Every page carries on to the right."
+            b.heightMm == null -> "Every page carries on downwards."
             else -> null
         }
     }
@@ -65,9 +65,9 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
             BindSample.openBook(c, w, h, b.coverArgb or 0xFF000000.toInt(), b.coverMaterial, CoverPeek.edge(b.pageEdges, b.edgeArgb))
             c.clipRect(0f, 0f, w, h)
             art.drawPaper(c, seen, s.toDouble())
-            if (b.paged && b.pageNumbers) {
+            if (b.heightMm != null && b.pageNumbers) {
                 number.color = NotebookArt.numberArgb(b); number.typeface = Ui.font(context)
-                c.drawText("${i + 1}", w / 2, h - NotebookArt.NUMBER_FOOT_MM.toFloat(), number)
+                c.drawText("${i + 1}", NotebookArt.numberX(b).toFloat(), h - NotebookArt.NUMBER_FOOT_MM.toFloat(), number)
             }
             c.restore()
         }
@@ -75,7 +75,7 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
     }
 
     private companion object {
-        /** How much of an endless canvas can be moved about in. */
+        /** How much of an endless page can be moved about in. */
         const val ENDLESS_W = 600f
         const val ENDLESS_H = 900f
         const val GAP = NotebookView.GAP_MM.toFloat()
