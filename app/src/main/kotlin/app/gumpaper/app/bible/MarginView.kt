@@ -290,21 +290,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         }
     }
 
-    private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context); textAlign = Paint.Align.CENTER }
-
-    /**
-     * An empty margin says what it is for (critique 2026-12-19: a blank panel with no clue): two
-     * faint lines in the middle, gone as soon as the first note is made.
-     */
-    private fun drawEmptyHint(canvas: Canvas) {
-        hint.color = if (BibleBinding.dark(paperArgb)) 0x99E6E1D6.toInt() else 0x885C5F77.toInt()
-        val cx = width / 2f; val cy = height * 0.42f
-        val w = width - 2 * resources.displayMetrics.density * 24
-        hint.textSize = 17 * resources.displayMetrics.scaledDensity
-        fun line(t: String, y: Float, size: Float) { hint.textSize = size; var sz = size; while (hint.measureText(t) > w && sz > 8f) { sz -= 1f; hint.textSize = sz }; canvas.drawText(t, cx, y, hint) }
-        line("Your notes gather here", cy, 18 * resources.displayMetrics.scaledDensity)
-        line("Tap the note button, then write on or beside a verse", cy + 30 * resources.displayMetrics.density, 14 * resources.displayMetrics.scaledDensity)
-    }
+    private val hint = EmptyMarginHint(context)
 
     /** The Bible's paper colour, which unmarked words in clippings fade into. */
     var bibleArgb: Int = 0xFFFBF6EA.toInt()
@@ -450,7 +436,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
 
     private fun drawAll(canvas: Canvas) {
         sheet.draw(canvas, 0f, 0f, width.toFloat(), height.toFloat(), ox, scrollY, pxPerMm)
-        if (sections.isEmpty()) drawEmptyHint(canvas)
+        if (sections.isEmpty()) hint.draw(canvas, width, height, paperArgb)
         if (!ready()) return
         clipPainter?.beginFrame()
         val viewBottom = scrollY + height / pxPerMm
