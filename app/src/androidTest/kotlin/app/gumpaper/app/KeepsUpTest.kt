@@ -379,7 +379,8 @@ class KeepsUpTest {
                     steady(name) { go("$name, long stroke", bare, along(1000)) }
                     same(name, { go(name, bare, along(200)) }, { go(name, much, along(200)) })
                 }
-                w { hold(workshop.contents.eraser!!.stationery.id); workshop.setLabel(BagInk.faceOf(bare), LabelInk(workshop.contents.label(BagInk.faceOf(much)).strokes.takeLast(20).map { LabelInk.Stroke(it.argb, it.widthMm, it.xy, it.style, it.pressure, it.timeMs) }, LabelInk.Space.OBJECT)) }
+                // The same three rows lie under the eraser on both: cutting ink costs what it costs, but the other lines may cost next to nothing.
+                w { hold(workshop.contents.eraser!!.stationery.id); workshop.setLabel(BagInk.faceOf(bare), LabelInk(workshop.contents.label(BagInk.faceOf(much)).strokes.takeLast(60).map { LabelInk.Stroke(it.argb, it.widthMm, it.xy, it.style, it.pressure, it.timeMs) }, LabelInk.Space.OBJECT)) }
                 same("the eraser on the bag", { go("eraser on the bag", bare, along(400, row = 100)) }, { go("eraser on the bag", much, along(400, row = 100)) })
                 w { hold(workshop.contents.items.first { it.stationery.tool == ToolType.TAPE && it.stationery.trashedAt == null }.stationery.id) }
                 val pull = line(foot[0], foot[1] + 20f, foot[2], foot[1] + 24f)
