@@ -14,6 +14,7 @@ import app.gumpaper.core.ink.Placement2D
 import app.gumpaper.core.ink.Region
 import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Heading
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.Mark
@@ -158,6 +159,8 @@ class NotebookInput(
         override val live get() = view.live
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToPage(index)
+        override fun shown(on: Id, s: BrushStyle) = view.shown(on, s)
+        override fun under(vx: Float, vy: Float) = toSurface(vx, vy).let { (x, y) -> view.layer.topAt(surface, x, y) } ?: surface
         override fun stack(erasing: Boolean): SurfaceStack {
             if (view.turned) {
                 return SurfaceStack(view.layer.stack(surface, erasing = erasing) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(paper))))

@@ -183,6 +183,41 @@ class EndlessPagesTest {
         }
     }
 
+    /** One finger from share [from] to [to] of the width, over [ms]. */
+    private fun swipe(s: ActivityScenario<MainActivity>, from: Float, to: Float, ms: Long = 160, dy: Float = 0f, lift: Boolean = true) {
+        Thread.sleep(1200) // long after the pen (CTRL-04)
+        val t0 = SystemClock.uptimeMillis()
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+        for (i in 0..12) on(s) { a ->
+            val v = a.study!!.ipv
+            val c = arrayOf(MotionEvent.PointerCoords().apply { x = v.width * (from + (to - from) * i / 12); y = v.height * (0.6f + dy * i / 12); pressure = 0.5f; size = 0.01f; touchMajor = 12f; touchMinor = 12f })
+            val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; 12 -> if (lift) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE; else -> MotionEvent.ACTION_MOVE }
+            MotionEvent.obtain(t0, t0 + i * ms / 12, action, 1, props, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0).let { v.dispatchTouchEvent(it); it.recycle() }
+        }
+    }
+
+    // Spec: NOTE-11
+    @Test fun aFingerPastTheEdgeTurnsThePage() {
+        val (s, _) = open(NotebookBinding(onePage = true))
+        s.use {
+            write(s, 0.4f); waitFor("page 1 kept") { s.n { stored.size == 1 && pages.all.size == 2 } }
+            val at = s.n { view.ox to view.oy }
+            swipe(s, 0.8f, 0.45f); assertEquals("the next page", 1, s.n { view.currentPage })
+            waitFor("in its place") { !s.n { view.slide.moving } }
+            swipe(s, 0.8f, 0.3f); assertEquals("there is no third page", 1, s.n { view.currentPage })
+            swipe(s, 0.3f, 0.7f); assertEquals("back", 0, s.n { view.currentPage })
+            waitFor("in its place again") { !s.n { view.slide.moving } }
+            assertEquals("where it was left", at, s.n { view.ox to view.oy })
+            swipe(s, 0.55f, 0.45f, ms = 1200); assertEquals("a small slow pull is no turn", 0, s.n { view.currentPage })
+            swipe(s, 0.6f, 0.4f, dy = -0.4f); assertEquals("nor is scrolling", 0, s.n { view.currentPage })
+            // Half way, both pages show; the pen may start at once.
+            s.n { view.panBy(0f, view.height.toFloat()) }
+            swipe(s, 0.8f, 0.35f, lift = false); assertTrue(s.n { view.slide.moving }); shot("63-page-pulled")
+            write(s, 0.6f); assertFalse(s.n { view.slide.moving }); assertEquals(0, s.n { view.currentPage })
+            on(s) { a -> a.study!!.closeNotebook() }
+        }
+    }
+
     private fun find(s: ActivityScenario<MainActivity>, words: String): View? = on(s) { a ->
         val v = ArrayList<View>(); a.window.decorView.findViewsWithText(v, words, View.FIND_VIEWS_WITH_TEXT)
         v.firstOrNull { (it as? android.widget.TextView)?.text?.toString() == words }

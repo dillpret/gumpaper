@@ -29,6 +29,8 @@ internal class NotebookOver(
         fun taken(n: NotebookMode?)
         /** Another page, or another part of it, is in view. */
         fun moved()
+        /** Its paper and colours are to be changed. */
+        fun change(book: Book)
     }
 
     /** What the Bible shows, which is out of sight meanwhile. */
@@ -112,7 +114,7 @@ internal class NotebookOver(
         val n = notebook ?: return
         closePages(); things.finishLoose()
         val o = PageOverview(context, n, onPick = { i -> closePages(); n.view.showPage(i, animate = false) }, onClose = { closePages() },
-            onShare = { i -> sharing.openNotebookExport(i) })
+            onShare = { i -> sharing.openNotebookExport(i) }, onChange = { closePages(); around.change(n.book) }.takeUnless { graph.trial })
         pages = o
         table.layOver(o, 36f)
     }

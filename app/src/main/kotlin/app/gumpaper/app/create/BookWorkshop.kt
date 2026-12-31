@@ -29,7 +29,7 @@ import app.gumpaper.core.model.Legible
  * A subclass calls [lay] once it is ready itself.
  */
 @SuppressLint("ViewConstructor")
-abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppGraph, val draft: Book, start: B, box: SwatchBox, private val tryOuts: TryOuts) : FrameLayout(context) {
+abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppGraph, val draft: Book, start: B, box: SwatchBox, /** Null where there is nothing to try full screen. */ private val tryOuts: TryOuts?) : FrameLayout(context) {
     /** The words round the options. */
     protected class Words(val title: String, val about: String, val look: String, val bind: String)
 
@@ -60,8 +60,8 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
     protected abstract fun printed(b: B): List<Printed<B>>
     protected abstract fun paperOf(b: B): Int
 
-    /** A colour printed on the paper, and the [least] contrast at which it can be made out ([Legible]). */
-    protected class Printed<B>(val name: String, val least: Double, val get: (B) -> Int, val set: (B, Int) -> B)
+    /** A colour printed on the paper (or on [paper]), and the [least] contrast at which it can be made out ([Legible]). */
+    class Printed<B>(val name: String, val least: Double, val get: (B) -> Int, val paper: ((B) -> Int)? = null, val set: (B, Int) -> B)
     /** What the full-screen sample is made of, or null while there is no text to print it with. */
     protected abstract fun trying(): TrialDesk.Trying?
 
@@ -146,7 +146,7 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
         wipe.setCompoundDrawablesRelativeWithIntrinsicBounds(IconDrawable(IconDrawable.Icon.SPONGE, Ui.dp(context, 22f).toInt()), null, null, null)
         wipe.compoundDrawablePadding = gap / 2
         bar.addView(size)
-        bar.addView(Ui.pill(context, "Try it full screen") { showTryOut(true) }, beside(gap, 0))
+        if (tryOuts != null) bar.addView(Ui.pill(context, "Try it full screen") { showTryOut(true) }, beside(gap, 0))
         bar.addView(wipe, beside(gap, 0))
         box.addView(bar, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
         val steps = Stepper(context) { preview.turnTo(preview.page + it) }
@@ -185,10 +185,11 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
     // ---- Colours that can't be made out (Dillon, 2026-12-31: a warning, and never a rule) ----
 
     internal val hard = HardToRead(context, "Fix the colours") {
-        change { b -> lost(b).fold(b) { all, p -> p.set(all, Legible.readable(p.get(all), paperOf(b), p.least)) } }
+        change { b -> lost(b).fold(b) { all, p -> p.set(all, Legible.readable(p.get(all), under(p, b), p.least)) } }
     }
     private fun inWords(names: List<String>) = names.dropLast(1).joinToString(", ").let { if (it.isEmpty()) names.lastOrNull() else "$it and ${names.last()}" }
-    private fun lost(b: B) = printed(b).filterNot { Legible.reads(it.get(b), paperOf(b), it.least) }
+    private fun under(p: Printed<B>, b: B) = p.paper?.invoke(b) ?: paperOf(b)
+    private fun lost(b: B) = printed(b).filterNot { Legible.reads(it.get(b), under(it, b), it.least) }
 
     // ---- Trying it full screen (CREATE-04) ----
 
@@ -198,7 +199,7 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
 
     internal fun showTryOut(on: Boolean) {
         if (on == (tryOut != null)) return
-        if (on) trying()?.let { t -> tryOut = tryOuts.open(t) { share -> tryOut = null; tried(share) } } else tryOut?.close()
+        if (on) trying()?.let { t -> tryOut = tryOuts?.open(t) { share -> tryOut = null; tried(share) } } else tryOut?.close()
     }
 
     /** The reader is closed again; its magic margin was left at [share] of the screen. */

@@ -1,7 +1,9 @@
 package app.gumpaper.text.layout
 
+import app.gumpaper.core.MmRect
 import app.gumpaper.core.ByteSink
 import app.gumpaper.core.ByteSource
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -21,7 +23,19 @@ class FrozenLayout(
     val lines: List<PlacedLine>,
     val verses: List<VerseAnchor>,
     val chapters: List<ChapterAnchor>,
+    /** Where the paper begins, left of the text's own origin or right of it; not stored, see [within]. */
+    val leftMm: Double = 0.0,
 ) {
+    /** The paper of the page. [widthMm] is where it ends on the right. */
+    val paper: MmRect get() = MmRect(leftMm, 0.0, widthMm, heightMm)
+
+    /** The same text on the paper a bound Bible has now, with blank margins narrower or wider than it was set with (CREATE-12). */
+    fun within(b: BibleBinding): FrozenLayout {
+        val left = b.marginLeftMm - (b.pageLeftMm ?: b.marginLeftMm); val right = b.marginLeftMm + b.columnWidthMm + (b.pageRightMm ?: b.marginRightMm)
+        if (abs(left - leftMm) < 0.001 && abs(right - widthMm) < 0.001) return this
+        return FrozenLayout(right, heightMm, fonts, styles, runs, lines, verses, chapters, left)
+    }
+
     /**
      * A word (or word fragment) drawn at [x], [baseline], [width] wide as measured at binding.
      * A renderer whose measurement differs scales the word horizontally to [width], so text and

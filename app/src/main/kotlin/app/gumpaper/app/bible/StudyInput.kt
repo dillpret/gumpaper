@@ -17,6 +17,7 @@ import app.gumpaper.core.ink.Region
 import app.gumpaper.core.ink.SurfacePlacement
 import app.gumpaper.core.ink.SurfaceStack
 import app.gumpaper.core.model.Annotation
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Mark
 import app.gumpaper.core.model.Surface
 import app.gumpaper.core.model.SurfaceKind
@@ -158,18 +159,19 @@ class StudyInput(
         override val surface = view.surface!!
         /** The stroke starts on something lying there: it is that thing's own ink, not a note's (OBJECT-01). */
         private val onClip = view.toSurface(downX - view.left, downY).let { (x, y) -> view.layer.covers(surface, x, y) }
+        override fun shown(on: Id, s: BrushStyle) = view.shown(on, s)
+        override fun under(vx: Float, vy: Float) = toSurface(vx, vy).let { (x, y) -> view.layer.topAt(surface, x, y) } ?: surface
         override val live get() = view.live
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToSurface().apply { preTranslate(-view.left.toFloat(), 0f) }
         override fun stack(erasing: Boolean): SurfaceStack {
-            val l = view.layout!!
-            val page = MmRect(0.0, 0.0, l.widthMm, l.heightMm)
+            val page = paper
             // Only what is in the Bible panel, on the page or hanging off it: a stroke never runs on under the margin.
             val panel = Region.rect(MmRect(view.ox, -1e9, view.ox + view.width / view.pxPerMm, 1e9))
             // ENG-15: a shaped surface takes ink only inside its outline (bound scrolls are rectangles).
             return SurfaceStack(view.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(page) and view.outline?.let(Region::outline))), within = panel)
         }
-        override val paper get() = view.layout!!.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) }
+        override val paper get() = view.layout!!.paper
         override fun newMark(action: Id, pen: Pen): Pair<Mark, List<Op>> {
             if (onClip) return Mark(Id.new(), action, pen.styleId, keepsake = pen.keepsake) to emptyList()
             // ANNO-05, ANNO-11: the mark joins the focused note, or creates the armed one.
@@ -182,9 +184,9 @@ class StudyInput(
         override fun eraserCursor(at: Triple<Float, Float, Float>?) { view.eraser = at?.let { Triple(it.first - view.left, it.second, it.third) }; statsFromWriter(); view.invalidate() }
         // The page and what hangs off it within the Bible panel, as stack() allows: wet ink never shows over the margin.
         override fun wetArea(): Path {
-            val l = view.layout!!
+            val l = paper
             val inv = Matrix().also { viewToSurface().invert(it) }
-            val r = RectF(0f, 0f, l.widthMm.toFloat(), l.heightMm.toFloat()).also { inv.mapRect(it) }
+            val r = RectF(l.minX.toFloat(), 0f, l.maxX.toFloat(), l.maxY.toFloat()).also { inv.mapRect(it) }
             val panel = RectF(view.left.toFloat(), view.top.toFloat(), view.right.toFloat(), view.bottom.toFloat())
             if (!r.intersect(panel)) r.setEmpty()
             val over = Path().also { view.layer.addHanging(it, surface, view.pxPerMm) }
@@ -201,6 +203,8 @@ class StudyInput(
         override val live get() = m.live
         override val pxPerMm get() = m.pxPerMm
         override fun viewToSurface() = m.viewToSection(sec, marginLeft)
+        override fun shown(on: Id, s: BrushStyle) = view.shown(on, s, m.layer)
+        override fun under(vx: Float, vy: Float) = toSurface(vx, vy).let { (x, y) -> m.layer.topAt(surface, x, y) } ?: surface
         override val paper get() = MmRect(0.0, 0.0, m.widthFrom(sec, 0.0), 1e9)
         // Nothing crosses the ruled line or the vertical rule: the writable area starts at the origin.
         override fun stack(erasing: Boolean) = SurfaceStack(m.layer.stack(surface, erasing = erasing) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(MmRect(0.0, 0.0, 100_000.0, 100_000.0)))))

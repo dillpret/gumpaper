@@ -89,7 +89,7 @@ internal class PaperThings(table: StudyTable, private val reading: ReadingPlace,
     fun pagePlace() =
         ClipPlace(input.clipGestures, page.layer, doc, bible.id, { listOf(page.clipPainter, margin.clipPainter) }, { page.chromeTopPx }) settle@{ _, to ->
             val l = page.layout ?: return@settle null
-            Overhang.settled(to, MmRect(0.0, 0.0, l.widthMm, l.heightMm))?.let { it to emptyList() }
+            Overhang.settled(to, l.paper)?.let { it to emptyList() }
         }
 
     /** A note's margin section: a clipping stays in its section's writing area. */

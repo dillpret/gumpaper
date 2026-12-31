@@ -4,6 +4,18 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 1.4.0
+
+- You can change how a Bible or notebook looks after it is bound: its paper colour and texture, the colours of its text, lines and margins, its magic margin, and its cover. Hold a finger on the book in your bag and tap Change this Bible or Change this notebook, or tap Change above a notebook's pages.
+- A bound notebook can have larger pages, endless ones or another ruling, and smaller pages as far as everything on them still fits.
+- The blank margins beside a Bible's text can be made wider, or narrower as far as nothing is written or placed there.
+- Your own page shows every choice before you use it. Nothing you wrote or placed moves, and Undo takes the whole change back.
+- Going from light to dark paper, or back, can keep your writing readable. Ink that would be lost is shown lighter or darker in the same hue, and is itself again on its old paper. You can turn that off.
+- Notebooks have more rulings: handwriting guides, with a broken line halfway between the lines, slanted dots for drawing, and two columns. The ruling can leave blank paper on every side or on each side as you choose, and a page can have a rule across its top, its foot or both.
+- The margin line can stand further in or out, in any colour.
+- Where a notebook shows one page at a time, a finger that swipes past the side of the page turns it, and the next page slides in. The arrows slide pages in too.
+- Lines in a dark magic margin can be seen.
+
 ## 1.3.0
 
 - Making a sticker has a new place. The card lies on the desk like a book cover, with your whole bag behind the satchel, so you can use any pen, tape, other stickers and lettering on it. Everything on the card becomes part of the sticker.

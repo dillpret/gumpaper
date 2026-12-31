@@ -39,7 +39,7 @@ internal class StudyTable(
     val satchel: SatchelView,
 ) {
     val context get() = screen.context
-    val history: History = Edits.loadHistory(graph.reader, bible.id, HISTORY_DEPTH, graph::noUndo)
+    val history: History = Edits.loadHistory(graph.reader, bible.id, Edits.STEPS_KEPT, graph::noUndo)
     val doc = Document(graph.reader, graph.saves, history)
     val page = StudyView(context, graph.budget, graph.meshes, graph.reader, doc, graph.standIns)
     val ipv = InProgressStrokesView(context)
@@ -69,8 +69,4 @@ internal class StudyTable(
     }
 
     fun say(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-
-    private companion object {
-        const val HISTORY_DEPTH = 500
-    }
 }

@@ -17,8 +17,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.BuildConfig
 import app.gumpaper.app.backup.BackupView
+import app.gumpaper.app.create.BibleChange
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.create.BindingWorkshop
+import app.gumpaper.app.create.BoundWorkshop
+import app.gumpaper.app.create.NotebookChange
 import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.graph.TrialDesk
@@ -34,6 +37,7 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.debug.Watch
 import app.gumpaper.core.debug.What
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BookKind
 import app.gumpaper.core.notes.NoteFocus
 import app.gumpaper.store.NewerSchemaException
 import app.gumpaper.store.NotebookShelf
@@ -135,6 +139,8 @@ class MainActivity : Activity() {
             s.onNewBible = { BibleSetup.draftLike(graph, s.bible)?.let { showBinding(it, firstLaunch = false) } }
             s.onBackups = ::showBackups
             s.onNewNotebook = { showNotebookBinding(s.bible) }
+            s.onChangeBook = { showChange(it, over = s.bible) }
+            s.onOpenAgain = { openAgain(s) }
             s.pictures.onPickPicture = ::pickPicture
             s.onOpenBible = { b -> if (b.id != s.bible.id) openStudy(b) }
             // A place in another Bible (a history place, a clipping of a Keepsake) is gone to after any notebook it reopens.
@@ -171,6 +177,8 @@ class MainActivity : Activity() {
     }
 
     internal var notebookBinding: NotebookWorkshop? = null
+    /** The workshop for changing a bound book, when open. */
+    internal var change: BoundWorkshop<*>? = null
         private set
 
     /**
@@ -187,6 +195,22 @@ class MainActivity : Activity() {
             onBound = { nb -> endNotebookBinding(); openStudy(over); study?.run { openNotebook(nb); bag.finishCover(nb) } },
             onLater = { endNotebookBinding(); openStudy(over) },
         ).also { show(it); it.requestApplyInsets() }
+    }
+
+    /** Changing a book that is bound (CREATE-12), and back to where it was opened from, over the Bible [over]. */
+    internal fun showChange(book: Book, over: Book) {
+        study?.remember(); study?.release(); study = null
+        graph.onSaveThread { graph.saves.flush() }
+        val done = { change?.release(); change = null; openStudy(over) }
+        change = (if (book.kind == BookKind.NOTEBOOK) NotebookChange(this, graph, book, done) else BibleChange(this, graph, book, done)).also { show(it); it.requestApplyInsets() }
+    }
+
+    /** Opens [s] anew at the same place, unless what was just undone is not saved yet: it still shows the book as it was then. */
+    private fun openAgain(s: StudyScreen) {
+        if (study !== s) return
+        s.remember()
+        graph.onSaveThread { graph.saves.flush() }
+        if (graph.saves.unsaved == 0) openStudy(s.bible)
     }
 
     private fun endNotebookBinding() { notebookBinding?.release(); notebookBinding = null }
@@ -294,6 +318,7 @@ class MainActivity : Activity() {
         // NAV-11 lives in the study screen; Back never exits, closes or backgrounds GumPaper (NAV-03).
         binding?.let { it.back(); return }
         notebookBinding?.let { it.back(); return }
+        change?.let { it.back(); return }
         study?.back()
     }
 
@@ -360,6 +385,7 @@ class MainActivity : Activity() {
         study?.release(); study = null
         binding?.release(); binding = null
         endNotebookBinding()
+        change?.release(); change = null
         closeBackups()
         super.onDestroy()
     }

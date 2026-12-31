@@ -128,6 +128,7 @@ internal class TableMenus(private val table: Worktable) {
         val isDefault = desk.defaultId() == b.book.id
         menu(x, y, "Bible", listOf(
             entry(Icon.DONE, if (isDefault) "Your default Bible" else "Make default Bible", enabled = !isDefault) { desk.setDefault(b.book.id); table.invalidate() },
+            entry(Icon.EDIT, "Change this Bible") { desk.change(b.book) },
             // CREATE-07: covers stay decoratable after binding.
             cover(b, x, y) { c -> desk.restyleCover(b.book.id, coverArgb = c) },
             *standing(at),
@@ -141,6 +142,7 @@ internal class TableMenus(private val table: Worktable) {
     private fun notebook(desk: BibleDesk, at: BagBook, x: Float, y: Float) {
         val b = at.cover
         menu(x, y, "Notebook", listOf(
+            entry(Icon.EDIT, "Change this notebook") { desk.change(b.book) },
             cover(b, x, y) { c -> desk.restyleNotebookCover(b.book.id, c) },
             *standing(at),
             entry(Icon.THROW_AWAY, "Delete notebook", danger = true) { shop.confirmTrashNotebook(b.book) },

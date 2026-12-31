@@ -36,8 +36,8 @@ import java.io.DataOutputStream
  * ops get new tags. Stored ink inside an edit keeps its StrokeCodec bytes unchanged.
  */
 object EditCodec {
-    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28); 7 whether a clipping is unfinished (CLIP-14, PASTE-03). 8 leaves the verses out of pasted text and adds a finished clipping's printed lines. Older edits still decode. */
-    private const val FORMAT = 8
+    /** 2 adds the surface outline (ENG-15); 3 a clipping's taped flag (WU-23); 4 a pasted clipping's text (WU-33); 5 a clipping's shape, edge and frame (WU-26); 6 a placed object's Keepsake (WU-28); 7 whether a clipping is unfinished (CLIP-14, PASTE-03). 8 leaves the verses out of pasted text and adds a finished clipping's printed lines. 9 adds changes to a bound book (CREATE-12). Older edits still decode. */
+    private const val FORMAT = 9
     private const val ADD_MARK = 1
     private const val REMOVE_MARK = 2
     private const val REPLACE_PORTIONS = 3
@@ -61,6 +61,7 @@ object EditCodec {
     private const val SET_CONTAINER = 21
     private const val SET_KEPT = 40
     private const val SET_INK = 41
+    private const val SET_BINDING = 42
     // 22 was a value of the old label table, whose kind only its key told; its undo steps ended with it (schema 20).
     private const val ADD_SURFACE = 23
     private const val REMOVE_SURFACE = 24
@@ -118,9 +119,8 @@ object EditCodec {
                 is Op.RemoveSurface -> { o.writeByte(REMOVE_SURFACE); o.surface(op.surface) }
                 is Op.SetSurfaceOrder -> { o.writeByte(SET_SURFACE_ORDER); o.id(op.surface); o.writeUTF(op.from); o.writeUTF(op.to) }
                 is Op.TrashSurface -> { o.writeByte(TRASH_SURFACE); o.surface(op.surface); o.longOrNull(op.from); o.longOrNull(op.to) }
-                is Op.AddHeading -> { o.writeByte(ADD_HEADING); o.heading(op.heading) }
-                is Op.RemoveHeading -> { o.writeByte(REMOVE_HEADING); o.heading(op.heading) }
-                is Op.SetHeading -> { o.writeByte(SET_HEADING); o.heading(op.from); o.heading(op.to) }
+                is Op.AddHeading, is Op.RemoveHeading, is Op.SetHeading -> o.onHeading(op)
+                is Op.SetBinding -> { o.writeByte(SET_BINDING); o.id(op.book); o.choices(op.from); o.choices(op.to) }
             }
         }
         return bytes.toByteArray()
@@ -171,6 +171,7 @@ object EditCodec {
                 ADD_HEADING -> Op.AddHeading(i.heading(outlines))
                 REMOVE_HEADING -> Op.RemoveHeading(i.heading(outlines))
                 SET_HEADING -> Op.SetHeading(i.heading(outlines), i.heading(outlines))
+                SET_BINDING -> Op.SetBinding(i.id(), i.choices(), i.choices())
                 else -> error("unknown op tag $tag")
             }
         }
@@ -180,6 +181,8 @@ object EditCodec {
 
     private fun DataOutputStream.str(v: String?) { writeBoolean(v != null); if (v != null) writeUTF(v) }
     private fun DataInputStream.str(): String? = if (readBoolean()) readUTF() else null
+    private fun DataOutputStream.choices(m: Map<String, String?>) { writeInt(m.size); for ((k, v) in m) { writeUTF(k); str(v) } }
+    private fun DataInputStream.choices(): Map<String, String?> = List(readInt()) { readUTF() to str() }.toMap()
     private fun DataOutputStream.blob(v: ByteArray?) { writeInt(v?.size ?: -1); if (v != null) write(v) }
     private fun DataInputStream.blob(): ByteArray? { val n = readInt(); return if (n < 0) null else ByteArray(n).also { readFully(it) } }
     private fun DataOutputStream.longOrNull(v: Long?) { writeBoolean(v != null); if (v != null) writeLong(v) }
@@ -228,6 +231,13 @@ object EditCodec {
 
     private fun DataOutputStream.heading(h: Heading) { surface(h.surface); writeByte(h.level); writeDouble(h.xMm); writeDouble(h.yMm); longOrNull(h.trashedAt) }
     private fun DataInputStream.heading(outlines: Boolean) = Heading(surface(outlines), readUnsignedByte(), readDouble(), readDouble(), longOrNull())
+
+    private fun DataOutputStream.onHeading(op: Op) = when (op) {
+        is Op.AddHeading -> { writeByte(ADD_HEADING); heading(op.heading) }
+        is Op.RemoveHeading -> { writeByte(REMOVE_HEADING); heading(op.heading) }
+        is Op.SetHeading -> { writeByte(SET_HEADING); heading(op.from); heading(op.to) }
+        else -> error("${op::class.simpleName} is not about a heading")
+    }
 
     /** A change to what the bag wears. */
     private fun DataOutputStream.onBag(op: Op) = when (op) {
