@@ -70,11 +70,20 @@ internal class PageSizes(private val screen: MmSize, private val least: MmSize =
 /** How large the pages are and how they are gone through; [note] is said above it all. */
 internal fun OptionRows<NotebookBinding>.pages(sizes: PageSizes, note: String? = null) = group("Pages") {
     note?.let(::explain)
+    endlessSides(sizes)
+    goingThrough()
+    paperSize(sizes)
+    pageNumbers()
+}
+
+private fun OptionRows<NotebookBinding>.endlessSides(sizes: PageSizes) {
     choice("endless", "Page height", "Every page can end at a set height or go on downwards for ever, so that nothing you write runs out of room. Endless pages are shown one at a time and turned with the arrows at the top.",
         listOf("tall finite" to "Fixed", "tall infinite" to "Endless"), { if (it.heightMm == null) "tall infinite" else "tall finite" }) { b, v -> sizes.endlessHeight(b, v == "tall infinite") }
     choice("endless", "Page width", "Every page can end at a set width or go on to the right for ever.",
         listOf("wide finite" to "Fixed", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }) { b, v -> sizes.endlessWidth(b, v == "wide infinite") }
-    goingThrough()
+}
+
+private fun OptionRows<NotebookBinding>.paperSize(sizes: PageSizes) {
     choice("size", "Page size", "Paper sizes as in a stationery shop. Screen matches this tablet held sideways.",
         sizes.offered.map { it.code to it.label }, { it.sizeCode }, enabled = { it.widthMm != null || it.heightMm != null }) { b, v -> sizes.ofSize(b, v) }
     choice("turn", "Orientation", "Upright (portrait) or sideways (landscape) pages.",
@@ -84,5 +93,4 @@ internal fun OptionRows<NotebookBinding>.pages(sizes: PageSizes, note: String? =
         enabled = { it.sizeCode == PageSize.CUSTOM.code && it.widthMm != null }, hides = true) { b, v -> b.copy(widthMm = v) }
     slider("Custom height", "Any height in millimetres.", sizes.heights, { it.heightMm ?: 0.0 },
         enabled = { it.sizeCode == PageSize.CUSTOM.code && it.heightMm != null }, hides = true) { b, v -> b.copy(heightMm = v) }
-    pageNumbers()
 }

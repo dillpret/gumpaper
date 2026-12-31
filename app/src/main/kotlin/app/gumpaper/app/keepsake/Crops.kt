@@ -93,6 +93,16 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
         return Paper(BibleArt(PrintedText(l, graph.fonts, b.textColours()), b.paperArgb or OPAQUE, b.paperTexture), b.paperArgb or OPAQUE, b.ink, l.paper, lying, layout = l)
     }
 
+    /** Where a picture [want] long starts to show [from] to [to], on a paper that runs as [paper] says. */
+    private fun start(from: Double, to: Double, want: Double, paper: Pair<Double, Double>?): Double {
+        // Something longer than the picture shows from its beginning.
+        val at = if (to - from + ROUND_MM > want) from - ROUND_MM / 2 else (from + to - want) / 2
+        val (first, end) = paper?.takeIf { it.second < FAR } ?: return at
+        return if (end - first < want) (first + end - want) / 2
+            // On the paper, unless the uses are on something hanging off its edge (OBJECT-27).
+            else at.coerceIn(minOf(first, from - ROUND_MM / 3), maxOf(end - want, to + ROUND_MM / 3 - want))
+    }
+
     /** The piece of paper shown for [r]: its uses with what is round them, wide enough to read, never off the paper. */
     private fun region(r: KeepsakeUses.Result, size: MmRect?, aspect: Double, textLeft: Double? = null, box: MmRect = r.box): MmRect {
         val least = if (r.paper == null) BookArt.W + 4.0 else READABLE_MM
@@ -100,15 +110,8 @@ class Crops(private val graph: AppGraph, private val art: BagArt, private val co
         val most = if (box == r.box) MOST_MM else maxOf(MOST_MM, box.width + 2 * TEXT_EDGE_MM)
         val w = maxOf(least, box.width + 2 * ROUND_MM, (box.height + 2 * ROUND_MM) * aspect).coerceAtMost(most)
         val h = w / aspect
-        fun start(from: Double, to: Double, want: Double, first: Double?, end: Double?): Double {
-            // Something longer than the picture shows from its beginning.
-            val at = if (to - from + ROUND_MM > want) from - ROUND_MM / 2 else (from + to - want) / 2
-            return if (first == null || end == null || end >= FAR) at else if (end - first < want) (first + end - want) / 2
-                // On the paper, unless the uses are on something hanging off its edge (OBJECT-27).
-                else at.coerceIn(minOf(first, from - ROUND_MM / 3), maxOf(end - want, to + ROUND_MM / 3 - want))
-        }
         val open = r.paper?.kind == SurfaceKind.PAGE
-        var x = start(box.minX, box.maxX, w, size?.minX, size?.maxX); var y = start(box.minY, box.maxY, h, size?.minY, size?.maxY)
+        var x = start(box.minX, box.maxX, w, size?.let { it.minX to it.maxX }); var y = start(box.minY, box.maxY, h, size?.let { it.minY to it.maxY })
         // Verses taller than the picture show from their start, but never without the thing beside them.
         if (box != r.box) y = maxOf(y, minOf(r.box.maxY + ROUND_MM / 3 - h, r.box.minY - ROUND_MM / 3))
         // The lines of a Bible page or a clipping read from their start where the uses leave room for it.

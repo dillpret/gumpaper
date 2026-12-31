@@ -179,7 +179,7 @@ class ChangeBookTest {
 
     @Test fun aBiblesMarginsNarrowToTheWriting() = launch {
         val bible = st { bible }; val was = BibleShelf.binding(graph.reader, bible.id)!!
-        st { jumpTo(0, 1) }
+        st { jumpTo(0, 1); marginPanel.setSplit(0.6, collapsed = true) }
         val words = st { page.layout!!.runs.take(50).map { it.x } }
         st { desk.change(bible) }
         waitFor("the workshop") { on { (change as? BibleChange)?.preview?.settled == true } }
@@ -194,8 +194,7 @@ class ChangeBookTest {
         shot("99a-bible-slim-margin")
         // Something written at the edge holds the margin where it is.
         write("here", st { ((page.layout!!.widthMm - 12.0 - page.ox) * page.pxPerMm).toFloat() }.coerceAtMost(st { page.width * 0.9f }), st { page.height * 0.4f }, 14f)
-        waitFor("saved") { graph.saves.unsaved == 0 }
-        assertTrue(Reach.margins(graph.reader, bible.id, BibleShelf.binding(graph.reader, bible.id)!!).right > 6.0)
+        waitFor("the margin held") { Reach.margins(graph.reader, bible.id, BibleShelf.binding(graph.reader, bible.id)!!).right > 6.0 }
         st { while (undo()) if (doc.lastStep?.rebinds == true) break }
         waitFor("the old margins") { BibleShelf.binding(graph.reader, bible.id) == was && on { study?.page?.let { it.pxPerMm > 0f && it.layout?.leftMm == 0.0 } == true } }
         st { while (undo()) Unit }
