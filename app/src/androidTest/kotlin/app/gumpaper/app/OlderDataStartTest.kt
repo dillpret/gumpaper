@@ -16,17 +16,15 @@ import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * Starts the app on data saved by earlier builds, as after an update: the tablet's own SQLite
  * upgrades it, and the Bible, bag and notebook in it are drawn. OlderDataTest in the store module
- * tries every kept database without a device; this one needs only the two that differ most.
+ * tries every kept database without a device; this one needs only those that differ most.
  */
 @RunWith(AndroidJUnit4::class)
-@Ignore("Off until 1.0: nothing saved before then has to be kept. See the README.")
 class OlderDataStartTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
 
@@ -86,7 +84,9 @@ class OlderDataStartTest {
         for (book in NotebookShelf.notebooks(graph.reader, bag)) {
             on(s) { a -> a.study!!.openNotebook(book) }
             waitFor("the notebook drawn") { on(s) { a -> a.study!!.notebook?.view?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
-            assertTrue(on(s) { a -> a.study!!.notebook!!.view.pages.size } >= 2)
+            // An endless notebook is one page; the others have a blank one waiting after the last.
+            val (paged, pages) = on(s) { a -> a.study!!.notebook!!.let { it.binding.paged to it.view.pages.size } }
+            assertTrue("$pages pages, paged: $paged", if (paged) pages >= 2 else pages == 1)
         }
     }
 
@@ -95,4 +95,7 @@ class OlderDataStartTest {
 
     /** The last data before printed pages changed format: every build from 22 December refused it at first. */
     @Test fun opensDataFromBeforeLayoutFormat2() = opens("v14-layout1-edit5-stroke1-typed1-label2-decor0")
+
+    /** What 1.0 itself saves: the first data that no update may lose. */
+    @Test fun opensWhatVersionOneSaved() = opens("v21-layout2-edit8-stroke1-typed2-label1-decor2")
 }
