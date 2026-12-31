@@ -213,20 +213,20 @@ object HeavyDataset {
     }
 
     /** A slightly wavering line from [x0] to [x1] at [y], sampled every half millimetre. */
-    private fun line(rnd: Random, x0: Double, x1: Double, y: Double): List<Pair<Double, Double>> {
+    internal fun line(rnd: Random, x0: Double, x1: Double, y: Double): List<Pair<Double, Double>> {
         val n = max(2, ((x1 - x0) / 0.5).toInt())
         val wob = rnd.nextDouble() * 6.28
         return (0..n).map { k -> val x = x0 + (x1 - x0) * k / n; x to y + sin(wob + k * 0.15) * 0.25 }
     }
 
     /** A word-like squiggle [w] wide on the writing line at [y]. */
-    private fun word(rnd: Random, x: Double, y: Double, w: Double): List<Pair<Double, Double>> {
+    internal fun word(rnd: Random, x: Double, y: Double, w: Double): List<Pair<Double, Double>> {
         val n = max(6, (w / 0.35).toInt())
         val f = 1.2 + rnd.nextDouble()
         return (0..n).map { k -> val t = k.toDouble() / n; x + w * t to y - 1.6 - sin(t * w * f) * 1.4 }
     }
 
-    private fun portion(id: Id, mark: Id, surface: Id, pts: List<Pair<Double, Double>>, style: BrushStyle): InkPortion {
+    internal fun portion(id: Id, mark: Id, surface: Id, pts: List<Pair<Double, Double>>, style: BrushStyle): InkPortion {
         val ox = pts.first().first; val oy = pts.first().second
         val xs = FloatArray(pts.size) { (pts[it].first - ox).toFloat() }
         val ys = FloatArray(pts.size) { (pts[it].second - oy).toFloat() }

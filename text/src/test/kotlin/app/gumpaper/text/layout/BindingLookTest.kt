@@ -20,3 +20,22 @@ class BindingLookTest {
         assertEquals(start, day, "back to light restores the default colours")
     }
 }
+
+/** MARGIN-15, CREATE-08: the magic margin's paper can follow the page's (Dillon, 2026-12-30). */
+class MarginLikePageTest {
+    @Test fun followsWhateverThePageBecomes() {
+        val own = BibleBinding(paperTexture = "linen")
+        assertEquals(own, own.matched(), "a margin with its own paper keeps it")
+        val same = own.copy(marginLikePage = true).matched()
+        assertEquals(same.paperArgb, same.marginPaperArgb); assertEquals("linen", same.marginTexture)
+        val night = same.withLook(true)
+        assertEquals(night.paperArgb, night.marginPaperArgb, "also when the look changes")
+        assertEquals(own.layoutOnly(), same.layoutOnly(), "the layout never changes")
+    }
+
+    @Test fun isSavedWithTheBinding() {
+        val b = BibleBinding(marginTexture = "laid", marginLikePage = true)
+        assertEquals(b, BibleBindingJson.decode(BibleBindingJson.encode(b)))
+        assertFalse(BibleBindingJson.decode("{}").marginLikePage)
+    }
+}
