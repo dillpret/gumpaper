@@ -4,6 +4,16 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 1.3.0
+
+- Making a sticker has a new place. The card lies on the desk like a book cover, with your whole bag behind the satchel, so you can use any pen, tape, other stickers and lettering on it. Everything on the card becomes part of the sticker.
+- A sticker can start from a shape: label, tag, circle, star, heart or rectangle, in any colour.
+- The inside of a drawing, such as a heart's outline, can be see-through, filled like the border, or have a colour of its own. The border can have any colour too. You see all of it at once, and can still change it later on the sticker's bench.
+- Tape can have torn ends. Every end tears a little differently.
+- Each side of a photo, paper or clipping can have its own edge, for example a torn foot under three straight sides, or punch holes along the top. Open Advanced under the edge choices.
+- The edge and frame that new photos start with can be set, and separately those of new clippings. Choose them on any piece and tap Use for new photos or Use for new clippings.
+- On the bench, turn the sample of your tape, sticker or paper with two fingers to see it at an angle.
+
 ## 1.2.0
 
 - Bibles and notebooks no longer have page edges, neither gilt, coloured nor plain. They are gone from the bag, from the open book and from the binding workshops. Books you have already bound simply show without them. A closed sticker book has lost its strip of pages too.

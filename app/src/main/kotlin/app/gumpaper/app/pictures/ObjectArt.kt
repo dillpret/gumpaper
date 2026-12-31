@@ -102,28 +102,30 @@ class ObjectArt(private val pictures: PictureStore, val letters: LetterArt) {
         val apart = cutOut && look.coated
         if (apart) c.saveLayer(0f, 0f, size.width.toFloat(), size.height.toFloat(), null)
         val framed = look.framed; val edged = look.edged
-        if (edged) {
-            val window = ObjectShape.window(size, look).toPath()
-            c.save()
-            // What lies beneath is read from the picture this is drawn into: a border must not be painted over what shows through.
-            if (look.showsThrough) c.clipOutPath(window)
-            val edge = if (framed) look.frameArgb or OPAQUE else look.borderArgb or OPAQUE
-            c.drawColor(edge)
-            c.restore()
-            // Under the drawing's own soft edge, or a hairline of the page would show between the two.
-            if (look.openInside) c.drawPath(window, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = SEAM_MM; color = edge })
-            c.save(); c.clipPath(window)
-        }
+        if (edged) { val window = ObjectShape.window(size, look).toPath(); drawEdging(c, look, window); c.save(); c.clipPath(window) }
         val open = look.openInside && look.coated
         if (open) c.saveLayer(null, null)
         drawSheet(c, o, bag, k, region, renderer, outline, path, beneath, pageArgb)
-        if (apart || open) c.saveLayer(null, ATOP)
+        val layered = apart || open
+        if (layered) c.saveLayer(null, ATOP)
         drawFinish(c, look, outline.bounds, region, k)
-        if (apart || open) { c.restore(); c.restore() }
+        if (layered) { c.restore(); c.restore() }
         if (edged) c.restore()
         if (framed && k > 2) CutArt.drawOpening(c, look, ObjectShape.window(size, look).toPath(), k)
         // Creases run across a frame too.
         if (edged && !look.openInside) Crinkle.draw(c, look, outline.bounds, region, k)
+    }
+
+    /** The frame or the border of [look], round its [window]. */
+    private fun drawEdging(c: Canvas, look: ObjectLook, window: Path) {
+        val edge = (if (look.framed) look.frameArgb else look.borderArgb) or OPAQUE
+        c.save()
+        // What lies beneath is read from the picture this is drawn into: a border must not be painted over what shows through.
+        if (look.showsThrough) c.clipOutPath(window)
+        c.drawColor(edge)
+        c.restore()
+        // Under the drawing's own soft edge, or a hairline of the page would show between the two.
+        if (look.openInside) c.drawPath(window, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = SEAM_MM; color = edge })
     }
 
     private val ObjectLook.framed get() = frame != FrameStyle.NONE && frameMm > 0

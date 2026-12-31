@@ -115,6 +115,8 @@ internal class StickerCard(private val art: BagArt) : DecorStore {
             if (p.inside == Inside.CLEAR) c.clipOutPath(cut.edge)
             if (p.borderMm > 0) { paint.color = p.borderArgb or OPAQUE; c.drawPath(cut.border, paint) }
             c.restore()
+            // Under the drawing's own soft edge, as on the finished sticker.
+            if (p.borderMm > 0 && p.inside == Inside.CLEAR) { paint.style = Paint.Style.STROKE; paint.strokeWidth = SEAM_MM; c.drawPath(cut.edge, paint); paint.style = Paint.Style.FILL }
             if (p.inside != Inside.CLEAR) { paint.color = p.behindArgb or OPAQUE; c.drawPath(cut.edge, paint) }
         }
         drawStart(c, p)
@@ -177,7 +179,7 @@ internal class StickerCard(private val art: BagArt) : DecorStore {
 
     /** The edge of what is drawn with all it goes round, in millimetres from the corner of [a], or null when there is nothing solid. */
     private fun round(a: Alpha, k: Double): Outline? =
-        Contour.around(a.a, a.w, a.h, (GAP_MM * k).toFloat()).map { Contour.simplify(it, 0.4) }.filter { it.size >= 6 }
+        Contour.around(a.a, a.w, a.h, (GAP_MM * k).toFloat()).map { Contour.simplify(it, 0.3) }.filter { it.size >= 6 }
             .map { r -> DoubleArray(r.size) { (r[it] / k).coerceIn(0.0, (if (it % 2 == 0) a.w else a.h) / k) } }.takeIf { it.isNotEmpty() }?.let(::Outline)
 
     // ---- Making it ----
@@ -206,7 +208,8 @@ internal class StickerCard(private val art: BagArt) : DecorStore {
         private const val CARD = 0xFFE4DAC4.toInt()
         private const val OPAQUE = 0xFF000000.toInt()
         private const val EDGE_MM = 1.5f
-        private const val TRACE_PX = 5.0
+        private const val TRACE_PX = 8.0
+        private const val SEAM_MM = 0.24f
         private const val UNDER_PX = 10.0
         /** Lines that end this close to each other go round what is between them. */
         private const val GAP_MM = 3.0

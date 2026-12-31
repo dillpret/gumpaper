@@ -49,10 +49,15 @@ internal object SideEdges {
         CutEdge.TORN -> if (face) 2.0 else 1.6
         // Clear of its ragged ends, or the two would run through each other.
         CutEdge.NOTEBOOK -> if (other == CutEdge.STRAIGHT || other == CutEdge.NOTEBOOK) 0.0 else 0.95
-        CutEdge.STRAIGHT -> if (face) -PAST_MM else 0.0
-        CutEdge.DECKLED -> if (face) -PAST_MM else 0.6
-        CutEdge.PINKED -> if (face) -PAST_MM else ObjectShape.PINK_DEEP_MM
-        CutEdge.SCALLOPED -> if (face) -PAST_MM else ObjectShape.SCALLOP_DEEP_MM
+        else -> if (face) -PAST_MM else cleanDepth(e)
+    }
+
+    /** The same for an edge that is cut, not torn. */
+    private fun cleanDepth(e: CutEdge) = when (e) {
+        CutEdge.DECKLED -> 0.6
+        CutEdge.PINKED -> ObjectShape.PINK_DEEP_MM
+        CutEdge.SCALLOPED -> ObjectShape.SCALLOP_DEEP_MM
+        else -> 0.0
     }
 
     /** One end of a side: how far short of the corner its cut stops, and how deep it is there. */

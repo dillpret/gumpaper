@@ -72,8 +72,8 @@ class PadBench(
         isClickable = true
         scratch.piece = ScratchSheet.Piece(pictures.art, pictures.bag, kind) { draft }
         val title = when (tool) { ToolType.STICKY_NOTE -> "Sticky notes"; ToolType.SCRAP -> "Paper pad"; ToolType.TAPE -> "Roll of tape"; else -> "Sticker" }
-        val note = if (tool == ToolType.TAPE) "Drag the strip about with a finger and write on it with the pen. Tape already on your pages stays as it is."
-            else "Drag it about with a finger and write on it with the pen. Pieces already on your pages stay as they are."
+        val note = if (tool == ToolType.TAPE) "Drag the strip about with a finger, turn it with two, and write on it with the pen. Tape already on your pages stays as it is."
+            else "Drag it about with a finger, turn it with two, and write on it with the pen. Pieces already on your pages stay as they are."
         addView(BenchLayout.lay(context, title, note, null, scroll, scratch,
             onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done", extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         build()

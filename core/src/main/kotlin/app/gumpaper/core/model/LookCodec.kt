@@ -55,21 +55,27 @@ object LookCodec {
         fun f(k: String, v: Float) = m[k]?.toFloat() ?: v
         fun colour(k: String, v: Int) = m[k]?.toUInt(16)?.toInt() ?: v
         val material = m["material"]?.let { codeOf<Material>(it) } ?: PLAIN.material
-        return ObjectLook(
+        val first = ObjectLook(
             picture = m["picture"], art = m["art"],
             crop = m["crop"]?.split(',')?.map { it.toDouble() }?.let { MmRect(it[0], it[1], it[2], it[3]) },
             shape = m["shape"]?.let { codeOf<CutShape>(it) } ?: PLAIN.shape, cornerMm = d("corner", PLAIN.cornerMm),
             cut = m["cut"]?.let { Outline.decode(Base64.getDecoder().decode(it)) },
-            edge = m["edge"]?.let { codeOf<CutEdge>(it) } ?: PLAIN.edge, sides = m["edges"]?.let(EdgeSides::decode),
+            edge = m["edge"]?.let { codeOf<CutEdge>(it) } ?: PLAIN.edge,
             frame = m["frame"]?.let { codeOf<FrameStyle>(it) } ?: PLAIN.frame, frameMm = d("frameMm", PLAIN.frameMm), frameArgb = colour("frameArgb", PLAIN.frameArgb),
             paperArgb = colour("paper", PLAIN.paperArgb), texture = f("texture", PLAIN.texture), crinkled = m["crinkled"] == "true",
             ruling = m["ruling"]?.let { codeOf<SheetRuling>(it) } ?: PLAIN.ruling, rulingMm = d("rulingMm", PLAIN.rulingMm),
             pattern = m["pattern"]?.let { codeOf<SheetPattern>(it) } ?: PLAIN.pattern, patternArgb = colour("patternArgb", PLAIN.patternArgb), patternMm = d("patternMm", PLAIN.patternMm),
             material = material, seeThrough = f("see", material.seeThrough), cloud = f("cloud", material.cloud), cutOff = f("cutOff", material.cutOff),
             finish = m["finish"]?.let { codeOf<Finish>(it) } ?: PLAIN.finish, borderMm = d("border", PLAIN.borderMm), seed = m["seed"]?.toInt() ?: PLAIN.seed,
-            borderArgb = colour("borderArgb", PLAIN.borderArgb), inside = m["inside"]?.let { codeOf<Inside>(it) }, insideArgb = colour("insideArgb", PLAIN.insideArgb),
             tapeEnd = m["end"]?.let { codeOf<TapeEnd>(it) },
             letters = m["letters"]?.let { Id.parse(it) },
         )
+        return since10(first, m, ::colour)
     }
+
+    /** What was added after version 1.0, on [l]; without it a piece looks as it did then. */
+    private fun since10(l: ObjectLook, m: Map<String, String>, colour: (String, Int) -> Int) = l.copy(
+        sides = m["edges"]?.let(EdgeSides::decode), inside = m["inside"]?.let { codeOf<Inside>(it) },
+        borderArgb = colour("borderArgb", PLAIN.borderArgb), insideArgb = colour("insideArgb", PLAIN.insideArgb),
+    )
 }
