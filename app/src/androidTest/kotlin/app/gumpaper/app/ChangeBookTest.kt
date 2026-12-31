@@ -88,6 +88,9 @@ class ChangeBookTest {
         }
     }
 
+    /** Waits until every stroke of [words] is saved on [page]: a stroke lands a moment after the pen lifts. */
+    private fun kept(page: Id, words: String) = waitFor("the writing kept") { graph.saves.unsaved == 0 && inkOf(page).size >= Handwriting.strokes(words, 0f, 0f, 1f).size }
+
     @Test fun aWrittenNotebookGoesOntoDarkPaperAndBack() = launch {
         val book = graph.onSaveThread { st -> NotebookShelf.newDraft(st, BibleSetup.firstBible(graph)!!.bag, NotebookBinding(), 1L, Id::new).also { NotebookShelf.bind(st, it.id, 1L, Id::new) } }
         made = book
@@ -95,10 +98,9 @@ class ChangeBookTest {
         waitFor("the notebook") { st { notebook!!.view.pxPerMm > 0f } }
         val (x, y) = st { ipv.width * 0.3f to ipv.height * 0.35f }
         write("notes on the psalm", x, y, 24f)
-        waitFor("the writing kept") { graph.saves.unsaved == 0 && st { notebook!!.stored.isNotEmpty() } }
         val page = st { notebook!!.pages.all[0].id }
+        kept(page, "notes on the psalm")
         val ink = inkOf(page)
-        assertTrue(ink.isNotEmpty())
 
         st { notebookOver.openPages() }; tap("Change this notebook")
         waitFor("the workshop") { on { (change as? NotebookChange)?.preview?.settled == true } }
@@ -129,6 +131,7 @@ class ChangeBookTest {
         val shown = st { notebook!!.binding.ink.of(style).argb }
         assertTrue(Legible.contrast(shown, DARK) >= Legible.MARKS && Legible.contrast(style.argb, DARK) < Legible.MARKS)
         write("and on dark", x, y + 120f, 24f)
+        kept(page, "notes on the psalmand on dark")
         shot("93-notebook-on-dark-paper")
 
         // Undo takes the new writing off, then the whole change; Redo gives it back.
@@ -145,8 +148,7 @@ class ChangeBookTest {
         st { openNotebook(book) }
         waitFor("the notebook") { st { notebook!!.view.pxPerMm > 0f } }
         val x = st { ipv.width * 0.55f }; write("near the right", x, st { ipv.height * 0.35f }, 24f)
-        waitFor("the writing kept") { graph.saves.unsaved == 0 && st { notebook!!.stored.isNotEmpty() } }
-        val page = st { notebook!!.pages.all[0].id }; val ink = inkOf(page)
+        val page = st { notebook!!.pages.all[0].id }; kept(page, "near the right"); val ink = inkOf(page)
         val reach = Reach.pages(graph.reader, book.id, NotebookBinding())
         assertTrue("$reach", reach.width > 80.0 && reach.height < 105.0)
 

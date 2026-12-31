@@ -11,6 +11,7 @@ import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.surface.PaperView
 import app.gumpaper.app.surface.TilePainter
+import app.gumpaper.app.surface.TouchRule
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmPoint
@@ -392,16 +393,40 @@ class NotebookView(
     /** Shows page [i] instead of the one there, where it was left or else from its top. False when it is there, or all of them are. */
     private fun turnTo(i: Int): Boolean {
         if (!turned || i == at || i !in pages.indices) return false
-        stopFling()
-        val fromX = ox; val fromY = oy
+        super.stopFling()
+        val fromX = ox; val fromY = oy; val was = at
         pages.getOrNull(at)?.let { left[it.id] = MmPoint(ox, oy) }
-        at = i
-        left[pages[i].id]?.let { ox = it.x; oy = it.y } ?: toTop()
+        goTo(i)
+        if (abs(i - was) == 1 && pxPerMm > 0f) slide.turned(was, i - was) else slide.settle()
         // Something still in the hand comes along, where it is on the screen.
         pending?.let { p -> pending = p.withSurface(p.surface.copy(parent = pages[i].id)).placedAt(xMm = p.xMm + ox - fromX, yMm = p.yMm + oy - fromY) as PlacedObject }
         moved()
         return true
     }
+
+    private fun goTo(i: Int) { at = i; left[pages[i].id]?.let { ox = it.x; oy = it.y } ?: toTop() }
+
+    // ---- Turning by finger, and sliding in (NOTE-11) ----
+
+    private val pull = EdgePull()
+    internal val slide = PageSlide(this, object : PageSlide.Book {
+        override val at get() = this@NotebookView.at
+        override val count get() = pages.size
+        override fun turnTo(i: Int) { this@NotebookView.turnTo(i) }
+        override fun draw(canvas: Canvas, i: Int) {
+            if (i == at) { drawPages(canvas); return }
+            val here = at; val x = ox; val y = oy
+            goTo(i); clamp(); drawPages(canvas)
+            this@NotebookView.at = here; ox = x; oy = y
+        }
+    })
+
+    override fun stopFling() { super.stopFling(); slide.settle(); pull.lands() }
+    override fun pinchBegins() { super.pinchBegins(); pull.pinches(); slide.settle() }
+    override fun dragged(dx: Float, dy: Float, went: Float) {
+        if (turned) pull.left(dx, dy, went, TouchRule.slop(context)).let { if (it != 0f) slide.pull(it) }
+    }
+    override fun letGo(vx: Float): Boolean = slide.letGo(vx)
 
     /** The page's top just below the controls; an endless width from its left edge. */
     private fun toTop() {
@@ -567,8 +592,9 @@ class NotebookView(
         return RectF(near((r.minX - ox) * k, width), near((r.minY - oy) * k, height), near((r.maxX - ox) * k, width), near((r.maxY - oy) * k, height))
     }
 
-    override fun onDraw(canvas: Canvas) {
-        onDrawn?.invoke()
+    override fun onDraw(canvas: Canvas) { onDrawn?.invoke(); slide.draw(canvas) }
+
+    private fun drawPages(canvas: Canvas) {
         val t0 = System.nanoTime()
         canvas.drawColor(Ui.DESK)
         val k = pxPerMm

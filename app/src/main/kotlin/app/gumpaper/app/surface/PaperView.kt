@@ -193,7 +193,7 @@ abstract class PaperView(
         moved()
     }
 
-    fun pinchBegins() { gestureLevel = TileGrid.levelFor(pxPerMm.toDouble()) }
+    open fun pinchBegins() { gestureLevel = TileGrid.levelFor(pxPerMm.toDouble()) }
     fun pinchEnds() { gestureLevel = null; invalidate() }
 
     fun fling(vx: Float, vy: Float) {
@@ -213,7 +213,12 @@ abstract class PaperView(
     }
 
     /** Stops the paper where it is, whether flung or gliding. */
-    fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
+    open fun stopFling() { scroller.forceFinished(true); glide?.cancel() }
+
+    /** One finger moved by ([dx], [dy]) and the paper went [went] of it sideways. Two fingers: [pinchBegins]. */
+    open fun dragged(dx: Float, dy: Float, went: Float) = Unit
+    /** The last finger lifts at [vx] pixels a second sideways. True when that was for something other than a fling. */
+    open fun letGo(vx: Float): Boolean = false
 
     override fun computeScroll() {
         if (!scroller.computeScrollOffset()) return

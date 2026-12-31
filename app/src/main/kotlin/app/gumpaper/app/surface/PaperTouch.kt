@@ -282,7 +282,9 @@ abstract class PaperTouch(
         velocity?.addMovement(e)
         val x = touching.x; val y = touching.y; val span = touching.span
         touching.track(e)
+        val ox = paper.ox
         paper.panBy(touching.x - x, touching.y - y)
+        if (touching.count == 1) paper.dragged(touching.x - x, touching.y - y, ((ox - paper.ox) * paper.pxPerMm).toFloat())
         if (span > 0f && touching.span > 0f) paper.zoomBy(touching.span / span, touching.x, touching.y)
     }
 
@@ -290,8 +292,9 @@ abstract class PaperTouch(
         cancelHold()
         if (mode == Mode.PAN && done) {
             if (!tapMoved) tap(e.x, e.y)
-            else if (touching.count <= 1) velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); paper.fling(it.xVelocity, it.yVelocity) }
-        }
+            else if (touching.count <= 1) velocity?.let { it.addMovement(e); it.computeCurrentVelocity(1000); if (!paper.letGo(it.xVelocity)) paper.fling(it.xVelocity, it.yVelocity) }
+            else paper.letGo(0f)
+        } else if (!done) paper.stopFling()
         dropVelocity()
         mode = Mode.NONE
         // Let go of the pinch's tile level a moment later, so a quick re-pinch keeps its tiles.
