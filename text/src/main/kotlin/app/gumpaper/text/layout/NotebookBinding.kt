@@ -36,13 +36,25 @@ data class NotebookBinding(
     val heightMm: Double? = PageSize.A5.heightMm,
     val paperArgb: Int = 0xFFFBF7EC.toInt(),
     val paperTexture: String = "vellum",
-    /** "blank", "lines", "grid" or "dots". */
+    /** "blank", "lines", "guides" (lines with a broken one halfway between), "grid", "dots" or "slanted" (dots of which every other row is shifted). */
     val ruling: String = "lines",
     val rulingSpacingMm: Double = 7.0,
     val rulingArgb: Int = 0x553A6EA5,
     /** An optional ruled margin line down the left of each page. */
     val marginLine: Boolean = false,
     val marginLineArgb: Int = 0x66C0504D,
+    /** How far the margin line stands in from the page's left edge. */
+    val marginLineMm: Double = 22.0,
+    /** Paper left blank round the ruling (CREATE-13): [blankLeftMm] on every side while [blankEven]. */
+    val blankEven: Boolean = true,
+    val blankLeftMm: Double = 0.0,
+    val blankRightMm: Double = 0.0,
+    val blankTopMm: Double = 0.0,
+    val blankFootMm: Double = 0.0,
+    /** A rule across the head or the foot of each page, and the ruling in two columns. */
+    val headRule: Boolean = false,
+    val footRule: Boolean = false,
+    val twoColumns: Boolean = false,
     val pageNumbers: Boolean = true,
     val coverArgb: Int = 0xFF3A4E6B.toInt(),
     val coverMaterial: String = "cloth",
@@ -101,6 +113,8 @@ object NotebookBindingJson {
         p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("ruling", b.ruling); p("rulingSpacingMm", b.rulingSpacingMm)
         p("rulingArgb", b.rulingArgb); p("marginLine", b.marginLine); p("marginLineArgb", b.marginLineArgb); p("pageNumbers", b.pageNumbers)
         p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial); p("inkReads", b.inkReads)
+        p("marginLineMm", b.marginLineMm); p("blankEven", b.blankEven); p("blankLeftMm", b.blankLeftMm); p("blankRightMm", b.blankRightMm)
+        p("blankTopMm", b.blankTopMm); p("blankFootMm", b.blankFootMm); p("headRule", b.headRule); p("footRule", b.footRule); p("twoColumns", b.twoColumns)
     }.toString()
 
     fun decode(s: String): NotebookBinding {
@@ -123,6 +137,9 @@ object NotebookBindingJson {
             marginLineArgb = int("marginLineArgb", d.marginLineArgb), pageNumbers = bool("pageNumbers", d.pageNumbers),
             coverArgb = int("coverArgb", d.coverArgb), coverMaterial = str("coverMaterial") ?: d.coverMaterial,
             inkReads = bool("inkReads", d.inkReads),
+            marginLineMm = dbl("marginLineMm", d.marginLineMm), blankEven = bool("blankEven", d.blankEven),
+            blankLeftMm = dbl("blankLeftMm", 0.0), blankRightMm = dbl("blankRightMm", 0.0), blankTopMm = dbl("blankTopMm", 0.0), blankFootMm = dbl("blankFootMm", 0.0),
+            headRule = bool("headRule", false), footRule = bool("footRule", false), twoColumns = bool("twoColumns", false),
         )
     }
 }

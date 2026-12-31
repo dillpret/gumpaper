@@ -18,6 +18,8 @@ internal object PageSample {
             kind == "turn" -> if (value == "landscape") sheet(c, 28f, 20f) else sheet(c, 20f, 28f)
             kind == "endless" -> endless(c, sideways = value.startsWith("wide"), on = value.endsWith("infinite"))
             kind == "ruling" && value == "grid" -> grid(c)
+            kind == "ruling" && value == "guides" -> guides(c)
+            kind == "ruling" && value == "slanted" -> slanted(c)
             else -> return false
         }
         return true
@@ -59,6 +61,23 @@ internal object PageSample {
         line.pathEffect = null
         c.drawLine(24f, 16f, 34f, 16f, line); c.drawLine(31f, 13f, 34f, 16f, line); c.drawLine(31f, 19f, 34f, 16f, line)
         c.restore()
+    }
+
+    private fun guides(c: Canvas) {
+        BindSample.draw(c, "ruling", "blank", line.color)
+        line.color = 0x663B5B8C; line.strokeWidth = 0.7f
+        for (i in 1..3) {
+            c.drawLine(11f, 3f + i * 7f, 37f, 3f + i * 7f, line)
+            line.pathEffect = dashes; c.drawLine(11f, -0.5f + i * 7f, 37f, -0.5f + i * 7f, line); line.pathEffect = null
+        }
+        line.strokeWidth = 1.2f
+    }
+
+    private fun slanted(c: Canvas) {
+        BindSample.draw(c, "ruling", "blank", line.color)
+        line.color = 0x993B5B8C.toInt(); line.strokeWidth = 1.4f
+        for (r in 0..4) for (i in 0..5) c.drawPoint(11f + i * 5f + if (r % 2 == 1) 2.5f else 0f, 7f + r * 4.4f, line)
+        line.strokeWidth = 1.2f
     }
 
     private fun grid(c: Canvas) {

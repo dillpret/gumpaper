@@ -11,6 +11,8 @@ app. The everyday build is published with these words. How to pick the next numb
 - The blank margins beside a Bible's text can be made wider, or narrower as far as nothing is written or placed there.
 - Your own page shows every choice before you use it. Nothing you wrote or placed moves, and Undo takes the whole change back.
 - Going from light to dark paper, or back, can keep your writing readable. Ink that would be lost is shown lighter or darker in the same hue, and is itself again on its old paper. You can turn that off.
+- Notebooks have more rulings: handwriting guides, with a broken line halfway between the lines, slanted dots for drawing, and two columns. The ruling can leave blank paper on every side or on each side as you choose, and a page can have a rule across its top, its foot or both.
+- The margin line can stand further in or out, in any colour.
 - Lines in a dark magic margin can be seen.
 
 ## 1.2.0

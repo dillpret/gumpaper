@@ -161,6 +161,13 @@ class ChangeBookTest {
         on { (change as NotebookChange).change { wide } }
         waitFor("the larger page") { on { (change as NotebookChange).preview.settled } }
         shot("98-change-notebook-size")
+        // Every ruling, for the eye (CREATE-13).
+        for ((name, look) in listOf("guides" to wide.copy(ruling = "guides", rulingSpacingMm = 9.0, blankLeftMm = 15.0, headRule = true), "slanted" to wide.copy(ruling = "slanted", rulingSpacingMm = 7.0, blankLeftMm = 12.0),
+            "columns" to wide.copy(ruling = "lines", rulingSpacingMm = 8.0, twoColumns = true, headRule = true, footRule = true, blankEven = false, blankTopMm = 25.0, blankFootMm = 20.0), "line" to wide.copy(ruling = "dots", marginLine = true, marginLineMm = 35.0))) {
+            on { (change as NotebookChange).change { look } }
+            waitFor(name) { on { (change as NotebookChange).preview.settled } }; shot("98b-ruling-$name")
+        }
+        on { (change as NotebookChange).change { wide } }
         tap("Use this"); ready()
         waitFor("larger pages") { st { notebook?.view?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
         assertEquals(wide, st { notebook!!.binding }); assertEquals(ink, inkOf(page))

@@ -52,7 +52,7 @@ class NotebookWorkshop(
 
     // ---- Options (CREATE-08) ----
 
-    override fun options() { rows.pages(PageSizes(screenMm(resources))); rows.notebookPaper(NotebookBinding()); rows.notebookCover() }
+    override fun options() { rows.pages(PageSizes(screenMm(resources))); rows.notebookPaper(NotebookBinding()); rows.pageFrame(); rows.notebookCover() }
 
     override fun paperOf(b: NotebookBinding) = b.paperArgb
     override fun printed(b: NotebookBinding) = if (b.ruling == "blank") emptyList() else listOf(Printed<NotebookBinding>("ruling", Legible.RULING, { it.rulingArgb }) { x, c -> x.copy(rulingArgb = c) })
@@ -90,7 +90,7 @@ class NotebookWorkshop(
             else -> "$w by $h mm pages"
         }
         AlertDialog.Builder(context).setTitle("Bind this notebook?")
-            .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${b.ruling} ruling"}. You can still change it later, but pages never get smaller than what is on them.")
+            .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${RULING_KINDS.first { it.first == b.ruling }.second.lowercase()} for ruling"}. You can still change it later, but pages never get smaller than what is on them.")
             .setPositiveButton("Bind") { _, _ -> bind() }.setNegativeButton("Not yet", null).show()
     }
 
@@ -102,9 +102,10 @@ class NotebookWorkshop(
 
     companion object {
         /** A ruling in [argb]: as see-through as the ones offered, so a mixed colour never overpowers the writing. */
-        internal fun soft(argb: Int): Int = RULINGS.firstOrNull { (it xor argb) and 0xFFFFFF == 0 } ?: ((argb and 0xFFFFFF) or 0x55000000)
+        internal fun soft(argb: Int, offered: List<Int> = RULINGS): Int = offered.firstOrNull { (it xor argb) and 0xFFFFFF == 0 } ?: ((argb and 0xFFFFFF) or 0x55000000)
         val PAPERS = listOf(0xFFFBF7EC, 0xFFFFFFFF, 0xFFF3EAD6, 0xFFEFE6F2, 0xFFE8F0E6, 0xFFE6EEF5, 0xFFF7E3DA, 0xFFD9C9A8, 0xFF2A2D35, 0xFF1F2A3A, 0xFF33302B).map { it.toInt() }
         val RULINGS = listOf(0x553A6EA5, 0x66888888, 0x55B0846B, 0x5582A383, 0x55C0504D, 0x55A9C2E0, 0x66E9E2D0)
+        val MARGIN_LINES = listOf(0x66C0504D, 0x66E08C86) + RULINGS.filter { it != 0x55C0504D }
         val COVERS = listOf(0xFF3A4E6B, 0xFF2D4A3E, 0xFF7A3B2E, 0xFF5A3A2A, 0xFF8C6D4F, 0xFF2B2B33, 0xFFB5838D, 0xFFD8A94A, 0xFF5D7A8C, 0xFF6B5B95).map { it.toInt() }
     }
 }

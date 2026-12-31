@@ -66,7 +66,7 @@ internal class NotebookChange(context: Context, graph: AppGraph, book: Book, onD
     init { lay(Words("Change this notebook", ABOUT, "Every colour below can still be changed. Your writing can follow the paper.", "Use this"), later = ::back) }
 
     override fun options() {
-        rows.notebookPaper(from, bound = true)
+        rows.notebookPaper(from, bound = true); rows.pageFrame()
         val least = Reach.pages(graph.reader, draft.id, from)
         rows.pages(PageSizes(screenMm(resources), least), if (least.width <= 0.0) null else
             "Pages can be larger, or smaller down to ${ceil(least.width).toInt()} by ${ceil(least.height).toInt()} mm: as far as what is on them reaches, the wastebasket included.")
