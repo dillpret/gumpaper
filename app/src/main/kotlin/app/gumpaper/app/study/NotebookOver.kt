@@ -15,7 +15,7 @@ import app.gumpaper.store.Settings
  * An extra notebook open full screen over the Bible (NOTE-02, WU-21), with its contents page and
  * its page overview. The satchel, bag, quick slots, Undo and Redo stay where they are and act on
  * the notebook; the reference pill names the page and opens the contents, the side pills turn
- * pages (NOTE-03).
+ * pages (NOTE-03), which are endless ones too (NOTE-12).
  */
 internal class NotebookOver(
     table: StudyTable, private val panel: MarginPanel, private val row: TopRow, private val hand: ToolInHand, private val things: PaperThings, private val lettering: LetteringOnPaper,
@@ -44,7 +44,7 @@ internal class NotebookOver(
         bibleViews.forEach { it.visibility = View.INVISIBLE }
         table.notebook = n
         screen.addView(n.view, screen.indexOfChild(table.ipv), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        row.forNotebook(n.binding.paged)
+        row.forNotebook()
         pasting.closePastePreview(); held.cancel()
         things.wireNotebookClips(n)
         n.input.pen = hand.ink; n.input.erasing = input.tool == StudyInput.Tool.ERASER; n.input.eraserRadiusPx = { input.eraserRadiusPx }
@@ -93,7 +93,7 @@ internal class NotebookOver(
     /** Names the page on the reference pill, and says whether there is one before and after it. */
     fun refreshPills() {
         val n = notebook ?: return
-        row.showReference(n.pageText() ?: "Notebook")
+        row.showReference(n.pageText())
         val i = n.view.currentPage
         row.showSteps(back = i > 0, on = i < n.pages.all.lastIndex)
     }
@@ -101,7 +101,7 @@ internal class NotebookOver(
     /** Turns the page. Before the first one lies the contents (NOTE-08: "at the front"). */
     fun step(by: Int) {
         val n = notebook ?: return
-        if (by < 0 && (n.view.currentPage == 0 || !n.binding.paged)) openContents() else n.view.showPage(n.view.currentPage + by)
+        if (by < 0 && n.view.currentPage == 0) openContents() else n.view.showPage(n.view.currentPage + by)
     }
 
     /** The page overview card (NOTE-05), when open. */
@@ -110,7 +110,6 @@ internal class NotebookOver(
 
     fun openPages() {
         val n = notebook ?: return
-        if (!n.binding.paged) return
         closePages(); things.finishLoose()
         val o = PageOverview(context, n, onPick = { i -> closePages(); n.view.showPage(i, animate = false) }, onClose = { closePages() },
             onShare = { i -> sharing.openNotebookExport(i) })
@@ -137,7 +136,7 @@ internal class NotebookOver(
         fromContents = false
         val c = ContentsPage(context, n,
             onPick = { h -> closeContents(); n.showHeading(h); fromContents = true },
-            onPages = if (n.binding.paged) ({ closeContents(); openPages() }) else null,
+            onPages = { closeContents(); openPages() },
             onClose = { closeContents() },
             onShare = { closeContents(); sharing.openNotebookExport() })
         contents = c

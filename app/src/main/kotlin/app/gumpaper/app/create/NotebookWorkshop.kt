@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  * The book-creation workshop for an extra notebook (WU-21, CREATE-02 to CREATE-06, CREATE-08
  * notebook options, NOTE-03, NOTE-04): its options, and live pages drawn by the same paper art as
  * the notebook itself. Every change is saved to the draft at once (CREATE-03); Bind asks first,
- * then freezes size, structure and ruling.
+ * then freezes size and ruling.
  */
 class NotebookWorkshop(
     context: Context,
@@ -78,21 +78,19 @@ class NotebookWorkshop(
     override fun options() { pageOptions(); paperOptions(); coverOptions() }
 
     private fun pageOptions() = rows.group("Pages") {
-        rows.choice("structure", "Pages or one canvas", "Separate pages one under another, or one continuous canvas you can keep extending, for mind maps and long notes. This is fixed at binding.",
-            listOf("paged" to "Pages", "canvas" to "One canvas"), { if (it.paged) "paged" else "canvas" }) { b, v ->
-            if (v == "paged") sized(b).copy(paged = true) else b.copy(paged = false)
-        }
         rows.choice("size", "Page size", "Paper sizes as in a stationery shop. Screen matches this tablet held sideways.",
-            PageSize.entries.map { it.code to it.label }, { it.sizeCode }, enabled = { it.paged || it.widthMm != null || it.heightMm != null }) { b, v ->
-            finite(b.withSize(PageSize.entries.first { it.code == v }, screenMm))
+            PageSize.entries.map { it.code to it.label }, { it.sizeCode }, enabled = { it.widthMm != null || it.heightMm != null }) { b, v ->
+            resized(b) { it.withSize(PageSize.entries.first { s -> s.code == v }, screenMm) }
         }
         rows.choice("turn", "Orientation", "Upright (portrait) or sideways (landscape) pages.",
-            listOf("portrait" to "Upright", "landscape" to "Sideways"), { if (it.landscape) "landscape" else "portrait" }, enabled = { it.sizeCode != PageSize.SCREEN.code }) { b, v ->
-            b.withLandscape(v == "landscape")
+            listOf("portrait" to "Upright", "landscape" to "Sideways"), { if (it.landscape) "landscape" else "portrait" }, enabled = { it.sizeCode != PageSize.SCREEN.code && (it.widthMm != null || it.heightMm != null) }) { b, v ->
+            resized(b) { it.withLandscape(v == "landscape") }
         }
         sizeInMm()
-        canvasEnds()
-        rows.toggle("Page numbers", "Small numbers at the foot of each page.", { it.pageNumbers }, enabled = { it.paged }, hides = true) { b, v -> b.copy(pageNumbers = v) }
+        endlessSides()
+        rows.choice("structure", "Going through the pages", "One long scroll puts the pages one under another. One page at a time shows a single page, turned with the arrows at the top. You can switch at any time.",
+            listOf("scroll" to "One long scroll", "single" to "One page at a time"), { if (it.onePage) "single" else "scroll" }, enabled = { it.heightMm != null }, hides = true) { b, v -> b.copy(onePage = v == "single") }
+        rows.toggle("Page numbers", "Small numbers at the foot of each page.", { it.pageNumbers }, enabled = { it.heightMm != null }, hides = true) { b, v -> b.copy(pageNumbers = v) }
     }
 
     private fun sizeInMm() {
@@ -102,13 +100,13 @@ class NotebookWorkshop(
             enabled = { it.sizeCode == PageSize.CUSTOM.code && it.heightMm != null }, hides = true) { b, v -> b.copy(heightMm = v) }
     }
 
-    private fun canvasEnds() {
-        rows.choice("endless", "Canvas width", "A canvas can stop at the page width or go on to the right for ever.",
-            listOf("wide finite" to "Page width", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }, enabled = { !it.paged }, hides = true) { b, v ->
+    private fun endlessSides() {
+        rows.choice("endless", "Page width", "Every page can stop at the width of its size or go on to the right for ever.",
+            listOf("wide finite" to "As its size", "wide infinite" to "Endless"), { if (it.widthMm == null) "wide infinite" else "wide finite" }) { b, v ->
             b.copy(widthMm = if (v == "wide infinite") null else sized(b).widthMm)
         }
-        rows.choice("endless", "Canvas height", "A canvas can stop at the page height or go on downwards for ever.",
-            listOf("tall finite" to "Page height", "tall infinite" to "Endless"), { if (it.heightMm == null) "tall infinite" else "tall finite" }, enabled = { !it.paged }, hides = true) { b, v ->
+        rows.choice("endless", "Page height", "Every page can stop at the height of its size or go on downwards for ever, so that nothing you write runs out of room. Endless pages are shown one at a time and turned with the arrows at the top.",
+            listOf("tall finite" to "As its size", "tall infinite" to "Endless"), { if (it.heightMm == null) "tall infinite" else "tall finite" }) { b, v ->
             b.copy(heightMm = if (v == "tall infinite") null else sized(b).heightMm)
         }
     }
@@ -133,7 +131,13 @@ class NotebookWorkshop(
         rows.swatches("Edge colour", "Used when the page edges are coloured.", BindingWorkshop.EDGE_COLOURS, { it.edgeArgb }, enabled = { it.pageEdges == "coloured" }) { b, c -> b.copy(edgeArgb = c) }
     }
 
-    /** [b]'s size code as a finite page, for switching a canvas back to finite. */
+    /** [b] with [to] done to its size; a side that is endless stays so. */
+    private fun resized(b: NotebookBinding, to: (NotebookBinding) -> NotebookBinding): NotebookBinding {
+        val n = finite(to(sized(b)))
+        return n.copy(widthMm = n.widthMm.takeIf { b.widthMm != null }, heightMm = n.heightMm.takeIf { b.heightMm != null })
+    }
+
+    /** [b]'s size code as a finite page, for giving an endless side an end again. */
     private fun sized(b: NotebookBinding): NotebookBinding {
         if (b.widthMm != null && b.heightMm != null) return b
         return PageSize.entries.firstOrNull { it.code == b.sizeCode && it != PageSize.CUSTOM }?.let { finite(b).withSize(it, screenMm) } ?: finite(b)
@@ -150,7 +154,7 @@ class NotebookWorkshop(
     /** Another size or shape of page is looked at from its top. */
     override fun redraw(was: NotebookBinding) {
         val b = binding
-        if (was.paged != b.paged || was.widthMm != b.widthMm || was.heightMm != b.heightMm) preview.toTop() else preview.invalidate()
+        if (was.turned != b.turned || was.widthMm != b.widthMm || was.heightMm != b.heightMm) preview.toTop() else preview.invalidate()
     }
 
     /** The notebook lies over a Bible in the reader, so its sample lies over the one now open. */
@@ -171,11 +175,11 @@ class NotebookWorkshop(
     override fun confirmBind() {
         val b = binding
         val w = b.widthMm?.roundToInt(); val h = b.heightMm?.roundToInt()
-        val what = if (b.paged) "$w by $h mm pages" else when {
-            w == null && h == null -> "one canvas endless to the right and downwards"
-            w == null -> "one canvas $h mm tall and endless to the right"
-            h == null -> "one canvas $w mm wide and endless downwards"
-            else -> "one $w by $h mm canvas"
+        val what = when {
+            w == null && h == null -> "pages endless to the right and downwards"
+            w == null -> "pages $h mm tall and endless to the right"
+            h == null -> "pages $w mm wide and endless downwards"
+            else -> "$w by $h mm pages"
         }
         AlertDialog.Builder(context).setTitle("Bind this notebook?")
             .setMessage("It will have $what with ${if (b.ruling == "blank") "blank paper" else "${b.ruling} ruling"}. These can't be changed once it is bound. The cover can.")

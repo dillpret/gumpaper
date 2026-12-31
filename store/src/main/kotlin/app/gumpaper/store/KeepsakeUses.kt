@@ -157,8 +157,7 @@ object KeepsakeUses {
     private fun inNotebook(store: Store, book: Book, uses: List<Found>): List<Result> {
         val pages = store.surfaces(book.id).filter { it.kind == SurfaceKind.PAGE }.sortedWith(compareBy({ it.orderKey }, { it.id.toString() }))
         val at = pages.withIndex().associate { (i, s) -> s.id to i }
-        val paged = NotebookShelf.binding(store, book.id)?.paged != false
-        return group(uses.filter { it.paper.id in at }) { f, box, us -> Result(book, f.paper, box, us, f.clip, page = if (paged) at.getValue(f.paper.id) + 1 else 0) }
+        return group(uses.filter { it.paper.id in at }) { f, box, us -> Result(book, f.paper, box, us, f.clip, page = at.getValue(f.paper.id) + 1) }
             .sortedWith(compareBy({ at.getValue(it.paper!!.id) }, { it.box.minY }, { it.box.minX }))
     }
 }

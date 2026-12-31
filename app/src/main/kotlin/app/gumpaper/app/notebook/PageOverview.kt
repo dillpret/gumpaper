@@ -23,7 +23,6 @@ import app.gumpaper.app.ui.HoldMenu
 import app.gumpaper.app.ui.IconDrawable
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
-import app.gumpaper.core.MmRect
 import app.gumpaper.core.model.Surface
 import app.gumpaper.ink.PageDrawing
 import app.gumpaper.ink.TileRenderer
@@ -34,11 +33,13 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * The page overview of a paged notebook (NOTE-05): a sheet of page thumbnails laid out on the
+ * The page overview of a notebook (NOTE-05): a sheet of page thumbnails laid out on the
  * desk, drawn by the same page code as the notebook (ENG-15). Tap a page to go to it. Hold a page
  * and it lifts: drag it to another place to move it there, or let go where it is for its menu
  * (duplicate, share, delete) on the shared [HoldMenu]. Deleting a page with writing on it asks
- * first; every change is one undoable step. The waiting blank page is shown last, faint.
+ * first; every change is one undoable step. The waiting blank page is shown last, faint. An endless
+ * page shows where its writing begins ([PageThumbs]). Whether pages are read one at a time or as one
+ * long scroll is switched here too (NOTE-11).
  */
 class PageOverview(
     context: Context,
@@ -79,6 +80,11 @@ class PageOverview(
             typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); alpha = 0.9f
             text = "Tap a page to open it. Hold a page to drag it somewhere else, or let go for more."
         })
+        if (mode.binding.heightMm != null) head.addView(Ui.pill(context, "") {}.apply {
+            fun show() { val on = mode.view.turned; text = if (on) "✓ One page at a time" else "One page at a time"; Ui.selected(this, on) }
+            setOnClickListener { mode.showOnePage(!mode.view.turned); show() }
+            show()
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         head.addView(Ui.iconTextPill(context, IconDrawable.Icon.SHARE, "Share") { onShare(mode.view.currentPage) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         head.addView(Ui.donePill(context) { onClose() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
@@ -91,7 +97,7 @@ class PageOverview(
     }
 
     private val thumbW get() = Ui.dp(context, 120f)
-    private fun thumbH(s: Surface): Float = s.size?.let { thumbW * (it.height / it.width).toFloat() } ?: thumbW
+    private val thumbH = thumbW * PageThumbs.shape(mode.binding).toFloat()
 
     private fun rebuild() {
         sheet.lay(mode.pages.all, ((width - gap * 10) / (thumbW + gap * 2)).toInt().coerceAtLeast(2))
@@ -120,7 +126,7 @@ class PageOverview(
             pages = all; cols = columns
             val rows = (all.size + cols - 1) / cols
             tops = IntArray(rows + 1)
-            for (r in 0 until rows) tops[r + 1] = tops[r] + gap / 2 * 2 + labelH + (r * cols until minOf(all.size, (r + 1) * cols)).maxOf { thumbH(all[it]).toInt() }
+            for (r in 0 until rows) tops[r + 1] = tops[r] + gap / 2 * 2 + labelH + thumbH.toInt()
             removeAllViews(); shown.clear(); requestLayout()
         }
 
@@ -166,7 +172,7 @@ class PageOverview(
         val cell = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             setPadding(gap / 2, gap / 2, gap / 2, gap / 2)
-            addView(thumb, LinearLayout.LayoutParams(thumbW.toInt(), thumbH(s).toInt()))
+            addView(thumb, LinearLayout.LayoutParams(thumbW.toInt(), thumbH.toInt()))
             addView(label(if (waiting) "Next blank page" else "${i + 1}").apply { alpha = if (waiting) 0.6f else 0.9f })
             contentDescription = if (waiting) "Next blank page" else "Page ${i + 1}"
             isClickable = true
@@ -332,7 +338,6 @@ class PageOverview(
         }
 
         fun ask() {
-            val size = s.size ?: return
             if (asked || width == 0 || s.id in thumbs) return
             asked = true
             val w = (width - 3).coerceAtLeast(1); val h = (height - 4).coerceAtLeast(1)
@@ -341,8 +346,8 @@ class PageOverview(
                 // Scrolled far past before its turn came: it is asked for again when it comes back.
                 if (far()) { asked = false; return@execute }
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                val region = MmRect(0.0, 0.0, size.width, size.height)
-                PageDrawing.draw(Canvas(bmp), renderer, region, w / size.width, mode.view.pageContent(id, region, preview = false, skip = null))
+                val region = PageThumbs.region(mode.binding) { mode.writtenOn(id) }
+                PageDrawing.draw(Canvas(bmp), renderer, region, w / region.width, mode.view.pageContent(id, region, preview = false, skip = null))
                 post { thumbs[id] = bmp; invalidate() }
             }
         }

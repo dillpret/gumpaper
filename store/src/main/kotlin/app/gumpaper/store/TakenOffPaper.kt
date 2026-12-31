@@ -23,7 +23,7 @@ object TakenOffPaper {
     /** [thing] with where it lay. */
     class Entry(
         val thing: Placed, val book: Book,
-        /** Its page's number in a paged notebook, or 0. */
+        /** Its page's number in a notebook, or 0. */
         val page: Int,
         /** The Bible book it lay on or beside, or null. */
         val scroll: String?,
@@ -48,8 +48,7 @@ object TakenOffPaper {
         return things.map { t ->
             val book = books.getValue(t.book); val on = store.surfaceById(t.parent)?.takeIf { it.id !in binned }
             if (book.kind == BookKind.NOTEBOOK) {
-                val paged = NotebookShelf.binding(store, book.id)?.paged == true
-                val at = if (!paged || on == null) 0 else pages.getOrPut(book.id) { store.surfaces(book.id).filter { it.kind == SurfaceKind.PAGE }.map { it.id } }.indexOf(on.id) + 1
+                val at = if (on == null) 0 else pages.getOrPut(book.id) { store.surfaces(book.id).filter { it.kind == SurfaceKind.PAGE }.map { it.id } }.indexOf(on.id) + 1
                 return@map Entry(t, book, at, null, inNote = false, homeless = on == null, paperWaits = t.parent in binned)
             }
             val note = if (on?.kind == SurfaceKind.MARGIN_SECTION) store.annotationOf(on.id) else null

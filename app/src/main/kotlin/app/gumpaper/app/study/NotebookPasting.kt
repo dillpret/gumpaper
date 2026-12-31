@@ -63,7 +63,7 @@ internal class NotebookPasting(table: StudyTable, private val things: PaperThing
         // The finger marks the clipping's top centre; it stays on the page.
         var px = lx - w / 2; var py = ly
         px = px.coerceIn(2.0, (n.binding.paperArea.width - w - 2.0).coerceAtLeast(2.0))
-        n.binding.heightMm?.let { h -> if (n.binding.paged) py = py.coerceIn(2.0, (h - layout.heightMm - 2.0).coerceAtLeast(2.0)) }
+        n.binding.heightMm?.let { h -> py = py.coerceIn(2.0, (h - layout.heightMm - 2.0).coerceAtLeast(2.0)) }
         layInNotebook(n, pageSurface, layout, px, py, p.cut)
         return true
     }
