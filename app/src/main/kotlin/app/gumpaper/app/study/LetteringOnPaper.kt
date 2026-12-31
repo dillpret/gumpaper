@@ -1,5 +1,6 @@
 package app.gumpaper.app.study
 
+import app.gumpaper.app.bag.swatchBox
 import app.gumpaper.app.letters.LetterEditor
 import app.gumpaper.app.surface.LetterPen
 import app.gumpaper.app.surface.LyingLayer
@@ -115,7 +116,7 @@ internal class LetteringOnPaper(table: StudyTable, private val hand: ToolInHand,
         val insets = screen.rootWindowInsets
         @Suppress("DEPRECATION") val top = insets?.systemWindowInsetTop ?: 0
         val styles = bagTools.contents.lettering().mapNotNull { it.stationery.style?.let(graph.reader::look) as? LetterStyle }
-        val v = LetterEditor(context, graph.letters, lies, text, setting, spot, styles, bagTools.contents.swatches, top) { typed ->
+        val v = LetterEditor(context, graph.letters, lies, text, setting, spot, styles, bagTools.swatchBox(), top) { typed ->
             letterEditor?.let(screen::removeView); letterEditor = null
             done(typed)
             layer.typing = null

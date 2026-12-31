@@ -6,7 +6,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -14,7 +13,6 @@ import android.widget.ScrollView
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import app.gumpaper.app.ui.IconDrawable.Icon as I
 import app.gumpaper.app.ui.IconDrawable
-import app.gumpaper.app.ui.SwatchGrid
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.StrokePoints
@@ -65,7 +63,6 @@ class BenchView(
     private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val rows = BenchRows(context, controls)
     private val target get() = rows.target
-    private val swatches = SwatchGrid(context, { workshop.contents.swatches }, { draft.argb }) { c -> commit(draft.copy(argb = c or 0xFF000000.toInt())) }
 
     private val controlsScroll = ScrollView(context)
 
@@ -90,19 +87,14 @@ class BenchView(
     fun commit(style: BrushStyle) {
         draft = style
         workshop.setStyle(item, style)
-        preview.invalidate(); swatches.invalidate(); scratch.invalidate()
+        preview.invalidate(); scratch.invalidate()
     }
 
     private fun buildControls() {
-        // The swatch box is kept between rebuilds; free it from its old group card first.
-        (swatches.parent as? ViewGroup)?.removeView(swatches)
         rows.clear()
         val s = draft
         rows.group("Colour") {
-            target.addView(swatches, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            rows.mixer({ draft.argb }, { c -> draft = draft.copy(argb = c); scratch.invalidate(); preview.invalidate() }) { c ->
-                workshop.addSwatch(c); commit(draft.copy(argb = c)); swatches.requestLayout()
-            }
+            rows.colours("Colour", workshop.swatchBox(), { emptyList() }, { draft.argb }) { c, done -> update(draft.copy(argb = c), done) }
         }
         rows.group(if (s.tool == ToolType.PEN || s.tool == ToolType.HIGHLIGHTER) "Line and nib" else "Line") {
             val (lo, hi) = when (s.tool) { ToolType.PEN -> 0.2f to 3f; ToolType.PENCIL -> 0.3f to 2f; ToolType.HIGHLIGHTER -> 2f to 8f; else -> 1f to 5f }

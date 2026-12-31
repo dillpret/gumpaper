@@ -13,9 +13,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.graph.TrialDesk
+import app.gumpaper.app.ui.HardToRead
 import app.gumpaper.app.ui.IconDrawable
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.Legible
 
 /**
  * What the workshops for a Bible and for a notebook share (CREATE-02 to CREATE-06): the options on
@@ -26,7 +29,7 @@ import app.gumpaper.core.model.Book
  * A subclass calls [lay] once it is ready itself.
  */
 @SuppressLint("ViewConstructor")
-abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppGraph, val draft: Book, start: B, private val tryOuts: TryOuts) : FrameLayout(context) {
+abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppGraph, val draft: Book, start: B, box: SwatchBox, private val tryOuts: TryOuts) : FrameLayout(context) {
     /** The words round the options. */
     protected class Words(val title: String, val about: String, val look: String, val bind: String)
 
@@ -36,7 +39,7 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
     protected var changed = false
         private set
     private val gap = Ui.dp(context, 10f).toInt()
-    internal val rows = OptionRows<B>(context, { binding }, ::change)
+    internal val rows = OptionRows(context, box, { binding }, ::change)
 
     /** The sample beside the options. */
     abstract val preview: SamplePane
@@ -53,6 +56,12 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
     /** A scrap of paper in the light or dark look, [w] by [h] pixels. */
     protected abstract fun drawLook(c: Canvas, night: Boolean, w: Float, h: Float)
     protected abstract fun confirmBind()
+    /** The colours that have to be made out on [b]'s paper, as far as they are printed. */
+    protected abstract fun printed(b: B): List<Printed<B>>
+    protected abstract fun paperOf(b: B): Int
+
+    /** A colour printed on the paper, and the [least] contrast at which it can be made out ([Legible]). */
+    protected class Printed<B>(val name: String, val least: Double, val get: (B) -> Int, val set: (B, Int) -> B)
     /** What the full-screen sample is made of, or null while there is no text to print it with. */
     protected abstract fun trying(): TrialDesk.Trying?
 
@@ -67,6 +76,9 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
         val box = FrameLayout(context)
         box.addView(preview, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addControls(box)
+        // Above the hint at the foot of the sample.
+        box.addView(hard, LayoutParams(Ui.dp(context, 460f).toInt(), LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 8 })
+        rows.onRefresh { hard.say(inWords(lost(binding).map { it.name })?.let { "Hard to see on this paper: $it." }) }
         row.addView(box, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 0.64f))
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         rows.sliding = { preview.holdScale = it }
@@ -169,6 +181,14 @@ abstract class BookWorkshop<B : Any>(context: Context, protected val graph: AppG
     internal fun openHelp(name: String) = rows.openHelp(name)
 
     internal fun showActualSize(on: Boolean) = if (on) preview.showActualSize() else preview.showWhole()
+
+    // ---- Colours that can't be made out (Dillon, 2026-12-31: a warning, and never a rule) ----
+
+    internal val hard = HardToRead(context, "Fix the colours") {
+        change { b -> lost(b).fold(b) { all, p -> p.set(all, Legible.readable(p.get(all), paperOf(b), p.least)) } }
+    }
+    private fun inWords(names: List<String>) = names.dropLast(1).joinToString(", ").let { if (it.isEmpty()) names.lastOrNull() else "$it and ${names.last()}" }
+    private fun lost(b: B) = printed(b).filterNot { Legible.reads(it.get(b), paperOf(b), it.least) }
 
     // ---- Trying it full screen (CREATE-04) ----
 

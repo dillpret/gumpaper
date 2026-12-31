@@ -9,7 +9,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import app.gumpaper.app.ui.SwatchGrid
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.BrushStyle
@@ -76,9 +75,7 @@ class EraserBench(
     }
 
     private fun colours(presets: List<Int>, now: () -> Int, with: (Int) -> EraserStyle) {
-        val grid = SwatchGrid(context, { (presets + workshop.contents.swatches.map { it or OPAQUE }).distinct() }, now) { c -> commit(with(c or OPAQUE)) }
-        rows.target.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        rows.mixer(now, { c -> slide(with(c or OPAQUE)) }) { c -> workshop.addSwatch(c); commit(with(c or OPAQUE)); grid.requestLayout(); grid.invalidate() }
+        rows.colours("Colour", workshop.swatchBox(), { presets }, now) { c, done -> if (done) commit(with(c)) else slide(with(c)) }
     }
 
     private fun build() {

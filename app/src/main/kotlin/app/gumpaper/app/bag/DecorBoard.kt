@@ -595,7 +595,7 @@ internal class DecorBoard(
     private fun shape(o: PlacedObject) {
         closeLook(); face.selected = null
         val ink = art.decor.ink.portions(piece(o).ink); val renderer = TileRenderer(art.meshes)
-        lookCard = LookCard(context, "Shape and frame", o.surface.size!!, o.look, o.scale, CutShape.entries, canCrop = true, workshop.contents.swatches, draw = { c, look, k, region ->
+        lookCard = LookCard(context, "Shape and frame", o.surface.size!!, o.look, o.scale, CutShape.entries, canCrop = true, workshop.swatchBox(), draw = { c, look, k, region ->
             art.objects.draw(c, o.looking(look).copy(rotDeg = 0f), art.bag, k, region, ink, renderer, Ui.palette.dark)
         }, onDone = { look -> closeLook(); pieces.firstOrNull { it.id == o.id }?.let { now -> if (now.look != look) change(listOf(piece(now).with(item = now.looking(look)))) } }, onClose = { closeLook() }).also {
             it.elevation = Ui.dp(context, 40f)
@@ -727,7 +727,7 @@ internal class DecorBoard(
             override val turnDeg get() = seen.turn
             override fun slide(dyPx: Float) { moving?.end(); seen = Seen(seen.xMm, seen.yMm, seen.x, seen.y + dyPx, seen.k, seen.turn); face.invalidate() }
         }
-        val e = LetterEditor(context, art.letters, paper, text, setting, spot, styles(), workshop.contents.swatches, inTop, spine = on.kind == Kind.SPINE) { typed ->
+        val e = LetterEditor(context, art.letters, paper, text, setting, spot, styles(), workshop.swatchBox(), inTop, spine = on.kind == Kind.SPINE) { typed ->
             editor?.let(::removeView); editor = null
             typed?.let { last = it.lettering.setting.style }
             done(typed); typing = null

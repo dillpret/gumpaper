@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.text.Html
 import android.text.Spanned
 import android.util.Log
+import app.gumpaper.app.bag.swatchBox
 import app.gumpaper.app.notebook.NotebookMode
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
@@ -152,7 +153,7 @@ internal class NotebookPasting(table: StudyTable, private val things: PaperThing
     fun openPastePreview(text: TypedText, style: PasteStyle, paper: ObjectLook? = null, editing: ScriptureClip? = null) {
         val n = notebook ?: return
         closePastePreview(); picker.close(); things.clipMenu?.dismiss(); closeBag()
-        val v = PastePreview(context, graph.fonts, clipArt, text, style, n.binding, bagTools.contents.swatches, bagPapers(), paper, graph.objectArt, bible.bag, editing != null,
+        val v = PastePreview(context, graph.fonts, clipArt, text, style, n.binding, bagTools.swatchBox(), bagPapers(), paper, graph.objectArt, bible.bag, editing != null,
             onPlace = { t, s, l, p ->
                 if (editing != null) reword(things.notebookPlace(n), editing.id, t, s, l, p)
                 else if (!land(n, l, words(storeWords(n.book.id, t, l, s), p))) return@PastePreview

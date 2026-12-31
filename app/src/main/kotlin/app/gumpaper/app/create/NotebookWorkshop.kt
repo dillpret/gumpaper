@@ -4,12 +4,14 @@ import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import app.gumpaper.app.bag.swatchBox
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.graph.TrialDesk
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.Legible
 import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
@@ -32,7 +34,8 @@ class NotebookWorkshop(
     tryOuts: TryOuts,
     private val onBound: (Book) -> Unit,
     private val onLater: () -> Unit,
-) : BookWorkshop<NotebookBinding>(context, graph, draft, NotebookShelf.binding(graph.reader, draft.id) ?: NotebookBinding(), tryOuts) {
+) : BookWorkshop<NotebookBinding>(context, graph, draft, NotebookShelf.binding(graph.reader, draft.id) ?: NotebookBinding(),
+    graph.workshop(draft.bag).swatchBox(), tryOuts) {
     override val preview = NotebookSample(context) { binding }
 
     /** The tablet's landscape screen in millimetres, for the "Screen" page size (NOTE-04). */
@@ -117,7 +120,7 @@ class NotebookWorkshop(
             listOf("blank" to "Blank", "lines" to "Lines", "grid" to "Grid", "dots" to "Dots"), { it.ruling }) { b, v -> b.copy(ruling = v) }
         rows.slider("Ruling spacing", "Distance between lines, squares or dots.", OptionRows.Range(4.0, 12.0, 0.5) { "%.1f mm".format(it) }, { it.rulingSpacingMm },
             enabled = { it.ruling != "blank" }) { b, v -> b.copy(rulingSpacingMm = v) }
-        rows.swatches("Ruling colour", "The colour of the lines, squares or dots.", RULINGS, { it.rulingArgb }, enabled = { it.ruling != "blank" }) { b, c -> b.copy(rulingArgb = c) }
+        rows.swatches("Ruling colour", "The colour of the lines, squares or dots.", RULINGS, { it.rulingArgb }, enabled = { it.ruling != "blank" }) { b, c -> b.copy(rulingArgb = soft(c)) }
         rows.toggle("Margin line", "A coloured line down the left of each page.", { it.marginLine }) { b, v -> b.copy(marginLine = v) }
     }
 
@@ -138,6 +141,9 @@ class NotebookWorkshop(
 
     /** An endless side of [b] ends, where an A5 page does. */
     private fun finite(b: NotebookBinding) = b.copy(widthMm = b.widthMm ?: PageSize.A5.widthMm, heightMm = b.heightMm ?: PageSize.A5.heightMm)
+
+    override fun paperOf(b: NotebookBinding) = b.paperArgb
+    override fun printed(b: NotebookBinding) = if (b.ruling == "blank") emptyList() else listOf(Printed<NotebookBinding>("ruling", Legible.RULING, { it.rulingArgb }) { x, c -> x.copy(rulingArgb = c) })
 
     // ---- The sample ----
 
@@ -183,6 +189,8 @@ class NotebookWorkshop(
     }
 
     companion object {
+        /** A ruling in [argb]: as see-through as the ones offered, so a mixed colour never overpowers the writing. */
+        internal fun soft(argb: Int): Int = RULINGS.firstOrNull { (it xor argb) and 0xFFFFFF == 0 } ?: ((argb and 0xFFFFFF) or 0x55000000)
         val PAPERS = listOf(0xFFFBF7EC, 0xFFFFFFFF, 0xFFF3EAD6, 0xFFEFE6F2, 0xFFE8F0E6, 0xFFE6EEF5, 0xFFF7E3DA, 0xFFD9C9A8, 0xFF2A2D35, 0xFF1F2A3A, 0xFF33302B).map { it.toInt() }
         val RULINGS = listOf(0x553A6EA5, 0x66888888, 0x55B0846B, 0x5582A383, 0x55C0504D, 0x55A9C2E0, 0x66E9E2D0)
         val COVERS = listOf(0xFF3A4E6B, 0xFF2D4A3E, 0xFF7A3B2E, 0xFF5A3A2A, 0xFF8C6D4F, 0xFF2B2B33, 0xFFB5838D, 0xFFD8A94A, 0xFF5D7A8C, 0xFF6B5B95).map { it.toInt() }

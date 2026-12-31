@@ -4,6 +4,12 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.10.0
+
+- You can mix a colour of your own wherever a colour is chosen: paper, print, ruling, covers, the satchel, labels, borders, pasted text and all the rest.
+- Colours you mix are kept in the swatch box and offered everywhere. Press and hold one to remove it. Anything that already has that colour keeps it.
+- If words, print or ruling become hard to see on the paper you chose, a small card says so and can fix it with one tap. It never stops you.
+
 ## 0.9.1
 
 - Rubbing out on a part of the bag that is full of ink is as light as on one with only a little.

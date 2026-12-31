@@ -35,7 +35,7 @@ internal class TableMenus(private val table: Worktable) {
         shop.stylePicker?.dismiss()
         val at = IntArray(2).also(table::getLocationOnScreen)
         shop.stylePicker = StylePicker.show(table, at[0] + x - Ui.dp(context, 40f), at[1] + y + Ui.dp(context, 12f),
-            StylePicker(context, colours, current, icons, icon, onColour = { c -> onColour(c); table.invalidate() },
+            StylePicker(context, workshop.swatchBox(), colours, current, icons, icon, onColour = { c -> onColour(c); table.invalidate() },
                 onIcon = onIcon?.let { f -> { i: String -> f(i); table.invalidate() } }))
     }
 

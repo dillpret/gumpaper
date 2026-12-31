@@ -500,6 +500,20 @@ class WorkshopTest {
         assertEquals(StarterBag.SWATCHES.size, s.reload().contents.swatches.size)
     }
 
+    @Test fun aSwatchTakenOutLeavesWhatWearsItAlone() {
+        val s = setup()
+        val w = s.workshop()
+        val mixed = 0xFF123456.toInt()
+        val worn = w.contents.items.map { it.stationery.style }
+        w.addSwatch(mixed)
+        w.removeSwatch(mixed); w.removeSwatch(mixed)
+        assertTrue(mixed !in w.contents.swatches)
+        assertEquals(StarterBag.SWATCHES.size, s.reload().contents.swatches.size)
+        assertEquals(worn, w.contents.items.map { it.stationery.style })
+        w.undo()
+        assertTrue(mixed in s.reload().contents.swatches, "taking a colour out can be undone")
+    }
+
     @Test fun workshopOpsRoundTripThroughTheCodec() {
         val bag = Id.new(); val d = Divider(Id.new(), bag, "m", 0x11223344, "pen", 0.3f, t)
         val st = Stationery(Id.new(), bag, ToolType.PEN, Id.new(), null, t)
