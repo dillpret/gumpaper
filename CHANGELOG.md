@@ -6,7 +6,7 @@ app. The everyday build is published with these words. How to pick the next numb
 
 ## 1.1.0
 
-- Bibles and notebooks no longer have page edges, neither gilt, coloured nor plain. They are gone from the bag, from the open book and from the binding workshops. Books you have already bound simply show without them.
+- Bibles and notebooks no longer have page edges, neither gilt, coloured nor plain. They are gone from the bag, from the open book and from the binding workshops. Books you have already bound simply show without them. A closed sticker book has lost its strip of pages too.
 - The thin strip of cover behind an open page stays.
 
 ## 1.0.0

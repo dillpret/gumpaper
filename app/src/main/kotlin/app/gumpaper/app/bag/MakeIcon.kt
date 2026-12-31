@@ -64,7 +64,6 @@ class MakeIcon(private val art: ToolArt, private val what: What, private val wid
                 art.draw(canvas, t.tool, t.sheet); canvas.restore()
             }
             StickerBook -> {
-                p.color = 0xFFF4EEDF.toInt(); r.set(w * 0.3f, h * 0.08f, w * 0.7f, h * 0.96f); canvas.drawRect(r, p)
                 p.color = 0xFFB4637A.toInt(); r.set(w * 0.26f, h * 0.04f, w * 0.66f, h * 0.94f); canvas.drawRoundRect(r, 3f, 3f, p)
                 p.color = 0xFFFBF7EC.toInt(); r.set(w * 0.36f, h * 0.22f, w * 0.58f, h * 0.72f); canvas.drawRoundRect(r, 3f, 3f, p)
                 p.color = 0xFFE0607E.toInt(); canvas.drawCircle(w * 0.47f, h * 0.47f, h * 0.14f, p)
@@ -129,14 +128,14 @@ class MakeIcon(private val art: ToolArt, private val what: What, private val wid
                 p.color = 0xFF5A3A22.toInt(); r.set(w * 0.26f, h * 0.42f, w * 0.66f, h * 0.58f); canvas.drawRoundRect(r, h * 0.05f, h * 0.05f, p)
             }
             Bible -> {
-                val b = book(canvas, w, h, 0xFFEDE6D6.toInt(), 0xFF5A3A2A.toInt())
+                val b = book(canvas, w, h, 0xFF5A3A2A.toInt())
                 p.color = 0xFFC9A54A.toInt(); val x = b.left + b.width() * 0.56f; val u = b.width() * 0.05f
                 canvas.drawRect(x - u, b.top + b.height() * 0.24f, x + u, b.top + b.height() * 0.7f, p)
                 canvas.drawRect(x - u * 4.4f, b.top + b.height() * 0.36f, x + u * 4.4f, b.top + b.height() * 0.36f + u * 2, p)
             }
             Notebook -> {
-                // A cloth notebook with an elastic band, pages showing at the edge.
-                val b = book(canvas, w, h, 0xFFF4EEDF.toInt(), 0xFF3A4E6B.toInt())
+                // A cloth notebook with an elastic band.
+                val b = book(canvas, w, h, 0xFF3A4E6B.toInt())
                 p.color = 0xFF22303F.toInt(); canvas.drawRect(b.left + b.width() * 0.82f, b.top, b.left + b.width() * 0.89f, b.bottom, p)
                 p.color = 0xFFF6EEDA.toInt(); canvas.drawRoundRect(b.left + b.width() * 0.2f, b.top + b.height() * 0.2f, b.left + b.width() * 0.7f, b.top + b.height() * 0.38f, 2f, 2f, p)
             }
@@ -150,11 +149,10 @@ class MakeIcon(private val art: ToolArt, private val what: What, private val wid
         canvas.restore()
     }
 
-    /** A closed book in the shape it has in the bag, its pages showing past the cover; returns the cover's outline. */
-    private fun book(canvas: Canvas, w: Float, h: Float, pages: Int, cover: Int): RectF {
+    /** A closed book in the shape it has in the bag; returns its outline. */
+    private fun book(canvas: Canvas, w: Float, h: Float, cover: Int): RectF {
         val high = h * 0.9f; val wide = high * BookArt.W / BookArt.H
         val b = RectF(w * 0.45f - wide / 2, h * 0.04f, w * 0.45f + wide / 2, h * 0.04f + high)
-        p.color = pages; canvas.drawRect(b.left + wide * 0.1f, b.top + h * 0.04f, b.right + wide * 0.07f, b.bottom + h * 0.02f, p)
         p.color = cover; canvas.drawRoundRect(b, 3f, 3f, p)
         p.color = Shade.mix(cover, 0xFF000000.toInt(), 0.25f); canvas.drawRoundRect(b.left, b.top, b.left + wide * 0.1f, b.bottom, 3f, 3f, p)
         return b
