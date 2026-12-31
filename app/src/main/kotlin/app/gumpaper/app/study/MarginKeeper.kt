@@ -65,8 +65,6 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
     fun scheduleMarginRefresh() { screen.removeCallbacks(marginRefresh); screen.postDelayed(marginRefresh, MARGIN_REFRESH_MS) }
 
     fun refreshMarginSoon() {
-        // The screen may have closed since this was asked for.
-        if (marginWorker.isShutdown) return
         if (input.penBusy || gathering != null) { scheduleMarginRefresh(); return }
         val from = marginAsk() ?: return
         val editsThen = edits; val arrangedThen = arranged
@@ -120,6 +118,8 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
     )
 
     private fun marginAsk(): MarginAsk? {
+        // The screen may have closed since this was asked for.
+        if (marginWorker.isShutdown) return null
         val scroll = page.surface ?: return null
         val layout = page.layout ?: return null
         if (scroll != inkScroll) { sectionInk = emptyMap(); inkScroll = scroll; liveDepth.clear() }
