@@ -257,6 +257,12 @@ class Workshop(
         perform(Op.AddSwatch(bag, contents.swatches.size, argb))
     }
 
+    /** Takes a colour out of the swatch box (UX-14). Whatever has it already keeps it. */
+    fun removeSwatch(argb: Int) {
+        val at = contents.swatches.indexOf(argb)
+        if (at >= 0) perform(Op.RemoveSwatch(bag, at, argb))
+    }
+
     /** Puts [id] in the quick slots (at the end) or takes it out (BAG-06). False when all eight are full. */
     fun toggleQuickSlot(id: Id): Boolean {
         val now = contents.quickSlotIds

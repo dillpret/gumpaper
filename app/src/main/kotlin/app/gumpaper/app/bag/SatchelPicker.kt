@@ -8,19 +8,21 @@ import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
+import app.gumpaper.app.ui.ColourPicker
 import app.gumpaper.app.ui.Shade
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.bag.SatchelLook
 import java.util.Random
 
 /**
  * Choosing the satchel's material and colour (BAG-17), with no words: three small satchel
- * swatches (leather, canvas, felt) above a row of colours. Each tap applies at once.
+ * swatches (leather, canvas, felt) above the colours. Each tap applies at once.
  */
-class SatchelPicker(context: Context, initial: SatchelLook, private val onChange: (SatchelLook) -> Unit) : LinearLayout(context) {
+class SatchelPicker(context: Context, box: SwatchBox, initial: SatchelLook, private val onChange: (SatchelLook) -> Unit) : LinearLayout(context) {
     var look = initial
         private set
     private val swatches = ArrayList<Swatch>()
@@ -39,17 +41,11 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
             materials.addView(sw, LayoutParams(s, s).apply { setMargins(pad / 3, 0, pad / 3, 0) })
         }
         addView(materials)
-        val grid = GridLayout(context).apply { columnCount = 6 }
-        for (c in SatchelLook.COLOURS) {
-            val dot = View(context).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c); setStroke(Ui.dp(context, 1f).toInt(), 0x33000000) }
-                contentDescription = "Satchel colour"
-                setOnClickListener { set(look.copy(argb = c)) }
-            }
-            val s = Ui.dp(context, 48f).toInt()
-            grid.addView(dot, GridLayout.LayoutParams().apply { width = s; height = s; setMargins(pad / 4, pad / 4, pad / 4, pad / 4) })
+        // While a colour is being mixed only the little satchels here show it.
+        val colours = ColourPicker(context, "Satchel colour", box, { SatchelLook.COLOURS }, { look.argb }, { mixed }, large = true) { c, done ->
+            if (done) set(look.copy(argb = c)) else { look = look.copy(argb = c); refresh() }
         }
-        addView(grid, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
+        addView(colours, LayoutParams(Ui.dp(context, 300f).toInt(), LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
         refresh()
     }
 
@@ -87,20 +83,12 @@ class SatchelPicker(context: Context, initial: SatchelLook, private val onChange
     }
 
     companion object {
-        /** Shows the picker with its top-left at ([x], [y]) in screen pixels over [parent]'s window. */
-        fun showAt(parent: View, x: Int, y: Int, initial: SatchelLook, onChange: (SatchelLook) -> Unit): PopupWindow {
-            val picker = SatchelPicker(parent.context, initial, onChange)
-            return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+        /** Shows the picker hanging from ([x], [y]), in screen pixels, over [parent]'s window. */
+        fun showAt(parent: View, x: Int, y: Int, box: SwatchBox, initial: SatchelLook, onChange: (SatchelLook) -> Unit): PopupWindow {
+            val picker = SatchelPicker(parent.context, box, initial, onChange)
+            return PopupWindow(ScrollView(parent.context).apply { addView(picker) }, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(parent.context, 50f)
-                showAtLocation(parent, Gravity.TOP or Gravity.START, x, y)
-            }
-        }
-
-        fun show(anchor: View, initial: SatchelLook, onChange: (SatchelLook) -> Unit): PopupWindow {
-            val picker = SatchelPicker(anchor.context, initial, onChange)
-            return PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
-                elevation = Ui.dp(anchor.context, 50f)
-                showAsDropDown(anchor)
+                showAtLocation(parent, Gravity.TOP or Gravity.START, x - Ui.dp(parent.context, 16f).toInt(), y)
             }
         }
     }

@@ -16,10 +16,12 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
 import app.gumpaper.app.pictures.LetterArt
 import app.gumpaper.app.ui.IconDrawable
-import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.ColourPicker
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.model.LetterAlign
 import app.gumpaper.core.model.LetterStyle
@@ -50,7 +52,7 @@ class LetterEditor(
     private val spot: Spot,
     /** The type case's styles, offered along the bar. */
     styles: List<LetterStyle>,
-    private val swatches: List<Int>,
+    private val swatches: SwatchBox,
     /** The bar keeps this far below the top of the screen. */
     top: Int,
     /** On a spine, words may also stand one above the other (LETTER-01). */
@@ -218,10 +220,9 @@ class LetterEditor(
     private fun offerColours() {
         colours?.let { it.dismiss(); return }
         val metals = if (box.setting.style.treatment == LetterTreatment.FOIL) METALS else emptyList()
-        val list = (metals + LetterStyle.INK + swatches.map { it or 0xFF000000.toInt() }).distinct()
-        val grid = SwatchGrid(context, { list }, { box.argb }) { c -> box.colour(c); colours?.dismiss() }.apply { contentDescription = "Colours" }
+        val picker = ColourPicker(context, "Letter colour", swatches, { metals + LetterStyle.INK }, { box.argb }) { c, done -> box.colour(c); if (done) colours?.dismiss() }
         val p = Ui.dp(context, 14f).toInt(); val w = Ui.dp(context, 300f).toInt()
-        val sheet = FrameLayout(context).apply { setPadding(p, p, p, p); background = card(16f); addView(grid, LayoutParams(w, LayoutParams.WRAP_CONTENT)) }
+        val sheet = FrameLayout(context).apply { setPadding(p, p, p, p); background = card(16f); addView(ScrollView(context).apply { addView(picker) }, LayoutParams(w, LayoutParams.WRAP_CONTENT)) }
         colours = PopupWindow(sheet, w + 2 * p, LayoutParams.WRAP_CONTENT, false).apply {
             isOutsideTouchable = true; elevation = Ui.dp(context, 8f); setOnDismissListener { colours = null }
             showAsDropDown(colour, 0, gap)

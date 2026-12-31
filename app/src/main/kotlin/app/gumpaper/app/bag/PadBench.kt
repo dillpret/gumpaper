@@ -9,7 +9,6 @@ import app.gumpaper.app.ui.IconDrawable.Icon as I
 import app.gumpaper.app.pictures.LookCard
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.SheetCell
-import app.gumpaper.app.ui.SwatchGrid
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmSize
@@ -107,9 +106,7 @@ class PadBench(
 
     private fun colour(name: String, now: () -> Int, set: (Int, Boolean) -> Unit) {
         rows.group(name) {
-            val grid = SwatchGrid(context, { workshop.contents.swatches }, now) { c -> set(c or OPAQUE, true); touch() }
-            rows.target.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            rows.mixer(now, { c -> set(c, false) }) { c -> workshop.addSwatch(c); set(c, true); grid.requestLayout(); grid.invalidate(); touch() }
+            rows.colours(name, workshop.swatchBox(), { emptyList() }, now) { c, done -> set(c, done); if (done) touch() }
         }
     }
 
@@ -243,7 +240,6 @@ class PadBench(
     companion object {
         /** What a surface can be like in the light (FINISH-01); paper notes stop at glossy. */
         internal val FINISHES = listOf(Finish.MATTE to "Matte", Finish.GLOSSY to "Glossy", Finish.METALLIC to "Metallic", Finish.GLITTER to "Glitter")
-        private const val OPAQUE = 0xFF000000.toInt()
         private val SAMPLE = MmSize(26.0, 18.0)
         private val TAPE_SAMPLE = MmSize(34.0, 15.0)
         private val TAPES = listOf(Material.WASHI to "Washi", Material.MASKING to "Masking", Material.CLEAR to "Clear", Material.FROSTED to "Frosted", Material.FABRIC to "Cloth", Material.VINYL to "Vinyl")

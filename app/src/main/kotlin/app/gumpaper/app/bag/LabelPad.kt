@@ -12,8 +12,12 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.ScrollView
+import app.gumpaper.app.ui.ColourPicker
 import app.gumpaper.app.ui.IconDrawable
 import app.gumpaper.app.ui.Shade
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.bag.LabelInk
 import kotlin.math.hypot
@@ -29,7 +33,7 @@ class LabelPad(
     initial: LabelInk,
     /** The surface under the writing: a tab's leather, a tape's cream, the satchel's flap. */
     private val surfaceArgb: Int,
-    inks: List<Int>,
+    private val box: SwatchBox,
     private val onDone: (LabelInk) -> Unit,
     private val onCancel: () -> Unit,
 ) : FrameLayout(context) {
@@ -54,14 +58,16 @@ class LabelPad(
         rubPill = Ui.iconPill(context, IconDrawable.Icon.RUB, "Rub out strokes") { setRubbing(!rubbing) }
         row.addView(rubPill, lp())
         row.addView(Ui.iconTextPill(context, IconDrawable.Icon.SPONGE, "Wipe clean") { if (!label.isEmpty) { history += label; label = LabelInk.EMPTY; strip.invalidate() } }, lp(gap * 3))
-        // Ink colours: light and dark first, then the bag's own swatches.
-        for (c in (listOf(0xFFF6EEDC.toInt(), 0xFF1F2A44.toInt()) + inks).distinct().take(9)) {
+        // Ink colours: light and dark first, then the first of the bag's swatches; all of them and the mixer are a tap away.
+        for (c in (INKS + box.all).distinct().take(9)) {
             row.addView(View(context).apply {
                 contentDescription = "Label ink colour"
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c); setStroke(Ui.dp(context, 1.5f).toInt(), 0x55000000) }
                 setOnClickListener { inkArgb = c; setRubbing(false) }
             }, LinearLayout.LayoutParams(Ui.dp(context, 40f).toInt(), Ui.dp(context, 40f).toInt()).apply { rightMargin = gap / 2 })
         }
+        val more = Ui.iconTextPill(context, IconDrawable.Icon.COLOUR, "More colours") { offerColours() }
+        row.addView(more, lp(0))
         val scroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         addView(scroll, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 3 })
         addView(Ui.donePill(context) { onDone(label) },
@@ -70,6 +76,24 @@ class LabelPad(
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = gap * 3; leftMargin = gap * 2 })
         setOnApplyWindowInsetsListener { v, insets -> @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom); insets }
     }
+
+    /** The open card of colours (test hook), or null. */
+    internal var colours: PopupWindow? = null
+        private set
+
+    private fun offerColours() {
+        val pad = Ui.dp(context, 14f).toInt()
+        val picker = ColourPicker(context, "Label ink colour", box, { INKS }, { inkArgb }, large = true) { c, _ -> inkArgb = c; setRubbing(false) }.apply {
+            setPadding(pad, pad, pad, pad); background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
+        }
+        colours?.dismiss()
+        colours = PopupWindow(ScrollView(context).apply { addView(picker) }, Ui.dp(context, 420f).toInt(), LayoutParams.WRAP_CONTENT, true).apply {
+            elevation = Ui.dp(context, 50f); setOnDismissListener { colours = null }
+            showAtLocation(this@LabelPad, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, Ui.dp(context, 100f).toInt())
+        }
+    }
+
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); colours?.dismiss() }
 
     private fun setRubbing(on: Boolean) { rubbing = on; rubPill.isSelected = on; rubPill.alpha = if (on) 1f else 0.75f }
 
@@ -83,6 +107,8 @@ class LabelPad(
         /** The label pen's line in label millimetres: a fine felt tip on a 60 mm strip. */
         const val PEN_MM = 1.1f
         const val RUB_MM = 1.6f
+        /** Cream and navy: one of them shows on any surface. */
+        private val INKS = listOf(0xFFF6EEDC.toInt(), 0xFF1F2A44.toInt())
     }
 
     /** The strip itself, as large as the screen allows at three to one. */

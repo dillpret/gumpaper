@@ -4,6 +4,7 @@ import android.graphics.RectF
 import android.view.View
 import android.widget.PopupWindow
 import android.widget.Toast
+import app.gumpaper.app.bag.swatchBox
 import app.gumpaper.app.clip.ClipPainter
 import app.gumpaper.app.clip.reference
 import app.gumpaper.app.notebook.NotebookMode
@@ -415,7 +416,7 @@ internal class PaperThings(table: StudyTable, private val reading: ReadingPlace,
         val everywhere = MmRect(-1e6, -1e6, 1e6, 1e6)
         val ink = place.doc.inkIn(p.id, everywhere).mapNotNull { i -> graph.reader.style(i.style)?.let { i.portion to it } }
         val renderer = TileRenderer(graph.meshes)
-        val swatches = bagTools.contents.swatches
+        val swatches = bagTools.swatchBox()
         val shapes = CutShape.entries
         val v = when (p) {
             is ScriptureClip -> {

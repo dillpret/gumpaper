@@ -9,12 +9,14 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.TextView
+import app.gumpaper.app.bag.swatchBox
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.graph.TrialDesk
 import app.gumpaper.app.surface.CoverPeek
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.finiteDouble
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.Legible
 import app.gumpaper.ink.text.PaperTexture
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.PendingWrite
@@ -39,7 +41,8 @@ class BindingWorkshop(
     private val firstLaunch: Boolean,
     private val onBound: (Book) -> Unit,
     private val onLater: () -> Unit,
-) : BookWorkshop<BibleBinding>(context, graph, draft, BibleShelf.binding(graph.reader, draft.id) ?: BibleBinding(), tryOuts) {
+) : BookWorkshop<BibleBinding>(context, graph, draft, BibleShelf.binding(graph.reader, draft.id) ?: BibleBinding(),
+    if (firstLaunch) FirstSwatches(graph, draft.bag) else graph.workshop(draft.bag).swatchBox(), tryOuts) {
     private val art = SampleArt(context, graph, draft)
     override val preview = BibleSample(context, art, { binding }, savedShare())
     private var busy: TextView? = null
@@ -200,6 +203,15 @@ class BindingWorkshop(
             marginPaperArgb = if (isDark(b.marginPaperArgb) != dark) b.paperArgb else b.marginPaperArgb,
         )
     }
+
+    override fun paperOf(b: BibleBinding) = b.paperArgb
+    override fun printed(b: BibleBinding) = listOfNotNull(
+        Printed("text", Legible.WORDS, { it.bodyArgb }) { x, c -> x.copy(bodyArgb = c) },
+        Printed("verse numbers", Legible.MARKS, { it.verseNumberArgb }) { x, c -> x.copy(verseNumberArgb = c) },
+        Printed<BibleBinding>("headings", Legible.MARKS, { it.headingArgb }) { x, c -> x.copy(headingArgb = c) }.takeIf { b.showHeadings },
+        Printed<BibleBinding>("words of Christ", Legible.WORDS, { it.christArgb }) { x, c -> x.copy(christArgb = c) }.takeIf { b.redLetters },
+        Printed("chapter numbers", Legible.MARKS, { it.chapterNumberArgb }) { x, c -> x.copy(chapterNumberArgb = c) },
+    )
 
     // ---- The sample ----
 

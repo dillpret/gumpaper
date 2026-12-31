@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
@@ -18,7 +17,10 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import app.gumpaper.app.ui.BuildInTurn
+import app.gumpaper.app.ui.ColourPicker
 import app.gumpaper.app.ui.HelpDot
+import app.gumpaper.app.ui.Mixing
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -29,7 +31,7 @@ import kotlin.math.roundToInt
  * 2026-12-18: words where a choice is permanent). [B] is the binding being chosen, [now] how it
  * stands, and [change] makes a choice. Bibles and notebooks both use these.
  */
-internal class OptionRows<B>(private val context: Context, private val now: () -> B, private val change: ((B) -> B) -> Unit) {
+internal class OptionRows<B : Any>(private val context: Context, private val box: SwatchBox, private val now: () -> B, private val change: ((B) -> B) -> Unit) {
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val inTurn = BuildInTurn(column, atOnce = 2)
     private val gap = Ui.dp(context, 10f).toInt()
@@ -126,7 +128,7 @@ internal class OptionRows<B>(private val context: Context, private val now: () -
 
     /** Rings [chip] when it is the one chosen. */
     fun mark(chip: View, on: Boolean) {
-        ((chip.background as? InsetDrawable)?.drawable ?: chip.background).let { it as GradientDrawable }.setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line)
+        (chip.background as GradientDrawable).setStroke(Ui.dp(context, if (on) 2.5f else 1f).toInt(), if (on) Ui.ACCENT else Ui.palette.line)
         chip.isSelected = on
     }
 
@@ -164,20 +166,12 @@ internal class OptionRows<B>(private val context: Context, private val now: () -
         }
     }
 
+    /** The option's own [colours], then the ones mixed in this bag, then the mixer (UX-14). */
     fun swatches(name: String, help: String, colours: List<Int>, get: (B) -> Int, enabled: (B) -> Boolean = { true }, hides: Boolean = false, set: (B, Int) -> B) {
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val size = Ui.dp(context, 48f).toInt()
-        val chips = colours.map { c ->
-            val chip = View(context).apply {
-                contentDescription = "$name ${Integer.toHexString(c)}"
-                background = InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c or 0xFF000000.toInt()) }, Ui.dp(context, 4f).toInt())
-                setOnClickListener { if (enabled(now())) change { b -> set(b, c) } }
-            }
-            row.addView(chip, LinearLayout.LayoutParams(size, size))
-            c to chip
-        }
-        option(name, help, enabled, hides, sideways(row))
-        onRefresh { chips.forEach { (c, v) -> mark(v, get(now()) == c) } }
+        val mixing = Mixing(now, change)
+        val picker = ColourPicker(context, name, box, { colours }, { get(now()) }, { mixed }, large = true) { c, done -> if (enabled(now())) mixing.use(c, done, set) }
+        option(name, help, enabled, hides, picker)
+        onRefresh { picker.refresh() }
     }
 
     /** A drawn option sample. */

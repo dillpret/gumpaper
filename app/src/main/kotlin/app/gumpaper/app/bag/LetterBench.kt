@@ -11,7 +11,6 @@ import app.gumpaper.app.ui.IconDrawable.Icon as I
 import app.gumpaper.app.letters.LetterEditor
 import app.gumpaper.app.letters.StyleSample
 import app.gumpaper.app.pictures.LetterArt
-import app.gumpaper.app.ui.SwatchGrid
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -103,9 +102,8 @@ class LetterBench(
         }
         if (s.treatment.coloured) {
             rows.group(if (s.treatment == LetterTreatment.STITCHED) "Thread" else "Colour") {
-                val grid = SwatchGrid(context, { ((if (draft.treatment == LetterTreatment.FOIL) LetterEditor.METALS else listOf(LetterStyle.INK)) + workshop.contents.swatches.map { it or OPAQUE }).distinct() }, { draft.argb }) { c -> commit(draft.copy(argb = c or OPAQUE)) }
-                rows.target.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-                rows.mixer({ draft.argb }, { c -> slide(false, draft.copy(argb = c or OPAQUE)) }) { c -> workshop.addSwatch(c); commit(draft.copy(argb = c or OPAQUE)); grid.requestLayout(); grid.invalidate() }
+                val own = { if (draft.treatment == LetterTreatment.FOIL) LetterEditor.METALS else listOf(LetterStyle.INK) }
+                rows.colours("Colour", workshop.swatchBox(), own, { draft.argb }) { c, done -> slide(done, draft.copy(argb = c)) }
             }
         }
         rows.group("Size and weight") {
@@ -129,7 +127,6 @@ class LetterBench(
     }
 
     companion object {
-        private const val OPAQUE = 0xFF000000.toInt()
         private const val WORD = "Lettering"
 
         /** [st] made another way: foil starts as gold, and leaves its metal behind when it is no longer foil. */

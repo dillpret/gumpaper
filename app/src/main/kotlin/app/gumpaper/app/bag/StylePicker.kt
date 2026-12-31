@@ -5,13 +5,15 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
+import app.gumpaper.app.ui.ColourPicker
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 
 /**
@@ -22,6 +24,7 @@ import app.gumpaper.app.ui.Ui
  */
 class StylePicker(
     context: Context,
+    box: SwatchBox,
     colours: List<Int>,
     private var colour: Int,
     icons: List<String>? = null,
@@ -29,7 +32,6 @@ class StylePicker(
     private val onColour: (Int) -> Unit,
     private val onIcon: ((String) -> Unit)? = null,
 ) : LinearLayout(context) {
-    private val colourViews = ArrayList<Pair<Int, View>>()
     private val iconViews = ArrayList<IconChip>()
 
     init {
@@ -38,18 +40,9 @@ class StylePicker(
         background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f); setColor(Ui.palette.card) }
         elevation = Ui.dp(context, 12f)
         addView(caption("Colour"))
-        val grid = GridLayout(context).apply { columnCount = 6 }
-        val s = Ui.dp(context, 48f).toInt()
-        for (c in colours) {
-            val dot = View(context).apply {
-                contentDescription = "Colour"
-                background = InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c) }, Ui.dp(context, 4f).toInt())
-                setOnClickListener { colour = c; refresh(); onColour(c) }
-            }
-            colourViews += c to dot
-            grid.addView(dot, GridLayout.LayoutParams().apply { width = s; height = s })
-        }
-        addView(grid, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        // On its way through the mixer a colour is only tried on the tabs here: each change to the bag is a step to undo.
+        val picker = ColourPicker(context, "Colour", box, { colours }, { colour }, { mixed }, large = true) { c, done -> colour = c; refresh(); if (done) onColour(c) }
+        addView(picker, LayoutParams(Ui.dp(context, 300f).toInt(), LayoutParams.WRAP_CONTENT))
         if (icons != null && onIcon != null) {
             addView(caption("Tab picture"), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
             val ig = GridLayout(context).apply { columnCount = 5 }
@@ -68,13 +61,7 @@ class StylePicker(
 
     private fun caption(t: String) = TextView(context).apply { typeface = Ui.font(context); textSize = 14f; setTextColor(Ui.INK); alpha = 0.8f; text = t }
 
-    private fun refresh() {
-        colourViews.forEach { (c, v) ->
-            (((v.background as InsetDrawable).drawable) as GradientDrawable)
-                .setStroke(Ui.dp(context, if (c == colour) 3f else 1f).toInt(), if (c == colour) Ui.ACCENT else 0x33000000)
-        }
-        iconViews.forEach { it.invalidate() }
-    }
+    private fun refresh() = iconViews.forEach { it.invalidate() }
 
     /** A little tab in the chosen colour with one stitched picture on it; ringed when chosen. */
     private inner class IconChip(context: Context, val name: String) : View(context) {
@@ -97,7 +84,7 @@ class StylePicker(
 
     companion object {
         fun show(parent: View, x: Float, y: Float, picker: StylePicker): PopupWindow =
-            PopupWindow(picker, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
+            PopupWindow(ScrollView(parent.context).apply { addView(picker) }, LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, true).apply {
                 elevation = Ui.dp(parent.context, 50f)
                 showAtLocation(parent, Gravity.TOP or Gravity.START, x.toInt(), y.toInt())
             }

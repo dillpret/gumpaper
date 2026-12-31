@@ -428,9 +428,9 @@ class WorkshopView(
     fun openSatchelPicker() {
         satchelPicker?.dismiss()
         // Hung from the buckle it belongs to.
-        val at = table.toView(CoverFlap.STAR_W / 2f, HINGE + 9f)
+        val (x, y) = table.toView(CoverFlap.STAR_W / 2f, HINGE + 9f)
         val origin = IntArray(2).also(table::getLocationOnScreen)
-        satchelPicker = SatchelPicker.showAt(this, origin[0] + at[0].toInt() - Ui.dp(context, 16f).toInt(), origin[1] + at[1].toInt(), satchelLook(), onSatchelLook)
+        satchelPicker = SatchelPicker.showAt(this, origin[0] + x.toInt(), origin[1] + y.toInt(), workshop.swatchBox(), satchelLook(), onSatchelLook)
     }
 
     fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); eraserSizes?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
@@ -444,7 +444,7 @@ class WorkshopView(
         closeLabelPad()
         satchelPicker?.dismiss()
         // The pad writes strip labels; ink written straight on the thing starts over here.
-        return LabelPad(context, contents.label(owner).takeIf { it.space == LabelInk.Space.STRIP } ?: LabelInk.EMPTY, surfaceArgb, contents.swatches,
+        return LabelPad(context, contents.label(owner).takeIf { it.space == LabelInk.Space.STRIP } ?: LabelInk.EMPTY, surfaceArgb, workshop.swatchBox(),
             onDone = { workshop.setLabel(owner, it); closeLabelPad() }, onCancel = { closeLabelPad() }).also {
             it.elevation = Ui.dp(context, 30f)
             labelPad = it
@@ -661,7 +661,7 @@ class WorkshopView(
         val desk = pictures ?: return
         val k = STICKER_MM / maxOf(p.widthPx, p.heightPx); val size = MmSize(maxOf(Sheet.MIN_MM, p.widthPx * k), maxOf(Sheet.MIN_MM, p.heightPx * k))
         closeBench()
-        cutting = show(LookCard(context, "Cut your sticker", size, cutTo(p, rings, size), 1f, CutShape.entries, canCrop = true, contents.swatches,
+        cutting = show(LookCard(context, "Cut your sticker", size, cutTo(p, rings, size), 1f, CutShape.entries, canCrop = true, workshop.swatchBox(),
             draw = { c, look, px, _ -> desk.art.drawPiece(c, Sheet(look, size), SurfaceKind.STICKER, desk.bag, px) },
             onDone = { look -> closeBench(); keepSticker(Sheet(look, size)) }, onClose = { closeBench() }))
     }

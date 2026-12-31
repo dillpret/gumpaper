@@ -24,11 +24,15 @@ import app.gumpaper.app.create.BindingWorkshop
 import app.gumpaper.app.create.NotebookWorkshop
 import app.gumpaper.app.pictures.ObjectArt
 import app.gumpaper.app.pictures.SheetCell
-import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.ColourPicker
+import app.gumpaper.app.ui.HardToRead
+import app.gumpaper.app.ui.Mixing
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.CutEdge
 import app.gumpaper.core.model.CutShape
+import app.gumpaper.core.model.Legible
 import app.gumpaper.core.model.ObjectLook
 import app.gumpaper.core.model.Sheet
 import app.gumpaper.core.model.SheetPattern
@@ -64,8 +68,8 @@ class PastePreview(
     text: TypedText,
     style: PasteStyle,
     private val page: NotebookBinding,
-    /** The bag's swatch box, offered for the text colour. */
-    swatches: List<Int>,
+    /** The bag's swatch box, offered for the paper and the text. */
+    private val swatches: SwatchBox,
     /** The bag's paper scraps, offered beside plain clipping paper. */
     papers: List<Sheet>,
     paper: ObjectLook?,
@@ -137,6 +141,11 @@ class PastePreview(
     private val place = Ui.pill(context, if (editing) "Done" else "Place it") { place() }.apply { contentDescription = if (editing) "Done" else "Place it"; Ui.selected(this, true) }
     private val card = LinearLayout(context)
 
+    /** Says when the words are hard to read on their paper (PASTE-01). */
+    internal val hard = HardToRead(context, "Make it readable") { change { it.copy(inkArgb = Legible.readable(it.inkArgb, under(it), Legible.WORDS)) } }
+    private fun under(s: PasteStyle) = paper?.paperArgb ?: s.paperArgb
+    private fun warn() = hard.say("These words are hard to read on this paper.".takeUnless { Legible.reads(style.inkArgb, under(style), Legible.WORDS) })
+
     /** Lays it down, once what was typed last is set. */
     private fun place() {
         if (box.text.isBlank()) return
@@ -181,6 +190,7 @@ class PastePreview(
             body.addView(choices, LinearLayout.LayoutParams(fill, 0, 1f).apply { topMargin = gap })
         }
         card.addView(body, LinearLayout.LayoutParams(fill, 0, 1f))
+        card.addView(hard, LinearLayout.LayoutParams(fill, wrap).apply { topMargin = gap })
         card.addView(note, LinearLayout.LayoutParams(fill, wrap).apply { topMargin = gap })
         addView(card, LayoutParams(cardW, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         fitCard()
@@ -188,11 +198,11 @@ class PastePreview(
 
         typefaces()
         slider("Text size", PasteStyle.MIN_SIZE_MM.toDouble(), PasteStyle.MAX_SIZE_MM.toDouble(), 0.1, { it.sizeMm.toDouble() }, { "%.0f pt".format(it / 0.3528) }) { s, v -> s.copy(sizeMm = v.toFloat()) }
-        colours("Paper", NotebookWorkshop.PAPERS, { it.paperArgb }) { s, c -> this.paper = null; readable(s.copy(paperArgb = c)) }
+        colours("Paper", NotebookWorkshop.PAPERS, { it.paperArgb }, { mixed }) { s, c -> this.paper = null; readable(s.copy(paperArgb = c)) }
         if (papers.isNotEmpty()) scraps(papers)
         pills("Paper texture", PaperTexture.KINDS.map { Triple(it.first, it.second, null) }, { it.paperTexture }) { s, v -> s.copy(paperTexture = v) }
-        colours("Text colour", (BindingWorkshop.TEXT_COLOURS.take(5) + BindingWorkshop.TEXT_COLOURS.drop(6).take(2) + swatches.map { it or 0xFF000000.toInt() }).distinct(), { it.inkArgb }) { s, c -> s.copy(inkArgb = c) }
-        set()
+        colours("Text colour", (BindingWorkshop.TEXT_COLOURS.take(5) + BindingWorkshop.TEXT_COLOURS.drop(6).take(2)), { it.inkArgb }, { all }) { s, c -> s.copy(inkArgb = c) }
+        warn(); set()
     }
 
     // ---- Setting the text ----
@@ -204,7 +214,7 @@ class PastePreview(
         val again = next.copy(inkArgb = style.inkArgb, paperArgb = style.paperArgb, paperTexture = style.paperTexture) != style
         style = next
         refreshers.forEach { it() }
-        box.restyle(next, paper)
+        box.restyle(next, paper); warn()
         // Colours and paper only change how it is printed.
         if (again) set()
     }
@@ -331,11 +341,12 @@ class PastePreview(
         refreshers += refresh; refresh()
     }
 
-    private fun colours(name: String, list: List<Int>, get: (PasteStyle) -> Int, set: (PasteStyle, Int) -> PasteStyle) {
+    private fun colours(name: String, list: List<Int>, get: (PasteStyle) -> Int, from: SwatchBox.() -> List<Int>, set: (PasteStyle, Int) -> PasteStyle) {
         heading(name)
-        val grid = SwatchGrid(context, { list }, { get(style) }) { c -> change { set(it, c) } }.apply { contentDescription = name }
+        val mixing = Mixing({ style }, ::change)
+        val grid = ColourPicker(context, name, swatches, { list }, { get(style) }, from) { c, done -> mixing.use(c, done, set) }
         options.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        refreshers += { grid.invalidate() }
+        refreshers += { grid.refresh() }
     }
 
     /** As in the Bible workshop: dark paper turns dark letters light, and back, so it stays readable. */

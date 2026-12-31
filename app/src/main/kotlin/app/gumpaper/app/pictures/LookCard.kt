@@ -17,7 +17,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import app.gumpaper.app.ui.SwatchGrid
+import app.gumpaper.app.ui.ColourPicker
+import app.gumpaper.app.ui.SwatchBox
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
@@ -54,7 +55,7 @@ class LookCard(
     /** The shapes it can take (a clipping's words need a rectangle, OBJECT-17). */
     shapes: List<CutShape>,
     private val canCrop: Boolean,
-    swatches: List<Int>,
+    private val box: SwatchBox,
     /** The finishes it can be printed with (FINISH-01); none: it has no choice of one. */
     finishes: List<Finish> = emptyList(),
     /** Draws it with a look, in its own millimetres at the given pixels each, over the given part. */
@@ -131,7 +132,7 @@ class LookCard(
         }
         cells("Frame", FrameStyle.entries.map { it to FRAME_NAMES.getValue(it) }, { it.frame }, { f -> framed(ObjectLook(), f, 0.36) }) { f -> change { framed(it, f, 1.0 / scale) } }
         slider("Frame width", 1.0, 25.0, 0.5, { it.frame != FrameStyle.NONE }, { it.frameMm }) { l, v -> l.copy(frameMm = v) }
-        colours("Mat colour", (MATS + swatches.map { it or OPAQUE }).distinct()) { it.frame == FrameStyle.MAT }
+        colours("Mat colour", MATS) { it.frame == FrameStyle.MAT }
         cells("Paper", CRINKLES, { it.crinkled }, { v -> ObjectLook(crinkled = v) }) { v -> change { it.copy(crinkled = v, seed = seeded(it)) } }
         if (finishes.isNotEmpty()) cells("Print", finishes.map { it to FINISH_NAMES.getValue(it) }, { it.finish }, { f -> ObjectLook(finish = f) }) { f -> change { it.copy(finish = f) } }
         refresh()
@@ -218,9 +219,9 @@ class LookCard(
 
     private fun colours(name: String, list: List<Int>, shown: (ObjectLook) -> Boolean) {
         val head = heading(name)
-        val grid = SwatchGrid(context, { list }, { look.frameArgb }) { c -> change { it.copy(frameArgb = c or OPAQUE) } }.apply { contentDescription = name }
+        val grid = ColourPicker(context, name, box, { list }, { look.frameArgb }) { c, _ -> change { it.copy(frameArgb = c) } }
         options.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        refreshers += { val vis = if (shown(look)) VISIBLE else GONE; head.visibility = vis; grid.visibility = vis; grid.invalidate() }
+        refreshers += { val vis = if (shown(look)) VISIBLE else GONE; head.visibility = vis; grid.visibility = vis; grid.refresh() }
     }
 
     /** One choice: a little sheet cut or framed that way over its name. */
