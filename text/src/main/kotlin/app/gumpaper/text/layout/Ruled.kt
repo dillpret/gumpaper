@@ -4,6 +4,7 @@ import app.gumpaper.core.MmRect
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Where the ruling of a notebook's page runs (CREATE-13): in the paper left between its blank
@@ -43,6 +44,13 @@ class Ruled(private val b: NotebookBinding) {
     val headY: Double? = if (b.headRule) max(head, HEAD_MM) else null
     val footY: Double? = b.heightMm?.takeIf { b.footRule }?.let { it - max(foot, HEAD_MM) }
 
+    /** How far down the line between two columns runs: from the head's rule to the foot's, and never through the page number. */
+    val parting: ClosedFloatingPointRange<Double>? = middle?.let {
+        val end = b.heightMm?.let { h -> min(footY ?: area.maxY, if (b.pageNumbers) h - NUMBER_ROOM_MM else h) } ?: Double.MAX_VALUE
+        val start = headY ?: area.minY
+        if (end > start) start..end else null
+    }
+
     /** The rows of the ruling between [from] and [to] down the page: with no blank strip above, the first is one step from its edge unless it is boxed. */
     fun rows(from: Double, to: Double): Sequence<Double> = along(area.minY, area.maxY, rowStep, from, to).filter { boxed || head > 0.0 || it > 0.0 }
 
@@ -64,5 +72,7 @@ class Ruled(private val b: NotebookBinding) {
         const val GAP_MM = 10.0
         /** The least a rule across the head or foot stands in from the edge. */
         const val HEAD_MM = 15.0
+        /** What the page number takes up at the foot, with a little air. */
+        private const val NUMBER_ROOM_MM = 10.0
     }
 }

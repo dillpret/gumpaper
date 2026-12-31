@@ -40,6 +40,13 @@ class RuledTest {
         assertEquals(1, Ruled(a5.copy(widthMm = 50.0, blankLeftMm = 20.0, twoColumns = true)).columns.size, "too narrow for two")
     }
 
+    @Test fun theLineBetweenColumnsKeepsClearOfThePageNumber() {
+        assertEquals(0.0..200.0, Ruled(a5.copy(twoColumns = true)).parting)
+        assertEquals(0.0..210.0, Ruled(a5.copy(twoColumns = true, pageNumbers = false)).parting)
+        assertEquals(15.0..195.0, Ruled(a5.copy(twoColumns = true, headRule = true, footRule = true)).parting)
+        assertNull(Ruled(a5).parting)
+    }
+
     @Test fun everyOtherRowOfSlantedDotsIsShifted() {
         val r = Ruled(a5.copy(ruling = "slanted"))
         val rows = r.rows(0.0, 20.0).toList()

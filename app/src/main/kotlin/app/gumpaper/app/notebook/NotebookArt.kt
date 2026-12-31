@@ -47,7 +47,11 @@ class NotebookArt(private val b: NotebookBinding) : SurfaceArt {
         val y0 = max(local.minY, 0.0).toFloat(); val y1 = local.maxY.toFloat()
         fun line(x: Double, p: Paint) { if (x >= local.minX - 1 && x <= local.maxX + 1) canvas.drawLine(x.toFloat(), y0, x.toFloat(), y1, p) }
         val strong = Paint(rule).apply { strokeWidth = w * 1.4f }
-        ruled.middle?.let { line(it, strong) }
+        val m = ruled.middle; val p = ruled.parting
+        if (m != null && p != null) {
+            val from = max(p.start, local.minY); val to = min(p.endInclusive, local.maxY)
+            if (to > from && m in local.minX - 1..local.maxX + 1) canvas.drawLine(m.toFloat(), from.toFloat(), m.toFloat(), to.toFloat(), strong)
+        }
         for (y in listOfNotNull(ruled.headY, ruled.footY)) if (y in local.minY - DOT_MM..local.maxY + DOT_MM) canvas.drawLine(local.minX.toFloat(), y.toFloat(), local.maxX.toFloat(), y.toFloat(), strong)
         if (b.marginLine) line(b.marginLineMm, Paint(marginPaint).apply { strokeWidth = w * 1.4f })
     }

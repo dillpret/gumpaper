@@ -47,7 +47,21 @@ import kotlin.math.min
 @SuppressLint("ViewConstructor")
 internal abstract class OwnPages<B : Any>(context: Context, protected val graph: AppGraph, protected val binding: () -> B) : SamplePane(context) {
     /** A picture of page [of], [widthMm] by [heightMm]. */
-    protected class Drawn(val of: Int, val bmp: Bitmap, val widthMm: Double, val heightMm: Double)
+    protected class Drawn(val of: Int, bmp: Bitmap, val widthMm: Double, val heightMm: Double) {
+        private val wide = bmp.width.toFloat()
+        private val high = bmp.height.toFloat()
+
+        /** The picture and halves of it: shrunk by more than half at once, thin ruled lines would fall between the pixels. */
+        private val sizes = generateSequence(bmp) { b -> if (min(b.width, b.height) < LEAST_PX) null else halved(b) }.toList()
+
+        /** Draws it over [widthMm] by [heightMm], where a millimetre is [s] pixels. */
+        fun draw(c: Canvas, s: Float) {
+            val i = sizes.indexOfLast { it.width >= widthMm * s }.coerceAtLeast(0)
+            c.save()
+            c.scale(widthMm.toFloat() / wide * (1 shl i), heightMm.toFloat() / high * (1 shl i)); c.drawBitmap(sizes[i], 0f, 0f, SMOOTH)
+            c.restore()
+        }
+    }
 
     /** Draws page [i] as [b] makes it. On the worker. */
     protected abstract fun picture(i: Int, b: B): Drawn
@@ -60,7 +74,6 @@ internal abstract class OwnPages<B : Any>(context: Context, protected val graph:
     private var asked = -1
     protected var drawn: Drawn? = null
         private set
-    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
     /** The last picture is of the choices as they are (tests). */
     internal val settled: Boolean get() = drawn != null && ready == turn
     private var ready = -1
@@ -92,7 +105,7 @@ internal abstract class OwnPages<B : Any>(context: Context, protected val graph:
         val d = drawn ?: return
         c.save(); c.translate(left, top); c.scale(s, s)
         behind(c, d.widthMm.toFloat(), d.heightMm.toFloat())
-        r.set(0f, 0f, d.widthMm.toFloat(), d.heightMm.toFloat()); c.drawBitmap(d.bmp, null, r, smooth)
+        d.draw(c, s)
         c.restore()
     }
 
@@ -104,7 +117,12 @@ internal abstract class OwnPages<B : Any>(context: Context, protected val graph:
     protected companion object {
         /** The longest side of a picture, in pixels. */
         const val MOST_PX = 2400.0
+        /** Pictures smaller than this are not halved again. */
+        const val LEAST_PX = 600
         const val OPAQUE = 0xFF000000.toInt()
+        private val SMOOTH = Paint(Paint.FILTER_BITMAP_FLAG)
+        /** By exactly half, so that every pixel is made of the four it stands for. */
+        private fun halved(b: Bitmap): Bitmap = Bitmap.createBitmap((b.width + 1) / 2, (b.height + 1) / 2, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { scale(0.5f, 0.5f); drawBitmap(b, 0f, 0f, SMOOTH) } }
         fun blank(w: Double, h: Double, k: Double): Bitmap = Bitmap.createBitmap(ceil(w * k).toInt().coerceAtLeast(1), ceil(h * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
     }
 }
