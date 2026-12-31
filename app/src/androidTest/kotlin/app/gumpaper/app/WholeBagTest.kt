@@ -120,7 +120,7 @@ class WholeBagTest {
                 on(s) { a -> a.study!!.openNotebook(book) }
                 waitFor("notebook ${i + 1}") { on(s) { a -> a.study!!.notebook?.view?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
                 Thread.sleep(500)
-                keep("notebook-${i + 1}", on(s) { a -> a.study!!.notebook!!.let { m -> if (m.binding.paged) NotebookSheets.pages(m, 1..m.stored.size) else NotebookSheets.canvas(m) } })
+                keep("notebook-${i + 1}", on(s) { a -> a.study!!.notebook!!.let { m -> NotebookSheets.pages(m, 1..m.stored.size) } })
             }
             on(s) { a -> a.study!!.bag.openWorkshop() }
             Thread.sleep(1_000)

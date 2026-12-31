@@ -13,7 +13,7 @@ internal object PageSample {
     fun draw(c: Canvas, kind: String, value: String, ink: Int): Boolean {
         line.color = ink; line.pathEffect = null
         when {
-            kind == "structure" -> structure(c, value == "paged")
+            kind == "structure" -> structure(c, scrolls = value == "scroll")
             kind == "size" -> size(c, value)
             kind == "turn" -> if (value == "landscape") sheet(c, 28f, 20f) else sheet(c, 20f, 28f)
             kind == "endless" -> endless(c, sideways = value.startsWith("wide"), on = value.endsWith("infinite"))
@@ -25,8 +25,13 @@ internal object PageSample {
 
     private fun sheet(c: Canvas, w: Float, h: Float) = c.drawRect(24f - w / 2, 16f - h / 2, 24f + w / 2, 16f + h / 2, line)
 
-    private fun structure(c: Canvas, paged: Boolean) {
-        if (!paged) { c.drawRect(8f, 4f, 40f, 28f, line); return }
+    /** Two pages one under the other, or one with an arrow either side. */
+    private fun structure(c: Canvas, scrolls: Boolean) {
+        if (!scrolls) {
+            sheet(c, 18f, 25f)
+            for ((x, d) in listOf(7f to 3f, 41f to -3f)) { c.drawLine(x, 16f, x + d, 12f, line); c.drawLine(x, 16f, x + d, 20f, line) }
+            return
+        }
         c.drawRect(15f, 2f, 33f, 14f, line); c.drawRect(15f, 18f, 33f, 30f, line)
     }
 

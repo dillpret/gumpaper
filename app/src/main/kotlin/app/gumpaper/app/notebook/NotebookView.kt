@@ -38,6 +38,7 @@ import app.gumpaper.store.Document
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Store
 import app.gumpaper.text.layout.NotebookBinding
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -46,10 +47,11 @@ import kotlin.math.min
  * An extra notebook, full screen (NOTE-02), on the same [PaperView] as the Bible, so writing,
  * panning, pinching, stand-ins and fade-in behave the same in both.
  *
- * A paged notebook shows its pages as separate sheets one under another with a small gap and
- * shadow, scrolling continuously from page to page (NOTE-03); a continuous notebook is one
- * canvas, finite or infinite in each direction. The camera is in "spread" millimetres: page i's
- * top-left sits at ([pageX], [pageY] (i)); [ox], [oy] is the spread point at the view's top-left.
+ * Its pages are separate sheets one under another with a small gap and shadow, scrolling
+ * continuously from page to page (NOTE-03), or shown one at a time ([turned], NOTE-11), as endless
+ * ones always are (NOTE-12). The camera is in "spread" millimetres: page i's top-left sits at
+ * ([pageX], [pageY] (i)); [ox], [oy] is the spread point at the view's top-left. Shown one at a
+ * time, every page has its top-left at the same point and only page [at] is there.
  */
 class NotebookView(
     context: Context,
@@ -60,7 +62,7 @@ class NotebookView(
     val binding: NotebookBinding,
     standIns: CacheBudget = budget,
 ) : PaperView(context, budget, meshes, reader, doc, standIns) {
-    /** Every page shown, in order (the waiting blank page last), or the one canvas. */
+    /** Every page shown, in order (the waiting blank page last). */
     var pages: List<Surface> = emptyList()
         private set
     private var tops = DoubleArray(0)
@@ -167,7 +169,7 @@ class NotebookView(
     }
 
     override fun paperOn(surface: Id): MmRect = paperOf
-    override fun standInArea(surface: Id): MmRect? = if (paged) super.standInArea(surface) else null
+    override fun standInArea(surface: Id): MmRect? = if (finite) super.standInArea(surface) else null
 
     private val frame = TilePainter.Frame()
     private var dirY = 0
@@ -182,7 +184,7 @@ class NotebookView(
 
     // ---- What lies on the pages: clippings (WU-23), photos, stickers, notes and scraps (WU-26) ----
 
-    override fun onScreen(surface: Id, xMm: Double, yMm: Double): Pair<Float, Float>? = indexOf(surface).takeIf { it >= 0 }?.let { pageScreen(it, xMm, yMm) }
+    override fun onScreen(surface: Id, xMm: Double, yMm: Double): Pair<Float, Float>? = indexOf(surface).takeIf { it >= 0 && shows(it) }?.let { pageScreen(it, xMm, yMm) }
     override fun onPaper(surface: Id, x: Float, y: Float) = onPage(indexOf(surface).coerceAtLeast(0), x, y)
 
     /** Draws a held clipping; set by the notebook mode. */
@@ -197,8 +199,8 @@ class NotebookView(
 
     /** Whether page [i] shows its number: not where a note or photo lies over it. */
     fun numberShows(i: Int): Boolean {
-        if (!paged || !binding.pageNumbers) return false
-        val x = pageW / 2; val y = areaOf(i).height - NotebookArt.NUMBER_FOOT_MM - NotebookArt.NUMBER_SIZE_MM / 3
+        if (binding.heightMm == null || !binding.pageNumbers) return false
+        val x = NotebookArt.numberX(binding); val y = areaOf(i).height - NotebookArt.NUMBER_FOOT_MM - NotebookArt.NUMBER_SIZE_MM / 3
         return (-1..1).none { layer.hides(pages[i].id, x + it * NotebookArt.NUMBER_SIZE_MM / 2, y) }
     }
     fun lyingItem(id: Id): Placed? = layer.item(id)
@@ -241,7 +243,7 @@ class NotebookView(
     fun writableAt(sx: Float, sy: Float): Int? = hangingAt(sx, sy) ?: pageAt(sx, sy)?.first
 
     /** The pages with something hanging off them, in order. */
-    private fun pagesHanging(): List<Int> = lying.keys.filter { layer.hanging(it).isNotEmpty() }.map(::indexOf).filter { it >= 0 }.sorted()
+    private fun pagesHanging(): List<Int> = lying.keys.filter { layer.hanging(it).isNotEmpty() }.map(::indexOf).filter { it >= 0 && shows(it) }.sorted()
 
     /**
      * The page [p] lies on where it is now, and [p] on that page: the one under its middle, else the
@@ -251,7 +253,7 @@ class NotebookView(
     fun restingPlace(p: Placed): Pair<Int, Placed>? {
         val i0 = indexOf(p.parent).takeIf { it >= 0 } ?: return null
         val paper = paperOf
-        if (!paged) return Overhang.settled(p, paper)?.let { i0 to it }
+        if (turned) return Overhang.settled(p, paper)?.let { i0 to it }
         fun on(i: Int): Placed = if (i == i0) p else p.withSurface(p.surface.copy(parent = pages[i].id)).placedAt(yMm = p.yMm + pageY(i0) - pageY(i))
         val near = pageIndexAt(pageY(i0) + p.centre.y)
         val i = (near - 1..near + 1).filter { it in pages.indices }.maxByOrNull { n ->
@@ -272,7 +274,22 @@ class NotebookView(
 
     // ---- Pages ----
 
-    val paged: Boolean get() = binding.paged
+    /** Pages are shown one at a time (NOTE-11). Changing it keeps the page and the place on it. */
+    var turned: Boolean = binding.turned
+        set(v) {
+            if (field == v) return
+            val here = place()
+            field = v
+            layPages()
+            restore(here)
+        }
+    /** The page shown while they are [turned]. */
+    private var at = 0
+    /** Where each page was left while they are [turned]: its top left corner of the screen, in its millimetres. */
+    private val left = HashMap<Id, MmPoint>()
+    /** Whether page [i] can be on screen now: all can, or only the one turned to. */
+    fun shows(i: Int): Boolean = !turned || i == at
+    private val finite: Boolean get() = binding.widthMm != null && binding.heightMm != null
     private val pageW: Double get() = binding.widthMm ?: 0.0
     private val pageH: Double get() = binding.heightMm ?: 0.0
 
@@ -283,21 +300,30 @@ class NotebookView(
     val pageX: Double get() = 0.0
     fun pageY(i: Int): Double = tops.getOrElse(i) { 0.0 }
 
-    /** Sets the pages shown; keeps the camera on the same spread point. */
+    /** Sets the pages shown; keeps the camera on the same spread point, and on the same page when they are [turned]. */
     fun setPages(list: List<Surface>) {
         val removed = pages.map { it.id }.toSet() - list.map { it.id }.toSet()
+        // On the blank page after the last one the reader stays where a page comes back by Redo, instead of moving on with the blank one.
+        val was = pages.getOrNull(at)?.id?.takeIf { at < pages.lastIndex || list.size <= pages.size }
         pages = list
         known = list.mapTo(HashSet()) { it.id }
-        tops = DoubleArray(list.size) { i -> if (paged) i * (pageH + GAP_MM) else 0.0 }
-        removed.forEach { tiles.invalidateSurface(it); painter.dropSnap(it) }
+        layPages()
+        val now = if (was == null) at else indexOf(was)
+        at = (if (now >= 0) now else at).coerceIn(0, max(0, list.lastIndex))
+        // The page turned to is gone: the one in its place, from its top.
+        if (now < 0 && turned && pxPerMm > 0f) toTop()
+        removed.forEach { tiles.invalidateSurface(it); painter.dropSnap(it); left.remove(it) }
         if (width > 0) { fitIfNeeded(); clamp() }
         invalidate()
         onCameraChanged?.invoke()
     }
 
-    /** Page index under spread y (paged), or 0. */
+    private fun layPages() { tops = DoubleArray(pages.size) { i -> if (turned) 0.0 else i * (pageH + GAP_MM) } }
+
+    /** Page index under spread y; the page turned to when they are shown one at a time. */
     fun pageIndexAt(yMm: Double): Int {
-        if (!paged || pages.isEmpty()) return 0
+        if (pages.isEmpty()) return 0
+        if (turned) return at
         return ((yMm + GAP_MM / 2) / (pageH + GAP_MM)).toInt().coerceIn(0, pages.lastIndex)
     }
 
@@ -305,10 +331,9 @@ class NotebookView(
     fun pageAt(sx: Float, sy: Float): Triple<Int, Double, Double>? {
         val x = ox + sx / pxPerMm; val y = oy + sy / pxPerMm
         if (pages.isEmpty()) return null
-        if (!paged) return if (paperOf.contains(x, y)) Triple(0, x, y) else null
         val i = pageIndexAt(y)
         val lx = x - pageX; val ly = y - pageY(i)
-        return if (lx in 0.0..pageW && ly in 0.0..pageH) Triple(i, lx, ly) else null
+        return if (paperOf.contains(lx, ly)) Triple(i, lx, ly) else null
     }
 
     /** All of page [i], in its own millimetres (an endless side reaches as far as a page can). */
@@ -326,6 +351,7 @@ class NotebookView(
      */
     fun makeRoom(i: Int, topMm: Double, bottomMm: Double) {
         if (i !in pages.indices || pxPerMm <= 0f) return
+        turnTo(i)
         val seen = seenOf(i)
         val dy = minOf(bottomMm + ROOM_MM - seen.maxY, topMm - GAP_MM - seen.minY)
         if (dy <= 0.0) return
@@ -333,10 +359,10 @@ class NotebookView(
     }
 
     /** The page furthest down that is on screen at all. */
-    val lastInView: Id? get() = if (pxPerMm <= 0f || !paged) null else pages.getOrNull(pageIndexAt(oy + height / pxPerMm - GAP_MM / 2))?.id
+    val lastInView: Id? get() = if (pxPerMm <= 0f) null else pages.getOrNull(pageIndexAt(oy + height / pxPerMm - GAP_MM / 2))?.id
 
     /** The page a reader is mostly looking at: the one under the middle of the screen. */
-    val currentPage: Int get() = if (pxPerMm <= 0f) 0 else pageIndexAt(oy + (chromeTopPx + (height - chromeTopPx) / 2) / pxPerMm)
+    val currentPage: Int get() = if (pxPerMm <= 0f && !turned) 0 else pageIndexAt(oy + (chromeTopPx + (height - chromeTopPx) / 2) / pxPerMm)
 
     /** A page's area in spread mm. */
     private fun pageRect(i: Int): MmRect = paperOf.offset(pageX, pageY(i))
@@ -345,12 +371,39 @@ class NotebookView(
 
     private var startPending = true
 
-    /** Restores a remembered camera (NAV-02), else fits on first layout. */
-    fun restore(place: Triple<Double, Double, Float>?) {
-        if (place == null || place.third <= 0f) { startPending = true; if (width > 0) fitIfNeeded(); return }
+    /** Where the reader is: the page mostly looked at, and the camera on it. */
+    fun place() = NotebookPlace(pages.getOrNull(currentPage)?.id, ox, oy - pageY(currentPage), pxPerMm)
+
+    /** Goes back to a remembered [place] (NAV-02), else fits on first layout. */
+    fun restore(place: NotebookPlace?) {
+        if (place == null || place.zoom <= 0f) { startPending = true; if (width > 0) fitIfNeeded(); return }
         startPending = false
-        ox = place.first; oy = place.second; pxPerMm = place.third
+        val i = place.page?.let(::indexOf) ?: 0
+        pxPerMm = place.zoom; ox = place.x
+        at = if (turned) max(i, 0) else 0
+        // Its page may be gone: the first one from its top then.
+        if (i >= 0) oy = pageY(i) + place.y else toTop()
         moved()
+    }
+
+    /** Shows page [i] instead of the one there, where it was left or else from its top. False when it is there, or all of them are. */
+    private fun turnTo(i: Int): Boolean {
+        if (!turned || i == at || i !in pages.indices) return false
+        stopFling()
+        val fromX = ox; val fromY = oy
+        pages.getOrNull(at)?.let { left[it.id] = MmPoint(ox, oy) }
+        at = i
+        left[pages[i].id]?.let { ox = it.x; oy = it.y } ?: toTop()
+        // Something still in the hand comes along, where it is on the screen.
+        pending?.let { p -> pending = p.withSurface(p.surface.copy(parent = pages[i].id)).placedAt(xMm = p.xMm + ox - fromX, yMm = p.yMm + oy - fromY) as PlacedObject }
+        moved()
+        return true
+    }
+
+    /** The page's top just below the controls; an endless width from its left edge. */
+    private fun toTop() {
+        if (binding.widthMm == null) ox = -SIDE_MM
+        oy = -(chromeTopPx / pxPerMm + 4.0)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -377,12 +430,12 @@ class NotebookView(
         startPending = false
         pxPerMm = fitZoom()
         // Centred sideways when the page fits; the first page's top just below the chrome.
-        ox = if (pageW > 0) (pageW - width / pxPerMm) / 2 else -SIDE_MM
-        oy = -(chromeTopPx / pxPerMm + 4.0)
+        ox = (pageW - width / pxPerMm) / 2
+        toTop()
         moved()
     }
 
-    private fun contentHeight(): Double = (if (paged && pages.isNotEmpty()) pageY(pages.lastIndex) else 0.0) + paperOf.height
+    private fun contentHeight(): Double = (if (pages.isNotEmpty()) pageY(pages.lastIndex) else 0.0) + paperOf.height
 
     /** How far the view may go sideways: over the pages, and as far as what hangs off them near the screen reaches (OBJECT-27). */
     private fun sideways(viewW: Double): Pair<Double, Double> {
@@ -399,7 +452,7 @@ class NotebookView(
     /** The pages in [area] of the spread, and those with something hanging into it. */
     private fun pagesNear(area: MmRect): List<Int> {
         if (pages.isEmpty()) return emptyList()
-        if (!paged) return listOf(0)
+        if (turned) return listOf(at)
         val seen = pageIndexAt(area.minY)..pageIndexAt(area.maxY)
         return (seen + pagesHanging().filter { i -> i !in seen && layer.hangingAreas(pages[i].id, area.offset(-pageX, -pageY(i))).isNotEmpty() }).sorted()
     }
@@ -427,24 +480,33 @@ class NotebookView(
 
     /** Keeps the coarsest stand-ins of the pages (or stretch of canvas) round the screen ready for a fling. */
     private fun standInsAhead(view: MmRect) {
-        val here = if (paged) pageIndexAt((view.minY + view.maxY) / 2) else 0
+        val here = pageIndexAt((view.minY + view.maxY) / 2)
         val s = TileGrid.mmSize(TilePlan.FLOOR_LEVEL)
-        val sig: Any = if (paged) here to pages else listOf(floor(view.minX / s), floor(view.maxX / s), floor(view.minY / s), floor(view.maxY / s))
-        if (sig == aheadOf) return
-        aheadOf = sig
-        tiles.ahead(if (!paged) TilePlan.around(pages[0].id, view, pageRect(0), AHEAD_MM)
-            else (0..AHEAD_PAGES).flatMap { d -> if (d == 0) listOf(here) else listOf(here + d, here - d) }.mapNotNull(pages::getOrNull)
-                .flatMap { p -> TileGrid.covering(p.id, layer.reachOf(p.id, MmRect(0.0, 0.0, pageW - 0.01, pageH - 0.01), EVERYWHERE), TilePlan.FLOOR_LEVEL) })
+        val near = Triple(here, pages, if (finite) null else listOf(floor(view.minX / s), floor(view.maxX / s), floor(view.minY / s), floor(view.maxY / s)))
+        if (near == aheadOf) return
+        aheadOf = near
+        val beside = (0..AHEAD_PAGES).flatMap { d -> if (d == 0) listOf(here) else listOf(here + d, here - d) }.filter { it in pages.indices }
+        tiles.ahead(
+            if (finite) beside.flatMap { i -> TileGrid.covering(pages[i].id, layer.reachOf(pages[i].id, MmRect(0.0, 0.0, pageW - 0.01, pageH - 0.01), EVERYWHERE), TilePlan.FLOOR_LEVEL) }
+            // The stretch of this page round the screen, and what turning to the one after or before it shows first.
+            else if (turned) TilePlan.around(pages[here].id, view, paperOf, AHEAD_MM) + beside.filter { it != here && abs(it - here) <= 1 }.flatMap { i ->
+                val c = left[pages[i].id] ?: MmPoint(ox, 0.0)
+                TilePlan.around(pages[i].id, MmRect(c.x, c.y, c.x + view.width, c.y + view.height), paperOf, 0.0)
+            }
+            // Pages endless to the right: the stretch of each that is under or over the screen.
+            else beside.filter { abs(pageY(it) - view.minY) < AHEAD_MM }.flatMap { i -> TilePlan.around(pages[i].id, view.offset(-pageX, -pageY(i)), paperOf, AHEAD_MM) })
     }
 
-    /** Glides (UX-05) so page [i]'s top sits just under the chrome; instant with reduced motion. */
+    /** Glides (UX-05) so page [i]'s top sits just under the chrome, instant with reduced motion; or turns to it. */
     fun showPage(i: Int, animate: Boolean = true, atMm: Pair<Double, Double>? = null) {
-        if (i !in pages.indices || (!paged && atMm == null)) return
+        if (i !in pages.indices) return
         stopFling()
+        turnTo(i)
+        if (turned && atMm == null) return
         // [atMm]: a point on the page (a clipping reached by its backlink) shown a third of the way down.
         if (atMm != null && pxPerMm > 0f) {
             val w = width / pxPerMm.toDouble()
-            if (!paged || (binding.widthMm ?: 0.0) + 2 * SIDE_MM > w) ox = pageX + atMm.first - w / 2
+            if (paperOf.width + 2 * SIDE_MM > w) ox = pageX + atMm.first - w / 2
         }
         val target = if (atMm != null) pageY(i) + atMm.second - (chromeTopPx + (height - chromeTopPx) / 3f) / pxPerMm
             else pageY(i) - chromeTopPx / pxPerMm - 4.0
@@ -454,16 +516,17 @@ class NotebookView(
 
     /**
      * Glides so [area] on page [i] sits a little below the chrome, horizontally in view (NOTE-09
-     * contents jump; works on a continuous canvas too). Instant with reduced motion.
+     * contents jump). Instant with reduced motion, and on another page that is turned to.
      */
     fun showArea(i: Int, area: MmRect) {
         if (i !in pages.indices || pxPerMm <= 0f) return
         stopFling()
+        val turning = turnTo(i)
         val viewW = width / pxPerMm.toDouble()
         val ty = pageY(i) + area.minY - chromeTopPx / pxPerMm - 12.0
         val wantX = pageX + area.minX - 12.0
         val tx = if (wantX < ox || pageX + area.maxX > ox + viewW) wantX else ox
-        glideCamera(tx, ty, ms = 360)
+        if (turning) { ox = tx; oy = ty; moved() } else glideCamera(tx, ty, ms = 360)
     }
 
     /** Page [i]'s millimetres to view pixels (Ink's wet-stroke transform is the inverse). */
@@ -490,7 +553,7 @@ class NotebookView(
     fun paperAt(sx: Float, sy: Float): Int {
         if (pages.isEmpty() || pxPerMm <= 0f) return Ui.DESK
         val x = ox + sx / pxPerMm; val y = oy + sy / pxPerMm
-        val r = pageRect(if (paged) pageIndexAt(y) else 0)
+        val r = pageRect(pageIndexAt(y))
         return if (x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY) binding.paperArgb or 0xFF000000.toInt() else Ui.DESK
     }
 
@@ -525,7 +588,7 @@ class NotebookView(
             val vis = MmRect(max(r.minX, view.minX), max(r.minY, view.minY), min(r.maxX, view.maxX), min(r.maxY, view.maxY))
             val s = pages[i]
             // What the page takes up with everything hanging off it into view (OBJECT-27).
-            val px = if (paged) r.minX else 0.0; val py = if (paged) r.minY else 0.0
+            val px = r.minX; val py = r.minY
             val bounds = r.offset(-px, -py); val here = view.offset(-px, -py)
             val reach = layer.reachOf(s.id, bounds, here)
             val local = MmRect(max(reach.minX, here.minX), max(reach.minY, here.minY), min(reach.maxX, here.maxX), min(reach.maxY, here.maxY))
@@ -551,19 +614,19 @@ class NotebookView(
             layer.drawExtras(canvas, s.id, k, ox - px, oy - py, covered)
             live.draw(canvas, s.id, k, ox - px, oy - py, covered)
             // Wet ink begun on the page above or below that has run onto this one.
-            if (paged) for (j in intArrayOf(i - 1, i + 1)) if (j in pages.indices) live.drawWet(canvas, pages[j].id, k, ox - pageX, oy - pageY(j))
+            for (j in intArrayOf(i - 1, i + 1)) if (j in pages.indices && shows(j)) live.drawWet(canvas, pages[j].id, k, ox - pageX, oy - pageY(j))
             drawFloating(canvas, i, k, px, py)
             canvas.restore()
             if (numberShows(i)) {
                 // Small page numbers at the outer foot of each sheet (paged look, CREATE-08).
-                canvas.drawText((i + 1).toString(), ((r.minX + pageW / 2 - ox) * k).toFloat(), ((r.maxY - NotebookArt.NUMBER_FOOT_MM - oy) * k).toFloat(), numberPaint)
+                canvas.drawText((i + 1).toString(), ((r.minX + NotebookArt.numberX(binding) - ox) * k).toFloat(), ((r.maxY - NotebookArt.NUMBER_FOOT_MM - oy) * k).toFloat(), numberPaint)
             }
         }
         // What hangs off a page lies over the pages beside it, an earlier page's on top as [NotebookInput] has it.
         for (i in shown.asReversed()) {
-            val px = if (paged) pageX else 0.0; val py = if (paged) pageY(i) else 0.0
+            val px = pageX; val py = pageY(i)
             layer.drawHanging(canvas, pages[i].id, k, ox - px, oy - py, view.offset(-px, -py), coveredOn[i] ?: continue, { painter.again(canvas, pages[i].id, it, level, k, ox - px, oy - py) }) {
-                for (j in i - 1..i + 1) if (j in pages.indices) live.drawWet(canvas, pages[j].id, k, ox - px, oy - (if (paged) pageY(j) else 0.0))
+                for (j in i - 1..i + 1) if (j in pages.indices && shows(j)) live.drawWet(canvas, pages[j].id, k, ox - px, oy - pageY(j))
             }
         }
         layer.drawHeld(canvas, k)
@@ -627,7 +690,7 @@ class NotebookView(
         fun onPage(p: InkPortion, h: Heading) =
             InkPortion(p.id, p.mark, h.page, MmPoint(p.origin.x + h.xMm, p.origin.y + h.yMm), p.bounds.offset(h.xMm, h.yMm), p.points)
 
-        /** Gap between paged sheets, and desk left either side of a page at the starting zoom. */
+        /** Gap between sheets one under another, and desk left either side of a page at the starting zoom. */
         const val GAP_MM = 8.0
         /** How far round the screen stand-ins are kept ready, as far as their budget goes. */
         const val AHEAD_PAGES = 60

@@ -159,16 +159,14 @@ class NotebookInput(
         override val pxPerMm get() = view.pxPerMm
         override fun viewToSurface() = view.screenToPage(index)
         override fun stack(erasing: Boolean): SurfaceStack {
-            if (!view.paged) {
+            if (view.turned) {
                 return SurfaceStack(view.layer.stack(surface, erasing = erasing) + headingLayers(index, 0.0) + SurfaceStack.Layer(SurfacePlacement(surface, Placement2D.at(0.0, 0.0), Region.rect(paper))))
             }
             // This page and its neighbours, placed relative to this page (its millimetres are the stroke's).
             val y0 = view.pageY(index)
             val near = near()
-            val pagesLayers = near.mapNotNull { i ->
-                val p = view.pages[i]
-                val size = p.size ?: return@mapNotNull null
-                SurfaceStack.Layer(SurfacePlacement(p.id, Placement2D.at(0.0, view.pageY(i) - y0), Region.rect(MmRect(0.0, 0.0, size.width, size.height))))
+            val pagesLayers = near.map { i ->
+                SurfaceStack.Layer(SurfacePlacement(view.pages[i].id, Placement2D.at(0.0, view.pageY(i) - y0), Region.rect(paper)))
             }
             // Clippings lie on top of every page and heading (topmost first), then headings, then the pages.
             // What hangs off one of them lies over all that is on the others (OBJECT-27).
@@ -183,7 +181,7 @@ class NotebookInput(
         }
         // The pages and what hangs off them: ink over the desk is not kept, so it never shows wet either.
         override fun wetArea(): Path {
-            val near = if (view.paged) near() else listOf(index)
+            val near = if (view.turned) listOf(index) else near()
             return Path().apply {
                 for (i in near) addRect(view.pageBox(i), Path.Direction.CW)
                 for (i in near) view.layer.addHanging(this, view.pages[i].id, view.pxPerMm)

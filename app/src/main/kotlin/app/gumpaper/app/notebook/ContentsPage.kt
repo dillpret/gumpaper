@@ -40,7 +40,7 @@ class ContentsPage(
     context: Context,
     private val mode: NotebookMode,
     private val onPick: (Heading) -> Unit,
-    private val onPages: (() -> Unit)?,
+    private val onPages: () -> Unit,
     private val onClose: () -> Unit,
     /** Shares pages or the canvas as PDF or PNG (EXPORT-01). */
     private val onShare: (() -> Unit)? = null,
@@ -71,7 +71,7 @@ class ContentsPage(
             typeface = Ui.font(context); textSize = 22f; setTextColor(ink); text = "Contents"
         }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (onShare != null) head.addView(Ui.iconTextPill(context, IconDrawable.Icon.SHARE, "Share") { onShare.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
-        if (onPages != null) head.addView(Ui.pill(context, "All pages") { onPages.invoke() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
+        head.addView(Ui.pill(context, "All pages") { onPages() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = gap })
         head.addView(Ui.closePill(context) { onClose() })
         sheet.addView(head)
         sheet.addView(View(context).apply { setBackgroundColor(HeadingArt.frameColour(mode.binding)) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(context, 1f).toInt()).apply { topMargin = gap; bottomMargin = gap })
@@ -114,14 +114,14 @@ class ContentsPage(
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(gap * 2 * (e.level - 1), gap / 3, 0, gap / 3)
         addView(Mini(e.heading), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        if (mode.binding.paged) addView(TextView(context).apply {
+        addView(TextView(context).apply {
             typeface = Ui.font(context); textSize = 12f; setTextColor(ink); alpha = 0.45f
             text = "${e.pageIndex + 1}"; gravity = Gravity.END
             minWidth = Ui.dp(context, 32f).toInt()
         })
         isClickable = true
         background = RippleDrawable(ColorStateList.valueOf(0x22000000), null, ColorDrawable(0xFFFFFFFF.toInt()))
-        contentDescription = "Heading ${e.level}" + if (mode.binding.paged) ", page ${e.pageIndex + 1}" else ""
+        contentDescription = "Heading ${e.level}, page ${e.pageIndex + 1}"
         setOnClickListener { onPick(e.heading) }
     }
 

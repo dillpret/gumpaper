@@ -20,14 +20,15 @@ enum class PageSize(val code: String, val widthMm: Double, val heightMm: Double,
 }
 
 /**
- * A notebook's binding options (CREATE-08 "Extra notebook options", NOTE-03, NOTE-04). Size,
- * structure and ruling freeze at binding; cover and edges stay decoratable (CREATE-07).
+ * A notebook's binding options (CREATE-08 "Extra notebook options", NOTE-03, NOTE-04). Size
+ * and ruling freeze at binding; cover and edges stay decoratable (CREATE-07).
  *
- * Paged: every page is [widthMm] x [heightMm]. Continuous: one canvas that is [widthMm] wide
- * and [heightMm] tall, where a null is endless to the right or downwards: every page has a top and a left edge.
+ * Every page is [widthMm] wide and [heightMm] tall, where a null is endless to the right or
+ * downwards: every page has a top and a left edge.
  */
 data class NotebookBinding(
-    val paged: Boolean = true,
+    /** Pages are shown one at a time instead of one under another; a way of looking, so it can change (NOTE-11). */
+    val onePage: Boolean = false,
     val sizeCode: String = PageSize.A5.code,
     val landscape: Boolean = false,
     val widthMm: Double? = PageSize.A5.widthMm,
@@ -45,7 +46,10 @@ data class NotebookBinding(
     val coverArgb: Int = 0xFF3A4E6B.toInt(),
     val coverMaterial: String = "cloth",
 ) {
-    /** The stored page size: null where a continuous canvas is infinite (Surface.size is all or nothing). */
+    /** Pages are turned one at a time: by choice, or because an endless one has no foot for the next to follow (NOTE-12). */
+    val turned: Boolean get() = onePage || heightMm == null
+
+    /** The stored page size: null where a page is endless (Surface.size is all or nothing). */
     val surfaceSize: MmSize? get() = if (widthMm != null && heightMm != null) MmSize(widthMm, heightMm) else null
 
     /** A page's paper in its own millimetres; an endless side runs further than anyone can write. */
@@ -87,7 +91,7 @@ object NotebookBindingJson {
         fun p(k: String, v: Boolean) = put(k, JsonPrimitive(v))
         fun p(k: String, v: String) = put(k, JsonPrimitive(v))
         p("kind", "notebook")
-        p("paged", b.paged); p("sizeCode", b.sizeCode); p("landscape", b.landscape); p("widthMm", b.widthMm); p("heightMm", b.heightMm)
+        p("onePage", b.onePage); p("sizeCode", b.sizeCode); p("landscape", b.landscape); p("widthMm", b.widthMm); p("heightMm", b.heightMm)
         p("paperArgb", b.paperArgb); p("paperTexture", b.paperTexture); p("ruling", b.ruling); p("rulingSpacingMm", b.rulingSpacingMm)
         p("rulingArgb", b.rulingArgb); p("marginLine", b.marginLine); p("marginLineArgb", b.marginLineArgb); p("pageNumbers", b.pageNumbers)
         p("coverArgb", b.coverArgb); p("coverMaterial", b.coverMaterial)
@@ -104,7 +108,8 @@ object NotebookBindingJson {
         fun bool(k: String, def: Boolean) = str(k)?.toBooleanStrictOrNull() ?: def
         fun int(k: String, def: Int) = str(k)?.toLongOrNull()?.toInt() ?: def
         return NotebookBinding(
-            paged = bool("paged", d.paged), sizeCode = str("sizeCode") ?: d.sizeCode, landscape = bool("landscape", d.landscape),
+            // Before pages could be endless a notebook could be one canvas ("paged" false): it opens on it as it was, as its first page.
+            onePage = bool("onePage", !bool("paged", true)), sizeCode = str("sizeCode") ?: d.sizeCode, landscape = bool("landscape", d.landscape),
             widthMm = dblOrNull("widthMm", d.widthMm), heightMm = dblOrNull("heightMm", d.heightMm),
             paperArgb = int("paperArgb", d.paperArgb), paperTexture = str("paperTexture") ?: d.paperTexture,
             ruling = str("ruling") ?: d.ruling, rulingSpacingMm = dbl("rulingSpacingMm", d.rulingSpacingMm),

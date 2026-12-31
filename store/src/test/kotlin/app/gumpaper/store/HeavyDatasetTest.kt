@@ -63,7 +63,7 @@ class HeavyDatasetTest {
         Schema.migrator.migrate(db) { error("fresh") }
         val s = Store(db)
         val bag = BibleShelf.firstBag(s, Id::new, 1)
-        val b = NotebookBinding(paged = false, widthMm = null, heightMm = null)
+        val b = NotebookBinding(widthMm = null, heightMm = null)
         val draft = NotebookShelf.newDraft(s, bag.id, b, 1, Id::new)
         val canvas = NotebookShelf.bind(s, draft.id, 2, Id::new)
         val n = HeavyDataset.populateCanvas(s, canvas, lengthMm = 1000.0)

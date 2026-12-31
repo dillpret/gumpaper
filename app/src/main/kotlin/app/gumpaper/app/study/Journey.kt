@@ -2,6 +2,7 @@ package app.gumpaper.app.study
 
 import android.app.AlertDialog
 import android.util.Log
+import app.gumpaper.app.notebook.NotebookPlace
 import app.gumpaper.core.Id
 import app.gumpaper.core.model.Book
 import app.gumpaper.core.model.BookKind
@@ -28,14 +29,14 @@ internal class Journey(
 
     /**
      * One history for the whole bag (NAV-04): its Bibles and notebooks share it. A place names its
-     * book and page as "<book id>:<scroll key>" (a notebook's page key is empty; its camera says
-     * where).
+     * book and page as "<book id>:<scroll key>" (a notebook's page key is that page's id; older
+     * places have none and count from its first page).
      */
     private val navKey get() = Settings.history(bible.bag)
     val nav: NavHistory by lazy { graph.nav(bible.bag, navKey) }
 
     private fun here(): NavLocation? {
-        notebook?.let { n -> return NavLocation("${n.book.id}:", n.view.oy, n.view.pxPerMm, n.view.ox) }
+        notebook?.let { n -> return n.view.place().let { p -> NavLocation("${n.book.id}:${p.page ?: ""}", p.y, p.zoom, p.x) } }
         return reading.scroll?.let { NavLocation("${bible.id}:${it.key}", page.oy, page.pxPerMm, page.ox) }
     }
 
@@ -108,7 +109,7 @@ internal class Journey(
         if (book != null && book.id != bible.id) {
             if (book.kind == BookKind.NOTEBOOK) {
                 travel.openNotebook(book, record = false)
-                notebook?.view?.restore(Triple(to.xMm, to.yMm, to.zoom))
+                notebook?.view?.restore(NotebookPlace(NotebookPlace.pageOf(to.book.substringAfter(':')), to.xMm, to.yMm, to.zoom))
             } else {
                 held.settle()
                 travel.openBible(book) { it.atPlace(to) }

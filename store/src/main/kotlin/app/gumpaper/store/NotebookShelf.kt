@@ -17,9 +17,8 @@ import app.gumpaper.text.layout.NotebookBindingJson
 
 /**
  * Extra notebooks (spec Section 7, WU-21): creating drafts, binding, and the page edits of the
- * page overview. A paged notebook is a book of [SurfaceKind.PAGE] surfaces in order; a
- * continuous one is a single page surface whose size is null where it is infinite. The notebook
- * is its own undo workspace (SAFE-02).
+ * page overview. A notebook is a book of [SurfaceKind.PAGE] surfaces in order, whose size is null
+ * when they are endless (NOTE-12). The notebook is its own undo workspace (SAFE-02).
  */
 object NotebookShelf {
     /** Bound, untrashed notebooks of [bag], oldest first. */
@@ -51,9 +50,8 @@ object NotebookShelf {
     }
 
     /**
-     * Bind (CREATE-05, NOTE-04): freezes size, structure and ruling. A paged notebook starts with
-     * its first page (the blank page after it is [pages]' waiting page); a continuous one gets its
-     * single canvas.
+     * Bind (CREATE-05, NOTE-04): freezes size and ruling. The notebook starts with its first
+     * page (the blank page after it is [pages]' waiting page).
      */
     fun bind(store: Store, book: Id, now: Long, newId: () -> Id): Surface {
         val (json, boundAt) = store.binding(book) ?: error("no such draft")
@@ -74,12 +72,18 @@ object NotebookShelf {
         store.putBinding(book, NotebookBindingJson.encode(b.copy(coverArgb = coverArgb ?: b.coverArgb, coverMaterial = coverMaterial ?: b.coverMaterial)), cur.second)
     }
 
+    /** One page at a time or one long scroll (NOTE-11): a way of looking, so nothing on the pages moves and there is nothing to undo. */
+    fun showOnePage(store: Store, book: Id, on: Boolean) {
+        val (json, boundAt) = store.binding(book) ?: error("no such book")
+        store.putBinding(book, NotebookBindingJson.encode(NotebookBindingJson.decode(json).copy(onePage = on)), boundAt)
+    }
+
     fun binding(store: Store, book: Id): NotebookBinding? = store.binding(book)?.first?.let(NotebookBindingJson::decode)
 
     // ---- Pages (NOTE-05) ----
 
     /**
-     * The pages shown for a paged notebook: every page up to the last used one ([stored]), then one
+     * The pages shown: every page up to the last used one ([stored]), then one
      * blank page ([waiting]), so exactly one always waits after the last. Writing on a waiting page
      * that is not stored yet ([fresh]) stores it in the same undo step as the stroke ([materialize]).
      *
@@ -101,7 +105,6 @@ object NotebookShelf {
      */
     fun pages(doc: Document, book: Id, binding: NotebookBinding, waiting: Surface?, now: Long, newId: () -> Id, seen: Id? = null): Pages {
         val every = doc.surfaces(book, SurfaceKind.PAGE)
-        if (!binding.paged) return Pages(every, null)
         val used = usedPages(doc, book, every)
         val shown = maxOf(used, every.indexOfFirst { it.id == seen })
         every.getOrNull(shown)?.let { return Pages(every.take(shown), it, every.drop(shown + 1), fresh = false, lingering = shown > used) }
@@ -189,7 +192,7 @@ object NotebookShelf {
         return Edit(Id.new(), workspace, listOf(op)).also(doc::perform)
     }
 
-    /** A page in the wastebasket: [number] is where it would stand in its notebook again, 0 when the notebook has only one canvas. */
+    /** A page in the wastebasket: [number] is where it would stand in its notebook again. */
     class BinnedPage(val page: Surface, val book: Book, val at: Long, val number: Int)
 
     /** The pages in [bag]'s wastebasket, newest first (SAFE-18). */
