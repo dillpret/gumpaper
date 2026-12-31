@@ -24,7 +24,9 @@ import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.Book
+import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Legible
+import app.gumpaper.core.model.ToolType
 import app.gumpaper.store.BibleShelf
 import app.gumpaper.store.NotebookShelf
 import app.gumpaper.store.Reach
@@ -34,7 +36,6 @@ import java.io.File
 import java.io.FileOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -71,7 +72,15 @@ class ChangeBookTest {
     private fun launch(f: () -> Unit) {
         if (BibleSetup.firstBible(graph) == null) graph.onSaveThread { BibleSetup.importAndBind(graph, SamplePackage.files) { _, _ -> } }
         graph.onSaveThread { s -> s.db.exec("DELETE FROM meta WHERE key LIKE 'study.notebook.%'") }
-        ActivityScenario.launch(MainActivity::class.java).use { a -> s = a; ready(); st { hand.selectPen() }; f() }
+        ActivityScenario.launch(MainActivity::class.java).use { a -> s = a; ready(); writeIn(NAVY) { st { hand.selectPen() }; f() } }
+    }
+    /** Does [f] with a pen of colour [argb], whichever other tests left in the bag. */
+    private fun writeIn(argb: Int, f: () -> Unit) {
+        val pen = st { bag.openWorkshop().workshop.contents.inkTools().first { it.stationery.tool == ToolType.PEN }.stationery }
+        val was = graph.reader.style(pen.style!!)!!
+        fun inked(style: BrushStyle) { st { bag.openWorkshop().workshop.setStyle(pen.id, style); bag.closeWorkshop() } }
+        inked(was.copy(argb = argb))
+        f(); inked(was)
     }
     private fun ready() = waitFor("study screen") { on { study?.let { it.width > 0 && it.page.pxPerMm > 0f && it.page.tiles.busy == 0 } == true } }
 
@@ -147,10 +156,13 @@ class ChangeBookTest {
         made = book
         st { openNotebook(book) }
         waitFor("the notebook") { st { notebook!!.view.pxPerMm > 0f } }
-        val x = st { ipv.width * 0.55f }; write("near the right", x, st { ipv.height * 0.35f }, 24f)
+        val long = Handwriting.strokes("near the right", 0f, 0f, 24f).maxOf { s -> s.maxOf { it[0] } }
+        // Up to 125 mm across: too far for A6 (105 mm wide), not for A6 on its side (148 mm).
+        val end = st { notebook!!.view.let { ((125.0 - it.ox) * it.pxPerMm).toFloat() } }
+        write("near the right", end - long, st { ipv.height * 0.35f }, 24f)
         val page = st { notebook!!.pages.all[0].id }; kept(page, "near the right"); val ink = inkOf(page)
         val reach = Reach.pages(graph.reader, book.id, NotebookBinding())
-        assertTrue("$reach", reach.width > 80.0 && reach.height < 105.0)
+        assertTrue("$reach", reach.width in 106.0..147.0 && reach.height < 105.0)
 
         st { desk.change(book) }
         waitFor("the workshop") { on { (change as? NotebookChange)?.preview?.settled == true } }
@@ -225,20 +237,21 @@ class ChangeBookTest {
         st { desk.change(bible) }
         waitFor("the workshop") { on { (change as? BibleChange)?.preview?.settled == true } }
         shot("95-change-bible-light")
-        val dark = on { (change as BibleChange).let { c -> c.change { it.onPaper(DARK, it) }; c.binding } }
-        waitFor("the dark page") { on { (change as BibleChange).preview.settled } }
-        assertTrue(dark.night && dark.inkReads)
+        // The other kind of paper: another test may have left a dark Bible here.
+        val paper = if (was.night) LIGHT else DARK
+        val other = on { (change as BibleChange).let { c -> c.change { it.onPaper(paper, it) }; c.binding } }
+        waitFor("the other page") { on { (change as BibleChange).preview.settled } }
+        assertTrue(other.night != was.night && other.inkReads)
         shot("96-change-bible-dark")
         tap("Use this"); ready()
         val now = BibleShelf.binding(graph.reader, bible.id)!!
-        assertEquals(DARK, now.paperArgb); assertEquals("the words stay where they are", was.layoutOnly(), now.layoutOnly())
+        assertEquals(paper, now.paperArgb); assertEquals("the words stay where they are", was.layoutOnly(), now.layoutOnly())
         waitFor("the note in the margin") { st { margin.sections.any { it.ink.isNotEmpty() } } }
         repeat(5) { st { margin.invalidate() }; Thread.sleep(300) }
         waitFor("the margin drawn") { st { page.tiles.busy == 0 } }
         shot("97-bible-on-dark-paper")
         st { assertTrue(undo()) }
-        waitFor("the light Bible") { BibleShelf.binding(graph.reader, bible.id) == was && on { study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
-        assertFalse(BibleShelf.binding(graph.reader, bible.id)!!.night)
+        waitFor("the Bible as it was") { BibleShelf.binding(graph.reader, bible.id) == was && on { study?.page?.let { it.pxPerMm > 0f && it.tiles.busy == 0 } == true } }
         // Leaves the Bible as other tests expect it.
         st { while (undo()) Unit }
     }
@@ -246,6 +259,8 @@ class ChangeBookTest {
     private fun inkOf(page: Id) = graph.reader.inkIn(page, everywhere).map { (p, style) -> Triple(p.id, p.bounds, style) }.sortedBy { it.first.toString() }
     private companion object {
         val DARK = 0xFF1E1F24.toInt()
+        val LIGHT = 0xFFFBF7EC.toInt()
+        val NAVY = 0xFF1E2A4A.toInt()
         val everywhere = MmRect(-1e5, -1e5, 1e5, 1e5)
     }
 }
