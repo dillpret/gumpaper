@@ -3,6 +3,7 @@ package app.gumpaper.app.bag
 import android.content.Context
 import android.content.res.Configuration
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -24,12 +25,16 @@ object BenchLayout {
         /** Undoes the last change made with the controls; null when there is nothing to undo there. */
         onUndo: (() -> Unit)?, doneLabel: String, extra: List<View> = emptyList(),
         /** What lies over the whole sheet, exactly as large as it is. */
-        over: View? = null, onDone: () -> Unit,
+        over: View? = null,
+        /** The satchel over the sheet, and the bag that opens out of it over the controls. */
+        bag: BenchBag? = null, onDone: () -> Unit,
     ): View {
         val gap = Ui.dp(context, 12f).toInt()
         val fill = LinearLayout.LayoutParams.MATCH_PARENT; val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         fun space() = View(context).apply { layoutParams = LinearLayout.LayoutParams(gap, 1) }
-        val left = LinearLayout(context).apply {
+        val left = object : LinearLayout(context) {
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) bag?.takeOwn(); return super.dispatchTouchEvent(e) }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             setPadding(gap * 3 / 2, gap, gap * 3 / 2, gap)
             // F9: a title names what is on the bench, and one line says how changes apply (TOOL-03).
@@ -48,8 +53,13 @@ object BenchLayout {
         val sheetSide = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             // The papers to try it on, at the top (owner, 2026-12-23).
-            sheet.papers?.let { p -> addView(TestPaperRow(context, p) { sheet.paper = it }, LinearLayout.LayoutParams(fill, wrap)) }
-            addView(if (over == null) sheet else FrameLayout(context).apply { addView(sheet, FrameLayout.LayoutParams(fill, fill)); addView(over, FrameLayout.LayoutParams(fill, fill)) }, LinearLayout.LayoutParams(fill, 0, 1f))
+            val spot = View(context); bag?.over(sheet, spot, left)
+            sheet.papers?.let { p -> addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(spot, LinearLayout.LayoutParams(0, fill))
+                addView(TestPaperRow(context, p) { sheet.paper = it }, LinearLayout.LayoutParams(0, wrap, 1f))
+            }, LinearLayout.LayoutParams(fill, wrap)) }
+            addView(FrameLayout(context).apply { addView(sheet, FrameLayout.LayoutParams(fill, fill)); if (over != null) addView(over, FrameLayout.LayoutParams(fill, fill)) }, LinearLayout.LayoutParams(fill, 0, 1f))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(gap, gap / 2, gap, gap / 2)
                 addView(Ui.iconPill(context, Icon.UNDO, "Undo on sheet") { sheet.undo() })

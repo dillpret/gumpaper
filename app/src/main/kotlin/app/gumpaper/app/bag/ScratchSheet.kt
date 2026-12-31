@@ -60,6 +60,10 @@ class ScratchSheet(
     val papers: TestPapers? = null,
     private val styleNow: () -> BrushStyle,
 ) : View(context) {
+    /** A tool out of the bag, tried here instead of the one being made (TOOL-02). */
+    internal var borrowed: BrushStyle? = null
+    /** What draws now. */
+    internal val look get() = borrowed ?: styleNow()
     private val renderer = TileRenderer(meshes)
     private val ink = ArrayList<Pair<InkPortion, BrushStyle>>()
     private val surface = Id.new()
@@ -279,7 +283,7 @@ class ScratchSheet(
         baseShine?.let { gleam?.draw(canvas, it, b, MmRect(-ox / k.toDouble(), -oy / k.toDouble(), (width - ox) / k.toDouble(), (height - oy) / k.toDouble()), k, -ox / k.toDouble(), -oy / k.toDouble(), light) }
         if (o != null) drawPiece(canvas, o, b)
         val lp = latest() ?: return
-        val st = styleNow()
+        val st = look
         if (o != null && onPiece) {
             canvas.save()
             canvas.translate(ox, oy); canvas.scale(k, k); canvas.translate(o.xMm.toFloat(), o.yMm.toFloat()); canvas.rotate(o.rotDeg)
@@ -397,7 +401,7 @@ class ScratchSheet(
         }
         fun onLine(l: MutableList<FloatArray>): PenPoint = { ax, ay, p, t -> val (mx, my) = mm(ax, ay); l += floatArrayOf(mx, my, p, (t - liveT0).toFloat()) }
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; tail.clear(); ahead.down(e, styleNow().smoothing); parent?.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_DOWN -> { live = mutableListOf(floatArrayOf(x, y, e.pressure, 0f)); liveT0 = e.eventTime; tail.clear(); ahead.down(e, look.smoothing); parent?.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_MOVE -> live?.let { l ->
                 tail.clear(); ahead.move(e, onLine(l), onLine(tail))
                 stale = true; invalidate()
@@ -407,7 +411,7 @@ class ScratchSheet(
                 tail.clear(); rebuildLive()
                 val done = livePortion
                 livePortion = null; live = null
-                if (done != null) { (if (onPiece) pieceInk else ink) += done to styleNow(); order += Step(onPiece); changed() } else invalidate()
+                if (done != null) { (if (onPiece) pieceInk else ink) += done to look; order += Step(onPiece); changed() } else invalidate()
             }
             MotionEvent.ACTION_CANCEL -> cancelLive()
         }

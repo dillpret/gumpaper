@@ -95,7 +95,7 @@ internal class StickerCard(private val art: BagArt) : DecorStore {
         var working = false
         found = redraw
         val size = CARD_MM.toFloat()
-        val ink = DecorBoard.Ink(art.meshes, { _, _ -> DecorBoard.Spot(id, now.ink) { x, y -> floatArrayOf(x, y) } }) { owner, base, line, decor -> working = owner != null; face.setWorking(owner, base, line, decor) }
+        val ink = DecorBoard.Ink(art.meshes, { _, _ -> DecorBoard.Spot(id, now.ink) { x, y -> floatArrayOf(x, y) } }) { owner, base, line, decor -> working = owner != null; face.showWorking(owner, base, line, decor) }
         return DecorBoard.Wearer(id, DecorBoard.Kind.CARD, size, size, RectF(EDGE_MM, EDGE_MM, size - EDGE_MM, size - EDGE_MM), CARD, ink = ink) { c, k, d ->
             drawCard(c)
             face.pxPerMm = k

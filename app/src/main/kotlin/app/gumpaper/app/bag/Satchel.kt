@@ -6,6 +6,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PointF
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
@@ -245,24 +246,31 @@ class OpenBagView(
     private val from: SatchelOrigin? = null,
     /** The satchel's look, so the flap matches it (BAG-17). */
     private val look: SatchelLook = SatchelLook(),
-    /** The tool in hand: raised in its slot, or shown beside the bag with its home spot faded. */
-    private val chosen: Id? = null,
-    /** The ruler lying out over the paper: raised in its slot, or its home spot faded; picking it puts it away. */
-    private val out: Id? = null,
+    chosen: Id? = null,
+    out: Id? = null,
     /** Left-handed, the tool in hand stands beside the bag's left edge, as on the closed satchel. */
     private val activeLeft: Boolean = false,
     /** Opens a Keepsake's collection from its clipping pocket (TAG-05). */
     private val onCollection: (Id) -> Unit = {},
     /** How many places a Keepsake was used, up to the few its pocket shows (TAG-05). */
     prints: (Id) -> Int = { 0 },
+    /** It lies open beside the work (BAG-22) instead of over a page: nothing is shaded, and a touch off it goes to the work. */
+    private val beside: BagBeside? = null,
 ) : View(context), StatusBarInk.Sheet {
     /** The shade over the page behind the open bag. */
-    override val sheetArgb get() = (0x66 * openness).toInt() shl 24
+    override val sheetArgb get() = if (beside != null) 0 else (0x66 * openness).toInt() shl 24
+
+    /** The tool in hand: raised in its slot, or shown beside the bag with its home spot faded. */
+    var chosen: Id? = chosen
+        set(v) { if (field != v) { field = v; invalidate() } }
+    /** The ruler lying out over the paper: raised in its slot, or its home spot faded; picking it puts it away. */
+    var out: Id? = out
+        set(v) { if (field != v) { field = v; invalidate() } }
 
     /** Where the closed satchel's flap is on screen, to open out of and close back into. */
     class SatchelOrigin(val x: Float, val y: Float, val pxPerMm: Float)
 
-    private val face = BagFace(art).also { it.prints = prints }
+    private val face = BagFace(art).also { it.prints = prints; it.lifted = beside?.lifted }
     private val scrim = Paint().apply { color = 0x66000000 }
     private var k = 1f; private var fx = 0f; private var fy = 0f
     /** 0 = still the closed satchel at the top edge, 1 = open in the middle. */
@@ -306,10 +314,14 @@ class OpenBagView(
     private fun active(c: BagContents): BagContents.Item? {
         val id = chosen ?: return null
         if (c.inQuickSlot(id)) return null
-        return c.items.firstOrNull { it.stationery.id == id }
+        return c.items.firstOrNull { it.stationery.id == id } ?: visitor?.takeIf { it.stationery.id == id }
     }
 
+    /** The tool in hand when it isn't one of the bag's, as on the closed satchel. */
+    internal var visitor: BagContents.Item? = null
+
     private fun layoutFace() {
+        beside?.stand(width, height)?.let { k = it.k; fx = it.x; fy = it.y; return }
         val top = -hinge + CoverFlap.H
         val totalH = top + BagFace.FACE_H.toFloat()
         k = scaleIn(width, height)
@@ -336,11 +348,12 @@ class OpenBagView(
         layoutFace()
         val t = openness
         scrim.alpha = (0x66 * t).toInt()
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
+        if (beside == null) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
         face.pxPerMm = k
         val c = contents()
         val act = active(c)
-        face.ghosts = setOfNotNull(act?.stationery?.id, out)
+        val covers = bibles(); val faint = beside?.faint(c, covers).orEmpty()
+        face.ghosts = setOfNotNull(act?.stationery?.id, out) + faint
         // The whole bag travels from the satchel at the top edge to the middle, growing as it
         // comes; the flap swings up off the front meanwhile and the bag drops down below it.
         val m = ease(t)
@@ -361,7 +374,7 @@ class OpenBagView(
         val reveal = if (from != null && t < 1f) hinge + (BagFace.FACE_H.toFloat() + 4f - hinge) * ease(((t - 0.05f) / 0.8f).coerceIn(0f, 1f)) else Float.MAX_VALUE
         canvas.save()
         canvas.clipRect(-SIDE_MM - 40f, hinge - 2f, BagFace.FACE_W.toFloat() + SIDE_MM + 40f, reveal)
-        books = BagBook.on(c, divider, bibles(), raise = true)
+        books = BagBook.on(c, divider, covers, raise = beside == null)
         face.draw(canvas, c, divider, open = openContainer, books = books)
         canvas.restore()
         // The flap: hanging down over the front at first, then swung up above the hinge.
@@ -370,7 +383,7 @@ class OpenBagView(
         else { canvas.translate(0f, hinge); canvas.scale(1f, (-cos).coerceAtLeast(0.02f)) }
         slotRects.clear()
         val names = NameTape.Names(c::label, sc)
-        val drawn = CoverFlap.draw(canvas, c, look, art, names, chosen = chosen, out = out)
+        val drawn = CoverFlap.draw(canvas, c, look, art, names, chosen = chosen, out = out, faint = faint)
         canvas.restore()
         if (t >= 1f) for ((r, it) in drawn) slotRects += RectF(fx + r.left * k, fy + (hinge + r.top) * k, fx + r.right * k, fy + (hinge + r.bottom) * k) to it
         // The tool in hand stands beside the bag, full length, where it hangs on the closed satchel.
@@ -395,12 +408,18 @@ class OpenBagView(
     }
 
     /** A tool is picked up; a holder opens over the divider, under its slot (BAG-21). */
-    private fun tapSlot(s: BagContents.Slotted) = when (s) { is BagContents.Item -> onPick(s); is BagContents.Holder -> setOpen(s.id.takeIf { it != openContainer }) }
+    private fun tapSlot(s: BagContents.Slotted) = when (s) { is BagContents.Item -> pick(s); is BagContents.Holder -> setOpen(s.id.takeIf { it != openContainer }) }
+
+    private fun pick(item: BagContents.Item) { if (beside?.refuses(item) != true) onPick(item) }
+
+    /** The middle of quick slot tool [id]'s tip, in this view's pixels, for a card about it. */
+    internal fun tipOf(id: Id): PointF? = slotRects.firstOrNull { it.second.id == id }?.first?.let { PointF(it.centerX(), it.bottom) }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (closing) return false
-        if (e.actionMasked != MotionEvent.ACTION_UP) return true
         layoutFace()
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && beside?.holds((e.x - fx) / k, (e.y - fy) / k) == false) return false
+        if (e.actionMasked != MotionEvent.ACTION_UP) return true
         val mx = (e.x - fx) / k; val my = (e.y - fy) / k
         // The buckle fastens the bag: tapping it closes the bag.
         if (CoverFlap.onBuckle(mx, my - hinge)) { onDismiss(); return true }
@@ -410,7 +429,7 @@ class OpenBagView(
             is Divider -> { divider = t.id; onDivider(t.id); setOpen(null); return true }
         }
         if (face.leafAt(c, divider, openContainer, mx, my)) { invalidate(); return true }
-        face.itemInOpen(c, divider, openContainer, mx, my)?.let { onPick(it); return true }
+        face.itemInOpen(c, divider, openContainer, mx, my)?.let { pick(it); return true }
         face.containerAt(c, divider, openContainer, mx, my)?.let { h ->
             // The tool in its pocket was tried first, so this is the envelope: its clippings come out (TAG-06).
             if (h.container.kind == ContainerKind.KEEPSAKE) { onCollection(h.container.id); return true }
@@ -418,10 +437,10 @@ class OpenBagView(
             if (h.container.kind.opens) setOpen(if (h.container.id == openContainer) null else h.container.id)
             return true
         }
-        face.itemAt(c, divider, mx, my)?.let { onPick(it); return true }
-        face.bookAt(c, divider, openContainer, books, mx, my)?.let { onBible(it.cover.book); return true }
+        face.itemAt(c, divider, mx, my)?.let { pick(it); return true }
+        face.bookAt(c, divider, openContainer, books, mx, my)?.let { if (beside != null) beside.refusesBook(it.id) else onBible(it.cover.book); return true }
         val onBag = mx in 0f..BagFace.FACE_W.toFloat() && my in (hinge - CoverFlap.H)..BagFace.FACE_H.toFloat()
-        if (!onBag) onDismiss()
+        if (!onBag && beside == null) onDismiss()
         return true
     }
 

@@ -23,10 +23,6 @@ import java.util.Locale
  * (UX-06), so each thing is said the way it looks: its kind, colour and size.
  */
 object BagWords {
-    /** The hint while decorating with [held] in hand. */
-    fun decorating(held: ToolType?) = if (held == ToolType.ERASER) "Rub out what is written on the bag. Tap the eraser again for its size."
-        else "Tap a tool, then write, tape or stick on the bag, its pockets, tabs and covers, as on a page. Nothing moves until you tap Decorate again."
-
     fun tool(item: BagContents.Item, look: ToolLook?): String {
         val t = item.stationery.tool
         val name = (if (item.stationery.keepsake != null) t.keepsakeTitle() else t.title()).replaceFirstChar { it.lowercase() }

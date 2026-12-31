@@ -1,6 +1,8 @@
 package app.gumpaper.app.bag
 
 import android.content.Context
+import android.graphics.Rect
+import android.graphics.RectF
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -17,9 +19,18 @@ import app.gumpaper.core.model.ToolType
  * The bag itself within reach while a part of it is decorated up close or a sticker is drawn
  * (BAG-17; owner, 2026-12-23: "decorating the bag should feel like writing in a notebook"): the same
  * satchel at the same edge as over a page, with the quick slots and the eraser, and the same open
- * bag behind its buckle. Tools are only picked here, never moved.
+ * bag behind its buckle, which opens beside the work and stays open until its buckle or Back shuts
+ * it (BAG-22). Tools are only picked here, never moved.
  */
-internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, private val pick: (BagContents.Item) -> Unit) {
+internal class BagAtHand(
+    private val over: FrameLayout,
+    private val bag: Bag,
+    /** How it lies open beside the work (BAG-22): it stays open from pick to pick. */
+    private val beside: BagBeside,
+    /** It was opened or shut, so the free part of the desk is another. */
+    private val onMoved: () -> Unit = {},
+    private val pick: (BagContents.Item) -> Unit,
+) {
     /** What the bag holds and how it looks, the same for everything opened over the workshop. */
     class Bag(
         val contents: () -> BagContents,
@@ -35,6 +46,8 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
         /** Whether a finger draws too: only until a stylus has been used. */
         val fingersWrite: () -> Boolean,
     ) {
+        /** The tool last in hand up close, which the next piece begins with. */
+        internal var inHand: Id? = null
         private var left: BagPlace? = null
         private val first by lazy(start)
         internal var place: BagPlace
@@ -44,9 +57,9 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
 
     private val context: Context get() = over.context
     /** A ruler out of the bag, over what is decorated or drawn. */
-    val ruler: RulerOut = RulerOut(context, bag.contents, bag.art.styleOf) { satchel.out = it }.also { it.overlay.fingersDraw = bag.fingersWrite }
+    val ruler: RulerOut = RulerOut(context, bag.contents, bag.art.styleOf) { satchel.out = it; openBag?.out = it }.also { it.overlay.fingersDraw = bag.fingersWrite }
     /** A ruler comes out or goes back whatever is in hand; anything else is taken in hand. */
-    private val onPick: (BagContents.Item) -> Unit = { slotHolder.close(); if (it.stationery.tool == ToolType.RULER) ruler.pick(it) else pick(it) }
+    private val onPick: (BagContents.Item) -> Unit = { slotHolder.close(); if (!beside.refuses(it)) if (it.stationery.tool == ToolType.RULER) ruler.pick(it) else pick(it) }
     val satchel: SatchelView = SatchelView(context, bag.contents, bag.art, onPick, { slotHolder.close(); open() }, bag.onCollection, bag.prints) { slotHolder.toggle(it) }.also { v ->
         v.look = bag.look(); v.elevation = Ui.dp(context, SlotHolder.SATCHEL_DP)
         // CTRL-02: left-handed, it hangs on the other side, mirrored.
@@ -75,32 +88,49 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
     fun inset(top: Int) { (satchel.layoutParams as LayoutParams).let { if (it.topMargin != top) { it.topMargin = top; satchel.layoutParams = it } } }
 
     /** The tool in hand: raised in its loop, or hanging beside the satchel. */
-    fun holding(item: BagContents.Item) { satchel.visitor = item; satchel.chosen = item.stationery.id }
+    fun holding(item: BagContents.Item) { satchel.visitor = item; satchel.chosen = item.stationery.id; openBag?.let { it.visitor = item; it.chosen = item.stationery.id } }
 
     /** The bag has changed. */
     fun refresh() { ruler.refresh(); satchel.look = bag.look(); satchel.requestLayout(); openBag?.invalidate() }
 
-    fun shown(on: Boolean) { if (!on) close(); satchel.visibility = if (on) View.VISIBLE else View.INVISIBLE; ruler.overlay.visibility = if (on && ruler.id != null) View.VISIBLE else View.INVISIBLE }
+    /** Out of the way while something is typed, the bag as open as it was. */
+    fun shown(on: Boolean) {
+        slotHolder.close()
+        val seen = if (on) View.VISIBLE else View.INVISIBLE
+        openBag?.visibility = seen; satchel.visibility = if (openBag == null) seen else View.INVISIBLE
+        ruler.overlay.visibility = if (on && ruler.id != null) View.VISIBLE else View.INVISIBLE
+    }
+
+    /** What the open bag leaves free of [v], a view in what it lies over, in its own pixels. */
+    fun free(v: View): RectF {
+        val r = if (openBag == null) RectF(0f, 0f, over.width.toFloat(), over.height.toFloat()) else beside.leaves(over.width, over.height)
+        val at = Rect(); if (v !== over && v.isLaidOut) over.offsetDescendantRectToMyCoords(v, at)
+        r.offset(-at.left.toFloat(), -at.top.toFloat())
+        return r.apply { if (!intersect(0f, 0f, v.width.toFloat(), v.height.toFloat())) set(0f, 0f, v.width.toFloat(), v.height.toFloat()) }
+    }
 
     /** Opens the whole bag out of the satchel, to pick from. */
     fun open(): OpenBagView = openBag ?: run {
         sizes?.dismiss()
         val place = bag.place.within(bag.contents()).also { bag.place = it }
         OpenBagView(context, bag.contents, bag.art, place.divider, place.holder,
-            onPick = { close(); onPick(it) }, onDivider = { bag.place = BagPlace(it) }, onContainer = { bag.place = BagPlace(bag.place.divider, it) }, onWorkshop = {}, onDismiss = ::close,
+            onPick = { onPick(it) }, onDivider = { bag.place = BagPlace(it) }, onContainer = { bag.place = BagPlace(bag.place.divider, it) }, onWorkshop = {}, onDismiss = ::close,
             bibles = bag.books,
             from = if (satchel.width == 0) null else OpenBagView.SatchelOrigin(
                 if (bag.leftHanded) satchel.right - satchel.flapLeft - CoverFlap.W * satchel.k else satchel.left + satchel.flapLeft,
                 satchel.top + satchel.flapBottom, satchel.k),
-            look = bag.look(), chosen = satchel.chosen, out = satchel.out, activeLeft = bag.leftHanded, onCollection = bag.onCollection, prints = bag.prints,
+            look = bag.look(), chosen = satchel.chosen, out = satchel.out, activeLeft = beside.leftHanded, onCollection = bag.onCollection, prints = bag.prints, beside = beside,
         ).also { v ->
-            openBag = v; v.elevation = Ui.dp(context, 30f)
+            openBag = v; v.visitor = satchel.visitor; v.elevation = Ui.dp(context, 30f)
             over.addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             satchel.visibility = View.INVISIBLE
+            onMoved()
         }
     }
 
     private fun close() { back() }
+    /** Shuts it, and any holder out of a quick slot. */
+    fun shut() { while (back()) Unit }
 
     /** Back: closes the open bag or holder, if one is open. */
     fun back(): Boolean {
@@ -108,11 +138,17 @@ internal class BagAtHand(private val over: FrameLayout, private val bag: Bag, pr
         val v = openBag ?: return false
         openBag = null
         v.close { over.removeView(v); if (openBag == null) satchel.visibility = View.VISIBLE }
+        onMoved()
         return true
     }
 
     /** The eraser was picked again while in hand (BAG-11). */
-    fun offerEraserSizes() { sizes?.dismiss(); sizes = bag.eraser.offer(over, satchel, bag.contents().eraser?.stationery?.id, bag.leftHanded) }
+    fun offerEraserSizes() {
+        sizes?.dismiss()
+        val id = bag.contents().eraser?.stationery?.id
+        val tip = id?.let { openBag?.tipOf(it) }
+        sizes = if (tip != null) bag.eraser.offer(over, tip.x, tip.y) else bag.eraser.offer(over, satchel, id, bag.leftHanded)
+    }
 
     fun release() { sizes?.dismiss() }
 

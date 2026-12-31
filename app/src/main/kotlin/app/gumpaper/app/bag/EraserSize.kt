@@ -27,12 +27,6 @@ class EraserSize(val px: () -> Float, private val set: (Float) -> Unit, private 
         return offer(over, if (leftHanded) satchel.right - ex else satchel.left + ex, satchel.bottom.toFloat())
     }
 
-    /** The same slider under the eraser in quick slot [slot] of the open bag on the [table]. */
-    internal fun offer(over: View, table: Worktable, slot: Int): PopupWindow {
-        val at = table.toView(CoverFlap.slotX(slot), WorkshopView.HINGE + CoverFlap.POKE)
-        return offer(over, table.left + at[0], table.top + at[1])
-    }
-
     /** The same slider hung from the point ([x], [y]) of [over]. */
     fun offer(over: View, x: Float, y: Float): PopupWindow {
         val context = over.context

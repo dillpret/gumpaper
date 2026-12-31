@@ -10,20 +10,18 @@ import app.gumpaper.core.bag.BagInk
 import app.gumpaper.core.bag.LabelInk
 import app.gumpaper.core.model.Divider
 
-/** What lies at a face point of the open bag, in millimetres: for taps and drags, for ink and for tape. */
-internal class TableSpots(private val table: Worktable) {
-    private val shop = table.shop
-    private val face = table.face
-    private val contents get() = shop.contents
+/** What lies at a face point of the open bag, or of a divider out of it, in millimetres: for taps and drags, and for ink. */
+internal class TableSpots(private val face: BagFace, private val bag: () -> BagContents, private val divider: () -> Id?, private val open: () -> Id?, private val books: () -> List<BagBook>) {
+    private val contents get() = bag()
 
-    fun itemInOpen(mx: Float, my: Float) = face.itemInOpen(contents, shop.divider, shop.openContainer, mx, my)
-    fun itemAt(mx: Float, my: Float) = face.itemAt(contents, shop.divider, mx, my)
+    fun itemInOpen(mx: Float, my: Float) = face.itemInOpen(contents, divider(), open(), mx, my)
+    fun itemAt(mx: Float, my: Float) = face.itemAt(contents, divider(), mx, my)
     /** The holder there: lying on the divider, open over it, or small in a quick slot (BAG-21). */
-    fun holderAt(mx: Float, my: Float): BagContents.Holder? = flapSlotAt(mx, my)?.let { contents.onFlap.getOrNull(it) as? BagContents.Holder } ?: face.containerAt(contents, shop.divider, shop.openContainer, mx, my)
-    fun bookAt(mx: Float, my: Float) = face.bookAt(contents, shop.divider, shop.openContainer, table.books, mx, my)
+    fun holderAt(mx: Float, my: Float): BagContents.Holder? = flapSlotAt(mx, my)?.let { contents.onFlap.getOrNull(it) as? BagContents.Holder } ?: face.containerAt(contents, divider(), open(), mx, my)
+    fun bookAt(mx: Float, my: Float) = face.bookAt(contents, divider(), open(), books(), mx, my)
     /** The divider whose tab is there, "+" for the add tab, or null. */
     fun tabAt(mx: Float, my: Float, addTab: Boolean): Any? = face.tabAt(contents, mx, my, addTab)
-    fun onEditPill(at: PointF) = shop.openContainer != null && face.onEditPill(contents, shop.divider, shop.openContainer, at.x, at.y)
+    fun onEditPill(at: PointF) = open() != null && face.onEditPill(contents, divider(), open(), at.x, at.y)
 
     private fun loopAt(mx: Float, my: Float, downTo: Float): Int? =
         CoverFlap.slotAt(mx, my - WorkshopView.HINGE).takeIf { it >= 0 && my < WorkshopView.HINGE + CoverFlap.POKE + downTo }
@@ -40,16 +38,16 @@ internal class TableSpots(private val table: Worktable) {
 
     /** The outlines of all that lies on the divider but the thing [but]. */
     fun outlines(but: Id): List<MmRect> {
-        val d = shop.divider ?: return emptyList()
+        val d = divider() ?: return emptyList()
         val out = ArrayList<MmRect>()
         for (o in contents.itemsOn(d)) if (o.stationery.id != but) {
             val s = ToolSize.of(o.stationery.tool)
             out += Arrange.turnedBox(o.place.xMm, o.place.yMm, s.widthMm.toDouble(), s.lengthMm.toDouble(), o.place.rotDeg)
         }
-        for (h in contents.containersOn(d)) if (h.container.id != but) face.bounds(contents, h, h.container.id == shop.openContainer).let { b ->
+        for (h in contents.containersOn(d)) if (h.container.id != but) face.bounds(contents, h, h.container.id == open()).let { b ->
             out += MmRect(b.left.toDouble(), b.top.toDouble(), b.right.toDouble(), b.bottom.toDouble())
         }
-        for (b in table.books) if (b.id != but) out += Arrange.turnedBox(b.place.xMm, b.place.yMm, b.wMm.toDouble(), BookArt.H.toDouble(), b.place.rotDeg)
+        for (b in books()) if (b.id != but) out += Arrange.turnedBox(b.place.xMm, b.place.yMm, b.wMm.toDouble(), BookArt.H.toDouble(), b.place.rotDeg)
         return out
     }
 
@@ -81,7 +79,7 @@ internal class TableSpots(private val table: Worktable) {
         val id = item.stationery.id; val tool = item.stationery.tool
         val label = contents.label(id)
         if (label.space != LabelInk.Space.OBJECT && label.isEmpty) return null
-        val local = if (held != null) face.slotOf(contents, face.holderOf(contents, held)!!, id, shop.openContainer)!!.let { (x, y) -> turnedBack(x, y, 0f) }
+        val local = if (held != null) face.slotOf(contents, face.holderOf(contents, held)!!, id, open())!!.let { (x, y) -> turnedBack(x, y, 0f) }
             else turnedBack(item.place.xMm.toFloat(), item.place.yMm.toFloat(), item.place.rotDeg)
         val p = local(mx, my)
         val s = ToolSize.of(tool)
@@ -98,38 +96,15 @@ internal class TableSpots(private val table: Worktable) {
 
     private fun frontInk(mx: Float, my: Float): DecorBoard.Spot? {
         val h = holderAt(mx, my) ?: return null
-        val on = face.front(contents, h, h.container.id == shop.openContainer)?.takeIf { it.contains(mx, my) } ?: return null
+        val on = face.front(contents, h, h.container.id == open())?.takeIf { it.contains(mx, my) } ?: return null
         return DecorBoard.Spot(h.container.id, contents.label(h.container.id).toObject(0f, 0f, 1f, 1f)) { x, y -> floatArrayOf(x - on.left, y - on.top) }
     }
 
     private fun faceInk(mx: Float, my: Float): DecorBoard.Spot? {
-        val d = shop.divider?.takeIf { onFace(mx, my) } ?: return null
+        val d = divider()?.takeIf { onFace(mx, my) } ?: return null
         val owner = BagInk.faceOf(d)
         return DecorBoard.Spot(owner, contents.label(owner).toObject(0f, 0f, 1f, 1f)) { x, y -> floatArrayOf(x, y) }
     }
 
     fun onFace(mx: Float, my: Float) = mx in 0f..BagFace.FACE_W.toFloat() && my in 0f..BagFace.FACE_H.toFloat()
-
-    // ---- What tape and stickers lie on ----
-
-    /** A part of the bag that things are laid on: its key and size, its colour, and the [book] it is, or null for the divider's face. */
-    class Across(val id: Id, val widthMm: Float, val heightMm: Float, val argb: Int, val book: BagBook? = null) {
-        /** A Keepsake counts only on a cover. */
-        val cover get() = book != null && !book.cover.spineOut
-        /** A face point in its own millimetres. */
-        fun local(mx: Float, my: Float): FloatArray = book?.local(mx, my) ?: floatArrayOf(mx, my)
-        /** Turns a canvas in face millimetres to its own. */
-        fun into(canvas: Canvas) {
-            if (book == null) return
-            canvas.translate(book.place.xMm.toFloat(), book.place.yMm.toFloat()); canvas.rotate(book.place.rotDeg); canvas.translate(-widthMm / 2, 0f)
-        }
-    }
-
-    fun acrossAt(mx: Float, my: Float): Across? {
-        table.books.lastOrNull { it.contains(mx, my) }?.let { b ->
-            return Across(if (b.cover.spineOut) BagInk.spineOf(b.id) else b.id, b.wMm, BookArt.H, b.cover.coverArgb, b)
-        }
-        val d = shop.divider?.takeIf { onFace(mx, my) }?.let(contents::divider) ?: return null
-        return Across(BagInk.faceOf(d.id), BagFace.FACE_W.toFloat(), BagFace.FACE_H.toFloat(), d.argb)
-    }
 }

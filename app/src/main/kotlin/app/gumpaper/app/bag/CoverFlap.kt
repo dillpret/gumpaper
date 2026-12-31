@@ -70,14 +70,14 @@ object CoverFlap {
 
     /**
      * Draws the flap. [visibleTop] clips it from above (the satchel shows only its lower part at
-     * the screen edge). [chosen] is drawn raised, and so is [out], a ruler lying over the paper; [ghost] (dragged out, or in hand elsewhere) is
+     * the screen edge). [chosen] is drawn raised, and so is [out], a ruler lying over the paper; what is in [faint] is
      * drawn faded in its loop; [skip] is left out (lifted under a finger). [dropAt] lights a slot
      * a tool is being dragged over. Returns each filled slot's cell with what is in it: a tool, or a
      * holder (BAG-21), which hangs there small ([HolderOnFlap]).
      */
     fun draw(
         canvas: Canvas, contents: BagContents, look: SatchelLook, art: BagArt, names: NameTape.Names,
-        visibleTop: Float = -H, chosen: Id? = null, out: Id? = null, ghost: Id? = null, skip: Id? = null, dropAt: Int = -1,
+        visibleTop: Float = -H, chosen: Id? = null, out: Id? = null, faint: Set<Id> = emptySet(), skip: Id? = null, dropAt: Int = -1,
         showEmpty: Boolean = true,
     ): List<Pair<RectF, BagContents.Slotted>> {
         val slots = contents.onFlap
@@ -100,7 +100,7 @@ object CoverFlap {
             canvas.save(); canvas.translate(x, 0f)
             when (it) {
                 is BagContents.Item -> {
-                    if (it.id != skip) held(canvas, it, art, names, raised = it.id == chosen || it.id == out, faded = it.id == ghost)
+                    if (it.id != skip) held(canvas, it, art, names, raised = it.id == chosen || it.id == out, faded = it.id in faint)
                     band(canvas, loopHalf(it))
                 }
                 is BagContents.Holder -> if (it.id != skip) hanging(canvas, contents, it, art, names.mirrored)

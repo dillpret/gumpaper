@@ -74,7 +74,7 @@ class WorkshopView(
     /** Marks the settings button when a backup needs a look. */
     private val markSettings: (View) -> Unit = {},
     /** CTRL-02: handedness. */
-    private val leftHanded: Boolean = false,
+    internal val leftHanded: Boolean = false,
     /** BAG-17: the satchel's material and colour. */
     internal val satchelLook: () -> SatchelLook = { SatchelLook() },
     private val onSatchelLook: (SatchelLook) -> Unit = {},
@@ -102,9 +102,7 @@ class WorkshopView(
     var divider: Id? = this.start.divider
         private set
     /** Where the bag lies open now. */
-    val place get() = BagPlace(divider, openContainer ?: shutFor)
-    /** The holder shut while the divider is decorated up close, open again after. */
-    private var shutFor: Id? = null
+    val place get() = BagPlace(divider, openContainer)
     /** The divider that was showing when a new one was added, to go back to if that is undone. */
     private var before: Id? = null
     var bench: BenchView? = null
@@ -138,62 +136,8 @@ class WorkshopView(
     private val table = Worktable(this)
     private lateinit var settingsPill: View
     private lateinit var makePill: View
-    private lateinit var decoratePill: TextView
-    private lateinit var decorateHint: TextView
 
-    /** Decorate mode: touches draw on the bag with the tool in hand instead of moving things. */
-    var decorating = false
-        private set
-
-    /** Whether open pouches and rolls show their edit pill (not while decorating). */
-    internal val editPillsShown get() = table.face.editPills
-
-    fun setDecorating(on: Boolean) {
-        decorating = on
-        Ui.selected(decoratePill, on); tellHow()
-        decorateHint.visibility = if (on) VISIBLE else GONE
-        makePill.isEnabled = !on; makePill.alpha = if (on) 0.5f else 1f
-        if (!on) ruler.putAway()
-        // The holder's edit pill opens a menu that Decorate can't use, so it goes (owner, 2026-12-21).
-        table.face.editPills = !on
-        table.invalidate()
-    }
-
-    /**
-     * The tool in hand for writing on the bag: any stationery in the bag, tapped on a face, in a
-     * holder or in a quick slot while decorating (owner, 2026-12-20); the first pen at first.
-     */
-    var held: Id? = null
-        private set
-
-    fun heldTool(): BagContents.Item? = held?.let { h -> contents.items.firstOrNull { it.stationery.id == h } }
-        ?: contents.quickSlots.firstOrNull { it.stationery.tool == ToolType.PEN } ?: contents.quickSlots.firstOrNull()
-
-    fun hold(id: Id) { held = id; tellHow(); table.invalidate() }
-
-    /** Tapped while decorating: a ruler comes out over the bag or goes back, the eraser in hand offers its sizes (BAG-11), anything else is taken in hand. */
-    internal fun takeUp(item: BagContents.Item) = when {
-        item.stationery.tool == ToolType.RULER -> ruler.pick(item)
-        item.stationery.tool == ToolType.ERASER && item.stationery.id == heldTool()?.stationery?.id -> offerEraserSizes()
-        else -> hold(item.stationery.id)
-    }
-
-    /** The open eraser size slider, if any (test hook). */
-    internal var eraserSizes: PopupWindow? = null
-        private set
-    private fun offerEraserSizes() { eraserSizes?.dismiss(); eraserSizes = eraser.offer(this, table, contents.onFlap.indexOfFirst { it == contents.eraser }) }
-
-    private fun tellHow() { decorateHint.text = BagWords.decorating(heldTool()?.stationery?.tool) }
-
-    /** A ruler out over the bag while decorating (RULER-03): writing and tape run along it there too. */
-    internal val ruler = RulerOut(context, { contents }, styleOf) { table.invalidate() }.apply {
-        fun look() = heldTool()?.stationery?.let { s -> s.style?.let(styleOf) }
-        overlay.rules = { decorating && heldTool()?.stationery?.tool.let { it == ToolType.ERASER || it == ToolType.TAPE || it in BrushStyle.INK_TOOLS } }
-        overlay.clearance = { _, _ -> RulerOut.halfWidth(look(), table.camera.k, eraser.px()) }
-        overlay.fingersDraw = fingersWrite
-    }
-
-    internal fun decorateBook(b: BookCover, spine: Boolean) = openDecorBoard(boardFor(b, spine))
+    internal fun decorateBook(b: BookCover, spine: Boolean) = openDecorBoard(boardFor(b, spine), from = table.seenAt(b.book.id, spine))
 
     /**
      * CREATE-11: [b], just bound, closed and up close with a pen in hand to write its name.
@@ -234,19 +178,10 @@ class WorkshopView(
         placeBook(b, onFace(Arrange.turnedAbout(b.place, w, h, deg), w, h))
     }
 
+    /** BAG-22: [d] lifted out onto the desk, the bag open beside it. */
     internal fun decorateDivider(d: Divider): DecorBoard {
-        val face = BagFace(art).also { it.prints = prints }; val books = booksOn(d.id)
-        closeDecorBoard()
-        val was = openContainer.takeIf { divider == d.id }
-        if (divider != d.id) divider = d.id
-        openContainer = null; shutFor = was
-        var on: Id? = null
-        return openDecorBoard(DecorBoard.Wearer(BagInk.faceOf(d.id), DecorBoard.Kind.FACE, FACE_W.toFloat(), FACE_H.toFloat(), RectF(4f, 4f, FACE_W.toFloat() - 4f, FACE_H.toFloat() - 4f), d.argb, TAB_H.toFloat(),
-            covered = { x, y -> face.itemAt(contents, d.id, x, y) != null || face.containerAt(contents, d.id, null, x, y) != null || books.any { it.contains(x, y) } },
-            // What stands on it is written on here just as on the open bag: tabs, covers, pockets and name tapes.
-            ink = DecorBoard.Ink(meshes, table.spots::inkAt) { owner, base, line, decor -> on = owner; face.setWorking(owner, base, line, decor) }) { c, k, laid ->
-            face.pxPerMm = k; face.things = if (on == BagInk.faceOf(d.id)) null else laid; face.draw(c, contents, d.id, books = books)
-        })
+        if (divider != d.id) showDivider(d.id)
+        return openDecorBoard(DividerPiece(this, d).wearer(), from = table.seenAt(d.id))
     }
 
     /** The satchel and the whole bag, over whatever is decorated up close or drawn. */
@@ -255,10 +190,10 @@ class WorkshopView(
             { desk?.let { it.covers() + it.notebooks() }.orEmpty() }, eraser, prints, onCollection, fingersWrite)
     }
 
-    /** Brings a part of the bag up close to decorate it. */
-    private fun openDecorBoard(on: DecorBoard.Wearer, finishing: String? = null): DecorBoard {
+    /** Lifts a part of the bag onto the desk to decorate it, from where it lay if that shows. The bag stays shut beside a new book (CREATE-11). */
+    private fun openDecorBoard(on: DecorBoard.Wearer, from: Seen? = null, finishing: String? = null): DecorBoard {
         closeDecorBoard()
-        return DecorBoard(context, workshop, on, bagAtHand, pictures, heldTool().takeIf { decorating }, finishing) { closeDecorBoard() }.also { v ->
+        return DecorBoard(context, workshop, on, bagAtHand, pictures, from, opensBag = finishing == null, finishing) { closeDecorBoard() }.also { v ->
             decorBoard = v; v.elevation = Ui.dp(context, 30f)
             // The worktable's own padding keeps clear of the bars; the board covers all of it.
             clipToPadding = false
@@ -269,11 +204,9 @@ class WorkshopView(
 
     fun closeDecorBoard() {
         decorBoard?.let { b ->
-            b.finishTyping(); removeView(b)
-            // The tool in hand up close stays in hand on the open bag.
-            if (decorating && contents.item(b.inHand.stationery.id) != null) hold(b.inHand.stationery.id)
+            decorBoard = null; b.finishTyping(); removeView(b)
         }
-        decorBoard = null; shutFor?.let { shutFor = null; openContainer = it }; table.refresh(); afterBoard?.let { afterBoard = null; it() }
+        table.refresh(); afterBoard?.let { afterBoard = null; it() }
     }
 
     /** A short note over the worktable, for a drop that can't happen (a full loop, the eraser's slot). */
@@ -282,31 +215,18 @@ class WorkshopView(
     /** The front of holder [id] on this divider that can be written on, in face millimetres, for checks. */
     internal fun front(id: Id): RectF? = contents.container(id)?.let { table.face.front(contents, it, id == openContainer) }
 
-    /** A stylus line across the worktable through face points (millimetres), for checks. */
-    internal fun penOnTable(pointsMm: List<FloatArray>, eraser: Boolean = false, finger: Boolean = false) {
-        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = if (eraser) MotionEvent.TOOL_TYPE_ERASER else if (finger) MotionEvent.TOOL_TYPE_FINGER else MotionEvent.TOOL_TYPE_STYLUS })
-        val t0 = SystemClock.uptimeMillis()
-        pointsMm.forEachIndexed { i, mm ->
-            val v = table.toView(mm[0], mm[1])
-            val c = MotionEvent.PointerCoords().apply { x = v[0]; y = v[1]; pressure = 0.6f; size = 0.01f }
-            val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; pointsMm.size - 1 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
-            MotionEvent.obtain(t0, t0 + i * 8L, action, 1, props, arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0).also { table.dispatchTouchEvent(it); it.recycle() }
-        }
-    }
     private val listener: () -> Unit = { post {
         // The divider shown can be gone: thrown away, or its making undone. Back to the one before it.
         fun live(id: Id?) = id?.takeIf { contents.divider(it)?.trashedAt == null && contents.divider(it) != null }
         divider = live(divider) ?: live(before) ?: contents.liveDividers.firstOrNull()?.id
         if (openContainer?.let { contents.opensOver(divider, it) } != true) openContainer = null
-        ruler.refresh(); table.refresh() } }
+        benchBag?.refresh(); table.refresh() } }
 
     init {
         isClickable = true
         // The table runs on under Android's bars; without this the page showed there.
         setBackgroundColor(Ui.palette.table)
         addView(table, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(ruler.overlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        ruler.over(table, hovers = false)
         val gap = Ui.dp(context, 10f).toInt()
         val make = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -316,21 +236,11 @@ class WorkshopView(
             // 2026-12-19: a row of make buttons won't scale as stationery types are added).
             makePill = Ui.iconTextPill(context, IconDrawable.Icon.MAKE, "Make new") { openMakeCard() }
             addView(makePill)
-            decoratePill = Ui.iconTextPill(context, IconDrawable.Icon.EDIT, "Decorate") { setDecorating(!decorating) }
-            addView(decoratePill, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+            // BAG-22: the divider that is showing comes out onto the desk.
+            addView(Ui.iconTextPill(context, IconDrawable.Icon.EDIT, "Decorate") { divider?.let(contents::divider)?.let(::decorateDivider) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         }
         make.elevation = Ui.dp(context, 4f)
         addView(make, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = gap * 2 })
-        // Decorate mode (owner, 2026-12-19): while it is on, finger or pen draws on the bag with the
-        // tool picked in the quick-slot strip and nothing moves; off, the workshop arranges as before.
-        decorateHint = TextView(context).apply {
-            typeface = Ui.font(context); textSize = 13f; setTextColor(Ui.INK); gravity = Gravity.CENTER
-            background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 12f); setColor(Ui.palette.pill) }
-            val p = Ui.dp(context, 8f).toInt(); setPadding(p * 2, p, p * 2, p); visibility = GONE; elevation = Ui.dp(context, 4f)
-        }
-        // On an upright screen it is narrower, to stay clear of Settings, the guide and Done in the corner.
-        val clear = resources.displayMetrics.widthPixels - 2 * Ui.dp(context, 248f).toInt()
-        addView(decorateHint, LayoutParams(minOf(Ui.dp(context, 560f).toInt(), clear), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = gap * 3 })
         // BAG-17: the satchel's material, colour and name come from tapping its buckle on the flap
         // (owner, 2026-12-20: a separate satchel button did the same thing twice).
         // UX-10, CTRL-01/02, ENG-09: rare, screen-wide choices live on one settings card, in words.
@@ -432,7 +342,7 @@ class WorkshopView(
         satchelPicker = SatchelPicker.showAt(this, origin[0] + x.toInt(), origin[1] + y.toInt(), workshop.swatchBox(), satchelLook(), onSatchelLook)
     }
 
-    fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); eraserSizes?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
+    fun release() { afterBoard = null; workshop.removeListener(listener); settings?.dismiss(); makeCard?.dismiss(); stylePicker?.dismiss(); closeLabelPad(); closeDecorBoard(); closeBench(); closeWastebasket(); satchelPicker?.dismiss() }
 
     /** The open label writing pad (TOOL-05, BAG-02, BAG-17), if any. */
     var labelPad: LabelPad? = null
@@ -456,19 +366,18 @@ class WorkshopView(
     /** Back: the label pad, the bench or the wastebasket first, then the workshop (Back priority list). */
     fun back(): Boolean {
         makeCard?.let { it.dismiss(); return true }
-        decorBoard?.let { if (!it.back()) closeDecorBoard(); return true }
+        decorBoard?.let { if (!it.back()) it.leave(); return true }
         if (table.camera.zoom > 1f) { table.resetZoom(); return true }
-        if (decorating) { setDecorating(false); return true }
         if (labelPad != null) { closeLabelPad(); return true }
         cutting?.let { if (!it.back()) closeBench(); return true }
         if (stickerDesk?.back() == true) return true
-        if (onBench != null) { closeBench(); return true }
+        if (onBench != null) { if (benchBag?.back() != true) closeBench(); return true }
         if (wastebasket != null) { closeWastebasket(); return true }
         return false
     }
 
     /** Something drawn over the worktable that Back closes first. */
-    val overlayOpen get() = makeCard != null || decorBoard != null || table.camera.zoom > 1f || decorating || labelPad != null || onBench != null || wastebasket != null
+    val overlayOpen get() = makeCard != null || decorBoard != null || table.camera.zoom > 1f || labelPad != null || onBench != null || wastebasket != null
 
     var wastebasket: WastebasketView? = null
         private set
@@ -512,7 +421,7 @@ class WorkshopView(
         val it = contents.item(item) ?: return
         if (it.stationery.tool == ToolType.ERASER) {
             closeBench()
-            eraserBench = show(EraserBench(context, workshop, item, meshes, { styleOf(it) as? EraserStyle }, firstPen(), testPapers, eraser.px) { closeBench() })
+            eraserBench = show(EraserBench(context, workshop, item, meshes, { styleOf(it) as? EraserStyle }, firstPen(), testPapers, benchBag(item), eraser.px) { closeBench() })
             return
         }
         val style = it.stationery.style ?: return
@@ -521,22 +430,22 @@ class WorkshopView(
         if (it.stationery.tool == ToolType.LETTERING) {
             if (desk == null || styleOf(style) !is LetterStyle) return
             closeBench()
-            letterBench = show(LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen(), testPapers) { closeBench() })
+            letterBench = show(LetterBench(context, workshop, item, meshes, desk.art.letters, { styleOf(it) as? LetterStyle }, firstPen(), testPapers, benchBag(item)) { closeBench() })
             return
         }
         if (it.stationery.tool == ToolType.RULER) {
             closeBench()
-            rulerBench = show(RulerBench(context, workshop, item, meshes, { styleOf(it) as? RulerStyle }, firstPen(), testPapers) { closeBench() })
+            rulerBench = show(RulerBench(context, workshop, item, meshes, { styleOf(it) as? RulerStyle }, firstPen(), testPapers, benchBag(item)) { closeBench() })
             return
         }
         if (it.stationery.tool in SHEET_TOOLS) {
             if (desk == null || styleOf(style) !is Sheet) return
             closeBench()
-            padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen(), testPapers, keepsakeOffer(item)) { closeBench() })
+            padBench = show(PadBench(context, workshop, item, meshes, desk, { styleOf(it) as? Sheet }, firstPen(), testPapers, benchBag(item), keepsakeOffer(item)) { closeBench() })
             return
         }
         closeBench()
-        bench = show(BenchView(context, workshop, item, art, testPapers, keepsakeOffer(item)) { closeBench() })
+        bench = show(BenchView(context, workshop, item, art, testPapers, benchBag(item), keepsakeOffer(item)) { closeBench() })
     }
 
     // ---- Keepsakes (TOOL-06, TAG-05) ----
@@ -597,13 +506,19 @@ class WorkshopView(
     /** What the pockets show changed (their clippings were counted). */
     fun refreshPrints() = table.refresh()
 
-    private fun <V : View> show(v: V): V { v.elevation = Ui.dp(context, 24f); addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); v.requestApplyInsets(); return v }
+    /** The bag over the open bench, to try other tools from (TOOL-02; test hook). */
+    internal var benchBag: BenchBag? = null
+        private set
+    private fun benchBag(item: Id) = BenchBag(bagAtHand, item, ::note).also { benchBag = it }
+
+    private fun <V : View> show(v: V): V { v.elevation = Ui.dp(context, 24f); addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)); v.requestApplyInsets(); if (v is FrameLayout) benchBag?.takeIf { it.atHand == null }?.hang(v); return v }
 
     /** What writes on the bench's scratch sheet when it is a pad that is being made. */
     private fun firstPen(): BrushStyle = contents.inkTools().firstOrNull { it.stationery.tool == ToolType.PEN }?.stationery?.style?.let(styleOf) as? BrushStyle ?: BrushStyle(ToolType.PEN, 0xFF1F2A44.toInt(), 0.5f)
 
     fun closeBench() {
         listOfNotNull(bench, padBench, letterBench, rulerBench, eraserBench, stickerDesk, cutting).forEach { removeView(it) }
+        benchBag?.release(); benchBag = null
         bench = null; padBench = null; letterBench = null; rulerBench = null; eraserBench = null; stickerDesk = null; cutting = null
         table.invalidate()
     }
@@ -800,7 +715,7 @@ class WorkshopView(
         const val GAP = OpenBagView.GAP
         /** The cover flap's lower edge, in face millimetres. */
         val HINGE = -TAB_H.toFloat() - GAP
-        /** Room beside the bag for the tool in hand while decorating, in face millimetres. */
+        /** Room kept either side of the bag, in face millimetres. */
         const val SIDE_MM = OpenBagView.SIDE_MM
         /** The longest side of a sticker as it is first cut from a picture. */
         const val STICKER_MM = 45.0

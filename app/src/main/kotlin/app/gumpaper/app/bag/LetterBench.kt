@@ -37,6 +37,8 @@ class LetterBench(
     private val styleOf: (Id) -> LetterStyle?,
     pen: BrushStyle,
     papers: TestPapers,
+    /** The bag to try other tools from. */
+    bag: BenchBag,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     private var draft = current()
@@ -58,7 +60,7 @@ class LetterBench(
         isClickable = true
         scratch.letters = { c, k, wMm, stripMm -> onSheet(c, k, wMm, stripMm) }
         addView(BenchLayout.lay(context, "Lettering style", "The letters show at their real size. Lettering already on your pages stays as it is.", null, scroll, scratch,
-            onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done") { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done", bag = bag) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         build()
     }
 

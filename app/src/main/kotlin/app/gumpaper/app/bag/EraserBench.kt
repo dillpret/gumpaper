@@ -33,6 +33,8 @@ class EraserBench(
     private val styleOf: (Id) -> EraserStyle?,
     pen: BrushStyle,
     papers: TestPapers,
+    /** The bag to try other tools from. */
+    bag: BenchBag,
     eraserPx: () -> Float,
     onDone: () -> Unit,
 ) : FrameLayout(context) {
@@ -52,7 +54,7 @@ class EraserBench(
         setBackgroundColor(Ui.palette.bench)
         isClickable = true
         addView(BenchLayout.lay(context, "Eraser", "It shows at its real size. Try it on the lines. To change how wide it rubs, tap it again while you are using it.", null, scroll, scratch,
-            onUndo = { if (workshop.undo()) { draft = current(); build(); changed() } }, doneLabel = "Done", over = lying) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            onUndo = { if (workshop.undo()) { draft = current(); build(); changed() } }, doneLabel = "Done", bag = bag, over = lying) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         build()
     }
 

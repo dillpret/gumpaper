@@ -59,6 +59,8 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
         // Lettering (Section 9.4): a capital with its serifs; lines of type to the left, middle and
         // right; words down a spine one above the other, or running along it; a book on its spine.
         LETTERS, ALIGN_LEFT, ALIGN_CENTRE, ALIGN_RIGHT, STACKED, ALONG, SPINE,
+        // All of what lies on the desk in sight (BAG-23): a sheet between four corners.
+        WHOLE,
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -249,6 +251,14 @@ class IconDrawable(private val icon: Icon, private val sizePx: Int, var ink: Int
                 solid.color = if (fill != 0) fill else Ui.CARD
                 path.moveTo(3.5f, 10.5f); path.lineTo(8.5f, 10.5f); path.quadTo(12f, 15f, 15.5f, 10.5f); path.lineTo(20.5f, 10.5f); path.lineTo(20.5f, 21f); path.lineTo(3.5f, 21f); path.close()
                 canvas.drawPath(path, solid); canvas.drawPath(path, stroke)
+            }
+            Icon.WHOLE -> {
+                stroke.strokeWidth = 1.7f
+                for ((x, y) in listOf(3.5f to 3.5f, 20.5f to 3.5f, 20.5f to 20.5f, 3.5f to 20.5f)) {
+                    val dx = if (x < 12) 4.5f else -4.5f; val dy = if (y < 12) 4.5f else -4.5f
+                    canvas.drawLine(x, y, x + dx, y, stroke); canvas.drawLine(x, y, x, y + dy, stroke)
+                }
+                r.set(8f, 8.5f, 16f, 15.5f); canvas.drawRoundRect(r, 1.8f, 1.8f, stroke)
             }
             Icon.PASTE -> {
                 stroke.strokeWidth = 1.7f

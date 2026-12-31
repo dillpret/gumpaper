@@ -73,6 +73,13 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
     /** Ink without the line under the pen. */
     fun drawBase(canvas: Canvas, ink: LabelInk) { if (ink.hasInk) inkArt?.draw(canvas, ink, pxPerMm) ?: ink.strokes.forEach { LabelArt.stroke(canvas, it) } }
 
+    /** [setWorking], and whether what is recorded of the scene still stands with only the line drawn again. */
+    fun showWorking(owner: Id?, base: LabelInk?, line: LiveLine?, decor: Decor?): Boolean {
+        val same = owner != null && decor == null && working(owner, line != null)
+        setWorking(owner, base, line, decor); if (same) moving.again()
+        return same
+    }
+
     /** Starts showing a working copy of [owner]'s ink; [line] is the one being drawn, if any. */
     fun setWorking(owner: Id?, base: LabelInk?, line: LiveLine?, decor: Decor? = null) {
         liveOwner = owner; liveBase = base; liveDecor = decor; live = line.takeIf { owner != null }; if (owner == null) { moving.release(); inkArt?.release() }
@@ -103,6 +110,8 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         const val EDGE = 4f
         /** How opaque the tool in hand is in its home spot. */
         const val GHOST_ALPHA = 80
+        /** How much is left to see of a divider that is out on the desk. */
+        private const val GONE_ALPHA = 70
         /** Pockets: where the front panel starts below the tools' tops, and how tall it is. */
         const val POCKET_LIP = 34f
         const val POCKET_H = 102f
@@ -145,6 +154,12 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
      */
     var ghosts: Set<Id> = emptySet()
 
+    /** This is one divider out on the desk (BAG-22): no other tabs, and outlines for the tools and books that stayed in the bag. */
+    var alone = false
+    /** The divider or book that is out on the desk: its place here is faint. */
+    var lifted: Id? = null
+    private val outlines = Outlines()
+
     private inline fun faded(canvas: Canvas, id: Id?, draw: () -> Unit) {
         if (id != null && id in ghosts) { canvas.saveLayerAlpha(null, GHOST_ALPHA); draw(); canvas.restore() } else draw()
     }
@@ -168,7 +183,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         val dividers = contents.liveDividers
         val cur = dividers.firstOrNull { it.id == divider }
         // Tabs: the others behind, the current one joined to its face (BAG-03).
-        for (d in dividers) if (d.id != divider) {
+        if (!alone) for (d in dividers) if (d.id != divider) {
             val lift = if (d.id == hoverTab) 3f else 0f
             canvas.save(); canvas.translate(0f, -lift)
             tab(canvas, tx(d), d.argb, d.icon, false, contents.label(d.id), d.id)
@@ -176,22 +191,16 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             canvas.restore()
         }
         if (addTab) tab(canvas, ADD_TAB_X, 0xFF9C8A70.toInt(), "+", false, LabelInk.EMPTY)
-        r.set(1.2f, 1.6f, FACE_W.toFloat() + 1.2f, FACE_H.toFloat() + 1.6f); canvas.drawRoundRect(r, 6f, 6f, shadow)
-        backing(canvas, cur?.argb ?: 0xFF7A5C3E.toInt())
-        // Ink written on the divider's own face, under everything held on it.
-        if (cur != null) {
-            canvas.save(); r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.clipRect(r)
-            val owner = BagInk.faceOf(cur.id); val ink = shown(owner, contents.label(owner))
-            val on = DecorArt.Worn(owner, FACE_W.toFloat(), FACE_H.toFloat(), 6f, cur.argb, DecorArt.stampOf(ink)) { c -> backing(c, cur.argb); drawBase(c, ink) }
-            drawWorn(canvas, on, ink, things ?: shown(owner, contents.decorOn(owner)))
-            canvas.restore()
-        }
-        if (cur != null) tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id), cur.id)
+        val gone = cur != null && cur.id == lifted
+        if (gone) canvas.saveLayerAlpha(null, GONE_ALPHA)
+        cloth(canvas, contents, cur)
+        if (gone) canvas.restore()
+        if (cur != null) outlines.on(cur.argb)
         if (divider == null) return
         // Books lie on the backing, closed containers over them and loose tools over those, so nothing
         // small is lost under a book; the open container lies over everything (owner, 2026-12-23).
-        for (b in books) if (b.id != skip) b.draw(canvas, this)
-        for (h in contents.containersOn(divider)) if (h.container.id != open && h.container.id != skip && h.container.id != animating) drawContainer(canvas, contents, h, false, skip)
+        for (b in books) if (b.id != skip) { if (alone || b.id == lifted) outlines.book(canvas, b) else faded(canvas, b.id) { b.draw(canvas, this) } }
+        for (h in contents.containersOn(divider)) if (h.container.id != open && h.container.id != skip && h.container.id != animating) { if (gone) emptied(canvas, contents, h, skip) else drawContainer(canvas, contents, h, false, skip) }
         for (it in contents.itemsOn(divider)) {
             if (it.stationery.id == skip) continue
             faded(canvas, it.stationery.id) {
@@ -199,6 +208,26 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             }
         }
         drawOpened(canvas, contents, divider, open, skip)
+    }
+
+    /** Divider [cur], or bare leather: its shadow, its cloth with what is written and laid on it, and its tab. */
+    private fun cloth(canvas: Canvas, contents: BagContents, cur: Divider?) {
+        r.set(1.2f, 1.6f, FACE_W.toFloat() + 1.2f, FACE_H.toFloat() + 1.6f); canvas.drawRoundRect(r, 6f, 6f, shadow)
+        backing(canvas, cur?.argb ?: 0xFF7A5C3E.toInt())
+        if (cur == null) return
+        // Ink written on the divider's own face, under everything held on it.
+        canvas.save(); r.set(0f, 0f, FACE_W.toFloat(), FACE_H.toFloat()); canvas.clipRect(r)
+        val owner = BagInk.faceOf(cur.id); val ink = shown(owner, contents.label(owner))
+        val on = DecorArt.Worn(owner, FACE_W.toFloat(), FACE_H.toFloat(), 6f, cur.argb, DecorArt.stampOf(ink)) { c -> backing(c, cur.argb); drawBase(c, ink) }
+        drawWorn(canvas, on, ink, things ?: shown(owner, contents.decorOn(owner)))
+        canvas.restore()
+        tab(canvas, tx(cur), cur.argb, cur.icon, true, contents.label(cur.id), cur.id)
+    }
+
+    /** A holder that went out onto the desk with its divider: it is faint, but the tools that stood in it are still here to take. */
+    private fun emptied(canvas: Canvas, contents: BagContents, h: BagContents.Holder, skip: Id?) {
+        canvas.saveLayerAlpha(null, 2 * GONE_ALPHA); drawContainer(canvas, contents, h, false, skip); canvas.restore()
+        if (h.container.kind == ContainerKind.POCKET || h.container.kind == ContainerKind.LOOP) drawInside(canvas, h, bounds(contents, h, false, cb), contents.itemsIn(h.container.id), skip)
     }
 
     /** The open holder, and one that is opening or closing: over everything else, or with nothing under them (BAG-21). */
@@ -418,12 +447,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
             inside.forEachIndexed { i, it ->
                 if (it.stationery.id == skip) return@forEachIndexed
                 val (x, y) = slot(h, b, i)
-                faded(canvas, it.stationery.id) {
-                    canvas.save(); canvas.translate(x, y)
-                    val st = it.stationery.style?.let(styleOf)
-                    tools.drawShadow(canvas, it.stationery.tool, st, 0.5f, 0.8f); tools.draw(canvas, it.stationery.tool, st)
-                    canvas.restore()
-                }
+                standing(canvas, it, x, y, 0.5f, 0.8f)
             }
             return
         }
@@ -489,12 +513,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         inside.forEachIndexed { i, it ->
             if (it.stationery.id == skip) return@forEachIndexed
             val (x, y) = slot(h, b, i)
-            faded(canvas, it.stationery.id) {
-                canvas.save(); canvas.translate(x, y); canvas.scale(s, s)
-                val st = it.stationery.style?.let(styleOf)
-                tools.drawShadow(canvas, it.stationery.tool, st, 0.4f, 0.7f); tools.draw(canvas, it.stationery.tool, st)
-                canvas.restore()
-            }
+            standing(canvas, it, x, y, 0.4f, 0.7f, s)
         }
     }
 
@@ -534,12 +553,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         inside.forEachIndexed { i, it ->
             if (i / PER_SPREAD != now || it.stationery.id == skip) return@forEachIndexed
             val (x, y) = slot(h, b, i)
-            faded(canvas, it.stationery.id) {
-                canvas.save(); canvas.translate(x, y)
-                val st = it.stationery.style?.let(styleOf)
-                tools.drawShadow(canvas, it.stationery.tool, st, 0.25f, 0.4f); tools.draw(canvas, it.stationery.tool, st)
-                canvas.restore()
-            }
+            standing(canvas, it, x, y, 0.25f, 0.4f)
         }
         if (now < all - 1) corner.draw(canvas, b.right - 2.2f, b.bottom - 2.2f, -1f)
         if (now > 0) corner.draw(canvas, b.left + 2.2f, b.bottom - 2.2f, 1f)
@@ -571,7 +585,7 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
                 val it = contents.keepsake(c.id)
                 KeepsakeArt.draw(canvas, b, c.argb, keepsakeTool(contents, c.id), prints(c.id), write = { p -> written(p, contents, c.id) }, drawTool = it?.let { { ->
                     // Out in a quick slot, it leaves a faint picture of itself behind.
-                    val out = inside.isEmpty() || it.stationery.id == skip || it.stationery.id in ghosts
+                    val out = alone || inside.isEmpty() || it.stationery.id == skip || it.stationery.id in ghosts
                     if (out) canvas.saveLayerAlpha(null, GHOST_ALPHA)
                     val st = it.stationery.style?.let(styleOf)
                     if (!out) tools.drawShadow(canvas, it.stationery.tool, st, 0.6f, 0.9f)
@@ -719,15 +733,23 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         inside.forEachIndexed { i, it ->
             if (it.stationery.id == skip) return@forEachIndexed
             val (x, y) = slot(h, b, i)
-            faded(canvas, it.stationery.id) {
-                canvas.save(); canvas.translate(x, y)
-                val st = it.stationery.style?.let(styleOf)
-                if (lying) tools.drawShadow(canvas, it.stationery.tool, st, 0.8f, 1.2f)
-                tools.draw(canvas, it.stationery.tool, st)
-                labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
-                canvas.restore()
-            }
+            standing(canvas, it, x, y, if (lying) 0.8f else 0f, if (lying) 1.2f else 0f, named = true)
         }
+    }
+
+    /** Tool [it] in its place in a holder, casting its shadow as far as it lies above it. */
+    private fun standing(canvas: Canvas, it: BagContents.Item, x: Float, y: Float, dx: Float, dy: Float, scale: Float = 1f, named: Boolean = false) = faded(canvas, it.stationery.id) {
+        canvas.save(); canvas.translate(x, y); canvas.scale(scale, scale)
+        tool(canvas, it.stationery.tool, it.stationery.style, dx, dy)
+        if (named) labelOf?.invoke(it.stationery.id)?.let { l -> nameTape(canvas, it.stationery.tool, it.stationery.id, l) }
+        canvas.restore()
+    }
+
+    private fun tool(canvas: Canvas, tool: ToolType, style: Id?, dx: Float, dy: Float) {
+        if (alone) { outlines.tool(canvas, tool); return }
+        val st = style?.let(styleOf)
+        if (dx != 0f || dy != 0f) tools.drawShadow(canvas, tool, st, dx, dy)
+        tools.draw(canvas, tool, st)
     }
 
     /** Draws a container lifted off the face with its top-left at ([left], [top]), while it is dragged. */
@@ -824,11 +846,9 @@ class BagFace(internal val art: BagArt, private val inkArt: BagInkArt? = art.ink
         canvas.save(); canvas.translate(x, y); canvas.rotate(rot)
         val s = ToolSize.of(tool)
         val lift = if (lifted) 2.5f else 0f
-        val st = style?.let(styleOf)
         // The light comes from the same corner however the tool is turned.
         val a = Math.toRadians(-rot.toDouble()); val sx = 0.8f + lift * 0.4f; val sy = 0.8f + lift
-        tools.drawShadow(canvas, tool, st, (sx * Math.cos(a) - sy * Math.sin(a)).toFloat(), (sx * Math.sin(a) + sy * Math.cos(a)).toFloat())
-        tools.draw(canvas, tool, st)
+        tool(canvas, tool, style, (sx * Math.cos(a) - sy * Math.sin(a)).toFloat(), (sx * Math.sin(a) + sy * Math.cos(a)).toFloat())
         // TOOL-05: the tool's handwritten name tape, if it has one.
         nameTape(canvas, tool, owner, label)
         canvas.restore()

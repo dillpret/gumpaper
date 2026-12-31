@@ -34,6 +34,8 @@ class RulerBench(
     private val styleOf: (Id) -> RulerStyle?,
     pen: BrushStyle,
     papers: TestPapers,
+    /** The bag to try other tools from. */
+    bag: BenchBag,
     private val onDone: () -> Unit,
 ) : FrameLayout(context) {
     private var draft = current()
@@ -57,7 +59,7 @@ class RulerBench(
         scratch.setOnTouchListener { v, e -> ruler.touch(v, e) { p, at -> p.onTouchEvent(at) } }
         scratch.setOnHoverListener { _, e -> ruler.hover(e); false }
         addView(BenchLayout.lay(context, "Ruler", "It shows at its real size. Slide it with a finger, turn it with two, and draw along it.", null, scroll, scratch,
-            onUndo = { if (workshop.undo()) { draft = current(); build(); changed() } }, doneLabel = "Done", over = ruler) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            onUndo = { if (workshop.undo()) { draft = current(); build(); changed() } }, doneLabel = "Done", bag = bag, over = ruler) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         build(); ruler.bringOut(draft)
     }
 

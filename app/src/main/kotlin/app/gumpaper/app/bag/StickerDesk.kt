@@ -56,6 +56,8 @@ internal class StickerDesk(
             })
         }
         board = DecorBoard(context, workshop, card.wearer { redraw() }, bag, pictures, store = card, over = this, onClose = null)
+        // The open bag takes the place of what only a sticker has (BAG-22).
+        board.onBag = { open -> panel.visibility = if (open) View.GONE else View.VISIBLE }
         // The card is where the eye is, and what belongs to it on the side of the writing hand, clear of the satchel.
         val upright = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val split = LinearLayout(context).apply {

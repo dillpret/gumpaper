@@ -43,6 +43,8 @@ class BenchView(
     private val item: Id,
     private val art: BagArt,
     papers: TestPapers,
+    /** The bag to try other tools from. */
+    bag: BenchBag,
     /** Makes the tool a Keepsake after asking (TOOL-06); null when it can't be one. */
     private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
@@ -76,7 +78,7 @@ class BenchView(
         isClickable = true
         controlsScroll.addView(controls)
         addView(BenchLayout.lay(context, draft.tool.title(), "Changes apply at once. Ink already on your pages keeps its old look.", preview, controlsScroll, scratch,
-            onUndo = { if (workshop.undo()) reload() }, doneLabel = "Done", extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            onUndo = { if (workshop.undo()) reload() }, doneLabel = "Done", bag = bag, extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         buildControls()
     }
 

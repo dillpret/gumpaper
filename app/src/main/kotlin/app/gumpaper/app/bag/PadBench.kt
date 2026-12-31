@@ -45,6 +45,8 @@ class PadBench(
     private val sheetOf: (Id) -> Sheet?,
     pen: BrushStyle,
     papers: TestPapers,
+    /** The bag to try other tools from. */
+    bag: BenchBag,
     /** Makes the pad a Keepsake after asking (TOOL-06); null when it can't be one. */
     private val onKeepsake: (() -> Unit)? = null,
     private val onDone: () -> Unit,
@@ -75,7 +77,7 @@ class PadBench(
         val note = if (tool == ToolType.TAPE) "Drag the strip about with a finger, turn it with two, and write on it with the pen. Tape already on your pages stays as it is."
             else "Drag it about with a finger, turn it with two, and write on it with the pen. Pieces already on your pages stay as they are."
         addView(BenchLayout.lay(context, title, note, null, scroll, scratch,
-            onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done", extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            onUndo = { if (workshop.undo()) { draft = current(); build(); scratch.invalidate() } }, doneLabel = "Done", bag = bag, extra = listOfNotNull(BenchLayout.keepsakeButton(context, onKeepsake))) { onDone() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         build()
     }
 
