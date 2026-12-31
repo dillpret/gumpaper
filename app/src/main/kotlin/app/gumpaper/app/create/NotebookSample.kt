@@ -3,10 +3,8 @@ package app.gumpaper.app.create
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Paint
 import app.gumpaper.app.notebook.NotebookArt
 import app.gumpaper.app.notebook.NotebookView
-import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.MmRect
 import app.gumpaper.text.layout.NotebookBinding
 import kotlin.math.max
@@ -19,7 +17,7 @@ import kotlin.math.min
  */
 @SuppressLint("ViewConstructor")
 class NotebookSample(context: Context, private val binding: () -> NotebookBinding) : SamplePane(context) {
-    private val number = Paint(Paint.ANTI_ALIAS_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = NotebookArt.NUMBER_SIZE_MM.toFloat() }
+    private val number = PageNumber(context)
     private var art = NotebookArt(binding())
     private var drawn = binding()
 
@@ -64,10 +62,7 @@ class NotebookSample(context: Context, private val binding: () -> NotebookBindin
             BindSample.openBook(c, w, h, b.coverArgb or 0xFF000000.toInt(), b.coverMaterial)
             c.clipRect(0f, 0f, w, h)
             art.drawPaper(c, seen, s.toDouble())
-            if (b.heightMm != null && b.pageNumbers) {
-                number.color = NotebookArt.numberArgb(b); number.typeface = Ui.font(context)
-                c.drawText("${i + 1}", NotebookArt.numberX(b).toFloat(), h - NotebookArt.NUMBER_FOOT_MM.toFloat(), number)
-            }
+            if (b.heightMm != null && b.pageNumbers) number.draw(c, b, i + 1, h)
             c.restore()
         }
         c.restore()

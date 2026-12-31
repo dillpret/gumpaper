@@ -153,7 +153,7 @@ internal class PicturesIn(table: StudyTable, private val held: Held, private val
     }
 
     /** The longest side of something new held over the Bible: small enough to leave its text in sight while it finds its place. */
-    fun bibleRoom(): Double = minOf((page.layout?.widthMm ?: 110.0) * 0.4, page.width / page.pxPerMm.toDouble() * 0.6, 60.0).coerceAtLeast(20.0)
+    fun bibleRoom(): Double = minOf((page.layout?.paper?.width ?: 110.0) * 0.4, page.width / page.pxPerMm.toDouble() * 0.6, 60.0).coerceAtLeast(20.0)
 
     /**
      * Holds something new over the middle of the screen, ready to be dragged, pinched and twisted
@@ -295,7 +295,7 @@ internal class PicturesIn(table: StudyTable, private val held: Held, private val
                 val p = v.pages.getOrNull(i) ?: return false
                 Overhang.drawnIn(o.withSurface(o.surface.copy(parent = p.id)).placedAt(yMm = o.yMm + v.pageY(i0) - v.pageY(i)), v.areaOf(i))
             }
-        } else if (layer === page.layer) Overhang.drawnIn(o, page.layout?.let { MmRect(0.0, 0.0, it.widthMm, it.heightMm) } ?: return false)
+        } else if (layer === page.layer) Overhang.drawnIn(o, page.layout?.paper ?: return false)
         else inNote(o) ?: return false
         val parent = at.parent
         val now = System.currentTimeMillis()

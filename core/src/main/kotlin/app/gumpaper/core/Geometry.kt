@@ -37,6 +37,9 @@ data class MmRect(val minX: Double, val minY: Double, val maxX: Double, val maxY
 
     fun contains(x: Double, y: Double) = x in minX..maxX && y in minY..maxY
 
+    /** What both cover, or [EMPTY]. */
+    fun intersect(o: MmRect) = if (!intersects(o)) EMPTY else MmRect(maxOf(minX, o.minX), maxOf(minY, o.minY), minOf(maxX, o.maxX), minOf(maxY, o.maxY))
+
     fun union(o: MmRect) = when {
         isEmpty -> o
         o.isEmpty -> this

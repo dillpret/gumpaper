@@ -18,6 +18,7 @@ import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
 import app.gumpaper.core.cache.CacheBudget
+import app.gumpaper.core.model.InkOnPaper
 import app.gumpaper.core.model.Outline
 import app.gumpaper.core.model.Overhang
 import app.gumpaper.core.model.Placed
@@ -76,7 +77,7 @@ class StudyView(
         val art = arts[key.surface]
         if (art == null && key.surface !in inkOnly) return null
         val seen = otherLayers.fold(layer.reach(key.surface, region)) { r, l -> if (r === region) l.reach(key.surface, region) else r }
-        val ink = doc.inkIn(key.surface, seen).map { it.portion to style(it.style) }
+        val ink = doc.inkIn(key.surface, seen).map { it.portion to styleOn(key.surface, it.style) }
         return TileContent(art, ink, lying = layer.art(key.surface, region) + otherLayers.flatMap { it.art(key.surface, region) }, paperArgb = if (art == null) marginPaperArgb else art.paperArgb, edge = paperOn(key.surface)?.let { PaperEdge(it, Ui.DESK) })
     }
     /** The page itself, whose edge things may hang off (OBJECT-27); a margin section has none. */
@@ -96,6 +97,11 @@ class StudyView(
 
     /** The paper [inkOnly] surfaces lie on. */
     @Volatile var marginPaperArgb: Int? = null
+
+    /** How writing shows on the pages, and on [inkOnly] surfaces. */
+    @Volatile var pageInk: InkOnPaper? = null
+    @Volatile var marginInk: InkOnPaper? = null
+    override fun inkOn(surface: Id) = if (arts.containsKey(surface)) pageInk else if (surface in inkOnly) marginInk else null
 
     /** What lies on paper that other views draw from [tiles] (the margin's sections). */
     val otherLayers = CopyOnWriteArrayList<LyingLayer>()
@@ -121,13 +127,13 @@ class StudyView(
     fun artFor(surface: Id): SurfaceArt? = arts[surface]
 
     /** Ink of [surface] in [region] with its brush styles, for drawing outside the tiles (margin clippings). */
-    fun inkFor(surface: Id, region: MmRect) = doc.inkIn(surface, region).map { it.portion to style(it.style) }
+    fun inkFor(surface: Id, region: MmRect) = doc.inkIn(surface, region).map { it.portion to styleOn(surface, it.style) }
 
     /** Shows [surface] with [art], at [yMm] from the top (or the saved camera when given). */
     fun show(surface: Id, layout: FrozenLayout, art: SurfaceArt, yMm: Double, zoom: Float = 0f) {
         val newSurface = this.surface != surface
         if (newSurface) { arts.clear(); live.clearFresh() }
-        papers[surface] = MmRect(0.0, 0.0, layout.widthMm, layout.heightMm)
+        papers[surface] = layout.paper
         arts[surface] = art
         this.surface = surface
         painter.dropSnaps()
@@ -174,7 +180,7 @@ class StudyView(
         val edgeMove = if (dl != 0) dl.toDouble() else (width - oldW).toDouble()
         // When the whole page fits, it is the page that centres; otherwise the text column.
         val whole = fits(l)
-        val (a, b) = if (whole) 0.0 to l.widthMm else textSpan(l)
+        val (a, b) = if (whole) l.leftMm to l.widthMm else textSpan(l)
         val m = DividerFollow.shift(edgeMove, (a - ox) * k, (b - ox) * k, chromeLeftPx.toDouble(),
             (width - chromeRightPx).toDouble(), if (whole) 0.0 else START_GAP_MM * k)
         ox -= m / k
@@ -194,7 +200,7 @@ class StudyView(
     }
 
     /** The whole page width in the panel: the furthest a pinch zooms out is a bit beyond this. */
-    private val pageFitZoom: Float get() = layout?.let { (width / it.widthMm).toFloat() } ?: 1f
+    private val pageFitZoom: Float get() = layout?.let { (width / it.paper.width).toFloat() } ?: 1f
 
     /**
      * The starting zoom (critique 2026-12-19: fitting the whole page made the print tiny beside
@@ -244,9 +250,9 @@ class StudyView(
     private var atTop = false
 
     /** The whole page width shows clear of the satchel and cluster, so it is centred and never pans. */
-    private fun centredOx(l: FrozenLayout): Double = -(chromeLeftPx / pxPerMm + ((width - chromeLeftPx - chromeRightPx) / pxPerMm - l.widthMm) / 2.0)
+    private fun centredOx(l: FrozenLayout): Double = -(chromeLeftPx / pxPerMm + ((width - chromeLeftPx - chromeRightPx) / pxPerMm - l.paper.width) / 2.0) + l.leftMm
 
-    private fun fits(l: FrozenLayout) = l.widthMm * pxPerMm <= width - chromeLeftPx - chromeRightPx + 0.5f
+    private fun fits(l: FrozenLayout) = l.paper.width * pxPerMm <= width - chromeLeftPx - chromeRightPx + 0.5f
 
     // ---- Camera ----
 
@@ -307,7 +313,7 @@ class StudyView(
     private fun pageSideways(l: FrozenLayout): Pair<Double, Double> {
         // A page wider than the clear part can pan until either edge meets it; a page that fits
         // stays wholly inside it (centred where it rests: start, zoom; DividerFollow on resize).
-        val a = -chromeLeftPx / pxPerMm.toDouble(); val b = l.widthMm - width / pxPerMm + chromeRightPx / pxPerMm
+        val a = l.leftMm - chromeLeftPx / pxPerMm.toDouble(); val b = l.widthMm - width / pxPerMm + chromeRightPx / pxPerMm
         return min(a, b) to max(a, b)
     }
 
@@ -315,7 +321,7 @@ class StudyView(
     private fun sideways(l: FrozenLayout): Pair<Double, Double> {
         val (lo, hi) = pageSideways(l); val s = surface ?: return lo to hi
         val h = height / pxPerMm / 2.0
-        val near = layer.hangingAreas(s, MmRect(-FAR_MM, oy - h, l.widthMm + FAR_MM, oy + 3 * h))
+        val near = layer.hangingAreas(s, MmRect(l.leftMm - FAR_MM, oy - h, l.widthMm + FAR_MM, oy + 3 * h))
         return Overhang.pan(lo, hi, near, width / pxPerMm.toDouble(), chromeLeftPx / pxPerMm.toDouble(), chromeRightPx / pxPerMm.toDouble())
     }
 
@@ -351,7 +357,7 @@ class StudyView(
         // Only the page itself has tiles: a camera a hair above the top (oy = -0.000002 after a
         // jump) must not wait on tiles that are never drawn.
         val l = layout
-        fun onPage(v: MmRect) = if (l == null) v else MmRect(max(0.0, v.minX), max(0.0, v.minY), min(l.widthMm, v.maxX), min(l.heightMm, v.maxY))
+        fun onPage(v: MmRect) = if (l == null) v else MmRect(max(l.leftMm, v.minX), max(0.0, v.minY), min(l.widthMm, v.maxX), min(l.heightMm, v.maxY))
         val vis = onPage(visibleMm()); val wanted = onPage(region)
         if (vis.isEmpty || wanted.isEmpty) return true
         return TileGrid.covering(s, wanted, level).all { !it.rect.intersects(vis) || tiles.isFresh(it) }
@@ -363,7 +369,7 @@ class StudyView(
     fun paperAt(sx: Float, sy: Float): Int {
         val l = layout ?: return Ui.DESK
         val (x, y) = toSurface(sx, sy)
-        return if (pxPerMm > 0f && x >= 0 && x <= l.widthMm && y >= 0 && y <= l.heightMm) paperArgb else Ui.DESK
+        return if (pxPerMm > 0f && x >= l.leftMm && x <= l.widthMm && y >= 0 && y <= l.heightMm) paperArgb else Ui.DESK
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -373,7 +379,7 @@ class StudyView(
         val l = layout
         if (s == null || l == null || pxPerMm <= 0f) { canvas.drawColor(Ui.DESK); return }
         val k = pxPerMm
-        val page = RectF(((0 - ox) * k).toFloat(), ((0 - oy) * k).toFloat(), ((l.widthMm - ox) * k).toFloat(), ((l.heightMm - oy) * k).toFloat())
+        val page = RectF(((l.leftMm - ox) * k).toFloat(), ((0 - oy) * k).toFloat(), ((l.widthMm - ox) * k).toFloat(), ((l.heightMm - oy) * k).toFloat())
         // The desk only around the page: under it, the paper and tiles cover every pixel.
         canvas.save(); canvas.clipOutRect(page); canvas.drawColor(Ui.DESK); canvas.restore()
         canvas.drawRect(page.left + 3f, page.top + 4f, page.right + 3f, page.bottom + 4f, shadowPaint)
@@ -383,7 +389,7 @@ class StudyView(
         }
         canvas.drawRect(page, paperPaint)
 
-        val paper = MmRect(0.0, 0.0, l.widthMm, l.heightMm)
+        val paper = l.paper
         val view = visibleMm()
         val reach = layer.reachOf(s, paper, view)
         val visible = MmRect(max(reach.minX, ox), max(reach.minY, oy), min(reach.maxX, ox + width / k), min(reach.maxY, oy + height / k))
@@ -510,7 +516,7 @@ class StudyView(
         val layout = layout ?: return MmRect(0.0, 0.0, 0.0, 0.0)
         val step = linkSteps().getOrElse(index) { 0.0 }
         val x0 = if (leftHanded) min(layout.widthMm - 1.0, ox + width / pxPerMm - 1.0) - LINK_W_MM - step
-            else max(1.0, ox + 1.0) + step
+            else max(layout.leftMm + 1.0, ox + 1.0) + step
         return MmRect(x0, l.yMm, x0 + LINK_W_MM, l.yMm + LINK_H_MM)
     }
 
@@ -596,7 +602,7 @@ class StudyView(
         val step = fanSteps()[index]
         // In the outer margin on the margin side (CTRL-02 mirrors it for left-handed use), but
         // never hidden behind the divider when the Bible panel is narrow.
-        val x0 = if (leftHanded) max(3.0, ox + 1.5) + step
+        val x0 = if (leftHanded) max(layout.leftMm + 3.0, ox + 1.5) + step
             else min(layout.widthMm - 3.0, ox + width / pxPerMm - 1.5) - FLAG_W_MM - step
         return MmRect(x0 - 0.0, l.yMm, x0 + FLAG_W_MM, l.yMm + FLAG_H_MM)
     }

@@ -31,7 +31,7 @@ import app.gumpaper.text.layout.NotebookBinding
  */
 class NotebookMode(context: Context, private val graph: AppGraph, val book: Book, ipv: InProgressStrokesView, val clipArt: ClipArt) {
     val binding: NotebookBinding = NotebookShelf.binding(graph.reader, book.id) ?: NotebookBinding()
-    val history = Edits.loadHistory(graph.reader, book.id, HISTORY_DEPTH, graph::noUndo)
+    val history = Edits.loadHistory(graph.reader, book.id, Edits.STEPS_KEPT, graph::noUndo)
     val doc = Document(graph.reader, graph.saves, history)
     val view = NotebookView(context, graph.budget, graph.meshes, graph.reader, doc, binding, graph.standIns)
     val input = NotebookInput(view, ipv, doc, book.id)
@@ -218,6 +218,4 @@ class NotebookMode(context: Context, private val graph: AppGraph, val book: Book
         input.release()
         view.release()
     }
-
-    private companion object { const val HISTORY_DEPTH = 500 }
 }

@@ -57,6 +57,7 @@ class SampleDataTest {
         val surfaces = store.books(bag).flatMap { store.surfaces(it.id) }
         has(SurfaceKind.entries, surfaces.map { it.kind }, except = setOf(SurfaceKind.CARD))
         assertTrue(surfaces.any { it.kind == SurfaceKind.PAGE && it.size == null }, "an endless canvas")
+        assertEquals(setOf(BookKind.BIBLE, BookKind.NOTEBOOK), store.books(bag).filter { b -> Edits.loadHistory(store, b.id, 500).undo()?.first?.rebinds == true }.map { it.kind }.toSet(), "books changed after they were bound")
         assertTrue(store.books(bag).any { it.kind == BookKind.BIBLE && it.trashedAt != null } && store.trashedPages(bag).isNotEmpty() && BibleShelf.trashedNotes(store, bag).isNotEmpty() && store.trashedThings(bag).isNotEmpty())
         // Something of each kind takes ink where it can.
         for (k in SurfaceKind.entries - SurfaceKind.CARD - SurfaceKind.LETTERING) assertTrue(surfaces.any { it.kind == k && store.inkIn(it.id, NotebookShelf.EVERYWHERE).isNotEmpty() }, "no ink on any $k")

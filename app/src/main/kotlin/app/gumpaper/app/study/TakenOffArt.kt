@@ -11,8 +11,7 @@ import app.gumpaper.app.bag.TakenOffPage
 import app.gumpaper.app.bag.TakenOffThing
 import app.gumpaper.app.clip.ClipArt
 import app.gumpaper.app.graph.AppGraph
-import app.gumpaper.app.notebook.NotebookArt
-import app.gumpaper.app.notebook.pageContent
+import app.gumpaper.app.notebook.SavedPage
 import app.gumpaper.app.surface.LyingArtist
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -20,7 +19,6 @@ import app.gumpaper.core.MmSize
 import app.gumpaper.core.model.BrushStyle
 import app.gumpaper.core.model.Fastening
 import app.gumpaper.core.model.InkPortion
-import app.gumpaper.core.model.Placed
 import app.gumpaper.core.model.Surface
 import app.gumpaper.ink.PageDrawing
 import app.gumpaper.ink.TileRenderer
@@ -51,10 +49,7 @@ class TakenOffArt(private val graph: AppGraph, private val art: BagArt, private 
         val size = page.size ?: b.surfaceSize ?: MmSize(FALLBACK_MM, FALLBACK_MM)
         val area = MmRect(0.0, 0.0, size.width, size.height); val k = min(w / size.width, h / size.height)
         val bmp = Bitmap.createBitmap(ceil(size.width * k).toInt().coerceAtLeast(1), ceil(size.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val lies = (db.clipsOn(page.id) + db.objectsOn(page.id)).filter { it.trashedAt == null }.sortedWith(Placed.STACK)
-        val lying = LyingArtist(clipArt, art.objects, art.bag, b.paperArgb or OPAQUE, ::inkOn).art(lies, Fastening(lies), area)
-        val heads = db.headings(page.book).filter { it.page == page.id && it.trashedAt == null }
-        PageDrawing.draw(Canvas(bmp), renderer, area, k, pageContent(page.id, NotebookArt(b), b, area, heads, lying, LyingArtist.reach(lies, area), page.outline, ink = ::inkOn))
+        PageDrawing.draw(Canvas(bmp), renderer, area, k, SavedPage(db, art.objects, clipArt, art.bag, page, ::inkOn).content(b, area))
         // Its edge, as the paper can be the very colour of the card.
         Canvas(bmp).drawRect(0.5f, 0.5f, bmp.width - 0.5f, bmp.height - 0.5f, Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = 0x59000000 })
         return bmp

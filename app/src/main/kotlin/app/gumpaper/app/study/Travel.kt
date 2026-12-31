@@ -16,7 +16,11 @@ internal interface Travel {
     fun closeNotebook()
     /** Opens another Bible of the bag in place of this one, where it was left. */
     fun openBible(book: Book)
-    /** The same, and then goes to a place in it on its own study screen (NAV-04, TAG-11). */
+    /** Opens the workshop for changing the bound [book] (CREATE-12), and comes back here after it. */
+    fun changeBook(book: Book)
+    /** Shows everything anew, where it is now: undoing went back past a change to the book itself. */
+    fun openAgain()
+    /** As [openBible], and then goes to a place in it on its own study screen (NAV-04, TAG-11). */
     fun openBible(book: Book, then: (Arrivals) -> Unit)
 }
 

@@ -74,6 +74,9 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         Look(BibleShelf.binding(reader, book) ?: BibleBinding(), source)
     }
 
+    /** Draws the clippings of [book] as if it had [binding], for trying another look on it (CREATE-12). */
+    fun pretend(book: Id, binding: BibleBinding) { looks[book] = Look(binding, look(book).source) }
+
     private fun bookSource(book: Id): Id? = reader.bags().asSequence().flatMap { reader.books(it.id) }.firstOrNull { it.id == book }?.textSource
 
     /** A pasted clipping's stored words: once finished, [layout] is drawn as it was frozen, never set again (ENG-16). */
@@ -229,7 +232,7 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         val paper = { drawPaper(c, art, cut, window, MmRect(-pad, -pad, f.width + pad, f.height + pad), region, k.toDouble(), dark) }
         // OBJECT-18: only the paper is torn, never the words on it.
         if (outline == null) paper() else TornEdge.draw(c, outline, size, cut, k.toDouble(), look.paperArgb, paper)
-        val (tints, inks) = if (renderer == null) emptyList<Pair<InkPortion, BrushStyle>>() to emptyList() else ink.partition { it.second.isTint }
+        val (tints, inks) = if (renderer == null) emptyList<Pair<InkPortion, BrushStyle>>() to emptyList() else written(ink, look).partition { it.second.isTint }
         if (tints.isNotEmpty()) renderer!!.draw(c, region, k.toDouble(), TileContent(null, tints, paperArgb = look.paperArgb))
         c.save(); window?.let(c::clipPath)
         art.drawPrinted(c, region, k.toDouble()); reference?.let { drawReference(c, layout, look, it, plain) }
@@ -241,6 +244,9 @@ class ClipArt(private val reader: Store, private val saves: SaveQueue, private v
         c.restore()
         if (outline == null) ClipFade.drawEdge(c, f, k, look.paperArgb)
     }
+
+    /** A clipping's own [ink] as it shows on the paper of [look] (CREATE-14). */
+    private fun written(ink: List<Pair<InkPortion, BrushStyle>>, look: BibleBinding) = look.ink.let { on -> ink.map { (p, s) -> p to on.of(s) } }
 
     /** The paper of a clipping, [whole] with its padding, and its frame round [window], for the part in [region]. */
     private fun drawPaper(c: Canvas, art: BibleArt, cut: ObjectLook, window: Path?, whole: MmRect, region: MmRect, k: Double, dark: Boolean) {

@@ -9,6 +9,9 @@ import app.gumpaper.text.decor.Decor
 
 /** Applies edits to the store and mirrors history changes (ADR 0021). */
 object Edits {
+    /** How many steps back each book remembers. */
+    const val STEPS_KEPT = 500
+
     fun apply(store: Store, edit: Edit) = apply(store, edit.ops)
 
     fun apply(store: Store, ops: List<Op>) {
@@ -50,6 +53,7 @@ object Edits {
             is Op.AddHeading -> store.insertHeading(op.heading)
             is Op.RemoveHeading -> store.deleteHeading(op.heading.id)
             is Op.SetHeading -> store.updateHeading(op.to)
+            is Op.SetBinding -> Rebinding.apply(store, op)
         }
     }
 

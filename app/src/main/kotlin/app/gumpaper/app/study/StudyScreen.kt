@@ -56,6 +56,10 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     var onOpenBibleThen: ((Book, (StudyScreen) -> Unit) -> Unit)? = null
     /** Starts a new notebook draft in the book-creation workshop (WU-21); set by the activity. */
     var onNewNotebook: (() -> Unit)? = null
+    /** The workshop for a book that is bound was asked for (CREATE-12). */
+    var onChangeBook: ((Book) -> Unit)? = null
+    /** The book was changed by Undo or Redo: this screen is to be made anew. */
+    var onOpenAgain: (() -> Unit)? = null
     /** Opens the backup card (Section 15); set by the activity. */
     var onBackups: (() -> Unit)? = null
 
@@ -79,6 +83,8 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         override fun openNotebook(book: Book, record: Boolean) = notebookOver.open(book, record)
         override fun closeNotebook() = notebookOver.close()
         override fun openBible(book: Book) { onOpenBible?.invoke(book) }
+        override fun changeBook(book: Book) { onChangeBook?.invoke(book) }
+        override fun openAgain() { onOpenAgain?.invoke() }
         override fun openBible(book: Book, then: (Arrivals) -> Unit) = (onOpenBibleThen ?: error("no way to open another Bible"))(book) { then(it.arrivals) }
     }
 
@@ -192,6 +198,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
     internal val notebookOver: NotebookOver = NotebookOver(table, marginPanel, topRow, hand, things, lettering, inHand, pasting, collections, sharing, object : NotebookOver.Around {
         override fun leaving() = journey.recordHop()
         override fun moved() = reading.scheduleRemember()
+        override fun change(book: Book) = travel.changeBook(book)
         override fun taken(n: NotebookMode?) {
             pageWords.open(n)
             n?.view?.let { v -> v.onDrawn = { pageWords.drawn(v) } }
@@ -199,7 +206,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
             if (n == null) { links.refreshBacklinks(); refreshNotes(); refreshReference() }
         }
     })
-    private val steps: UndoReveal = UndoReveal(table, reading, marginPanel, marginNotes, things)
+    private val steps: UndoReveal = UndoReveal(table, reading, marginPanel, marginNotes, things, travel)
     private val timings: FrameTimings = FrameTimings(table)
     /** Android's clock and battery take their colour from the paper they sit on. */
     internal val statusBar = StatusBarInk(this) { x, y -> paperBehind(x, y) }
@@ -210,6 +217,7 @@ class StudyScreen(context: Context, internal val graph: AppGraph, val bible: Boo
         val look = table.look
         margin.paperArgb = look.marginPaperArgb; margin.texture = look.marginTexture; margin.ruling = look.marginRuling; margin.bibleArgb = look.paperArgb
         page.coverArgb = look.coverArgb; page.paperArgb = look.paperArgb or 0xFF000000.toInt()
+        page.pageInk = look.ink; page.marginInk = look.marginInk
         page.leftHanded = table.leftHanded
         layEverything()
         followDocument()

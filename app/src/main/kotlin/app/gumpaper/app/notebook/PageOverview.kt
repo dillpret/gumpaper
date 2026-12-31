@@ -48,6 +48,8 @@ class PageOverview(
     private val onClose: () -> Unit,
     /** Opens the share card starting from a page index (EXPORT-01). */
     private val onShare: (Int) -> Unit = {},
+    /** Opens the workshop for changing this notebook (CREATE-12), or null where it can't be. */
+    onChange: (() -> Unit)? = null,
 ) : FrameLayout(context) {
     private val gap = Ui.dp(context, 12f).toInt()
     private val sheet = Sheet()
@@ -85,6 +87,8 @@ class PageOverview(
             setOnClickListener { mode.showOnePage(!mode.view.turned); show() }
             show()
         }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
+        if (onChange != null) head.addView(Ui.iconTextPill(context, IconDrawable.Icon.EDIT, "Change", onChange).apply { contentDescription = "Change this notebook" },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         head.addView(Ui.iconTextPill(context, IconDrawable.Icon.SHARE, "Share") { onShare(mode.view.currentPage) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })
         head.addView(Ui.donePill(context) { onClose() }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = gap })

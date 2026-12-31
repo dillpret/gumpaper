@@ -402,7 +402,11 @@ class LyingLayer(
     }
 
     /** Whether point ([x], [y]) of [paper] is on something lying there (ink begun there is that thing's own, OBJECT-01). */
-    fun covers(paper: Id, x: Double, y: Double): Boolean = on(paper).any { p -> !isLettering(p) && p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }
+    fun covers(paper: Id, x: Double, y: Double): Boolean = topAt(paper, x, y) != null
+    /** The topmost thing on [paper] that takes ink at ([x], [y]). */
+    fun topAt(paper: Id, x: Double, y: Double): Id? = on(paper).lastOrNull { p -> !isLettering(p) && p.placement.toLocal(x, y).let { p.holds(it.x, it.y) } }?.id
+    /** Ink in [s] as it shows on [thing]: a clipping follows the paper of its Bible (CREATE-14), all else has a surface of its own. */
+    fun shown(thing: Id, s: BrushStyle): BrushStyle = (byId[thing] as? ScriptureClip)?.let { c -> clipPainter?.art?.binding(c)?.ink?.of(s) } ?: s
 
     /** Whether something that cannot be seen through lies over point ([x], [y]) of [paper]. */
     fun hides(paper: Id, x: Double, y: Double): Boolean =

@@ -149,7 +149,7 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
             // Only sections whose ink changed are read again (PERF-05: a margin refresh after a
             // stroke in a book with hundreds of notes read every section; HeavyBench measures it).
             val written = from.ink[n.id]?.takeIf { n.section !in from.stale }
-                ?: doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.style(it.style) }
+                ?: doc.inkIn(n.section, EVERYWHERE).map { it.portion to page.styleOn(n.section, it.style) }
             ink[n.id] = written
             // XREF-05, MARGIN-09: what is laid in the section counts as its content too.
             val laid = inMargin[n.section].orEmpty()
@@ -222,7 +222,7 @@ internal class MarginKeeper(table: StudyTable, private val reading: ReadingPlace
         margin.setSections(placed.filter { it.note in byId }.map { p -> MarginView.Section(byId.getValue(p.note), p, frags[p.note].orEmpty(), sectionInk[p.note].orEmpty(), stacked) })
         page.labels = placed.mapNotNull { p ->
             val f = frags[p.note]?.minByOrNull { it.firstLine } ?: return@mapNotNull null
-            StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb)
+            StudyView.Label(p.note, layout.lines[f.firstLine].top, byId.getValue(p.note).argb.let { page.pageInk?.of(it) ?: it })
         }
     }
 
