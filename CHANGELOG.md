@@ -4,6 +4,13 @@ Every version has a section here, newest first, in short plain sentences for the
 app. The everyday build is published with these words. How to pick the next number:
 `tools/version/README.md`.
 
+## 0.8.1
+
+- The first line of a glitter or metallic pen no longer stops for a moment while its flecks are made.
+- Wax, pencils and highlighters are made ready as you pick them up, which should shorten the pauses in
+  the first lines you draw with them.
+- The stationery bench opens faster the first time.
+
 ## 0.8.0
 
 - The bag's quick slots, the book and chapter buttons, and the buttons for a new note, a passage and a

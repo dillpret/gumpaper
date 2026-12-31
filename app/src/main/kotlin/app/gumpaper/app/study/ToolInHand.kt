@@ -8,6 +8,7 @@ import android.widget.FrameLayout.LayoutParams
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.Toast
+import app.gumpaper.app.bag.BenchSamples
 import app.gumpaper.app.bag.EraserSize
 import app.gumpaper.app.bag.RulerOut
 import app.gumpaper.app.bible.StudyInput
@@ -68,8 +69,10 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
         // The bag's pictures too, or opening it for the first time would draw every tool there.
         val c = bagTools.contents
         val things = (c.quickSlots + c.items).distinctBy { it.stationery.id }.filter { it.stationery.trashedAt == null }.map { it.stationery.tool to it.stationery.style }
+        val cell = Ui.dp(context, BenchSamples.CELL_DP).toInt()
         thread(name = "gumpaper-warm", priority = Thread.MIN_PRIORITY) {
             looks.forEach { Grain.warm(it); Flecks.warm(it) }
+            BenchSamples.warm(cell)
             for ((tool, style) in things) if (!runCatching { table.art.tools.warm(tool, style?.let { graph.reader.look(it) }) }.onFailure { Log.w("GumPaper", "a tool was not drawn ahead", it) }.getOrDefault(true)) break
         }
         current = toolItems.indexOf(keep).coerceAtLeast(0)
@@ -80,6 +83,7 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
         letterStyle?.let { if (letterStyleOf(it) != null) useLetters(it) else choose(input.tool) }
         ruler.refresh()
         satchel.requestLayout(); satchel.invalidate()
+        expectInk()
     }
 
     /** The ruler, out over the page or in the bag (RULER-01). The tool in hand stays in hand and is held to it. */
@@ -291,7 +295,11 @@ internal class ToolInHand(table: StudyTable, private val panel: MarginPanel, pri
         notebook?.input?.pen = tools[i]
         choose(StudyInput.Tool.PEN)
         around.inkChosen()
+        expectInk()
     }
+
+    /** Makes the ink in hand ready, once what is on the screen now has been drawn. */
+    private fun expectInk() { screen.post { ink?.let { (notebook?.view ?: page).expect(it.style) } } }
 
     fun choose(t: StudyInput.Tool) {
         dropStencil(); useTweezers(null); useTape(null); useLetters(null)
