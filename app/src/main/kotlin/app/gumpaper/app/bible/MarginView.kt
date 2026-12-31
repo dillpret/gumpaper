@@ -202,9 +202,9 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         set(v) { field = v; invalidate() }
     var paperArgb: Int
         get() = paper.color
-        set(v) { if (paper.color != v) dropClips(); page.marginPaperArgb = v; paper.color = v; live.paperArgb = v or 0xFF000000.toInt(); layer.paperArgb = v or 0xFF000000.toInt(); invalidate() }
+        set(v) { if (paper.color != v) dropClips(); page.marginPaperArgb = v; paper.color = v; chrome.on(v); live.paperArgb = v or 0xFF000000.toInt(); layer.paperArgb = v or 0xFF000000.toInt(); invalidate() }
     /** Draws section chrome on screen; export makes its own, since Paints are not shared across threads. */
-    private val chrome = SectionChrome(context)
+    private val chrome = SectionChrome(context).on(MARGIN_PAPER)
 
     /**
      * Everything of a section except its writing (MARGIN-06, MARGIN-07): the focus tint, the ruled
@@ -219,8 +219,10 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
         private val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x553B5B8C; strokeWidth = 2f }
         private val tint = Paint()
-        private val skip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
-        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x995C5F77.toInt(); typeface = Ui.font(context) }
+        private val skip = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val refPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.font(context) }
+        /** The margin's paper: the reference lines and skip marks are light on a dark one. */
+        fun on(paper: Int) = apply { val dark = BibleBinding.dark(paper); refPaint.color = if (dark) 0xCCE6E1D6.toInt() else 0x995C5F77.toInt(); skip.color = if (dark) 0x66FFFFFF else 0x66000000 }
         private val dst = RectF()
         private val into = RectF()
 
@@ -293,9 +295,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
      * faint lines in the middle, gone as soon as the first note is made.
      */
     private fun drawEmptyHint(canvas: Canvas) {
-        val c = paper.color
-        val dark = (0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255)) < 110
-        hint.color = if (dark) 0x99E6E1D6.toInt() else 0x885C5F77.toInt()
+        hint.color = if (BibleBinding.dark(paper.color)) 0x99E6E1D6.toInt() else 0x885C5F77.toInt()
         val cx = width / 2f; val cy = height * 0.42f
         val w = width - 2 * resources.displayMetrics.density * 24
         hint.textSize = 17 * resources.displayMetrics.scaledDensity
@@ -647,7 +647,7 @@ class MarginView(context: Context, private val page: StudyView, private val rend
         val inkRight = writing.fold(MmRect.EMPTY) { a, i -> a.union(i.first.bounds) }.let { if (it.isEmpty) 0.0 else it.maxX }
         val widthMm = maxOf(minWidthMm, s.originX + maxOf(inkRight, laidRight) + 4.0, s.clipLeft + s.clipWidth + 4.0)
         val heightMm = s.placed.bottom - s.placed.top
-        val chrome = SectionChrome(context)
+        val chrome = SectionChrome(context).on(paperArgb)
         return SectionExport(widthMm, heightMm) { c, renderer, k ->
             val kf = k.toFloat()
             c.save()

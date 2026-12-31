@@ -3,6 +3,7 @@ package app.gumpaper.app
 // Spec: CTRL-01, ANNO-08, MARGIN-10, MARGIN-14, OBJECT-09, OBJECT-16, AC-65, AC-66, AC-67
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.os.SystemClock
@@ -13,9 +14,11 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.gumpaper.app.bible.Divider
 import app.gumpaper.app.create.BibleSetup
 import app.gumpaper.app.graph.AppGraph
 import app.gumpaper.app.study.StudyScreen
+import app.gumpaper.app.ui.Shade
 import app.gumpaper.app.ui.Ui
 import app.gumpaper.core.Id
 import app.gumpaper.core.MmRect
@@ -24,6 +27,7 @@ import app.gumpaper.core.edit.Op
 import app.gumpaper.core.model.InkPortion
 import app.gumpaper.core.model.PlacedObject
 import app.gumpaper.core.notes.NoteFocus
+import app.gumpaper.text.layout.BibleBinding
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
@@ -158,6 +162,17 @@ class MarginNotesTest {
         waitFor("tapped over") { st { margin.layer.pending != null } }
         st { inHand.cancel() }
         repeat(2) { st { undo() } }; waitFor("both taken back") { laid(note).isEmpty() }
+    }
+
+    /** The strip and its handle go with the Bible's paper, so neither glares on a dark one nor fades on a light one. */
+    @Test fun theDividerTakesThePapersColour() {
+        for (paper in listOf(BibleBinding().withLook(true).paperArgb, BibleBinding().paperArgb)) {
+            val d = Divider(inst.targetContext).apply { paperArgb = paper; layout(0, 0, 40, 400) }
+            val b = Bitmap.createBitmap(40, 400, Bitmap.Config.ARGB_8888); d.draw(Canvas(b))
+            val strip = Shade.luma(b.getPixel(3, 20)); val grip = Shade.luma(b.getPixel(14, 200))
+            assertEquals("the strip against the paper", Shade.luma(paper), strip, 0.12f)
+            assertTrue("the handle shows: $grip on $strip", kotlin.math.abs(grip - strip) > 0.2f)
+        }
     }
 
     @Test fun theDividerLeavesTheControlsWhereTheyAre() = try {
